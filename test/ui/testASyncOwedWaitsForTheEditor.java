@@ -559,6 +559,181 @@ public class testASyncOwedWaitsForTheEditor
         }
     }
 
+    /**
+     * With a station rather than a simulation, the sync a door runs after its own edit (Disable Auto Execution, no
+     * editor open) says its failure once, over the main window, as a pressed Sync says it (OB-596).
+     *
+     * MUTATION: in `TrainControlUI.runTheOwedSync`, leave out the `offerSyncRetry` call, and nothing is said.
+     */
+    @Test(timeOut = 120000)
+    public void testAnEditsSyncThatFailsSaysSoOverTheMainWindow() throws Exception
+    {
+        final String route = aStationRoute("fails", 4782, 242);
+
+        asAStation(() ->
+        {
+            try (Answering answering = Answering.start(message -> Answering.pressAt(1)))
+            {
+                disarm(route);
+
+                saidTheFailureOnce(answering);
+            }
+        });
+    }
+
+    /**
+     * The same for the owed sync an editor's closing runs (`editorGone`'s `doSync(null)`).
+     *
+     * MUTATION: in `TrainControlUI.runTheOwedSync`, test `synced == -2` for the failure, and nothing is said.
+     */
+    @Test(timeOut = 120000)
+    public void testAnOwedSyncThatFailsSaysSoOverTheMainWindow() throws Exception
+    {
+        final java.util.concurrent.atomic.AtomicBoolean owed = (java.util.concurrent.atomic.AtomicBoolean)
+            Reflect.get(TrainControlUI.class, ui, "syncOwed");
+
+        asAStation(() ->
+        {
+            try (Answering answering = Answering.start(message -> Answering.pressAt(1)))
+            {
+                owed.set(true);
+
+                SwingUtilities.invokeLater(() -> ui.doSync(null));
+
+                saidTheFailureOnce(answering);
+            }
+        });
+    }
+
+    /**
+     * A failed sync after an edit says nothing once the main window is closed, as when the application exits.
+     *
+     * MUTATION: in `TrainControlUI.runTheOwedSync`, drop `!this.disposed`, and the failure is said over a closed window.
+     */
+    @Test(timeOut = 120000)
+    public void testAnOwedSyncThatFailsSaysNothingOnceTheWindowIsGone() throws Exception
+    {
+        // Only the flag dispose sets: the claims share this window, and a closed one would hold the sync's spinner
+        final java.lang.reflect.Field disposed = Reflect.field(TrainControlUI.class, "disposed");
+
+        asAStation(() ->
+        {
+            try (Answering answering = Answering.start(message -> Answering.pressAt(1)))
+            {
+                disposed.setBoolean(ui, true);
+
+                // Called here, off the event thread, it returns once the sync is over and its message posted
+                ui.syncAfterAnEdit();
+
+                Components.settle();
+
+                assertEquals(syncs(), 1, "the sync did not run once: " + station.log());
+                // Settled, a message posted would stand open now, before the answering has seen it
+                assertFalse(Components.onTheEventThread(() -> java.util.Arrays.stream(java.awt.Window.getWindows())
+                    .anyMatch(w -> w.isShowing() && w instanceof javax.swing.JDialog
+                        && I18n.t("ui.syncFailedTitle").equals(((javax.swing.JDialog) w).getTitle()))),
+                    "a failed sync spoke with no window to tell");
+
+                assertEquals(answering.asked(), new ArrayList<String>(), "a failed sync spoke with no window to tell");
+            }
+            finally
+            {
+                disposed.setBoolean(ui, false);
+            }
+        });
+    }
+
+    /**
+     * Retry on a failed owed sync's message runs a pressed Sync, which reads the station's locomotives for the Sync
+     * table before it syncs, fails again and says so again over the main window.
+     *
+     * MUTATION: in `TrainControlUI.runTheOwedSync`, make Retry `() -> { }`, and no second sync runs.
+     */
+    @Test(timeOut = 120000)
+    public void testRetryOnAFailedOwedSyncRunsAPressedSync() throws Exception
+    {
+        final java.util.concurrent.atomic.AtomicBoolean owed = (java.util.concurrent.atomic.AtomicBoolean)
+            Reflect.get(TrainControlUI.class, ui, "syncOwed");
+        final java.util.concurrent.atomic.AtomicInteger owedRead = new java.util.concurrent.atomic.AtomicInteger(-1);
+
+        asAStation(() ->
+        {
+            // Connected for the Retry alone: a pressed Sync reads the station's locomotives only then
+            try (Answering answering = Answering.start(message ->
+            {
+                if (!owedRead.compareAndSet(-1, station.log().size()))
+                    return Answering.press(I18n.t("ui.syncFailedCloseButton"));
+                model.setNetworkCommState(true);
+                return Answering.press(I18n.t("ui.syncFailedRetryButton"));
+            }))
+            {
+                owed.set(true);
+
+                SwingUtilities.invokeLater(() -> ui.doSync(null));
+
+                assertTrue(answering.awaitAsked(2, 30000), "Retry did not fail and say so again: " + answering.asked()
+                    + "; the station saw: " + station.log());
+
+                Components.settle();
+
+                final String why = model.getLastSyncError();
+                final String said = I18n.f("ui.syncFailedRetry", why == null ? I18n.t("ui.errorSyncFailedSeeLog") : why);
+                final List<String> log = station.log();
+
+                assertEquals(syncs(), 2, "the syncs: " + log);
+                assertEquals(answering.asked(), java.util.Arrays.asList(said, said), "not the same failure, twice");
+                for (Answering.Question q : answering.questions()) assertEquals(q.owner, ui, "not over the main window");
+                assertFalse(log.subList(0, owedRead.get()).containsAll(log.subList(owedRead.get(), log.size())),
+                    "the Retry read nothing the owed sync did not, so it was not a pressed Sync: " + log);
+            }
+            finally
+            {
+                model.setNetworkCommState(false);
+            }
+        });
+    }
+
+    /** Runs `claim` with the session taken for a station's: a simulation's failed syncs are expected and said nowhere. */
+    private static void asAStation(Claim claim) throws Exception
+    {
+        final java.lang.reflect.Field simulation = Reflect.field(MarklinControlStation.class, "simulation");
+
+        simulation.setBoolean(model, false);
+
+        try
+        {
+            claim.run();
+        }
+        finally
+        {
+            simulation.setBoolean(model, true);
+        }
+    }
+
+    private interface Claim
+    {
+        void run() throws Exception;
+    }
+
+    /** One failure question, the pressed Sync's own, over the main window, after one sync. */
+    private static void saidTheFailureOnce(Answering answering) throws Exception
+    {
+        assertTrue(answering.awaitAsked(1, 20000), "the failed sync said nothing; the station saw: " + station.log());
+
+        Components.settle();
+
+        final String why = model.getLastSyncError();
+
+        assertEquals(syncs(), 1, "the syncs: " + station.log());
+        assertEquals(answering.asked(), java.util.Collections.singletonList(I18n.f("ui.syncFailedRetry",
+            why == null ? I18n.t("ui.errorSyncFailedSeeLog") : why)), "not the pressed Sync's failure, once");
+
+        final Answering.Question said = answering.questions().get(0);
+
+        assertEquals(said.title, I18n.t("ui.syncFailedTitle"), "not the pressed Sync's title");
+        assertEquals(said.owner, ui, "the failure did not hang off the main window");
+    }
+
     /** The main window's log as it shows. */
     private static String logText()
     {
