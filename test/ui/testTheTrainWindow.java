@@ -602,8 +602,8 @@ public class testTheTrainWindow
     }
 
     /**
-     * In that picker, a row far down typed into Find and Find emptied again: the row stays chosen and the list scrolls
-     * so it is in sight (Adam's D465 C).
+     * In that picker, a row in the middle typed into Find and Find emptied again: the row stays chosen and the list
+     * scrolls to it, not to either end, so it is in sight (Adam's D465 C).
      *
      * MUTATION: drop the `scrollRectToVisible` from `LocomotivePicker.fill`, and this fails.
      */
@@ -615,11 +615,11 @@ public class testTheTrainWindow
         throughAnotherLocomotive(dialog ->
         {
             javax.swing.JTextField find = Components.named(dialog, "train.another.find", javax.swing.JTextField.class);
-            // The lowest row whose name no row above it holds, so typing its name chooses it
+            // A row in the middle whose name no row above it holds, so typing its name chooses it
             String far = Components.onTheEventThread(() ->
             {
                 java.util.List<AbstractButton> rows = pickerRows(dialog);
-                for (int at = rows.size() - 1; at > 0; at--)
+                for (int at = rows.size() / 2; at > 0; at--)
                 {
                     String name = rows.get(at).getText().toLowerCase(java.util.Locale.ROOT);
                     if (rows.subList(0, at).stream().noneMatch(r -> r.getText().toLowerCase(java.util.Locale.ROOT)
@@ -641,12 +641,13 @@ public class testTheTrainWindow
                 AbstractButton row = Components.named(dialog, "train.another.train." + far, AbstractButton.class);
                 java.awt.Rectangle inSight = ((javax.swing.JViewport) row.getParent().getParent()).getViewRect();
                 return java.util.Arrays.asList(row.isSelected(), row.getY() >= inSight.height,
+                    row.getY() + row.getHeight() <= row.getParent().getHeight() - inSight.height,
                     inSight.contains(row.getBounds()));
             }));
         });
 
-        assertEquals(seen, java.util.Arrays.asList(java.util.Arrays.asList(true, true, true)), "[the row typed is still"
-            + " chosen, it lies below the list's first screenful, it is in sight]");
+        assertEquals(seen, java.util.Arrays.asList(java.util.Arrays.asList(true, true, true, true)), "[the row typed"
+            + " is still chosen, it lies below the list's first screenful and above its last, it is in sight]");
     }
 
     /** Train Placement's Another Locomotive... on an empty station, its picker given to `look` off the event thread. */

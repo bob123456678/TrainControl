@@ -474,7 +474,7 @@ Tab icons provided by Freepik.
         - Autonomy
             - Fixed a bug where the first locomotive was already chosen, so `OK` used it, when you opened `Another Locomotive...` in the `Train` list on the `Train Placement` tab of `Station Settings`.
             - Fixed a bug where the buttons and words were cut off when you made a window for choosing locomotives small in `Station Settings`.
-            - Fixed a bug where the chosen locomotive went out of sight, as the list went back to its top, when you cleared `Find` in a window for choosing a locomotive in `Station Settings`.
+            - Fixed a bug where the chosen locomotive scrolled out of sight when you cleared `Find` in a window for choosing a locomotive in `Station Settings`.
             - Fixed a bug where the pencil and red X of `Exit guard signal` and `Entry guard signal` did not line up when their signal numbers had different lengths in `Station Settings`.
             - Fixed a bug where tips, messages and log lines about home locomotives, among them the question for choosing one, named `Return Home` differently from its button, in English as well as when you used TrainControl in another language.
         - Automation API
