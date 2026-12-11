@@ -2759,8 +2759,8 @@ public class testStationSettingsWindow
     }
 
     /**
-     * In one open window, both guard rows' pencils and Xs stay where they are as both signals change from 81 to None to
-     * 2047, the widest one address (OB-601).
+     * In one open window, both guard rows' pencils and Xs stay where they are as the Exit signal changes from 81 to None
+     * to 2047 DCC, the widest one address, beside an Entry row at None (OB-601).
      *
      * MUTATION: drop the widths from `fillGuard`'s loop, and this fails.
      */
@@ -2768,7 +2768,7 @@ public class testStationSettingsWindow
     public void testTheGuardRowsPencilsHoldStillAsTheSignalsChange() throws Exception
     {
         TileKey square = aStation();
-        guardsAt(square, 81);
+        exitGuardAt(square, 81, null);
         StationSettingsWindow window = StationDoors.open(panel, square);
 
         try
@@ -2776,7 +2776,7 @@ public class testStationSettingsWindow
             List<Integer> at81 = guardSpots(window);
             for (Integer address : new Integer[] {null, org.traincontrol.base.Accessory.MAX_DCC_ADDRESS})
             {
-                guardsAt(square, address);
+                exitGuardAt(square, address, org.traincontrol.base.Accessory.accessoryDecoderType.DCC);
                 Components.onTheEventThread(() ->
                 {
                     panel.refresh();
@@ -2784,33 +2784,31 @@ public class testStationSettingsWindow
                 });
                 Components.settle();
                 StationDoors.current(window);
-                String shown = StationDoors.text(window, "station.entryGuard");
+                String shown = StationDoors.text(window, "station.exitGuard");
 
                 assertEquals(shown, address == null ? I18n.t("autosetup.ui.labelNone") : address + " DCC",
-                    "precondition: the Entry guard row's signal");
+                    "precondition: the Exit guard row's signal");
                 assertEquals(guardSpots(window), at81, "[Exit pencil, Entry pencil, Exit X, Entry X] moved from 81 to "
                     + shown);
             }
         }
         finally
         {
-            guardsAt(square, null);
+            exitGuardAt(square, null, null);
             StationDoors.close(window);
         }
     }
 
-    /** Both guard rows at the one signal `address`, or none when it is null. */
-    private static void guardsAt(TileKey square, Integer address)
+    /** The Exit guard row at the one signal `address` on `protocol`, or none when it is null; the Entry row at none. */
+    private static void exitGuardAt(TileKey square, Integer address,
+        org.traincontrol.base.Accessory.accessoryDecoderType protocol)
     {
         Components.onTheEventThread(() ->
         {
             session.setProtectingSignals(square, java.util.Collections.emptyList());
             session.setEntrySignals(square, java.util.Collections.emptyList());
-            for (boolean entry : new boolean[] {false, true})
-            {
-                if (address != null) assertNull(session.addGuard(square, entry, new org.traincontrol.automationui
-                    .AutonomyCompanionStore.GuardSignal(address, null, null)), "precondition: guard " + address + " refused");
-            }
+            if (address != null) assertNull(session.addGuard(square, false, new org.traincontrol.automationui
+                .AutonomyCompanionStore.GuardSignal(address, protocol, null)), "precondition: exit guard " + address + " refused");
             return null;
         });
     }

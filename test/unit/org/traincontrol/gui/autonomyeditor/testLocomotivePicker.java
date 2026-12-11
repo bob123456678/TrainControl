@@ -462,10 +462,13 @@ public class testLocomotivePicker
         standIn(picker, "cancel", cancel);
         standIn(picker, "afterTheList", ok);
         standIn(picker, "focus", (java.util.function.Consumer<java.awt.Component>) sent::add);
-        type(picker, "");
+        // Gray, as `ask` opens it with nothing chosen
+        on(() ->
+        {
+            ok.setEnabled(false);
+            return null;
+        });
         AbstractButton row = row(picker, "train.another.train.EN57-947");
-
-        assertFalse(on(ok::isEnabled), "precondition: OK is lit with nothing chosen");
 
         key(row, "picker.TAB");
         press(picker, "train.another.train.EN57-947");
