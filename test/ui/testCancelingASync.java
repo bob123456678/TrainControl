@@ -392,7 +392,8 @@ public class testCancelingASync
      * file hangs in the sync's own window; connected, the locomotives hang first, in the rename check's.
      *
      * MUTATION: in ManualSync.askAndApply, drop the CancellationException catch, and the sync runs after a canceled
-     * rename check; drop the cancel argument of TrainControlUI.syncHolding's busy window, and it has no Cancel.
+     * rename check; drop the cancel argument of TrainControlUI.syncHolding's busy window, and it has no Cancel; join
+     * the read in MarklinControlStation.firstAnswer once canceled, and control does not come back.
      */
     @Test
     public void testTheMenusSyncCanBeCanceledEachWay() throws Exception
@@ -440,7 +441,10 @@ public class testCancelingASync
 
             BusyDialog busy = showing();
             assertNotNull(busy, "the busy window is up while " + path + " hangs");
-            assertNotNull(Components.withText(busy, I18n.t("ui.cancel")), "with Cancel");
+            AbstractButton cancel = Components.withText(busy, I18n.t("ui.cancel"));
+            assertNotNull(cancel, "with Cancel");
+            // Offered by the window's 100 ms recheck once the read waits; pressed grayed before that, it did nothing
+            assertTrue(Components.waitFor(cancel::isEnabled, 10000), "Cancel is offered while " + path + " hangs");
 
             long pressed = System.nanoTime();
             way.on(busy);
