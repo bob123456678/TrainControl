@@ -179,9 +179,10 @@ public class testARunSurvivesADiagramEdit
     public void testTheWindowCapturesBeforeItOpensTheEditor() throws Exception
     {
         // The private overload with the outline parameter is the one that does the work; the shorter ones delegate to it.
-        // Anchored on its first line, because a signature that wraps is a signature whose exact text is a
-        // formatting decision.
-        String body = SourceOf.declaration("private void openLayoutEditor(String page, Boolean autonomy,");
+        // Anchored on its first two lines, through the `remember,` the window's private overload ends on: the rest of a
+        // wrapped signature is a formatting decision.
+        String body = SourceOf.declaration("private void openLayoutEditor(String page, Boolean autonomy,"
+            + "\n        final TileGraph.TileKey reveal, boolean remember,");
 
         int captured = body.indexOf("captureRunningLayout();");
         int opened = body.indexOf("new LayoutEditor(");
