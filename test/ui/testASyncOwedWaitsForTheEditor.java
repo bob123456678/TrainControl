@@ -628,6 +628,11 @@ public class testASyncOwedWaitsForTheEditor
                 Components.settle();
 
                 assertEquals(syncs(), 1, "the sync did not run once: " + station.log());
+                // Settled, a message posted would stand open now, before the answering has seen it
+                assertFalse(Components.onTheEventThread(() -> java.util.Arrays.stream(java.awt.Window.getWindows())
+                    .anyMatch(w -> w.isShowing() && w instanceof javax.swing.JDialog
+                        && I18n.t("ui.syncFailedTitle").equals(((javax.swing.JDialog) w).getTitle()))),
+                    "a failed sync spoke with no window to tell");
 
                 assertEquals(answering.asked(), new ArrayList<String>(), "a failed sync spoke with no window to tell");
             }
