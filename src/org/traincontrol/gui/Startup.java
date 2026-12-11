@@ -4,6 +4,7 @@ import java.awt.event.WindowAdapter;
 import java.awt.event.WindowEvent;
 import java.util.Map;
 import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -112,10 +113,11 @@ public final class Startup implements StartUpScreen
     }
 
     @Override
-    public <T> T whileTheSignSays(String message, Function<Consumer<String>, T> slow)
+    public <T> T whileTheSignSays(String message, Function<Consumer<String>, T> slow, AtomicBoolean canceled)
     {
         // No owner, as nothing else is on screen yet; the sign's closing is queued ahead of whatever start-up says next
-        BusyDialog.Closer sign = BusyDialog.showUntilClosed(null, message);
+        BusyDialog.Closer sign = BusyDialog.showUntilClosed(null, message, () -> canceled.compareAndSet(false, true),
+            () -> !canceled.get(), I18n.t("ui.detectCancelTip"));
 
         try
         {

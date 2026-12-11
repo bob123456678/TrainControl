@@ -17,6 +17,7 @@ import java.util.ArrayList;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Consumer;
 import org.traincontrol.marklin.file.CS2File;
 import org.traincontrol.util.I18n;
@@ -55,11 +56,17 @@ public class CSDetect
     static List<String> subnetsForATest = Collections.emptyList();
     static int hostsPerSubnet = 254;
 
-    /** Searches these subnets in turn; `searching` is told each one ("192.168.1.x") as the search reaches it. */
-    public static String detectCentralStation(List<String> subnets, Consumer<String> searching)
+    /**
+     * Searches these subnets in turn; `searching` is told each one ("192.168.1.x") as the search reaches it.  Once
+     * `canceled`, the hosts not yet probed and the subnets after are skipped, and the search ends with the probes
+     * already under way (OB-594).
+     */
+    public static String detectCentralStation(List<String> subnets, Consumer<String> searching, AtomicBoolean canceled)
     {
         for (String subnet : subnets)
         {
+            if (canceled.get()) return null;
+
             System.out.println(I18n.f("network.detectedLocalSubnet", subnet));
             searching.accept(subnet + "x");
 
@@ -71,15 +78,18 @@ public class CSDetect
             {
                 final String host = subnet + i;
                 
+                // Skipped by running to nothing, not drained: the result loop must never wait on a task that never ran
                 Future<String> future = executor.submit(() ->
                 {
+                    if (canceled.get()) return null;
+
                     System.out.print(".");
                     
                     //System.out.println("Testing " + host);
                     if (isReachable(host, PING_RETRY))
                     {
                         System.out.println("\n" + I18n.f("network.hostReachable", host));
-                        if (checkWebServer(host, urlPath))
+                        if (checkWebServer(host, urlPath, WEB_RETRY, canceled))
                         {
                             System.out.println(I18n.f("network.webServerFoundAt", host, urlPath));
                             executor.shutdownNow();
@@ -204,7 +214,13 @@ public class CSDetect
     /** The same, with the number of attempts named - the way in for a test (MT-060). */
     public static boolean checkWebServer(String host, String path, int attempts)
     {
-        for (int tries = 0; tries < Math.max(1, attempts); tries++)
+        return checkWebServer(host, path, attempts, new AtomicBoolean());
+    }
+
+    /** The same, giving up between attempts once `canceled` (OB-594). */
+    private static boolean checkWebServer(String host, String path, int attempts, AtomicBoolean canceled)
+    {
+        for (int tries = 0; tries < Math.max(1, attempts) && !canceled.get(); tries++)
         {
             if (askWebServer(host, path)) return true;
         }
