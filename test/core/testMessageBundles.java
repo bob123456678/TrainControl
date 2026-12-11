@@ -1331,7 +1331,7 @@ public class testMessageBundles
 
     /**
      * Every sentence that names Return Home names it as its button says it, in every language (OB-602), whatever the
-     * case.  The keys in `RETURN_HOME_ASIDE` still word it otherwise; they are reported on OB-602, not ruled yet.
+     * case.
      *
      * MUTATION: put back "Nachhauseschicken" in the German autosetup.ui.promptHomeFor, and this fails.
      */
@@ -1349,12 +1349,10 @@ public class testMessageBundles
         for (File bundle : bundles())
         {
             java.util.Properties values = valuesOf(bundle);
-            String language = bundle.getName().replaceAll("^messages_?|\\.properties$", "");
             String button = values.getProperty("ui.main.returnHome").toLowerCase(java.util.Locale.ROOT);
             for (String key : keys)
             {
                 String text = values.getProperty(key);
-                if (RETURN_HOME_ASIDE.contains(key) || RETURN_HOME_ASIDE.contains(language + " " + key)) continue;
                 if (text == null || !text.toLowerCase(java.util.Locale.ROOT).contains(button))
                 {
                     wrong.add(bundle.getName() + " " + key + " does not name \"" + button + "\": " + text);
@@ -1364,8 +1362,4 @@ public class testMessageBundles
 
         assertTrue(wrong.isEmpty(), "a sentence names Return Home in words its button does not carry: " + wrong);
     }
-
-    /** Sentences that name Return Home otherwise in some languages, left for Adam (OB-602). */
-    private static final Set<String> RETURN_HOME_ASIDE = new HashSet<>(Arrays.asList("autolayout.whyHomeStartOutOfService",
-        "autosetup.ui.checkCopyNoWayIn", "autosetup.ui.tipClearAllHomeLocomotives", "de autolayout.ui.confirmCannotBeHomeHere"));
 }
