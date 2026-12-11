@@ -279,7 +279,7 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
                 no[0] = I18n.f("layout.ui.confirmDemoLayoutFolderUnread", folder,
                     new java.io.File(((String) ProgramConstants.get(TrainControlUI.class, "DEMO_LAYOUT_OUTPUT_PATH"))).getAbsolutePath());
                 int before = answering.asked().size();
-                TrainControlUI.setUnattended(false);
+                Reflect.call(TrainControlUI.class, null, "setUnattended", false);
                 SwingUtilities.invokeLater(() -> ui.createAndApplyEmptyLayout(((String) ProgramConstants.get(TrainControlUI.class, "DEMO_LAYOUT_OUTPUT_PATH")),
                     true));
                 assertTrue(answering.awaitAsked(before + 1, 30000), "nothing was asked");
@@ -292,7 +292,7 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
             }
             finally
             {
-                TrainControlUI.setUnattended(true);
+                Reflect.call(TrainControlUI.class, null, "setUnattended", true);
                 SwingUtilities.invokeAndWait(ui::dispose);
             }
         }

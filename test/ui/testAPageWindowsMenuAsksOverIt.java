@@ -102,7 +102,7 @@ public class testAPageWindowsMenuAsksOverIt
 
         page = AskingWindows.openThePage(ui);
 
-        TrainControlUI.setUnattended(false);
+        Reflect.call(TrainControlUI.class, null, "setUnattended", false);
     }
 
     @AfterClass(alwaysRun = true)

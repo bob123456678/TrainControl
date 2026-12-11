@@ -220,7 +220,7 @@ public class testAPassingTrainMayStandAcrossThePoints
 
     /**
      * And after a rebuild the three units still close B and C: the road comes back with the train
-     * (`TrainControlUI.putTheTrainsBack` carries the road back with the train).
+     * (`RunningLayoutSync.putTheTrainsBack` carries the road back with the train).
      */
     @Test
     public void testTheRoadIsKeptAcrossARebuild() throws Exception

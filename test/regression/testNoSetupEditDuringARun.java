@@ -1768,11 +1768,11 @@ public class testNoSetupEditDuringARun
             .get(org.traincontrol.automation.Layout.class, railway, "timetableEntries");
         final java.util.concurrent.atomic.AtomicInteger claimed = new java.util.concurrent.atomic.AtomicInteger(-1);
 
-        TrainControlUI.beforeATimetableRuns = () ->
+        Reflect.set(TrainControlUI.class, null, "beforeATimetableRuns", (Runnable) () ->
         {
             railway.stopLocomotives();
             claimed.set(railway.claimTheRun(false));
-        };
+        });
 
         try
         {
@@ -1783,7 +1783,7 @@ public class testNoSetupEditDuringARun
         }
         finally
         {
-            TrainControlUI.beforeATimetableRuns = null;
+            Reflect.set(TrainControlUI.class, null, "beforeATimetableRuns", null);
         }
 
         assertTrue(claimed.get() > 0, "precondition: another door could not claim the railway after the stop");
@@ -2827,7 +2827,7 @@ public class testNoSetupEditDuringARun
             assertTrue(support.Components.waitFor(() -> ui.getModel().getPowerState(), 5000), "precondition: the power is not on");
 
             // SOMEBODY THERE to be asked, answering No
-            TrainControlUI.setUnattended(false);
+            Reflect.call(TrainControlUI.class, null, "setUnattended", false);
 
             final List<String> asked = Collections.synchronizedList(new ArrayList<String>());
             final java.util.concurrent.atomic.AtomicBoolean going = new java.util.concurrent.atomic.AtomicBoolean(true);
@@ -2860,7 +2860,7 @@ public class testNoSetupEditDuringARun
             finally
             {
                 going.set(false);
-                TrainControlUI.setUnattended(true);
+                Reflect.call(TrainControlUI.class, null, "setUnattended", true);
 
                 if (ui.getModel().hasAutoLayout()) ui.getModel().getAutoLayout().stopLocomotives();
             }
@@ -2898,7 +2898,7 @@ public class testNoSetupEditDuringARun
 
             org.traincontrol.marklin.MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;
 
-            TrainControlUI.setUnattended(false);
+            Reflect.call(TrainControlUI.class, null, "setUnattended", false);
 
             final List<String> asked = Collections.synchronizedList(new ArrayList<String>());
 
@@ -2938,7 +2938,7 @@ public class testNoSetupEditDuringARun
         {
             going.set(false);
 
-            TrainControlUI.setUnattended(true);
+            Reflect.call(TrainControlUI.class, null, "setUnattended", true);
 
             org.traincontrol.marklin.MarklinControlStation.DEBUG_SIMULATE_PACKETS = echoWas;
 
@@ -3012,7 +3012,7 @@ public class testNoSetupEditDuringARun
             Reflect.set(TrainControlUI.class, ui, "gracefulStopRequested", true);
 
             // START TIMETABLE, somebody there to be told
-            TrainControlUI.setUnattended(false);
+            Reflect.call(TrainControlUI.class, null, "setUnattended", false);
 
             final List<String> asked = Collections.synchronizedList(new ArrayList<String>());
 
@@ -3058,7 +3058,7 @@ public class testNoSetupEditDuringARun
         {
             going.set(false);
 
-            TrainControlUI.setUnattended(true);
+            Reflect.call(TrainControlUI.class, null, "setUnattended", true);
 
             org.traincontrol.marklin.MarklinControlStation.DEBUG_SIMULATE_PACKETS = echoWas;
         });
@@ -4445,7 +4445,7 @@ public class testNoSetupEditDuringARun
             }
 
             // AND START TURNS (OB-309)
-            assertTrue(ui.isShowingSomethingRuns(), "Start does not show that something runs while autonomy is busy"
+            assertTrue(showsSomethingRuns(ui), "Start does not show that something runs while autonomy is busy"
                 + " (OB-309)");
 
             // THE ROUTING RULE'S TOOLTIP, set again while grayed, as a load sets it: still says why
@@ -4514,7 +4514,7 @@ public class testNoSetupEditDuringARun
                 assertEquals(c.getToolTipText(), atRest.get(name), name + " did not get its own tooltip back");
             }
 
-            assertFalse(ui.isShowingSomethingRuns(), "Start still shows that something runs, at rest (OB-309)");
+            assertFalse(showsSomethingRuns(ui), "Start still shows that something runs, at rest (OB-309)");
 
             // GRACEFUL STOP OFFERED, as Start leaves it before the railway counts the run
             final javax.swing.JComponent stop = control(ui, "gracefulStop");
@@ -4642,7 +4642,7 @@ public class testNoSetupEditDuringARun
                     name + " does not say what its door says while autonomy runs");
             }
 
-            assertTrue(ui.isShowingSomethingRuns(), "Start does not show that autonomy runs (OB-309)");
+            assertTrue(showsSomethingRuns(ui), "Start does not show that autonomy runs (OB-309)");
 
             // AND THE TRACK DIAGRAM'S STRIP, on the Graceful Stop it stands in for (Adam: "Can we show the spinner next
             // to start/graceful stop on the track diagram viewer page as well?")
@@ -4690,7 +4690,7 @@ public class testNoSetupEditDuringARun
                 assertEquals(c.getToolTipText(), atRest.get(name), name + " did not get its own tooltip back after the run");
             }
 
-            assertFalse(ui.isShowingSomethingRuns(), "Start still shows that something runs after Graceful Stop"
+            assertFalse(showsSomethingRuns(ui), "Start still shows that something runs after Graceful Stop"
                 + " stopped the trains (OB-309)");
 
             assertFalse(strip.isShowingSomethingRuns(), "the track diagram's Start still shows that something runs after"
@@ -4708,6 +4708,12 @@ public class testNoSetupEditDuringARun
         "defaultLocSpeed", "preArrivalSpeedReduction", "maxActiveTrains", "maximumLatency", "atomicRoutes",
         "turnOffFunctionsOnArrival", "turnOnFunctionsOnDeparture", "algorithmType", "executeTimetable",
         "timetableCapture", "toggleSpecifiedRoutes"};
+
+    /** Whether Start shows its turning mark, the window saying something runs (OB-309). */
+    static boolean showsSomethingRuns(TrainControlUI ui)
+    {
+        return Reflect.call(TrainControlUI.class, ui, "isShowingSomethingRuns");
+    }
 
     /**
      * @param ui the window

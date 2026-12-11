@@ -36,11 +36,11 @@ public final class UpdateFlow
     public static String LATEST_VERSION = "";
     public static String LATEST_DOWNLOAD_URL = "";
 
-    // The release download's size and digest, where given, so Download & Update can reject one cut short (FR-125)
+    // The release download's size and digest, where given, so Download & Update can reject one cut short
     public static long LATEST_DOWNLOAD_SIZE = -1;
     public static String LATEST_DOWNLOAD_DIGEST = null;
 
-    // Download & Update from its question to the exit (FR-125): armed by `closeForTheUpdate`, disarmed whatever the
+    // Download & Update from its question to the exit: armed by `closeForTheUpdate`, disarmed whatever the
     // exit does, taken by `WindowClosed`.
     public final SelfUpdate.HandOver updateHandOver = new SelfUpdate.HandOver();
 
@@ -64,7 +64,7 @@ public final class UpdateFlow
     }
 
     /**
-     * Download, Download & Update and Cancel; Download and Cancel without a jar to replace (FR-125).  Download is the
+     * Download, Download & Update and Cancel; Download and Cancel without a jar to replace.  Download is the
      * default: Download & Update closes TrainControl, and a reflex Enter must not do that.
      */
     public static UpdateChoice askAboutTheUpdate(Component parent, String latest, String running, boolean canInstall)
@@ -93,7 +93,7 @@ public final class UpdateFlow
         return UpdateChoice.CANCEL;
     }
 
-    /** Help > Download Update: asks what to do with the new version, then does it (FR-125). */
+    /** Help > Download Update: asks what to do with the new version, then does it. */
     public void offerTheUpdate()
     {
         final File jar = SelfUpdate.runningJar(UpdateFlow.class);
@@ -106,7 +106,7 @@ public final class UpdateFlow
 
     /**
      * Downloads the new version with its progress on the menu item; then Download says where it is, and Download &
-     * Update installs it (FR-125).  One Download & Update at a time: a second, while one is under way, is refused
+     * Update installs it.  One Download & Update at a time: a second, while one is under way, is refused
      * rather than stacked.
      *
      * @param jar the running jar, or null
@@ -310,7 +310,10 @@ public final class UpdateFlow
         return false;
     }
 
-    /** Runs `then` once no modal dialog shows (FR-125); true when it ran at once. */
+    /**
+     * Runs `then` on the event thread now and returns true, or once no modal dialog is showing, looking again every
+     * `pollMs` (FR-125):`System.exit` inside a modal dialog closed it with the typing unapplied.
+     */
     public static boolean whenNoModalDialog(final Runnable then, final java.util.function.BooleanSupplier dialogShowing,
         int pollMs)
     {

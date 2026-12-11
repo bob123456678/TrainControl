@@ -1,6 +1,5 @@
 package ui;
 
-import support.ProgramConstants;
 import java.awt.Color;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
@@ -246,7 +245,7 @@ public class testARunsCaptionsSpeakInItsColours
             assertTrue(ahead > 0, "no caption along " + mover.getName() + "'s run is in the route's blue");
 
             // THE AUTO TAB'S BADGE AND TEXT, the window's label blue (Adam: "match the color of the text and pills to
-            // the darker blue used on text labels"): every card whose badge is neither idle gray nor home teal, and
+            // the darker blue used on text labels"): every card whose badge is not idle gray, and
             // every destination not in red
             List<AutonomyLocomotiveStatus> cards = new ArrayList<>();
 
@@ -264,7 +263,7 @@ public class testARunsCaptionsSpeakInItsColours
             {
                 Color badge = ((JLabel) badgeField.get(card)).getBackground();
 
-                if (badge.equals(Color.LIGHT_GRAY) || badge.equals(ProgramConstants.colour(TrainControlUI.class, "COLOR_AT_HOME"))) continue;
+                if (badge.equals(Color.LIGHT_GRAY)) continue;
 
                 blueBadges++;
 

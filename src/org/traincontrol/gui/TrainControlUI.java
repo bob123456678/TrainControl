@@ -362,9 +362,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     private int numLocMappings = (Integer) Preference.LOC_MAPPING_PAGES.fallback;
     
     // Keyboard colors
-    // The teal the graph outlines a station with when its home locomotive is standing there, shared so
-    // the locomotive list can say the same thing in the same color
-    private static final Color COLOR_AT_HOME = new Color(0, 200, 210);
 
     public JCheckBoxMenuItem greyStationLabelsMenuItem;
 
@@ -5220,7 +5217,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     private static volatile boolean unattended = false;
 
     /** Declares that no person is present to answer a dialog. */
-    public static void setUnattended(boolean value)
+    private static void setUnattended(boolean value)
     {
         unattended = value;
     }
@@ -6503,7 +6500,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** For tests only: runs on the renderer thread just BEFORE a render is posted, so a request finds one in flight. */
     private static volatile Runnable beforeARenderIsPosted;
     /** For tests only: runs on Execute Timetable's thread just before its run, once the press has counted the stops. */
-    public static volatile Runnable beforeATimetableRuns;
+    private static volatile Runnable beforeATimetableRuns;
 
     /** For tests only: runs on Start's run thread before the run takes up its claim, so a stop can land between. */
     private static volatile Runnable beforeStartsRunTakesItsClaim;
@@ -15057,7 +15054,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return session != null && session.hasErrors();
     }
 
-    /** Why autonomy will not start, translated (MT-263): station layout, errors, blocking problems, then the trains. */
+    /**
+     * Why autonomy will not start, translated (MT-263), for the Start item, the API and the Start dialog alike: station
+     * layout, errors, blocking problems, then the trains.
+     */
     private String whyAutonomyWillNotStart()
     {
         // The guard's own first reason; the rule below knows only the setup and would say "wait for the trains".  A
@@ -15298,7 +15298,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         });
     }
 
-    public boolean isShowingSomethingRuns()
+    private boolean isShowingSomethingRuns()
     {
         return this.startAutonomy != null && this.startAutonomy.getIcon() instanceof TurningArc;
     }

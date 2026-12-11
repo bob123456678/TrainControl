@@ -136,7 +136,7 @@ public class testTheRunDoorsShareOneStart
             final java.util.concurrent.atomic.AtomicBoolean going = new java.util.concurrent.atomic.AtomicBoolean(true);
             final List<String> asked = answeringAll(ui, going);
 
-            TrainControlUI.beforeATimetableRuns = timetables::incrementAndGet;
+            Reflect.set(TrainControlUI.class, null, "beforeATimetableRuns", (Runnable) timetables::incrementAndGet);
 
             try
             {
@@ -155,7 +155,7 @@ public class testTheRunDoorsShareOneStart
             }
             finally
             {
-                TrainControlUI.beforeATimetableRuns = null;
+                Reflect.set(TrainControlUI.class, null, "beforeATimetableRuns", null);
                 going.set(false);
             }
         });

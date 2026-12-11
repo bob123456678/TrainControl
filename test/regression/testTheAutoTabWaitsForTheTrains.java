@@ -14,6 +14,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
 import static regression.testNoSetupEditDuringARun.WAITING_FOR_THE_TRAINS;
 import static regression.testNoSetupEditDuringARun.closingEveryQuestion;
+import static regression.testNoSetupEditDuringARun.showsSomethingRuns;
 import static regression.testTheImportDoorReadsAnOldFile.closeTheEditor;
 import org.traincontrol.util.I18n;
 import static regression.testNoSetupEditDuringARun.control;
@@ -249,7 +250,7 @@ public class testTheAutoTabWaitsForTheTrains
                     }
 
                     // and Start turning, as it does whenever anything runs (OB-309)
-                    if (!ui.isShowingSomethingRuns()) offeredAtTheClick.add("no turning mark on Start (OB-309)");
+                    if (!showsSomethingRuns(ui)) offeredAtTheClick.add("no turning mark on Start (OB-309)");
                 }
                 catch (ReflectiveOperationException e)
                 {

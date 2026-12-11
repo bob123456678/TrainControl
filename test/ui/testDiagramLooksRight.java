@@ -4691,7 +4691,7 @@ public class testDiagramLooksRight
      * A train standing at its home is shown by a little house on the Auto tab, not by a teal badge (MT-709), in the
      * same spot as the (i): `AutonomyLocomotiveStatus.markFor` chooses the card's mark.
      *
-     * MUTATION: put the teal back, or the house away, and this fails.
+     * MUTATION: put the house away, and this fails.
      */
     @Test
     public void testATrainAtHomeShowsAHouseNotTeal() throws Exception
@@ -4742,10 +4742,6 @@ public class testDiagramLooksRight
         }
 
         assertTrue(ink > 20, "the house draws " + ink + " pixels of blue");
-
-        // and no teal: the card's at-home branch no longer paints the badge in COLOR_AT_HOME
-        assertFalse(SourceOf.allCode().contains("setBackground(TrainControlUI.COLOR_AT_HOME)"), "the Auto tab still paints a train at"
-            + " its home teal - Adam: \"instead of making home locations teal, put a little house icon\"");
     }
 
     /**
