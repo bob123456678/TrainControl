@@ -32,6 +32,7 @@ import java.util.Set;
 import java.util.TreeMap;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import java.util.function.IntSupplier;
 import java.util.function.Predicate;
@@ -5532,14 +5533,15 @@ public class MarklinControlStation implements ViewListener, ModelListener
                                     
                                     // Finding the subnets pings each adapter's gateway, so it too runs behind the sign
                                     final List<String> subnets = new ArrayList<>();
+                                    final AtomicBoolean canceled = new AtomicBoolean();
 
                                     initIP = screen.whileTheSignSays(I18n.t("ui.detectCentralStationAttempt"), sign ->
                                     {
                                         subnets.addAll(CSDetect.getLocalSubnet());
 
                                         return CSDetect.detectCentralStation(subnets, subnet ->
-                                            sign.accept(I18n.f("ui.detectCentralStationOnSubnet", subnet)));
-                                    });
+                                            sign.accept(I18n.f("ui.detectCentralStationOnSubnet", subnet)), canceled);
+                                    }, canceled);
 
                                     if (initIP == null)
                                     {

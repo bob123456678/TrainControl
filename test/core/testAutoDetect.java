@@ -2,6 +2,7 @@ package core;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.marklin.udp.CSDetect;
@@ -43,7 +44,8 @@ public class testAutoDetect
         for (int i = 0; i < numAttempts; i++)
         {
             long start = System.currentTimeMillis();
-            if (targetIP.equals(CSDetect.detectCentralStation(CSDetect.getLocalSubnet(), subnet -> { }))) success++;
+            String found = CSDetect.detectCentralStation(CSDetect.getLocalSubnet(), subnet -> { }, new AtomicBoolean());
+            if (targetIP.equals(found)) success++;
             times.add(System.currentTimeMillis() - start);
         }
         
@@ -74,7 +76,8 @@ public class testAutoDetect
     @Test
     public void test404() throws Exception
     {   
-        CS2File parser = new CS2File(CSDetect.detectCentralStation(CSDetect.getLocalSubnet(), subnet -> { }), null);
+        CS2File parser = new CS2File(CSDetect.detectCentralStation(CSDetect.getLocalSubnet(), subnet -> { },
+            new AtomicBoolean()), null);
                    
         boolean is260_plus = parser.isNotFoundError(parser.getCS3LocDBUrl(260));
         boolean isOld = parser.isNotFoundError(parser.getCS3LocDBUrl(250));
