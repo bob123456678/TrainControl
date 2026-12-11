@@ -852,9 +852,11 @@ public class testLocIconCrop
             final org.traincontrol.marklin.MarklinLocomotive loc = new org.traincontrol.marklin.MarklinLocomotive(model,
                 87, org.traincontrol.marklin.MarklinLocomotive.decoderType.MM2, "OB-597 slow picture");
 
-            // PRESSED IN LOCOMOTIVE SETTINGS, opened before the picture is set so that it fetches nothing itself
-            assertTrue(support.SettingsWindow.open(ui, loc, org.traincontrol.gui.locomotive.LocomotiveSettingsWindow.Tab
-                .LOCOMOTIVE, null), "the settings window did not open");
+            // PRESSED IN LOCOMOTIVE SETTINGS, open on a locomotive with no picture: on this one it would fetch it too
+            assertTrue(support.SettingsWindow.open(ui, new org.traincontrol.marklin.MarklinLocomotive(model, 88,
+                org.traincontrol.marklin.MarklinLocomotive.decoderType.MM2, "OB-597 no picture"),
+                org.traincontrol.gui.locomotive.LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null),
+                "the settings window did not open");
 
             final org.traincontrol.gui.locomotive.LocomotiveSettingsWindow window = support.SettingsWindow.awaited();
             final TrainControlUI actions = ui;
