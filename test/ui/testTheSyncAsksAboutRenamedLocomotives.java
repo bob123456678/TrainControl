@@ -1953,11 +1953,14 @@ public class testTheSyncAsksAboutRenamedLocomotives
                 return null;
             });
 
-            // The station's own locomotive list is read, not the folder's: the railway is already loaded
+            // The station's own locomotive list is read, not the folder's; then the railway's folder is put back, as a
+            // Sync on the station's layout reads the station's pages in place of the railway's (OB-595)
+            String railway = TrainControlUI.getPrefs().get(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, "");
             StationRig.layoutFolder("");
             ((org.traincontrol.marklin.file.CS2File) Reflect.get(MarklinControlStation.class, rig.model, "fileParser"))
                 .setDefaultLayoutDataLoc();
             rig.model.syncWithCS2();
+            StationRig.layoutFolder(railway);
 
             appliedRename(rig, ui);
 
