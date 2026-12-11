@@ -800,6 +800,131 @@ public class testLocIconCrop
     }
 
     /**
+     * Fetching the Central Station's picture shows the busy sign, a second press while it waits fetches nothing more,
+     * and a failure is said in front of the window rather than only in the log (OB-597).
+     *
+     * MUTATION: drop the `fetchingAPicture` check, fetch on a thread of its own again, or only log the failure, and
+     * this fails.
+     */
+    @Test
+    public void testFetchingACentralStationPictureShowsTheBusySignOnce() throws Exception
+    {
+        if (java.awt.GraphicsEnvironment.isHeadless()) throw new org.testng.SkipException("the window needs a display");
+
+        support.LayoutSandbox sandbox = null;
+        org.traincontrol.marklin.MarklinControlStation model = null;
+        TrainControlUI ui = null;
+
+        // A STATION THAT HOLDS ITS ANSWER until let go, then has no such picture; a pool, so a second fetch is counted
+        final java.util.concurrent.CountDownLatch letGo = new java.util.concurrent.CountDownLatch(1);
+        final java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
+        final java.util.concurrent.ExecutorService pool = java.util.concurrent.Executors.newCachedThreadPool();
+        final com.sun.net.httpserver.HttpServer station = com.sun.net.httpserver.HttpServer.create(
+            new java.net.InetSocketAddress("127.0.0.1", 0), 0);
+
+        station.setExecutor(pool);
+        station.createContext("/", exchange ->
+        {
+            asked.incrementAndGet();
+
+            try
+            {
+                letGo.await(30, java.util.concurrent.TimeUnit.SECONDS);
+            }
+            catch (InterruptedException e)
+            {
+                Thread.currentThread().interrupt();
+            }
+
+            exchange.sendResponseHeaders(404, -1);
+            exchange.close();
+        });
+        station.start();
+
+        try
+        {
+            sandbox = support.LayoutSandbox.open();
+            model = support.TestStation.simulated();
+            ui = windowOver(model);
+
+            final TrainControlUI window = ui;
+            final String url = "http://127.0.0.1:" + station.getAddress().getPort() + "/ob597.png";
+            final String busy = org.traincontrol.util.I18n.t("ui.busySyncingWithCS");
+            final org.traincontrol.marklin.MarklinLocomotive loc = new org.traincontrol.marklin.MarklinLocomotive(model,
+                87, org.traincontrol.marklin.MarklinLocomotive.decoderType.MM2, "OB-597 slow picture");
+
+            loc.setImageURL(url);
+
+            // THE FIRST PRESS: the fetch waits on the station behind the busy sign
+            javax.swing.SwingUtilities.invokeLater(() -> window.locIconActions().recropLocIcon(loc, window));
+
+            assertTrue(Settle.until(() -> asked.get() == 1, 10000), "the crop mark did not fetch the picture");
+
+            assertTrue(Settle.until(() ->
+            {
+                java.util.List<String> says = Components.busySignsIfAnswering(2000);
+
+                return says != null && says.contains(busy);
+            }, 5000), "no busy sign while the Central Station's picture is fetched, so the window looks idle (OB-597)");
+
+            // THE SECOND PRESS while it waits; the busy sign answering means the press has run
+            javax.swing.SwingUtilities.invokeLater(() -> window.locIconActions().recropLocIcon(loc, window));
+
+            assertNotNull(Components.busySignsIfAnswering(5000), "the event thread stopped answering");
+
+            assertFalse(Settle.until(() -> asked.get() > 1, 2000), "a second press started a second fetch of the"
+                + " picture while the first was still waiting (OB-597)");
+
+            // THE FAILURE, said in front of the window
+            letGo.countDown();
+
+            final javax.swing.JDialog[] said = new javax.swing.JDialog[1];
+
+            Settle.until(() ->
+            {
+                for (java.awt.Window w : java.awt.Window.getWindows())
+                {
+                    if (!(w instanceof javax.swing.JDialog) || !w.isShowing()) continue;
+
+                    javax.swing.JOptionPane pane = Components.inside(((javax.swing.JDialog) w).getContentPane(),
+                        javax.swing.JOptionPane.class);
+
+                    if (pane != null && String.valueOf(pane.getMessage()).contains(url)) said[0] = (javax.swing.JDialog) w;
+                }
+
+                return said[0] != null;
+            }, 20000);
+
+            assertNotNull(said[0], "a picture the Central Station did not send is only logged; the user is not told"
+                + " (OB-597)");
+
+            assertSame(said[0].getOwner(), ui, "the failure is not said in front of the window that asked");
+
+            javax.swing.SwingUtilities.invokeAndWait(said[0]::dispose);
+
+            assertTrue(Components.busySignsIfAnswering(5000).isEmpty(), "the busy sign stayed up after the fetch failed");
+
+            assertNull(loc.getLocalImageURL(), "a failed fetch set an icon");
+
+            assertEquals(asked.get(), 1, "the picture was fetched more than once");
+        }
+        finally
+        {
+            letGo.countDown();
+
+            station.stop(0);
+
+            pool.shutdownNow();
+
+            closeTheWindow(ui);
+
+            if (model != null) model.stop();
+
+            if (sandbox != null) sandbox.close();
+        }
+    }
+
+    /**
      * A picture that cannot be read, picked with the wrench, is refused by name and leaves the locomotive's icon as it
      * was, in the locomotive and in the database once saved (FR-022). Crop is unticked, the case the guard once missed.
      *
