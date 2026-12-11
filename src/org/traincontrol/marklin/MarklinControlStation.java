@@ -817,8 +817,11 @@ public class MarklinControlStation implements ViewListener, ModelListener
                 Math.max(couldNotBeRead, parser.getPagesTheIndexNamed())));
         }
 
-        // On the station's layout a page that would not read keeps every page in use, logged by the parser (OB-595)
-        if (couldNotBeRead > 0 && parser.isFromStation() && !this.layoutDB.getItemNames().isEmpty())
+        // The station's pages read again over pages in use (OB-595): a page that would not read keeps them all, logged
+        // by the parser, and the prune below is left to the first read, so a sensor only an event showed is still asked
+        final boolean readAgain = parser.isFromStation() && !this.layoutDB.getItemNames().isEmpty();
+
+        if (couldNotBeRead > 0 && readAgain)
         {
             this.lastSyncPartial = true;
             return;
@@ -870,7 +873,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
         {
             this.logf(java.util.logging.Level.WARNING, "layout.pruningSkippedPageUnreadable", couldNotBeRead);
         }
-        else if (!feedbackAddresses.isEmpty())
+        else if (!feedbackAddresses.isEmpty() && !readAgain)
         {
             // A sensor a route or an autonomy point watches is kept, drawn or not: their waits read the record
             Set<Integer> inUse = sensorsInUse();
