@@ -559,6 +559,127 @@ public class testASyncOwedWaitsForTheEditor
         }
     }
 
+    /**
+     * With a station rather than a simulation, the sync a door runs after its own edit (Disable Auto Execution, no
+     * editor open) says its failure once, over the main window, as a pressed Sync says it (OB-596).
+     *
+     * MUTATION: in `TrainControlUI.runTheOwedSync`, leave out the `offerSyncRetry` call, and nothing is said.
+     */
+    @Test(timeOut = 120000)
+    public void testAnEditsSyncThatFailsSaysSoOverTheMainWindow() throws Exception
+    {
+        final String route = aStationRoute("fails", 4782, 242);
+
+        asAStation(() ->
+        {
+            try (Answering answering = Answering.start(message -> Answering.pressAt(1)))
+            {
+                disarm(route);
+
+                saidTheFailureOnce(answering);
+            }
+        });
+    }
+
+    /**
+     * The same for the owed sync an editor's closing runs (`editorGone`'s `doSync(null)`).
+     *
+     * MUTATION: in `TrainControlUI.runTheOwedSync`, test `synced == -2` for the failure, and nothing is said.
+     */
+    @Test(timeOut = 120000)
+    public void testAnOwedSyncThatFailsSaysSoOverTheMainWindow() throws Exception
+    {
+        final java.util.concurrent.atomic.AtomicBoolean owed = (java.util.concurrent.atomic.AtomicBoolean)
+            Reflect.get(TrainControlUI.class, ui, "syncOwed");
+
+        asAStation(() ->
+        {
+            try (Answering answering = Answering.start(message -> Answering.pressAt(1)))
+            {
+                owed.set(true);
+
+                SwingUtilities.invokeLater(() -> ui.doSync(null));
+
+                saidTheFailureOnce(answering);
+            }
+        });
+    }
+
+    /**
+     * A failed owed sync says nothing once the main window no longer shows, as when the application closes.
+     *
+     * MUTATION: in `TrainControlUI.runTheOwedSync`, drop `isShowing()`, and the failure is said over a hidden window.
+     */
+    @Test(timeOut = 120000)
+    public void testAnOwedSyncThatFailsSaysNothingOnceTheWindowIsGone() throws Exception
+    {
+        final java.util.concurrent.atomic.AtomicBoolean owed = (java.util.concurrent.atomic.AtomicBoolean)
+            Reflect.get(TrainControlUI.class, ui, "syncOwed");
+
+        asAStation(() ->
+        {
+            try (Answering answering = Answering.start(message -> Answering.pressAt(1)))
+            {
+                SwingUtilities.invokeAndWait(() -> ui.setVisible(false));
+                owed.set(true);
+
+                SwingUtilities.invokeLater(() -> ui.doSync(null));
+
+                assertTrue(Components.waitFor(() -> syncs() > 0, 20000), "the owed sync did not run");
+
+                Components.waitFor(() -> false, QUIET_MS);
+
+                assertEquals(answering.asked(), new ArrayList<String>(), "a failed sync spoke with no window to tell");
+            }
+            finally
+            {
+                SwingUtilities.invokeAndWait(() -> ui.setVisible(true));
+                Components.settle();
+            }
+        });
+    }
+
+    /** Runs `claim` with the session taken for a station's: a simulation's failed syncs are expected and said nowhere. */
+    private static void asAStation(Claim claim) throws Exception
+    {
+        final java.lang.reflect.Field simulation = Reflect.field(MarklinControlStation.class, "simulation");
+
+        simulation.setBoolean(model, false);
+
+        try
+        {
+            claim.run();
+        }
+        finally
+        {
+            simulation.setBoolean(model, true);
+        }
+    }
+
+    private interface Claim
+    {
+        void run() throws Exception;
+    }
+
+    /** One failure question, the pressed Sync's own, over the main window, after one sync. */
+    private static void saidTheFailureOnce(Answering answering) throws Exception
+    {
+        assertTrue(answering.awaitAsked(1, 20000), "the failed sync said nothing; the station saw: " + station.log());
+
+        Components.waitFor(() -> false, QUIET_MS);
+
+        final String why = model.getLastSyncError();
+
+        assertEquals(syncs(), 1, "the syncs: " + station.log());
+        assertEquals(answering.asked(), java.util.Collections.singletonList(I18n.f("ui.syncFailedRetry",
+            why == null ? I18n.t("ui.errorSyncFailedSeeLog") : why)), "not the pressed Sync's failure, once");
+
+        final Answering.Question said = answering.questions().get(0);
+
+        assertEquals(said.title, I18n.t("ui.syncFailedTitle"), "not the pressed Sync's title");
+        assertEquals(said.owner, ui, "the failure did not hang off the main window");
+    }
+
     /** The main window's log as it shows. */
     private static String logText()
     {

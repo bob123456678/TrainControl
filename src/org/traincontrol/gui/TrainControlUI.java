@@ -6161,6 +6161,16 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         if (anEditorIsOpenOrOnItsWay() || !syncOwed.get()) return SYNC_OWED;
 
         int synced = syncNow();
+        // Said as a pressed Sync says it, over the main window while it shows (OB-596); a simulation's syncs are expected
+        // to fail, and a closed window has nobody to tell
+        if (synced == -1 && !this.model.isSimulation())
+        {
+            final String why = this.model.getLastSyncError();
+            SwingUtilities.invokeLater(() ->
+            {
+                if (isShowing()) offerSyncRetry(this, why, () -> doSync(this));
+            });
+        }
 
         return synced == SYNC_ALREADY_RUNNING ? SYNC_OWED : synced;
     }

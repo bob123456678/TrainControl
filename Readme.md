@@ -483,6 +483,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where each log line was printed several times, and closed windows were kept in memory, when a program that uses the Java API closed and reopened the connection more than once.
         - Central Station
             - Fixed a bug where the search for the Central Station could not be canceled when you pressed `Auto-Detect` at start-up.
+            - Fixed a bug where a failed sync with the Central Station was said only in the log, not with the `Sync failed` message that `Sync Database w/ Central Station` shows, when TrainControl synced on its own after you changed a route or a locomotive or closed the track diagram editor.
 * v3.1.7 [12/09/2026]
     - New Features
         - Autonomy
