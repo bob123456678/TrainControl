@@ -45,7 +45,7 @@ public class testASlowStationCannotHangTheWindow
         "TrainControlUI.java#repaintIcon = OFF THE EVENT THREAD: the ImageLoader executor",
         "TrainControlUI.java#renderActiveLoc = OFF THE EVENT THREAD: the ImageLoaderLoc executor",
         "UpdateFlow.java#downloadTheUpdate = OFF THE EVENT THREAD: its own thread",
-        "LocomotiveIconActions.java#cropTheCentralStationPicture = OFF THE EVENT THREAD: its own fetching thread",
+        "LocomotiveIconActions.java#cropTheCentralStationPicture = OFF THE EVENT THREAD: BusyDialog.run's worker",
         "ManualSync.java#askAndApply = OFF THE EVENT THREAD: the pressed Sync's thread, since it answers through"
             + " invokeAndWait",
         "LocomotiveSelectorItem.java#LocomotiveSelectorItem = OFF THE EVENT THREAD: the image loader",
