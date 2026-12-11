@@ -485,6 +485,8 @@ Tab icons provided by Freepik.
             - Fixed a bug where the search for the Central Station could not be canceled when you pressed `Auto-Detect` at start-up.
             - Fixed a bug where the track diagram kept outdated switch addresses and protocols when you used `Sync Database w/ Central Station` on the Central Station's layout.
             - Fixed a bug where there was no busy sign, and no message when the picture could not be read, when you cropped a locomotive's Central Station picture in `Locomotive Settings`.
+        - Locomotive Control
+            - Fixed a bug where a function button kept the icon of the locomotive you drove before when you changed locomotives while its icons were still loading in the main window.
 * v3.1.7 [12/09/2026]
     - New Features
         - Autonomy
