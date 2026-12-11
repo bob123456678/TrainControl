@@ -4733,10 +4733,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         letTheWholeWindowDriveTrains();
     }
 
-    /**
-     * The hourglass in an empty diagram's place, sized to the page shown, while the build waits for its pictures; the
-     * drawing replaces it (OB-467).  Event thread only.
-     */
+    /** The hourglass an empty diagram shows while the build waits for its pictures (OB-467).  Event thread only. */
     private void showTheDiagramIsLoadingIfBlank()
     {
         if (InnerLayoutPanel.getComponentCount() > 0 || this.model == null || this.model.getLayoutList().isEmpty())
