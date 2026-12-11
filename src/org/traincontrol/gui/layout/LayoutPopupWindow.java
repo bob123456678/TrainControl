@@ -305,6 +305,14 @@ public class LayoutPopupWindow extends PositionAwareJFrame
             {
                 LayoutDiagram shown = this.parent.getModel().getLayout(
                     this.parent.getModel().getLayoutList().get(index));
+
+                // A reread may have removed the page since the list was read
+                if (shown == null)
+                {
+                    this.parent.getModel().logf("layout.ui.logPopupLayoutPageNotExist", page);
+                    return;
+                }
+
                 Map<LayoutDiagramComponent, LayoutDiagramComponent> same = keepTheSame ? sameSquares(shown) : null;
                 boolean kept = same != null && this.grid.keep(same);
                 this.layout = shown;
