@@ -11,6 +11,7 @@ import java.net.InetSocketAddress;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.prefs.Preferences;
 import javax.swing.JOptionPane;
@@ -253,7 +254,8 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
                 }
             };
 
-            Object found = new org.traincontrol.gui.Startup().whileTheSignSays(I18n.t("ui.detectCentralStationAttempt"), scan);
+            Object found = new org.traincontrol.gui.Startup().whileTheSignSays(I18n.t("ui.detectCentralStationAttempt"),
+                scan, new java.util.concurrent.atomic.AtomicBoolean());
 
             assertEquals(found, "found", "the busy sign was not on screen while the scan ran");
 
@@ -309,7 +311,7 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
             }
 
             return labels;
-        });
+        }, new java.util.concurrent.atomic.AtomicBoolean());
 
         assertTrue(said.contains(reworded), "the start-up screen's sign did not take the station's words: " + said);
 
@@ -333,6 +335,59 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
             + "was happening: " + search.signSaid);
         assertTrue(search.saidOffTheEventThread.isEmpty(), "the sign's words were changed from the search's own "
             + "thread, not the event thread: " + search.saidOffTheEventThread);
+    }
+
+    /**
+     * OB-594: Cancel on the start-up sign ends the search within about a second, before the next subnet, and start-up
+     * goes on as after a search that found nothing.  Each subnet's 254 silent hosts take about ten seconds uncanceled.
+     *
+     * MUTATION: in `CSDetect.detectCentralStation`, drop the host task's `if (canceled.get()) return null;` and this
+     * fails.
+     */
+    @Test(timeOut = 90000)
+    public void testCancelOnTheSignEndsTheSearchAsIfNothingWasFound() throws Exception
+    {
+        Search search = searchWithNobodyThere(254, true);
+
+        assertTrue(search.canceledAt > 0, "the busy sign offered no Cancel, so the search could only be waited out");
+        long tookMs = (search.toldAt - search.canceledAt) / 1000000;
+        assertTrue(search.toldAt > 0 && tookMs < 1500, "the search went on " + tookMs + " ms after Cancel");
+        assertTrue(!search.signSaid.contains(I18n.f("ui.detectCentralStationOnSubnet", SECOND + "x")),
+            "the canceled search went on to the next subnet: " + search.signSaid);
+
+        List<Answering.Question> asked = search.asked;
+        assertEquals(asked.size(), 4, "start-up did not go on as after an empty search: " + search.asked);
+        assertEquals(asked.get(1).message, I18n.t("ui.noCentralStationDetected"), "the canceled search was not told");
+        assertEquals(asked.get(2).title, I18n.t("ui.ipAddressInputTitle"), "the address was not asked for again");
+    }
+
+    /**
+     * OB-594: once a canceled search has ended, no thread is still probing hosts for it.
+     *
+     * MUTATION: in `CSDetect.detectCentralStation`, move the host task's `if (canceled.get()) return null;` to the top
+     * of the result loop and this fails.
+     */
+    @Test(timeOut = 90000)
+    public void testNoProbeRunsOnAfterCancel() throws Exception
+    {
+        Search search = searchWithNobodyThere(254, true);
+
+        assertTrue(search.canceledAt > 0, "the busy sign offered no Cancel, so the search could only be waited out");
+        assertTrue(search.toldAt > 0 && search.scanning.isEmpty(), "threads still probed hosts after the canceled "
+            + "search ended: " + search.scanning);
+    }
+
+    /**
+     * OB-594: the start-up sign's Cancel says it stops the search, not the sync's "keep everything as it was".
+     *
+     * MUTATION: in `Startup.whileTheSignSays`, give the sign `I18n.t("ui.busyCancelTip")` and this fails.
+     */
+    @Test(timeOut = 60000)
+    public void testTheSignsCancelSaysItStopsTheSearch() throws Exception
+    {
+        Search search = searchWithNobodyThere();
+
+        assertEquals(search.cancelTip, I18n.t("ui.detectCancelTip"), "the start-up sign's Cancel has the wrong tooltip");
     }
 
     /**
@@ -671,17 +726,26 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
         final List<String> signSaid = Collections.synchronizedList(new ArrayList<>());
         final List<Boolean> signOnTop = Collections.synchronizedList(new ArrayList<>());
         final List<String> saidOffTheEventThread = Collections.synchronizedList(new ArrayList<>());
+        final List<String> scanning = Collections.synchronizedList(new ArrayList<>());
         List<Answering.Question> asked;
+        volatile long canceledAt, toldAt;
+        volatile String cancelTip;
     }
 
     /** How long a search over the two empty subnets may take, well inside the claims' timeOut. */
     private static final long SEARCH_WAIT_MS = 30000;
 
-    /**
-     * Presses Auto-Detect at start-up over two empty subnets, two hosts each, then Cancel on the address asked next.  The
-     * hooks go back only once start-up has ended: a start-up still running without them would scan the real network.
-     */
     private static Search searchWithNobodyThere() throws Exception
+    {
+        return searchWithNobodyThere(2, false);
+    }
+
+    /**
+     * Presses Auto-Detect at start-up over two empty subnets of `hosts` each, Cancel on the sign a second after it
+     * opens where `cancel`, then Cancel on the address asked next.  The hooks go back only once start-up has ended: a
+     * start-up still running without them would scan the real network.
+     */
+    private static Search searchWithNobodyThere(int hosts, boolean cancel) throws Exception
     {
         final Search search = new Search();
         final Object subnetsBefore = support.Reflect.get(CSDetect.class, null, "subnetsForATest");
@@ -696,7 +760,25 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
             if (event.getID() != java.awt.event.WindowEvent.WINDOW_OPENED || !(event.getSource() instanceof BusyDialog))
                 return;
 
-            search.signOnTop.add(((BusyDialog) event.getSource()).isAlwaysOnTop());
+            final BusyDialog sign = (BusyDialog) event.getSource();
+            search.signOnTop.add(sign.isAlwaysOnTop());
+            for (javax.swing.JButton b : support.Components.all(sign, javax.swing.JButton.class, null))
+            {
+                if (I18n.t("ui.cancel").equals(b.getText())) search.cancelTip = b.getToolTipText();
+            }
+
+            javax.swing.Timer press = new javax.swing.Timer(1000, e ->
+            {
+                for (javax.swing.JButton b : support.Components.all(sign, javax.swing.JButton.class, null))
+                {
+                    if (!sign.isShowing() || !I18n.t("ui.cancel").equals(b.getText())) continue;
+
+                    search.canceledAt = System.nanoTime();
+                    b.doClick();
+                }
+            });
+            press.setRepeats(false);
+            if (cancel) press.start();
 
             for (javax.swing.JLabel label : support.Components.all((BusyDialog) event.getSource(),
                 javax.swing.JLabel.class, null))
@@ -726,10 +808,24 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
 
         Toolkit.getDefaultToolkit().addAWTEventListener(opened, AWTEvent.WINDOW_EVENT_MASK);
         support.Reflect.set(CSDetect.class, null, "subnetsForATest", java.util.Arrays.asList(FIRST, SECOND));
-        support.Reflect.set(CSDetect.class, null, "hostsPerSubnet", 2);
+        support.Reflect.set(CSDetect.class, null, "hostsPerSubnet", hosts);
 
         try (Answering answering = Answering.start(message ->
         {
+            if (noStation.equals(message))
+            {
+                search.toldAt = System.nanoTime();
+
+                for (Map.Entry<Thread, StackTraceElement[]> t : Thread.getAllStackTraces().entrySet())
+                {
+                    for (StackTraceElement frame : t.getValue())
+                    {
+                        if (frame.getClassName().equals(CSDetect.class.getName()))
+                            search.scanning.add(t.getKey().getName());
+                    }
+                }
+            }
+
             if (noStation.equals(message) || noAddress.equals(message)) return null;
 
             return Answering.press(I18n.t(prompts.incrementAndGet() == 1 ? "ui.autoDetect" : "ui.cancel"));

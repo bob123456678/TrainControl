@@ -216,7 +216,7 @@ public class testCancelingASync
 
         AtomicBoolean offered = new AtomicBoolean(true);
         BusyDialog.Closer busy = BusyDialog.showUntilClosed(null, I18n.t("ui.busySyncingWithCS"),
-            () -> asked.add("asked"), offered::get);
+            () -> asked.add("asked"), offered::get, I18n.t("ui.busyCancelTip"));
 
         try
         {
@@ -257,7 +257,7 @@ public class testCancelingASync
         SwingUtilities.invokeAndWait(() ->
         {
             javax.swing.JDialog quick = new javax.swing.JDialog();
-            quick.add(BusyDialog.cancelRow(() -> false, () -> asked.incrementAndGet() > 0, null));
+            quick.add(BusyDialog.cancelRow(() -> false, () -> asked.incrementAndGet() > 0, null, null));
             quick.pack();
             quick.dispose();
         });
@@ -443,6 +443,7 @@ public class testCancelingASync
             assertNotNull(busy, "the busy window is up while " + path + " hangs");
             AbstractButton cancel = Components.withText(busy, I18n.t("ui.cancel"));
             assertNotNull(cancel, "with Cancel");
+            assertEquals(cancel.getToolTipText(), I18n.t("ui.busyCancelTip"), "the sync's Cancel says what it gives up");
             // Offered by the window's 100 ms recheck once the read waits; pressed grayed before that, it did nothing
             assertTrue(Components.waitFor(cancel::isEnabled, 10000), "Cancel is offered while " + path + " hangs");
 

@@ -6234,7 +6234,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         if (!SwingUtilities.isEventDispatchThread())
         {
             BusyDialog.Closer busy = BusyDialog.showUntilClosed(this, I18n.t("ui.busySyncingWithCS"),
-                this.model::cancelSync, this.model::isSyncWaiting);
+                this.model::cancelSync, this.model::isSyncWaiting, I18n.t("ui.busyCancelTip"));
             try
             {
                 return this.model.syncWithCS2();

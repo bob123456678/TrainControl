@@ -21,8 +21,12 @@ public interface StartUpScreen
     /** A start-up message box, waited for and on top (OB-445, OB-480). */
     void tell(String said) throws InterruptedException;
 
-    /** Runs `slow` behind the busy sign, which `slow` may reword through its argument; call it off the event thread. */
-    <T> T whileTheSignSays(String message, java.util.function.Function<java.util.function.Consumer<String>, T> slow);
+    /**
+     * Runs `slow` behind the busy sign, which `slow` may reword through its argument; call it off the event thread.
+     * The sign's Cancel sets `canceled`, for `slow` to heed (OB-594).
+     */
+    <T> T whileTheSignSays(String message, java.util.function.Function<java.util.function.Consumer<String>, T> slow,
+        java.util.concurrent.atomic.AtomicBoolean canceled);
 
     /** Wires the window to the station on the event thread and waits; false where the build failed (logged). */
     boolean wire(View window, ViewListener station) throws InterruptedException;

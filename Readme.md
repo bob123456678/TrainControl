@@ -475,6 +475,8 @@ Tab icons provided by Freepik.
             - Fixed a bug where `Execute Timetable`, autonomy or a train sent by hand stopped with an error when a program that uses the Java API deleted a locomotive just as its journey was starting.
             - Fixed a bug where a locomotive deleted by a program that uses the Java API was put back on its starting point, so the saved autonomy setup could not be loaded, when the trains were stopped just as its journey was starting.
             - Fixed a bug where each log line was printed several times, and closed windows were kept in memory, when a program that uses the Java API closed and reopened the connection more than once.
+        - Central Station
+            - Fixed a bug where the search for the Central Station could not be canceled when you pressed `Auto-Detect` at start-up.
 * v3.1.7 [12/09/2026]
     - New Features
         - Autonomy

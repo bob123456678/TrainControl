@@ -211,7 +211,7 @@ public final class ManualSync
     {
         BusyDialog.Closer busy = BusyDialog.showUntilClosed(c instanceof Window ? (Window) c
             : SwingUtilities.getWindowAncestor(c), I18n.t("ui.busySyncingWithCS"), model::cancelSync,
-            model::isSyncWaiting);
+            model::isSyncWaiting, I18n.t("ui.busyCancelTip"));
         try
         {
             return model.getRenameProposals(log);
