@@ -927,6 +927,46 @@ public class testMockCentralStation
     }
 
     /**
+     * On the station's own layout a sync reads the station's pages again, as it does a folder's (OB-595): the tile at
+     * address 1 takes the protocol the station gives it now, rather than driving the one it gave at the last read.
+     *
+     * MUTATION: in `MarklinControlStation.syncLayoutsFromConfiguredSource`, read the station's pages only while none is
+     * in use, and the tile stays MM2.
+     */
+    @Test
+    public void testASyncReadsTheStationsPagesAgainOnItsOwnLayout() throws Exception
+    {
+        java.util.prefs.Preferences prefs = org.traincontrol.gui.TrainControlUI.getPrefs();
+        String folder = prefs.get(org.traincontrol.gui.TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, "");
+        String was = TestStationAddress.get();
+
+        try
+        {
+            prefs.remove(org.traincontrol.gui.TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF);
+            TestStationAddress.set(address);
+            model.clearLayouts();
+            assertTrue(model.syncWithCS2() >= 0, "precondition: the first sync failed: " + model.getLastSyncError());
+            assertTrue(protocolsAtAddressOne().contains("MM2"), "precondition: address 1 reads as MM2: "
+                + protocolsAtAddressOne());
+
+            dccAtOne = true;
+            int before = pageRequests.get();
+
+            assertTrue(model.syncWithCS2() >= 0, "the second sync failed: " + model.getLastSyncError());
+            assertTrue(pageRequests.get() > before, "the second sync did not ask the station for its pages");
+            assertFalse(protocolsAtAddressOne().contains("MM2"), "after the sync the tile at address 1 still drives the"
+                + " protocol the station no longer gives it: " + protocolsAtAddressOne());
+        }
+        finally
+        {
+            dccAtOne = false;
+            TestStationAddress.set(was);
+            prefs.put(org.traincontrol.gui.TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, folder);
+            model.refreshLayouts();
+        }
+    }
+
+    /**
      * A locomotive file that stops half way is not taken for the whole of it: the database is as it was and the sync
      * says it failed.
      *
@@ -1196,7 +1236,7 @@ public class testMockCentralStation
             String control = protocolsAtAddressOne();
             assertTrue(!control.isEmpty() && !control.contains("MM2"), "precondition: address 1 reads as DCC: " + control);
 
-            // As at a first start: the station's diagram is read only into an empty layout database
+            // As at a first start, with no page in use
             model.clearLayouts();
             damagedPath = "/magnetartikel.cs2";
             cutShort = true;
