@@ -1765,7 +1765,6 @@ public final class StationSettingsWindow extends StationWindowBase
                 + shown.getInsets().left + shown.getInsets().right);
         }
         shown.setPreferredSize(wide);
-        shown.setMaximumSize(wide);
         // Where each is, on every page or none (FR-326)
         shown.setToolTipText(rows.isEmpty() ? null : String.join("; ", rows));
         reset.setVisible(addresses != null);

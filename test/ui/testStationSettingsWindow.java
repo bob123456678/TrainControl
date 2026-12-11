@@ -2657,7 +2657,7 @@ public class testStationSettingsWindow
      * The Exit and Entry guard rows keep their pencils and Xs in one column, whatever the signals' widths: 81 against
      * 107, and against None (OB-601).
      *
-     * MUTATION: drop the widths from `fillGuard`'s loop, or its `setMaximumSize`, and this fails.
+     * MUTATION: drop the widths from `fillGuard`'s loop, and this fails.
      */
     @Test(timeOut = 120000)
     public void testTheGuardRowsPencilsAndXsLineUp() throws Exception
