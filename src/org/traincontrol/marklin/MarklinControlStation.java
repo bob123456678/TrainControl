@@ -625,14 +625,22 @@ public class MarklinControlStation implements ViewListener, ModelListener
             }
             else
             {
-                // No folder set, none held: Switch to CS Layout lets a held one go
+                // No folder set, none held: Switch to CS Layout lets a held one go.  The station's pages are read
+                // again each time, as a folder's are, and pages in use outlast a read that fails (OB-595)
                 this.layoutFolderHeld = null;
-                if (this.layoutDB.getItemNames().isEmpty())
+                requireTheTypeKnown();
+                try
                 {
-                    requireTheTypeKnown();
-
                     syncLayouts();
-                }  
+                }
+                catch (Exception e)
+                {
+                    // A failed read clears nothing, so with no page in use the sync fails as at a start
+                    if (e instanceof java.util.concurrent.CancellationException || this.layoutDB.getItemNames().isEmpty())
+                        throw e;
+                    this.log(e);
+                    this.lastSyncPartial = true;
+                }
             }
         }
     }
@@ -807,6 +815,13 @@ public class MarklinControlStation implements ViewListener, ModelListener
         {
             throw new PlainFailure(I18n.f("layout.errorNoPageCouldBeRead",
                 Math.max(couldNotBeRead, parser.getPagesTheIndexNamed())));
+        }
+
+        // On the station's layout a page that would not read keeps every page in use, logged by the parser (OB-595)
+        if (couldNotBeRead > 0 && parser.isFromStation() && !this.layoutDB.getItemNames().isEmpty())
+        {
+            this.lastSyncPartial = true;
+            return;
         }
 
         this.clearLayouts();
