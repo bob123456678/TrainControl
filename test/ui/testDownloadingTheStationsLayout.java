@@ -817,6 +817,68 @@ public class testDownloadingTheStationsLayout
     }
 
     /**
+     * On the station's layout a Sync whose page index arrives cut short keeps every page in use, still syncs the
+     * locomotives, and warns that part of the data was left as it was, as a folder that will not read does (OB-595).
+     *
+     * MUTATION: in `MarklinControlStation.syncLayoutsFromConfiguredSource`, rethrow the station read's failure while
+     * pages are in use, and the Sync fails without the locomotive.
+     */
+    @Test(timeOut = 240000)
+    public void testASyncOnTheStationsLayoutWhoseIndexIsCutShortKeepsThePagesAndSyncsTheRest() throws Exception
+    {
+        assertThePagesOutlastASyncWith("/config/gleisbild.cs2");
+    }
+
+    /**
+     * On the station's layout a Sync with one page cut short keeps that page's squares, and every other page, rather
+     * than putting a blank page in its place, and warns that part of the data was left as it was (OB-595).
+     *
+     * MUTATION: in `MarklinControlStation.syncLayouts`, leave out the return for a page that would not read on the
+     * station's layout, and the blank page replaces Main.
+     */
+    @Test(timeOut = 240000)
+    public void testASyncOnTheStationsLayoutWithAPageCutShortKeepsThatPage() throws Exception
+    {
+        assertThePagesOutlastASyncWith("/config/gleisbilder/Main.cs2");
+    }
+
+    /** With `path` cut short at every request, a Sync keeps every page as it was, re-adds a locomotive and warns. */
+    private void assertThePagesOutlastASyncWith(String path) throws Exception
+    {
+        final java.util.Map<String, Object> pages = new java.util.HashMap<>();
+
+        for (String name : rig.model.getLayoutList()) pages.put(name, rig.model.getLayout(name));
+
+        assertTrue(pages.containsKey("Main"), "precondition: the station has no page Main: " + pages.keySet());
+        assertTrue(rig.model.deleteLoc("ALCO UP"), "precondition: the station's locomotive is not here");
+
+        try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
+        {
+            rig.station.cutOff = path;
+            SwingUtilities.invokeLater(() -> ui.doSync(ui));
+            assertTrue(answering.awaitAsked(1, 60000), "the Sync said nothing");
+            Components.settle();
+
+            String said = answering.asked().get(0);
+
+            assertTrue(said.contains(I18n.t("ui.infoSyncPartial")), "the Sync did not say part of the data was left"
+                + " as it was: " + said);
+            assertEquals(answering.questions().get(0).type, javax.swing.JOptionPane.WARNING_MESSAGE, "not as a warning");
+            assertTrue(rig.model.getLocByName("ALCO UP") != null, "the Sync did not sync the locomotives");
+
+            for (String name : pages.keySet())
+            {
+                assertTrue(rig.model.getLayout(name) == pages.get(name), "the Sync replaced the page in use " + name
+                    + ", pages now " + rig.model.getLayoutList());
+            }
+        }
+        finally
+        {
+            rig.station.cutOff = null;
+        }
+    }
+
+    /**
      * Open Layout on a folder that then fails in the sync's read, while the folder in use has no pages: the station's
      * pages that stood in for it are read away again, so the preference and the empty page list stay (FR-245).  The
      * Autonomy menu and the session follow pages read again, so they are left out.
