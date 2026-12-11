@@ -89,7 +89,7 @@ public class CSDetect
                     if (isReachable(host, PING_RETRY))
                     {
                         System.out.println("\n" + I18n.f("network.hostReachable", host));
-                        if (checkWebServer(host, urlPath))
+                        if (checkWebServer(host, urlPath, WEB_RETRY, canceled))
                         {
                             System.out.println(I18n.f("network.webServerFoundAt", host, urlPath));
                             executor.shutdownNow();
@@ -214,7 +214,13 @@ public class CSDetect
     /** The same, with the number of attempts named - the way in for a test (MT-060). */
     public static boolean checkWebServer(String host, String path, int attempts)
     {
-        for (int tries = 0; tries < Math.max(1, attempts); tries++)
+        return checkWebServer(host, path, attempts, new AtomicBoolean());
+    }
+
+    /** The same, giving up between attempts once `canceled` (OB-594). */
+    private static boolean checkWebServer(String host, String path, int attempts, AtomicBoolean canceled)
+    {
+        for (int tries = 0; tries < Math.max(1, attempts) && !canceled.get(); tries++)
         {
             if (askWebServer(host, path)) return true;
         }

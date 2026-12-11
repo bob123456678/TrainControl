@@ -117,7 +117,7 @@ public final class Startup implements StartUpScreen
     {
         // No owner, as nothing else is on screen yet; the sign's closing is queued ahead of whatever start-up says next
         BusyDialog.Closer sign = BusyDialog.showUntilClosed(null, message, () -> canceled.compareAndSet(false, true),
-            () -> !canceled.get());
+            () -> !canceled.get(), I18n.t("ui.detectCancelTip"));
 
         try
         {

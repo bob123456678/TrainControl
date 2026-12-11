@@ -378,6 +378,19 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
     }
 
     /**
+     * OB-594: the start-up sign's Cancel says it stops the search, not the sync's "keep everything as it was".
+     *
+     * MUTATION: in `Startup.whileTheSignSays`, give the sign `I18n.t("ui.busyCancelTip")` and this fails.
+     */
+    @Test(timeOut = 60000)
+    public void testTheSignsCancelSaysItStopsTheSearch() throws Exception
+    {
+        Search search = searchWithNobodyThere();
+
+        assertEquals(search.cancelTip, I18n.t("ui.detectCancelTip"), "the start-up sign's Cancel has the wrong tooltip");
+    }
+
+    /**
      * OB-480: the start-up sign stays in front of other programs, as there is no window of ours to bring it back.
      *
      * MUTATION: in the `BusyDialog` constructor, drop `if (parent == null) setAlwaysOnTop(true)` and this fails.
@@ -716,6 +729,7 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
         final List<String> scanning = Collections.synchronizedList(new ArrayList<>());
         List<Answering.Question> asked;
         volatile long canceledAt, toldAt;
+        volatile String cancelTip;
     }
 
     /** How long a search over the two empty subnets may take, well inside the claims' timeOut. */
@@ -748,6 +762,10 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
 
             final BusyDialog sign = (BusyDialog) event.getSource();
             search.signOnTop.add(sign.isAlwaysOnTop());
+            for (javax.swing.JButton b : support.Components.all(sign, javax.swing.JButton.class, null))
+            {
+                if (I18n.t("ui.cancel").equals(b.getText())) search.cancelTip = b.getToolTipText();
+            }
 
             javax.swing.Timer press = new javax.swing.Timer(1000, e ->
             {
