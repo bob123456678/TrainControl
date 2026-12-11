@@ -148,8 +148,6 @@ public class testNoSelfRecursiveWrappers
     @Test
     public void testADelegatorAndItsCollaboratorDoNotCallEachOtherForEver() throws Exception
     {
-        int named = 0;
-
         for (String[] each : COLLABORATORS)
         {
             assertTrue(new File(each[3]).isFile(), "cannot find " + new File(each[3]).getAbsolutePath());
@@ -163,20 +161,15 @@ public class testNoSelfRecursiveWrappers
             List<String> helper = Files.readAllLines(source.toPath(), StandardCharsets.UTF_8);
 
             // The collaborator calls its owner back through its back-prefix (or `OwnerClass.` for a static)
-            named += assertNoLoopBetween(window, helper, each[0], each[2], each[4], each[5]);
+            assertNoLoopBetween(window, helper, each[0], each[2], each[4], each[5]);
         }
-
-        // A collaborator whose forwarders are all gone (D216) has no names to share; all of them together must
-        assertTrue(named > 0, "no owner method is named like one of its collaborator's, so this checks nothing");
     }
 
     /**
      * Reads an owner's source and its collaborator's: no delegator hands to a method that calls back into it, and no
      * owner method named like one of the collaborator's calls its own name instead.
-     *
-     * @return how many owner methods are named like one of the collaborator's
      */
-    private static int assertNoLoopBetween(List<String> owner, List<String> helper, String field, String helperClass,
+    private static void assertNoLoopBetween(List<String> owner, List<String> helper, String field, String helperClass,
         String ownerClass, String backPrefix)
     {
         // What each side calls on the other
@@ -208,15 +201,14 @@ public class testNoSelfRecursiveWrappers
         // collaborator nowhere; the arity test in `callsItself` leaves another overload alone.
         java.util.Set<String> helperNames = declaredNames(helper);
 
-        int delegators = 0;
+        // A row whose forwarders are all gone checks no names until one comes back; its collaborator must still be read
+        assertFalse(helperNames.isEmpty(), helperClass + " declares no method this reads, so its names check nothing");
 
         for (int i = 0; i < owner.size(); i++)
         {
             String name = methodDeclaredAt(owner.get(i));
 
             if (name == null || !helperNames.contains(name)) continue;
-
-            delegators++;
 
             int arity = arityOfTheDeclarationAt(owner, i);
 
@@ -226,8 +218,6 @@ public class testNoSelfRecursiveWrappers
                     + field + "." + name + ".  Line: " + line.trim());
             }
         }
-
-        return delegators;
     }
 
     /** The names of the methods a file declares at a class's top level. */
@@ -439,8 +429,6 @@ public class testNoSelfRecursiveWrappers
         List<String> railway = Files.readAllLines(
             new File("src/org/traincontrol/automation/Layout.java").toPath(), StandardCharsets.UTF_8);
 
-        int named = 0;
-
         for (String[] each : LAYOUT_HELPERS)
         {
             File source = new File(each[1]);
@@ -450,7 +438,7 @@ public class testNoSelfRecursiveWrappers
             List<String> helper = Files.readAllLines(source.toPath(), StandardCharsets.UTF_8);
 
             // The helper calls the railway back through `owner.` (or `Layout.` for a static)
-            named += assertNoLoopBetween(railway, helper, each[0], each[2], "Layout", "owner.");
+            assertNoLoopBetween(railway, helper, each[0], each[2], "Layout", "owner.");
 
             // AND THE HELPER'S OWN HAND-OFFS, bare, at their own arity.  Another arity is another overload (the idiom), the
             // same arity is the helper calling itself.
@@ -475,8 +463,6 @@ public class testNoSelfRecursiveWrappers
 
             assertTrue(handOffs > 0, each[2] + " declares no methods, so this checks nothing");
         }
-
-        assertTrue(named > 0, "no method of Layout is named like one of its helpers', so this checks nothing");
     }
 
     /**

@@ -312,7 +312,7 @@ public final class UpdateFlow
 
     /**
      * Runs `then` on the event thread now and returns true, or once no modal dialog is showing, looking again every
-     * `pollMs` (FR-125):`System.exit` inside a modal dialog closed it with the typing unapplied.
+     * `pollMs` (FR-125): `System.exit` inside a modal dialog closed it with the typing unapplied.
      */
     public static boolean whenNoModalDialog(final Runnable then, final java.util.function.BooleanSupplier dialogShowing,
         int pollMs)
