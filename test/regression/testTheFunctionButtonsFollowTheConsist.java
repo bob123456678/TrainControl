@@ -228,41 +228,14 @@ public class testTheFunctionButtonsFollowTheConsist
 
             int nextsHeight = ui.getLocIcon(nexts, LocomotiveFunctionsTab.BUTTON_ICON_WIDTH).getIconHeight();
 
+            chooseWhileAnIconIsHeld(last, next);
+
+            assertEquals(iconHeight(0), nextsHeight, "precondition: the next locomotive's own f0 icon never reached its button");
+
+            release.countDown();
             Components.waitForTheLocRender(ui);
 
-            asked = new CountDownLatch(1);
-            release = new CountDownLatch(1);
-
-            try
-            {
-                Reflect.set(TrainControlUI.class, ui, "activeLoc", last);
-                SwingUtilities.invokeAndWait(() -> ui.repaintLoc(true, null));
-
-                assertTrue(asked.await(10, TimeUnit.SECONDS), "precondition: the last locomotive's f0 icon was never asked for");
-
-                Reflect.set(TrainControlUI.class, ui, "activeLoc", next);
-                SwingUtilities.invokeAndWait(() -> ui.repaintLoc(true, null));
-
-                // The next one's render painted and the loader's free thread past its icons, the late one still held
-                assertTrue(Components.waitFor(() -> !(Boolean) Components.onTheEventThread(() ->
-                    Reflect.get(TrainControlUI.class, ui, "locRenderInFlight")), 10000), "precondition: the render never ended");
-
-                ((ExecutorService) Reflect.get(TrainControlUI.class, ui, "ImageLoaderLoc")).submit(() -> null)
-                    .get(10, TimeUnit.SECONDS);
-
-                Components.drain(2);
-
-                assertEquals(button(0).getIcon() == null ? -1 : button(0).getIcon().getIconHeight(), nextsHeight,
-                    "precondition: the next locomotive's own f0 icon never reached its button");
-            }
-            finally
-            {
-                release.countDown();
-            }
-
-            Components.waitForTheLocRender(ui);
-
-            assertEquals(button(0).getIcon() == null ? -1 : button(0).getIcon().getIconHeight(), nextsHeight,
+            assertEquals(iconHeight(0), nextsHeight,
                 "f0's button shows the icon of the locomotive that was active before: its fetch was slow, and it landed"
                 + " on the button after another locomotive was chosen (OB-598)");
         }
@@ -272,6 +245,41 @@ public class testTheFunctionButtonsFollowTheConsist
 
             model.deleteLoc("Late icon UI");
             model.deleteLoc("Next icon UI");
+        }
+    }
+
+    /**
+     * And past the next one's own functions: a late f10 icon stays off the button an MM2 locomotive leaves blank.
+     *
+     * MUTATION: drop the `putClientProperty(FUNCTION_ICON_REQUEST, null)` for the buttons past `getNumF()`: red.
+     */
+    @Test
+    public void testALateIconStaysOffAButtonPastTheNextOnesFunctions() throws Exception
+    {
+        MarklinLocomotive last = model.newMFXLocomotive("Late f10 UI", 99);
+        MarklinLocomotive next = model.newMM2Locomotive("Next f10 UI", 88);
+
+        try
+        {
+            assertTrue(last.setLocalFunctionImageURL(10, picture("slow", 10, 40)) && next.getNumF() <= 10,
+                "precondition: no f10 on the MFX locomotive, or one on the MM2 locomotive");
+
+            chooseWhileAnIconIsHeld(last, next);
+
+            assertEquals(iconHeight(10), -1, "precondition: f10 has an icon for an MM2 locomotive");
+
+            release.countDown();
+            Components.waitForTheLocRender(ui);
+
+            assertEquals(iconHeight(10), -1, "f10's button, blank for an MM2 locomotive, shows the icon of the"
+                + " locomotive that was active before: its fetch was slow and landed after the change (OB-598)");
+        }
+        finally
+        {
+            release.countDown();
+
+            model.deleteLoc("Late f10 UI");
+            model.deleteLoc("Next f10 UI");
         }
     }
 
@@ -514,6 +522,42 @@ public class testTheFunctionButtonsFollowTheConsist
 
         return "http://127.0.0.1:" + pictures.getAddress().getPort() + "/" + name + "-" + width + "-" + height + "-"
             + System.nanoTime() + ".png";
+    }
+
+    /**
+     * Shows `last` until its held icon is asked for, then `next`, and waits until next's render and the loader's free
+     * thread are done; the held icon waits for `release`.
+     */
+    private static void chooseWhileAnIconIsHeld(Locomotive last, Locomotive next) throws Exception
+    {
+        Components.waitForTheLocRender(ui);
+
+        asked = new CountDownLatch(1);
+        release = new CountDownLatch(1);
+
+        Reflect.set(TrainControlUI.class, ui, "activeLoc", last);
+        SwingUtilities.invokeAndWait(() -> ui.repaintLoc(true, null));
+
+        assertTrue(asked.await(10, TimeUnit.SECONDS), "precondition: the last locomotive's icon was never asked for");
+
+        Reflect.set(TrainControlUI.class, ui, "activeLoc", next);
+        SwingUtilities.invokeAndWait(() -> ui.repaintLoc(true, null));
+
+        assertTrue(Components.waitFor(() -> !(Boolean) Components.onTheEventThread(() ->
+            Reflect.get(TrainControlUI.class, ui, "locRenderInFlight")), 10000), "precondition: the render never ended");
+
+        ((ExecutorService) Reflect.get(TrainControlUI.class, ui, "ImageLoaderLoc")).submit(() -> null)
+            .get(10, TimeUnit.SECONDS);
+
+        Components.drain(2);
+    }
+
+    /** The height of a function button's icon, -1 for none. */
+    private static int iconHeight(int fNumber) throws Exception
+    {
+        javax.swing.Icon icon = button(fNumber).getIcon();
+
+        return icon == null ? -1 : icon.getIconHeight();
     }
 
     /** The button for a function number, out of the window's own map. */
