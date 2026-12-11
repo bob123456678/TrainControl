@@ -325,7 +325,8 @@ final class LocomotivePicker extends JPanel
                 // Tab leaves the list rather than walking its rows; Space ticks the row with the keyboard
                 row.setFocusTraversalKeys(KeyboardFocusManager.FORWARD_TRAVERSAL_KEYS, Collections.emptySet());
                 row.setFocusTraversalKeys(KeyboardFocusManager.BACKWARD_TRAVERSAL_KEYS, Collections.emptySet());
-                bind(row, "TAB", () -> focus.accept(afterTheList == null || afterTheList.isEnabled() ? afterTheList : cancel));
+                bind(row, "TAB", () -> focus.accept(afterTheList == null || afterTheList.isEnabled() ? afterTheList
+                    : cancel));
                 bind(row, "shift TAB", () -> focus.accept(find));
                 if (!single) bind(row, "ctrl A", () ->
                 {
