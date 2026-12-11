@@ -606,7 +606,7 @@ public class testASyncOwedWaitsForTheEditor
     }
 
     /**
-     * A failed owed sync says nothing once the main window is closed, as when the application exits.
+     * A failed sync after an edit says nothing once the main window is closed, as when the application exits.
      *
      * MUTATION: in `TrainControlUI.runTheOwedSync`, drop `!this.disposed`, and the failure is said over a closed window.
      */
@@ -615,21 +615,19 @@ public class testASyncOwedWaitsForTheEditor
     {
         // Only the flag dispose sets: the claims share this window, and a closed one would hold the sync's spinner
         final java.lang.reflect.Field disposed = Reflect.field(TrainControlUI.class, "disposed");
-        final java.util.concurrent.atomic.AtomicBoolean owed = (java.util.concurrent.atomic.AtomicBoolean)
-            Reflect.get(TrainControlUI.class, ui, "syncOwed");
 
         asAStation(() ->
         {
             try (Answering answering = Answering.start(message -> Answering.pressAt(1)))
             {
                 disposed.setBoolean(ui, true);
-                owed.set(true);
 
-                SwingUtilities.invokeLater(() -> ui.doSync(null));
+                // Called here, off the event thread, it returns once the sync is over and its message posted
+                ui.syncAfterAnEdit();
 
-                assertTrue(Components.waitFor(() -> syncs() > 0, 20000), "the owed sync did not run");
+                Components.settle();
 
-                Components.waitFor(() -> false, QUIET_MS);
+                assertEquals(syncs(), 1, "the sync did not run once: " + station.log());
 
                 assertEquals(answering.asked(), new ArrayList<String>(), "a failed sync spoke with no window to tell");
             }
@@ -667,7 +665,7 @@ public class testASyncOwedWaitsForTheEditor
     {
         assertTrue(answering.awaitAsked(1, 20000), "the failed sync said nothing; the station saw: " + station.log());
 
-        Components.waitFor(() -> false, QUIET_MS);
+        Components.settle();
 
         final String why = model.getLastSyncError();
 
