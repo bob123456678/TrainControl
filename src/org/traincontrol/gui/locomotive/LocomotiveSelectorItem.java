@@ -46,25 +46,22 @@ public final class LocomotiveSelectorItem extends javax.swing.JPanel
         {
             this.selector.getUI().getImageLoader().execute(() ->
             {
-                ImageIcon ic = null;
-
-                try
+                try 
                 {
-                    ic = this.selector.getUI().getLocIcon(loc.getImageURL(), 142);
+                    ImageIcon ic = this.selector.getUI().getLocIcon(loc.getImageURL(), 142);
+
+                    // Fetched here, shown on the event thread (OB-598)
+                    SwingUtilities.invokeLater(() ->
+                    {
+                        locIcon.setIcon(ic);
+                        locIcon.setText("");
+                    });
                 }
                 catch (java.io.IOException | RuntimeException e)
                 {
                     this.selector.getUI().getModel().logf("loc.ui.errorImageLoad", loc.getImageURL());
+                    SwingUtilities.invokeLater(() -> locIcon.setIcon(null));
                 }
-
-                // Fetched here, shown on the event thread (OB-598)
-                final ImageIcon shown = ic;
-
-                SwingUtilities.invokeLater(() ->
-                {
-                    locIcon.setIcon(shown);
-                    locIcon.setText("");
-                });
             });
         }
         else

@@ -6661,36 +6661,27 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                                     // Use "active" icons on the CS3, which look better
                                     String targetURL = this.activeLoc.getFunctionIconUrl(i, functionType, this.model.isCS3() || !this.model.getNetworkCommState(), true);
 
-                                    final boolean hasCustom = this.activeLoc.getLocalFunctionImageURL(i) != null;
-
-                                    bt.setHorizontalTextPosition(JButton.CENTER);
-                                    bt.setVerticalTextPosition(JButton.CENTER);
-
+                                    final boolean drawn = (this.activeLoc.getLocalFunctionImageURL(i) != null || functionType > 0)
+                                        && LocomotiveSelectorItem.LOAD_IMAGES;
                                     // Only the newest request lands, not a slow one for the last locomotive (OB-598)
                                     final Object request = new Object();
 
+                                    bt.setHorizontalTextPosition(JButton.CENTER);
+                                    bt.setVerticalTextPosition(JButton.CENTER);
                                     bt.putClientProperty(FUNCTION_ICON_REQUEST, request);
 
                                     ImageLoaderLoc.execute(() ->
                                     {
                                         try
                                         {
-                                            ImageIcon icon = null;
-
-                                            if ((hasCustom || functionType > 0) && LocomotiveSelectorItem.LOAD_IMAGES)
-                                            {
-                                                if (getLocImage(targetURL, LocomotiveFunctionsTab.BUTTON_ICON_WIDTH) == null) return;
-
-                                                icon = getLocIcon(targetURL, LocomotiveFunctionsTab.BUTTON_ICON_WIDTH);
-                                            }
-
-                                            final ImageIcon shown = icon;
+                                            int width = LocomotiveFunctionsTab.BUTTON_ICON_WIDTH;
+                                            if (drawn && getLocImage(targetURL, width) == null) return;
+                                            final ImageIcon icon = drawn ? getLocIcon(targetURL, width) : null;
 
                                             SwingUtilities.invokeLater(() ->
                                             {
                                                 if (bt.getClientProperty(FUNCTION_ICON_REQUEST) != request) return;
-
-                                                bt.setIcon(shown);
+                                                bt.setIcon(icon);
                                                 bt.setText("");
                                             });
                                         }
