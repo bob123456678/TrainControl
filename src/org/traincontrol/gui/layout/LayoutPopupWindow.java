@@ -300,33 +300,33 @@ public class LayoutPopupWindow extends PositionAwareJFrame
         javax.swing.SwingUtilities.invokeLater( () -> 
         {
             int page = index + 1;
+            // The list is read once: a reread may remove the page at any time
+            List<String> pages = this.parent.getModel().getLayoutList();
+            LayoutDiagram shown = index >= 0 && index < pages.size() ? this.parent.getModel().getLayout(pages.get(index)) : null;
 
-            if (index < this.parent.getModel().getLayoutList().size() && index >= 0)
+            if (shown == null)
             {
-                LayoutDiagram shown = this.parent.getModel().getLayout(
-                    this.parent.getModel().getLayoutList().get(index));
-                Map<LayoutDiagramComponent, LayoutDiagramComponent> same = keepTheSame ? sameSquares(shown) : null;
-                boolean kept = same != null && this.grid.keep(same);
-                this.layout = shown;
+                this.parent.getModel().logf("layout.ui.logPopupLayoutPageNotExist", page);
+                return;
+            }
 
-                if (kept)
-                {
-                    refreshTitle();
-                }
-                else
-                {
-                    this.parent.getModel().logf("layout.ui.logPopupLayoutUpdate", page);
-                    drawGrid(fit);
-                    // Update auto layout station labels on the track diagram
-                    this.parent.updateVisiblePoints();
-                }
+            Map<LayoutDiagramComponent, LayoutDiagramComponent> same = keepTheSame ? sameSquares(shown) : null;
+            boolean kept = same != null && this.grid.keep(same);
+            this.layout = shown;
 
-                this.repaint();
+            if (kept)
+            {
+                refreshTitle();
             }
             else
             {
-                this.parent.getModel().logf("layout.ui.logPopupLayoutPageNotExist", page);
+                this.parent.getModel().logf("layout.ui.logPopupLayoutUpdate", page);
+                drawGrid(fit);
+                // Update auto layout station labels on the track diagram
+                this.parent.updateVisiblePoints();
             }
+
+            this.repaint();
         });
     }
     

@@ -1391,6 +1391,68 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     }
 
     /**
+     * A page arrow that meets a page a reread just removed does nothing (OB-603): the page list names the page, the
+     * store no longer holds it, and the window stays as it was, the log says the page does not exist, and the event
+     * thread throws nothing.
+     *
+     * MUTATION: in `LayoutPopupWindow.goToLayoutPage`, drop the `shown == null` guard, and the window is drawn on no
+     * page and throws.
+     */
+    @Test(timeOut = 180000)
+    public void testAnArrowMeetingAPageJustRemovedLeavesTheWindowAlone() throws Exception
+    {
+        final LayoutPopupWindow window = AskingWindows.openThePage(ui);
+        final Object store = Reflect.get(MarklinControlStation.class, model, "layoutDB");
+        final AtomicBoolean gone = new AtomicBoolean();
+        final List<String> logged = java.util.Collections.synchronizedList(new ArrayList<>());
+        final java.util.logging.Handler tap = support.LogTap.messagesInto(logged);
+        final java.util.logging.Logger log = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
+
+        try
+        {
+            final String title = window.getLayoutTitle();
+            final int place = model.getLayoutList().indexOf(title);
+
+            assertTrue(place >= 0, "precondition: the window's page " + title + " is not in the page list");
+
+            Reflect.set(MarklinControlStation.class, model, "layoutDB",
+                new org.traincontrol.base.RemoteDeviceCollection<org.traincontrol.base.LayoutDiagram, String>()
+            {
+                @Override
+                public synchronized org.traincontrol.base.LayoutDiagram getByName(String name)
+                {
+                    return gone.get() ? null : ((org.traincontrol.base.RemoteDeviceCollection<org.traincontrol.base.LayoutDiagram, String>)
+                        store).getByName(name);
+                }
+
+                @Override
+                public synchronized List<String> getItemNames()
+                {
+                    return ((org.traincontrol.base.RemoteDeviceCollection<org.traincontrol.base.LayoutDiagram, String>) store)
+                        .getItemNames();
+                }
+            });
+            log.addHandler(tap);
+            support.FaultWatch.take();
+            gone.set(true);
+            SwingUtilities.invokeAndWait(() -> window.goToLayoutPage(place));
+            Components.settle();
+
+            List<String> thrown = support.FaultWatch.take();
+            assertTrue(thrown.isEmpty(), "the event thread threw on a page that was gone: " + thrown);
+            assertTrue(logged.contains(I18n.f("layout.ui.logPopupLayoutPageNotExist", place + 1)), "the log did not"
+                + " say the page was gone: " + logged);
+            assertEquals(window.getLayoutTitle(), title, "the window did not stay on its page");
+        }
+        finally
+        {
+            log.removeHandler(tap);
+            Reflect.set(MarklinControlStation.class, model, "layoutDB", store);
+            closeAll(Arrays.asList(window));
+        }
+    }
+
+    /**
      * A square turned on a page draws that page's window again (FR-216): the same squares stand in the same places, but
      * the page reads differently.
      *
