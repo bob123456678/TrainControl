@@ -1333,7 +1333,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
      * window is built on no page and throws; drop the log line, and the log does not say so.
      */
     @Test(timeOut = 180000)
-    public void testAWindowThatCannotBeDrawnCostsOnlyItself() throws Exception
+    public void testAPageGoneBeforeItsWindowIsDrawnGetsNoWindow() throws Exception
     {
         final java.lang.reflect.Method show = Reflect.method(TrainControlUI.class, "showLayoutPopup", String.class,
             int.class);
@@ -1386,6 +1386,63 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         finally
         {
             log.removeHandler(tap);
+            closeAll(openedSince(before));
+        }
+    }
+
+    /**
+     * A page window that throws while it is drawn costs only itself (FR-216): asked for third among three, the other two
+     * open, the event thread throws the failure once, and the page is put back out of the store afterwards.
+     *
+     * MUTATION: in `TrainControlUI.showLayoutPopup`, catch only `IllegalArgumentException` around the build, and the
+     * first window that throws stops the windows asked for after it.
+     */
+    @Test(timeOut = 180000)
+    public void testAWindowThatThrowsWhileDrawnCostsOnlyItself() throws Exception
+    {
+        final java.lang.reflect.Method show = Reflect.method(TrainControlUI.class, "showLayoutPopup", String.class,
+            int.class);
+        final int size = aTileSize();
+        final java.util.Set<java.awt.Window> before =
+            new java.util.HashSet<>(Arrays.asList(java.awt.Window.getWindows()));
+        final org.traincontrol.base.RemoteDeviceCollection<org.traincontrol.base.LayoutDiagram, String> store =
+            (org.traincontrol.base.RemoteDeviceCollection<org.traincontrol.base.LayoutDiagram, String>)
+            Reflect.get(MarklinControlStation.class, model, "layoutDB");
+        final String broken = "a page that cannot be drawn";
+
+        store.add(new org.traincontrol.base.LayoutDiagram(broken, 1, 1, "", null)
+        {
+            @Override
+            public boolean getEdit()
+            {
+                throw new IllegalStateException("cannot be drawn");
+            }
+        }, broken, broken);
+
+        try
+        {
+            support.FaultWatch.take();
+            SwingUtilities.invokeAndWait(() ->
+            {
+                try
+                {
+                    for (String page : new String[] {PAGE, RENAMED_FROM, broken}) show.invoke(ui, page, size);
+                }
+                catch (ReflectiveOperationException e)
+                {
+                    throw new IllegalStateException(e);
+                }
+            });
+
+            assertTrue(Components.waitFor(() -> openedSince(before).size() == 2, 20000), "a window that threw while"
+                + " drawn stopped the others asked for with it; open: " + openedSince(before));
+
+            Components.settle();
+            support.FaultWatch.takeExpected("threw java.lang.IllegalStateException");
+        }
+        finally
+        {
+            store.delete(broken);
             closeAll(openedSince(before));
         }
     }
