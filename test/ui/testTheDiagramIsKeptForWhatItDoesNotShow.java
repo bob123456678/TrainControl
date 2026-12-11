@@ -1327,10 +1327,10 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     /**
      * A page window that cannot be drawn costs only itself (FR-216): asked for together with two others, as Pop Up All
      * asks, with its page gone by the time they are drawn, the other two still open, and a window asked for afterwards
-     * opens too.
+     * opens too.  The gone page gets no window and the event thread throws nothing (OB-588).
      *
-     * MUTATION: in `TrainControlUI.showLayoutPopup`, catch only an IllegalArgumentException from a window's drawing,
-     * and the batch stops at the one that fails.
+     * MUTATION: in `TrainControlUI.showLayoutPopup`, drop the `continue` after logging a page that is gone, and its
+     * window is built on no page and throws; drop the log line, and the log does not say so.
      */
     @Test(timeOut = 180000)
     public void testAWindowThatCannotBeDrawnCostsOnlyItself() throws Exception
@@ -1340,7 +1340,11 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         final int size = aTileSize();
         final java.util.Set<java.awt.Window> before =
             new java.util.HashSet<>(Arrays.asList(java.awt.Window.getWindows()));
+        final List<String> logged = java.util.Collections.synchronizedList(new ArrayList<>());
+        final java.util.logging.Handler tap = support.LogTap.messagesInto(logged);
+        final java.util.logging.Logger log = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
 
+        log.addHandler(tap);
         try
         {
             SwingUtilities.invokeAndWait(() ->
@@ -1359,8 +1363,10 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
                 + " stopped the others asked for with it; open: " + openedSince(before));
 
             Components.settle();
-            // The gone page's NullPointerException, as its grid is built; Java 14+ words it, so only the type is matched
-            support.FaultWatch.takeExpected("threw java.lang.NullPointerException");
+            List<String> thrown = support.FaultWatch.take();
+            assertTrue(thrown.isEmpty(), "the event thread threw building a window whose page was gone: " + thrown);
+            assertTrue(logged.contains(I18n.f("layout.ui.logPopupLayoutPageNotExist", "a page gone")), "the log did"
+                + " not say the page asked for was gone: " + logged);
 
             SwingUtilities.invokeAndWait(() ->
             {
@@ -1379,6 +1385,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         }
         finally
         {
+            log.removeHandler(tap);
             closeAll(openedSince(before));
         }
     }

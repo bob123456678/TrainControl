@@ -14668,10 +14668,18 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             RuntimeException failed = null;
             for (Map.Entry<String, Integer> page : asked)
             {
+                // A page read away since it was asked for gets no window (OB-588)
+                LayoutDiagram diagram = this.model.getLayout(page.getKey());
+                if (diagram == null)
+                {
+                    this.model.logf("layout.ui.logPopupLayoutPageNotExist", page.getKey());
+                    continue;
+                }
+
                 LayoutPopupWindow popup = null;
                 try
                 {
-                    popup = new LayoutPopupWindow(this.model.getLayout(page.getKey()), page.getValue(), this);
+                    popup = new LayoutPopupWindow(diagram, page.getValue(), this);
                     popup.render();
                     built.add(popup);
                 }
