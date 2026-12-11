@@ -878,29 +878,18 @@ public class testLocIconCrop
             // THE FAILURE, said in front of the window
             letGo.countDown();
 
-            final javax.swing.JDialog[] said = new javax.swing.JDialog[1];
+            final javax.swing.JDialog said = awaitADialogTitled(javax.swing.UIManager.getString(
+                "OptionPane.messageDialogTitle", ui.getLocale()), 20000);
 
-            Settle.until(() ->
-            {
-                for (java.awt.Window w : java.awt.Window.getWindows())
-                {
-                    if (!(w instanceof javax.swing.JDialog) || !w.isShowing()) continue;
-
-                    javax.swing.JOptionPane pane = Components.inside(((javax.swing.JDialog) w).getContentPane(),
-                        javax.swing.JOptionPane.class);
-
-                    if (pane != null && String.valueOf(pane.getMessage()).contains(url)) said[0] = (javax.swing.JDialog) w;
-                }
-
-                return said[0] != null;
-            }, 20000);
-
-            assertNotNull(said[0], "a picture the Central Station did not send is only logged; the user is not told"
+            assertNotNull(said, "a picture the Central Station did not send is only logged; the user is not told"
                 + " (OB-597)");
 
-            assertSame(said[0].getOwner(), ui, "the failure is not said in front of the window that asked");
+            assertTrue(String.valueOf(Components.inside(said.getContentPane(), javax.swing.JOptionPane.class)
+                .getMessage()).contains(url), "the message does not name the picture that could not be read");
 
-            javax.swing.SwingUtilities.invokeAndWait(said[0]::dispose);
+            assertSame(said.getOwner(), ui, "the failure is not said in front of the window that asked");
+
+            javax.swing.SwingUtilities.invokeAndWait(said::dispose);
 
             assertTrue(Components.busySignsIfAnswering(5000).isEmpty(), "the busy sign stayed up after the fetch failed");
 
