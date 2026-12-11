@@ -1,5 +1,6 @@
 package core;
 
+import org.traincontrol.gui.autonomy.RunningLayoutSync;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -407,7 +408,7 @@ public class testATrainIsPutOnlyWhereItCanStart
 
         Layout rebuilt = build(session);
 
-        org.traincontrol.gui.TrainControlUI.putTheTrainsBack(rebuilt, where, null);
+        RunningLayoutSync.putTheTrainsBack(rebuilt, where, null);
 
         Point after = standingOn(rebuilt);
 
@@ -469,7 +470,7 @@ public class testATrainIsPutOnlyWhereItCanStart
 
         Layout rebuilt = build(session);
 
-        org.traincontrol.gui.TrainControlUI.putTheTrainsBack(rebuilt, where, null);
+        RunningLayoutSync.putTheTrainsBack(rebuilt, where, null);
 
         Point after = standingOn(rebuilt);
 

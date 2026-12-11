@@ -201,15 +201,14 @@ public class testNoSelfRecursiveWrappers
         // collaborator nowhere; the arity test in `callsItself` leaves another overload alone.
         java.util.Set<String> helperNames = declaredNames(helper);
 
-        int delegators = 0;
+        // A row whose forwarders are all gone checks no names until one comes back; its collaborator must still be read
+        assertFalse(helperNames.isEmpty(), helperClass + " declares no method this reads, so its names check nothing");
 
         for (int i = 0; i < owner.size(); i++)
         {
             String name = methodDeclaredAt(owner.get(i));
 
             if (name == null || !helperNames.contains(name)) continue;
-
-            delegators++;
 
             int arity = arityOfTheDeclarationAt(owner, i);
 
@@ -219,9 +218,6 @@ public class testNoSelfRecursiveWrappers
                     + field + "." + name + ".  Line: " + line.trim());
             }
         }
-
-        assertTrue(delegators > 0, "no method of " + ownerClass + " is named like one of " + helperClass + "'s, so this"
-            + " checks nothing");
     }
 
     /** The names of the methods a file declares at a class's top level. */

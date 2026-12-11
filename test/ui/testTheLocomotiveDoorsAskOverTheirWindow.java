@@ -120,7 +120,7 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
         {
             database.refreshLocSelectorList();
 
-            ui.showLocSelector(false);
+            Reflect.call(TrainControlUI.class, ui, "showLocSelector", false);
 
             return null;
         });

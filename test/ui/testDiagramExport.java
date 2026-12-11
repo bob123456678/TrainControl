@@ -1,5 +1,6 @@
 package ui;
 
+import support.ProgramConstants;
 import java.awt.GraphicsEnvironment;
 import java.util.ArrayList;
 import java.util.List;
@@ -670,7 +671,7 @@ public class testDiagramExport
             wide[i] = render(tile[i]).getWidth();
         }
 
-        assertEquals(tile[1], TrainControlUI.MEDIUM_TILE_SIZE, "Medium is not the pop-out window's Medium size");
+        assertEquals(tile[1], ProgramConstants.integer(TrainControlUI.class, "MEDIUM_TILE_SIZE"), "Medium is not the pop-out window's Medium size");
         assertTrue(tile[0] < tile[1] && tile[1] < tile[2], "Medium is not between Small and Large: " + java.util.Arrays.toString(tile));
         assertTrue(wide[0] < wide[1] && wide[1] < wide[2],
             "the pictures do not grow with the size: " + java.util.Arrays.toString(wide));

@@ -1,5 +1,7 @@
 package core;
 
+import org.traincontrol.util.Preference;
+import org.traincontrol.gui.TrainControlUI;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
@@ -519,11 +521,11 @@ public class testControlStationFaults
         {
             java.nio.file.Files.write(live.toPath(), unreadable);
 
-            ui.restoreState();
+            Reflect.call(TrainControlUI.class, ui, "restoreState");
 
             blockTheCopy("UIState.data", blockers);
 
-            ui.saveState(false);
+            Reflect.<String>call(TrainControlUI.class, ui, "saveState", false);
 
             assertEquals(java.nio.file.Files.readAllBytes(live.toPath()), unreadable, "the unreadable UI state file could"
                 + " not be copied aside, and the save replaced it anyway - no copy kept anywhere, and every key mapping"
@@ -531,7 +533,7 @@ public class testControlStationFaults
 
             unblock(blockers);
 
-            ui.saveState(false);
+            Reflect.<String>call(TrainControlUI.class, ui, "saveState", false);
 
             assertEquals(keptCopies(backups, before, unreadable), 1, "the save after the copy became possible did not"
                 + " keep the unreadable file");
@@ -1015,7 +1017,7 @@ public class testControlStationFaults
         java.util.prefs.Preferences scratch = root.node("exitUnconnected");
         java.util.prefs.Preferences gone = root.node("exitUnconnectedRemoved");
 
-        final String key = org.traincontrol.gui.TrainControlUI.IP_PREF;
+        final String key = Preference.CENTRAL_STATION_IP.key;
 
         try
         {
@@ -1131,7 +1133,7 @@ public class testControlStationFaults
 
                 if (made[0] != null)
                 {
-                    made[0].stopDrivingTrainsFromTheWholeWindow();
+                    Reflect.call(TrainControlUI.class, made[0], "stopDrivingTrainsFromTheWholeWindow");
                     made[0].dispose();
                 }
             });

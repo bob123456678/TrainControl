@@ -23,14 +23,14 @@ public class testFindRoute
     @Test
     public void testAnExactNameIsFound()
     {
-        assertEquals(TrainControlUI.routeNamedIn(ROUTES, "Main Line"), "Main Line",
+        assertEquals(RouteListPanel.routeNamedIn(ROUTES, "Main Line"), "Main Line",
             "a route named exactly was not found");
 
-        assertEquals(TrainControlUI.routeNamedIn(ROUTES, "main line"), "Main Line",
+        assertEquals(RouteListPanel.routeNamedIn(ROUTES, "main line"), "Main Line",
             "matching is case sensitive, so a route has to be typed the way it was spelt - which is "
             + "not what somebody looking for it knows");
 
-        assertEquals(TrainControlUI.routeNamedIn(ROUTES, "DEPOT EXIT"), "depot exit",
+        assertEquals(RouteListPanel.routeNamedIn(ROUTES, "DEPOT EXIT"), "depot exit",
             "the stored name's own case was not matched against");
     }
 
@@ -44,7 +44,7 @@ public class testFindRoute
     @Test
     public void testAnExactNameBeatsBeingPartOfAnother()
     {
-        assertEquals(TrainControlUI.routeNamedIn(ROUTES, "Yard"), "Yard",
+        assertEquals(RouteListPanel.routeNamedIn(ROUTES, "Yard"), "Yard",
             "typing a route's full name found nothing, because that name is also part of another "
             + "route's name and the search treated it as ambiguous");
     }
@@ -56,13 +56,13 @@ public class testFindRoute
     @Test
     public void testAFragmentIsFoundOnlyWhenItIsUnique()
     {
-        assertEquals(TrainControlUI.routeNamedIn(ROUTES, "Bypass"), "Yard Bypass",
+        assertEquals(RouteListPanel.routeNamedIn(ROUTES, "Bypass"), "Yard Bypass",
             "a fragment matching exactly one route did not find it");
 
-        assertEquals(TrainControlUI.routeNamedIn(ROUTES, "Main"), "Main Line",
+        assertEquals(RouteListPanel.routeNamedIn(ROUTES, "Main"), "Main Line",
             "a fragment matching exactly one route did not find it");
 
-        assertNull(TrainControlUI.routeNamedIn(ROUTES, "depot"),
+        assertNull(RouteListPanel.routeNamedIn(ROUTES, "depot"),
             "the word 'depot' is part of two route names, so there is no single answer - Find Route "
             + "offers the choice instead, and landing on one of them silently would put the user in "
             + "front of a route they did not ask for");
@@ -72,17 +72,17 @@ public class testFindRoute
     @Test
     public void testNothingMatchingIsNotAnError()
     {
-        assertNull(TrainControlUI.routeNamedIn(ROUTES, "Sidings"),
+        assertNull(RouteListPanel.routeNamedIn(ROUTES, "Sidings"),
             "a name no route carries should come back as not found, which is what raises the notice");
 
-        assertNull(TrainControlUI.routeNamedIn(Collections.<String>emptyList(), "Yard"),
+        assertNull(RouteListPanel.routeNamedIn(Collections.<String>emptyList(), "Yard"),
             "searching a layout with no routes threw or matched something");
 
-        assertNull(TrainControlUI.routeNamedIn(null, "Yard"),
+        assertNull(RouteListPanel.routeNamedIn(null, "Yard"),
             "a null list should be no match rather than an exception - the route list is rebuilt "
             + "constantly and this is called from a menu");
 
-        assertNull(TrainControlUI.routeNamedIn(ROUTES, null),
+        assertNull(RouteListPanel.routeNamedIn(ROUTES, null),
             "a null search should be no match rather than an exception");
     }
 

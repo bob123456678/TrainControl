@@ -1,5 +1,6 @@
 package ui;
 
+import org.traincontrol.util.Preference;
 import java.awt.Component;
 import java.awt.Point;
 import java.awt.Rectangle;
@@ -90,7 +91,7 @@ public class testTheKeyboardPages
 
         sandbox = support.LayoutSandbox.open();
 
-        int stored = TrainControlUI.getPrefs().getInt(TrainControlUI.LOC_MAPPING_PAGES_PREF, -1);
+        int stored = TrainControlUI.getPrefs().getInt(Preference.LOC_MAPPING_PAGES.key, -1);
 
         pagesPrefWas = stored < 0 ? null : stored;
 
@@ -116,8 +117,8 @@ public class testTheKeyboardPages
     {
         try
         {
-            if (pagesPrefWas == null) TrainControlUI.getPrefs().remove(TrainControlUI.LOC_MAPPING_PAGES_PREF);
-            else TrainControlUI.getPrefs().putInt(TrainControlUI.LOC_MAPPING_PAGES_PREF, pagesPrefWas);
+            if (pagesPrefWas == null) TrainControlUI.getPrefs().remove(Preference.LOC_MAPPING_PAGES.key);
+            else TrainControlUI.getPrefs().putInt(Preference.LOC_MAPPING_PAGES.key, pagesPrefWas);
 
             if (model != null)
             {
@@ -133,7 +134,7 @@ public class testTheKeyboardPages
 
                 SwingUtilities.invokeAndWait(() ->
                 {
-                    closing.stopDrivingTrainsFromTheWholeWindow();
+                    Reflect.call(TrainControlUI.class, closing, "stopDrivingTrainsFromTheWholeWindow");
                     closing.dispose();
                 });
             }
@@ -228,7 +229,7 @@ public class testTheKeyboardPages
         assertSame(onKey(3, KeyEvent.VK_A), one, "the train that was on page 4 did not move up to page 3");
         assertSame(onKey(5, KeyEvent.VK_S), more, "the train that was on page 6 did not move up to page 5");
 
-        assertEquals(TrainControlUI.getPrefs().getInt(TrainControlUI.LOC_MAPPING_PAGES_PREF, -1), PAGES - 1,
+        assertEquals(TrainControlUI.getPrefs().getInt(Preference.LOC_MAPPING_PAGES.key, -1), PAGES - 1,
             "the new page count is not what the next start would open with");
     }
 
@@ -597,7 +598,7 @@ public class testTheKeyboardPages
         {
             List<String> keys = new ArrayList<>();
 
-            for (org.traincontrol.gui.locomotive.LocomotiveButtonSlot slot : ui.getAllLocButtonMappingsMap(name))
+            for (org.traincontrol.gui.locomotive.LocomotiveButtonSlot slot : Reflect.<java.util.LinkedHashSet<org.traincontrol.gui.locomotive.LocomotiveButtonSlot>>call(TrainControlUI.class, ui, "getAllLocButtonMappingsMap", name))
             {
                 keys.add(slot.getPage() + slot.getButton().getText());
             }

@@ -566,7 +566,7 @@ public class testTheTimetableAnswersItsMenu
         powerOn();
 
         // On the run's thread: the stop as its door takes it, and its worker waited out
-        TrainControlUI.beforeATimetableRuns = () ->
+        Reflect.set(TrainControlUI.class, null, "beforeATimetableRuns", (Runnable) () ->
         {
             try
             {
@@ -588,7 +588,7 @@ public class testTheTimetableAnswersItsMenu
             {
                 stop.add(e);
             }
-        };
+        });
 
         final List<String> asked;
 
@@ -605,7 +605,7 @@ public class testTheTimetableAnswersItsMenu
         }
         finally
         {
-            TrainControlUI.beforeATimetableRuns = null;
+            Reflect.set(TrainControlUI.class, null, "beforeATimetableRuns", null);
         }
 
         asked.remove(I18n.t("route.ui.confirmConditionalRoutesActiveProceed"));
@@ -726,12 +726,14 @@ public class testTheTimetableAnswersItsMenu
     {
         final List<Boolean> during = java.util.Collections.synchronizedList(new ArrayList<>());
 
-        TrainControlUI.beforeATimetableRuns = () -> during.addAll(Components.onTheEventThread(() ->
+        final Runnable hook = () -> during.addAll(Components.onTheEventThread(() ->
         {
             List<Boolean> now = new ArrayList<>(runButtons());
             now.add(((AbstractButton) field("returnHomeButton")).isEnabled());
             return now;
         }));
+
+        Reflect.set(TrainControlUI.class, null, "beforeATimetableRuns", hook);
 
         try
         {
@@ -739,7 +741,7 @@ public class testTheTimetableAnswersItsMenu
         }
         finally
         {
-            TrainControlUI.beforeATimetableRuns = null;
+            Reflect.set(TrainControlUI.class, null, "beforeATimetableRuns", null);
         }
 
         Components.settle();
@@ -762,7 +764,7 @@ public class testTheTimetableAnswersItsMenu
     {
         final int[] claims = {-1, -1};
 
-        TrainControlUI.beforeATimetableRuns = () ->
+        Reflect.set(TrainControlUI.class, null, "beforeATimetableRuns", (Runnable) () ->
         {
             try
             {
@@ -774,7 +776,7 @@ public class testTheTimetableAnswersItsMenu
             {
                 throw new IllegalStateException(e);
             }
-        };
+        });
 
         try
         {
@@ -782,7 +784,7 @@ public class testTheTimetableAnswersItsMenu
         }
         finally
         {
-            TrainControlUI.beforeATimetableRuns = null;
+            Reflect.set(TrainControlUI.class, null, "beforeATimetableRuns", null);
         }
 
         Components.settle();
@@ -811,7 +813,7 @@ public class testTheTimetableAnswersItsMenu
 
         powerOn();
 
-        TrainControlUI.beforeATimetableRuns = () ->
+        Reflect.set(TrainControlUI.class, null, "beforeATimetableRuns", (Runnable) () ->
         {
             try
             {
@@ -824,7 +826,7 @@ public class testTheTimetableAnswersItsMenu
             {
                 ended.add(e);
             }
-        };
+        });
 
         try (Answering answering = yesToTheArmedRoutes())
         {
@@ -838,7 +840,7 @@ public class testTheTimetableAnswersItsMenu
         }
         finally
         {
-            TrainControlUI.beforeATimetableRuns = null;
+            Reflect.set(TrainControlUI.class, null, "beforeATimetableRuns", null);
             Reflect.method(MarklinControlStation.class, "setPowerState", boolean.class).invoke(model, true);
             powerOn();
         }
@@ -956,7 +958,7 @@ public class testTheTimetableAnswersItsMenu
 
         powerOn();
 
-        TrainControlUI.beforeATimetableRuns = beforeTheRun;
+        Reflect.set(TrainControlUI.class, null, "beforeATimetableRuns", (Runnable) beforeTheRun);
         Reflect.set(TrainControlUI.class, ui, "conditionalRouteWarningShown", true);
 
         try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
@@ -982,7 +984,7 @@ public class testTheTimetableAnswersItsMenu
         }
         finally
         {
-            TrainControlUI.beforeATimetableRuns = null;
+            Reflect.set(TrainControlUI.class, null, "beforeATimetableRuns", null);
             Reflect.set(TrainControlUI.class, ui, "conditionalRouteWarningShown", warned);
         }
     }

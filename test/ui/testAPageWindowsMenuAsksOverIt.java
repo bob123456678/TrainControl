@@ -102,7 +102,7 @@ public class testAPageWindowsMenuAsksOverIt
 
         page = AskingWindows.openThePage(ui);
 
-        TrainControlUI.setUnattended(false);
+        Reflect.call(TrainControlUI.class, null, "setUnattended", false);
     }
 
     @AfterClass(alwaysRun = true)
@@ -342,7 +342,7 @@ public class testAPageWindowsMenuAsksOverIt
                 return null;
             });
 
-            AskingWindows.assertSaid(choose(start, message -> null, 1).get(0), window, ui.whyAutonomyWillNotStart());
+            AskingWindows.assertSaid(choose(start, message -> null, 1).get(0), window, Reflect.<String>call(TrainControlUI.class, ui, "whyAutonomyWillNotStart"));
 
             Components.onTheEventThread(() ->
             {
@@ -458,7 +458,7 @@ public class testAPageWindowsMenuAsksOverIt
         {
             SwingUtilities.invokeLater(() -> ui.requestReturnToHome());
 
-            assertTrue(Components.waitFor(() -> ui.isReturnHomeShowingWork(), PATIENCE_MS),
+            assertTrue(Components.waitFor(() -> Reflect.<Boolean>call(TrainControlUI.class, ui, "isReturnHomeShowingWork"), PATIENCE_MS),
                 "precondition: Return to Home is not working out its plan");
 
             // Not on the event thread, which may wait for this monitor; the planning branch only records the stop
@@ -474,7 +474,7 @@ public class testAPageWindowsMenuAsksOverIt
             }
         }
 
-        assertTrue(Components.waitFor(() -> !ui.isReturnHomeShowingWork(), PATIENCE_MS),
+        assertTrue(Components.waitFor(() -> !Reflect.<Boolean>call(TrainControlUI.class, ui, "isReturnHomeShowingWork"), PATIENCE_MS),
             "precondition: the plan was not worked out");
 
         Components.waitFor(() -> button("gracefulStop").isEnabled() || !busy(), PATIENCE_MS);

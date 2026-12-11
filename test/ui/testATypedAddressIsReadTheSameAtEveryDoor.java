@@ -1,5 +1,6 @@
 package ui;
 
+import support.Reflect;
 import java.util.List;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
@@ -74,7 +75,7 @@ public class testATypedAddressIsReadTheSameAtEveryDoor
 
                 SwingUtilities.invokeAndWait(() ->
                 {
-                    closing.stopDrivingTrainsFromTheWholeWindow();
+                    Reflect.call(TrainControlUI.class, closing, "stopDrivingTrainsFromTheWholeWindow");
                     closing.dispose();
                 });
             }

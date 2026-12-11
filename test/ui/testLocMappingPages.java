@@ -1,5 +1,6 @@
 package ui;
 
+import org.traincontrol.util.Preference;
 import java.awt.event.MouseEvent;
 import java.lang.reflect.Constructor;
 import java.lang.reflect.Field;
@@ -306,7 +307,7 @@ public class testLocMappingPages
 
                     if (numbersKey != null) p.setPref(numbersKey, numbers);
 
-                    if (tabs != null) p.setPref(TrainControlUI.TABS_SETTING_PREF, tabs);
+                    if (tabs != null) p.setPref(Preference.PAGE_TABS.key, tabs);
                 }
 
                 p.sandbox = support.LayoutSandbox.open();
@@ -1667,7 +1668,7 @@ public class testLocMappingPages
     @Test
     public void testThePageCountKeepsItsSavedKey()
     {
-        assertEquals(TrainControlUI.LOC_MAPPING_PAGES_PREF, "LocMappingPages" + org.traincontrol.util.Conversion
+        assertEquals(Preference.LOC_MAPPING_PAGES.key, "LocMappingPages" + org.traincontrol.util.Conversion
             .getFolderHash(10), "the page count is saved under a new key, so a user's saved pages are not found");
     }
 

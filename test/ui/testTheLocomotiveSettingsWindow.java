@@ -2072,7 +2072,7 @@ public class testTheLocomotiveSettingsWindow
     /**
      * The picture's marks open their chooser over this window, not over the main window.
      *
-     * MUTATION: call `main.setLocIcon(loc)` with no mouse event in the wrench's handler, and this fails.
+     * MUTATION: call `main.locIconActions().setLocIcon(loc, null)` in the wrench's handler, and this fails.
      */
     @Test
     public void testThePicturesChooserHangsOffTheSettingsWindow() throws Exception

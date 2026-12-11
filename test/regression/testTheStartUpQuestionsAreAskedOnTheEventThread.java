@@ -1,5 +1,6 @@
 package regression;
 
+import org.traincontrol.util.Preference;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertTrue;
 import java.awt.AWTEvent;
@@ -53,8 +54,8 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
         // Start-up is refused before any layout is read, but if it ever got that far it must not reach the operator's
         sandbox = support.LayoutSandbox.open();
 
-        storedAddress = prefs.get(TrainControlUI.IP_PREF, null);
-        prefs.remove(TrainControlUI.IP_PREF);
+        storedAddress = prefs.get(Preference.CENTRAL_STATION_IP.key, null);
+        prefs.remove(Preference.CENTRAL_STATION_IP.key);
 
         noExit = new support.NoExit();
         System.setSecurityManager(noExit);
@@ -69,8 +70,8 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
         if (watcher != null) Toolkit.getDefaultToolkit().removeAWTEventListener(watcher);
         if (noExit != null) System.setSecurityManager(null);
 
-        if (storedAddress == null) prefs.remove(TrainControlUI.IP_PREF);
-        else prefs.put(TrainControlUI.IP_PREF, storedAddress);
+        if (storedAddress == null) prefs.remove(Preference.CENTRAL_STATION_IP.key);
+        else prefs.put(Preference.CENTRAL_STATION_IP.key, storedAddress);
 
         if (sandbox != null) sandbox.close();
     }
@@ -138,7 +139,7 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
         final String address = "127.0.0.1:" + standIn.getAddress().getPort();
         final String notAStation = I18n.f("ui.deviceNotCentralStationOrUnreachable", address);
 
-        prefs.put(TrainControlUI.IP_PREF, address);
+        prefs.put(Preference.CENTRAL_STATION_IP.key, address);
 
         try (Answering answering = Answering.start(message -> null))
         {

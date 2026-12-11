@@ -240,7 +240,7 @@ public class testErrorsStopTheSetupRunning
         // AND THE ONE RULE HAS TO REACH THE NUMBER, which is the correspondence the assertion above
         // cannot see: a `whyAutonomyWillNotStart` that stopped counting would leave every affordance
         // asking it and saying nothing about how many problems there are.
-        String why = code("public String whyAutonomyWillNotStart()");
+        String why = code("private String whyAutonomyWillNotStart()");
 
         assertTrue(why.contains("autonomyErrorCount()"),
             "whyAutonomyWillNotStart() no longer asks how many errors there are, so every affordance "
@@ -490,7 +490,7 @@ public class testErrorsStopTheSetupRunning
 
         // AND THE ONE RULE ASKS ALL THREE THINGS: the error count, the blocking count, and whether the setup is broken
         // at all.  The no-arg wrapper is the door every site calls; nothing else asserted its third arm.
-        String wrapper = code("public String whyAutonomyWillNotStart()");
+        String wrapper = code("private String whyAutonomyWillNotStart()");
 
         assertTrue(wrapper.contains("autonomyErrorCount()"),
             "the rule every refusal delegates to no longer counts the errors, so all three report a "

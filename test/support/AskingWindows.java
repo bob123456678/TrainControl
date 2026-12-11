@@ -562,7 +562,7 @@ public final class AskingWindows
             SwingUtilities.invokeLater(ui::requestReturnToHome);
 
             Assert.assertTrue(answering.awaitAsked(3, 15000), "a start door said nothing: " + answering.asked());
-            Assert.assertTrue(Components.onTheEventThread(() -> ui.refusedForAnEditorOnItsWay(over)),
+            Assert.assertTrue(Components.onTheEventThread(() -> Reflect.<Boolean>call(TrainControlUI.class, ui, "refusedForAnEditorOnItsWay", over)),
                 "Start's second look let a run begin: " + answering.asked());
 
             return new java.util.ArrayList<>(answering.asked());

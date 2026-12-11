@@ -8,6 +8,7 @@
      */
 package ui;
 
+import org.traincontrol.util.Preference;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -185,7 +186,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
         {
             rig.model.setNetworkCommState(true);
 
-            SwingUtilities.invokeAndWait(() -> ui.showLocSelector(false));
+            SwingUtilities.invokeAndWait(() -> Reflect.call(TrainControlUI.class, ui, "showLocSelector", false));
 
             java.awt.Window database = ui.getLocSelector();
 
@@ -783,7 +784,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
 
                     try (SyncTable table = SyncTable.answering(SyncTable.answer(old, "RENAME")))
                     {
-                        SwingUtilities.invokeLater(sync ? () -> ui.doSync(ui) : () -> ui.deleteLoc(old));
+                        SwingUtilities.invokeLater(sync ? () -> ui.doSync(ui) : () -> ui.locomotiveActions().deleteLoc(old, (java.awt.event.MouseEvent) null));
                         assertTrue(Components.waitFor(() -> rig.model.getLocByName(old) == null || said.size() > 1,
                             60000), "nothing was made: " + answering.asked());
                         AskingWindows.awaitAnswered();
@@ -911,7 +912,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
         java.util.prefs.Preferences prefs = TrainControlUI.getPrefs();
         boolean was = prefs.getBoolean(TrainControlUI.REMEMBER_WINDOW_LOCATION, true);
         prefs.putBoolean(TrainControlUI.REMEMBER_WINDOW_LOCATION, true);
-        prefs.put(TrainControlUI.LAYOUT_TITLES_PREF + "_30", String.join("<<delimiter>>", REMEMBERED));
+        prefs.put(Preference.PAGE_TITLES.key + "_30", String.join("<<delimiter>>", REMEMBERED));
         for (String page : REMEMBERED)
         {
             prefs.putInt("LayoutPopupUI_" + page + "_30_x", placeOf(page).x);
@@ -924,7 +925,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
     {
         java.util.prefs.Preferences prefs = TrainControlUI.getPrefs();
         prefs.putBoolean(TrainControlUI.REMEMBER_WINDOW_LOCATION, rememberWas);
-        prefs.remove(TrainControlUI.LAYOUT_TITLES_PREF + "_30");
+        prefs.remove(Preference.PAGE_TITLES.key + "_30");
         for (String page : REMEMBERED)
         {
             for (String part : new String[] {"_x", "_y", "_width", "_height", "_state"})
@@ -953,9 +954,9 @@ public class testTheSyncAsksAboutRenamedLocomotives
                 + ": " + page);
         }
 
-        SwingUtilities.invokeAndWait(() -> ui.saveState(false));
+        SwingUtilities.invokeAndWait(() -> Reflect.<String>call(TrainControlUI.class, ui, "saveState", false));
         assertEquals(new java.util.HashSet<>(Arrays.asList(TrainControlUI.getPrefs().get(
-            TrainControlUI.LAYOUT_TITLES_PREF + "_30", "").split("<<delimiter>>"))), remembered, "the exit did not save"
+            Preference.PAGE_TITLES.key + "_30", "").split("<<delimiter>>"))), remembered, "the exit did not save"
             + " them" + where);
     }
 
@@ -1120,7 +1121,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
             try (Answering answering = Answering.start(m -> Answering.press(String.valueOf(
                 WrappingOptionPaneUI.YES_NO_OPTS[1]))))
             {
-                SwingUtilities.invokeLater(() -> ui.deleteLoc(old + " other"));
+                SwingUtilities.invokeLater(() -> ui.locomotiveActions().deleteLoc(old + " other", (java.awt.event.MouseEvent) null));
 
                 assertTrue(answering.awaitAsked(1, 30000), "precondition: the delete question was not asked");
 

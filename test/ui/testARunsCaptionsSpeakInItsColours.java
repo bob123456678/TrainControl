@@ -98,7 +98,7 @@ public class testARunsCaptionsSpeakInItsColours
      * sensor.
      *
      * MUTATION: put the old yellow back on a destination, or the old red on a station not yet reached, or the navy on
-     * the Auto tab's badge, and this fails.
+     * the Auto tab's badge, or paint the badge of a train at its assigned home teal again, and this fails.
      */
     @Test
     @SuppressWarnings("unchecked")
@@ -111,6 +111,8 @@ public class testARunsCaptionsSpeakInItsColours
         TrainControlUI ui = null;
         Thread run = null;
         final Map<Locomotive, Integer> lengthsWere = new java.util.HashMap<>();
+        Point homed = null;
+        Locomotive homeWas = null;
 
         try
         {
@@ -245,7 +247,7 @@ public class testARunsCaptionsSpeakInItsColours
             assertTrue(ahead > 0, "no caption along " + mover.getName() + "'s run is in the route's blue");
 
             // THE AUTO TAB'S BADGE AND TEXT, the window's label blue (Adam: "match the color of the text and pills to
-            // the darker blue used on text labels"): every card whose badge is neither idle gray nor home teal, and
+            // the darker blue used on text labels"): every card whose badge is not idle gray, and
             // every destination not in red
             List<AutonomyLocomotiveStatus> cards = new ArrayList<>();
 
@@ -257,15 +259,48 @@ public class testARunsCaptionsSpeakInItsColours
 
             Field destinationField = Reflect.field(AutonomyLocomotiveStatus.class, "locDest");
 
+            // A PARKED TRAIN AT ITS ASSIGNED HOME, on the layout its card draws from: its badge is the same blue, the
+            // house beside its second line (MT-709)
+            AutonomyLocomotiveStatus atHome = null;
+
+            for (AutonomyLocomotiveStatus card : cards)
+            {
+                Layout shown = card.getRunningLayout();
+                Point p = shown == null ? null : shown.getLocomotiveLocation(card.getLocomotive());
+
+                if (atHome != null || p == null || !p.isActive() || card.getLocomotive().equals(mover)
+                    || shown.getActiveLocomotives().containsKey(card.getLocomotive())) continue;
+
+                atHome = card;
+                homed = p;
+                homeWas = p.getHomeLoc();
+                p.setHomeLoc(card.getLocomotive());
+            }
+
+            assertNotNull(atHome, "precondition: no Auto tab card's train is parked on an active station");
+
+            for (AutonomyLocomotiveStatus card : cards)
+            {
+                SwingUtilities.invokeAndWait(() -> card.updateState(card.getLocomotive(), null, card.getRunningLayout()));
+            }
+
+            final javax.swing.Icon mark = ((JLabel) destinationField.get(atHome)).getIcon();
+
+            assertTrue(mark == Reflect.get(AutonomyLocomotiveStatus.class, null, "HOUSE")
+                || (mark != null && mark.getClass().getSimpleName().equals("BothMarks")),
+                "precondition: the card of a train at its assigned home shows no house");
+
             int blueBadges = 0;
+            boolean homeChecked = false;
 
             for (AutonomyLocomotiveStatus card : cards)
             {
                 Color badge = ((JLabel) badgeField.get(card)).getBackground();
 
-                if (badge.equals(Color.LIGHT_GRAY) || badge.equals(TrainControlUI.COLOR_AT_HOME)) continue;
+                if (badge.equals(Color.LIGHT_GRAY)) continue;
 
                 blueBadges++;
+                homeChecked |= card == atHome;
 
                 assertTrue(sameInk(badge, LABEL_BLUE), "an Auto tab card's station badge is " + badge + ", not the darker"
                     + " blue the window's labels are written in, " + LABEL_BLUE);
@@ -279,9 +314,13 @@ public class testARunsCaptionsSpeakInItsColours
             }
 
             assertTrue(blueBadges > 0, "precondition: no Auto tab card has a station badge in blue to look at");
+
+            assertTrue(homeChecked, "the card of a train at its assigned home has an idle gray badge, not the blue");
         }
         finally
         {
+            if (homed != null) homed.setHomeLoc(homeWas);
+
             if (run != null) run.interrupt();
 
             for (Map.Entry<Locomotive, Integer> was : lengthsWere.entrySet()) was.getKey().setTrainLength(was.getValue());

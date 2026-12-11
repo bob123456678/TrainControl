@@ -74,7 +74,7 @@ public class testTheKeyMapReachesTheWholeWindow
         {
             if (ui != null)
             {
-                ui.stopDrivingTrainsFromTheWholeWindow();
+                Reflect.call(TrainControlUI.class, ui, "stopDrivingTrainsFromTheWholeWindow");
 
                 javax.swing.SwingUtilities.invokeAndWait(() -> ui.dispose());
             }

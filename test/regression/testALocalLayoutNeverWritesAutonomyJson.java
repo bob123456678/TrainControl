@@ -1,5 +1,6 @@
 package regression;
 
+import org.traincontrol.util.Preference;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -57,9 +58,9 @@ public class testALocalLayoutNeverWritesAutonomyJson
         sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("single-switch"));
 
         // NO CONFIGURATION LOADED AT START: Load Autonomy unticked, as a legacy import leaves it.
-        autoLoadWas = TrainControlUI.getPrefs().get(TrainControlUI.AUTO_LOAD_AUTONOMY, null);
+        autoLoadWas = TrainControlUI.getPrefs().get(Preference.LOAD_AUTONOMY.key, null);
 
-        TrainControlUI.getPrefs().putBoolean(TrainControlUI.AUTO_LOAD_AUTONOMY, false);
+        TrainControlUI.getPrefs().putBoolean(Preference.LOAD_AUTONOMY.key, false);
 
         // A fresh preferences node: Remember Window Locations never set (FR-252)
         rememberWas = TrainControlUI.getPrefs().get(org.traincontrol.gui.widgets.PositionAwareJFrame.REMEMBER_WINDOW_LOCATION, null);
@@ -82,8 +83,8 @@ public class testALocalLayoutNeverWritesAutonomyJson
             if (rememberWas == null) TrainControlUI.getPrefs().remove(org.traincontrol.gui.widgets.PositionAwareJFrame.REMEMBER_WINDOW_LOCATION);
             else TrainControlUI.getPrefs().put(org.traincontrol.gui.widgets.PositionAwareJFrame.REMEMBER_WINDOW_LOCATION, rememberWas);
 
-            if (autoLoadWas == null) TrainControlUI.getPrefs().remove(TrainControlUI.AUTO_LOAD_AUTONOMY);
-            else TrainControlUI.getPrefs().put(TrainControlUI.AUTO_LOAD_AUTONOMY, autoLoadWas);
+            if (autoLoadWas == null) TrainControlUI.getPrefs().remove(Preference.LOAD_AUTONOMY.key);
+            else TrainControlUI.getPrefs().put(Preference.LOAD_AUTONOMY.key, autoLoadWas);
         }
         finally
         {

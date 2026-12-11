@@ -1,5 +1,6 @@
 package support;
 
+import org.traincontrol.util.Preference;
 import javax.swing.SwingUtilities;
 import org.testng.SkipException;
 import org.traincontrol.gui.TrainControlUI;
@@ -128,7 +129,7 @@ public final class SettingsFixture
 
         if (stationWasUnset) support.TestStationAddress.set(support.TestStationAddress.NOWHERE);
 
-        iconFolderWas = TrainControlUI.getPrefs().get(TrainControlUI.LAST_USED_ICON_FOLDER, null);
+        iconFolderWas = TrainControlUI.getPrefs().get(Preference.LAST_USED_ICON_FOLDER.key, null);
 
         folder = java.nio.file.Files.createTempDirectory(prefix).toFile();
 
@@ -163,7 +164,7 @@ public final class SettingsFixture
         {
             SwingUtilities.invokeAndWait(() ->
             {
-                closing.stopDrivingTrainsFromTheWholeWindow();
+                Reflect.call(TrainControlUI.class, closing, "stopDrivingTrainsFromTheWholeWindow");
                 closing.dispose();
             });
         }
@@ -178,8 +179,8 @@ public final class SettingsFixture
         {
             if (stationWasUnset) support.TestStationAddress.set(null);
 
-            if (iconFolderWas == null) TrainControlUI.getPrefs().remove(TrainControlUI.LAST_USED_ICON_FOLDER);
-            else TrainControlUI.getPrefs().put(TrainControlUI.LAST_USED_ICON_FOLDER, iconFolderWas);
+            if (iconFolderWas == null) TrainControlUI.getPrefs().remove(Preference.LAST_USED_ICON_FOLDER.key);
+            else TrainControlUI.getPrefs().put(Preference.LAST_USED_ICON_FOLDER.key, iconFolderWas);
 
             java.io.File[] files = folder.listFiles();
 

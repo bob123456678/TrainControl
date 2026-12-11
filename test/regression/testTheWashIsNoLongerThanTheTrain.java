@@ -195,7 +195,7 @@ public class testTheWashIsNoLongerThanTheTrain
 
         TileKey standingOn = session.getStationIndex().squareOf(arrived.getName());
 
-        assertTrue(ui.isTrackCovered(standingOn),
+        assertTrue(covered(ui, standingOn),
             "a one-unit train shades nothing at all - not even the square it stands on - so the claim above"
             + " would pass equally well with the wash switched off altogether");
     }
@@ -248,7 +248,7 @@ public class testTheWashIsNoLongerThanTheTrain
 
         TileKey standingOn = session.getStationIndex().squareOf(arrived.getName());
 
-        assertTrue(ui.isTrackCovered(standingOn),
+        assertTrue(covered(ui, standingOn),
             "the train stands on " + standingOn + " and the orange line leaves that square out (OB-277)");
 
         assertFalse(ui.coveredRoutesAt(standingOn).isEmpty(),
@@ -306,7 +306,7 @@ public class testTheWashIsNoLongerThanTheTrain
 
         washWith(length - 1);
 
-        assertFalse(ui.isTrackCovered(reached),
+        assertFalse(covered(ui, reached),
             "a train one unit too short to reach " + reached + " is drawn across it anyway - the line follows the"
             + " covered edges rather than the train's length");
     }
@@ -501,7 +501,7 @@ public class testTheWashIsNoLongerThanTheTrain
         {
             if (tile.equals(standingOn)) continue;
 
-            if (ui.isTrackCovered(tile)) out.add(tile);
+            if (covered(ui, tile)) out.add(tile);
         }
 
         return out;
@@ -750,5 +750,11 @@ public class testTheWashIsNoLongerThanTheTrain
         train = keep.getCurrentLocomotive();
 
         trainLengthWas = train.getTrainLength();
+    }
+
+    /** Whether the window draws a standing train across `square`. */
+    private static boolean covered(TrainControlUI ui, Object square)
+    {
+        return Reflect.<Boolean>call(TrainControlUI.class, ui, "isTrackCovered", square);
     }
 }

@@ -1,5 +1,6 @@
 package regression;
 
+import org.traincontrol.util.Preference;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
@@ -51,7 +52,7 @@ public class testFiftyLocomotiveMappingPages
         // AND WHAT THE STORE SAYS, because the passing path is not the only path: under the mutation this class
         // documents, `addLocMappingPage` succeeds and writes 51 to the store before the assertion can object.
         storedWas = TrainControlUI.getPrefs()
-            .getInt(TrainControlUI.LOC_MAPPING_PAGES_PREF, -1);
+            .getInt(Preference.LOC_MAPPING_PAGES.key, -1);
     }
 
     /**
@@ -76,11 +77,11 @@ public class testFiftyLocomotiveMappingPages
 
                 if (storedWas < 0)
                 {
-                    store.remove(TrainControlUI.LOC_MAPPING_PAGES_PREF);
+                    store.remove(Preference.LOC_MAPPING_PAGES.key);
                 }
-                else if (store.getInt(TrainControlUI.LOC_MAPPING_PAGES_PREF, -1) != storedWas)
+                else if (store.getInt(Preference.LOC_MAPPING_PAGES.key, -1) != storedWas)
                 {
-                    store.putInt(TrainControlUI.LOC_MAPPING_PAGES_PREF, storedWas);
+                    store.putInt(Preference.LOC_MAPPING_PAGES.key, storedWas);
                 }
 
                 final TrainControlUI closing = ui;

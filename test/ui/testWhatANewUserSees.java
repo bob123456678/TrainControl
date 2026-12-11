@@ -1,5 +1,6 @@
 package ui;
 
+import support.Reflect;
 import java.awt.Component;
 import java.awt.GraphicsEnvironment;
 import java.awt.Point;
@@ -55,7 +56,7 @@ public class testWhatANewUserSees
         MarklinControlStation model = null;
 
         // Check for Updates is on for a new user: the check is served here rather than asked of GitHub.
-        TrainControlUI.releaseInfoForTests = () -> { throw new IllegalStateException("no release in a test"); };
+        Reflect.set(TrainControlUI.class, null, "releaseInfoForTests", (java.util.concurrent.Callable<org.json.JSONObject>) () -> { throw new IllegalStateException("no release in a test"); });
 
         try
         {
@@ -116,7 +117,7 @@ public class testWhatANewUserSees
         }
         finally
         {
-            TrainControlUI.releaseInfoForTests = null;
+            Reflect.set(TrainControlUI.class, null, "releaseInfoForTests", null);
 
             try
             {

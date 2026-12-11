@@ -763,7 +763,7 @@ public class testTheLocomotiveSettingsAutonomyTab
                         return Answering.press(I18n.t(retry ? "loc.ui.renameSetupRetry" : "ui.cancel"));
                     }))
                 {
-                    SwingUtilities.invokeLater(() -> ui.deleteLoc(doomed));
+                    SwingUtilities.invokeLater(() -> ui.locomotiveActions().deleteLoc(doomed, (java.awt.event.MouseEvent) null));
                     assertTrue(answering.awaitAsked(2, 15000), "not asked, then refused: " + answering.asked());
                     support.AskingWindows.awaitAnswered();
                     Components.settle();
@@ -1682,7 +1682,7 @@ public class testTheLocomotiveSettingsAutonomyTab
             try (Answering answering = Answering.start(m -> m.contains(why) ? Answering.pressAt(0)
                 : m.contains(was) ? Answering.press(yes) : null))
             {
-                SwingUtilities.invokeLater(() -> ui.deleteLoc(was));
+                SwingUtilities.invokeLater(() -> ui.locomotiveActions().deleteLoc(was, (java.awt.event.MouseEvent) null));
                 assertTrue(answering.awaitAsked(2, 15000), "not asked, then refused: " + answering.asked());
                 support.AskingWindows.awaitAnswered();
                 assertTrue(answering.asked().get(1).endsWith(why), "the deletion's refusal does not name the file: "

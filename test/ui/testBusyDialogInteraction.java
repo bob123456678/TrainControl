@@ -1,5 +1,8 @@
 package ui;
 
+import org.traincontrol.gui.TrainControlUI;
+import support.Reflect;
+import support.ProgramConstants;
 import support.Display;
 import support.TestStationAddress;
 
@@ -360,7 +363,7 @@ public class testBusyDialogInteraction
             {
                 try
                 {
-                    answer[0] = ui[0].syncWithCS2();
+                    answer[0] = Reflect.<Integer>call(TrainControlUI.class, ui[0], "syncWithCS2");
                 }
                 catch (Throwable t)
                 {
@@ -447,7 +450,7 @@ public class testBusyDialogInteraction
             Thread first = new Thread(() ->
             {
                 firstIsInside.countDown();
-                ui[0].syncWithCS2();
+                Reflect.<Integer>call(TrainControlUI.class, ui[0], "syncWithCS2");
             });
 
             first.start();
@@ -459,7 +462,7 @@ public class testBusyDialogInteraction
 
             final int[] second = {0};
 
-            Thread other = new Thread(() -> second[0] = ui[0].syncWithCS2());
+            Thread other = new Thread(() -> second[0] = Reflect.<Integer>call(TrainControlUI.class, ui[0], "syncWithCS2"));
 
             other.start();
             other.join(30000);
@@ -467,7 +470,7 @@ public class testBusyDialogInteraction
             // The CONSTANT, not a literal.  A refusal has a value of its own precisely because -1
             // already means "the sync failed" to every caller - so a test written against -1 would go
             // on passing if the two were ever confused again.
-            assertEquals(second[0], org.traincontrol.gui.TrainControlUI.SYNC_ALREADY_RUNNING,
+            assertEquals(second[0], ProgramConstants.integer(TrainControlUI.class, "SYNC_ALREADY_RUNNING"),
                 "a second sync ran while the first was still inside the reconciliation - two workers "
                 + "replacing the same databases at once, which the event thread used to make "
                 + "impossible");

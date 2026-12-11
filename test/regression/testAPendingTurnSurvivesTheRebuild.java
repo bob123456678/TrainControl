@@ -16,6 +16,7 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomy.AutonomyLifecycle;
 import org.traincontrol.marklin.MarklinControlStation;
 import static org.traincontrol.marklin.MarklinControlStation.init;
+import static regression.testNoSetupEditDuringARun.showsSomethingRuns;
 import support.Components;
 import support.Display;
 import support.Reflect;
@@ -346,7 +347,7 @@ public class testAPendingTurnSurvivesTheRebuild
 
             theSpinnersRefresh();
 
-            assertFalse(ui.isShowingSomethingRuns(), "precondition: the spinner turns with nothing running");
+            assertFalse(showsSomethingRuns(ui), "precondition: the spinner turns with nothing running");
 
             assertTrue(arrowPixels() > none, "precondition: the track diagram draws no arrows with the railway at rest");
 
@@ -355,7 +356,7 @@ public class testAPendingTurnSurvivesTheRebuild
 
             theSpinnersRefresh();
 
-            assertTrue(ui.isShowingSomethingRuns(), "precondition: the spinner does not turn with autonomy running");
+            assertTrue(showsSomethingRuns(ui), "precondition: the spinner does not turn with autonomy running");
 
             assertEquals(arrowPixels(), none, "the track diagram still draws arrows while autonomy runs");
 
@@ -366,7 +367,7 @@ public class testAPendingTurnSurvivesTheRebuild
 
             theSpinnersRefresh();
 
-            assertTrue(ui.isShowingSomethingRuns(), "precondition: the spinner stops for a Graceful Stop's coast-down");
+            assertTrue(showsSomethingRuns(ui), "precondition: the spinner stops for a Graceful Stop's coast-down");
 
             assertEquals(arrowPixels(), none, "the arrows came back as Graceful Stop was pressed, while the trains still"
                 + " coasted down and the spinner turned (MT-686)");
@@ -376,7 +377,7 @@ public class testAPendingTurnSurvivesTheRebuild
 
             theSpinnersRefresh();
 
-            assertFalse(ui.isShowingSomethingRuns(), "precondition: the spinner turns on after the run");
+            assertFalse(showsSomethingRuns(ui), "precondition: the spinner turns on after the run");
 
             assertTrue(arrowPixels() > none, "the arrows did not come back as the spinner stopped");
 
@@ -386,7 +387,7 @@ public class testAPendingTurnSurvivesTheRebuild
 
             theSpinnersRefresh();
 
-            assertTrue(ui.isShowingSomethingRuns(), "precondition: the spinner does not turn for a hand send");
+            assertTrue(showsSomethingRuns(ui), "precondition: the spinner does not turn for a hand send");
 
             assertEquals(arrowPixels(), none, "the track diagram draws arrows while a train sent by hand runs, the"
                 + " spinner turning");

@@ -1,5 +1,6 @@
 package ui;
 
+import org.traincontrol.util.Preference;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -826,7 +827,7 @@ public class testDownloadingTheStationsLayout
     {
         final java.util.prefs.Preferences prefs = TrainControlUI.getPrefs();
         final boolean rememberWas = prefs.getBoolean(TrainControlUI.REMEMBER_WINDOW_LOCATION, true);
-        final String key = TrainControlUI.LAYOUT_TITLES_PREF + "_"
+        final String key = Preference.PAGE_TITLES.key + "_"
             + ((java.util.Map<String, Integer>) Reflect.get(TrainControlUI.class, ui, "layoutSizes")).values().iterator().next();
         final String remembered = rig.model.getLayoutList().get(0);
 
@@ -836,7 +837,7 @@ public class testDownloadingTheStationsLayout
         try
         {
             rig.model.clearLayouts();
-            SwingUtilities.invokeAndWait(() -> ui.saveState(false));
+            SwingUtilities.invokeAndWait(() -> Reflect.<String>call(TrainControlUI.class, ui, "saveState", false));
 
             assertEquals(prefs.get(key, null), remembered, "an exit with no pages forgot the page window remembered");
         }

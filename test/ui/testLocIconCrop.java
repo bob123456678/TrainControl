@@ -1,5 +1,6 @@
 package ui;
 
+import org.traincontrol.util.Preference;
 import java.io.File;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
@@ -822,7 +823,7 @@ public class testLocIconCrop
 
         java.util.prefs.Preferences prefs = TrainControlUI.getPrefs();
 
-        boolean cropWas = prefs.getBoolean(TrainControlUI.CROP_LOC_ICON_PREF, false);
+        boolean cropWas = prefs.getBoolean(Preference.CROP_ICON.key, false);
 
         // The save below changes the run's data; the classes after this one in the lane read it
         support.SavedData found = support.SavedData.take();
@@ -856,13 +857,13 @@ public class testLocIconCrop
             Reflect.set(TrainControlUI.class, ui, "activeLoc", loc);
 
             // CROP UNTICKED, as the chooser opens
-            prefs.putBoolean(TrainControlUI.CROP_LOC_ICON_PREF, false);
+            prefs.putBoolean(Preference.CROP_ICON.key, false);
 
             java.util.List<String> said;
 
             try (support.Answering answering = support.Answering.start(message -> null).choosing(unreadable))
             {
-                ui.setLocIcon(loc);
+                ui.locIconActions().setLocIcon(loc, null);
 
                 assertTrue(answering.awaitAsked(1, 10000), "an unreadable picture was taken without a word");
 
@@ -889,7 +890,7 @@ public class testLocIconCrop
         }
         finally
         {
-            prefs.putBoolean(TrainControlUI.CROP_LOC_ICON_PREF, cropWas);
+            prefs.putBoolean(Preference.CROP_ICON.key, cropWas);
 
             closeTheWindow(ui);
 
@@ -1330,7 +1331,7 @@ public class testLocIconCrop
 
             iconed.setLocalImageURL(ours.toPath().toUri().toString());
 
-            ui.setLocIcon(iconed);
+            ui.locIconActions().setLocIcon(iconed, null);
 
             javax.swing.JFileChooser chooser = awaitAChooser(10000);
 
@@ -1362,7 +1363,7 @@ public class testLocIconCrop
             final org.traincontrol.marklin.MarklinLocomotive bare = new org.traincontrol.marklin.MarklinLocomotive(model,
                 86, org.traincontrol.marklin.MarklinLocomotive.decoderType.MM2, "FR-142 without an icon");
 
-            ui.setLocIcon(bare);
+            ui.locIconActions().setLocIcon(bare, null);
 
             chooser = awaitAChooser(10000);
 

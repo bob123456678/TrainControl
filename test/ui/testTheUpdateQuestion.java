@@ -83,10 +83,10 @@ public class testTheUpdateQuestion
             + " jar or without: Download & Update closes TrainControl, and a reflex Enter must not do that");
 
         // And the item's tooltip says what the question will offer (FR-125)
-        assertEquals(TrainControlUI.updateItemTooltip(false), I18n.t("ui.main.tooltip.downloadUpdate"), "without a jar"
+        assertEquals(Reflect.<String>call(TrainControlUI.class, null, "updateItemTooltip", false), I18n.t("ui.main.tooltip.downloadUpdate"), "without a jar"
             + " the tooltip promises an update the question does not offer");
-        assertEquals(TrainControlUI.updateItemTooltip(true), I18n.t("ui.main.tooltip.downloadAndUpdate"));
-        assertNotEquals(TrainControlUI.updateItemTooltip(true), TrainControlUI.updateItemTooltip(false));
+        assertEquals(Reflect.<String>call(TrainControlUI.class, null, "updateItemTooltip", true), I18n.t("ui.main.tooltip.downloadAndUpdate"));
+        assertNotEquals(Reflect.<String>call(TrainControlUI.class, null, "updateItemTooltip", true), Reflect.<String>call(TrainControlUI.class, null, "updateItemTooltip", false));
 
         press[0] = 0;
 
@@ -115,7 +115,7 @@ public class testTheUpdateQuestion
         final boolean[] atOnce = new boolean[1];
 
         javax.swing.SwingUtilities.invokeAndWait(() ->
-            atOnce[0] = TrainControlUI.whenNoModalDialog(ran::incrementAndGet, showing::get, 50));
+            atOnce[0] = UpdateFlow.whenNoModalDialog(ran::incrementAndGet, showing::get, 50));
 
         assertFalse(atOnce[0], "the update's exit ran with a modal dialog open");
 
@@ -132,7 +132,7 @@ public class testTheUpdateQuestion
         assertEquals(ran.get(), 1, "the update's exit did not run, once, after the dialog closed");
 
         javax.swing.SwingUtilities.invokeAndWait(() ->
-            atOnce[0] = TrainControlUI.whenNoModalDialog(ran::incrementAndGet, () -> false, 50));
+            atOnce[0] = UpdateFlow.whenNoModalDialog(ran::incrementAndGet, () -> false, 50));
 
         assertTrue(atOnce[0], "with no dialog open the update's exit did not run at once");
         assertEquals(ran.get(), 2);
@@ -242,10 +242,10 @@ public class testTheUpdateQuestion
 
             model = support.TestStation.simulatedInDebug();
 
-            assertNull(TrainControlUI.whyAnUpdateMustWait(model, false), "precondition: an update was refused with"
+            assertNull(Reflect.<String>call(TrainControlUI.class, null, "whyAnUpdateMustWait", model, false), "precondition: an update was refused with"
                 + " nothing running");
 
-            assertEquals(TrainControlUI.whyAnUpdateMustWait(model, true), I18n.t("ui.update.refusedWhileRunning"),
+            assertEquals(Reflect.<String>call(TrainControlUI.class, null, "whyAnUpdateMustWait", model, true), I18n.t("ui.update.refusedWhileRunning"),
                 "an update was allowed while Return Home works out its plan");
 
             final Layout layout = model.getAutoLayout();
@@ -255,7 +255,7 @@ public class testTheUpdateQuestion
 
             try
             {
-                assertNotNull(TrainControlUI.whyAnUpdateMustWait(model, false),
+                assertNotNull(Reflect.<String>call(TrainControlUI.class, null, "whyAnUpdateMustWait", model, false),
                     "an update was allowed while Return Home is running");
             }
             finally
@@ -269,7 +269,7 @@ public class testTheUpdateQuestion
 
             try
             {
-                assertNotNull(TrainControlUI.whyAnUpdateMustWait(model, false),
+                assertNotNull(Reflect.<String>call(TrainControlUI.class, null, "whyAnUpdateMustWait", model, false),
                     "an update was allowed while autonomy is running");
             }
             finally
@@ -277,7 +277,7 @@ public class testTheUpdateQuestion
                 running.setBoolean(layout, false);
             }
 
-            assertNull(TrainControlUI.whyAnUpdateMustWait(model, false), "precondition: the railway is at rest again");
+            assertNull(Reflect.<String>call(TrainControlUI.class, null, "whyAnUpdateMustWait", model, false), "precondition: the railway is at rest again");
 
             // A route, run by hand with autonomy idle
             List<RouteCommand> commands = new ArrayList<>();
@@ -291,7 +291,7 @@ public class testTheUpdateQuestion
 
             try
             {
-                assertNotNull(TrainControlUI.whyAnUpdateMustWait(model, false),
+                assertNotNull(Reflect.<String>call(TrainControlUI.class, null, "whyAnUpdateMustWait", model, false),
                     "an update was allowed while a route is running");
             }
             finally
@@ -299,7 +299,7 @@ public class testTheUpdateQuestion
                 model.getRoute(probe).stopExecuting();
             }
 
-            assertNull(TrainControlUI.whyAnUpdateMustWait(model, false), "a route that has finished still refuses");
+            assertNull(Reflect.<String>call(TrainControlUI.class, null, "whyAnUpdateMustWait", model, false), "a route that has finished still refuses");
         }
         finally
         {

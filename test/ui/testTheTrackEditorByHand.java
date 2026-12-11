@@ -1,5 +1,6 @@
 package ui;
 
+import org.traincontrol.util.Preference;
 import java.awt.Frame;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
@@ -82,9 +83,9 @@ public class testTheTrackEditorByHand
 
         // The Edit button opens whichever editor was used last; these claims are about the track editor.  Set, and put
         // back, in this run's own preference node.
-        lastEditorWasAutonomy = TrainControlUI.getPrefs().getBoolean(TrainControlUI.LAST_EDITOR_AUTONOMY_PREF, false);
+        lastEditorWasAutonomy = TrainControlUI.getPrefs().getBoolean(Preference.EDIT_OPENS_AUTONOMY.key, false);
 
-        TrainControlUI.getPrefs().putBoolean(TrainControlUI.LAST_EDITOR_AUTONOMY_PREF, false);
+        TrainControlUI.getPrefs().putBoolean(Preference.EDIT_OPENS_AUTONOMY.key, false);
     }
 
     @AfterClass(alwaysRun = true)
@@ -92,7 +93,7 @@ public class testTheTrackEditorByHand
     {
         try
         {
-            TrainControlUI.getPrefs().putBoolean(TrainControlUI.LAST_EDITOR_AUTONOMY_PREF, lastEditorWasAutonomy);
+            TrainControlUI.getPrefs().putBoolean(Preference.EDIT_OPENS_AUTONOMY.key, lastEditorWasAutonomy);
         }
         finally
         {
@@ -1653,7 +1654,7 @@ public class testTheTrackEditorByHand
     @Test
     public void testControlGShowsTheLengthsInTheAutonomyEditor() throws Exception
     {
-        TrainControlUI.getPrefs().putBoolean(TrainControlUI.LAST_EDITOR_AUTONOMY_PREF, true);
+        TrainControlUI.getPrefs().putBoolean(Preference.EDIT_OPENS_AUTONOMY.key, true);
 
         try
         {
@@ -1673,7 +1674,7 @@ public class testTheTrackEditorByHand
         }
         finally
         {
-            TrainControlUI.getPrefs().putBoolean(TrainControlUI.LAST_EDITOR_AUTONOMY_PREF, false);
+            TrainControlUI.getPrefs().putBoolean(Preference.EDIT_OPENS_AUTONOMY.key, false);
         }
     }
 
@@ -1687,7 +1688,7 @@ public class testTheTrackEditorByHand
     @Test
     public void testSwitchingModesLeavesNoListenerOnTheDiagramsViewport() throws Exception
     {
-        TrainControlUI.getPrefs().putBoolean(TrainControlUI.LAST_EDITOR_AUTONOMY_PREF, true);
+        TrainControlUI.getPrefs().putBoolean(Preference.EDIT_OPENS_AUTONOMY.key, true);
 
         try
         {
@@ -1725,7 +1726,7 @@ public class testTheTrackEditorByHand
         }
         finally
         {
-            TrainControlUI.getPrefs().putBoolean(TrainControlUI.LAST_EDITOR_AUTONOMY_PREF, false);
+            TrainControlUI.getPrefs().putBoolean(Preference.EDIT_OPENS_AUTONOMY.key, false);
         }
     }
 
@@ -1753,7 +1754,7 @@ public class testTheTrackEditorByHand
     @Test
     public void testTheTextLabelsBoxAgreesWithThePageAfterTheAutonomyEditor() throws Exception
     {
-        TrainControlUI.getPrefs().putBoolean(TrainControlUI.LAST_EDITOR_AUTONOMY_PREF, true);
+        TrainControlUI.getPrefs().putBoolean(Preference.EDIT_OPENS_AUTONOMY.key, true);
 
         try
         {
@@ -1779,7 +1780,7 @@ public class testTheTrackEditorByHand
         }
         finally
         {
-            TrainControlUI.getPrefs().putBoolean(TrainControlUI.LAST_EDITOR_AUTONOMY_PREF, false);
+            TrainControlUI.getPrefs().putBoolean(Preference.EDIT_OPENS_AUTONOMY.key, false);
         }
 
         LayoutEditor editor = open();

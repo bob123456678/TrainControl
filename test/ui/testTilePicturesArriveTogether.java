@@ -1,5 +1,6 @@
 package ui;
 
+import support.ProgramConstants;
 import java.awt.Component;
 import java.awt.Image;
 import java.io.IOException;
@@ -564,7 +565,7 @@ public class testTilePicturesArriveTogether
                 {
                     int each = pixels.get(String.valueOf(sizes.getItemAt(i)));
 
-                    if (each != shown && (chosen[1] < 0 || each == TrainControlUI.MEDIUM_TILE_SIZE)) chosen[1] = i;
+                    if (each != shown && (chosen[1] < 0 || each == ProgramConstants.integer(TrainControlUI.class, "MEDIUM_TILE_SIZE"))) chosen[1] = i;
                 }
 
                 before[0] = inner.getComponentCount() == 0 ? null : inner.getComponent(0);

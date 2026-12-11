@@ -388,7 +388,7 @@ public class testASyncOwedWaitsForTheEditor
         try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
         {
             // A sync from File > Sync's door, held at the station's first file
-            new Thread(() -> ui.syncWithCS2(), "the sync already running").start();
+            new Thread(() -> Reflect.<Integer>call(TrainControlUI.class, ui, "syncWithCS2"), "the sync already running").start();
 
             assertTrue(Components.waitFor(() -> syncs() == 1, 20000), "precondition: the first sync never reached the"
                 + " station: " + station.log());

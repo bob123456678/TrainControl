@@ -132,7 +132,7 @@ public class testUiStateIsNotLostWhenUnreadable
             window[0].setViewListener(model, new CountDownLatch(1));
 
             // And this is the write that would otherwise destroy it
-            SwingUtilities.invokeAndWait(() -> window[0].saveState(false));
+            SwingUtilities.invokeAndWait(() -> Reflect.<String>call(TrainControlUI.class, window[0], "saveState", false));
 
             java.util.Set<String> after = listBackups();
 

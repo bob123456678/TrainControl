@@ -1,5 +1,7 @@
 package regression;
 
+import support.ProgramConstants;
+import org.traincontrol.util.Preference;
 import java.awt.Component;
 import java.awt.event.ActionListener;
 import java.awt.event.KeyEvent;
@@ -82,8 +84,8 @@ public class testTheMenuBarIsWired
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        TrainControlUI.browserForTests = null;
-        TrainControlUI.releaseInfoForTests = null;
+        Reflect.set(TrainControlUI.class, null, "browserForTests", null);
+        Reflect.set(TrainControlUI.class, null, "releaseInfoForTests", null);
 
         try
         {
@@ -292,11 +294,11 @@ public class testTheMenuBarIsWired
     @Test(timeOut = 120000)
     public void testChangeCentralStationAddressAsksAndStores() throws Exception
     {
-        String was = prefs().get(TrainControlUI.IP_PREF, null);
+        String was = prefs().get(Preference.CENTRAL_STATION_IP.key, null);
 
         try
         {
-            prefs().put(TrainControlUI.IP_PREF, "192.168.1.50");
+            prefs().put(Preference.CENTRAL_STATION_IP.key, "192.168.1.50");
 
             JMenuItem item = itemAt(new String[] {"ui.main.toolbar.file", "ui.main.toolbar.changeIP"});
 
@@ -313,17 +315,17 @@ public class testTheMenuBarIsWired
 
             assertEquals(shown[0], "192.168.1.50", "the question does not start from the stored address");
 
-            assertEquals(prefs().get(TrainControlUI.IP_PREF, null), "192.168.1.60", "OK did not store the address");
+            assertEquals(prefs().get(Preference.CENTRAL_STATION_IP.key, null), "192.168.1.60", "OK did not store the address");
 
             assertEquals(asked.get(1), I18n.t("ui.main.infoAddressFromNextStart"), "OK did not say when it applies");
 
             choose(item, message -> Answering.pressAt(1), 1);
 
-            assertEquals(prefs().get(TrainControlUI.IP_PREF, null), "192.168.1.60", "Cancel changed the address");
+            assertEquals(prefs().get(Preference.CENTRAL_STATION_IP.key, null), "192.168.1.60", "Cancel changed the address");
         }
         finally
         {
-            putBack(TrainControlUI.IP_PREF, was);
+            putBack(Preference.CENTRAL_STATION_IP.key, was);
         }
     }
 
@@ -689,8 +691,8 @@ public class testTheMenuBarIsWired
         final Component keys = (Component) Reflect.get(TrainControlUI.class, ui, "PrimaryControls");
         final Component menus = (Component) Reflect.get(TrainControlUI.class, ui, "mainMenuBar");
 
-        String hintsWere = prefs().get(TrainControlUI.SHOW_KEYBOARD_HINTS_PREF, null);
-        String barWas = prefs().get(TrainControlUI.MENUBAR_SETTING_PREF, null);
+        String hintsWere = prefs().get(Preference.KEYBOARD_HINTS.key, null);
+        String barWas = prefs().get(Preference.MENU_BAR.key, null);
 
         final boolean hintsShown = Components.onTheEventThread(hints::isSelected);
         final boolean barShown = Components.onTheEventThread(bar::isSelected);
@@ -715,8 +717,8 @@ public class testTheMenuBarIsWired
             tick(hints, hintsShown);
             tick(bar, barShown);
 
-            putBack(TrainControlUI.SHOW_KEYBOARD_HINTS_PREF, hintsWere);
-            putBack(TrainControlUI.MENUBAR_SETTING_PREF, barWas);
+            putBack(Preference.KEYBOARD_HINTS.key, hintsWere);
+            putBack(Preference.MENU_BAR.key, barWas);
         }
     }
 
@@ -824,7 +826,7 @@ public class testTheMenuBarIsWired
     {
         final List<String> opened = Collections.synchronizedList(new ArrayList<>());
 
-        TrainControlUI.browserForTests = opened::add;
+        Reflect.set(TrainControlUI.class, null, "browserForTests", (java.util.function.Consumer<String>) opened::add);
 
         try
         {
@@ -836,12 +838,12 @@ public class testTheMenuBarIsWired
                 return null;
             });
 
-            assertEquals(opened, Arrays.asList(AboutPanel.USER_GUIDE_URL, TrainControlUI.README_URL),
+            assertEquals(opened, Arrays.asList(AboutPanel.USER_GUIDE_URL, ((String) ProgramConstants.get(TrainControlUI.class, "README_URL"))),
                 "the guides open the wrong pages");
         }
         finally
         {
-            TrainControlUI.browserForTests = null;
+            Reflect.set(TrainControlUI.class, null, "browserForTests", null);
         }
     }
 
@@ -860,13 +862,13 @@ public class testTheMenuBarIsWired
 
         String releasesWas = releases.getText();
         String helpWas = help.getText();
-        String urlWas = TrainControlUI.UPDATE_URL;
+        String urlWas = ((String) ProgramConstants.get(TrainControlUI.class, "UPDATE_URL"));
 
         JMenuItem item = itemAt(new String[] {"ui.main.toolbar.help", "ui.main.checkForUpdatesNow"});
 
         try
         {
-            TrainControlUI.releaseInfoForTests = () -> release("TrainControl v99.0.0");
+            Reflect.set(TrainControlUI.class, null, "releaseInfoForTests", (java.util.concurrent.Callable<org.json.JSONObject>) () -> release("TrainControl v99.0.0"));
 
             List<String> asked = choose(item, message -> null, 1);
 
@@ -876,7 +878,7 @@ public class testTheMenuBarIsWired
             assertTrue(Components.waitFor(() -> Components.onTheEventThread(download::isVisible), PATIENCE_MS),
                 "Download Update is not shown for a newer release");
 
-            TrainControlUI.releaseInfoForTests = () -> release("TrainControl v" + MarklinControlStation.RAW_VERSION);
+            Reflect.set(TrainControlUI.class, null, "releaseInfoForTests", (java.util.concurrent.Callable<org.json.JSONObject>) () -> release("TrainControl v" + MarklinControlStation.RAW_VERSION));
 
             asked = choose(item, message -> null, 1);
 
@@ -885,8 +887,8 @@ public class testTheMenuBarIsWired
         }
         finally
         {
-            TrainControlUI.releaseInfoForTests = null;
-            TrainControlUI.UPDATE_URL = urlWas;
+            Reflect.set(TrainControlUI.class, null, "releaseInfoForTests", null);
+            Reflect.set(TrainControlUI.class, null, "UPDATE_URL", urlWas);
 
             Components.onTheEventThread(() ->
             {
@@ -994,7 +996,7 @@ public class testTheMenuBarIsWired
                 opened.add(now.get(0).getLayoutSize());
             }
 
-            assertEquals(opened, Arrays.asList(30, TrainControlUI.MEDIUM_TILE_SIZE, 60), "S, M and L opened these sizes in German");
+            assertEquals(opened, Arrays.asList(30, ProgramConstants.integer(TrainControlUI.class, "MEDIUM_TILE_SIZE"), 60), "S, M and L opened these sizes in German");
         }
         finally
         {

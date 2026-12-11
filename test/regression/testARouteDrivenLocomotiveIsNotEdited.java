@@ -113,7 +113,7 @@ public class testARouteDrivenLocomotiveIsNotEdited
             final TrainControlUI window = ui;
 
             // THE DELETE DOOR.
-            String said = askAndClose(() -> window.deleteLoc(LOC));
+            String said = askAndClose(() -> window.locomotiveActions().deleteLoc(LOC, (java.awt.event.MouseEvent) null));
 
             assertEquals(said, refusal, "the delete door did not refuse a locomotive a running route drives, naming the"
                 + " route (OB-287, CS3-B1)");

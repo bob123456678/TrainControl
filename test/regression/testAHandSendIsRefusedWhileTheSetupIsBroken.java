@@ -205,7 +205,7 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
                         // From the one reading the menu takes, checked against the two rules it stands for.
                         String[] both = ui[0].whyStartAndAHandSendAreRefused();
 
-                        outcome[8] = String.valueOf(both[0].equals(ui[0].whyAutonomyWillNotStart())
+                        outcome[8] = String.valueOf(both[0].equals(Reflect.<String>call(TrainControlUI.class, ui[0], "whyAutonomyWillNotStart"))
                             && both[1] != null && both[1].equals(ui[0].whyAHandSendIsRefused()));
 
                         add.invoke(null, menu, ui[0], both[1]);
@@ -565,7 +565,7 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
                 broke[0] = true;
 
                 seen.put("errors", String.valueOf(ui[0].autonomyErrorCount()));
-                seen.put("start", String.valueOf(ui[0].whyAutonomyWillNotStart()));
+                seen.put("start", String.valueOf(Reflect.<String>call(TrainControlUI.class, ui[0], "whyAutonomyWillNotStart")));
                 seen.put("hand", String.valueOf(ui[0].whyAHandSendIsRefused()));
             });
 
@@ -666,7 +666,7 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
             assertEquals(seen.get("startAutonomy.after"), "true", "a refused Start press left the button dead");
 
             // MT-573 and MT-580: the setup's own sentence, which names how many things there are, and not Start's.
-            assertEquals(hand, TrainControlUI.whyAHandSendIsRefused(errors, 0), "over the entries' break the doors that"
+            assertEquals(hand, Reflect.<String>call(TrainControlUI.class, null, "whyAHandSendIsRefused", errors, 0), "over the entries' break the doors that"
                 + " move trains without Start are not refused in the setup's own words, with the count");
 
             assertNotEquals(hand, start, "Return Home's refusal is Start's sentence, which is about the wrong button"

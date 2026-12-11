@@ -1,5 +1,6 @@
 package regression;
 
+import org.traincontrol.util.Preference;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 import support.Components;
@@ -409,10 +410,10 @@ public class testTheWindowTakesTheKeyboard
 
         // WHETHER IT WAS STORED: see the note at `testDiagramExport`.
         boolean onTopStored = org.traincontrol.gui.TrainControlUI.getPrefs()
-            .get(org.traincontrol.gui.TrainControlUI.ONTOP_SETTING_PREF, null) != null;
+            .get(Preference.ALWAYS_ON_TOP.key, null) != null;
 
         boolean onTopWas = org.traincontrol.gui.TrainControlUI.getPrefs().getBoolean(
-            org.traincontrol.gui.TrainControlUI.ONTOP_SETTING_PREF, false);
+            Preference.ALWAYS_ON_TOP.key, false);
 
         try
         {
@@ -424,7 +425,7 @@ public class testTheWindowTakesTheKeyboard
                 // THE PREFERENCE, not the window's current flag: the raise restores what the OPERATOR chose, and the
                 // window arrives still topmost on purpose.
                 org.traincontrol.gui.TrainControlUI.getPrefs().putBoolean(
-                    org.traincontrol.gui.TrainControlUI.ONTOP_SETTING_PREF, onTop);
+                    Preference.ALWAYS_ON_TOP.key, onTop);
 
                 javax.swing.SwingUtilities.invokeAndWait(() -> up.ui.setAlwaysOnTop(!onTop));
 
@@ -465,12 +466,12 @@ public class testTheWindowTakesTheKeyboard
             if (onTopStored)
             {
                 org.traincontrol.gui.TrainControlUI.getPrefs().putBoolean(
-                    org.traincontrol.gui.TrainControlUI.ONTOP_SETTING_PREF, onTopWas);
+                    Preference.ALWAYS_ON_TOP.key, onTopWas);
             }
             else
             {
                 org.traincontrol.gui.TrainControlUI.getPrefs()
-                    .remove(org.traincontrol.gui.TrainControlUI.ONTOP_SETTING_PREF);
+                    .remove(Preference.ALWAYS_ON_TOP.key);
             }
 
             up.close();
@@ -534,11 +535,11 @@ public class testTheWindowTakesTheKeyboard
         Started up = start();
 
         java.util.prefs.Preferences prefs = org.traincontrol.gui.TrainControlUI.getPrefs();
-        String onTopWas = prefs.get(org.traincontrol.gui.TrainControlUI.ONTOP_SETTING_PREF, null);
+        String onTopWas = prefs.get(Preference.ALWAYS_ON_TOP.key, null);
 
         try
         {
-            prefs.putBoolean(org.traincontrol.gui.TrainControlUI.ONTOP_SETTING_PREF, true);
+            prefs.putBoolean(Preference.ALWAYS_ON_TOP.key, true);
 
             final Object notice = noticeOf(up.ui);
             final java.lang.reflect.Method raise = Reflect.method(notice.getClass(), "comeToTheForeground");
@@ -576,11 +577,11 @@ public class testTheWindowTakesTheKeyboard
 
             if (onTopWas == null)
             {
-                prefs.remove(org.traincontrol.gui.TrainControlUI.ONTOP_SETTING_PREF);
+                prefs.remove(Preference.ALWAYS_ON_TOP.key);
             }
             else
             {
-                prefs.put(org.traincontrol.gui.TrainControlUI.ONTOP_SETTING_PREF, onTopWas);
+                prefs.put(Preference.ALWAYS_ON_TOP.key, onTopWas);
             }
 
             up.close();

@@ -1,5 +1,6 @@
 package ui;
 
+import org.traincontrol.util.Preference;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.SwingUtilities;
@@ -2587,7 +2588,7 @@ public class testTheEditorNamesItsShortcuts
     @Test(timeOut = 300000)
     public void testTheMainWindowStaysBelowAnOpenEditor() throws Exception
     {
-        final String key = TrainControlUI.ONTOP_SETTING_PREF;
+        final String key = Preference.ALWAYS_ON_TOP.key;
         final String was = TrainControlUI.getPrefs().get(key, null);
         final boolean onTopWas = ui.isAlwaysOnTop();
 

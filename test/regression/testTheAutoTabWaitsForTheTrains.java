@@ -1,5 +1,6 @@
 package regression;
 
+import org.traincontrol.util.Preference;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -13,6 +14,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
 import static regression.testNoSetupEditDuringARun.WAITING_FOR_THE_TRAINS;
 import static regression.testNoSetupEditDuringARun.closingEveryQuestion;
+import static regression.testNoSetupEditDuringARun.showsSomethingRuns;
 import static regression.testTheImportDoorReadsAnOldFile.closeTheEditor;
 import org.traincontrol.util.I18n;
 import static regression.testNoSetupEditDuringARun.control;
@@ -248,7 +250,7 @@ public class testTheAutoTabWaitsForTheTrains
                     }
 
                     // and Start turning, as it does whenever anything runs (OB-309)
-                    if (!ui.isShowingSomethingRuns()) offeredAtTheClick.add("no turning mark on Start (OB-309)");
+                    if (!showsSomethingRuns(ui)) offeredAtTheClick.add("no turning mark on Start (OB-309)");
                 }
                 catch (ReflectiveOperationException e)
                 {
@@ -312,7 +314,7 @@ public class testTheAutoTabWaitsForTheTrains
         onItsOwnWindow("live-snapshot", ui ->
         {
             // THE TRACK EDITOR, USED LAST
-            answeringYes(() -> ui.openLayoutEditor(null, Boolean.FALSE, null, true));
+            answeringYes(() -> openEditor(ui, Boolean.FALSE));
 
             org.traincontrol.gui.layouteditor.LayoutEditor first = theEditor(ui);
 
@@ -392,7 +394,7 @@ public class testTheAutoTabWaitsForTheTrains
             edit.addPropertyChangeListener("enabled", watch);
             paths.addPropertyChangeListener("enabled", watch);
 
-            answeringYes(() -> ui.openLayoutEditor(null, Boolean.TRUE, null, true));
+            answeringYes(() -> openEditor(ui, Boolean.TRUE));
 
             final org.traincontrol.gui.layouteditor.LayoutEditor editor = theEditor(ui);
 
@@ -493,7 +495,7 @@ public class testTheAutoTabWaitsForTheTrains
             // failed: asked again once the window has gone
             during[0] = "an editor given up on";
 
-            answeringYes(() -> ui.openLayoutEditor(null, Boolean.FALSE, null, true));
+            answeringYes(() -> openEditor(ui, Boolean.FALSE));
 
             final org.traincontrol.gui.layouteditor.LayoutEditor again = theEditor(ui);
 
@@ -538,7 +540,7 @@ public class testTheAutoTabWaitsForTheTrains
 
         onItsOwnWindow("live-snapshot", ui ->
         {
-            answeringYes(() -> ui.openLayoutEditor(null, Boolean.TRUE, null, true));
+            answeringYes(() -> openEditor(ui, Boolean.TRUE));
 
             final org.traincontrol.gui.layouteditor.LayoutEditor editor = theEditor(ui);
 
@@ -724,7 +726,7 @@ public class testTheAutoTabWaitsForTheTrains
         final String failing = "Fails to draw (RSA31-C3)";
 
         // THE OPERATOR WANTS THE MAIN WINDOW ON TOP, put back as it was in the finally
-        final String onTopKey = TrainControlUI.ONTOP_SETTING_PREF;
+        final String onTopKey = Preference.ALWAYS_ON_TOP.key;
         final String onTopWas = TrainControlUI.getPrefs().get(onTopKey, null);
 
         try
@@ -794,7 +796,7 @@ public class testTheAutoTabWaitsForTheTrains
 
             ui[0] = sandboxed.hold(openTheWindow());
 
-            answeringYes(() -> ui[0].openLayoutEditor(null, Boolean.FALSE, null, true));
+            answeringYes(() -> openEditor(ui[0], Boolean.FALSE));
 
             final org.traincontrol.gui.layouteditor.LayoutEditor editor = theEditor(ui[0]);
 
@@ -890,7 +892,7 @@ public class testTheAutoTabWaitsForTheTrains
 
         onItsOwnWindow("live-snapshot", ui ->
         {
-            answeringYes(() -> ui.openLayoutEditor(null, Boolean.FALSE, null, true));
+            answeringYes(() -> openEditor(ui, Boolean.FALSE));
 
             final org.traincontrol.gui.layouteditor.LayoutEditor editor = theEditor(ui);
 
@@ -1000,7 +1002,7 @@ public class testTheAutoTabWaitsForTheTrains
 
         try
         {
-            answeringYes(() -> ui.openLayoutEditor(null, Boolean.FALSE, null, true));
+            answeringYes(() -> openEditor(ui, Boolean.FALSE));
 
             for (int i = 0; i < 10; i++) SwingUtilities.invokeAndWait(() -> { });
 
@@ -1350,7 +1352,7 @@ public class testTheAutoTabWaitsForTheTrains
 
         onItsOwnWindow("live-snapshot", ui ->
         {
-            answeringYes(() -> ui.openLayoutEditor(null, Boolean.TRUE, null, true));
+            answeringYes(() -> openEditor(ui, Boolean.TRUE));
 
             final org.traincontrol.gui.layouteditor.LayoutEditor editor = theEditor(ui);
 
@@ -1438,5 +1440,11 @@ public class testTheAutoTabWaitsForTheTrains
         }
 
         return null;
+    }
+
+    /** Opens the editor as Edit does, `autonomy` choosing which of the two. */
+    private static void openEditor(TrainControlUI ui, Boolean autonomy)
+    {
+        Reflect.call(TrainControlUI.class, ui, "openLayoutEditor", null, autonomy, null, true);
     }
 }

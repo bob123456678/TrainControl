@@ -1,5 +1,6 @@
 package ui;
 
+import org.traincontrol.util.Preference;
 import java.awt.Frame;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
@@ -54,7 +55,7 @@ public class testShowAddressesWithAnEditorOpen
         sandbox = opened.sandbox;
         model = opened.model;
         ui = opened.ui;
-        lastEditorWasAutonomy = TrainControlUI.getPrefs().getBoolean(TrainControlUI.LAST_EDITOR_AUTONOMY_PREF, false);
+        lastEditorWasAutonomy = TrainControlUI.getPrefs().getBoolean(Preference.EDIT_OPENS_AUTONOMY.key, false);
         lengthsWereShown = TrainControlUI.getPrefs().getBoolean(LENGTHS_PREF, false);
         Components.settle();
     }
@@ -64,7 +65,7 @@ public class testShowAddressesWithAnEditorOpen
     {
         try
         {
-            TrainControlUI.getPrefs().putBoolean(TrainControlUI.LAST_EDITOR_AUTONOMY_PREF, lastEditorWasAutonomy);
+            TrainControlUI.getPrefs().putBoolean(Preference.EDIT_OPENS_AUTONOMY.key, lastEditorWasAutonomy);
             // Show Lengths too, which a claim ticks: the next class in the run reads it
             TrainControlUI.getPrefs().putBoolean(LENGTHS_PREF, lengthsWereShown);
         }
@@ -239,7 +240,7 @@ public class testShowAddressesWithAnEditorOpen
     /** The editor the Edit button opens on the page shown, the autonomy editor or the track editor as asked. */
     private static LayoutEditor theEditorTheEditButtonOpens(boolean autonomy) throws Exception
     {
-        TrainControlUI.getPrefs().putBoolean(TrainControlUI.LAST_EDITOR_AUTONOMY_PREF, autonomy);
+        TrainControlUI.getPrefs().putBoolean(Preference.EDIT_OPENS_AUTONOMY.key, autonomy);
         assertTrue(Components.waitFor(() -> editButton().isEnabled(), 30000), "the Edit button never came back");
         Components.press(editButton());
         assertTrue(Components.waitFor(() -> editorOpen() != null && (autonomy

@@ -38,7 +38,7 @@ public class testTheLocomotiveFeaturesHoldTheirWindow
     {
         testTheLogIsStampedAndExports.inAWindow(ui ->
         {
-            assertSame(Reflect.get(LocomotiveActions.class, ui.locomotiveActions, "ui"), ui,
+            assertSame(Reflect.get(LocomotiveActions.class, ui.locomotiveActions(), "ui"), ui,
                 "the locomotive operations' Main is not the window");
             assertSame(Reflect.get(LocomotiveIconActions.class, ui.locIconActions(), "ui"), ui,
                 "the icon actions' Main is not the window");
@@ -109,7 +109,7 @@ public class testTheLocomotiveFeaturesHoldTheirWindow
             try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
             {
                 SwingUtilities.invokeLater(() -> Components.onTheEventThread(() -> Reflect.method(LocomotiveActions.class,
-                    "deleteLoc", String.class, java.awt.Component.class).invoke(ui.locomotiveActions, GONE, ui)));
+                    "deleteLoc", String.class, java.awt.Component.class).invoke(ui.locomotiveActions(), GONE, ui)));
 
                 assertTrue(Components.waitFor(() -> ui.getModel().getLocByName(GONE) == null, 8000),
                     "precondition: Delete did not delete: " + answering.asked());

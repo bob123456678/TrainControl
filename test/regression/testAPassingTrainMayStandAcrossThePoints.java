@@ -1,5 +1,6 @@
 package regression;
 
+import org.traincontrol.gui.autonomy.RunningLayoutSync;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -219,7 +220,7 @@ public class testAPassingTrainMayStandAcrossThePoints
 
     /**
      * And after a rebuild the three units still close B and C: the road comes back with the train
-     * (`TrainControlUI.putTheTrainsBack` carries the road back with the train).
+     * (`RunningLayoutSync.putTheTrainsBack` carries the road back with the train).
      */
     @Test
     public void testTheRoadIsKeptAcrossARebuild() throws Exception
@@ -230,7 +231,7 @@ public class testAPassingTrainMayStandAcrossThePoints
 
         Layout rebuilt = emptied();
 
-        org.traincontrol.gui.TrainControlUI.putTheTrainsBack(rebuilt, standing, null);
+        RunningLayoutSync.putTheTrainsBack(rebuilt, standing, null);
 
         assertBAndCAreClosed(rebuilt, "after a rebuild");
     }

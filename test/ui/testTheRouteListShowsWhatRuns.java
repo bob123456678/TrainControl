@@ -1,5 +1,6 @@
 package ui;
 
+import org.traincontrol.util.Preference;
 import java.awt.Color;
 import java.awt.Component;
 import java.awt.Rectangle;
@@ -653,8 +654,7 @@ public class testTheRouteListShowsWhatRuns
     /** How many pixels of a route button's glyph are the triangle's green (or, if not, the wrench's gray). */
     private static int glyphInk(BufferedImage picture, boolean green)
     {
-        Rectangle glyph = TrainControlUI.routePlayGlyphBox(
-            RouteListPanel.routePlayButtonBox(new Rectangle(0, 0, CELL_W, CELL_H)));
+        Rectangle glyph = Reflect.<java.awt.Rectangle>call(TrainControlUI.class, null, "routePlayGlyphBox", RouteListPanel.routePlayButtonBox(new Rectangle(0, 0, CELL_W, CELL_H)));
 
         int ink = 0;
 
@@ -2062,7 +2062,7 @@ public class testTheRouteListShowsWhatRuns
         aQuickRoute(PREFIX + "zzz sorts last", 250);
         aQuickRoute(PREFIX + "aaa sorts first", 251);
 
-        String was = TrainControlUI.getPrefs().get(TrainControlUI.ROUTE_SORT_PREF, null);
+        String was = TrainControlUI.getPrefs().get(Preference.ROUTES_BY_NAME.key, null);
 
         final javax.swing.AbstractButton sortByName = (javax.swing.AbstractButton) Reflect.get(TrainControlUI.class, ui,
             "sortByName");
@@ -2097,8 +2097,8 @@ public class testTheRouteListShowsWhatRuns
             // The choice shown before, pressed again, so the window and the store agree for later claims
             SwingUtilities.invokeAndWait(shown::doClick);
 
-            if (was == null) TrainControlUI.getPrefs().remove(TrainControlUI.ROUTE_SORT_PREF);
-            else TrainControlUI.getPrefs().put(TrainControlUI.ROUTE_SORT_PREF, was);
+            if (was == null) TrainControlUI.getPrefs().remove(Preference.ROUTES_BY_NAME.key);
+            else TrainControlUI.getPrefs().put(Preference.ROUTES_BY_NAME.key, was);
 
             refresh();
         }

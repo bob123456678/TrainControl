@@ -1617,7 +1617,7 @@ public class testStartingAutonomyFromTheWindow
 
         assertTrue(Components.onTheEventThread(() -> ui.autonomyHasErrors()), "precondition: the setup has no error");
 
-        String why = Components.onTheEventThread(() -> ui.whyAutonomyWillNotStart());
+        String why = Components.onTheEventThread(() -> Reflect.<String>call(TrainControlUI.class, ui, "whyAutonomyWillNotStart"));
 
         assertEquals(control(KeyEvent.VK_G, message -> null), java.util.Collections.singletonList(why),
             "Control+G over a setup with errors did not say why on screen, once");

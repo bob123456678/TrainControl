@@ -1,5 +1,6 @@
 package ui;
 
+import support.ProgramConstants;
 import java.awt.Component;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
@@ -139,7 +140,7 @@ public class testDrivingFromTheKeyboard
 
                 SwingUtilities.invokeAndWait(() ->
                 {
-                    closing.stopDrivingTrainsFromTheWholeWindow();
+                    Reflect.call(TrainControlUI.class, closing, "stopDrivingTrainsFromTheWholeWindow");
                     closing.dispose();
                 });
             }
@@ -1166,7 +1167,7 @@ public class testDrivingFromTheKeyboard
 
             keySendingHasFinished();
 
-            assertEquals(Util.preferencesFor(TrainControlUI.class).getBoolean(TrainControlUI.PREFERRED_KEYBOARD_MM2, false),
+            assertEquals(Util.preferencesFor(TrainControlUI.class).getBoolean(Preference.ACCESSORIES_MM2.key, false),
                 true, "the click saved DCC as the choice");
 
             // A key within MM2's range sends MM2, and the radio goes back to the user's MM2
@@ -2119,7 +2120,7 @@ public class testDrivingFromTheKeyboard
     {
         Components.settle();
 
-        assertTrue(Components.waitForThreadsNamed(TrainControlUI.KEYBOARD_SWITCH_THREAD, WAIT),
+        assertTrue(Components.waitForThreadsNamed(((String) ProgramConstants.get(TrainControlUI.class, "KEYBOARD_SWITCH_THREAD")), WAIT),
             "the key's sending thread did not finish");
     }
 

@@ -63,11 +63,11 @@ public class testReturnHomeRightClickPlacesTheTrainsAtHome
     /** The menu a right-click on the button opens, which holds Run Trains to Their Homes and, below it, Place All. */
     private static JPopupMenu theMenu(TrainControlUI ui) throws Exception
     {
-        JPopupMenu last = ui.returnHomePopupForTest();
+        JPopupMenu last = Reflect.<javax.swing.JPopupMenu>call(TrainControlUI.class, ui, "returnHomePopupForTest");
 
         rightClick(ui);
 
-        JPopupMenu popup = ui.returnHomePopupForTest();
+        JPopupMenu popup = Reflect.<javax.swing.JPopupMenu>call(TrainControlUI.class, ui, "returnHomePopupForTest");
 
         assertNotNull(popup, "a right-click on Return Home opened no menu");
 
@@ -153,7 +153,7 @@ public class testReturnHomeRightClickPlacesTheTrainsAtHome
                     + (enabled ? "enabled" : "greyed") + ": " + item.getToolTipText());
 
                 // ABOVE it, and the button's own state and reason (FR-129)
-                JMenuItem run = (JMenuItem) ui.returnHomePopupForTest().getComponent(0);
+                JMenuItem run = (JMenuItem) Reflect.<javax.swing.JPopupMenu>call(TrainControlUI.class, ui, "returnHomePopupForTest").getComponent(0);
 
                 assertEquals(run.getText(), I18n.t("autolayout.ui.menuRunTrainsToTheirHomes"),
                     "the first item of the menu is not Run Trains to Their Homes, above Place All Trains at Their Homes");
@@ -170,14 +170,14 @@ public class testReturnHomeRightClickPlacesTheTrainsAtHome
 
             // A BUTTON NOT ON SCREEN has nowhere to open the menu, and a right-click on it must not throw
             final javax.swing.JButton hidden = returnHomeButton(ui);
-            final JPopupMenu before = ui.returnHomePopupForTest();
+            final JPopupMenu before = Reflect.<javax.swing.JPopupMenu>call(TrainControlUI.class, ui, "returnHomePopupForTest");
 
             SwingUtilities.invokeAndWait(() -> hidden.setVisible(false));
 
             rightClick(ui);
 
-            assertNotSame(ui.returnHomePopupForTest(), before, "a right-click on a hidden Return Home built no menu");
-            assertFalse(ui.returnHomePopupForTest().isShowing(), "the menu opened over a button that is not on screen");
+            assertNotSame(Reflect.<javax.swing.JPopupMenu>call(TrainControlUI.class, ui, "returnHomePopupForTest"), before, "a right-click on a hidden Return Home built no menu");
+            assertFalse(Reflect.<javax.swing.JPopupMenu>call(TrainControlUI.class, ui, "returnHomePopupForTest").isShowing(), "the menu opened over a button that is not on screen");
         }
         finally
         {
@@ -822,7 +822,7 @@ public class testReturnHomeRightClickPlacesTheTrainsAtHome
 
             assertTrue(away, "precondition: " + train.getName() + " could not be stood away from its home");
 
-            SwingUtilities.invokeAndWait(() -> window.trainsPausedChanged());
+            SwingUtilities.invokeAndWait(() -> Reflect.call(TrainControlUI.class, window, "trainsPausedChanged"));
 
             awaitTheButton(ui);
 

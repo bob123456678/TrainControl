@@ -618,7 +618,7 @@ public class testRecroppingALocomotiveIcon
                 JLabel picture = (JLabel) field("locIcon");
 
                 return picture.getIcon() instanceof ImageIcon && ((ImageIcon) picture.getIcon()).getImage()
-                    == ui.getLocImageMaxHeight(url, LocomotiveIconActions.LOC_ICON_WIDTH, LocomotiveIconActions.LOC_ICON_HEIGHT);
+                    == Reflect.<java.awt.Image>call(TrainControlUI.class, ui, "getLocImageMaxHeight", url, LocomotiveIconActions.LOC_ICON_WIDTH, LocomotiveIconActions.LOC_ICON_HEIGHT);
             }
             catch (Exception e)
             {
