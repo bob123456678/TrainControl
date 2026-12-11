@@ -65,6 +65,7 @@ final class LocomotivePicker extends JPanel
     private AbstractButton none;
     private JButton extra;
     private JButton ok;
+    private JButton cancel;
     private int threeRows;
     private boolean caretInFind;
     private JDialog dialog;
@@ -324,7 +325,7 @@ final class LocomotivePicker extends JPanel
                 // Tab leaves the list rather than walking its rows; Space ticks the row with the keyboard
                 row.setFocusTraversalKeys(KeyboardFocusManager.FORWARD_TRAVERSAL_KEYS, Collections.emptySet());
                 row.setFocusTraversalKeys(KeyboardFocusManager.BACKWARD_TRAVERSAL_KEYS, Collections.emptySet());
-                bind(row, "TAB", () -> focus.accept(afterTheList));
+                bind(row, "TAB", () -> focus.accept(afterTheList.isEnabled() ? afterTheList : cancel));
                 bind(row, "shift TAB", () -> focus.accept(find));
                 if (!single) bind(row, "ctrl A", () ->
                 {
@@ -437,9 +438,10 @@ final class LocomotivePicker extends JPanel
         ApplicationLook.applyWindowIcon(dialog);
         dialog.getContentPane().add(this, BorderLayout.CENTER);
         JPanel south = buttons(dialog, prefix, () -> answer(okAnswer()), extra);
-        // Tab from the list reaches the first shortcut, else the extra button, else OK
+        // Tab from the list reaches the first shortcut, else the extra button, else OK, or Cancel while OK is gray
         JPanel okCancel = (JPanel) ((BorderLayout) south.getLayout()).getLayoutComponent(BorderLayout.EAST);
         ok = (JButton) okCancel.getComponent(0);
+        cancel = (JButton) okCancel.getComponent(1);
         if (afterTheList == null) afterTheList = extra != null ? extra : ok;
         showTicks();
         dialog.getContentPane().add(south, BorderLayout.SOUTH);

@@ -6,6 +6,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.concurrent.Callable;
 import javax.swing.AbstractButton;
+import javax.swing.JButton;
 import javax.swing.JCheckBox;
 import javax.swing.JComponent;
 import javax.swing.JLabel;
@@ -105,6 +106,14 @@ public class testLocomotivePicker
         {
             throw new AssertionError(missing);
         }
+    }
+
+    /** Puts `value` in the picker's field `name`, standing in for what its window would set; no window here. */
+    private static void standIn(LocomotivePicker picker, String name, Object value) throws ReflectiveOperationException
+    {
+        java.lang.reflect.Field field = LocomotivePicker.class.getDeclaredField(name);
+        field.setAccessible(true);
+        field.set(picker, value);
     }
 
     /** A row pressed with Shift held, as a Shift-click delivers it. */
@@ -435,6 +444,55 @@ public class testLocomotivePicker
 
         assertEquals(sent, Arrays.asList(on(() -> Components.named(picker, "home.use.ICE 3", javax.swing.JButton.class)),
             on(() -> Components.named(picker, "home.find", JTextField.class))), "where Tab and Shift+Tab send the keyboard");
+    }
+
+    /**
+     * While OK is gray, Tab from the list goes to Cancel, not to the OK that does nothing; once a row is chosen, to OK.
+     *
+     * MUTATION: have the rows' Tab go to `afterTheList` whether or not it is enabled, and this fails.
+     */
+    @Test
+    public void testTabFromTheListSkipsAGrayOk() throws Exception
+    {
+        LocomotivePicker picker = on(() -> new LocomotivePicker("train.another", true).group(null, PLACED).laidOut());
+        JButton ok = on(() -> new JButton("OK"));
+        JButton cancel = on(() -> new JButton("Cancel"));
+        List<java.awt.Component> sent = new ArrayList<>();
+        standIn(picker, "ok", ok);
+        standIn(picker, "cancel", cancel);
+        standIn(picker, "afterTheList", ok);
+        standIn(picker, "focus", (java.util.function.Consumer<java.awt.Component>) sent::add);
+        type(picker, "");
+        AbstractButton row = row(picker, "train.another.train.EN57-947");
+
+        assertFalse(on(ok::isEnabled), "precondition: OK is lit with nothing chosen");
+
+        key(row, "picker.TAB");
+        press(picker, "train.another.train.EN57-947");
+
+        assertTrue(on(ok::isEnabled), "precondition: OK stays gray with a row chosen");
+
+        key(row, "picker.TAB");
+
+        assertEquals(sent, Arrays.asList(cancel, ok), "where Tab sends the keyboard, OK gray then lit");
+    }
+
+    /**
+     * Only spaces in Find choose nothing in a single choice with nothing set, so OK stays gray (OB-599).
+     *
+     * MUTATION: drop `trim()` from `fill`'s nothing-set exception, and this fails.
+     */
+    @Test
+    public void testOnlySpacesInFindChooseNothing() throws Exception
+    {
+        LocomotivePicker picker = on(() -> new LocomotivePicker("train.another", true).group(null, PLACED).laidOut());
+        JButton ok = on(() -> new JButton("OK"));
+        standIn(picker, "ok", ok);
+        type(picker, "  ");
+
+        assertEquals(shown(picker), PLACED, "precondition: only spaces in Find hid a row");
+        assertEquals(picker.chosen(), Collections.emptyList(), "only spaces in Find chose a row");
+        assertFalse(on(ok::isEnabled), "only spaces in Find lit OK");
     }
 
     /**
