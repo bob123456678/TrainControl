@@ -59,7 +59,7 @@ With that battery, the Linux comparison: `TC_SCRATCH=<dir> sh docs/tools/linuxvi
 
 The readiness page (`triagedb.py ledger`, `issues`, `check`, open findings, code size against the last tag) says what stands between dev and the release. Adam runs his MTs. Master only on his word.
 
-The release itself: `IS_PRE_RELEASE` matches the kind of release, the GitHub release name carries `v{RELEASE}`, and the jar built by `ant package-for-store` is its first asset (the updater takes asset 0).
+The release itself: `IS_PRE_RELEASE` matches the kind of release, the GitHub release name carries `v{RELEASE}`, and the jar built by `ant package-for-store` is its first asset (the updater takes asset 0). The changelog heading in Readme.md carries the release date (`* v{RELEASE} [MM/DD/YYYY]`), and the shipped jar's title no longer says "pre-release build".
 
 Before the release is reported: `py -3 docs/tools/efficiency.py {RELEASE} --append`, on the machine that holds the session transcripts, writes the release's row into `efficiency.md` (tokens against bugs, features and lines); commit it. Until the tag exists the row reads "(to date)"; once it is tagged, run it again to close the row at the tag.
 
