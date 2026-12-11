@@ -1199,18 +1199,18 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                     break;
             }
                           
-            // Repaint to fix shadow bug - wouldn't be changed by repaintMappings b/c we are only changing the button labels
-            this.repaintIcon(AButton, this.getButtonLocomotive(AButton), this.locMappingNumber);
-            this.repaintIcon(ZButton, this.getButtonLocomotive(ZButton), this.locMappingNumber);
-            this.repaintIcon(WButton, this.getButtonLocomotive(WButton), this.locMappingNumber);
-            this.repaintIcon(YButton, this.getButtonLocomotive(YButton), this.locMappingNumber);
-            this.repaintIcon(QButton, this.getButtonLocomotive(QButton), this.locMappingNumber);
-
             // Set text labels - letter of the mapping
             for (Entry<Integer, JButton> entry : this.buttonMapping.entrySet())
             {
                 entry.getValue().setText(KeyEvent.getKeyText(entry.getKey()).toUpperCase());
             }
+
+            // After the letters: each picture carries its key's letter as a shadow, and repaintMappings keeps it
+            this.repaintIcon(AButton, this.getButtonLocomotive(AButton), this.locMappingNumber);
+            this.repaintIcon(ZButton, this.getButtonLocomotive(ZButton), this.locMappingNumber);
+            this.repaintIcon(WButton, this.getButtonLocomotive(WButton), this.locMappingNumber);
+            this.repaintIcon(YButton, this.getButtonLocomotive(YButton), this.locMappingNumber);
+            this.repaintIcon(QButton, this.getButtonLocomotive(QButton), this.locMappingNumber);
 
             this.repaintMappings();
         });

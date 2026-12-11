@@ -2,11 +2,13 @@ package regression;
 
 import com.sun.net.httpserver.HttpServer;
 import java.lang.reflect.Field;
+import java.lang.reflect.Method;
 import java.util.HashMap;
 import java.util.List;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
+import javax.swing.JButton;
 import javax.swing.JLabel;
 import javax.swing.JToggleButton;
 import javax.swing.SwingUtilities;
@@ -20,6 +22,7 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.locomotive.LocomotiveIconActions;
 import org.traincontrol.gui.locomotive.LocomotiveFunctionsTab;
 import org.traincontrol.gui.locomotive.LocomotiveSelectorItem;
 import org.traincontrol.marklin.MarklinControlStation;
@@ -392,6 +395,160 @@ public class testTheFunctionButtonsFollowTheConsist
     }
 
     /**
+     * A late picture for the locomotive that was driven stays off the one driven since (OB-598).
+     *
+     * MUTATION: in `renderActiveLoc`'s picture `invokeLater`, check only `this.activeLoc == null`: red.
+     */
+    @Test
+    public void testALatePictureStaysOffTheNextDrivenLocomotive() throws Exception
+    {
+        MarklinLocomotive last = model.newMM2Locomotive("Late picture UI", 78);
+        MarklinLocomotive next = model.newMM2Locomotive("Next picture UI", 77);
+        javax.swing.JLabel shown = (javax.swing.JLabel) Reflect.get(TrainControlUI.class, ui, "locIcon");
+
+        try
+        {
+            String nexts = picture("quick", 40, 10);
+
+            last.setImageURL(picture("slow", 10, 40));
+            next.setImageURL(nexts);
+
+            int nextsHeight = ui.getLocIcon(nexts, LocomotiveIconActions.LOC_ICON_WIDTH, LocomotiveIconActions.LOC_ICON_HEIGHT)
+                .getIconHeight();
+
+            chooseWhileAnIconIsHeld(last, next);
+
+            assertEquals(shown.getIcon() == null ? -1 : shown.getIcon().getIconHeight(), nextsHeight,
+                "precondition: the next locomotive's picture never showed");
+
+            release.countDown();
+            Components.waitForTheLocRender(ui);
+
+            assertEquals(shown.getIcon() == null ? -1 : shown.getIcon().getIconHeight(), nextsHeight,
+                "the picture of the locomotive driven before landed over the one driven now, its load being slow (OB-598)");
+        }
+        finally
+        {
+            release.countDown();
+
+            model.deleteLoc("Late picture UI");
+            model.deleteLoc("Next picture UI");
+        }
+    }
+
+    /**
+     * A late picture that fails, for the locomotive a key had, leaves the picture of the one put on it since (OB-598).
+     *
+     * MUTATION: drop `|| !l.equals(this.getButtonLocomotive(b))` in `repaintIcon`, or call `noImageButton` on a
+     * failure before that check: red.
+     */
+    @Test
+    public void testALateFailedPictureStaysOffTheKeysNextLocomotive() throws Exception
+    {
+        MarklinLocomotive last = model.newMM2Locomotive("Late key UI", 76);
+        MarklinLocomotive next = model.newMM2Locomotive("Next key UI", 75);
+        JButton key = (JButton) Reflect.get(TrainControlUI.class, ui, "AButton");
+        java.util.Map<JButton, Locomotive> keys = ui.currentLocMapping();
+        Locomotive had = keys.get(key);
+        Method repaint = Reflect.method(TrainControlUI.class, "repaintIcon", JButton.class, Locomotive.class, Integer.class);
+        Object page = Reflect.get(TrainControlUI.class, ui, "locMappingNumber");
+
+        asked = new CountDownLatch(1);
+        release = new CountDownLatch(1);
+
+        try
+        {
+            last.setImageURL(picture("slowbad", 1, 1));
+            next.setImageURL(picture("quick", 40, 10));
+
+            for (MarklinLocomotive loc : new MarklinLocomotive[] {last, next})
+            {
+                Components.onTheEventThread(() ->
+                {
+                    keys.put(key, loc);
+
+                    return repaint.invoke(ui, key, loc, page);
+                });
+
+                if (loc == last) assertTrue(asked.await(10, TimeUnit.SECONDS), "precondition: the key never asked for the picture");
+            }
+
+            assertTrue(Components.waitFor(() -> key.getIcon() != null, 10000), "precondition: the next picture never showed");
+
+            release.countDown();
+            settleTheKeys();
+
+            assertNotNull(key.getIcon(), "the key's picture was taken off when the picture of the locomotive it had before"
+                + " failed to load, after the next one was put on it (OB-598)");
+        }
+        finally
+        {
+            release.countDown();
+            keys.put(key, had);
+
+            model.deleteLoc("Late key UI");
+            model.deleteLoc("Next key UI");
+        }
+    }
+
+    /**
+     * A key's picture carries the key's own letter as its shadow after the keyboard layout changes.
+     *
+     * MUTATION: in `applyKeyboardType`, put the five `repaintIcon` calls back before the loop that sets the letters.
+     */
+    @Test
+    public void testAKeysPictureShadowsItsLetterAfterALayoutChange() throws Exception
+    {
+        MarklinLocomotive shadowed = model.newMM2Locomotive("Shadow UI", 74);
+        JButton key = (JButton) Reflect.get(TrainControlUI.class, ui, "AButton");
+        java.util.Map<JButton, Locomotive> keys = ui.currentLocMapping();
+        Locomotive had = keys.get(key);
+        Method apply = Reflect.method(TrainControlUI.class, "applyKeyboardType", String.class);
+
+        try
+        {
+            // White, so the black shadow shows; the name on the key's label first, so the layout change redraws only
+            // through its own five calls
+            shadowed.setImageURL(picture("white", 66, 40));
+            keys.put(key, shadowed);
+            Components.onTheEventThread(() ->
+            {
+                ui.repaintMappings();
+
+                return null;
+            });
+
+            java.util.Map<?, ?> labels = (java.util.Map<?, ?>) Reflect.get(TrainControlUI.class, ui, "labelMapping");
+
+            assertTrue(Components.waitFor(() -> Components.onTheEventThread(() ->
+                ((javax.swing.text.JTextComponent) labels.get(key)).getText()).equals("Shadow UI"), 10000),
+                "precondition: the key never showed the locomotive's name");
+            settleTheKeys();
+
+            for (String layout : new String[] {"AZERTY", "QWERTY"})
+            {
+                Components.onTheEventThread(() -> apply.invoke(ui, layout));
+                settleTheKeys();
+            }
+
+            int[] afterTheChange = pixels(key);
+
+            Components.onTheEventThread(() -> Reflect.method(TrainControlUI.class, "repaintIcon", JButton.class,
+                Locomotive.class, Integer.class).invoke(ui, key, shadowed, Reflect.get(TrainControlUI.class, ui, "locMappingNumber")));
+            settleTheKeys();
+
+            assertTrue(java.util.Arrays.equals(afterTheChange, pixels(key)), "after AZERTY and then QWERTY, the A key's"
+                + " picture carries another letter's shadow than a fresh draw for its letter " + key.getText());
+        }
+        finally
+        {
+            keys.put(key, had);
+
+            model.deleteLoc("Shadow UI");
+        }
+    }
+
+    /**
      * The chooser's picture of a locomotive is fetched off the event thread and shown on it (OB-598).
      *
      * MUTATION: set `locIcon`'s icon in `LocomotiveSelectorItem`'s loader task, not through `invokeLater`: red.
@@ -586,7 +743,7 @@ public class testTheFunctionButtonsFollowTheConsist
         Components.waitForTheLocRender(ui);
     }
 
-    /** A PNG of this size served on this computer ("bad": bytes that are no picture), at a URL no other call returns (the picture cache keys on it). */
+    /** A PNG of this size served on this computer ("bad": bytes that are no picture; "white": white, not black), at a URL no other call returns (the picture cache keys on it). */
     private static synchronized String picture(String name, int width, int height) throws Exception
     {
         if (pictures == null)
@@ -601,7 +758,7 @@ public class testTheFunctionButtonsFollowTheConsist
             {
                 String[] size = exchange.getRequestURI().getPath().split("[-.]");
 
-                if (size[0].endsWith("slow"))
+                if (size[0].contains("slow"))
                 {
                     asked.countDown();
 
@@ -617,9 +774,13 @@ public class testTheFunctionButtonsFollowTheConsist
 
                 java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
 
-                if (size[0].endsWith("bad")) png.write("not a picture".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
-                else javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(Integer.parseInt(size[1]),
-                    Integer.parseInt(size[2]), java.awt.image.BufferedImage.TYPE_INT_RGB), "png", png);
+                java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(Integer.parseInt(size[1]),
+                    Integer.parseInt(size[2]), java.awt.image.BufferedImage.TYPE_INT_RGB);
+
+                if (size[0].contains("white")) image.getGraphics().fillRect(0, 0, image.getWidth(), image.getHeight());
+
+                if (size[0].contains("bad")) png.write("not a picture".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+                else javax.imageio.ImageIO.write(image, "png", png);
 
                 exchange.sendResponseHeaders(200, png.size());
                 exchange.getResponseBody().write(png.toByteArray());
@@ -738,6 +899,40 @@ public class testTheFunctionButtonsFollowTheConsist
             .get(10, TimeUnit.SECONDS);
 
         Components.drain(2);
+    }
+
+    /** Until the keys' picture pool is idle and the event thread is past what it posted. */
+    private static void settleTheKeys() throws Exception
+    {
+        java.util.concurrent.ThreadPoolExecutor keysLoader =
+            (java.util.concurrent.ThreadPoolExecutor) Reflect.get(TrainControlUI.class, ui, "ImageLoader");
+
+        Components.drain(2);
+
+        assertTrue(Components.waitFor(() -> keysLoader.getActiveCount() == 0 && keysLoader.getQueue().isEmpty(), 10000),
+            "precondition: the keys' pictures never finished loading");
+
+        Components.drain(2);
+    }
+
+    /** A key's picture as pixels, painted on the event thread. */
+    private static int[] pixels(JButton key)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            javax.swing.Icon icon = key.getIcon();
+
+            if (icon == null) throw new AssertionError("precondition: the key shows no picture");
+
+            java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(icon.getIconWidth(),
+                icon.getIconHeight(), java.awt.image.BufferedImage.TYPE_INT_ARGB);
+            java.awt.Graphics g = image.createGraphics();
+
+            icon.paintIcon(key, g, 0, 0);
+            g.dispose();
+
+            return image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth());
+        });
     }
 
     /** The height of a function button's icon, -1 for none. */
