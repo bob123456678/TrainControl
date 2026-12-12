@@ -407,8 +407,7 @@ final class StationSettingsForm
     }
 
     /**
-     * A row whose field applies on Enter or leaving, with a line under it for a refusal.  `stored` reads a square's
-     * value as the field shows it; `door` writes what was typed to a square, answering why not or null.
+     * A row whose field applies on Enter or leaving, a refusal shown under it; `door` answers why not, or null.
      */
     private void typedRow(String labelKey, String markName, JTextField part, JComponent shown, List<JComponent> section,
         Function<TileKey, String> stored, BiFunction<TileKey, String, String> door)
@@ -517,9 +516,7 @@ final class StationSettingsForm
     }
 
     /**
-     * The length box with arrows, which step what it shows and apply as typing does; never under 0, shown as Any, and a
-     * blank, as several stations that differ show, steps to Any either way.  Its number starts as far in as the other
-     * fields' do, and it is as tall (OB-442).
+     * The length box with arrows, stepping what it shows and applying as typing does, never under 0 (OB-442).
      */
     private JSpinner lengthArrows()
     {

@@ -49,11 +49,14 @@ public class testStationSettingsForm
 
         LayoutDiagram page = new LayoutDiagram("main", 7, 3, null, null);
 
-        page.addComponent(componentType.FEEDBACK, 1, 1, 0, 0, 5, 11, accessoryDecoderType.MM2, null);
-        page.addComponent(componentType.STRAIGHT, 2, 1, 0, 0, 0, 0, accessoryDecoderType.MM2, null);
-        page.addComponent(componentType.FEEDBACK, 3, 1, 0, 0, 6, 12, accessoryDecoderType.MM2, null);
-        page.addComponent(componentType.STRAIGHT, 4, 1, 0, 0, 0, 0, accessoryDecoderType.MM2, null);
-        page.addComponent(componentType.FEEDBACK, 5, 1, 0, 0, 7, 13, accessoryDecoderType.MM2, null);
+        // Sensors at 1, 3 and 5 of row 1, plain track between them
+        for (int x = 1; x <= 5; x++)
+        {
+            componentType type = x % 2 == 1 ? componentType.FEEDBACK : componentType.STRAIGHT;
+            int address = type == componentType.FEEDBACK ? 4 + x : 0;
+
+            page.addComponent(type, x, 1, 0, 0, address, address, accessoryDecoderType.MM2, null);
+        }
         page.setPageId("1");
 
         session.open(Arrays.asList(page));
