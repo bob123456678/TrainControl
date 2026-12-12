@@ -567,7 +567,7 @@ public class testNoSelfRecursiveWrappers
      */
     private static final String[] EDITOR_FILES = {
         "AutonomyEditorPanel", "EditorTileMenus", "EditorPrompts", "EditorSignals", "EditorMassAssign", "EditorWhy",
-        "StationSettingsWindow", "TrainTab" };
+        "StationSettingsWindow", "StationSettingsForm", "TrainTab" };
 
     /**
      * What a file reaches into an AutonomyEditorPanel for: each `session`, `promptName(` or `applyLength(` taken from
@@ -579,7 +579,8 @@ public class testNoSelfRecursiveWrappers
     private static List<String> reachesIntoThePanel(String code)
     {
         StringBuilder expressions = new StringBuilder(
-            "getAutonomyPanel\\s*\\(\\s*\\)|liveSetupPanel\\s*\\(\\s*\\)|\\(\\s*AutonomyEditorPanel\\s*\\)\\s*\\w+\\s*\\)");
+            "getAutonomyPanel\\s*\\(\\s*\\)|liveSetupPanel\\s*\\(\\s*\\)|\\(\\s*AutonomyEditorPanel\\s*\\)\\s*\\w+\\s*\\)"
+            + "|\\bwindow\\s*\\.\\s*editor\\b");
 
         for (String name : panelNames(code)) expressions.append("|(?<!\\w)").append(java.util.regex.Pattern.quote(name));
 
@@ -636,7 +637,8 @@ public class testNoSelfRecursiveWrappers
             String code = support.SourceOf.withoutComments(new String(Files.readAllBytes(helper.toPath()),
                 StandardCharsets.UTF_8));
 
-            assertTrue(panelNames(code).contains("editor"), name + " no longer declares its AutonomyEditorPanel as `editor`");
+            assertTrue(panelNames(code).contains("editor") || code.contains("window.editor"),
+                name + " no longer declares its AutonomyEditorPanel as `editor`");
 
             for (String hit : reachesIntoThePanel(code)) seen.add(hit.substring(0, hit.indexOf(':')));
         }

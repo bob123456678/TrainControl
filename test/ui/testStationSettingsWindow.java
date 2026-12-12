@@ -9198,7 +9198,7 @@ public class testStationSettingsWindow
      * guard signals, Unavailable while none, Allowed trains All with no list.  The X of the line set per side, asking
      * first with No chosen, sets every side back to one list of All, stored exactly as before any list, and unticks.
      *
-     * MUTATION: have an X's door in `buildForm` skip its write, or the line's keep the lists per side, and this fails.
+     * MUTATION: have an X's door in `StationSettingsForm.build` skip its write, or the line's keep the lists per side, and this fails.
      */
     @Test(timeOut = 120000)
     public void testYesResetsEachChoiceToItsDefaultAndHidesItsX() throws Exception
@@ -9339,7 +9339,7 @@ public class testStationSettingsWindow
     /**
      * What an X reset is what Save Changes writes.
      *
-     * MUTATION: have an X's door in `buildForm` skip its write, and this fails.
+     * MUTATION: have an X's door in `StationSettingsForm.build` skip its write, and this fails.
      */
     @Test(timeOut = 120000)
     public void testAResetReachesTheSavedSetup() throws Exception
