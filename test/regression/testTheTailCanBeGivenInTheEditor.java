@@ -839,7 +839,7 @@ public class testTheTailCanBeGivenInTheEditor
             org.traincontrol.gui.autonomy.FacingPrompt.answerForTests(heading);
             TailCrossedPrompt.answerForTests(farthest.getFarthest().getName());
 
-            final java.lang.reflect.Field cut = Reflect.field(org.traincontrol.gui.layout.DiagramTrainKeys.class, "cutLocomotive");
+            final java.lang.reflect.Field cut = Reflect.field(org.traincontrol.gui.autonomy.DiagramTrainKeys.class, "cutLocomotive");
 
             final java.lang.reflect.Method gesture =
                 Reflect.method(TrainControlUI.class, "locomotiveGestureOnDiagram", int.class, boolean.class);
@@ -850,7 +850,7 @@ public class testTheTailCanBeGivenInTheEditor
             {
                 try
                 {
-                    cut.set(ui.diagramLocGestures, f.train);
+                    cut.set(ui.diagramLocGestures(), f.train);
                     ui.diagramLocGestures().setHoveredDiagramTile(f.tile.getPage(), f.tile.getX(), f.tile.getY());
                     handled[0] = gesture.invoke(ui, java.awt.event.KeyEvent.VK_V, true);
                 }
@@ -1174,7 +1174,7 @@ public class testTheTailCanBeGivenInTheEditor
 
             try
             {
-                final java.lang.reflect.Field cut = Reflect.field(org.traincontrol.gui.layout.DiagramTrainKeys.class, "cutLocomotive");
+                final java.lang.reflect.Field cut = Reflect.field(org.traincontrol.gui.autonomy.DiagramTrainKeys.class, "cutLocomotive");
 
                 final java.lang.reflect.Method gesture =
                     Reflect.method(TrainControlUI.class, "locomotiveGestureOnDiagram", int.class, boolean.class);
@@ -1185,7 +1185,7 @@ public class testTheTailCanBeGivenInTheEditor
                 {
                     try
                     {
-                        cut.set(ui.diagramLocGestures, train);
+                        cut.set(ui.diagramLocGestures(), train);
                         ui.diagramLocGestures().setHoveredDiagramTile(tile.getPage(), tile.getX(), tile.getY());
                         handled[0] = gesture.invoke(ui, java.awt.event.KeyEvent.VK_V, true);
                     }
@@ -1227,7 +1227,7 @@ public class testTheTailCanBeGivenInTheEditor
 
             try
             {
-                final java.lang.reflect.Field cut = Reflect.field(org.traincontrol.gui.layout.DiagramTrainKeys.class, "cutLocomotive");
+                final java.lang.reflect.Field cut = Reflect.field(org.traincontrol.gui.autonomy.DiagramTrainKeys.class, "cutLocomotive");
 
                 final java.lang.reflect.Method gesture =
                     Reflect.method(TrainControlUI.class, "locomotiveGestureOnDiagram", int.class, boolean.class);
@@ -1238,7 +1238,7 @@ public class testTheTailCanBeGivenInTheEditor
                 {
                     try
                     {
-                        cut.set(ui.diagramLocGestures, train);
+                        cut.set(ui.diagramLocGestures(), train);
                         ui.diagramLocGestures().setHoveredDiagramTile(tile.getPage(), tile.getX(), tile.getY());
                         handled[0] = gesture.invoke(ui, java.awt.event.KeyEvent.VK_V, true);
                     }

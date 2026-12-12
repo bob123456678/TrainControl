@@ -80,6 +80,7 @@ import org.traincontrol.gui.util.MenuClosingClick;
 import org.traincontrol.gui.util.OnMouse;
 import org.traincontrol.util.Preference;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
+import org.traincontrol.gui.layout.DiagramEditing;
 import org.traincontrol.gui.layout.LayoutGrid;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.TrainControlUI;
@@ -106,13 +107,10 @@ import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
  * Track diagram editor
  * @author Adam
  */
-public class LayoutEditor extends PositionAwareJFrame
+public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
 {
     public static enum tool {MOVE, COPY};
 
-    // Max rows or columns
-    public static final int MAX_SIZE = 60;
-    
     final TrainControlUI parent;
     private final int size;
     /**
@@ -2123,6 +2121,70 @@ public class LayoutEditor extends PositionAwareJFrame
         return autonomyPanel;
     }
 
+    /** This editor, as the parent of the dialogs the diagram's actions ask over it. */
+    @Override
+    public java.awt.Frame frame()
+    {
+        return this;
+    }
+
+    @Override
+    public boolean hasAutonomyPanel()
+    {
+        return autonomyPanel != null;
+    }
+
+    /** The panel's Trains switch, bound to the panel open now. */
+    @Override
+    public java.util.function.BooleanSupplier trainsSwitch()
+    {
+        return autonomyPanel::isShowingTrains;
+    }
+
+    @Override
+    public boolean showsParkedTrains()
+    {
+        return autonomyPanel.isShowingParkedTrains();
+    }
+
+    @Override
+    public boolean showsHomeLocomotives()
+    {
+        return autonomyPanel.isShowingHomeLocomotives();
+    }
+
+    @Override
+    public boolean drawsCaptions()
+    {
+        return autonomyPanel.isDrawingCaptions();
+    }
+
+    @Override
+    public boolean pickOrReturnInProgress()
+    {
+        return autonomyPanel.pickOrReturnInProgress();
+    }
+
+    @Override
+    public org.traincontrol.automationui.TileGraph.TileKey tailPickFor()
+    {
+        return autonomyPanel.tailPickFor();
+    }
+
+    @Override
+    public boolean canDropCaption(org.traincontrol.automationui.TileGraph.TileKey from,
+        org.traincontrol.automationui.TileGraph.TileKey to, LayoutDiagramComponent onTarget)
+    {
+        return autonomyPanel.canDropCaption(from, to, onTarget);
+    }
+
+    @Override
+    public boolean moveCaption(org.traincontrol.automationui.TileGraph.TileKey from,
+        org.traincontrol.automationui.TileGraph.TileKey to, LayoutDiagramComponent onTarget)
+    {
+        return autonomyPanel.moveCaption(from, to, onTarget);
+    }
+
     /**
      * The square of the train drawn under a click, for Test a Path and Why Not Moving? (OB-354): a drawn train covers
      * captions and reaches past its tile on a curve.
@@ -2878,7 +2940,7 @@ public class LayoutEditor extends PositionAwareJFrame
      */
     public static Border restingBorder(boolean palette, boolean autonomy)
     {
-        return restingBorder(palette, autonomy, showGrid());
+        return restingBorder(palette, autonomy, LayoutGrid.showGrid());
     }
 
     /**
@@ -2951,7 +3013,7 @@ public class LayoutEditor extends PositionAwareJFrame
     {
         if (!(formPane.getLayout() instanceof GroupLayout)) return;
 
-        showGridCheckbox = new JCheckBox(I18n.t("layout.ui.grid"), showGrid());
+        showGridCheckbox = new JCheckBox(I18n.t("layout.ui.grid"), LayoutGrid.showGrid());
 
         showGridCheckbox.setFont(this.showTextCheckbox.getFont());
         showGridCheckbox.setFocusable(false);
@@ -2983,17 +3045,6 @@ public class LayoutEditor extends PositionAwareJFrame
 
     /** The gap under Text Labels, hidden with it in the autonomy editor (OB-289). */
     private Component gapUnderTextLabels;
-
-    /**
-     * Whether the editor draws its gray grid, on by default and remembered (FR-006); static, as the label asking has no
-     * editor.
-     * @return true when the grid should be drawn
-     */
-    public static boolean showGrid()
-    {
-        return TrainControlUI.getPrefs() == null
-            || Preference.EDITOR_GRID.flag();
-    }
 
     /**
      * Remembers the choice and redraws every square to it.
@@ -3358,7 +3409,7 @@ public class LayoutEditor extends PositionAwareJFrame
             // Asked once per pass: each preference read is a registry round trip on Windows.
             final boolean palette = newComponents.equals(panel);
             final boolean autonomy = isAutonomyMode();
-            final boolean grid = showGrid();
+            final boolean grid = LayoutGrid.showGrid();
             final Border resting = restingBorder(palette, autonomy, grid);
             final String restingKey = "rest:" + palette + ":" + autonomy + ":" + grid;
 
@@ -5366,7 +5417,7 @@ public class LayoutEditor extends PositionAwareJFrame
             // coordinates.
             if (evt.isControlDown() && evt.getKeyCode() == KeyEvent.VK_K)
             {
-                setShowGrid(!showGrid());
+                setShowGrid(!LayoutGrid.showGrid());
 
                 return;
             }

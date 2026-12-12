@@ -8,7 +8,7 @@ import static org.testng.Assert.assertTrue;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.layout.DiagramTrainKeys;
+import org.traincontrol.gui.autonomy.DiagramTrainKeys;
 import org.traincontrol.gui.locomotive.LocomotiveActions;
 import org.traincontrol.gui.locomotive.LocomotiveIconActions;
 import org.traincontrol.gui.locomotive.LocomotiveSelectorContextMenu;
@@ -104,7 +104,7 @@ public class testTheLocomotiveFeaturesHoldTheirWindow
                 return null;
             });
             // As Control+X on the diagram leaves it
-            Reflect.set(DiagramTrainKeys.class, ui.diagramLocGestures, "cutLocomotive", l);
+            Reflect.set(DiagramTrainKeys.class, ui.diagramLocGestures(), "cutLocomotive", l);
 
             try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
             {
@@ -126,7 +126,7 @@ public class testTheLocomotiveFeaturesHoldTheirWindow
             assertTrue(!held[0], "a key on some page still holds the deleted locomotive");
             assertTrue(Reflect.get(TrainControlUI.class, ui, "activeLoc") == null,
                 "the deleted locomotive is still the window's active one");
-            assertNull(Reflect.get(DiagramTrainKeys.class, ui.diagramLocGestures, "cutLocomotive"),
+            assertNull(Reflect.get(DiagramTrainKeys.class, ui.diagramLocGestures(), "cutLocomotive"),
                 "Control+X still holds the deleted locomotive");
         });
     }

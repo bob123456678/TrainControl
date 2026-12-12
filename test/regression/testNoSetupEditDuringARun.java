@@ -3274,7 +3274,10 @@ public class testNoSetupEditDuringARun
         {
             for (String name : group)
             {
-                javax.swing.JMenuItem item = (javax.swing.JMenuItem) Reflect.get(TrainControlUI.class, ui, name);
+                // The Layouts menu builds the picture export item itself (FR-339)
+                javax.swing.JMenuItem item = (javax.swing.JMenuItem) ("exportDiagramItem".equals(name)
+                    ? Reflect.get(org.traincontrol.gui.layout.LayoutMenus.class, ui.layoutMenus(), name)
+                    : Reflect.get(TrainControlUI.class, ui, name));
 
                 assertNotNull(item, "precondition: the window has no " + name);
 

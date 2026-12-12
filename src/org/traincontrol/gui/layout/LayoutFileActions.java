@@ -21,6 +21,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipFile;
 import javax.swing.JFileChooser;
+import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import org.traincontrol.automationui.AutonomySession;
@@ -28,8 +29,6 @@ import org.traincontrol.automationui.LayoutPageEdit;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.util.Preference;
-import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.widgets.BusyDialog;
 import org.traincontrol.gui.widgets.QuickFileChooser;
 import org.traincontrol.marklin.file.CS2File;
@@ -44,7 +43,13 @@ import org.traincontrol.util.Util;
  */
 public final class LayoutFileActions
 {
-    private final TrainControlUI ui;
+    private final Main ui;
+
+    /** Layouts &gt; Create New Layout, grayed while a new layout is made. */
+    private final JMenuItem initializeLocalLayoutMenuItem;
+
+    public static final String DEMO_LAYOUT_ZIP = "sample_layout.zip";
+    public static final String RESOURCE_PATH = "resources/";
     /** What the layout file actions ask of the main window; the widgets they read on the window itself (FR-259). */
     public interface Main
     {
@@ -58,6 +63,10 @@ public final class LayoutFileActions
         String localLayoutPath();
         boolean openLayoutFolder(File folder, String notSwitched);
         int pageIdFloor();
+        java.awt.Frame frame();
+        java.util.concurrent.atomic.AtomicInteger refreshesUnderWay();
+        Object shownPage();
+        void showPage(Object page);
         boolean refuseWhileARunHoldsTheSetup(Component source);
         boolean refuseWhileEditorOpen();
         void repaintLayout();
@@ -66,9 +75,10 @@ public final class LayoutFileActions
         void showLayoutTab();
     }
 
-    public LayoutFileActions(TrainControlUI ui)
+    public LayoutFileActions(Main ui, JMenuItem initializeLocalLayoutMenuItem)
     {
         this.ui = ui;
+        this.initializeLocalLayoutMenuItem = initializeLocalLayoutMenuItem;
     }
 
     /**
@@ -102,9 +112,9 @@ public final class LayoutFileActions
     }
 
     /** Delete Current Page once confirmed; `from` (the editor that asked, or null) is told which page to show. */
-    public void deleteConfirmedPage(String going, LayoutEditor from)
+    public void deleteConfirmedPage(String going, DiagramEditing from)
     {
-        final Component over = from == null ? this.ui : from;
+        final Component over = from == null ? this.ui.frame() : from.frame();
 
         boolean arriving = false;
 
@@ -159,7 +169,7 @@ public final class LayoutFileActions
             this.writeIndexAndKeepLinksAimed(layoutList, null, keepAbsent);
 
             this.ui.layoutEditingComplete(from == null ? null
-                : () -> from.arriveOn(String.valueOf(this.ui.layoutList().getSelectedItem())));
+                : () -> from.arriveOn(String.valueOf(this.ui.shownPage())));
 
             arriving = true;
         }
@@ -182,8 +192,8 @@ public final class LayoutFileActions
     {
         try
         {
-            String from = TrainControlUI.RESOURCE_PATH + TrainControlUI.DEMO_LAYOUT_ZIP;
-            File to = new File(TrainControlUI.DEMO_LAYOUT_ZIP);
+            String from = RESOURCE_PATH + DEMO_LAYOUT_ZIP;
+            File to = new File(DEMO_LAYOUT_ZIP);
 
             copyResource(from, to);
 
@@ -225,13 +235,13 @@ public final class LayoutFileActions
      */
     public static void layoutFolderIs(String path)
     {
-        TrainControlUI.getPrefs().put(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, path);
+        Preference.node().put(Preference.LAYOUT_FOLDER.key, path);
 
         if (path != null && !path.isEmpty())
         {
             // The local layout being left comes next, so the one open at start-up, never opened here, is listed too
             String leaving = Preference.LAST_LOCAL_LAYOUT.text();
-            TrainControlUI.getPrefs().put(TrainControlUI.LAST_LOCAL_LAYOUT_PREF, path);
+            Preference.node().put(Preference.LAST_LOCAL_LAYOUT.key, path);
 
             List<String> recent = new ArrayList<>(Collections.singletonList(path));
             File left = leaving.isEmpty() ? null : new File(leaving).getAbsoluteFile();
@@ -243,28 +253,28 @@ public final class LayoutFileActions
             }
 
             // One more than are shown, as the open one is not shown
-            TrainControlUI.getPrefs().put(TrainControlUI.RECENT_LAYOUTS_PREF, String.join("\n",
-                recent.subList(0, Math.min(recent.size(), TrainControlUI.RECENT_LAYOUTS_SHOWN + 1))));
+            Preference.node().put(Preference.RECENT_LAYOUTS.key, String.join("\n",
+                recent.subList(0, Math.min(recent.size(), LayoutMenus.RECENT_LAYOUTS_SHOWN + 1))));
         }
     }
 
     /** The preferences a switch of the layout in use writes (`layoutFolderIs`). */
-    private static final String[] SWITCH_PREFS = {TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF,
-        TrainControlUI.LAST_LOCAL_LAYOUT_PREF, TrainControlUI.RECENT_LAYOUTS_PREF};
+    private static final String[] SWITCH_PREFS = {Preference.LAYOUT_FOLDER.key,
+        Preference.LAST_LOCAL_LAYOUT.key, Preference.RECENT_LAYOUTS.key};
 
     /** Remembers the preferences a switch of the layout in use writes; the answer puts them back. */
     public Runnable switchPrefsPutBack()
     {
         final String[] was = new String[SWITCH_PREFS.length];
 
-        for (int i = 0; i < was.length; i++) was[i] = TrainControlUI.getPrefs().get(SWITCH_PREFS[i], null);
+        for (int i = 0; i < was.length; i++) was[i] = Preference.node().get(SWITCH_PREFS[i], null);
 
         return () ->
         {
             for (int i = 0; i < was.length; i++)
             {
-                if (was[i] == null) TrainControlUI.getPrefs().remove(SWITCH_PREFS[i]);
-                else TrainControlUI.getPrefs().put(SWITCH_PREFS[i], was[i]);
+                if (was[i] == null) Preference.node().remove(SWITCH_PREFS[i]);
+                else Preference.node().put(SWITCH_PREFS[i], was[i]);
             }
         };
     }
@@ -302,7 +312,7 @@ public final class LayoutFileActions
     /** Copies a JAR resource file to the specified path. */
     private void copyResource(String resource, File output) throws IOException
     {
-        InputStream is = TrainControlUI.class.getResource(resource).openStream();
+        InputStream is = LayoutFileActions.class.getResource("/org/traincontrol/gui/" + resource).openStream();
         OutputStream os = new FileOutputStream(output.getPath());
 
         byte[] b = new byte[2048];
@@ -381,7 +391,7 @@ public final class LayoutFileActions
     {
         // Not while autonomy runs, before its folder window (MT-141): a folder chosen would switch the layout and reset
         // the session under moving trains.
-        if (this.ui.refuseWhileARunHoldsTheSetup(this.ui)) return;
+        if (this.ui.refuseWhileARunHoldsTheSetup(this.ui.frame())) return;
 
         // Nor under an open editor, whose Cancel would put trains back on a railway that is gone.
         if (this.ui.refuseWhileEditorOpen()) return;
@@ -392,20 +402,20 @@ public final class LayoutFileActions
             if (this.ui.refuseWhileEditorOpen()) return;
 
             JOptionPane.showMessageDialog(
-                this.ui,
+                this.ui.frame(),
                 I18n.t("layout.ui.infoSelectFolderForNewLayout")
             );
 
             // BESIDE THE LAST LAYOUT FOLDER (OB-308), where a new one is likely to go
             JFileChooser fc = this.ui.layoutFolderChooser(false);
-            int i = fc.showOpenDialog(this.ui);
+            int i = fc.showOpenDialog(this.ui.frame());
             if (i == JFileChooser.APPROVE_OPTION)
             {
                 File f = fc.getSelectedFile();
                 String filepath = f.getPath();
 
                 // The folder becomes the layout once it has unpacked whole: createAndApplyEmptyLayout switches to it
-                this.ui.initializeLocalLayoutMenuItem().setEnabled(false);
+                this.initializeLocalLayoutMenuItem.setEnabled(false);
 
                 this.ui.createAndApplyEmptyLayout(filepath, false);
             }
@@ -419,9 +429,9 @@ public final class LayoutFileActions
      * written, not optionally: left included, every square would mint a second Point for a sensor and a parallel set of
      * edges.
      */
-    public void combineLinkedPages(final LayoutEditor editor)
+    public void combineLinkedPages(final DiagramEditing editor)
     {
-        final Component over = editor == null ? this.ui : editor;
+        final Component over = editor == null ? this.ui.frame() : editor.frame();
 
         // The same rule as deleting and renaming: this writes a new page and rebuilds the session.
         if (this.ui.refuseWhileARunHoldsTheSetup(over)) return;
@@ -435,7 +445,7 @@ public final class LayoutFileActions
             return;
         }
 
-        final String from = this.ui.layoutList().getSelectedItem().toString();
+        final String from = this.ui.shownPage().toString();
 
         final List<String> pages = pagesLinkedFrom(from);
 
@@ -476,10 +486,10 @@ public final class LayoutFileActions
         // written and indexed.
         Dimension wouldBe = combinedSize(pages);
 
-        if (wouldBe.height > LayoutEditor.MAX_SIZE || wouldBe.width > LayoutEditor.MAX_SIZE)
+        if (wouldBe.height > LayoutGrid.MAX_SIZE || wouldBe.width > LayoutGrid.MAX_SIZE)
         {
             JOptionPane.showMessageDialog(over,
-                I18n.f("layout.ui.errorMaxSizeExceeded", LayoutEditor.MAX_SIZE));
+                I18n.f("layout.ui.errorMaxSizeExceeded", LayoutGrid.MAX_SIZE));
             return;
         }
 
@@ -509,11 +519,11 @@ public final class LayoutFileActions
 
     /** Combine Linked Pages once nothing can refuse it; `editor` is told which page to show however this ends. */
     private void combineOnAWorker(final String from, final String combined, final List<String> pages,
-        final LayoutEditor editor)
+        final DiagramEditing editor)
     {
         // On a worker, because it parses every page twice.  And a refresh under way from here: a run started before
         // `layoutEditingComplete` would run the railway from before and be forgotten by the reset.
-        this.ui.refreshesUnderWay.incrementAndGet();
+        this.ui.refreshesUnderWay().incrementAndGet();
 
         new Thread(() ->
         {
@@ -524,7 +534,7 @@ public final class LayoutFileActions
                 // Asked before the new page is written (FR-018), as the delete path does: a Cancel at the index write
                 // would leave a page nothing references.
                 Collection<String> keepAbsent = this.ui.settleTheAbsentPages(
-                    this.ui.getModel().getLayoutList(), null, null, editor == null ? this.ui : editor);
+                    this.ui.getModel().getLayoutList(), null, null, editor == null ? this.ui.frame() : editor.frame());
 
                 if (keepAbsent == null) return;
 
@@ -562,10 +572,10 @@ public final class LayoutFileActions
 
                 SwingUtilities.invokeLater(() -> this.ui.layoutEditingComplete(() ->
                 {
-                    this.ui.layoutList().setSelectedItem(combined);
+                    this.ui.showPage(combined);
                     this.ui.repaintLayout();
 
-                    if (editor != null) editor.arriveOn(String.valueOf(this.ui.layoutList().getSelectedItem()));
+                    if (editor != null) editor.arriveOn(String.valueOf(this.ui.shownPage()));
                 }));
 
                 arriving = true;
@@ -575,7 +585,7 @@ public final class LayoutFileActions
                 this.ui.getModel().log(ex);
 
                 SwingUtilities.invokeLater(() ->
-                    JOptionPane.showMessageDialog(editor == null ? this.ui : editor,
+                    JOptionPane.showMessageDialog(editor == null ? this.ui.frame() : editor.frame(),
                         I18n.f("layout.ui.errorSavingLayoutWithMessage", ex.getMessage())));
             }
             finally
@@ -583,7 +593,7 @@ public final class LayoutFileActions
                 if (editor != null && !arriving) editor.arriveOn(null);
 
                 // Posted after the hand-over above, so `layoutEditingComplete` has counted its own before this one goes
-                SwingUtilities.invokeLater(() -> this.ui.refreshesUnderWay.updateAndGet(n -> Math.max(0, n - 1)));
+                SwingUtilities.invokeLater(() -> this.ui.refreshesUnderWay().updateAndGet(n -> Math.max(0, n - 1)));
             }
         }).start();
     }
@@ -592,9 +602,9 @@ public final class LayoutFileActions
      * Moves the selected page one place up or down the page list and saves at once (FR-175).  Silent at either end,
      * where the editor grays the arrow.  `by` is -1 for up, 1 for down.
      */
-    public void movePage(final int by, final LayoutEditor from)
+    public void movePage(final int by, final DiagramEditing from)
     {
-        final String page = String.valueOf(this.ui.layoutList().getSelectedItem());
+        final String page = String.valueOf(this.ui.shownPage());
 
         if (moved(this.ui.getModel().getLayoutList(), page, by) == null) return;
 
@@ -628,12 +638,12 @@ public final class LayoutFileActions
     }
 
     /** Writes the pages in name order once (FR-175); nothing is written when they already are. */
-    public void sortPagesByName(final LayoutEditor from)
+    public void sortPagesByName(final DiagramEditing from)
     {
         if (sorted(this.ui.getModel().getLayoutList()) == null) return;
 
         // The layout editor arrives on its own page, and the main window is put back on the page it showed
-        reorder(LayoutFileActions::sorted, String.valueOf(this.ui.layoutList().getSelectedItem()), null, from);
+        reorder(LayoutFileActions::sorted, String.valueOf(this.ui.shownPage()), null, from);
     }
 
     /**
@@ -643,7 +653,7 @@ public final class LayoutFileActions
      * layout editor that asked arrives on, null for the one it left.
      */
     private void reorder(final java.util.function.Function<List<String>, List<String>> order, final String page,
-        final String editorPage, final LayoutEditor from)
+        final String editorPage, final DiagramEditing from)
     {
         if (refusedAsAPageEdit(from)) return;
 
@@ -656,7 +666,7 @@ public final class LayoutFileActions
             this.ui.captureRunningLayout();
 
             Collection<String> keepAbsent = this.ui.settleTheAbsentPages(
-                this.ui.getModel().getLayoutList(), null, null, from == null ? this.ui : from);
+                this.ui.getModel().getLayoutList(), null, null, from == null ? this.ui.frame() : from.frame());
 
             if (keepAbsent == null) return false;
 
@@ -673,9 +683,9 @@ public final class LayoutFileActions
      * Layouts menu's edits only; the editor that asked steps aside), a running railway, and a Central Station layout.
      * True when the edit is refused, the user told why.
      */
-    private boolean refusedAsAPageEdit(LayoutEditor from)
+    private boolean refusedAsAPageEdit(DiagramEditing from)
     {
-        final Component over = from == null ? this.ui : from;
+        final Component over = from == null ? this.ui.frame() : from.frame();
 
         // Not while an editor holds the diagram: the edit ends in layoutEditingComplete, which rebuilds the autonomy
         // session from pages just replaced, so under an open editor a second editor opens on the same diagram.
@@ -704,15 +714,15 @@ public final class LayoutFileActions
      * Runs a page edit where the Layouts menu or the layout editor that asked (which steps aside first) runs it, then
      * refreshes the layout and shows `show`; a failure is reported over the asker and the editor told to arrive back.
      */
-    private void runPageEdit(final LayoutEditor from, final String show, final PageEdit edit)
+    private void runPageEdit(final DiagramEditing from, final String show, final PageEdit edit)
     {
         runPageEdit(from, show, show, edit);
     }
 
     /** The same, with the layout editor arriving on `editorShows` (null: the page it left) and the main window on `show`. */
-    private void runPageEdit(final LayoutEditor from, final String show, final String editorShows, final PageEdit edit)
+    private void runPageEdit(final DiagramEditing from, final String show, final String editorShows, final PageEdit edit)
     {
-        final Component over = from == null ? this.ui : from;
+        final Component over = from == null ? this.ui.frame() : from.frame();
 
         final Runnable work = () ->
         {
@@ -727,13 +737,13 @@ public final class LayoutFileActions
                         // Posted, so it lands after the two below
                         if (from != null) from.arriveOn(editorShows);
 
-                        this.ui.layoutList().setSelectedItem(show);
+                        this.ui.showPage(show);
                         this.ui.repaintLayout();
 
                         // The editor's arrival selects its page in the main window; this lands after it
                         if (from != null)
                         {
-                            SwingUtilities.invokeLater(() -> this.ui.layoutList().setSelectedItem(show));
+                            SwingUtilities.invokeLater(() -> this.ui.showPage(show));
                         }
                     });
 
@@ -760,9 +770,9 @@ public final class LayoutFileActions
      * (FR-109), or null.
      */
     public void duplicateOrRenameCurrentLayout(String newLayoutName, boolean rename, boolean duplicate, boolean blank,
-        final LayoutEditor from)
+        final DiagramEditing from)
     {
-        final Component over = from == null ? this.ui : from;
+        final Component over = from == null ? this.ui.frame() : from.frame();
 
         // Refused at the entry, as by the end the page is written.
         if (refusedAsAPageEdit(from)) return;
@@ -782,7 +792,7 @@ public final class LayoutFileActions
         // NOR ONE WHOSE FILE ANOTHER PAGE USES: a name differing only in case, or in a character a file name cannot
         // hold, is written to that page's file.  A page renamed to its own name in another case keeps its own file.
         String usesThatFile = LayoutPageEdit.pageUsingTheFileOf(this.ui.getModel().getLayoutList(),
-            newLayoutName, rename ? this.ui.layoutList().getSelectedItem().toString() : null);
+            newLayoutName, rename ? this.ui.shownPage().toString() : null);
 
         if (usesThatFile != null)
         {
@@ -796,7 +806,7 @@ public final class LayoutFileActions
             // The sequence lives in LayoutPageEdit, handed the session already built; what is above is about
             // whether to ask at all and puts dialogs on screen.  The ORDER of a rename is where every rename
             // defect lived, and a test could not reach it in here.
-            String currentLayout = this.ui.layoutList().getSelectedItem().toString();
+            String currentLayout = this.ui.shownPage().toString();
 
             // What the last run did, folded in while the naming still agrees with the store: after the rename the
             // store is rekeyed and this session's pages are not.
@@ -840,14 +850,14 @@ public final class LayoutFileActions
                 // One at a time: a press queued before the spinner went up runs inside its modal loop
                 if (!this.downloading.compareAndSet(false, true))
                 {
-                    JOptionPane.showMessageDialog(this.ui, I18n.t("layout.ui.infoDownloadAlreadyRunning"));
+                    JOptionPane.showMessageDialog(this.ui.frame(), I18n.t("layout.ui.infoDownloadAlreadyRunning"));
                     return;
                 }
 
                 try
                 {
                     JOptionPane.showMessageDialog(
-                        this.ui,
+                        this.ui.frame(),
                         I18n.t("layout.ui.infoChooseFolderForCentralStationDownload")
                     );
 
@@ -858,7 +868,7 @@ public final class LayoutFileActions
 
                     fc.setFileSelectionMode(JFileChooser.DIRECTORIES_ONLY);
 
-                    if (fc.showOpenDialog(this.ui) == JFileChooser.APPROVE_OPTION && replaceIfAsked(fc.getSelectedFile()))
+                    if (fc.showOpenDialog(this.ui.frame()) == JFileChooser.APPROVE_OPTION && replaceIfAsked(fc.getSelectedFile()))
                     {
                         downloadAndOpen(fc.getSelectedFile());
                     }
@@ -873,7 +883,7 @@ public final class LayoutFileActions
         else
         {
             JOptionPane.showMessageDialog(
-                this.ui,
+                this.ui.frame(),
                 I18n.t("layout.ui.errorNoCentralStationLayoutAvailable")
             );
         }
@@ -889,7 +899,7 @@ public final class LayoutFileActions
 
         Object[] options = {I18n.t("layout.ui.replace"), I18n.t("ui.cancel")};
 
-        return JOptionPane.showOptionDialog(this.ui,
+        return JOptionPane.showOptionDialog(this.ui.frame(),
             I18n.f("layout.ui.confirmReplaceLayoutInFolder", folder.getAbsolutePath()),
             I18n.t("layout.ui.titleReplaceLayout"), JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE, null,
             options, options[1]) == 0;
@@ -901,7 +911,7 @@ public final class LayoutFileActions
         // Held rather than thrown: the work half must not raise a dialog
         final Exception[] failed = new Exception[1];
 
-        BusyDialog.run(this.ui, I18n.t("layout.ui.busyDownloadingLayout"), () ->
+        BusyDialog.run(this.ui.frame(), I18n.t("layout.ui.busyDownloadingLayout"), () ->
         {
             try
             {
@@ -919,7 +929,7 @@ public final class LayoutFileActions
                 this.ui.getModel().log(failed[0]);
 
                 JOptionPane.showMessageDialog(
-                    this.ui,
+                    this.ui.frame(),
                     I18n.f("layout.ui.errorDownloadFailedWithMessage", failed[0].getMessage())
                 );
             }
@@ -934,7 +944,7 @@ public final class LayoutFileActions
                     this.ui.showLayoutTab();
 
                     JOptionPane.showMessageDialog(
-                        this.ui,
+                        this.ui.frame(),
                         I18n.f("layout.ui.infoDownloadCompleteLayoutSavedIn", path.getAbsolutePath())
                     );
                 }
@@ -1017,9 +1027,9 @@ public final class LayoutFileActions
 
         // The ceiling every other growing gesture asks: addRowsAndColumns has none and can grow a page most (24 x 51
         // against 60).  Refused before the page is emptied, since a page above the ceiling can never be grown again.
-        if (height > LayoutEditor.MAX_SIZE || width > LayoutEditor.MAX_SIZE)
+        if (height > LayoutGrid.MAX_SIZE || width > LayoutGrid.MAX_SIZE)
         {
-            throw new Exception(I18n.f("layout.ui.errorMaxSizeExceeded", LayoutEditor.MAX_SIZE));
+            throw new Exception(I18n.f("layout.ui.errorMaxSizeExceeded", LayoutGrid.MAX_SIZE));
         }
 
         made.clear();

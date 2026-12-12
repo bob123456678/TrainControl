@@ -461,7 +461,7 @@ public class testPicturesAreSharpOnAScaledScreen
 
         if (org.traincontrol.util.SharpIcon.screenScale(ui) <= 1)
         {
-            assertNull(TrainControlUI.getImageCache().get(url), "the original is kept under its address");
+            assertNull(org.traincontrol.gui.layout.LayoutLabel.imageCache().get(url), "the original is kept under its address");
         }
     }
 
@@ -750,7 +750,7 @@ public class testPicturesAreSharpOnAScaledScreen
                 try
                 {
                     support.Reflect.method(org.traincontrol.gui.layout.LayoutGrid.class, "pickUp", StationCaption.class,
-                        javax.swing.JLabel.class, java.awt.Point.class, LayoutEditor.class)
+                        javax.swing.JLabel.class, java.awt.Point.class, org.traincontrol.gui.layout.DiagramEditing.class)
                         .invoke(null, caption, caption, new java.awt.Point(5, 5), editor.get());
                 }
                 catch (ReflectiveOperationException e)

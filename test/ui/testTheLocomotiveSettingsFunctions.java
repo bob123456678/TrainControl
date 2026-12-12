@@ -1595,7 +1595,7 @@ public class testTheLocomotiveSettingsFunctions
 
         for (int i = 0; i <= loc.getNumFnIcons(); i++) icons.add(loc.getFunctionIconUrl(i, active, true) + LocomotiveFunctionsTab.BUTTON_ICON_WIDTH);
 
-        java.util.Set<String> cached = TrainControlUI.getImageCache().keySet();
+        java.util.Set<String> cached = org.traincontrol.gui.layout.LayoutLabel.imageCache().keySet();
 
         cached.removeIf(key -> key.contains("FktIcon") || key.contains(shown.getName()));
 

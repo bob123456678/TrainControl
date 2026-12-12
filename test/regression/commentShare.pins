@@ -56,7 +56,7 @@ src/org/traincontrol/gui/autonomy/CaptionVisibility.java	497	2
 src/org/traincontrol/gui/util/CoalescedWorker.java	552	0
 src/org/traincontrol/gui/ConnectingNotice.java	404	3
 src/org/traincontrol/gui/autonomy/CoveredTrackView.java	511	2
-src/org/traincontrol/gui/layout/DiagramTrainKeys.java	367	3
+src/org/traincontrol/gui/autonomy/DiagramTrainKeys.java	367	2
 src/org/traincontrol/gui/EditorWindows.java	354	2
 src/org/traincontrol/gui/autonomy/ReturnHomeMenuItem.java	465	1
 src/org/traincontrol/gui/widgets/InfoMark.java	261	0

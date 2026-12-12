@@ -21,7 +21,6 @@ import javax.swing.BorderFactory;
 import javax.swing.plaf.basic.BasicHTML;
 import javax.swing.text.View;
 import org.traincontrol.automationui.DiagramColours;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.util.FallbackFonts;
 import org.traincontrol.util.ImageUtil;
 
@@ -92,7 +91,7 @@ public class StationCaption extends JLabel
      */
     public static Color restingFill()
     {
-        return TrainControlUI.stationLabelsAreGrey() ? PILL_GREY : PILL_AT_REST;
+        return org.traincontrol.util.Preference.GRAY_STATION_LABELS.flag() ? PILL_GREY : PILL_AT_REST;
     }
 
     /** Room at the ends, so the text does not run into the curve: a fraction of the height, kept small. */

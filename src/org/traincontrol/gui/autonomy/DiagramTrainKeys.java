@@ -1,4 +1,4 @@
-package org.traincontrol.gui.layout;
+package org.traincontrol.gui.autonomy;
 
 import java.awt.event.KeyEvent;
 import java.util.Map;
@@ -9,34 +9,28 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.EditorWindows;
-import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.autonomy.ArrivalSidePrompt;
-import org.traincontrol.gui.autonomy.AutonomyReport;
-import org.traincontrol.gui.autonomy.FacingPrompt;
-import org.traincontrol.gui.autonomy.StationCaptionText;
-import org.traincontrol.gui.autonomy.TailCrossedPrompt;
 import org.traincontrol.util.I18n;
 
 /** The diagram's keyboard gestures: cutting, pasting and clearing a train on a square, and writing its turns. */
 public final class DiagramTrainKeys
 {
     /** What the keys ask of the main window (FR-259). */
-    public interface Main
+    public interface Main extends TailCrossedPrompt.Main
     {
         org.traincontrol.model.ViewListener getModel();
-        org.traincontrol.automationui.AutonomySession getAutonomySession();
-        java.awt.Window dialogParent();
-        EditorWindows editorWindows();
+        java.awt.Frame frame();
         String getActiveDiagramConfiguration();
         Locomotive getActiveLoc();
         boolean isPageExcludedFromAutonomy(String page);
         void noteIfTheSetupWasNotTidied(org.traincontrol.automationui.AutonomyCompanionStore.Reconciliation report);
+        boolean overlayShown();
+        boolean refuseWhileARunHoldsTheSetup(java.awt.Component source);
         void repaintAutoLocList(boolean external);
+        Object shownPage();
         StationCaptionText stationCaptions();
         void updateVisiblePoints();
     }
-    private final TrainControlUI ui;
+    private final Main ui;
 
     /** What Control+X took off a square, for a Control+V (not the button clipboard); the 3 cut fields are event thread only. */
     private Locomotive cutLocomotive;
@@ -62,7 +56,7 @@ public final class DiagramTrainKeys
     /** Which way each locomotive was last seen running, by name; only a CHANGE relates it to the facing. */
     private final Map<String, Boolean> lastSeenDirection = new java.util.concurrent.ConcurrentHashMap<>();
 
-    public DiagramTrainKeys(TrainControlUI ui)
+    public DiagramTrainKeys(Main ui)
     {
         this.ui = ui;
     }
@@ -90,16 +84,16 @@ public final class DiagramTrainKeys
      * @param onPage the page the square is actually on
      * @return the station's square, or null when there is nothing there to act on
      */
-    TileGraph.TileKey autonomyStationAt(
+    public TileGraph.TileKey autonomyStationAt(
         String onPage, int x, int y)
     {
-        if (ui.autonomyOverlayToggle == null || !ui.autonomyOverlayToggle.isOverlayShown()) return null;
+        if (!ui.overlayShown()) return null;
 
         AutonomySession session = ui.getAutonomySession();
 
         if (session == null || ui.getActiveDiagramConfiguration() == null) return null;
 
-        Object showing = onPage != null ? onPage : ui.layoutList().getSelectedItem();
+        Object showing = onPage != null ? onPage : ui.shownPage();
 
         if (showing == null) return null;
 
@@ -190,7 +184,7 @@ public final class DiagramTrainKeys
 
         // From here the key is ours: say why when refusing, as returning false would hand it to a locomotive button.
         // Not while an editor holds the setup (OB-076): its Cancel would revert and write back this placement.
-        if (!dropping && ui.editorWindows().isLayoutEditorOpen())
+        if (!dropping && ui.isLayoutEditorOpen())
         {
             ui.getModel().logf("layout.warnDiagramKeyWhileEditorOpen");
 
@@ -231,7 +225,7 @@ public final class DiagramTrainKeys
     /** The diagram's one placement: Control+V, a drag, the right-click Place; `keepHeading` asks no facing (MT-581). */
     public boolean place(Locomotive placing, TileGraph.TileKey aimed, Point point, boolean keepHeading)
     {
-        if (placing == null || ui.refuseWhileARunHoldsTheSetup(ui)) return true;
+        if (placing == null || ui.refuseWhileARunHoldsTheSetup(ui.frame())) return true;
 
         // A train is only ever placed at a station (OB-365): said before the facing and tail questions.
         AutonomySession onto = ui.getAutonomySession();
@@ -376,7 +370,7 @@ public final class DiagramTrainKeys
     /** The diagram's one take-off (FR-331); `cut` keeps the train for Control+V, `byMenu` shows what the save did. */
     public boolean takeOff(Point point, TileGraph.TileKey aimed, boolean cut, boolean byMenu)
     {
-        if (ui.refuseWhileARunHoldsTheSetup(ui)) return true;
+        if (ui.refuseWhileARunHoldsTheSetup(ui.frame())) return true;
 
         if (!byMenu)
         {
@@ -497,7 +491,7 @@ public final class DiagramTrainKeys
                 }
 
                 // Saved with an editor open, as a followed turn is: the railway's, not the editor's work to ask about
-                if (wrote && ui.editorWindows().anEditorWindow() != null) session.saveWithoutReconciling();
+                if (wrote && ui.isLayoutEditorOpen()) session.saveWithoutReconciling();
             }
         }
         catch (java.io.IOException notSaved)
@@ -610,7 +604,7 @@ public final class DiagramTrainKeys
 
             setupStands = TailCrossedPrompt.recordTheTail(session, tile, ui.getModel().getAutoLayout(),
                 point, tail, point.getCurrentLocomotive().getName(), roadBefore, sameSquareAsBefore, sideBefore, ui,
-                ui, saved -> early[0] = saved);
+                ui.frame(), saved -> early[0] = saved);
 
             report.accept(early[0]);
         }

@@ -511,7 +511,7 @@ public class testTheSampleLayoutSaysOnlyWhatTrainsCanDo
 
         unpacked.add(into);
 
-        String zip = TrainControlUI.RESOURCE_PATH + TrainControlUI.DEMO_LAYOUT_ZIP;
+        String zip = org.traincontrol.gui.layout.LayoutFileActions.RESOURCE_PATH + org.traincontrol.gui.layout.LayoutFileActions.DEMO_LAYOUT_ZIP;
 
         try (InputStream in = TrainControlUI.class.getResourceAsStream(zip))
         {

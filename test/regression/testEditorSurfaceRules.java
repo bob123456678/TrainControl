@@ -587,10 +587,10 @@ public class testEditorSurfaceRules
     {
         // The tile's constructor, which wires its click, and the helper the click asks
         String label = codeOf("public LayoutLabel(LayoutDiagramComponent c, Container parent, int size, "
-            + "TrainControlUI tcUI, boolean edit,");
+            + "DiagramHost tcUI, boolean edit,");
 
         String helper = codeOf(
-            "private static boolean aboutToClearProtection(TrainControlUI tcUI, Accessory accessory)");
+            "private static boolean aboutToClearProtection(DiagramHost tcUI, Accessory accessory)");
 
         // BOTH LIMBS, and the aspect: grepping the whole file for the method name would pass with either call deleted,
         // and clicking a protecting signal to RED, the protective act, must not raise the warning the route door
@@ -1264,10 +1264,10 @@ public class testEditorSurfaceRules
     public void testARedrawAsksTheGridSettingOnce() throws Exception
     {
         String grid = codeOf("public LayoutGrid(LayoutDiagram layout, int size, JPanel parent, Container master, "
-            + "boolean popup, TrainControlUI ui)");
+            + "boolean popup, DiagramHost ui)");
 
         // ONCE A BUILD, before the squares are made (the ruler's `coordinatesVisible` asks it too, once, for itself)
-        int asked = grid.indexOf("final Boolean gridLines = inEditor ? LayoutEditor.showGrid() : null;");
+        int asked = grid.indexOf("final Boolean gridLines = inEditor ? showGrid() : null;");
 
         int made = grid.indexOf("new LayoutLabel(c, master, size, ui, inEditor, gridLines)");
 
@@ -2190,7 +2190,7 @@ public class testEditorSurfaceRules
 
         // And the LABEL's tooltip, which is a different question with a different answer.
         String grid = codeOf("public LayoutGrid(LayoutDiagram layout, int size, JPanel parent, Container master, "
-            + "boolean popup, TrainControlUI ui)");
+            + "boolean popup, DiagramHost ui)");
 
         // Scoped to the EDITOR's branch by position: the running diagram sets the same tooltip in its own branch.
         int editorBranch = grid.indexOf("autonomyEditor && captioned != null");
@@ -2690,8 +2690,8 @@ public class testEditorSurfaceRules
             + "to different railways no longer says which is which");
 
         // Placed relative to the items they head, not at fixed indices - everything above them moves.
-        assertTrue(mount.contains("indexOnLayoutMenu(ui.chooseLocalDataFolderMenuItem())")
-                && mount.contains("indexOnLayoutMenu(ui.switchCSLayoutMenuItem())"),
+        assertTrue(mount.contains("indexOnLayoutMenu(controls.chooseLocalDataFolderMenuItem)")
+                && mount.contains("indexOnLayoutMenu(controls.switchCSLayoutMenuItem)"),
             "the headings are placed by counting rather than by looking their neighbours up, so the "
             + "next item added to this menu puts them in the wrong place");
 
@@ -2712,11 +2712,11 @@ public class testEditorSurfaceRules
         // The export is added at the foot, where mountLayoutHeadings gives it its own group.
         String export = codeOf("void buildDiagramExportMenu()");
 
-        assertTrue(export.contains("ui.layoutMenu().add(active);"),
+        assertTrue(export.contains("controls.layoutMenu.add(active);"),
             "the picture export is no longer added at the foot of the menu, where it is put below the Central "
             + "Station group");
 
-        assertFalse(export.contains("layoutMenu().addSeparator()"),
+        assertFalse(export.contains("layoutMenu.addSeparator()"),
             "the export still adds a separator of its own, which now cuts the pop-out group in half");
     }
 
@@ -2755,10 +2755,10 @@ public class testEditorSurfaceRules
     {
         String mount = codeOf("void mountLayoutHeadings()");
 
-        int heading = mount.indexOf("layoutMenu().add(centralStationHeading");
-        int popOut = mount.indexOf("layoutMenu().remove(ui.popUpAllMenuItem())");
-        int removed = mount.indexOf("layoutMenu().remove(ui.exportDiagramItem)");
-        int export = mount.indexOf("layoutMenu().add(ui.exportDiagramItem)");
+        int heading = mount.indexOf("layoutMenu.add(centralStationHeading");
+        int popOut = mount.indexOf("layoutMenu.remove(controls.popUpAllMenuItem)");
+        int removed = mount.indexOf("layoutMenu.remove(this.exportDiagramItem)");
+        int export = mount.indexOf("layoutMenu.add(this.exportDiagramItem)");
 
         // Present before ordered - indexOf answers -1 for something absent.
         assertTrue(heading >= 0, "the Central Station heading is no longer mounted");

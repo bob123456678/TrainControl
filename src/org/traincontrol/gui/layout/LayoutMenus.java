@@ -11,13 +11,10 @@ import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JFileChooser;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
+import javax.swing.JPanel;
 import javax.swing.JPopupMenu;
 import javax.swing.JSeparator;
-import org.traincontrol.gui.EditorWindows;
-import org.traincontrol.gui.HoverTooltips;
 import org.traincontrol.util.Preference;
-import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.autonomy.AutonomyMenu;
 import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.gui.widgets.BusyDialog;
@@ -28,14 +25,22 @@ import org.traincontrol.util.I18n;
 /** The window's Layouts menu (guard, headings, pages, Recent Layouts, picture export), drawing settings, Debug menu. */
 public final class LayoutMenus
 {
-    private final TrainControlUI ui;
-    /** What the Layouts menu asks of the main window; the widgets it reads on the window itself (FR-259). */
-    public interface Main
+    private final Main ui;
+    private final Controls controls;
+    /** What the Layouts menu asks of the main window (FR-259); it draws the picture export through it too. */
+    public interface Main extends DiagramHost
     {
         boolean aRunHoldsTheSetup();
         boolean anEditorIsOpenOrOnItsWay();
-        EditorWindows editorWindows();
-        org.traincontrol.model.ViewListener getModel();
+        void applyLayoutEditingAvailability();
+        JMenuItem goToOpenEditorItem();
+        boolean hoverTooltipsHidden();
+        void installHoverTooltips();
+        boolean isLayoutLoaded();
+        java.util.Map<String, Integer> layoutSizes();
+        void refreshCaptionVisibility();
+        Object shownPage();
+        boolean unattended();
         boolean isAutonomyBusy();
         boolean isLocalLayout();
         String localLayoutPath();
@@ -51,9 +56,53 @@ public final class LayoutMenus
         void showStaticAutonomyLayer(boolean show);
     }
 
-    public LayoutMenus(TrainControlUI ui)
+    /** The window's controls the menus work on, handed over once after `initComponents()` (FR-339). */
+    public static final class Controls
+    {
+        final JMenu autonomyToolbarMenu, interfaceMenu, layoutMenu, modifyLocalLayoutMenu;
+        final JMenuItem chooseLocalDataFolderMenuItem, downloadCSLayoutMenuItem, initializeLocalLayoutMenuItem,
+            openCS3AppMenuItem, popUpAllMenuItem, rememberLocationMenuItem, showCurrentLayoutFolderMenuItem,
+            switchCSLayoutMenuItem;
+        final JPanel InnerLayoutPanel;
+
+        public Controls(JMenu autonomyToolbarMenu, JMenuItem chooseLocalDataFolderMenuItem,
+            JMenuItem downloadCSLayoutMenuItem, JMenuItem initializeLocalLayoutMenuItem, JPanel InnerLayoutPanel,
+            JMenu interfaceMenu, JMenu layoutMenu, JMenu modifyLocalLayoutMenu, JMenuItem openCS3AppMenuItem,
+            JMenuItem popUpAllMenuItem, JMenuItem rememberLocationMenuItem, JMenuItem showCurrentLayoutFolderMenuItem,
+            JMenuItem switchCSLayoutMenuItem)
+        {
+            this.autonomyToolbarMenu = autonomyToolbarMenu;
+            this.chooseLocalDataFolderMenuItem = chooseLocalDataFolderMenuItem;
+            this.downloadCSLayoutMenuItem = downloadCSLayoutMenuItem;
+            this.initializeLocalLayoutMenuItem = initializeLocalLayoutMenuItem;
+            this.InnerLayoutPanel = InnerLayoutPanel;
+            this.interfaceMenu = interfaceMenu;
+            this.layoutMenu = layoutMenu;
+            this.modifyLocalLayoutMenu = modifyLocalLayoutMenu;
+            this.openCS3AppMenuItem = openCS3AppMenuItem;
+            this.popUpAllMenuItem = popUpAllMenuItem;
+            this.rememberLocationMenuItem = rememberLocationMenuItem;
+            this.showCurrentLayoutFolderMenuItem = showCurrentLayoutFolderMenuItem;
+            this.switchCSLayoutMenuItem = switchCSLayoutMenuItem;
+        }
+    }
+
+    /** The items these menus build themselves. */
+    private JMenuItem exportDiagramItem, managePagesItem;
+
+    /** How many folders Layouts &gt; Recent Layouts lists (FR-145). */
+    public static final int RECENT_LAYOUTS_SHOWN = 5;
+
+    public LayoutMenus(Main ui, Controls controls)
     {
         this.ui = ui;
+        this.controls = controls;
+    }
+
+    /** Layouts &gt; Manage Pages, once built; EditorWindows grays it with the editor. */
+    public JMenuItem managePagesItem()
+    {
+        return managePagesItem;
     }
 
     private JCheckBoxMenuItem allowedDirectionsMenuItem;
@@ -64,15 +113,15 @@ public final class LayoutMenus
      */
     public void guardLayoutMenu()
     {
-        if (ui.layoutMenu() == null) return;
+        if (controls.layoutMenu == null) return;
 
         boolean busy = ui.anEditorIsOpenOrOnItsWay();
 
         takeBackTheEditorsReason();
 
-        for (int i = 0; i < ui.layoutMenu().getMenuComponentCount(); i++)
+        for (int i = 0; i < controls.layoutMenu.getMenuComponentCount(); i++)
         {
-            Component child = ui.layoutMenu().getMenuComponent(i);
+            Component child = controls.layoutMenu.getMenuComponent(i);
 
             if (child == goToEditorItem) continue;
 
@@ -82,8 +131,8 @@ public final class LayoutMenus
             // Taken away, never handed back: `repaintPathLabel` owns the Central Station items and grays them when none
             // is reachable (OB-098), which IS their guard.  initializeLocalLayoutMenuItem likewise: only its completion
             // callback re-enables it.
-            if (child == ui.switchCSLayoutMenuItem() || child == ui.downloadCSLayoutMenuItem()
-                || child == ui.initializeLocalLayoutMenuItem())
+            if (child == controls.switchCSLayoutMenuItem || child == controls.downloadCSLayoutMenuItem
+                || child == controls.initializeLocalLayoutMenuItem)
             {
                 if (busy) child.setEnabled(false);
 
@@ -93,7 +142,7 @@ public final class LayoutMenus
             child.setEnabled(!busy);
         }
 
-        ui.editorWindows.applyLayoutEditingAvailability();
+        ui.applyLayoutEditingAvailability();
 
         refreshHeadings();
 
@@ -104,14 +153,14 @@ public final class LayoutMenus
 
             // The picture export needs loaded pages, not a local folder (a Central Station diagram works), and would be
             // handed the null page that activeLayoutPage returns when the selector is empty.
-            if (ui.exportDiagramItem != null) ui.exportDiagramItem.setEnabled(ui.editorWindows().isLayoutLoaded());
+            if (this.exportDiagramItem != null) this.exportDiagramItem.setEnabled(ui.isLayoutLoaded());
 
             // Its own question: excluded from the loop above, and its only other writer never re-enables it.
-            if (ui.openCS3AppMenuItem() != null)
+            if (controls.openCS3AppMenuItem != null)
             {
-                ui.openCS3AppMenuItem().setEnabled(ui.getModel() != null && ui.getModel().isCS3());
+                controls.openCS3AppMenuItem.setEnabled(ui.getModel() != null && ui.getModel().isCS3());
 
-                sayWhy(ui.openCS3AppMenuItem(), null, "ui.main.toolbar.tooltip.needsCS3");
+                sayWhy(controls.openCS3AppMenuItem, null, "ui.main.toolbar.tooltip.needsCS3");
             }
         }
 
@@ -122,29 +171,29 @@ public final class LayoutMenus
 
         String why = running ? I18n.t(ControlHints.NO_EDITS_WHILE_RUNNING) : null;
 
-        greyForTheRun(ui.chooseLocalDataFolderMenuItem(), running, false, why);
+        greyForTheRun(controls.chooseLocalDataFolderMenuItem, running, false, why);
         // The layouts Recent Layouts lists wait; the folder under them stays live, as opening it changes nothing.
         for (JMenuItem each : recentItems) greyForTheRun(each, running, true, why);
-        greyForTheRun(ui.modifyLocalLayoutMenu(), running, false, why);
-        greyForTheRun(ui.managePagesItem, running, false, why);
-        greyForTheRun(ui.initializeLocalLayoutMenuItem(), running, true, why);
+        greyForTheRun(controls.modifyLocalLayoutMenu, running, false, why);
+        greyForTheRun(this.managePagesItem, running, false, why);
+        greyForTheRun(controls.initializeLocalLayoutMenuItem, running, true, why);
 
         // The two Central Station items' owner works them out again once they are given back
-        if (greyForTheRun(ui.switchCSLayoutMenuItem(), running, true, why)
-            | greyForTheRun(ui.downloadCSLayoutMenuItem(), running, true, why))
+        if (greyForTheRun(controls.switchCSLayoutMenuItem, running, true, why)
+            | greyForTheRun(controls.downloadCSLayoutMenuItem, running, true, why))
         {
             ui.repaintPathLabel();
         }
 
         if (goToEditorItem == null)
         {
-            goToEditorItem = AutonomyMenu.goToOpenEditorItem(ui::showOpenEditor);
+            goToEditorItem = ui.goToOpenEditorItem();
 
-            ui.layoutMenu().add(goToEditorItem, 0);
+            controls.layoutMenu.add(goToEditorItem, 0);
 
             goToEditorDivider = new JPopupMenu.Separator();
 
-            ui.layoutMenu().add(goToEditorDivider, 1);
+            controls.layoutMenu.add(goToEditorDivider, 1);
         }
 
         goToEditorItem.setVisible(busy);
@@ -168,7 +217,7 @@ public final class LayoutMenus
     {
         String why = TooltipText.wrapped(I18n.t("autosetup.ui.tooltipCloseTheEditor"));
 
-        for (Component child : ui.layoutMenu().getMenuComponents())
+        for (Component child : controls.layoutMenu.getMenuComponents())
         {
             if (!(child instanceof JMenuItem) || child.isEnabled() || child == goToEditorItem
                 || child == localHeading || child == centralStationHeading) continue;
@@ -186,7 +235,7 @@ public final class LayoutMenus
     {
         String why = TooltipText.wrapped(I18n.t("autosetup.ui.tooltipCloseTheEditor"));
 
-        for (Component child : ui.layoutMenu().getMenuComponents())
+        for (Component child : controls.layoutMenu.getMenuComponents())
         {
             if (!(child instanceof JMenuItem)) continue;
 
@@ -253,21 +302,21 @@ public final class LayoutMenus
     {
         if (ui.getModel() == null || !ui.getModel().isDebug() || !ui.getModel().isSimulation()) return;
 
-        if (ui.interfaceMenu() == null) return;
+        if (controls.interfaceMenu == null) return;
 
         // On in every simulation: otherwise it answers nothing it sends and autonomy cannot run; the item stays grayed.
-        if (!TrainControlUI.isUnattended())
+        if (!ui.unattended())
         {
             boolean wasOn = Preference.ECHO_COMMANDS.flag();
 
             MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
 
-            TrainControlUI.getPrefs().putBoolean(TrainControlUI.ECHO_COMMANDS_PREF, true);
+            Preference.node().putBoolean(Preference.ECHO_COMMANDS.key, true);
 
             if (!wasOn)
             {
                 javax.swing.SwingUtilities.invokeLater(() ->
-                    JOptionPane.showMessageDialog(ui, I18n.t("ui.main.infoEchoTurnedOn")));
+                    JOptionPane.showMessageDialog(ui.frame(), I18n.t("ui.main.infoEchoTurnedOn")));
             }
         }
 
@@ -282,7 +331,7 @@ public final class LayoutMenus
 
         debug.add(echo);
 
-        ui.interfaceMenu().add(debug);
+        controls.interfaceMenu.add(debug);
     }
 
     /** A disabled bold item as a label (as DiagramAutonomyContextMenu): a plain grayed item looks unavailable. */
@@ -302,20 +351,20 @@ public final class LayoutMenus
      */
     public void mountManagePages()
     {
-        if (ui.layoutMenu() == null || ui.modifyLocalLayoutMenu() == null || ui.managePagesItem != null) return;
+        if (controls.layoutMenu == null || controls.modifyLocalLayoutMenu == null || this.managePagesItem != null) return;
 
-        ui.managePagesItem = new JMenuItem(I18n.t("ui.main.toolbar.managePages"));
+        this.managePagesItem = new JMenuItem(I18n.t("ui.main.toolbar.managePages"));
 
-        ui.managePagesItem.setToolTipText(I18n.t("ui.main.toolbar.tooltip.modifyLayout"));
+        this.managePagesItem.setToolTipText(I18n.t("ui.main.toolbar.tooltip.modifyLayout"));
 
-        ui.managePagesItem.addActionListener(e -> openManagePages());
+        this.managePagesItem.addActionListener(e -> openManagePages());
 
-        int at = indexOnLayoutMenu(ui.modifyLocalLayoutMenu());
+        int at = indexOnLayoutMenu(controls.modifyLocalLayoutMenu);
 
-        if (at >= 0) ui.layoutMenu().add(ui.managePagesItem, at);
-        else ui.layoutMenu().add(ui.managePagesItem);
+        if (at >= 0) controls.layoutMenu.add(this.managePagesItem, at);
+        else controls.layoutMenu.add(this.managePagesItem);
 
-        ui.modifyLocalLayoutMenu().setVisible(false);
+        controls.modifyLocalLayoutMenu.setVisible(false);
     }
 
     /** Edit's way in. */
@@ -338,36 +387,36 @@ public final class LayoutMenus
     /** Items are looked up, not counted, as everything above the headings moves. */
     public void mountLayoutHeadings()
     {
-        if (ui.layoutMenu() == null || localHeading != null) return;
+        if (controls.layoutMenu == null || localHeading != null) return;
 
         localHeading = menuHeading(I18n.t("ui.main.toolbar.headingLocalLayout"));
         centralStationHeading = menuHeading(I18n.t("ui.main.toolbar.headingCentralStationLayout"));
 
-        int local = indexOnLayoutMenu(ui.chooseLocalDataFolderMenuItem());
+        int local = indexOnLayoutMenu(controls.chooseLocalDataFolderMenuItem);
 
-        if (local >= 0) ui.layoutMenu().add(localHeading, local);
+        if (local >= 0) controls.layoutMenu.add(localHeading, local);
 
-        int station = indexOnLayoutMenu(ui.switchCSLayoutMenuItem());
+        int station = indexOnLayoutMenu(controls.switchCSLayoutMenuItem);
 
-        if (station >= 0) ui.layoutMenu().add(centralStationHeading, station);
+        if (station >= 0) controls.layoutMenu.add(centralStationHeading, station);
 
         // Pop Up All is the Layout tab's All button now, and the folder is under Recent Layouts.
-        if (ui.popUpAllMenuItem() != null) ui.layoutMenu().remove(ui.popUpAllMenuItem());
+        if (controls.popUpAllMenuItem != null) controls.layoutMenu.remove(controls.popUpAllMenuItem);
 
-        if (ui.showCurrentLayoutFolderMenuItem() != null)
+        if (controls.showCurrentLayoutFolderMenuItem != null)
         {
-            ui.layoutMenu().remove(ui.showCurrentLayoutFolderMenuItem());
+            controls.layoutMenu.remove(controls.showCurrentLayoutFolderMenuItem);
 
-            ui.showCurrentLayoutFolderMenuItem().setText(I18n.t("ui.main.toolbar.showCurrentLayoutFolder"));
-            ui.showCurrentLayoutFolderMenuItem().setToolTipText(null);
+            controls.showCurrentLayoutFolderMenuItem.setText(I18n.t("ui.main.toolbar.showCurrentLayoutFolder"));
+            controls.showCurrentLayoutFolderMenuItem.setToolTipText(null);
         }
 
         // Below both sections, under no heading: it takes whatever is loaded and puts it in a file.
-        if (ui.exportDiagramItem != null)
+        if (this.exportDiagramItem != null)
         {
-            ui.layoutMenu().remove(ui.exportDiagramItem);
-            ui.layoutMenu().addSeparator();
-            ui.layoutMenu().add(ui.exportDiagramItem);
+            controls.layoutMenu.remove(this.exportDiagramItem);
+            controls.layoutMenu.addSeparator();
+            controls.layoutMenu.add(this.exportDiagramItem);
         }
 
         tidyLayoutMenuSeparators();
@@ -376,17 +425,17 @@ public final class LayoutMenus
     /** Walks the children, not the generated `jSeparator8` and `jSeparator24`, which the designer renumbers. */
     private void tidyLayoutMenuSeparators()
     {
-        if (ui.layoutMenu() == null) return;
+        if (controls.layoutMenu == null) return;
 
         boolean previousWasSeparator = true;
 
-        for (int i = 0; i < ui.layoutMenu().getMenuComponentCount(); i++)
+        for (int i = 0; i < controls.layoutMenu.getMenuComponentCount(); i++)
         {
-            boolean separator = ui.layoutMenu().getMenuComponent(i) instanceof JSeparator;
+            boolean separator = controls.layoutMenu.getMenuComponent(i) instanceof JSeparator;
 
             if (separator && previousWasSeparator)
             {
-                ui.layoutMenu().remove(i);
+                controls.layoutMenu.remove(i);
 
                 i--;
 
@@ -397,21 +446,21 @@ public final class LayoutMenus
         }
 
         // And a trailing one, which the loop above cannot see because nothing follows it.
-        int last = ui.layoutMenu().getMenuComponentCount() - 1;
+        int last = controls.layoutMenu.getMenuComponentCount() - 1;
 
-        if (last >= 0 && ui.layoutMenu().getMenuComponent(last) instanceof JSeparator)
+        if (last >= 0 && controls.layoutMenu.getMenuComponent(last) instanceof JSeparator)
         {
-            ui.layoutMenu().remove(last);
+            controls.layoutMenu.remove(last);
         }
     }
 
     private int indexOnLayoutMenu(Component item)
     {
-        if (ui.layoutMenu() == null || item == null) return -1;
+        if (controls.layoutMenu == null || item == null) return -1;
 
-        for (int i = 0; i < ui.layoutMenu().getMenuComponentCount(); i++)
+        for (int i = 0; i < controls.layoutMenu.getMenuComponentCount(); i++)
         {
-            if (ui.layoutMenu().getMenuComponent(i) == item) return i;
+            if (controls.layoutMenu.getMenuComponent(i) == item) return i;
         }
 
         return -1;
@@ -423,11 +472,11 @@ public final class LayoutMenus
      */
     public void clearLayoutPanel()
     {
-        if (ui.innerLayoutPanel() == null) return;
+        if (controls.InnerLayoutPanel == null) return;
 
-        ui.innerLayoutPanel().removeAll();
-        ui.innerLayoutPanel().revalidate();
-        ui.innerLayoutPanel().repaint();
+        controls.InnerLayoutPanel.removeAll();
+        controls.InnerLayoutPanel.revalidate();
+        controls.InnerLayoutPanel.repaint();
     }
 
     /** Marks the heading of the layout in use "(in use)"; neither, with no layout loaded. */
@@ -435,7 +484,7 @@ public final class LayoutMenus
     {
         if (localHeading == null) return;
 
-        boolean loaded = ui.getModel() != null && ui.editorWindows().isLayoutLoaded();
+        boolean loaded = ui.getModel() != null && ui.isLayoutLoaded();
 
         localHeading.setText(heading("ui.main.toolbar.headingLocalLayout", loaded && ui.isLocalLayout()));
         centralStationHeading.setText(heading("ui.main.toolbar.headingCentralStationLayout",
@@ -452,9 +501,9 @@ public final class LayoutMenus
      */
     public void buildDiagramDrawingMenu()
     {
-        final JMenu autonomyToolbarMenu = ui.autonomyToolbarMenu();
+        final JMenu autonomyToolbarMenu = controls.autonomyToolbarMenu;
 
-        final java.util.prefs.Preferences prefs = TrainControlUI.getPrefs();
+        final java.util.prefs.Preferences prefs = Preference.node();
 
         if (autonomyToolbarMenu == null) return;
 
@@ -469,51 +518,50 @@ public final class LayoutMenus
 
         show.addActionListener(event ->
         {
-            prefs.putBoolean(TrainControlUI.SHOW_INACTIVE_LABELS_PREF, show.isSelected());
+            prefs.putBoolean(Preference.INACTIVE_LABELS.key, show.isSelected());
 
             // Applied to what is already drawn; the grid rebuilds only for other reasons.
-            ui.captionVisibility.refreshCaptionVisibility();
+            ui.refreshCaptionVisibility();
         });
 
         autonomyToolbarMenu.add(show);
 
-        ui.greyStationLabelsMenuItem = new JCheckBoxMenuItem(I18n.t("ui.main.toolbar.greyStationLabels"));
+        JCheckBoxMenuItem greyStationLabelsMenuItem = new JCheckBoxMenuItem(I18n.t("ui.main.toolbar.greyStationLabels"));
 
-        ui.greyStationLabelsMenuItem.setToolTipText(
+        greyStationLabelsMenuItem.setToolTipText(
             TooltipText.wrappedIfLong(I18n.t("ui.main.toolbar.tooltip.greyStationLabels")));
 
-        ui.greyStationLabelsMenuItem.setSelected(TrainControlUI.stationLabelsAreGrey());
+        greyStationLabelsMenuItem.setSelected(Preference.GRAY_STATION_LABELS.flag());
 
-        ui.greyStationLabelsMenuItem.addActionListener(event ->
+        greyStationLabelsMenuItem.addActionListener(event ->
         {
-            prefs.putBoolean(TrainControlUI.STATION_LABELS_GREY,
-                ui.greyStationLabelsMenuItem.isSelected());
+            prefs.putBoolean(Preference.GRAY_STATION_LABELS.key,
+                greyStationLabelsMenuItem.isSelected());
 
             // The grid, not a repaint: a caption's color is chosen when it is built.
             ui.repaintLayout();
         });
 
-        autonomyToolbarMenu.add(ui.greyStationLabelsMenuItem);
+        autonomyToolbarMenu.add(greyStationLabelsMenuItem);
 
-        ui.restrictionArrowsMenuItem = new JCheckBoxMenuItem(I18n.t("ui.main.toolbar.restrictionArrows"));
+        JCheckBoxMenuItem restrictionArrowsMenuItem = new JCheckBoxMenuItem(I18n.t("ui.main.toolbar.restrictionArrows"));
 
-        ui.restrictionArrowsMenuItem.setToolTipText(
+        restrictionArrowsMenuItem.setToolTipText(
             TooltipText.wrappedIfLong(I18n.t("ui.main.toolbar.tooltip.restrictionArrows")));
 
-        ui.restrictionArrowsMenuItem.setSelected(
+        restrictionArrowsMenuItem.setSelected(
             Preference.RESTRICTION_ARROWS.flag(prefs));
 
-        ui.restrictionArrowsMenuItem.addActionListener(event ->
+        restrictionArrowsMenuItem.addActionListener(event ->
         {
-            prefs.putBoolean(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS,
-                ui.restrictionArrowsMenuItem.isSelected());
+            prefs.putBoolean(Preference.RESTRICTION_ARROWS.key,
+                restrictionArrowsMenuItem.isSelected());
 
             // The annotation layer, not the grid; handed the overlay's own state, which is safe with no setup loaded.
-            ui.showStaticAutonomyLayer(
-                ui.autonomyOverlayToggle != null && ui.autonomyOverlayToggle.isOverlayShown());
+            ui.showStaticAutonomyLayer(ui.overlayShown());
         });
 
-        autonomyToolbarMenu.add(ui.restrictionArrowsMenuItem);
+        autonomyToolbarMenu.add(restrictionArrowsMenuItem);
 
         // And the green (FR-110), chosen apart from the red: either, or both.
         this.allowedDirectionsMenuItem = new JCheckBoxMenuItem(I18n.t("ui.main.toolbar.allowedDirections"));
@@ -521,15 +569,14 @@ public final class LayoutMenus
         this.allowedDirectionsMenuItem.setToolTipText(
             TooltipText.wrappedIfLong(I18n.t("ui.main.toolbar.tooltip.allowedDirections")));
 
-        this.allowedDirectionsMenuItem.setSelected(TrainControlUI.diagramShowsAllowedDirections());
+        this.allowedDirectionsMenuItem.setSelected(Preference.ALLOWED_DIRECTIONS.flag());
 
         this.allowedDirectionsMenuItem.addActionListener(event ->
         {
-            prefs.putBoolean(TrainControlUI.DIAGRAM_ALLOWED_DIRECTIONS,
+            prefs.putBoolean(Preference.ALLOWED_DIRECTIONS.key,
                 this.allowedDirectionsMenuItem.isSelected());
 
-            ui.showStaticAutonomyLayer(
-                ui.autonomyOverlayToggle != null && ui.autonomyOverlayToggle.isOverlayShown());
+            ui.showStaticAutonomyLayer(ui.overlayShown());
         });
 
         autonomyToolbarMenu.add(this.allowedDirectionsMenuItem);
@@ -538,30 +585,30 @@ public final class LayoutMenus
     /** Preferences &gt; Hide Hover Tooltips (FR-168); read when a menu opens, so it needs no refresh. */
     public void mountRightClickTipsMenu()
     {
-        HoverTooltips.install();
+        ui.installHoverTooltips();
 
-        if (ui.interfaceMenu() == null) return;
+        if (controls.interfaceMenu == null) return;
 
         final JCheckBoxMenuItem hide = new JCheckBoxMenuItem(
             I18n.t("ui.main.toolbar.hideRightClickTips"),
-            HoverTooltips.hidden());
+            ui.hoverTooltipsHidden());
 
         hide.setToolTipText(TooltipText.wrappedIfLong(I18n.t("ui.main.toolbar.tooltip.hideRightClickTips")));
 
         hide.addActionListener(event ->
-            TrainControlUI.getPrefs().putBoolean(HoverTooltips.PREF, hide.isSelected()));
+            Preference.node().putBoolean(Preference.HIDE_HOVER_TOOLTIPS.key, hide.isSelected()));
 
         // Under Remember Window Locations, above the divider (MT-910).
-        int under = ui.interfaceMenu().getPopupMenu().getComponentIndex(ui.rememberLocationMenuItem());
+        int under = controls.interfaceMenu.getPopupMenu().getComponentIndex(controls.rememberLocationMenuItem);
 
-        if (under >= 0) ui.interfaceMenu().add(hide, under + 1);
-        else ui.interfaceMenu().add(hide);
+        if (under >= 0) controls.interfaceMenu.add(hide, under + 1);
+        else controls.interfaceMenu.add(hide);
     }
 
     /** "Save diagram as a picture", on the Layout menu; built by hand so the feature is one method and one class. */
     public void buildDiagramExportMenu()
     {
-        if (ui.layoutMenu() == null) return;
+        if (controls.layoutMenu == null) return;
 
         // One item, for the page on screen: a second one asking which page was rarely worth a menu line.
         JMenuItem active = new JMenuItem(I18n.t("layout.ui.menuExportActiveDiagram"));
@@ -571,10 +618,10 @@ public final class LayoutMenus
         active.addActionListener(event -> exportDiagram(activeLayoutPage()));
 
         // At the foot; mountLayoutHeadings puts it below the Central Station section.
-        ui.layoutMenu().add(active);
+        controls.layoutMenu.add(active);
 
         // Kept so guardLayoutMenu can gray it by name (OB-128).
-        ui.exportDiagramItem = active;
+        this.exportDiagramItem = active;
     }
 
     /**
@@ -583,7 +630,7 @@ public final class LayoutMenus
      */
     private String activeLayoutPage()
     {
-        Object showing = ui.layoutList() == null ? null : ui.layoutList().getSelectedItem();
+        Object showing = ui.shownPage();
 
         return showing == null ? null : showing.toString();
     }
@@ -591,7 +638,7 @@ public final class LayoutMenus
     /** Pixels per square for a size picked in the export dialog, the pop-out's own; null for no pick. */
     private Integer diagramTileSizeFor(Object picked)
     {
-        return picked == null ? null : ui.layoutSizes.get(picked.toString());
+        return picked == null ? null : ui.layoutSizes().get(picked.toString());
     }
 
     /**
@@ -605,7 +652,7 @@ public final class LayoutMenus
 
         if (pages == null || pages.isEmpty())
         {
-            JOptionPane.showMessageDialog(ui, I18n.t("layout.ui.errorNoDiagramToExport"));
+            JOptionPane.showMessageDialog(ui.frame(), I18n.t("layout.ui.errorNoDiagramToExport"));
 
             return;
         }
@@ -615,7 +662,7 @@ public final class LayoutMenus
 
         if (page == null)
         {
-            page = (String) JOptionPane.showInputDialog(ui,
+            page = (String) JOptionPane.showInputDialog(ui.frame(),
                 I18n.t("layout.ui.promptWhichDiagram"), I18n.t("layout.ui.menuExportDiagram"),
                 JOptionPane.PLAIN_MESSAGE, null, pages.toArray(), pages.get(0));
         }
@@ -623,9 +670,9 @@ public final class LayoutMenus
         if (page == null) return;
 
         // The pop-out window's sizes, by its names, not a free pixel size, which is not a question about their railway.
-        Object[] sizes = ui.layoutSizes.keySet().toArray();
+        Object[] sizes = ui.layoutSizes().keySet().toArray();
 
-        Object size = JOptionPane.showInputDialog(ui, I18n.t("layout.ui.promptDiagramSizeChoice"),
+        Object size = JOptionPane.showInputDialog(ui.frame(), I18n.t("layout.ui.promptDiagramSizeChoice"),
             I18n.t("layout.ui.menuExportActiveDiagram"), JOptionPane.PLAIN_MESSAGE, null,
             sizes, sizes[sizes.length - 1]);
 
@@ -640,7 +687,7 @@ public final class LayoutMenus
         // A sensible name that is also a legal one, since a page may be called anything at all
         chooser.setSelectedFile(new File(page.replaceAll("[^a-zA-Z0-9 _-]", "_") + ".png"));
 
-        if (chooser.showSaveDialog(ui) != JFileChooser.APPROVE_OPTION) return;
+        if (chooser.showSaveDialog(ui.frame()) != JFileChooser.APPROVE_OPTION) return;
 
         File destination = chooser.getSelectedFile();
 
@@ -655,7 +702,7 @@ public final class LayoutMenus
         final Exception[] failed = new Exception[1];
 
         // Off the event thread, behind the spinner: the render WAITS for tile images decoded on the event thread.
-        BusyDialog.run(ui, I18n.t("layout.ui.busyExportingDiagram"),
+        BusyDialog.run(ui.frame(), I18n.t("layout.ui.busyExportingDiagram"),
             () ->
             {
                 try
@@ -673,7 +720,7 @@ public final class LayoutMenus
                 {
                     ui.getModel().log(failed[0]);
 
-                    JOptionPane.showMessageDialog(ui,
+                    JOptionPane.showMessageDialog(ui.frame(),
                         I18n.f("layout.ui.errorDiagramExportFailed",
                             String.valueOf(failed[0].getMessage())));
 
@@ -716,7 +763,7 @@ public final class LayoutMenus
             }
         }
 
-        TrainControlUI.getPrefs().put(TrainControlUI.RECENT_LAYOUTS_PREF, String.join("\n", kept));
+        Preference.node().put(Preference.RECENT_LAYOUTS.key, String.join("\n", kept));
     }
 
     /** Layouts &gt; Recent Layouts (FR-145), rebuilt each time the Layouts menu opens. */
@@ -727,14 +774,14 @@ public final class LayoutMenus
 
     public void mountRecentLayouts()
     {
-        if (ui.layoutMenu() == null || recentLayoutsMenu != null) return;
+        if (controls.layoutMenu == null || recentLayoutsMenu != null) return;
 
         recentLayoutsMenu = new JMenu(I18n.t("ui.main.toolbar.recentLayouts"));
 
-        int open = indexOnLayoutMenu(ui.chooseLocalDataFolderMenuItem());
+        int open = indexOnLayoutMenu(controls.chooseLocalDataFolderMenuItem);
 
-        if (open >= 0) ui.layoutMenu().add(recentLayoutsMenu, open + 1);
-        else ui.layoutMenu().add(recentLayoutsMenu);
+        if (open >= 0) controls.layoutMenu.add(recentLayoutsMenu, open + 1);
+        else controls.layoutMenu.add(recentLayoutsMenu);
 
         refreshRecentLayouts();
     }
@@ -753,7 +800,7 @@ public final class LayoutMenus
 
         List<String> shown = recentLayoutsWithout(ui.localLayoutPath());
 
-        shown = shown.subList(0, Math.min(shown.size(), TrainControlUI.RECENT_LAYOUTS_SHOWN));
+        shown = shown.subList(0, Math.min(shown.size(), RECENT_LAYOUTS_SHOWN));
 
         int number = 0;
 
@@ -779,9 +826,9 @@ public final class LayoutMenus
             recentLayoutsMenu.add(none);
         }
 
-        JMenuItem folder = ui.showCurrentLayoutFolderMenuItem();
+        JMenuItem folder = controls.showCurrentLayoutFolderMenuItem;
 
-        if (folder != null && ui.isLocalLayout() && ui.editorWindows().isLayoutLoaded())
+        if (folder != null && ui.isLocalLayout() && ui.isLayoutLoaded())
         {
             recentLayoutsMenu.addSeparator();
 
@@ -893,7 +940,7 @@ public final class LayoutMenus
     private void openRecentLayout(String path)
     {
         // Each gate says why it refused; past them, the log shows that the choice arrived (MT-996)
-        if (ui.refuseWhileARunHoldsTheSetup(ui)) return;
+        if (ui.refuseWhileARunHoldsTheSetup(ui.frame())) return;
 
         if (ui.refuseWhileEditorOpen()) return;
 
@@ -908,7 +955,7 @@ public final class LayoutMenus
             forgetRecentLayout(path);
 
             javax.swing.SwingUtilities.invokeLater(() ->
-                JOptionPane.showMessageDialog(ui, I18n.f("ui.main.toolbar.errorRecentLayoutGone", path)));
+                JOptionPane.showMessageDialog(ui.frame(), I18n.f("ui.main.toolbar.errorRecentLayoutGone", path)));
 
             return;
         }

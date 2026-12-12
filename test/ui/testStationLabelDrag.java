@@ -254,7 +254,7 @@ public class testStationLabelDrag
         // "dragging[0] = false" occurs TWICE in this method (the wrong-button branch and the ordinary path), so
         // searching the whole body would pass on the second alone; scoped to just the wrong-button branch.
         String wrongButton = SourceOf.declarationIn(pressed,
-            "if (!javax.swing.SwingUtilities.isLeftMouseButton(e) || MenuClosingClick.drops(e) || panel != null");
+            "if (!javax.swing.SwingUtilities.isLeftMouseButton(e) || MenuClosingClick.drops(e) || editor.hasAutonomyPanel()");
 
         assertTrue(wrongButton.contains("dragging[0] = false"),
             "a press of the wrong button clears the start point but leaves the drag armed, so the "

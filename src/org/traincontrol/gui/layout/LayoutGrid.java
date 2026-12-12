@@ -20,10 +20,6 @@ import org.traincontrol.base.Accessory;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu;
-import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
-import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.gui.util.MenuClosingClick;
 import org.traincontrol.gui.widgets.LoadingSpinner;
@@ -50,25 +46,31 @@ public class LayoutGrid
     public static final int LAYOUT_STATION_MAX_LENGTH = 10;
     public static final int LAYOUT_STATION_OPACITY = 210;
 
-    /**
-     * The pill under a home locomotive not standing at its home (MT-261): dark, so the name turns white; translucent.
-     */
+    /** The pill under a home locomotive away from its home (MT-261): dark, so the name turns white; translucent. */
     public static final Color AWAY_FROM_HOME_FILL = new Color(60, 60, 60, LAYOUT_STATION_OPACITY);
 
     /** Whether the column and row numbers are drawn: exactly when the grid is (OB-179). */
     public static boolean coordinatesVisible()
     {
-        return LayoutEditor.showGrid();
+        return showGrid();
     }
 
-    /**
-     * Whether station captions are left off this diagram entirely (FR-030): in the track diagram editor, and on a page
-     * excluded from autonomy.  `testEditorSurfaceRules` reads the call, to check the caller passes the right THREE
-     * booleans.
-     *
-     * @param pageExcluded whether this page is excluded from the active autonomy configuration; decides the result
-     * outright
-     */
+    /** Whether the editor draws its gray grid (FR-006). */
+    public static boolean showGrid()
+    {
+        return org.traincontrol.util.Preference.node() == null
+            || org.traincontrol.util.Preference.EDITOR_GRID.flag();
+    }
+
+    public static final int MAX_SIZE = 60;
+
+    /** The grid build a caption label came from (a client property), so a build never evicts its own. */
+    public static final String LAYOUT_STATION_BUILD = "tcLayoutStationBuild";
+
+    /** The page a caption label is drawn on (OB-341); none means no page. */
+    public static final String LAYOUT_STATION_PAGE = "tcLayoutStationPage";
+
+    /** Whether station captions are left off (FR-030): in the track editor, or on a page excluded from autonomy. */
     public static boolean hidesStationCaptions(boolean inEditor, boolean autonomyMode,
         boolean pageExcluded)
     {
@@ -80,7 +82,7 @@ public class LayoutGrid
      */
     private static void dragCaption(final StationCaption caption, final javax.swing.JLabel handle,
         final LayoutLabel square, final org.traincontrol.automationui.TileGraph.TileKey on,
-        final LayoutEditor editor, final Container container)
+        final DiagramEditing editor, final Container container)
     {
         handle.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.MOVE_CURSOR));
 
@@ -92,8 +94,7 @@ public class LayoutGrid
 
         java.awt.event.MouseAdapter gesture = new java.awt.event.MouseAdapter()
         {
-            // Forward the hover to the method the tiles call: the caption covers its square, so entering it would end
-            // the outline.
+            // The caption covers its square: the hover is handed on, or entering it would end the outline.
             @Override
             public void mouseEntered(MouseEvent e)
             {
@@ -104,8 +105,8 @@ public class LayoutGrid
             {
                 if (handle != square) editor.receiveMoveEvent(e, square);
             }
-            // A right-click belongs to the square (the caption would swallow the autonomy menu); a left click on a
-            // train drawn over the name goes to a tool that takes it for its station too (OB-354).
+            // A right-click belongs to the square; a left click on a train over the name goes to a tool that takes it
+            // for its station too (OB-354).
             @Override
             public void mouseClicked(MouseEvent e)
             {
@@ -121,9 +122,8 @@ public class LayoutGrid
             {
                 // Left button only: a right-press asks about the square (menu from `mouseClicked`).  A pick, or its
                 // window on its way back, keeps the name where it is.
-                AutonomyEditorPanel panel = editor.getAutonomyPanel();
-                if (!javax.swing.SwingUtilities.isLeftMouseButton(e) || MenuClosingClick.drops(e) || panel != null
-                    && (panel.pickOrReturnInProgress() || panel.tailPickFor() != null))
+                if (!javax.swing.SwingUtilities.isLeftMouseButton(e) || MenuClosingClick.drops(e) || editor.hasAutonomyPanel()
+                    && (editor.pickOrReturnInProgress() || editor.tailPickFor() != null))
                 {
                 // Clear both: clearing only `began` would leave `dragging` true and freeze the ghost.
                     began[0] = null;
@@ -177,8 +177,8 @@ public class LayoutGrid
                 LayoutLabel over = tileUnder(container, handle, e);
 
                 // The mark asks the drop's own question, so green is exactly what will be accepted (OB-057, OB-090).
-                editor.showCaptionDropTarget(over, over != null && editor.getAutonomyPanel() != null
-                    && editor.getAutonomyPanel().canDropCaption(on, tileOf(editor, over, on),
+                editor.showCaptionDropTarget(over, over != null && editor.hasAutonomyPanel()
+                    && editor.canDropCaption(on, tileOf(editor, over, on),
                         over.getComponent()));
             }
 
@@ -214,11 +214,11 @@ public class LayoutGrid
                 editor.hideCaptionGhost();
                 editor.clearCaptionDropTarget();
 
-                if (!moved || editor.getAutonomyPanel() == null) return;
+                if (!moved || !editor.hasAutonomyPanel()) return;
 
                 LayoutLabel over = tileUnder(container, handle, e);
 
-                editor.getAutonomyPanel().moveCaption(on, tileOf(editor, over, on),
+                editor.moveCaption(on, tileOf(editor, over, on),
                     over == null ? null : over.getComponent());
             }
         };
@@ -229,13 +229,13 @@ public class LayoutGrid
 
     /** The caption, cropped to its pill, given to the window to carry where grabbed (FR-035). */
     private static void pickUp(StationCaption caption, javax.swing.JLabel handle,
-        java.awt.Point at, LayoutEditor editor)
+        java.awt.Point at, DiagramEditing editor)
     {
         java.awt.Rectangle pill = caption.drawnBounds();
 
         if (pill == null || pill.width <= 0 || pill.height <= 0) return;
 
-        javax.swing.Icon shot = org.traincontrol.util.SharpIcon.painted(editor, pill.width, pill.height, g ->
+        javax.swing.Icon shot = org.traincontrol.util.SharpIcon.painted(editor.frame(), pill.width, pill.height, g ->
         {
             g.setComposite(java.awt.AlphaComposite.getInstance(java.awt.AlphaComposite.SRC_OVER, 0.8f));
             g.translate(-pill.x, -pill.y);
@@ -253,7 +253,7 @@ public class LayoutGrid
     }
 
     /** A tile turned back into a square on the page, or null when it has no coordinates. */
-    private static org.traincontrol.automationui.TileGraph.TileKey tileOf(LayoutEditor editor,
+    private static org.traincontrol.automationui.TileGraph.TileKey tileOf(DiagramEditing editor,
         LayoutLabel label, org.traincontrol.automationui.TileGraph.TileKey samePage)
     {
         if (label == null) return null;
@@ -371,7 +371,7 @@ public class LayoutGrid
     /** The panel this grid was built into, emptied by `discard()` when the build never reached the swap. */
     private JPanel owner;
 
-    private TrainControlUI window;
+    private DiagramHost window;
 
     /** The captions this grid was built with (MT-670): each square to its station or null, each station to its name. */
     private final java.util.Map<org.traincontrol.automationui.TileGraph.TileKey,
@@ -575,10 +575,10 @@ public class LayoutGrid
      * @param master container with the panel
      * @param popup is this layout being rendered in a separate window?
      */
-    public LayoutGrid(LayoutDiagram layout, int size, JPanel parent, Container master, boolean popup, TrainControlUI ui)
+    public LayoutGrid(LayoutDiagram layout, int size, JPanel parent, Container master, boolean popup, DiagramHost ui)
     {
         // This grid inside an editor, not "an editor is open somewhere": `layout.getEdit()` is shared by both editors.
-        final boolean inEditor = layout.getEdit() && master instanceof LayoutEditor;
+        final boolean inEditor = layout.getEdit() && master instanceof DiagramEditing;
 
         this.builtPage = layout.getName();
         this.builtInEditor = inEditor;
@@ -605,11 +605,11 @@ public class LayoutGrid
 
         // No station captions at all in the TRACK diagram editor (FR-030; see hidesStationCaptions).
         final boolean hidesCaptions = hidesStationCaptions(inEditor,
-            master instanceof LayoutEditor && ((LayoutEditor) master).isAutonomyMode(),
+            master instanceof DiagramEditing && ((DiagramEditing) master).isAutonomyMode(),
             ui != null && ui.isPageExcludedFromAutonomy(layout.getName()));
 
-        boolean autonomyEditor = master instanceof LayoutEditor
-            && ((LayoutEditor) master).isAutonomyMode();
+        boolean autonomyEditor = master instanceof DiagramEditing
+            && ((DiagramEditing) master).isAutonomyMode();
 
         // Calculate boundaries
         int offsetX = layout.getMinx();
@@ -659,7 +659,7 @@ public class LayoutGrid
         // The column and row numbers, in the margin the border reserves (FR-057), numbered as the DIAGRAM is
         // (`offsetX`, `offsetY`) but told the real counts (`width` and `height` include the spacer).  Editors only,
         // with the grid on.
-        if (master instanceof LayoutEditor && coordinatesVisible())
+        if (master instanceof DiagramEditing && coordinatesVisible())
         {
             // Measured, not multiplied: the gray grid's borders add a pixel or two per cell; asked at paint time.
             final LayoutGrid drawing = this;
@@ -720,7 +720,7 @@ public class LayoutGrid
         grid = new LayoutLabel[width][height];
 
         // Asked once a build and handed to each square: the editor's grid setting is an uncached registry read.
-        final Boolean gridLines = inEditor ? LayoutEditor.showGrid() : null;
+        final Boolean gridLines = inEditor ? showGrid() : null;
                        
         for(int y = 0; y < height; y++)
         {
@@ -751,7 +751,7 @@ public class LayoutGrid
                         layout.getName(), x + offsetX, y + offsetY);
 
                 final org.traincontrol.automationui.TileGraph.TileKey captioned =
-                    hidesCaptions ? null : (ui == null ? null : ui.stationCaptions.autonomyCaptionAt(square));
+                    hidesCaptions ? null : (ui == null ? null : ui.autonomyCaptionAt(square));
 
                 captionsAsBuilt.put(square, captioned);
 
@@ -760,9 +760,9 @@ public class LayoutGrid
                 coordinates.put(grid[x][y], new int[]{x, y});
 
                 // The autonomy editor's trains follow its own switch (FR-119), and no other diagram's do.
-                if (autonomyEditor && ((LayoutEditor) master).getAutonomyPanel() != null)
+                if (autonomyEditor && ((DiagramEditing) master).hasAutonomyPanel())
                 {
-                    grid[x][y].setTrainsShown(((LayoutEditor) master).getAutonomyPanel()::isShowingTrains);
+                    grid[x][y].setTrainsShown(((DiagramEditing) master).trainsSwitch());
                 }
 
                 // The square it is drawing, so it can ask whether a train is lying across it.  The
@@ -810,18 +810,18 @@ public class LayoutGrid
                     final String own = c == null || c.getLabel() == null ? "" : c.getLabel();
 
                     final String captionName = captioned == null
-                        ? null : ui.stationCaptions.autonomyStationNameAt(captioned);
+                        ? null : ui.autonomyStationNameAt(captioned);
 
                     if (captioned != null) captionNamesAsBuilt.put(captioned, captionName);
 
                     // Whether this label is drawn at all (OB-272): in the autonomy editor a caption follows the caption
                     // dropdown and the user's own writing the text switch (FR-133); in the track editor one switch
                     // decides both.
-                    final AutonomyEditorPanel captionPanel = autonomyEditor && master instanceof LayoutEditor
-                        ? ((LayoutEditor) master).getAutonomyPanel() : null;
+                    final DiagramEditing captionPanel = autonomyEditor && master instanceof DiagramEditing
+                        && ((DiagramEditing) master).hasAutonomyPanel() ? (DiagramEditing) master : null;
 
                     final boolean drawn = captioned != null && autonomyEditor && captionPanel != null
-                        ? captionPanel.isDrawingCaptions() : !inEditor || !layout.getEditHideText();
+                        ? captionPanel.drawsCaptions() : !inEditor || !layout.getEditHideText();
 
                     // Autonomy station caption, live.  The user's OWN writing stays.
                     if (captioned != null && !inEditor)
@@ -829,10 +829,10 @@ public class LayoutGrid
                         // Blank until autonomy says otherwise: the station's name would pass for a live caption.
                         text.setText("");
 
-                        text.putClientProperty(TrainControlUI.LAYOUT_STATION_BUILD, registeredCaptions);
+                        text.putClientProperty(LAYOUT_STATION_BUILD, registeredCaptions);
 
                         // And of this page, so another page's build does not let it go (OB-341).
-                        text.putClientProperty(TrainControlUI.LAYOUT_STATION_PAGE, layout.getName());
+                        text.putClientProperty(LAYOUT_STATION_PAGE, layout.getName());
 
                         // This callback will populate the label
                         ui.addLayoutStation(captioned, text, parent);
@@ -849,13 +849,13 @@ public class LayoutGrid
                             @Override
                             public void mouseEntered(MouseEvent e)
                             {
-                                ui.diagramLocGestures.setHoveredDiagramTile(station.getPage(), station.getX(), station.getY());
+                                ui.hoveredTile(station.getPage(), station.getX(), station.getY());
                             }
 
                             @Override
                             public void mouseExited(MouseEvent e)
                             {
-                                ui.diagramLocGestures.setHoveredDiagramTile(null, -1, -1);
+                                ui.hoveredTile(null, -1, -1);
                             }
 
                             @Override
@@ -866,7 +866,7 @@ public class LayoutGrid
 
                                 if (e.getButton() == MouseEvent.BUTTON3)
                                 {
-                                    DiagramAutonomyContextMenu.showFor(ui, station, station,
+                                    ui.showTileMenu(station, station,
                                         e.getComponent(), e.getX(), e.getY());
                                 }
                                 // Left-clicking a station will activate its locomotive
@@ -875,7 +875,7 @@ public class LayoutGrid
                                     // By square: a square where trains may turn is several Points, none called what the
                                     // diagram says.
                                     org.traincontrol.automation.Point standing =
-                                        ui.stationCaptions.getAutonomyPointForTile(station);
+                                        ui.getAutonomyPointForTile(station);
 
                                     if (standing != null)
                                     {
@@ -898,17 +898,17 @@ public class LayoutGrid
                         {
                             // The station by default, the parked train on request (FR-030): this window is about
                             // arrangement.
-                            boolean naming = !(master instanceof LayoutEditor)
-                                || ((LayoutEditor) master).getAutonomyPanel() == null
-                                || !((LayoutEditor) master).getAutonomyPanel().isShowingParkedTrains();
+                            boolean naming = !(master instanceof DiagramEditing)
+                                || !((DiagramEditing) master).hasAutonomyPanel()
+                                || !((DiagramEditing) master).showsParkedTrains();
 
                             // Where the train lives, if asked (MT-261); asked first, as a caption has room for one
                             // name.
-                            boolean homes = master instanceof LayoutEditor
-                                && ((LayoutEditor) master).getAutonomyPanel() != null
-                                && ((LayoutEditor) master).getAutonomyPanel().isShowingHomeLocomotives();
+                            boolean homes = master instanceof DiagramEditing
+                                && ((DiagramEditing) master).hasAutonomyPanel()
+                                && ((DiagramEditing) master).showsHomeLocomotives();
 
-                            String home = homes ? ui.stationCaptions.autonomyHomeAt(captioned) : null;
+                            String home = homes ? ui.autonomyHomeAt(captioned) : null;
 
                             if (home != null)
                             {
@@ -916,7 +916,7 @@ public class LayoutGrid
 
                                 // Away is the dark fill, and `StationCaption.onPill` picks the readable foreground for
                                 // it.
-                                String standing = ui.stationCaptions.autonomyLocomotiveAt(captioned);
+                                String standing = ui.autonomyLocomotiveAt(captioned);
 
                                 boolean athome = home.equals(standing);
 
@@ -948,7 +948,7 @@ public class LayoutGrid
                             // What the setup puts on this square, which is what the editor is about (there may be no
                             // run).
                             {
-                            String placed = ui.stationCaptions.autonomyCaptionTextAt(captioned);
+                            String placed = ui.autonomyCaptionTextAt(captioned);
 
                             if (placed != null)
                             {
@@ -1084,7 +1084,7 @@ public class LayoutGrid
                     
                     // Draggable, in the autonomy editor, on a square carrying a caption (FR-035) whose labels are drawn
                     // (OB-139).
-                    if (autonomyEditor && captioned != null && master instanceof LayoutEditor
+                    if (autonomyEditor && captioned != null && master instanceof DiagramEditing
                         && drawn)
                     {
                         org.traincontrol.automationui.TileGraph.TileKey here =
@@ -1094,8 +1094,8 @@ public class LayoutGrid
                         // The station this label NAMES, usually not the square it is on.
                         text.setToolTipText(captionName);
 
-                        dragCaption(text, text, grid[x][y], here, (LayoutEditor) master, container);
-                        dragCaption(text, grid[x][y], grid[x][y], here, (LayoutEditor) master,
+                        dragCaption(text, text, grid[x][y], here, (DiagramEditing) master, container);
+                        dragCaption(text, grid[x][y], grid[x][y], here, (DiagramEditing) master,
                             container);
                     }
 
@@ -1249,7 +1249,7 @@ public class LayoutGrid
     }
 
     /** Holds the diagram back until its track is decoded, showing a spinner meanwhile; only when there is a wait. */
-    private void showWhenTilesAreReady(JPanel parent, TrainControlUI ui)
+    private void showWhenTilesAreReady(JPanel parent, DiagramHost ui)
     {
         if (ui == null) return;
 
@@ -1323,17 +1323,17 @@ public class LayoutGrid
         if (window == null || builtPage == null || captionsAsBuilt.isEmpty()) return false;
 
         boolean hides = hidesStationCaptions(builtInEditor,
-            builtMaster instanceof LayoutEditor && ((LayoutEditor) builtMaster).isAutonomyMode(),
+            builtMaster instanceof DiagramEditing && ((DiagramEditing) builtMaster).isAutonomyMode(),
             window.isPageExcludedFromAutonomy(builtPage));
 
         for (java.util.Map.Entry<org.traincontrol.automationui.TileGraph.TileKey,
             org.traincontrol.automationui.TileGraph.TileKey> cell : captionsAsBuilt.entrySet())
         {
-            org.traincontrol.automationui.TileGraph.TileKey now = hides ? null : window.stationCaptions.autonomyCaptionAt(cell.getKey());
+            org.traincontrol.automationui.TileGraph.TileKey now = hides ? null : window.autonomyCaptionAt(cell.getKey());
 
             if (!java.util.Objects.equals(now, cell.getValue())) return false;
 
-            if (now != null && !java.util.Objects.equals(window.stationCaptions.autonomyStationNameAt(now), captionNamesAsBuilt.get(now)))
+            if (now != null && !java.util.Objects.equals(window.autonomyStationNameAt(now), captionNamesAsBuilt.get(now)))
             {
                 return false;
             }

@@ -289,7 +289,7 @@ public class testEveryLanguageFitsTheEditors
             return null;
         });
         JLabel line = (JLabel) Reflect.get(org.traincontrol.gui.autonomy.AutonomyOverlayToggle.class,
-            railway.ui.autonomyOverlayToggle, "findings");
+            railway.ui.autonomyOverlayToggle(), "findings");
 
         assertTrue(line.getText().contains(I18n.f("autosetup.ui.countOnThisPage", 5)), "the warnings line reads \""
             + line.getText() + "\", not in " + language);

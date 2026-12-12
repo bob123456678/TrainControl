@@ -1,4 +1,4 @@
-package org.traincontrol.gui.layout;
+package org.traincontrol.gui.autonomy;
 
 import java.lang.reflect.Field;
 import static org.testng.Assert.*;

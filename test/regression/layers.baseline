@@ -1,36 +1,12 @@
 # Forbidden edges that exist today; regression.testThePackagesKeepTheirLayers fails on any other, and on a line here
 # that no longer occurs.  Lines only go away.
-gui.layout.DiagramExport -> gui.TrainControlUI
-gui.layout.DiagramMonitorDriver -> gui.TrainControlUI
-gui.layout.DiagramTrainKeys -> gui.EditorWindows
-gui.layout.DiagramTrainKeys -> gui.TrainControlUI
-gui.layout.DiagramTrainKeys -> gui.autonomy.ArrivalSidePrompt
-gui.layout.DiagramTrainKeys -> gui.autonomy.AutonomyReport
-gui.layout.DiagramTrainKeys -> gui.autonomy.FacingPrompt
-gui.layout.DiagramTrainKeys -> gui.autonomy.StationCaptionText
-gui.layout.DiagramTrainKeys -> gui.autonomy.TailCrossedPrompt
-gui.layout.LayoutFileActions -> gui.TrainControlUI
-gui.layout.LayoutFileActions -> gui.layouteditor.LayoutEditor
-gui.layout.LayoutGrid -> gui.TrainControlUI
-gui.layout.LayoutGrid -> gui.autonomy.DiagramAutonomyContextMenu
-gui.layout.LayoutGrid -> gui.autonomyeditor.AutonomyEditorPanel
-gui.layout.LayoutGrid -> gui.layouteditor.LayoutEditor
-gui.layout.LayoutLabel -> gui.TrainControlUI
-gui.layout.LayoutLabel -> gui.autonomy.DiagramAutonomyContextMenu
-gui.layout.LayoutLabel -> gui.autonomy.TailCrossedPrompt
 gui.layout.LayoutLabel -> gui.layouteditor.LayoutEditor
-gui.layout.LayoutMenus -> gui.EditorWindows
-gui.layout.LayoutMenus -> gui.HoverTooltips
-gui.layout.LayoutMenus -> gui.TrainControlUI
-gui.layout.LayoutMenus -> gui.autonomy.AutonomyMenu
 gui.layout.LayoutPopupWindow -> gui.TrainControlUI
-gui.layout.LayoutPopupWindow -> gui.autonomy.DiagramAutonomyContextMenu
-gui.layout.StationCaption -> gui.TrainControlUI
 gui.layouteditor.LayoutEditor -> gui.TrainControlUI
 gui.layouteditor.LayoutEditor -> gui.autonomy.AutonomyBanner
 gui.layouteditor.LayoutEditor -> gui.autonomyeditor.AutonomyEditorPanel
 gui.layouteditor.LayoutEditorAddressPopup -> gui.TrainControlUI
 gui.layouteditor.LayoutEditorContextMenu -> gui.TrainControlUI
 gui.layouteditor.LayoutEditorTrainDrag -> gui.autonomyeditor.AutonomyEditorPanel
-pin windowNamedOutsideGui 12
+pin windowNamedOutsideGui 4
 allowed marklin.MarklinControlStation -> gui.Startup   (start-up builds the window an API program asks for: D447 design A)

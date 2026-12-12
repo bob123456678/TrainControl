@@ -453,7 +453,7 @@ public class testARunsCaptionsSpeakInItsColours
     /** The square the main window believes the pointer is over, or null. */
     private static String hovered(TrainControlUI ui) throws Exception
     {
-        Object tile = Reflect.get(org.traincontrol.gui.layout.DiagramTrainKeys.class, ui.diagramLocGestures(),
+        Object tile = Reflect.get(org.traincontrol.gui.autonomy.DiagramTrainKeys.class, ui.diagramLocGestures(),
             "hoveredDiagramTile");
 
         return tile == null ? null : tile.toString();
@@ -466,7 +466,7 @@ public class testARunsCaptionsSpeakInItsColours
      *
      * MUTATION: in `LayoutGrid` (the live caption's `MouseAdapter`), empty `mouseEntered`, `mouseExited` or the BUTTON3
      * branch of `mouseClicked`, or the `jumpToLocomotive` call, and this fails; in `LayoutLabel`, empty the hover
-     * listener's `mouseExited`.
+     * listener's `mouseExited`; in `TrainControlUI`, empty the `hoveredTile` hook both listeners report through.
      */
     @Test
     @SuppressWarnings("unchecked")

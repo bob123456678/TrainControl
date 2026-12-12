@@ -25,9 +25,6 @@ import org.traincontrol.base.Accessory;
 import org.traincontrol.base.DeviceTile;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.automationui.TileOverlay;
-import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu;
-import org.traincontrol.gui.autonomy.TailCrossedPrompt;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.util.MenuClosingClick;
 import org.traincontrol.gui.util.HandPointer;
@@ -62,9 +59,20 @@ public final class LayoutLabel extends JLabel implements DeviceTile
     private LayoutDiagramComponent component;
     
     private final Container parent;
+
+    // ConcurrentHashMap, not HashMap: the EDT, the ImageLoader pools and the render executors share it, and a plain
+    // HashMap can corrupt its bucket table and spin at 100% CPU on Java 8.  It rejects nulls, so every put site must
+    // guard.  Eager and final, so the per-tile lookup takes no class-level lock.
+    private static final Map<String, Image> imageCache = new ConcurrentHashMap<>();
+
+    /** The tiles' picture cache: final and initialized with the class, so nothing to guard; asked per tile per repaint. */
+    public static Map<String,Image> imageCache()
+    {
+        return imageCache;
+    }
     private String imageName;
     private final int size;
-    private final TrainControlUI tcUI;
+    private final DiagramHost tcUI;
     
     /** The name of the thread that asks a route tile's conflict question and then runs the route. */
     public static final String ROUTE_CONFLICT_THREAD = "TrainControl route conflict";
@@ -129,7 +137,7 @@ public final class LayoutLabel extends JLabel implements DeviceTile
 
     private boolean overlayShown()
     {
-        return tcUI == null || tcUI.autonomyOverlayToggle == null || tcUI.autonomyOverlayToggle.isOverlayShown();
+        return tcUI == null || !tcUI.overlayHidden();
     }
 
     // What the autonomy editor draws here - directions, lengths, selection.  Separate from the overlay
@@ -175,13 +183,13 @@ public final class LayoutLabel extends JLabel implements DeviceTile
             Math.max(shown.height, size + border.top + border.bottom));
     }
 
-    public LayoutLabel(LayoutDiagramComponent c, Container parent, int size, TrainControlUI tcUI, boolean edit)
+    public LayoutLabel(LayoutDiagramComponent c, Container parent, int size, DiagramHost tcUI, boolean edit)
     {
         this(c, parent, size, tcUI, edit, null);
     }
 
     /** A square as the track diagram draws it, but each device at rest and no change flashed: a picture (OB-485). */
-    public static LayoutLabel sensorsAsFree(LayoutDiagramComponent c, Container parent, int size, TrainControlUI tcUI)
+    public static LayoutLabel sensorsAsFree(LayoutDiagramComponent c, Container parent, int size, DiagramHost tcUI)
     {
         LayoutLabel out = new LayoutLabel(c, parent, size, tcUI, false);
 
@@ -192,7 +200,7 @@ public final class LayoutLabel extends JLabel implements DeviceTile
     }
 
     /** A square, given the editor's grid setting by the grid that makes it (null: ask it), asked once a build. */
-    public LayoutLabel(LayoutDiagramComponent c, Container parent, int size, TrainControlUI tcUI, boolean edit,
+    public LayoutLabel(LayoutDiagramComponent c, Container parent, int size, DiagramHost tcUI, boolean edit,
         Boolean gridLines)
     {
         this.component = c;
@@ -216,26 +224,26 @@ public final class LayoutLabel extends JLabel implements DeviceTile
                 public void mouseClicked(MouseEvent e)
                 {
                     if (MenuClosingClick.drops(e)) return;
-                    ((LayoutEditor) parent).receiveClickEvent(e, clicked);
+                    ((DiagramEditing) parent).receiveClickEvent(e, clicked);
                 }
                 @Override
                 public void mouseEntered(MouseEvent e)
                 {
-                    ((LayoutEditor) parent).receiveMoveEvent(e, clicked);
+                    ((DiagramEditing) parent).receiveMoveEvent(e, clicked);
                 }
                 // A pointer can go straight off the squares onto the tools column, crossing no margin, so the square it
                 // left would keep the pointer's outline
                 @Override
                 public void mouseExited(MouseEvent e)
                 {
-                    ((LayoutEditor) parent).receiveExitEvent(e, clicked);
+                    ((DiagramEditing) parent).receiveExitEvent(e, clicked);
                 }
                 @Override
                 public void mousePressed(MouseEvent e)
                 {
                     if (e.getButton() == MouseEvent.BUTTON1 && !MenuClosingClick.drops(e))
                     {
-                        ((LayoutEditor) parent).beginDrag(e, clicked);
+                        ((DiagramEditing) parent).beginDrag(e, clicked);
                     }
                 }
                 @Override
@@ -243,7 +251,7 @@ public final class LayoutLabel extends JLabel implements DeviceTile
                 {
                     if (e.getButton() == MouseEvent.BUTTON1 && !MenuClosingClick.drops(e))
                     {
-                        ((LayoutEditor) parent).endDrag(e, clicked);
+                        ((DiagramEditing) parent).endDrag(e, clicked);
                     }
                 }
             });
@@ -253,15 +261,15 @@ public final class LayoutLabel extends JLabel implements DeviceTile
                 @Override
                 public void mouseDragged(MouseEvent e)
                 {
-                    if (!MenuClosingClick.drops(e)) ((LayoutEditor) parent).updateDrag(e, clicked);
+                    if (!MenuClosingClick.drops(e)) ((DiagramEditing) parent).updateDrag(e, clicked);
                 }
             });
 
             // The gray grid is put here first; the editor's restingBorder puts it back after a hover.  Both ask the
             // same rule, so the toggle reaches both (FR-006).  Off, tiles sit flush as in the viewer.
             this.setBorder(LayoutEditor.restingBorder(false,
-                parent instanceof LayoutEditor && ((LayoutEditor) parent).isAutonomyMode(),
-                gridLines != null ? gridLines : LayoutEditor.showGrid()));
+                parent instanceof DiagramEditing && ((DiagramEditing) parent).isAutonomyMode(),
+                gridLines != null ? gridLines : LayoutGrid.showGrid()));
         }
         
         // Every square on the main window reports the pointer, plain track too: shortcuts that move a locomotive square
@@ -278,14 +286,14 @@ public final class LayoutLabel extends JLabel implements DeviceTile
                 {
                     // From the label's own square, not from what is drawn on it: a station's name sits on blank space
                     // beside the platform and must stay aimable.
-                    tcUI.diagramLocGestures.setHoveredDiagramTile(hovering.autonomyPage,
+                    tcUI.hoveredTile(hovering.autonomyPage,
                         hovering.squareX, hovering.squareY);
                 }
 
                 @Override
                 public void mouseExited(MouseEvent e)
                 {
-                    tcUI.diagramLocGestures.setHoveredDiagramTile(null, -1, -1);
+                    tcUI.hoveredTile(null, -1, -1);
                 }
             });
         }
@@ -331,7 +339,7 @@ public final class LayoutLabel extends JLabel implements DeviceTile
 
                                // A tail question waiting on the diagram takes the click before the sensor flips
                                // (FR-100).
-                               if (TailCrossedPrompt.takesTheClick(LayoutLabel.this, e.getClickCount())) return;
+                               if (tcUI.diagramClickTaken(LayoutLabel.this, e.getClickCount())) return;
 
                                component.execSwitching();
 
@@ -663,13 +671,13 @@ public final class LayoutLabel extends JLabel implements DeviceTile
         // A station gets the station items; every other square gets the menu without them, so a right-click anywhere
         // leads into the autonomy setup.
         final org.traincontrol.automationui.TileGraph.TileKey station =
-            tcUI.diagramLocGestures.autonomyStationAt(autonomyPage, component.getX(), component.getY());
+            tcUI.autonomyStationAt(autonomyPage, component.getX(), component.getY());
 
         // The square itself, which the setup menu acts on whether or not anything has been made of it yet.
         final org.traincontrol.automationui.TileGraph.TileKey here =
             tcUI.autonomyTileAt(autonomyPage, component.getX(), component.getY());
 
-        DiagramAutonomyContextMenu.showFor(tcUI, station, here,
+        tcUI.showTileMenu(station, here,
             e.getComponent(), e.getX(), e.getY());
 
         return true;
@@ -686,7 +694,7 @@ public final class LayoutLabel extends JLabel implements DeviceTile
         // Only the decode needs to move off the EDT; text tiles and cache hits go straight through.
         if (this.component != null && !this.component.isText())
         {
-            final Map<String, Image> imageCache = TrainControlUI.getImageCache();
+            final Map<String, Image> imageCache = imageCache();
             final String key = this.component.getImageKey(size, ignoresState());
 
             if (imageCache.get(key) == null)
@@ -727,7 +735,7 @@ public final class LayoutLabel extends JLabel implements DeviceTile
      * Puts the picture `c` draws at `size` in the image cache, off the event thread, unless it is there or on its way;
      * completes when that is settled, failed or not (a failure is logged).
      */
-    static CompletableFuture<Void> decodeOnce(LayoutDiagramComponent c, int size, boolean edit, TrainControlUI tcUI)
+    static CompletableFuture<Void> decodeOnce(LayoutDiagramComponent c, int size, boolean edit, DiagramHost tcUI)
     {
         // The state read once: decoded from the square at decode time, a sensor cleared meanwhile would leave its clear
         // picture under the occupied key for the session.
@@ -737,13 +745,13 @@ public final class LayoutLabel extends JLabel implements DeviceTile
         {
             try
             {
-                if (TrainControlUI.getImageCache().get(k) == null)
+                if (imageCache().get(k) == null)
                 {
                     Image img = c.getImage(name, size);
-                    if (img != null) TrainControlUI.getImageCache().putIfAbsent(k, img);
+                    if (img != null) imageCache().putIfAbsent(k, img);
 
                     // Then, apart, the copy a scaled screen draws (D191), so its first paint need not make it
-                    double scale = org.traincontrol.util.SharpIcon.screenScale(tcUI);
+                    double scale = org.traincontrol.util.SharpIcon.screenScale(tcUI == null ? null : tcUI.frame());
                     int turn = c.getOrientation();
                     if (scale > 1) tcUI.getTileImageLoader().execute(() ->
                     {
@@ -774,8 +782,8 @@ public final class LayoutLabel extends JLabel implements DeviceTile
     private static Image sharp(String name, int side, int turn) throws IOException
     {
         String key = name + "_" + turn + "_" + side + "_sharp";
-        Image made = TrainControlUI.getImageCache().get(key);
-        if (made == null) TrainControlUI.getImageCache().putIfAbsent(key,
+        Image made = imageCache().get(key);
+        if (made == null) imageCache().putIfAbsent(key,
             made = LayoutDiagramComponent.toBufferedImage(LayoutDiagramComponent.getImage(name, side, turn)));
 
         return made;
@@ -785,7 +793,7 @@ public final class LayoutLabel extends JLabel implements DeviceTile
      * Puts every picture the main window shows of `page` at `size` in the image cache; completes when they are in (at
      * once if the page is being reloaded or edited).
      */
-    public static CompletableFuture<Void> decodePage(org.traincontrol.base.LayoutDiagram page, int size, TrainControlUI tcUI)
+    public static CompletableFuture<Void> decodePage(org.traincontrol.base.LayoutDiagram page, int size, DiagramHost tcUI)
     {
         java.util.List<CompletableFuture<Void>> pending = new java.util.ArrayList<>();
 
@@ -793,7 +801,7 @@ public final class LayoutLabel extends JLabel implements DeviceTile
         {
             for (LayoutDiagramComponent c : page.getAll())
             {
-                if (!c.isText() && TrainControlUI.getImageCache().get(c.getImageKey(size, false)) == null)
+                if (!c.isText() && imageCache().get(c.getImageKey(size, false)) == null)
                 {
                     pending.add(decodeOnce(c, size, false, tcUI));
                 }
@@ -808,7 +816,7 @@ public final class LayoutLabel extends JLabel implements DeviceTile
     }
 
     /** Decodes every picture the pages show at `size` ahead of their first draw, off the event thread. */
-    public static void warmUp(TrainControlUI tcUI, int size)
+    public static void warmUp(DiagramHost tcUI, int size)
     {
         tcUI.getTileImageLoader().execute(() ->
         {
@@ -856,7 +864,7 @@ public final class LayoutLabel extends JLabel implements DeviceTile
                     try
                     {
                         // Cache icons in memory to speed up rendering
-                        Map<String,Image> imageCache = TrainControlUI.getImageCache();
+                        Map<String,Image> imageCache = imageCache();
                         String key = this.component.getImageKey(shown, size);
                         
                         Image img;
@@ -1916,7 +1924,7 @@ public final class LayoutLabel extends JLabel implements DeviceTile
      * either alone is the wrong question: `protectsAnOccupiedSquare` knows nothing of the signal's direction, the
      * aspect nothing of who stands where; `MarklinRoute.heldReason` asks both.
      */
-    private static boolean aboutToClearProtection(TrainControlUI tcUI, Accessory accessory)
+    private static boolean aboutToClearProtection(DiagramHost tcUI, Accessory accessory)
     {
         if (accessory == null || tcUI == null || tcUI.getModel() == null) return false;
 

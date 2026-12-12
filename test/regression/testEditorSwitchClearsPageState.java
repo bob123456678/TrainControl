@@ -128,7 +128,7 @@ public class testEditorSwitchClearsPageState
     @Test
     public void testTheViewerLayoutIsNotDecidedByTheSharedFlag() throws Exception
     {
-        assertTrue(SourceOf.allCode().contains("layout.getEdit() && master instanceof LayoutEditor"),
+        assertTrue(SourceOf.allCode().contains("layout.getEdit() && master instanceof DiagramEditing"),
             "LayoutGrid lays the grid out on layout.getEdit() alone again. The main window shares that "
             + "diagram with the editor, so the viewer will be re-laid the editor's way by any repaint "
             + "while an editor is open - which is OB-016, and no amount of invokeLater fixes it.");

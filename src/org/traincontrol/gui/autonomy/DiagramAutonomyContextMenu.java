@@ -28,7 +28,7 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
         org.traincontrol.automationui.AutonomySession autonomySession();
         JPopupMenu buildAutonomyTileMenu(org.traincontrol.automationui.TileGraph.TileKey tile);
         boolean canStartAutonomy();
-        org.traincontrol.gui.layout.DiagramTrainKeys diagramLocGestures();
+        DiagramTrainKeys diagramLocGestures();
         java.awt.Window dialogParent();
         void editRoute(String name);
         Locomotive getActiveLoc();

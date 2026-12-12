@@ -15,7 +15,6 @@ import org.traincontrol.automationui.StationIndex;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TileOverlay;
 import org.traincontrol.automationui.TilePorts;
-import org.traincontrol.gui.TrainControlUI;
 
 /**
  * Keeps the diagram showing what the trains are doing: the piece between DiagramMonitor (what each tile should show)
@@ -33,7 +32,7 @@ public class DiagramMonitorDriver
     /** How often to look: cheap when nothing has moved, since a tick with a clean flag reads one boolean. */
     public static final int TICK_MS = 200;
 
-    private final TrainControlUI ui;
+    private final DiagramHost ui;
     private final DiagramTileRegistry registry;
 
     // Volatile: written on the event thread (bind, setEnabled, stop), read on the timer thread (tick).
@@ -56,7 +55,7 @@ public class DiagramMonitorDriver
      */
     private final AtomicLong generation = new AtomicLong();
 
-    public DiagramMonitorDriver(TrainControlUI ui, DiagramTileRegistry registry)
+    public DiagramMonitorDriver(DiagramHost ui, DiagramTileRegistry registry)
     {
         this.ui = ui;
         this.registry = registry;

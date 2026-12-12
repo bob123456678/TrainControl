@@ -1694,7 +1694,7 @@ public class testTheEditorNamesItsShortcuts
     {
         final LayoutEditor track = aTrackEditor();
 
-        final boolean gridWas = LayoutEditor.showGrid();
+        final boolean gridWas = org.traincontrol.gui.layout.LayoutGrid.showGrid();
 
         try
         {
@@ -1718,7 +1718,7 @@ public class testTheEditorNamesItsShortcuts
             // CONTROL+K, twice - off and back - with the pointer where it was
             for (int turn = 0; turn < 2; turn++)
             {
-                SwingUtilities.invokeAndWait(() -> track.setShowGrid(!LayoutEditor.showGrid()));
+                SwingUtilities.invokeAndWait(() -> track.setShowGrid(!org.traincontrol.gui.layout.LayoutGrid.showGrid()));
 
                 for (int i = 0; i < 10; i++) SwingUtilities.invokeAndWait(() -> { });
 
@@ -1733,7 +1733,7 @@ public class testTheEditorNamesItsShortcuts
         {
             SwingUtilities.invokeAndWait(() ->
             {
-                if (LayoutEditor.showGrid() != gridWas) track.setShowGrid(gridWas);
+                if (org.traincontrol.gui.layout.LayoutGrid.showGrid() != gridWas) track.setShowGrid(gridWas);
 
                 track.dispose();
             });
@@ -1752,7 +1752,7 @@ public class testTheEditorNamesItsShortcuts
     {
         final LayoutEditor track = aTrackEditor();
 
-        final boolean gridWas = LayoutEditor.showGrid();
+        final boolean gridWas = org.traincontrol.gui.layout.LayoutGrid.showGrid();
 
         try
         {
@@ -1802,7 +1802,7 @@ public class testTheEditorNamesItsShortcuts
             // the redraw built, which are new ones
             for (int turn = 0; turn < 2; turn++)
             {
-                SwingUtilities.invokeAndWait(() -> track.setShowGrid(!LayoutEditor.showGrid()));
+                SwingUtilities.invokeAndWait(() -> track.setShowGrid(!org.traincontrol.gui.layout.LayoutGrid.showGrid()));
 
                 for (int i = 0; i < 10; i++) SwingUtilities.invokeAndWait(() -> { });
 
@@ -1837,7 +1837,7 @@ public class testTheEditorNamesItsShortcuts
         {
             SwingUtilities.invokeAndWait(() ->
             {
-                if (LayoutEditor.showGrid() != gridWas) track.setShowGrid(gridWas);
+                if (org.traincontrol.gui.layout.LayoutGrid.showGrid() != gridWas) track.setShowGrid(gridWas);
 
                 track.dispose();
             });
@@ -1857,7 +1857,7 @@ public class testTheEditorNamesItsShortcuts
     {
         final LayoutEditor track = aTrackEditor();
 
-        final boolean gridWas = LayoutEditor.showGrid();
+        final boolean gridWas = org.traincontrol.gui.layout.LayoutGrid.showGrid();
         final boolean[] addressesOn = new boolean[1];
 
         try
@@ -2025,7 +2025,7 @@ public class testTheEditorNamesItsShortcuts
             {
                 if (addressesOn[0]) track.toggleAddresses();
 
-                if (LayoutEditor.showGrid() != gridWas) track.setShowGrid(gridWas);
+                if (org.traincontrol.gui.layout.LayoutGrid.showGrid() != gridWas) track.setShowGrid(gridWas);
 
                 track.dispose();
             });
@@ -2370,7 +2370,7 @@ public class testTheEditorNamesItsShortcuts
     {
         for (int turn = 0; turn < 2; turn++)
         {
-            SwingUtilities.invokeAndWait(() -> editor.setShowGrid(!LayoutEditor.showGrid()));
+            SwingUtilities.invokeAndWait(() -> editor.setShowGrid(!org.traincontrol.gui.layout.LayoutGrid.showGrid()));
 
             for (int i = 0; i < 10; i++) SwingUtilities.invokeAndWait(() -> { });
 
