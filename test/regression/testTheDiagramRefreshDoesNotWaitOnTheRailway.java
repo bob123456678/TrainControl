@@ -418,16 +418,16 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
         final java.lang.reflect.Method gather = Reflect.method(Class.forName(
             "org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu"), "gatherPathOptions", TrainControlUI.class,
             org.traincontrol.automation.Point.class);
-        final java.lang.reflect.Field built = Reflect.field(TrainControlUI.class, "autonomySession");
+        final java.lang.reflect.Field built = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "autonomySession");
 
         try
         {
             // None built, and the event thread held meanwhile, so a build seen is the search's and not one there
             Object[] seen = Components.withTheEventThreadHeld(() ->
             {
-                built.set(ui, null);
+                built.set(support.Reflect.run(ui), null);
                 return null;
-            }, () -> new Object[] {gather.invoke(null, ui, standing), built.get(ui)});
+            }, () -> new Object[] {gather.invoke(null, ui, standing), built.get(support.Reflect.run(ui))});
 
             assertNotNull(seen[0], "precondition: the menu found nothing to offer");
             assertNull(seen[1], "the menu's search built a setup off the event thread");
@@ -436,7 +436,7 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
         {
             Components.onTheEventThread(() ->
             {
-                built.set(ui, session);
+                built.set(support.Reflect.run(ui), session);
                 return null;
             });
         }

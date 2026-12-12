@@ -608,7 +608,7 @@ public class testCancelUndoesAutonomyEdits
     public void testADeclinedEditSurvivesTheNextCapture() throws Exception
     {
         org.json.JSONObject asFound = session.snapshotSetup();
-        final java.lang.reflect.Field declined = Reflect.field(TrainControlUI.class, "setupEditDeclinedDuringRun");
+        final java.lang.reflect.Field declined = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "setupEditDeclinedDuringRun");
         try
         {
             final Map.Entry<TileKey, String> standing = aLocomotiveWithNoHome();
@@ -631,7 +631,7 @@ public class testCancelUndoesAutonomyEdits
             assertEquals(edited.get(at.toString()), name, "precondition: the home did not reach the setup");
             assertEquals(homes(fromDisk()).get(at.toString()), name, "precondition: the home did not reach the file");
             // The running layout was not rebuilt after the write, so it does not carry the home: the fold removed it.
-            declined.setBoolean(ui, true);
+            declined.setBoolean(support.Reflect.run(ui), true);
             foldTheRunningLayout();
             Components.drain(8);
             assertEquals(homes(session).get(at.toString()), name,
@@ -642,7 +642,7 @@ public class testCancelUndoesAutonomyEdits
         }
         finally
         {
-            declined.setBoolean(ui, false);
+            declined.setBoolean(support.Reflect.run(ui), false);
             session.restoreSetup(asFound);
         }
     }
@@ -655,24 +655,24 @@ public class testCancelUndoesAutonomyEdits
     @Test
     public void testTheDeclinedEditGuardEndsWhenARebuildCarriesTheEdit() throws Exception
     {
-        final java.lang.reflect.Field declined = Reflect.field(TrainControlUI.class, "setupEditDeclinedDuringRun");
+        final java.lang.reflect.Field declined = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "setupEditDeclinedDuringRun");
         try
         {
-            declined.setBoolean(ui, true);
+            declined.setBoolean(support.Reflect.run(ui), true);
             final Object before = model.getAutoLayout();
             SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup());
             Components.drain(8);
             assertNotSame(model.getAutoLayout(), before,
                 "precondition: the rebuild did not replace the running layout, so it carried nothing and the guard"
                 + " is right to stay");
-            assertFalse(declined.getBoolean(ui),
+            assertFalse(declined.getBoolean(support.Reflect.run(ui)),
                 "the running layout was rebuilt from the setup - the declined edit with it - and the guard is still"
                 + " up, so no door folds the railway back for the rest of the session and the next start puts every"
                 + " train back where it stood before the run (AMS-B1)");
         }
         finally
         {
-            declined.setBoolean(ui, false);
+            declined.setBoolean(support.Reflect.run(ui), false);
         }
     }
 
@@ -684,11 +684,11 @@ public class testCancelUndoesAutonomyEdits
     @Test
     public void testADeclinedRebuildLeavesTheDeclinedEditGuardUp() throws Exception
     {
-        final java.lang.reflect.Field declined = Reflect.field(TrainControlUI.class, "setupEditDeclinedDuringRun");
+        final java.lang.reflect.Field declined = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "setupEditDeclinedDuringRun");
         final org.json.JSONObject asFound = session.snapshotSetup();
         try
         {
-            declined.setBoolean(ui, true);
+            declined.setBoolean(support.Reflect.run(ui), true);
             // A SETUP THAT WILL NOT BUILD, so `load` reverts before it replaces the running layout: a locomotive
             // recorded on two squares is refused outright.
             TileKey first = null;
@@ -718,14 +718,14 @@ public class testCancelUndoesAutonomyEdits
             assertFalse(model.getAutoLayout() != null && model.getAutoLayout().isValid(),
                 "precondition: the rebuild produced a valid railway from a setup holding " + twice + " on two squares, so"
                 + " this is not the declined case and the claim below proves nothing");
-            assertTrue(declined.getBoolean(ui),
+            assertTrue(declined.getBoolean(support.Reflect.run(ui)),
                 "the rebuild was declined - nothing carried the edit - and the guard came down anyway, so the next fold"
                 + " writes the layout from before the edit back over it (AMV-C7)");
         }
         finally
         {
             session.restoreSetup(asFound);
-            declined.setBoolean(ui, false);
+            declined.setBoolean(support.Reflect.run(ui), false);
         }
     }
 

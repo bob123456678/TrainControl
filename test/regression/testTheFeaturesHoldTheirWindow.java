@@ -12,6 +12,9 @@ import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.app.BackupAction;
 import org.traincontrol.gui.app.UpdateFlow;
+import org.traincontrol.gui.autonomy.AutonomyLifecycle;
+import org.traincontrol.gui.autonomy.ReturnHomeController;
+import org.traincontrol.gui.autonomy.TimetableTab;
 import org.traincontrol.gui.locomotive.LocomotiveButtonContextMenu;
 import org.traincontrol.gui.locomotive.LocomotiveButtonTransferHandler;
 import org.traincontrol.gui.locomotive.LocomotiveKeyboardPages;
@@ -20,7 +23,7 @@ import org.traincontrol.gui.route.RouteListPanel;
 import support.Reflect;
 
 /**
- * The route and app features reach the window only as their `Main`, and the controls they draw on are handed over
+ * The route, app and autonomy run features reach the window only as their `Main`, and the controls they draw on are handed over
  * once (FR-339): each holds the window itself and the window's own controls.
  */
 public class testTheFeaturesHoldTheirWindow
@@ -184,5 +187,52 @@ public class testTheFeaturesHoldTheirWindow
                 SwingUtilities.invokeAndWait(editor::dispose);
             }
         });
+    }
+
+    /**
+     * The autonomy run's lifecycle, Return Home and the timetable each hold the window as their Main and the window's
+     * own controls, under the form's names; the run's state is one object, the lifecycle's.
+     *
+     * MUTATION: swap `timetablePanel` and `autoSettingsPanel` in the window's `AutonomyLifecycle.Controls`.
+     */
+    @Test
+    public void testTheAutonomyRunHoldsTheWindowsOwnControls() throws Exception
+    {
+        testTheLogIsStampedAndExports.inAWindow(ui ->
+        {
+            assertEquals(holdsTheWindowsControls(ui, ui.autonomyLifecycle(), AutonomyLifecycle.Controls.class), 12,
+                "the lifecycle holds another number of controls than the twelve it is handed");
+            assertEquals(holdsTheWindowsControls(ui, ui.returnHomeController, ReturnHomeController.Controls.class), 3,
+                "Return Home holds another number of controls than the three it is handed");
+            assertEquals(holdsTheWindowsControls(ui, ui.timetableTab(), TimetableTab.Controls.class), 2,
+                "the timetable holds another number of controls than the two it is handed");
+            assertSame(Reflect.run(ui), ui.autonomyLifecycle().run(), "the run's state is not the lifecycle's");
+        });
+    }
+
+    /** How many controls `feature` holds, each the window's of the same name, with the window as its Main. */
+    private static int holdsTheWindowsControls(TrainControlUI ui, Object feature, Class<?> type) throws Exception
+    {
+        Object controls = Reflect.get(feature.getClass(), feature, "controls");
+        int checked = 0;
+
+        assertSame(Reflect.get(feature.getClass(), feature, "ui"), ui,
+            feature.getClass().getSimpleName() + "'s Main is not the window");
+
+        for (Field field : type.getDeclaredFields())
+        {
+            if (field.isSynthetic()) continue;
+
+            field.setAccessible(true);
+
+            Object held = field.get(controls);
+
+            assertNotNull(held, field.getName() + " was handed over as null");
+            assertSame(held, Reflect.get(TrainControlUI.class, ui, field.getName()),
+                type.getName() + "'s " + field.getName() + " is not the window's");
+            checked++;
+        }
+
+        return checked;
     }
 }

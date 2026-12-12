@@ -210,7 +210,7 @@ public final class RunGates
     public static String whyEditingHoldsARun(TrainControlUI ui)
     {
         if (ui.anEditorIsOpenOrOnItsWay()) return I18n.t("autosetup.ui.menuEditorOpen");
-        if (ui.autonomyTileMenus != null && ui.autonomyTileMenus.stationSettingsWindow() != null)
+        if (ui.liveSetupMenus.panel() != null && ui.liveSetupMenus.panel().stationSettingsWindow() != null)
         {
             return I18n.t("autosetup.ui.errorStationSettingsOpen");
         }
@@ -226,7 +226,7 @@ public final class RunGates
     public static boolean mayBeSentByHandNow(TrainControlUI ui, org.traincontrol.automation.Layout railway,
         org.traincontrol.base.Locomotive train)
     {
-        return !ui.stagingFlowActive && !railway.isAutoRunning() && !railway.isStagingInProgress()
+        return !ui.autonomyLifecycle().run().isStaging() && !railway.isAutoRunning() && !railway.isStagingInProgress()
             && !railway.isAlreadyUnderway(train);
     }
 

@@ -13,7 +13,6 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.app.BackupAction;
-import org.traincontrol.gui.autonomy.AutonomyLifecycle;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.Util;
 import static org.traincontrol.marklin.MarklinControlStation.init;
@@ -129,7 +128,7 @@ public class testALocalLayoutNeverWritesAutonomyJson
     @Test
     public void testTheSaveWritesNoAutonomyJson() throws Exception
     {
-        assertTrue(((AutonomyLifecycle.Main) ui).isLocalLayout(), "precondition: the sandbox is not a layout stored on this computer");
+        assertTrue(ui.isLocalLayout(), "precondition: the sandbox is not a layout stored on this computer");
 
         assertNull(ui.getActiveDiagramConfiguration(), "precondition: a configuration was loaded at start, so this is"
             + " not the session OB-254 is about");

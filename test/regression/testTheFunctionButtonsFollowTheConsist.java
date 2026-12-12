@@ -608,7 +608,7 @@ public class testTheFunctionButtonsFollowTheConsist
 
         try
         {
-            Field session = Reflect.field(TrainControlUI.class, "autonomySession");
+            Field session = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "autonomySession");
 
             // The railway graph exists, so the guard gets as far as asking about the session.
             model.getAutoLayout();
@@ -623,7 +623,7 @@ public class testTheFunctionButtonsFollowTheConsist
 
             // The session gone and the railway graph still there - the moment between a reset and the event
             // thread's rebuild.
-            session.set(ui, null);
+            session.set(support.Reflect.run(ui), null);
 
             // On an ordinary thread, the way a locomotive message arrives.
             Thread message = new Thread(() -> ui.repaintLoc(false,
@@ -634,7 +634,7 @@ public class testTheFunctionButtonsFollowTheConsist
 
             assertFalse(message.isAlive(), "precondition: the repaint never returned");
 
-            assertNull(session.get(ui),
+            assertNull(session.get(support.Reflect.run(ui)),
                 "a direction echo arriving on a message thread built the autonomy session - every page parsed,"
                 + " inside the window's monitor - where the rule is to read the field and leave the building to"
                 + " the event thread (FTN-B2, SV-B2)");
@@ -646,9 +646,9 @@ public class testTheFunctionButtonsFollowTheConsist
             // PUT BACK, so the window and its viewer panel still agree about the session for anything after this.
             if (built[0] != null)
             {
-                Field restore = Reflect.field(TrainControlUI.class, "autonomySession");
+                Field restore = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "autonomySession");
 
-                if (restore.get(ui) == null) restore.set(ui, built[0]);
+                if (restore.get(support.Reflect.run(ui)) == null) restore.set(support.Reflect.run(ui), built[0]);
             }
 
             model.deleteLoc("MU echo UI");

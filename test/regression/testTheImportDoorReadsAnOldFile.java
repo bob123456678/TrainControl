@@ -560,7 +560,7 @@ public class testTheImportDoorReadsAnOldFile
 
         assertTrue(MT491.isFile(), "precondition: the MT-491 file is not in test/autonomy_formats");
 
-        java.lang.reflect.Field staging = Reflect.field(TrainControlUI.class, "stagingFlowActive");
+        java.lang.reflect.Field staging = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "stagingFlowActive");
 
         onItsOwnWindow("live-snapshot", ui ->
         {
@@ -574,7 +574,7 @@ public class testTheImportDoorReadsAnOldFile
             List<String> namesBefore = new ArrayList<>(session.getStore().getConfigurationNames());
             String onDiskBefore = setupOnDisk(session).toString();
 
-            staging.set(ui, true);
+            staging.set(support.Reflect.run(ui), true);
 
             Answerer asked = pressImport(ui, MT491, "MT-491 while running", Collections.<String>emptySet());
 
@@ -595,7 +595,7 @@ public class testTheImportDoorReadsAnOldFile
             assertEquals(setupOnDisk(session).toString(), onDiskBefore, "an import refused changed the setup on disk");
         }, ui ->
         {
-            if (ui != null) staging.set(ui, false);
+            if (ui != null) staging.set(support.Reflect.run(ui), false);
         });
     }
 
@@ -924,7 +924,7 @@ public class testTheImportDoorReadsAnOldFile
 
         assertTrue(MT491.isFile(), "precondition: the MT-491 file is not in test/autonomy_formats");
 
-        java.lang.reflect.Field staging = Reflect.field(TrainControlUI.class, "stagingFlowActive");
+        java.lang.reflect.Field staging = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "stagingFlowActive");
 
         onItsOwnWindow("live-snapshot", ui ->
         {
@@ -936,7 +936,7 @@ public class testTheImportDoorReadsAnOldFile
             List<String> namesBefore = new ArrayList<>(session.getStore().getConfigurationNames());
             String onDiskBefore = setupOnDisk(session).toString();
 
-            staging.set(ui, true);
+            staging.set(support.Reflect.run(ui), true);
 
             List<String> said = pressImport(ui, MT491, inUse, Collections.<String>emptySet()).said;
 
@@ -954,7 +954,7 @@ public class testTheImportDoorReadsAnOldFile
             assertEquals(setupOnDisk(session).toString(), onDiskBefore, "an import refused changed the setup on disk");
         }, ui ->
         {
-            if (ui != null) staging.set(ui, false);
+            if (ui != null) staging.set(support.Reflect.run(ui), false);
         });
     }
 
@@ -985,7 +985,7 @@ public class testTheImportDoorReadsAnOldFile
 
             SwingUtilities.invokeAndWait(() -> editing.setPointProperty(edited, "priority", 5));
 
-            declined.set(ui, true);
+            declined.set(support.Reflect.run(ui), true);
 
             List<String> said = importFromTheMenu(ui, MT491, inUse);
 
@@ -1000,7 +1000,7 @@ public class testTheImportDoorReadsAnOldFile
 
             SwingUtilities.invokeAndWait(() -> again.setPointProperty(edited, "priority", 6));
 
-            declined.set(ui, true);
+            declined.set(support.Reflect.run(ui), true);
 
             said = importFromTheMenu(ui, MT491, "MT-491 beside");
 
@@ -1065,7 +1065,7 @@ public class testTheImportDoorReadsAnOldFile
 
             assertTheConfigurationHasItWhereItSetOff(session, inUse, new String[] {moved, fromName, toName});
 
-            declined.set(ui, true);
+            declined.set(support.Reflect.run(ui), true);
 
             SwingUtilities.invokeAndWait(() -> ui.getAutonomyViewerPanel().load(inUse, false));
 
@@ -1078,7 +1078,7 @@ public class testTheImportDoorReadsAnOldFile
             assertEquals(where.getName(), toName, moved + ", moved by the run to " + toName + ", is back on " + fromName
                 + " after a reload made while an edit waited - the square it stands on reads free (RLA5-B1)");
 
-            assertFalse((Boolean) declined.get(ui), "the reload carried the edit and left the flag up, so every later"
+            assertFalse((Boolean) declined.get(support.Reflect.run(ui)), "the reload carried the edit and left the flag up, so every later"
                 + " reload repeats this");
 
             assertTheEditStands(ui.getAutonomySession(), inUse, edit, "after a reload made while it waited (RLA5-B1)");
@@ -1109,7 +1109,7 @@ public class testTheImportDoorReadsAnOldFile
 
             assertTheConfigurationHasItWhereItSetOff(session, inUse, move);
 
-            declined.set(ui, true);
+            declined.set(support.Reflect.run(ui), true);
 
             final CountDownLatch done = new CountDownLatch(1);
 
@@ -1121,7 +1121,7 @@ public class testTheImportDoorReadsAnOldFile
 
             assertStandsWhereItWasMoved(ui, move, "after an edit completed while a setup edit waited (RLV6-B1, a)");
 
-            assertFalse((Boolean) declined.get(ui), "the reload carried the edit and left the flag up");
+            assertFalse((Boolean) declined.get(support.Reflect.run(ui)), "the reload carried the edit and left the flag up");
 
             assertTheEditStands(ui.getAutonomySession(), inUse, edit, "after an edit completed while it waited"
                 + " (RLV6-B1, a)");
@@ -1155,7 +1155,7 @@ public class testTheImportDoorReadsAnOldFile
 
             assertTheConfigurationHasItWhereItSetOff(session, inUse, move);
 
-            declined.set(ui, true);
+            declined.set(support.Reflect.run(ui), true);
 
             SwingUtilities.invokeAndWait(() -> ui.getAutonomyViewerPanel().load("MT-491 other", false));
 
@@ -1171,7 +1171,7 @@ public class testTheImportDoorReadsAnOldFile
                 + " the run to " + move[2] + ", is not there in " + inUse + " after another configuration was chosen while"
                 + " a setup edit waited - " + inUse + " keeps it where it set off (RLV6-B1, b)");
 
-            assertFalse((Boolean) declined.get(ui), "choosing another configuration left the flag up");
+            assertFalse((Boolean) declined.get(support.Reflect.run(ui)), "choosing another configuration left the flag up");
 
             assertTheEditStands(session, inUse, edit, "after another configuration was chosen while it waited - the"
                 + " configuration left was folded from the layout built before it (RLV6-B1, b; RLD4-C3)");
@@ -1190,9 +1190,9 @@ public class testTheImportDoorReadsAnOldFile
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        java.lang.reflect.Field declined = Reflect.field(TrainControlUI.class, "setupEditDeclinedDuringRun");
+        java.lang.reflect.Field declined = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "setupEditDeclinedDuringRun");
 
-        java.lang.reflect.Field staging = Reflect.field(TrainControlUI.class, "stagingFlowActive");
+        java.lang.reflect.Field staging = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "stagingFlowActive");
 
         onItsOwnWindow("live-snapshot", ui ->
         {
@@ -1208,9 +1208,9 @@ public class testTheImportDoorReadsAnOldFile
 
             final Object before = ui.getModel().getAutoLayout();
 
-            staging.set(ui, true);
+            staging.set(support.Reflect.run(ui), true);
 
-            declined.set(ui, true);
+            declined.set(support.Reflect.run(ui), true);
 
             List<String> asked = answeringYes(() -> ui.getAutonomyViewerPanel().load(inUse, true));
 
@@ -1226,8 +1226,8 @@ public class testTheImportDoorReadsAnOldFile
                 + " (RLV6-B1, c)");
         }, ui ->
         {
-            if (ui != null) staging.set(ui, false);
-            if (ui != null) declined.set(ui, false);
+            if (ui != null) staging.set(support.Reflect.run(ui), false);
+            if (ui != null) declined.set(support.Reflect.run(ui), false);
         });
     }
 
@@ -1258,7 +1258,7 @@ public class testTheImportDoorReadsAnOldFile
 
             assertEquals(driven.getSpeed(), 40, "precondition: the locomotive's speed could not be set by hand");
 
-            declined.set(ui, true);
+            declined.set(support.Reflect.run(ui), true);
 
             answeringYes(() -> ui.getAutonomyViewerPanel().load(inUse, true));
 
@@ -1401,7 +1401,7 @@ public class testTheImportDoorReadsAnOldFile
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        java.lang.reflect.Field declined = Reflect.field(TrainControlUI.class, "setupEditDeclinedDuringRun");
+        java.lang.reflect.Field declined = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "setupEditDeclinedDuringRun");
 
         final Thread[] driving = new Thread[1];
 
@@ -1461,7 +1461,7 @@ public class testTheImportDoorReadsAnOldFile
             assertEquals(read == null ? null : read[0], from, train + ", under way from " + from + " to " + bound + " and"
                 + " past no sensor yet, is read as standing on " + (read == null ? "no point" : read[0]) + " (RLV7-C1)");
 
-            if (editWaits) declined.set(ui, true);
+            if (editWaits) declined.set(support.Reflect.run(ui), true);
 
             List<String> asked = answeringYes(() -> ui.getAutonomyViewerPanel().load(inUse, true));
 
@@ -1507,7 +1507,7 @@ public class testTheImportDoorReadsAnOldFile
 
             if (editWaits)
             {
-                assertFalse((Boolean) declined.get(ui), "the reload carried the edit and left the flag up");
+                assertFalse((Boolean) declined.get(support.Reflect.run(ui)), "the reload carried the edit and left the flag up");
 
                 assertTheEditStands(ui.getAutonomySession(), inUse, edit, "after a reload with a train under way");
             }
@@ -1515,7 +1515,7 @@ public class testTheImportDoorReadsAnOldFile
         {
             if (driving[0] != null) driving[0].interrupt();
 
-            if (ui != null) declined.set(ui, false);
+            if (ui != null) declined.set(support.Reflect.run(ui), false);
         });
     }
 
@@ -1636,7 +1636,7 @@ public class testTheImportDoorReadsAnOldFile
                 + " a second time in " + inUse + " - the store's active configuration is "
                 + session.getStore().getActiveConfiguration());
 
-            declined.set(ui, true);
+            declined.set(support.Reflect.run(ui), true);
 
             final int logFrom = logged().length();
 
@@ -1657,7 +1657,7 @@ public class testTheImportDoorReadsAnOldFile
             assertEquals(squaresPlacing(ui.getAutonomySession(), inUse, move[0]), 2, "the edit that waits in " + inUse
                 + " was folded away by the refused choice");
 
-            assertTrue((Boolean) declined.get(ui), "the flag came down, though the edit it guards still waits");
+            assertTrue((Boolean) declined.get(support.Reflect.run(ui)), "the flag came down, though the edit it guards still waits");
 
             assertFalse(logged().substring(logFrom).contains(I18n.f("autosetup.ui.infoResumeFailed", inUse)), "the log"
                 + " says " + inUse + " could not be loaded at startup, about a load nobody made at start-up (RLV7-C4)");
@@ -1689,7 +1689,7 @@ public class testTheImportDoorReadsAnOldFile
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
         final Thread[] driving = new Thread[1];
-        final java.lang.reflect.Field declined = Reflect.field(TrainControlUI.class, "setupEditDeclinedDuringRun");
+        final java.lang.reflect.Field declined = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "setupEditDeclinedDuringRun");
 
         onItsOwnWindow("live-snapshot", ui ->
         {
@@ -1714,7 +1714,7 @@ public class testTheImportDoorReadsAnOldFile
             assertTrue(session.hasBlockingProblems(), "precondition: leaving " + leftOut + " out leaves " + inUse
                 + " buildable");
 
-            declined.set(ui, editWaits);
+            declined.set(support.Reflect.run(ui), editWaits);
 
             final int logFrom = logged().length();
             List<String> asked = answeringYes(() -> ui.getAutonomyViewerPanel().load(another ? "MT-491 other" : inUse,
@@ -1745,7 +1745,7 @@ public class testTheImportDoorReadsAnOldFile
             // PUT RIGHT: the page back in and no edit waiting, so only the run could refuse Start
             SwingUtilities.invokeAndWait(() -> ui.getAutonomySession().setPageExcluded(String.valueOf(leftOut), false));
 
-            declined.set(ui, false);
+            declined.set(support.Reflect.run(ui), false);
 
             final javax.swing.JButton start = (javax.swing.JButton) Reflect.get(TrainControlUI.class, ui,
                 "startAutonomy");
@@ -1760,7 +1760,7 @@ public class testTheImportDoorReadsAnOldFile
             org.traincontrol.automation.Layout.retireEveryLayout();
 
             if (driving[0] != null) driving[0].interrupt();
-            if (ui != null) declined.set(ui, false);
+            if (ui != null) declined.set(support.Reflect.run(ui), false);
         });
     }
 
@@ -1833,7 +1833,7 @@ public class testTheImportDoorReadsAnOldFile
 
         final support.SandboxedWindow sandboxed = new support.SandboxedWindow();
 
-        java.lang.reflect.Field declined = Reflect.field(TrainControlUI.class, "setupEditDeclinedDuringRun");
+        java.lang.reflect.Field declined = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "setupEditDeclinedDuringRun");
 
         try
         {
@@ -1847,9 +1847,9 @@ public class testTheImportDoorReadsAnOldFile
 
             final String[] move = moveAStandingTrain(ui[0], session);
 
-            java.lang.reflect.Field forgotten = Reflect.field(TrainControlUI.class, "forgottenByTheReset");
+            java.lang.reflect.Field forgotten = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "forgottenByTheReset");
 
-            declined.set(ui[0], true);
+            declined.set(support.Reflect.run(ui[0]), true);
 
             SwingUtilities.invokeAndWait(() -> redraw(ui[0]));
 
@@ -1858,10 +1858,10 @@ public class testTheImportDoorReadsAnOldFile
             assertEquals(ui[0].getActiveDiagramConfiguration(), null, "precondition: the switch left a configuration"
                 + " running");
 
-            assertTrue((Boolean) declined.get(ui[0]), "choosing the folder already in use forgot the edit that waits, as"
+            assertTrue((Boolean) declined.get(support.Reflect.run(ui[0])), "choosing the folder already in use forgot the edit that waits, as"
                 + " if it were another railway (RLV8-C5)");
 
-            assertEquals(forgotten.get(ui[0]), inUse, "choosing the folder already in use forgot which configuration it"
+            assertEquals(forgotten.get(support.Reflect.run(ui[0])), inUse, "choosing the folder already in use forgot which configuration it"
                 + " ran (RLV8-C5)");
 
             assertTheFileHasItWhereItWasMoved(sandboxed.sandbox().getFolder(), inUse, session, move,
@@ -1883,7 +1883,7 @@ public class testTheImportDoorReadsAnOldFile
 
             assertTheConfigurationHasItWhereItSetOff(leaving, inUse, moved);
 
-            declined.set(ui[0], true);
+            declined.set(support.Reflect.run(ui[0]), true);
 
             TrainControlUI.getPrefs().put(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, another.getAbsolutePath());
 
@@ -1893,10 +1893,10 @@ public class testTheImportDoorReadsAnOldFile
 
                 for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
 
-                assertFalse((Boolean) declined.get(ui[0]), "a switch of railway left the flag up, about a railway no"
+                assertFalse((Boolean) declined.get(support.Reflect.run(ui[0])), "a switch of railway left the flag up, about a railway no"
                     + " longer shown (RLV7-C2)");
 
-                assertEquals(forgotten.get(ui[0]), null, "a switch of railway remembers the configuration the previous"
+                assertEquals(forgotten.get(support.Reflect.run(ui[0])), null, "a switch of railway remembers the configuration the previous"
                     + " one ran, for a load to carry its trains across (RLV7-C2)");
 
                 assertTheFileHasItWhereItWasMoved(new File(source), inUse, leaving, moved, "after a switch to another"
@@ -1912,7 +1912,7 @@ public class testTheImportDoorReadsAnOldFile
                 assertEquals(where.getName(), moved[1], "a load after a switch of railway carried " + moved[0] + " across"
                     + " from the railway left, by Point name (RLV7-C2)");
 
-                declined.set(ui[0], true);
+                declined.set(support.Reflect.run(ui[0]), true);
 
                 TrainControlUI.getPrefs().put(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, source);
 
@@ -1920,7 +1920,7 @@ public class testTheImportDoorReadsAnOldFile
 
                 for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
 
-                assertFalse((Boolean) declined.get(ui[0]), "a switch back to the first source left the flag up, as if the"
+                assertFalse((Boolean) declined.get(support.Reflect.run(ui[0])), "a switch back to the first source left the flag up, as if the"
                     + " railway shown were still the first's - the source switched to before was not remembered"
                     + " (RLV9-C7)");
             }
@@ -1933,7 +1933,7 @@ public class testTheImportDoorReadsAnOldFile
         }
         finally
         {
-            if (ui[0] != null) declined.set(ui[0], false);
+            if (ui[0] != null) declined.set(support.Reflect.run(ui[0]), false);
 
             sandboxed.close();
         }
@@ -1997,13 +1997,13 @@ public class testTheImportDoorReadsAnOldFile
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        java.lang.reflect.Field declined = Reflect.field(TrainControlUI.class, "setupEditDeclinedDuringRun");
+        java.lang.reflect.Field declined = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "setupEditDeclinedDuringRun");
 
-        java.lang.reflect.Field forgotten = Reflect.field(TrainControlUI.class, "forgottenByTheReset");
+        java.lang.reflect.Field forgotten = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "forgottenByTheReset");
 
         onItsOwnWindow("live-snapshot", ui ->
         {
-            declined.set(ui, true);
+            declined.set(support.Reflect.run(ui), true);
 
             SwingUtilities.invokeAndWait(() -> ui.autonomySetupDeleted());
 
@@ -2011,14 +2011,14 @@ public class testTheImportDoorReadsAnOldFile
 
             assertFalse(ui.getModel().hasAutoLayout(), "precondition: the delete door left a railway loaded");
 
-            assertFalse((Boolean) declined.get(ui), "deleting the setup left the flag up, with no railway for an edit"
+            assertFalse((Boolean) declined.get(support.Reflect.run(ui)), "deleting the setup left the flag up, with no railway for an edit"
                 + " to wait for (RLV8-C7)");
 
-            assertEquals(forgotten.get(ui), null, "deleting the setup remembers the configuration it ran, for a load"
+            assertEquals(forgotten.get(support.Reflect.run(ui)), null, "deleting the setup remembers the configuration it ran, for a load"
                 + " to carry its trains across (RLV8-C7)");
         }, ui ->
         {
-            if (ui != null) declined.set(ui, false);
+            if (ui != null) declined.set(support.Reflect.run(ui), false);
         });
     }
 
@@ -2049,7 +2049,7 @@ public class testTheImportDoorReadsAnOldFile
             assertFalse(((java.util.Map<?, ?>) covered.get(view)).isEmpty(), "precondition: no track is washed as"
                 + " covered by a standing train");
 
-            declined.set(ui, true);
+            declined.set(support.Reflect.run(ui), true);
 
             answeringYes(() -> ui.autonomyLifecycle().unloadAutonomy());
 
@@ -2094,12 +2094,12 @@ public class testTheImportDoorReadsAnOldFile
                 power.set(ui.getModel(), powerWas);
             }
 
-            assertFalse((Boolean) declined.get(ui), "Unload left the flag up, with no railway for an edit to wait for"
+            assertFalse((Boolean) declined.get(support.Reflect.run(ui)), "Unload left the flag up, with no railway for an edit to wait for"
                 + " (RLV7-C2)");
 
-            java.lang.reflect.Field forgotten = Reflect.field(TrainControlUI.class, "forgottenByTheReset");
+            java.lang.reflect.Field forgotten = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "forgottenByTheReset");
 
-            assertEquals(forgotten.get(ui), null, "Unload remembers the configuration it unloaded, for a load to carry"
+            assertEquals(forgotten.get(support.Reflect.run(ui)), null, "Unload remembers the configuration it unloaded, for a load to carry"
                 + " its trains across (RLV7-C2)");
 
             SwingUtilities.invokeAndWait(() -> ((AutonomyConfigurationsPanel.Main) ui).carryTheTrainsAcross(() -> { }));
@@ -2259,7 +2259,7 @@ public class testTheImportDoorReadsAnOldFile
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        java.lang.reflect.Field declined = Reflect.field(TrainControlUI.class, "setupEditDeclinedDuringRun");
+        java.lang.reflect.Field declined = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "setupEditDeclinedDuringRun");
 
         final String source = TrainControlUI.getPrefs().get(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, "");
 
@@ -2281,19 +2281,19 @@ public class testTheImportDoorReadsAnOldFile
                 ""), "after a download the source a later switch compares with is not the folder downloaded into"
                 + " (RLV9-C8)");
 
-            declined.set(ui, true);
+            declined.set(support.Reflect.run(ui), true);
 
             SwingUtilities.invokeAndWait(() -> redraw(ui));
 
             for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
 
-            assertTrue((Boolean) declined.get(ui), "the folder a download went into, chosen again, forgot the edit that"
+            assertTrue((Boolean) declined.get(support.Reflect.run(ui)), "the folder a download went into, chosen again, forgot the edit that"
                 + " waits, as if it were another railway (RLV9-C8)");
         }, ui ->
         {
             TrainControlUI.getPrefs().put(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, source);
 
-            if (ui != null) declined.set(ui, false);
+            if (ui != null) declined.set(support.Reflect.run(ui), false);
         });
     }
 
@@ -2320,7 +2320,7 @@ public class testTheImportDoorReadsAnOldFile
 
             assertTheConfigurationHasItWhereItSetOff(session, inUse, move);
 
-            declined.set(ui, true);
+            declined.set(support.Reflect.run(ui), true);
 
             answeringYes(() -> ui.autonomyLifecycle().unloadAutonomy());
 
@@ -2789,7 +2789,7 @@ public class testTheImportDoorReadsAnOldFile
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        java.lang.reflect.Field declined = Reflect.field(TrainControlUI.class, "setupEditDeclinedDuringRun");
+        java.lang.reflect.Field declined = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "setupEditDeclinedDuringRun");
 
         final Thread[] driving = new Thread[1];
 
@@ -2840,7 +2840,7 @@ public class testTheImportDoorReadsAnOldFile
             assertEquals(session.isAutoDestination(at), was, "a window opened at rest wrote the setup when pressed"
                 + " while " + dispatched[0] + " was under way - no setup edit is made during a run: " + asked);
 
-            assertFalse((Boolean) declined.get(ui), "a setup menu clicked during a run left an edit waiting against"
+            assertFalse((Boolean) declined.get(support.Reflect.run(ui)), "a setup menu clicked during a run left an edit waiting against"
                 + " the running railway");
 
             assertTrue(asked.contains(I18n.t("ui.main.errorNoEditsWhileRunning")), "a setup menu clicked during a"
@@ -2849,7 +2849,7 @@ public class testTheImportDoorReadsAnOldFile
         {
             if (driving[0] != null) driving[0].interrupt();
 
-            if (ui != null) declined.set(ui, false);
+            if (ui != null) declined.set(support.Reflect.run(ui), false);
         });
     }
 
@@ -3541,7 +3541,7 @@ public class testTheImportDoorReadsAnOldFile
 
             railway.setMaxDelay(delayWas == 7 ? 8 : 7);
 
-            declined.set(ui, true);
+            declined.set(support.Reflect.run(ui), true);
 
             answeringYes(() -> ui.autonomyLifecycle().unloadAutonomy());
 
@@ -4206,11 +4206,11 @@ public class testTheImportDoorReadsAnOldFile
     /** A claim on its own window over the live snapshot; the declined-edit flag is lowered after, whatever it does. */
     static void withTheDeclinedFlag(WithTheFlag claim) throws Exception
     {
-        java.lang.reflect.Field declined = Reflect.field(TrainControlUI.class, "setupEditDeclinedDuringRun");
+        java.lang.reflect.Field declined = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "setupEditDeclinedDuringRun");
 
         onItsOwnWindow("live-snapshot", ui -> claim.run(ui, declined), ui ->
         {
-            if (ui != null) declined.set(ui, false);
+            if (ui != null) declined.set(support.Reflect.run(ui), false);
         });
     }
 

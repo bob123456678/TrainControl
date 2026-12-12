@@ -1655,7 +1655,7 @@ public class testTheTrainWindow
             // A load replaces the main window's setup
             Components.onTheEventThread(() ->
             {
-                Reflect.set(TrainControlUI.class, ui, "autonomySession", null);
+                Reflect.set(org.traincontrol.gui.autonomy.AutonomyRun.class, support.Reflect.run(ui), "autonomySession", null);
 
                 return null;
             });
@@ -1672,7 +1672,7 @@ public class testTheTrainWindow
         {
             Components.onTheEventThread(() ->
             {
-                Reflect.set(TrainControlUI.class, ui, "autonomySession", session);
+                Reflect.set(org.traincontrol.gui.autonomy.AutonomyRun.class, support.Reflect.run(ui), "autonomySession", session);
                 window.dispose();
 
                 return null;
@@ -3107,11 +3107,11 @@ public class testTheTrainWindow
     /** The diagram's menu over the square while autonomy runs, its run flag set and put back around the right-click. */
     private static JPopupMenu runningMenuOn(TileKey square) throws Exception
     {
-        final java.lang.reflect.Field staging = Reflect.field(TrainControlUI.class, "stagingFlowActive");
+        final java.lang.reflect.Field staging = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "stagingFlowActive");
 
         try
         {
-            Components.onTheEventThread(() -> { staging.set(ui, true); return null; });
+            Components.onTheEventThread(() -> { staging.set(support.Reflect.run(ui), true); return null; });
 
             JPopupMenu running = AskingWindows.menuOn(ui, ui, square);
 
@@ -3122,7 +3122,7 @@ public class testTheTrainWindow
         }
         finally
         {
-            Components.onTheEventThread(() -> { staging.set(ui, false); return null; });
+            Components.onTheEventThread(() -> { staging.set(support.Reflect.run(ui), false); return null; });
         }
     }
 

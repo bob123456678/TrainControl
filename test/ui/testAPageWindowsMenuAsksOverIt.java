@@ -189,9 +189,9 @@ public class testAPageWindowsMenuAsksOverIt
     /** The railway taken up by a flow of the window's, as Return to Home takes it. */
     private static void takenUp(boolean taken) throws Exception
     {
-        Field flow = Reflect.field(TrainControlUI.class, "stagingFlowActive");
+        Field flow = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "stagingFlowActive");
 
-        flow.setBoolean(ui, taken);
+        flow.setBoolean(support.Reflect.run(ui), taken);
 
         railway().setStagingInProgress(taken);
     }
@@ -199,7 +199,7 @@ public class testAPageWindowsMenuAsksOverIt
     /** A Graceful Stop asked, as its press records it. */
     private static void stopAsked(boolean asked) throws Exception
     {
-        Reflect.set(TrainControlUI.class, ui, "gracefulStopRequested", asked);
+        Reflect.set(org.traincontrol.gui.autonomy.AutonomyRun.class, support.Reflect.run(ui), "gracefulStopRequested", asked);
     }
 
     /** Whether the window counts a Graceful Stop as being carried out. */

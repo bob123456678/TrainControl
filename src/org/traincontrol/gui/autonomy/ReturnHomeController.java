@@ -15,8 +15,6 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.automation.TimetablePath;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.util.CoalescedWorker;
 import org.traincontrol.gui.util.OnMouse;
 import org.traincontrol.gui.util.SettledQuestion;
@@ -29,12 +27,26 @@ import org.traincontrol.util.I18n;
  * Return Home: the button's state, worked out off the event thread by the triage's ask, settle and await machine; its
  * right-click menu; the press, which plans and runs the trains home; the sentence for each outcome; and the turning
  * mark on a button.
- *
- * The widgets and `stagingFlowActive` stay on `TrainControlUI`.
  */
 public final class ReturnHomeController extends SettledQuestion
 {
-    private final TrainControlUI ui;
+    private final Main ui;
+    private final Controls controls;
+
+    /** The buttons Return Home grays while it runs, drawn by the window's form. */
+    public static final class Controls
+    {
+        final javax.swing.JButton executeTimetable, returnHomeButton;
+        final javax.swing.JToggleButton timetableCapture;
+
+        public Controls(javax.swing.JButton executeTimetable, javax.swing.JButton returnHomeButton,
+            javax.swing.JToggleButton timetableCapture)
+        {
+            this.executeTimetable = executeTimetable;
+            this.returnHomeButton = returnHomeButton;
+            this.timetableCapture = timetableCapture;
+        }
+    }
 
     /** What the railway last said about sending trains home; null means there is work to do. */
     private volatile HomeStaging.Outcome returnHomeTriage = null;
@@ -59,16 +71,26 @@ public final class ReturnHomeController extends SettledQuestion
     {
         boolean aRunHoldsTheSetup();
         boolean anEditorIsOpenOrOnItsWay();
+        AutonomyLifecycle autonomyLifecycle();
         boolean canUseAutonomy();
+        int claimTheRunPastTheGate(Layout railway, java.awt.Window asked, boolean staging);
         java.awt.Window dialogParent();
+        boolean diagramRefreshUnderWay();
+        java.awt.Frame frame();
         AutonomySession getAutonomySession();
+        void giveBackTheRunButtons(boolean ours);
         org.traincontrol.model.ViewListener getModel();
         boolean isAutonomyBusy();
+        boolean isDisplayable();
         boolean isLocalLayout();
         boolean isReturnHomeOffered();
+        void placeEveryTrainAtHomeByHand(String confirmKey, java.util.function.Supplier<String> whyNot,
+            java.util.function.Consumer<String> said);
         void refreshWhatWaitsForTheTrains();
         boolean refusedToSendATrain(boolean startingAutonomy);
         void repaintAutoLocList(boolean external);
+        String sayWhyAutonomyEditorCannotOpen(String why);
+        javax.swing.KeyStroke shortcutKeys(String row);
         void showReturnHomeWorking(boolean working);
         java.awt.Window stillShowing(java.awt.Window asked);
         TimetableTab timetableTab();
@@ -77,9 +99,15 @@ public final class ReturnHomeController extends SettledQuestion
         String whyTheSetupCannotBeRead();
     }
 
-    public ReturnHomeController(TrainControlUI ui)
+    public ReturnHomeController(Main ui, Controls controls)
     {
         this.ui = ui;
+        this.controls = controls;
+    }
+
+    private AutonomyRun run()
+    {
+        return this.ui.autonomyLifecycle().run();
     }
 
     /** The worker, for the window to let its idle thread end when it closes. */
@@ -117,18 +145,18 @@ public final class ReturnHomeController extends SettledQuestion
         final List<TimetablePath> borrowedTimetable = new ArrayList<>(layout.getTimetable());
 
         // Cleared per run, so a stop from an earlier one cannot excuse this one ending short
-        this.ui.gracefulStopRequested = false;
+        run().gracefulStopRequested = false;
 
         // Disabled now, not at execution start; the flag makes it stick against repaints during planning.
-        this.ui.stagingFlowActive = true;
-        this.ui.returnHomeButton().setEnabled(false);
+        run().stagingFlowActive = true;
+        this.controls.returnHomeButton.setEnabled(false);
 
         // A turning mark on the button while the plan is worked out (FR-077): the search can take seconds
         this.ui.showReturnHomeWorking(true);
-        this.ui.executeTimetableButton().setEnabled(false);
+        this.controls.executeTimetable.setEnabled(false);
 
         // And the capture toggle (OB-101): grayed says the railway is busy
-        this.ui.timetableCapture().setEnabled(false);
+        this.controls.timetableCapture.setEnabled(false);
 
         // and the settings, which wait for the trains as these do
         this.ui.refreshWhatWaitsForTheTrains();
@@ -170,10 +198,10 @@ public final class ReturnHomeController extends SettledQuestion
                 {
                     SwingUtilities.invokeAndWait(() ->
                     {
-                        if (this.ui.gracefulStopRequested) return;
+                        if (run().gracefulStopRequested) return;
 
                         claim[0] = this.ui.claimTheRunPastTheGate(layout, asked, true);
-                        if (claim[0] != 0) this.ui.timetableCapture().setSelected(layout.isTimetableCapture());
+                        if (claim[0] != 0) this.controls.timetableCapture.setSelected(layout.isTimetableCapture());
                     });
                 }
                 catch (InterruptedException | java.lang.reflect.InvocationTargetException gate)
@@ -202,7 +230,7 @@ public final class ReturnHomeController extends SettledQuestion
                 SwingUtilities.invokeLater(() ->
                 {
                     // A give-up stopped the whole run and a log line goes unseen; a graceful stop is not reported.
-                    if (!completed || (!everyoneHome && !this.ui.gracefulStopRequested))
+                    if (!completed || (!everyoneHome && !run().gracefulStopRequested))
                     {
                         JOptionPane.showMessageDialog(this.ui.stillShowing(asked),
                             I18n.t("autolayout.ui.errorReturnToHomeStopped"));
@@ -215,7 +243,7 @@ public final class ReturnHomeController extends SettledQuestion
                 SwingUtilities.invokeLater(() -> this.ui.showReturnHomeWorking(false));
 
                 // Released before the buttons come back, so no surface offers the action meanwhile
-                this.ui.stagingFlowActive = false;
+                run().stagingFlowActive = false;
 
                 // A run this flow claimed but never started gives the claim back with the flow's
                 if (claim[0] != 0) layout.stopLocomotives();
@@ -229,7 +257,7 @@ public final class ReturnHomeController extends SettledQuestion
                 // the gate's
                 SwingUtilities.invokeLater(() ->
                 {
-                    this.ui.timetableCapture().setEnabled(true);
+                    this.controls.timetableCapture.setEnabled(true);
                     this.ui.giveBackTheRunButtons(claim[0] != 0);
                 });
 
@@ -258,7 +286,7 @@ public final class ReturnHomeController extends SettledQuestion
     public void refreshReturnHomeButton()
     {
         // repaintAutoLocList can run while the window is still being built, before the buttons exist
-        if (this.ui.returnHomeButton() == null) return;
+        if (this.controls.returnHomeButton == null) return;
 
         // Asked, not built: after Unload getAutoLayout built an empty railway that hasAutoLayout answered yes about
         Layout layout = this.ui.getModel() == null ? null : this.ui.getModel().getAutoLayoutIfLoaded();
@@ -326,12 +354,12 @@ public final class ReturnHomeController extends SettledQuestion
     /** Puts the worker's answer on the button, on the event thread, asking the guards again: a run may have started. */
     private void paintReturnHomeFromTheAnswer(Layout asked)
     {
-        if (this.ui.returnHomeButton() == null) return;
+        if (this.controls.returnHomeButton == null) return;
 
         // Asked, not built
         if (this.ui.getModel() == null || this.ui.getModel().getAutoLayoutIfLoaded() != asked) return;
 
-        if (this.ui.isAutonomyBusy() || this.ui.startPending)
+        if (this.ui.isAutonomyBusy() || run().startPending)
         {
             disable(describeStagingOutcome(HomeStaging.Outcome.LOCOMOTIVES_RUNNING, null));
             return;
@@ -339,7 +367,7 @@ public final class ReturnHomeController extends SettledQuestion
 
         HomeStaging.Outcome nothingToDo = this.returnHomeTriage;
 
-        this.ui.returnHomeButton().setEnabled(nothingToDo == null);
+        this.controls.returnHomeButton.setEnabled(nothingToDo == null);
 
         // Says why it is unavailable; wrapped (MT-756), as a reason can name many trains
         tip(nothingToDo == null ? null
@@ -374,7 +402,7 @@ public final class ReturnHomeController extends SettledQuestion
         // The button's own state and tooltip, so the item can never offer what the button refuses (FR-129)
         JMenuItem run = new JMenuItem(I18n.t("autolayout.ui.menuRunTrainsToTheirHomes"));
 
-        TrainControlUI.showShortcut(run, "return locomotives home");
+        org.traincontrol.gui.util.ControlHints.showShortcut(run, this.ui.shortcutKeys("return locomotives home"));
         run.setEnabled(this.ui.isReturnHomeOffered());
         run.setToolTipText(this.ui.whyReturnHomeIsNotOffered());
         run.addActionListener(e -> requestReturnToHome());
@@ -408,7 +436,7 @@ public final class ReturnHomeController extends SettledQuestion
 
         if (this.ui.anEditorIsOpenOrOnItsWay()) return I18n.t("autosetup.ui.menuEditorOpen");
 
-        if (this.ui.refreshesUnderWay.get() > 0) return I18n.t("autosetup.ui.errorDiagramRefreshing");
+        if (this.ui.diagramRefreshUnderWay()) return I18n.t("autosetup.ui.errorDiagramRefreshing");
 
         if (this.ui.aRunHoldsTheSetup()) return I18n.t("ui.main.tooltip.placeAtHomesWhileRunning");
 
@@ -418,7 +446,7 @@ public final class ReturnHomeController extends SettledQuestion
 
         if (session == null)
         {
-            return this.ui.editorWindows.sayWhyAutonomyEditorCannotOpen(this.ui.whyTheSetupCannotBeRead() != null
+            return this.ui.sayWhyAutonomyEditorCannotOpen(this.ui.whyTheSetupCannotBeRead() != null
                 ? "autosetup.ui.errorSetupUnreadable" : "autosetup.ui.errorNoSetupToEdit");
         }
 
@@ -452,14 +480,12 @@ public final class ReturnHomeController extends SettledQuestion
 
         if (why != null)
         {
-            JOptionPane.showMessageDialog(this.ui, why);
+            JOptionPane.showMessageDialog(this.ui.frame(), why);
 
             return;
         }
 
-        AutonomyEditorPanel panel = this.ui.autonomyLifecycle.liveSetupPanel();
-
-        panel.placeEveryTrainAtHome("autolayout.ui.confirmPlaceEveryTrainAtHomeByHand",
+        this.ui.placeEveryTrainAtHomeByHand("autolayout.ui.confirmPlaceEveryTrainAtHomeByHand",
             this::whyTheTrainsCannotBePlacedAtTheirHomes, said -> this.ui.getModel().log(said));
     }
 
@@ -510,7 +536,7 @@ public final class ReturnHomeController extends SettledQuestion
     /** Grays the Return Home button and says why (a stale reason is worse than none). */
     public void disable(String reason)
     {
-        this.ui.returnHomeButton().setEnabled(false);
+        this.controls.returnHomeButton.setEnabled(false);
         tip(reason);
     }
 
@@ -526,7 +552,7 @@ public final class ReturnHomeController extends SettledQuestion
     private void tip(String why)
     {
         this.reason = why;
-        this.ui.returnHomeButton().setToolTipText(TooltipText.wrapped(why != null ? why
+        this.controls.returnHomeButton.setToolTipText(TooltipText.wrapped(why != null ? why
             : I18n.t("ui.main.tooltip.returnHome")));
     }
 

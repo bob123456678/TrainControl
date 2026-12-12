@@ -31,6 +31,20 @@ public final class Reflect
         return field(owner, name).get(target);
     }
 
+    /** The autonomy run's state the window holds, whose flags tests set and read by name. */
+    public static org.traincontrol.gui.autonomy.AutonomyRun run(org.traincontrol.gui.TrainControlUI ui)
+    {
+        return ui.autonomyLifecycle().run();
+    }
+
+    /** The track diagram's live setup panel (`LiveSetupMenus`), or null while none is built. */
+    public static org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel liveSetupPanel(
+        org.traincontrol.gui.TrainControlUI ui) throws ReflectiveOperationException
+    {
+        return ((org.traincontrol.gui.autonomyeditor.LiveSetupMenus) get(org.traincontrol.gui.TrainControlUI.class, ui,
+            "liveSetupMenus")).panel();
+    }
+
     /** Sets the field `owner` declares, on `target` (null for a static field). */
     public static void set(Class<?> owner, Object target, String name, Object value)
         throws NoSuchFieldException, IllegalAccessException

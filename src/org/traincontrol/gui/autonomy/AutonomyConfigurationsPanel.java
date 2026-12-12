@@ -1155,7 +1155,7 @@ public class AutonomyConfigurationsPanel extends JPanel
      */
     private void adviseOfLocomotivesLeftOut(String configuration, List<AutonomySession.LocomotiveLeftOut> leftOut)
     {
-        if (leftOut.isEmpty() || ui.savingOnTheWayOut) return;
+        if (leftOut.isEmpty() || ui.autonomyLifecycle().run().savingOnTheWayOut) return;
 
         final List<String> lines = session().leftOutLines(leftOut);
 
@@ -1658,7 +1658,7 @@ public class AutonomyConfigurationsPanel extends JPanel
             // setting on a page that is gone, a pairing whose partner has gone), which would otherwise surface later as
             // unexplained behavior.  Logged on the way out, where a dialog would come up while TrainControl closes.
             AutonomyCompanionStore.Reconciliation report = session().save();
-            if (!ui.savingOnTheWayOut)
+            if (!ui.autonomyLifecycle().run().savingOnTheWayOut)
             {
                 AutonomyReport.show(ui, report);
                 return;

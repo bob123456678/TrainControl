@@ -8,7 +8,6 @@ import javax.swing.table.DefaultTableModel;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.TimetablePath;
 import org.traincontrol.automationui.AutonomySession;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.Conversion;
 import org.traincontrol.util.I18n;
@@ -17,17 +16,17 @@ import org.traincontrol.util.I18n;
  * The Timetable tab: repainting the table from the railway, how an entry's stations are named in it, and the entry
  * menu's doors - delete an entry, change its delay, restart the timetable and clear it - each refused while a run
  * holds the setup.
- *
- * The table and every field stay on `TrainControlUI`.
  */
 public final class TimetableTab
 {
-    /** What the tab asks of the main window; its widgets and last state stay on `TrainControlUI` (FR-259). */
+    /** What the tab and its entry menu ask of the main window; documented where `TrainControlUI` implements it. */
     public interface Main
     {
+        boolean aRunHoldsTheSetup();
         org.traincontrol.model.ViewListener getModel();
         org.traincontrol.automationui.AutonomySession autonomySession();
         java.util.concurrent.ExecutorService autonomyRenderer();
+        java.awt.Frame frame();
         String getActiveDiagramConfiguration();
         Object getTimetableEntryAtCursor(java.awt.event.MouseEvent evt);
         int getTimetableIndexAtCursor(java.awt.event.MouseEvent evt);
@@ -36,12 +35,32 @@ public final class TimetableTab
         void repaintAutoLocListLite();
         String stationLabel(org.traincontrol.automation.Point point);
         String timetableSignature(List<TimetablePath> timeTable);
+        TimetableTab timetableTab();
     }
-    private final TrainControlUI ui;
 
-    public TimetableTab(TrainControlUI ui)
+    /** The timetable and its capture toggle, drawn by the window's form. */
+    public static final class Controls
+    {
+        final javax.swing.JTable timetable;
+        final javax.swing.JToggleButton timetableCapture;
+
+        public Controls(javax.swing.JTable timetable, javax.swing.JToggleButton timetableCapture)
+        {
+            this.timetable = timetable;
+            this.timetableCapture = timetableCapture;
+        }
+    }
+
+    private final Main ui;
+    private final Controls controls;
+
+    /** The timetable as last drawn, so an unchanged one is not drawn again; event thread only. */
+    private String lastTimetableState = "";
+
+    public TimetableTab(Main ui, Controls controls)
     {
         this.ui = ui;
+        this.controls = controls;
     }
 
     /**
@@ -87,7 +106,7 @@ public final class TimetableTab
             this.ui.prepareTimetableColumns();
 
             // Update the data
-            this.ui.timetableCapture().setSelected(shown != null && shown.isTimetableCapture());
+            this.controls.timetableCapture.setSelected(shown != null && shown.isTimetableCapture());
             
             // Do nothing if what the table shows has not changed (MT-149): keyed on the text of the rows, since a
             // locomotive hashes by identity (so renaming one cannot move it out of the consists and run lists that hold
@@ -95,11 +114,11 @@ public final class TimetableTab
             // long.
             String showing = this.ui.timetableSignature(timeTable);
 
-            if (showing.equals(this.ui.lastTimetableState)) return;
+            if (showing.equals(this.lastTimetableState)) return;
 
-            this.ui.lastTimetableState = showing;
+            this.lastTimetableState = showing;
             
-            DefaultTableModel tableModel = (DefaultTableModel) this.ui.timetable().getModel();
+            DefaultTableModel tableModel = (DefaultTableModel) this.controls.timetable.getModel();
             tableModel.setRowCount(0);
                         
             for (TimetablePath path : timeTable)
@@ -117,10 +136,10 @@ public final class TimetableTab
     {
         SwingUtilities.invokeLater(() -> 
         {
-            if (this.ui.refuseWhileARunHoldsTheSetup(this.ui)) return;
+            if (this.ui.refuseWhileARunHoldsTheSetup(this.ui.frame())) return;
 
             int dialogResult = JOptionPane.showOptionDialog(
-                this.ui,
+                this.ui.frame(),
                 I18n.t("timetable.ui.confirmRemoveAllEntries"),
                 I18n.t("ui.dialogConfirmDeletion"),
                 JOptionPane.YES_NO_OPTION,
@@ -136,7 +155,7 @@ public final class TimetableTab
 
             // ASKED AGAIN AFTER THE QUESTION, as Delete Entry asks (OB-260): it can stay open as long as the
             // operator likes, and a run may have started meanwhile
-            if (this.ui.refuseWhileARunHoldsTheSetup(this.ui)) return;
+            if (this.ui.refuseWhileARunHoldsTheSetup(this.ui.frame())) return;
 
             final Layout layout = this.ui.getModel().getAutoLayout();
 
@@ -175,7 +194,7 @@ public final class TimetableTab
     {
         try
         {
-            if (this.ui.refuseWhileARunHoldsTheSetup(this.ui)) return;
+            if (this.ui.refuseWhileARunHoldsTheSetup(this.ui.frame())) return;
             
             int index = this.ui.getTimetableIndexAtCursor(evt);
             
@@ -185,7 +204,7 @@ public final class TimetableTab
                 final Object shown = this.ui.getTimetableEntryAtCursor(evt);
 
                 int dialogResult = JOptionPane.showOptionDialog(
-                    this.ui,
+                    this.ui.frame(),
                     I18n.f(
                         "timetable.ui.confirmRemoveEntryContinue",
                         index,
@@ -205,7 +224,7 @@ public final class TimetableTab
 
                 // ASKED AGAIN AFTER THE QUESTION (OB-260): it can stay open as long as the operator likes, and a run may
                 // have started meanwhile
-                if (this.ui.refuseWhileARunHoldsTheSetup(this.ui)) return;
+                if (this.ui.refuseWhileARunHoldsTheSetup(this.ui.frame())) return;
 
                 if (!(shown instanceof TimetablePath)) return;
 
@@ -226,7 +245,7 @@ public final class TimetableTab
         {
             this.ui.getModel().log(e);
 
-            JOptionPane.showMessageDialog(this.ui, I18n.f("error.generic", e.getMessage()));
+            JOptionPane.showMessageDialog(this.ui.frame(), I18n.f("error.generic", e.getMessage()));
         }    
     }
 
@@ -234,14 +253,14 @@ public final class TimetableTab
     {
         try
         {
-            if (this.ui.refuseWhileARunHoldsTheSetup(this.ui)) return;
+            if (this.ui.refuseWhileARunHoldsTheSetup(this.ui.frame())) return;
             
             TimetablePath ttp = (TimetablePath) this.ui.getTimetableEntryAtCursor(evt);
 
             if (ttp != null)
             {
                 String input = JOptionPane.showInputDialog(
-                    this.ui,
+                    this.ui.frame(),
                     I18n.t("timetable.ui.enterDelaySecondsBeforeRouteExecutes"),
                     (int) (ttp.getSecondsToNext() / 1000.0)
                 );
@@ -250,7 +269,7 @@ public final class TimetableTab
                 {
                     // ASKED AGAIN AFTER THE QUESTION, as the other timetable doors ask: it can stay open as
                     // long as the operator likes, and a run started meanwhile may be waiting on this entry's delay
-                    if (this.ui.refuseWhileARunHoldsTheSetup(this.ui)) return;
+                    if (this.ui.refuseWhileARunHoldsTheSetup(this.ui.frame())) return;
 
                     ttp.setSecondsToNext(Long.parseLong(input) * 1000);
                     this.repaintTimetable();
@@ -261,7 +280,7 @@ public final class TimetableTab
         {
             this.ui.getModel().log(e);
 
-            JOptionPane.showMessageDialog(this.ui, I18n.f("error.generic", e.getMessage()));
+            JOptionPane.showMessageDialog(this.ui.frame(), I18n.f("error.generic", e.getMessage()));
         }
     }
 
@@ -272,21 +291,21 @@ public final class TimetableTab
     {
         SwingUtilities.invokeLater(() -> 
         {
-            if (this.ui.refuseWhileARunHoldsTheSetup(this.ui)) return;
+            if (this.ui.refuseWhileARunHoldsTheSetup(this.ui.frame())) return;
             
             // Check if a reset will do anything: no entry has run
             List<TimetablePath> entries = this.ui.getModel().getAutoLayout().getTimetable();
             if (!entries.isEmpty() && entries.stream().noneMatch(TimetablePath::isExecuted))
             {
                 JOptionPane.showMessageDialog(
-                    this.ui,
+                    this.ui.frame(),
                     I18n.t("timetable.ui.infoTimetableAlreadyReset")
                 );
                 return;
             }
 
             int dialogResult = JOptionPane.showOptionDialog(
-                this.ui,
+                this.ui.frame(),
                 I18n.t("timetable.ui.confirmRestartMarkEntriesUnvisited"),
                 I18n.t("timetable.ui.dialogConfirmRestart"),
                 JOptionPane.YES_NO_OPTION,
@@ -301,7 +320,7 @@ public final class TimetableTab
 
             // ASKED AGAIN AFTER THE QUESTION: a reset under a timetable started meanwhile would set back the
             // execution times its loop waits on
-            if (this.ui.refuseWhileARunHoldsTheSetup(this.ui)) return;
+            if (this.ui.refuseWhileARunHoldsTheSetup(this.ui.frame())) return;
 
             this.ui.getModel().getAutoLayout().resetTimetable();
             this.repaintTimetable();

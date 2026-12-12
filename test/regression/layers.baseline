@@ -3,11 +3,6 @@
 gui.autonomy.AutonomyConfigurationsPanel -> gui.EditorWindows
 gui.autonomy.AutonomyConfigurationsPanel -> gui.RunGates
 gui.autonomy.AutonomyConfigurationsPanel -> gui.TrainControlUI
-gui.autonomy.AutonomyLifecycle -> gui.EditorWindows
-gui.autonomy.AutonomyLifecycle -> gui.RunGates
-gui.autonomy.AutonomyLifecycle -> gui.TrainControlUI
-gui.autonomy.AutonomyLifecycle -> gui.app.RestoreAction
-gui.autonomy.AutonomyLifecycle -> gui.autonomyeditor.AutonomyEditorPanel
 gui.autonomy.AutonomyLocomotiveStatus -> gui.TrainControlUI
 gui.autonomy.AutonomyMenu -> gui.EditorWindows
 gui.autonomy.AutonomyMenu -> gui.TrainControlUI
@@ -22,14 +17,9 @@ gui.autonomy.DiagramAutonomyContextMenu -> gui.locomotive.LocomotiveSettingsWind
 gui.autonomy.DiagramAutonomyContextMenu -> gui.route.RouteListPanel
 gui.autonomy.JsonExportPanel -> gui.TrainControlUI
 gui.autonomy.ManualReversalPrompt -> gui.TrainControlUI
-gui.autonomy.ReturnHomeController -> gui.TrainControlUI
-gui.autonomy.ReturnHomeController -> gui.autonomyeditor.AutonomyEditorPanel
 gui.autonomy.ReturnHomeMenuItem -> gui.TrainControlUI
-gui.autonomy.RunningLayoutSync -> gui.TrainControlUI
 gui.autonomy.StationCaptionText -> gui.TrainControlUI
 gui.autonomy.TailCrossedPrompt -> gui.TrainControlUI
-gui.autonomy.TimetableContextMenu -> gui.TrainControlUI
-gui.autonomy.TimetableTab -> gui.TrainControlUI
 gui.layout.DiagramExport -> gui.TrainControlUI
 gui.layout.DiagramMonitorDriver -> gui.TrainControlUI
 gui.layout.DiagramTrainKeys -> gui.EditorWindows
@@ -62,6 +52,5 @@ gui.layouteditor.LayoutEditor -> gui.autonomyeditor.AutonomyEditorPanel
 gui.layouteditor.LayoutEditorAddressPopup -> gui.TrainControlUI
 gui.layouteditor.LayoutEditorContextMenu -> gui.TrainControlUI
 gui.layouteditor.LayoutEditorTrainDrag -> gui.autonomyeditor.AutonomyEditorPanel
-gui.locomotive.LocomotiveSelector -> gui.TrainControlUI
-pin windowNamedOutsideGui 30
+pin windowNamedOutsideGui 24
 allowed marklin.MarklinControlStation -> gui.Startup   (start-up builds the window an API program asks for: D447 design A)

@@ -307,7 +307,7 @@ public class testAThrottleReversalIsFollowedFromItsEcho
     @Test
     public void testADirectionCommandWhileReturnHomeRunsChangesNothing() throws Exception
     {
-        final java.lang.reflect.Field staging = Reflect.field(TrainControlUI.class, "stagingFlowActive");
+        final java.lang.reflect.Field staging = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "stagingFlowActive");
 
         ignoredWhile(() -> set(staging, ui, true), () -> set(staging, ui, false), "Return Home runs");
     }

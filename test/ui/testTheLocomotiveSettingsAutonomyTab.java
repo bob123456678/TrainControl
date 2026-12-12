@@ -1119,7 +1119,7 @@ public class testTheLocomotiveSettingsAutonomyTab
             // Retry with no setup built (a showing dialog may build one) meets Zzz still held
             Components.onTheEventThread(() ->
             {
-                support.Reflect.set(TrainControlUI.class, ui, "autonomySession", null);
+                support.Reflect.set(org.traincontrol.gui.autonomy.AutonomyRun.class, support.Reflect.run(ui), "autonomySession", null);
                 return support.Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class, "writeAgain")
                     .invoke(ui.autonomyLifecycle());
             });
@@ -1132,7 +1132,7 @@ public class testTheLocomotiveSettingsAutonomyTab
                 + " rename, and again at the Retry that met it still held");
             Components.onTheEventThread(() ->
             {
-                support.Reflect.set(TrainControlUI.class, ui, "autonomySession", null);
+                support.Reflect.set(org.traincontrol.gui.autonomy.AutonomyRun.class, support.Reflect.run(ui), "autonomySession", null);
                 ui.getAutonomySession().getStore().save();
                 return null;
             });
@@ -2428,7 +2428,7 @@ public class testTheLocomotiveSettingsAutonomyTab
     {
         Components.onTheEventThread(() ->
         {
-            support.Reflect.set(TrainControlUI.class, ui, "autonomySession", built);
+            support.Reflect.set(org.traincontrol.gui.autonomy.AutonomyRun.class, support.Reflect.run(ui), "autonomySession", built);
             return null;
         });
     }

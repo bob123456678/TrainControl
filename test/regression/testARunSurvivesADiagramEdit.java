@@ -387,8 +387,8 @@ public class testARunSurvivesADiagramEdit
             // THE MODEL TOO, which the guard reads first: a bare window has none (setViewListener wires it), and the
             // field is what captureRunningLayout asks, so it is what this sets.
             set(ui[0], "model", model);
-            set(ui[0], "autonomySession", session);
-            set(ui[0], "activeDiagramConfiguration", active);
+            set(Reflect.run(ui[0]), "autonomySession", session);
+            set(Reflect.run(ui[0]), "activeDiagramConfiguration", active);
 
             org.traincontrol.gui.autonomy.AutonomyLifecycle.Main capture = ui[0];
 

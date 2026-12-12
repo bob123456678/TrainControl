@@ -5,13 +5,8 @@ import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.gui.layout.DiagramTrainKeys;
-import org.traincontrol.gui.EditorWindows;
-import org.traincontrol.gui.RunGates;
-import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.gui.widgets.DetailsArea;
-import org.traincontrol.gui.app.RestoreAction;
 import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import java.awt.Component;
 import java.util.Collections;
@@ -19,8 +14,13 @@ import java.util.List;
 import javax.swing.JOptionPane;
 import javax.swing.UIManager;
 import javax.swing.GroupLayout;
+import javax.swing.JMenu;
+import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
 import javax.swing.JPanel;
+import javax.swing.JScrollPane;
+import javax.swing.JTabbedPane;
+import javax.swing.JButton;
 import javax.swing.SwingUtilities;
 import javax.swing.event.MenuEvent;
 import org.traincontrol.util.I18n;
@@ -39,44 +39,113 @@ public final class AutonomyLifecycle
     public interface Main
     {
         void arrangeFileMenu();
+        AutonomyMenu autonomyMenu();
+        AutonomyOverlayToggle autonomyOverlayToggle();
+        AutonomySettingsTab autonomySettingsTab();
+        CaptionVisibility captionVisibility();
+        org.traincontrol.gui.layout.DiagramMonitorDriver diagramMonitorDriver();
+        void findRoute();
+        void forgetLiveSetupMenus();
+        java.awt.Frame frame();
+        org.traincontrol.gui.layout.DiagramTileRegistry getDiagramTileRegistry();
+        void layoutEditorFollowsRename(String from, String to);
+        JMenu layoutMenu();
+        org.traincontrol.gui.layout.LayoutMenus layoutMenus();
+        AutonomyMenu newAutonomyMenu();
+        AutonomyConfigurationsPanel newAutonomyViewerPanel(AutonomySession session);
+        AutonomyOverlayToggle newAutonomyOverlayToggle();
+        boolean openEditorIsDisplayable();
+        void openAutonomyEditor(TileGraph.TileKey where);
+        boolean refuseALinkOrSyncWhileEditorOpen(Component c);
+        boolean refuseWhileAutonomyRunning(Component c);
+        void restoreFromBackup();
+        JMenuItem restoreDataMenuItem();
+        ReturnHomeController returnHomeController();
+        String routesRunningRefusal();
+        void setRestoreDataMenuItem(JMenuItem item);
+        Object shownPage();
         void autonomyMenuActed();
         void blankLayoutStationLabels();
         void captureRunningLayout();
         void captureRunningLayout(boolean underWayToo);
         DiagramTrainKeys diagramLocGestures();
         void disableReturnHome(String reason);
-        EditorWindows editorWindows();
         void forgetTheRailway();
         AutonomySession getAutonomySession();
-        AutonomyConfigurationsPanel getAutonomyViewerPanel();
         org.traincontrol.model.ViewListener getModel();
         String heldLayoutFolder();
         boolean isAutonomyBusy();
-        boolean isLocalLayout();
         boolean isPageExcludedFromAutonomy(String page);
         String localLayoutPath();
         void newRoute();
-        void noteIfTheSetupWasNotTidied(AutonomyCompanionStore.Reconciliation report);
         void readTheHeldFolderAgain(Component c);
         void refreshConfigurationTitles();
         void refreshCoveredTrack();
-        void refreshStaticAutonomyLayer();
         void refreshWhatWaitsForTheTrains();
         boolean refuseWhileARunHoldsTheSetup(Component source);
         boolean refuseWhileEditorOpen();
         boolean refusedWhileSomethingElseRuns();
         void repaintAutoLocListLite();
-        void repaintLayout();
         void resetLayoutStationLabels();
         void setAutoTabEnabled(boolean enabled);
         TimetableTab timetableTab();
         void updateVisiblePoints();
     }
-    private final TrainControlUI ui;
 
-    public AutonomyLifecycle(TrainControlUI ui)
+    /** The Autonomy tab's panels and the menus the run mounts into, drawn by the window's form. */
+    public static final class Controls
+    {
+        final JTabbedPane locCommandPanels;
+        final JPanel locCommandTab, timetablePanel, autoSettingsPanel;
+        final JButton startAutonomy, gracefulStop, executeTimetable;
+        final JScrollPane LayoutArea;
+        final JMenuBar mainMenuBar;
+        final JMenu fileMenu, routesMenu, autonomyTopMenu;
+
+        public Controls(JTabbedPane locCommandPanels, JPanel locCommandTab, JPanel timetablePanel,
+            JPanel autoSettingsPanel, JButton startAutonomy, JButton gracefulStop,
+            JButton executeTimetable, JScrollPane LayoutArea, JMenuBar mainMenuBar, JMenu fileMenu,
+            JMenu routesMenu, JMenu autonomyTopMenu)
+        {
+            this.locCommandPanels = locCommandPanels;
+            this.locCommandTab = locCommandTab;
+            this.timetablePanel = timetablePanel;
+            this.autoSettingsPanel = autoSettingsPanel;
+            this.startAutonomy = startAutonomy;
+            this.gracefulStop = gracefulStop;
+            this.executeTimetable = executeTimetable;
+            this.LayoutArea = LayoutArea;
+            this.mainMenuBar = mainMenuBar;
+            this.fileMenu = fileMenu;
+            this.routesMenu = routesMenu;
+            this.autonomyTopMenu = autonomyTopMenu;
+        }
+    }
+
+    private final Main ui;
+    private final Controls controls;
+    /** The run's state, read by the window through its methods. */
+    private final AutonomyRun run = new AutonomyRun();
+    private AutonomyBanner autonomyDiagramBanner;
+    /** The band holding the banner and the controls, kept so its color can follow whether autonomy sees this page. */
+    private JPanel autonomyDiagramStrip;
+    private AutonomyConfigurationsPanel autonomyViewerPanel;
+    private JMenuItem findRouteMenuItem;
+
+    public AutonomyLifecycle(Main ui, Controls controls)
     {
         this.ui = ui;
+        this.controls = controls;
+    }
+
+    public AutonomyRun run()
+    {
+        return run;
+    }
+
+    public AutonomyConfigurationsPanel getAutonomyViewerPanel()
+    {
+        return autonomyViewerPanel;
     }
 
     /**
@@ -85,17 +154,17 @@ public final class AutonomyLifecycle
      */
     public void mountAutonomyMenu()
     {
-        if (ui.autonomyMenu == null)
+        if (ui.autonomyMenu() == null)
         {
-            ui.autonomyMenu = new AutonomyMenu(ui);
+            ui.newAutonomyMenu();
 
-            javax.swing.JMenuBar mainMenuBar = ui.mainMenuBar();
+            JMenuBar mainMenuBar = controls.mainMenuBar;
 
             int at = -1;
 
             for (int i = 0; i < mainMenuBar.getMenuCount(); i++)
             {
-                if (mainMenuBar.getMenu(i) == ui.autonomyTopMenu())
+                if (mainMenuBar.getMenu(i) == controls.autonomyTopMenu)
                 {
                     at = i;
                     break;
@@ -104,7 +173,7 @@ public final class AutonomyLifecycle
 
             if (at >= 0)
             {
-                mainMenuBar.remove(ui.autonomyTopMenu());
+                mainMenuBar.remove(controls.autonomyTopMenu);
             }
             else
             {
@@ -121,12 +190,12 @@ public final class AutonomyLifecycle
                 }
             }
 
-            mainMenuBar.add(ui.autonomyMenu, at);
+            mainMenuBar.add(ui.autonomyMenu(), at);
             mainMenuBar.revalidate();
             mainMenuBar.repaint();
         }
 
-        ui.autonomyMenu.refreshEnabled();
+        ui.autonomyMenu().refreshEnabled();
     }
 
     /** Wires the Layout menu's additions and the Autonomy menu for every layout, and the page menus for a local one. */
@@ -136,9 +205,9 @@ public final class AutonomyLifecycle
 
         // Above the no-session return: a Central Station layout always has a null `session`, and these concern the
         // Layout menu, not a session.
-        ui.layoutMenus.mountLayoutHeadings();
-        ui.layoutMenus.mountManagePages();
-        ui.layoutMenus.mountRecentLayouts();
+        ui.layoutMenus().mountLayoutHeadings();
+        ui.layoutMenus().mountManagePages();
+        ui.layoutMenus().mountRecentLayouts();
         mountRestoreFromBackup();
         mountFindRoute();
 
@@ -149,7 +218,7 @@ public final class AutonomyLifecycle
                 @Override
                 public void menuSelected(MenuEvent e)
                 {
-                    ui.layoutMenus.guardLayoutMenu();
+                    ui.layoutMenus().guardLayoutMenu();
                 }
 
                 @Override
@@ -166,7 +235,7 @@ public final class AutonomyLifecycle
         // No local copy, no setup (OB-254): the menu above is what such a layout gets.
         if (session == null) return;
 
-        if (ui.autonomyViewerPanel == null) ui.autonomyViewerPanel = new AutonomyConfigurationsPanel(session, ui);
+        if (autonomyViewerPanel == null) autonomyViewerPanel = ui.newAutonomyViewerPanel(session);
 
         // Built but not shown: it stays as the home of the actions the Autonomy menu runs.
     }
@@ -176,14 +245,14 @@ public final class AutonomyLifecycle
     {
         if (!valid)
         {
-            ui.locCommandPanels().remove(ui.locCommandTab());
-            ui.locCommandPanels().remove(ui.timetablePanel());
-            ui.locCommandPanels().remove(ui.autoSettingsPanel());
+            controls.locCommandPanels.remove(controls.locCommandTab);
+            controls.locCommandPanels.remove(controls.timetablePanel);
+            controls.locCommandPanels.remove(controls.autoSettingsPanel);
 
             // An empty Auto tab says nothing about why, so gray it, like the track diagram tab with no layout.
             ui.setAutoTabEnabled(false);
 
-            ui.startAutonomyButton().setEnabled(false);
+            controls.startAutonomy.setEnabled(false);
 
             // Not a bare setEnabled(false): that would keep a previous session's tooltip on the button.
             ui.disableReturnHome(I18n.t("autosetup.ui.whyNoLayout"));
@@ -194,96 +263,26 @@ public final class AutonomyLifecycle
         ui.setAutoTabEnabled(true);
 
         // remove-then-insert so a second load does not stack duplicates
-        ui.locCommandPanels().remove(ui.locCommandTab());
-        ui.locCommandPanels().remove(ui.timetablePanel());
-        ui.locCommandPanels().remove(ui.autoSettingsPanel());
+        controls.locCommandPanels.remove(controls.locCommandTab);
+        controls.locCommandPanels.remove(controls.timetablePanel);
+        controls.locCommandPanels.remove(controls.autoSettingsPanel);
 
-        ui.locCommandPanels().insertTab(I18n.t("autolayout.ui.tabLocomotiveCommands"),
-            null, ui.locCommandTab(), null, 0);
-        ui.locCommandPanels().insertTab(I18n.t("autolayout.ui.tabTimetable"),
-            null, ui.timetablePanel(), null, 1);
-        ui.locCommandPanels().insertTab(I18n.t("autolayout.ui.tabAutonomySettings"),
-            null, ui.autoSettingsPanel(), null, 2);
+        controls.locCommandPanels.insertTab(I18n.t("autolayout.ui.tabLocomotiveCommands"),
+            null, controls.locCommandTab, null, 0);
+        controls.locCommandPanels.insertTab(I18n.t("autolayout.ui.tabTimetable"),
+            null, controls.timetablePanel, null, 1);
+        controls.locCommandPanels.insertTab(I18n.t("autolayout.ui.tabAutonomySettings"),
+            null, controls.autoSettingsPanel, null, 2);
 
-        ui.autonomySettingsTab.loadAutoLayoutSettings();
+        ui.autonomySettingsTab().loadAutoLayoutSettings();
 
-        ui.startAutonomyButton().setEnabled(true);
-        ui.returnHomeController.refreshReturnHomeButton();
-        ui.executeTimetableButton().setEnabled(true);
-        ui.gracefulStopButton().setEnabled(false);
+        controls.startAutonomy.setEnabled(true);
+        ui.returnHomeController().refreshReturnHomeButton();
+        controls.executeTimetable.setEnabled(true);
+        controls.gracefulStop.setEnabled(false);
 
         // grayed again if the trains still run
         ui.refreshWhatWaitsForTheTrains();
-    }
-
-    /**
-     * The panel for editing the live setup outside the editor (FR-129); null with no local setup or while an editor
-     * holds it.
-     */
-    public AutonomyEditorPanel liveSetupPanel()
-    {
-        if (!ui.isLocalLayout()) return null;
-
-        // Not while an editor holds the setup (OB-076): its Cancel restores autonomyAsOpened and saves it, silently
-        // reverting an edit made here.  No menu rather than a grayed one: this menu IS the autonomy surface here.
-        if (ui.editorWindows().isLayoutEditorOpen()) return null;
-
-        final AutonomySession session = ui.getAutonomySession();
-
-        if (session == null) return null;
-
-        if (ui.autonomyTileMenus == null || ui.autonomyTileMenusFor != session)
-        {
-            ui.autonomyTileMenusFor = session;
-
-            // Switched on after the panel exists: its constructor's refresh reports a change and would save the setup.
-            final boolean[] listening = { false };
-
-            ui.autonomyTileMenus = new AutonomyEditorPanel(session, null, () ->
-            {
-                if (!listening[0]) return;
-
-                try
-                {
-                    // Logged rather than shown (this fires on every edit), but the refusal has to reach somebody.
-                    ui.noteIfTheSetupWasNotTidied(session.save());
-                }
-                catch (java.io.IOException e)
-                {
-                    // The edit stands in the session either way; only the record of it is at risk
-                    ui.getModel().log(e);
-                }
-
-                ui.refreshStaticAutonomyLayer();
-                ui.updateVisiblePoints();
-            });
-
-            ui.autonomyTileMenus.setMenuOnly(true);
-
-            ui.autonomyTileMenus.setDialogOwner(ui);
-
-            // This panel is never added to anything, so its walk up the window tree finds no main window.
-            ui.autonomyTileMenus.setMainWindow(ui);
-
-            // The two items that want a second click hand themselves to the editor instead.
-            ui.autonomyTileMenus.setOnJumpToPage(where -> ui.editorWindows().openAutonomyEditor(where));
-
-            // A link's other end: no window is being left here, so nothing to ask; opens the editor on that page.
-            ui.autonomyTileMenus.setOnJumpToLink(where -> ui.editorWindows().openAutonomyEditor(where));
-
-            // Asked for on every use, not held: loading a configuration replaces the Layout wholesale.
-            ui.autonomyTileMenus.setLayoutSource(() -> ui.getModel().getAutoLayoutIfLoaded());
-
-            ui.autonomyTileMenus.setLocomotiveNames(() ->
-                ui.getModel() == null ? new ArrayList<String>() : ui.getModel().getLocList());
-
-            // Writing a station name changes the tile art, so rebuild the diagram rather than repaint.
-            ui.autonomyTileMenus.setOnDiagramChanged(() -> SwingUtilities.invokeLater(() -> ui.repaintLayout()));
-
-            listening[0] = true;
-        }
-
-        return ui.autonomyTileMenus;
     }
 
     /**
@@ -292,30 +291,30 @@ public final class AutonomyLifecycle
      */
     public void ensureDiagramStrip()
     {
-        if (ui.autonomyOverlayToggle != null) return;
+        if (ui.autonomyOverlayToggle() != null) return;
 
-        ui.autonomyOverlayToggle = new AutonomyOverlayToggle(ui);
+        AutonomyOverlayToggle toggle = ui.newAutonomyOverlayToggle();
 
-        ui.autonomyDiagramBanner = new AutonomyBanner();
+        autonomyDiagramBanner = new AutonomyBanner();
 
         // Starts hidden; it appears when it has something to offer.  No X: this offer is a state with its button.
-        ui.autonomyDiagramBanner.setVisible(false);
+        autonomyDiagramBanner.setVisible(false);
 
-        ui.autonomyDiagramStrip = new JPanel(new BorderLayout());
+        autonomyDiagramStrip = new JPanel(new BorderLayout());
 
-        JPanel strip = ui.autonomyDiagramStrip;
+        JPanel strip = autonomyDiagramStrip;
         strip.setOpaque(true);
         strip.setBackground(Color.WHITE);
 
-        strip.add(ui.autonomyDiagramBanner, BorderLayout.NORTH);
-        strip.add(ui.autonomyOverlayToggle, BorderLayout.CENTER);
+        strip.add(autonomyDiagramBanner, BorderLayout.NORTH);
+        strip.add(toggle, BorderLayout.CENTER);
 
         // Nothing in the main window may hold the keyboard: bare key presses drive locomotives
         AutonomyConfigurationsPanel.unfocusable(strip);
 
         // Above the scroll pane, not inside it (OB-148): a column header scrolls with the view.  Swapped in at runtime
         // because the layout comes from the generated form.
-        java.awt.Container home = ui.layoutArea().getParent();
+        java.awt.Container home = controls.LayoutArea.getParent();
 
         if (home != null && home.getLayout() instanceof GroupLayout)
         {
@@ -323,10 +322,10 @@ public final class AutonomyLifecycle
 
             stacked.setOpaque(false);
 
-            ((GroupLayout) home.getLayout()).replace(ui.layoutArea(), stacked);
+            ((GroupLayout) home.getLayout()).replace(controls.LayoutArea, stacked);
 
             stacked.add(strip, BorderLayout.NORTH);
-            stacked.add(ui.layoutArea(), BorderLayout.CENTER);
+            stacked.add(controls.LayoutArea, BorderLayout.CENTER);
 
             home.revalidate();
             home.repaint();
@@ -334,17 +333,17 @@ public final class AutonomyLifecycle
         else
         {
             // Whatever the form does next, the strip must appear somewhere; the column header will do.
-            ui.layoutArea().setColumnHeaderView(strip);
-            ui.layoutArea().revalidate();
+            controls.LayoutArea.setColumnHeaderView(strip);
+            controls.LayoutArea.revalidate();
         }
     }
 
     /** The setup for the loaded layout, created on demand; null when the layout cannot hold one (no local folder). */
     public AutonomySession getAutonomySession()
     {
-        if (ui.autonomySession != null) return ui.autonomySession;
+        if (run.autonomySession != null) return run.autonomySession;
 
-        ui.autonomySetupUnreadable = null;
+        run.autonomySetupUnreadable = null;
 
         String path = ui.localLayoutPath();
 
@@ -367,7 +366,7 @@ public final class AutonomyLifecycle
 
             // A setup left mid-edit is put back to how it was (OB-108), after open and before anything can save.  Not
             // while the layout editor is open: `resetAutonomySession` throws the session away mid-edit.
-            boolean editorOpen = ui.openEditor != null && ui.openEditor.isDisplayable();
+            boolean editorOpen = ui.openEditorIsDisplayable();
 
             if (!editorOpen && session.revertUnfinishedEdit())
             {
@@ -397,7 +396,7 @@ public final class AutonomyLifecycle
                 final String pagesLeft = String.join(", ", session.getMigrationFailures());
 
                 SwingUtilities.invokeLater(() ->
-                    JOptionPane.showMessageDialog(ui,
+                    JOptionPane.showMessageDialog(ui.frame(),
                         I18n.f("autosetup.ui.errorLabelWriteFailed", pagesLeft)));
             }
         }
@@ -407,7 +406,7 @@ public final class AutonomyLifecycle
             ui.getModel().log(new java.io.IOException(describeSetupFailure(e), e));
 
             // Kept for the doors, which must not take an unreadable setup for a layout with no folder.
-            ui.autonomySetupUnreadable = describeSetupFailure(e);
+            run.autonomySetupUnreadable = describeSetupFailure(e);
 
             return null;
         }
@@ -427,9 +426,9 @@ public final class AutonomyLifecycle
         // stand, which a session told only by the editor would judge against the setup alone.
         session.setRunningLayoutSource(() -> ui.getModel() == null ? null : ui.getModel().getAutoLayoutIfLoaded());
 
-        ui.autonomySession = session;
+        run.autonomySession = session;
 
-        return ui.autonomySession;
+        return run.autonomySession;
     }
 
     /** Drops the setup so the next request reads it again; called when the layout changes underneath it. */
@@ -439,31 +438,30 @@ public final class AutonomyLifecycle
         // everything, and a re-download would drop every placement, home and setting made since the last save.
         ui.captureRunningLayout();
 
-        ui.autonomySession = null;
+        run.autonomySession = null;
 
         // The driver holds indexes derived from the old session and would light tiles from a stale graph.
-        if (ui.diagramMonitorDriver != null) ui.diagramMonitorDriver.stop();
+        if (ui.diagramMonitorDriver() != null) ui.diagramMonitorDriver().stop();
 
         // A replaced diagram reuses the registry's page-and-coordinate keys for different track; register() would
         // replay the old badges and arrows.
-        if (ui.diagramTileRegistry != null) ui.diagramTileRegistry.reset();
+        if (ui.getDiagramTileRegistry() != null) ui.getDiagramTileRegistry().reset();
         // And the captions, which no Point may write again: a destination's orange outlives its run (OB-519).
         ui.blankLayoutStationLabels();
 
         setAutonomyDependentTabs(false);
 
-        ui.autonomyViewerPanel = null;
+        autonomyViewerPanel = null;
 
         // Remembered, for a load of it to carry its trains across
-        if (ui.activeDiagramConfiguration != null) ui.forgottenByTheReset = ui.activeDiagramConfiguration;
+        if (run.activeDiagramConfiguration != null) run.forgottenByTheReset = run.activeDiagramConfiguration;
 
-        ui.activeDiagramConfiguration = null;
+        run.activeDiagramConfiguration = null;
 
         // Takes the trains' lines off: nothing is loaded now (OB-307).
         ui.refreshCoveredTrack();
 
-        ui.autonomyTileMenus = null;
-        ui.autonomyTileMenusFor = null;
+        ui.forgetLiveSetupMenus();
 
         mountAutonomyControls();
 
@@ -479,7 +477,7 @@ public final class AutonomyLifecycle
         if (ui.getModel().hasAutoLayout() && ui.isAutonomyBusy())
         {
             int result = JOptionPane.showOptionDialog(
-                ui,
+                ui.frame(),
                 I18n.t("autolayout.ui.confirmReloadJsonStopsRunningLocomotives"),
                 I18n.t("loc.ui.dialogConfirmReset"),
                 JOptionPane.YES_NO_OPTION,
@@ -494,12 +492,12 @@ public final class AutonomyLifecycle
             // The autonomy stop below does not stop a route (an s88 route can fire from an autonomy train).
             if (ViewListener.aRouteIsExecuting(ui.getModel()))
             {
-                JOptionPane.showMessageDialog(ui, TrainControlUI.routeRunningRefusal(ViewListener.executingRouteNames(ui.getModel())));
+                JOptionPane.showMessageDialog(ui.frame(), ui.routesRunningRefusal());
 
                 return false;
             }
 
-            ui.gracefulStopRequested = true;
+            run.gracefulStopRequested = true;
 
             // Counts a stop first (every dispatched journey obeys it), then autonomy stops choosing, then every train
             // stops.
@@ -514,11 +512,12 @@ public final class AutonomyLifecycle
     public void repairAutonomyLocomotive(String from, String to)
     {
         // The session already built, not the lazy getter, which would create a setup out of nothing and then save it.
-        AutonomySession session = ui.autonomySession;
+        AutonomySession session = run.autonomySession;
 
         // The paused-trains record and the edit session's folds also name locomotives (OB-343); the fold applies them
         // by name to the setup's list, so a stale name pauses the wrong train.
-        if (ui.settingsAsBuilt != null) AutonomyCompanionStore.repairLocomotiveInPausedList(ui.settingsAsBuilt, from, to);
+        if (run.settingsAsBuilt != null)
+            AutonomyCompanionStore.repairLocomotiveInPausedList(run.settingsAsBuilt, from, to);
 
         if (session != null) session.followALocomotiveName(from, to);
 
@@ -574,10 +573,7 @@ public final class AutonomyLifecycle
             leftUnrepaired(from, to, left);
         }
         // The editor's Cancel snapshot still names the old locomotive; canceling would write it back over the repair.
-        if (ui.openEditor != null && ui.openEditor.isDisplayable())
-        {
-            ui.openEditor.autonomyLocomotiveRenamed(from, to);
-        }
+        ui.layoutEditorFollowsRename(from, to);
         // The window still shows the old name (MT-153).  Posted, not called: this runs on the event thread inside a
         // rename dialog, and updateVisiblePoints is synchronized on the main window and reaches into the layout, so
         // taking both locks in that order deadlocks.
@@ -594,7 +590,7 @@ public final class AutonomyLifecycle
     /** A route's new id into the setup's activation lists, open or on disk; the setup's folder if it kept the old id. */
     public List<String> repairAutonomyRoute(int from, int to)
     {
-        AutonomySession session = ui.autonomySession;
+        AutonomySession session = run.autonomySession;
         String path = ui.localLayoutPath(), held = ui.heldLayoutFolder();
         // A folder held at the start (D224) owes it to every configuration, at its read
         if (session == null && held != null) new AutonomyCompanionStore(new File(held)).lacks(lacking, null, from, to);
@@ -729,7 +725,7 @@ public final class AutonomyLifecycle
     /** As writeAgain, throwing what stopped the write. */
     private void write() throws java.io.IOException
     {
-        AutonomySession session = ui.autonomySession;
+        AutonomySession session = run.autonomySession;
         String path = ui.localLayoutPath();
         // A session with no setup saved would create one
         if (session != null && session.exists()) session.getStore().save();
@@ -743,8 +739,8 @@ public final class AutonomyLifecycle
         Object[] options = {I18n.t("loc.ui.renameSetupRetry"), I18n.t("ui.cancel")};
         String title = I18n.t(sync ? "sync.ui.title" : "autolayout.ui.tabAutonomy");
         // A held folder is read again below: a reload, refused first as a sync's is while a run or an editor holds it
-        if (ui.heldLayoutFolder() != null && (RunGates.refuseWhileAutonomyRunning(ui, c)
-            || RunGates.refuseALinkOrSyncWhileEditorOpen(ui, c))) return false;
+        if (ui.heldLayoutFolder() != null && (ui.refuseWhileAutonomyRunning(c)
+            || ui.refuseALinkOrSyncWhileEditorOpen(c))) return false;
         for (String[] why = unwritable(c); why.length > 0; why = unwritable(c))
         {
             String text = I18n.f(sync ? "sync.ui.setupNotWritten" : "loc.ui.editSetupNotWritten", why[0],
@@ -764,7 +760,7 @@ public final class AutonomyLifecycle
         if (ui.heldLayoutFolder() != null) ui.readTheHeldFolderAgain(c);
         String held = ui.heldLayoutFolder(), path = new File(String.valueOf(ui.localLayoutPath())).getPath();
         if (held != null) return new String[] {I18n.f("autosetup.ui.setupIn", held), null};
-        AutonomySession session = ui.autonomySession;
+        AutonomySession session = run.autonomySession;
         try
         {
             write();
@@ -883,31 +879,31 @@ public final class AutonomyLifecycle
     /** Re-runs the checks and shows the result beside the overlay checkbox; cheap enough for every autonomy action. */
     public void refreshAutonomyFindings()
     {
-        if (ui.autonomyOverlayToggle == null) return;
+        if (ui.autonomyOverlayToggle() == null) return;
 
         AutonomySession session = getAutonomySession();
 
-        Object showing = ui.layoutList().getSelectedItem();
+        Object showing = ui.shownPage();
         String page = showing == null ? null : showing.toString();
 
         boolean excluded = page != null && ui.isPageExcludedFromAutonomy(page);
 
-        ui.autonomyOverlayToggle.setPageExcluded(excluded);
+        ui.autonomyOverlayToggle().setPageExcluded(excluded);
 
         // The whole band, not only the half holding the controls, or the header reads as a drawing fault.
-        if (ui.autonomyDiagramStrip != null)
+        if (autonomyDiagramStrip != null)
         {
-            ui.autonomyDiagramStrip.setBackground(excluded ? AutonomyOverlayToggle.EXCLUDED_BACKGROUND : Color.WHITE);
+            autonomyDiagramStrip.setBackground(excluded ? AutonomyOverlayToggle.EXCLUDED_BACKGROUND : Color.WHITE);
 
-            ui.autonomyDiagramStrip.repaint();
+            autonomyDiagramStrip.repaint();
         }
 
         // No setup, or none loaded (OB-029): a finding is about the configuration being run, and the banner's offer to
         // load one is all worth saying then.
         if (session == null || session.getReducer() == null || !session.exists()
-            || ui.activeDiagramConfiguration == null)
+            || run.activeDiagramConfiguration == null)
         {
-            ui.autonomyOverlayToggle.setFindings(0, 0, 0, 0, null);
+            ui.autonomyOverlayToggle().setFindings(0, 0, 0, 0, null);
             return;
         }
 
@@ -952,7 +948,7 @@ public final class AutonomyLifecycle
         }
 
         // Somewhere on this page when there is something here, and the worst one anywhere otherwise
-        ui.autonomyOverlayToggle.setFindings(pageErrors, pageWarnings, errors, warnings,
+        ui.autonomyOverlayToggle().setFindings(pageErrors, pageWarnings, errors, warnings,
             firstHere != null ? firstHere : first);
     }
 
@@ -960,28 +956,28 @@ public final class AutonomyLifecycle
     public void refreshAutonomyPrompt()
     {
         // Which stations autonomy can choose has just changed, and the captions follow it (FR-023).
-        ui.captionVisibility.refreshCaptionVisibility();
+        ui.captionVisibility().refreshCaptionVisibility();
 
         AutonomySession session = getAutonomySession();
 
         boolean waiting = session != null && session.exists()
-            && ui.activeDiagramConfiguration == null
+            && run.activeDiagramConfiguration == null
             && !session.getStore().getConfigurationNames().isEmpty();
 
         if (!waiting)
         {
-            if (ui.autonomyDiagramBanner != null)
+            if (autonomyDiagramBanner != null)
             {
-                ui.autonomyDiagramBanner.offer(null, null, null);
+                autonomyDiagramBanner.offer(null, null, null);
 
-                ui.layoutArea().revalidate();
-                ui.layoutArea().repaint();
+                controls.LayoutArea.revalidate();
+                controls.LayoutArea.repaint();
             }
 
-            if (ui.autonomyOverlayToggle != null)
+            if (ui.autonomyOverlayToggle() != null)
             {
-                ui.autonomyOverlayToggle.setLoaded(ui.activeDiagramConfiguration != null);
-                ui.autonomyOverlayToggle.setBannerShowing(false);
+                ui.autonomyOverlayToggle().setLoaded(run.activeDiagramConfiguration != null);
+                ui.autonomyOverlayToggle().setBannerShowing(false);
             }
 
             return;
@@ -989,10 +985,10 @@ public final class AutonomyLifecycle
 
         ensureDiagramStrip();
 
-        ui.autonomyOverlayToggle.setLoaded(false);
+        ui.autonomyOverlayToggle().setLoaded(false);
 
         // The banner says this in words, so the count below it would be the same news twice.
-        ui.autonomyOverlayToggle.setBannerShowing(true);
+        ui.autonomyOverlayToggle().setBannerShowing(true);
 
         // The chosen configuration (the one the menu would run), else the first, since one is the common case.
         final String chosen = session.getStore().getActiveConfiguration() != null
@@ -1003,20 +999,20 @@ public final class AutonomyLifecycle
         if (session.hasBlockingProblems())
         {
             // Opening is not refused with an editor open, unlike loading below: `openAutonomyEditor` brings it forward.
-            ui.autonomyDiagramBanner.offer(I18n.t("autosetup.ui.bannerSetupCannotRun"),
+            autonomyDiagramBanner.offer(I18n.t("autosetup.ui.bannerSetupCannotRun"),
                 I18n.t("autosetup.ui.btnFixSetup"),
-                () -> ui.editorWindows().openAutonomyEditor(null));
+                () -> ui.openAutonomyEditor(null));
         }
         else
         {
             // The configuration is deliberately not named: the banner is one line, and the button's own menu names it.
-            ui.autonomyDiagramBanner.offer(I18n.t("autosetup.ui.bannerSetupNotLoaded"),
+            autonomyDiagramBanner.offer(I18n.t("autosetup.ui.bannerSetupNotLoaded"),
                 I18n.t("autosetup.ui.btnLoadConfiguration"),
                 () ->
                 {
                     if (ui.refuseWhileEditorOpen()) return;
 
-                    AutonomyConfigurationsPanel actions = ui.getAutonomyViewerPanel();
+                    AutonomyConfigurationsPanel actions = autonomyViewerPanel;
 
                     if (actions == null || actions.refusedWhileRunning()) return;
 
@@ -1028,11 +1024,11 @@ public final class AutonomyLifecycle
         }
 
         // Sized like the Start button that takes its place; after the offer, because the width follows the label.
-        ui.autonomyOverlayToggle.styleAsRunButton(ui.autonomyDiagramBanner.getActionButton());
+        ui.autonomyOverlayToggle().styleAsRunButton(autonomyDiagramBanner.getActionButton());
 
         // The header changes height as the banner comes and goes, so the scroll pane has to be told.
-        ui.layoutArea().revalidate();
-        ui.layoutArea().repaint();
+        controls.LayoutArea.revalidate();
+        controls.LayoutArea.repaint();
     }
 
     /**
@@ -1066,23 +1062,25 @@ public final class AutonomyLifecycle
 
     private void mountRestoreFromBackup()
     {
-        if (ui.fileMenu() == null || ui.restoreDataMenuItem != null) return;
+        if (controls.fileMenu == null || ui.restoreDataMenuItem() != null) return;
 
-        ui.restoreDataMenuItem = new JMenuItem(I18n.t("ui.main.toolbar.restoreData"));
+        JMenuItem restore = new JMenuItem(I18n.t("ui.main.toolbar.restoreData"));
 
-        ui.restoreDataMenuItem.setToolTipText(TooltipText.wrappedIfLong(I18n.t("ui.main.toolbar.tooltip.restoreData")));
+        ui.setRestoreDataMenuItem(restore);
 
-        ui.restoreDataMenuItem.addActionListener(e ->
+        restore.setToolTipText(TooltipText.wrappedIfLong(I18n.t("ui.main.toolbar.tooltip.restoreData")));
+
+        restore.addActionListener(e ->
         {
             // It replaces the layout folder, so it waits for a run and for the layout editor, as Open Layout does
-            if (ui.refuseWhileARunHoldsTheSetup(ui)) return;
+            if (ui.refuseWhileARunHoldsTheSetup(ui.frame())) return;
 
             if (ui.refuseWhileEditorOpen()) return;
 
-            new RestoreAction(ui).restoreFromBackup();
+            ui.restoreFromBackup();
         });
 
-        ui.fileMenu().add(ui.restoreDataMenuItem);
+        controls.fileMenu.add(restore);
 
         ui.arrangeFileMenu();
     }
@@ -1093,20 +1091,20 @@ public final class AutonomyLifecycle
      */
     private void mountFindRoute()
     {
-        if (ui.routesMenu() == null || ui.findRouteMenuItem != null) return;
+        if (controls.routesMenu == null || findRouteMenuItem != null) return;
 
         JMenuItem newRoute = new JMenuItem(I18n.t("route.ui.menuNewRoute"));
 
         newRoute.addActionListener(e -> ui.newRoute());
 
-        ui.findRouteMenuItem = new JMenuItem(I18n.t("route.ui.menuFindRoute"));
+        findRouteMenuItem = new JMenuItem(I18n.t("route.ui.menuFindRoute"));
 
-        ui.findRouteMenuItem.addActionListener(e -> ui.routeListPanel().findRoute());
+        findRouteMenuItem.addActionListener(e -> ui.findRoute());
 
         // At the top, above Export and Import, which are about the route list as a file.
-        ui.routesMenu().add(newRoute, 0);
-        ui.routesMenu().add(ui.findRouteMenuItem, 1);
-        ui.routesMenu().add(new javax.swing.JPopupMenu.Separator(), 2);
+        controls.routesMenu.add(newRoute, 0);
+        controls.routesMenu.add(findRouteMenuItem, 1);
+        controls.routesMenu.add(new javax.swing.JPopupMenu.Separator(), 2);
     }
 
     /** A setup refused as written by a newer TrainControl arrives as a message KEY plus versions; translated here. */

@@ -178,7 +178,7 @@ public class testTheRouteSquaresMenu extends support.LiveSnapshotWindow
     private void unloadTheSetup() throws Exception
     {
         Components.settle();
-        Reflect.field(TrainControlUI.class, "activeDiagramConfiguration").set(ui, null);
+        Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "activeDiagramConfiguration").set(support.Reflect.run(ui), null);
         assertFalse(ui.isAutonomyLoaded(), "precondition: the setup is still loaded");
     }
 
