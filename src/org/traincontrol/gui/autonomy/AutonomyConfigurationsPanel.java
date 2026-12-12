@@ -9,6 +9,8 @@ import java.awt.FlowLayout;
 import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridLayout;
+import java.awt.Toolkit;
+import java.awt.datatransfer.StringSelection;
 import java.io.File;
 import java.io.IOException;
 import java.nio.charset.StandardCharsets;
@@ -41,7 +43,6 @@ import org.traincontrol.gui.EditorWindows;
 import org.traincontrol.util.Preference;
 import org.traincontrol.gui.RunGates;
 import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.util.OnMouse;
 import org.traincontrol.gui.widgets.QuickFileChooser;
 import org.traincontrol.gui.widgets.DetailsArea;
@@ -442,7 +443,7 @@ public class AutonomyConfigurationsPanel extends JPanel
             // severity
             if (row < findingSeverity.size() && findingSeverity.get(row) != null)
             {
-                AutonomyEditorPanel.copyNoticeToClipboard(findings.getModel().getElementAt(row));
+                copyNoticeToClipboard(findings.getModel().getElementAt(row));
             }
 
             TileGraph.TileKey tile = findingRows.get(row);
@@ -1888,6 +1889,30 @@ public class AutonomyConfigurationsPanel extends JPanel
         {
             // a key that has not reached the bundles yet should not blank the whole list
             return key + " " + (args.length > 0 ? args[0] : "");
+        }
+    }
+
+    /**
+     * Puts a clicked notice on the clipboard as the list shows it, unindented, for both lists of notices (MT-767); a
+     * busy or missing clipboard is silently skipped.
+     */
+    public static void copyNoticeToClipboard(String shown)
+    {
+        if (shown == null) return;
+
+        String plain = shown.trim();
+
+        if (plain.isEmpty()) return;
+
+        try
+        {
+            StringSelection selection = new StringSelection(plain);
+
+            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(selection, selection);
+        }
+        catch (IllegalStateException | java.awt.HeadlessException | SecurityException e)
+        {
+            // Not copied; the click still works
         }
     }
 

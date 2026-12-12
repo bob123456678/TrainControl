@@ -889,7 +889,7 @@ public class testEditorSurfaceRules
             if (to > from) refusals.add(opener.substring(from, to));
         }
 
-        if (opener.contains("refuseWhileARunHoldsTheSetup(")) refusals.add("RunGates.NO_EDITS_WHILE_RUNNING");
+        if (opener.contains("refuseWhileARunHoldsTheSetup(")) refusals.add("ControlHints.NO_EDITS_WHILE_RUNNING");
 
         // THREE LITERALS AND ONE INDIRECTION (OB-126): the fourth refusal goes through `reasonLayoutIsNotEditable()`.
         // The count exists to notice a refusal being added or removed.
@@ -2359,7 +2359,7 @@ public class testEditorSurfaceRules
     @Test
     public void testWhetherAnEditorIsOpenIsAskedOfTheEditor() throws Exception
     {
-        String open = codeOf("    public boolean isLayoutEditorOpen()");
+        String open = SourceOf.withoutComments(memberOf("final class EditorWindows", "public boolean isLayoutEditorOpen()"));
 
         // AND INTO anEditorWindow, which asks the editor windows
         if (open.contains("anEditorWindow()"))

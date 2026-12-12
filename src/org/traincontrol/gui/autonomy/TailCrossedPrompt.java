@@ -44,6 +44,14 @@ import org.traincontrol.util.I18n;
  */
 public class TailCrossedPrompt
 {
+    /** What recording a tail asks of the main window, each documented where `TrainControlUI` implements it. */
+    public interface Main
+    {
+        boolean anEditorIsOpenOrOnItsWay();
+        AutonomySession getAutonomySession();
+        ViewListener getModel();
+    }
+
     /** Never instantiated. */
     private TailCrossedPrompt()
     {
@@ -210,7 +218,7 @@ public class TailCrossedPrompt
      */
     public static AutonomyCompanionStore.Reconciliation saveBeforeAsking(
         AutonomySession session, Layout layout, Point at, String arrivedFrom,
-        Integer trainLength, TrainControlUI window)
+        Integer trainLength, Main window)
     {
         if (quiet || session == null || at == null || !wouldAsk(layout, at, arrivedFrom, trainLength)) return null;
 
@@ -237,7 +245,7 @@ public class TailCrossedPrompt
      */
     public static boolean recordTheTail(AutonomySession session,
         TileGraph.TileKey tile, Layout layout, Point point, String tail, String train,
-        List<Edge> roadBefore, boolean sameSquareAsBefore, String sideBefore, TrainControlUI ui, Component asker,
+        List<Edge> roadBefore, boolean sameSquareAsBefore, String sideBefore, Main ui, Component asker,
         Consumer<AutonomyCompanionStore.Reconciliation> savedEarly)
     {
         session.setArrivedFrom(tile, tail);

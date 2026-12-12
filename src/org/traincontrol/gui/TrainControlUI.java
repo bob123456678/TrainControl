@@ -161,6 +161,7 @@ import org.traincontrol.gui.layout.DiagramMonitorDriver;
 import org.traincontrol.gui.layout.DiagramTileRegistry;
 import org.traincontrol.gui.autonomy.ManualReversalPrompt;
 import org.traincontrol.gui.autonomy.TimetableContextMenu;
+import org.traincontrol.gui.autonomy.TailCrossedPrompt;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.layout.DiagramTrainKeys;
 import org.traincontrol.gui.layout.LayoutFileActions;
@@ -255,7 +256,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     LocomotiveSettingsWindow.Main, UsageChart.Main, LocomotiveActions.Main,
     LocomotiveIconActions.Main, LocomotiveCsvImport.Main, DiagramTrainKeys.Main, RouteListPanel.Main,
     RouteEditorWindow.Main, RouteContextMenu.Main, TimetableTab.Main, RestoreAction.Main, UpdateFlow.Main,
-    LogExport.Main, AccessoryCountsExport.Main, WindowSetupHost.Main
+    LogExport.Main, AccessoryCountsExport.Main, WindowSetupHost.Main, AutonomyEditorPanel.Main,
+    TailCrossedPrompt.Main
 {
     // External resources
     public static final String DEMO_LAYOUT_ZIP = "sample_layout.zip";
@@ -2613,6 +2615,30 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         {
             autonomyTileMenus.setRunningLayoutSource(() -> this.model == null ? null : this.model.getAutoLayoutIfLoaded());
         }
+    }
+
+    /** Opens the autonomy editor on a station, then hands {@code then} its tools; refused, nothing runs. */
+    public void openAutonomyEditor(TileGraph.TileKey station, Consumer<AutonomyEditorPanel> then)
+    {
+        editorWindows.openAutonomyEditor(station, null, then);
+    }
+
+    /** Whether the track editor is open. */
+    public boolean isLayoutEditorOpen()
+    {
+        return editorWindows.isLayoutEditorOpen();
+    }
+
+    /** Opens Locomotive Settings on its Autonomy tab. */
+    public void openLocomotiveAutonomySettings(Locomotive l)
+    {
+        openLocomotiveSettings(l, LocomotiveSettingsWindow.Tab.AUTONOMY, null);
+    }
+
+    /** A square as the track diagram draws it, each device at rest: a picture for the station windows. */
+    public LayoutLabel squareAtRest(LayoutDiagramComponent c, Container parent, int size)
+    {
+        return LayoutLabel.sensorsAsFree(c, parent, size, this);
     }
 
     /** Flashes a square on the track diagram. */
@@ -14943,7 +14969,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     {
         boolean busy = theAutoTabWaits();
 
-        String why = I18n.t(RunGates.NO_EDITS_WHILE_RUNNING);
+        String why = I18n.t(ControlHints.NO_EDITS_WHILE_RUNNING);
 
         ControlHints.greyWhileTheTrainsRun(this.toggleSpecifiedRoutes, busy, why);
 
@@ -14979,7 +15005,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         arrowsFollowTheRun();
 
         // Each setting refuses as an edit; Execute Timetable sends trains, so it says to wait
-        String why = I18n.t(RunGates.NO_EDITS_WHILE_RUNNING);
+        String why = I18n.t(ControlHints.NO_EDITS_WHILE_RUNNING);
 
         for (javax.swing.JComponent waits : new javax.swing.JComponent[] {
             this.minDelay, this.maxDelay, this.maxLocInactiveSeconds, this.defaultLocSpeed, this.preArrivalSpeedReduction,

@@ -8,7 +8,6 @@ import org.traincontrol.automationui.TileGraph.Direction;
 import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.gui.autonomy.TailCrossedPrompt;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.gui.util.TooltipText;
@@ -446,7 +445,7 @@ final class EditorTileMenus
      */
     private JMenuItem placeSelectedItem(final TileKey target, String standing)
     {
-        TrainControlUI main = editor.parentWindow();
+        AutonomyEditorPanel.Main main = editor.parentWindow();
 
         org.traincontrol.base.Locomotive selected = main == null ? null : main.getActiveLoc();
 

@@ -4,6 +4,7 @@ import java.awt.Component;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
+import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.util.I18n;
 import org.traincontrol.model.ViewListener;
 
@@ -85,9 +86,6 @@ public final class RunGates
             ? "autolayout.ui.errorCannotEditLocomotivesWhileRunning" : null;
     }
 
-    /** What a door that edits the setup, the diagram, the timetable or the settings says while a run holds the setup. */
-    public static final String NO_EDITS_WHILE_RUNNING = "ui.main.errorNoEditsWhileRunning";
-
     /** What a door that would start, send, export or load, rather than edit, says while a run holds the setup. */
     static final String WAIT_FOR_THE_TRAINS = "autolayout.ui.errorWaitForActiveLocomotivesToStop";
 
@@ -98,7 +96,7 @@ public final class RunGates
      */
     static boolean refuseWhileARunHoldsTheSetup(Main ui, Component source, Runnable putBack)
     {
-        return refuseWhileHeld(ui, source, putBack, NO_EDITS_WHILE_RUNNING);
+        return refuseWhileHeld(ui, source, putBack, ControlHints.NO_EDITS_WHILE_RUNNING);
     }
 
     /** The same for a door that must wait for the run rather than edit (`WAIT_FOR_THE_TRAINS`). */
@@ -110,7 +108,7 @@ public final class RunGates
     /** The message key `refuseWhileARunHoldsTheSetup` would show now, or null: what grays its doors' menu items. */
     static String whyARunHoldingTheSetupRefuses(Main ui)
     {
-        return ui.aRunHoldsTheSetup() ? NO_EDITS_WHILE_RUNNING : null;
+        return ui.aRunHoldsTheSetup() ? ControlHints.NO_EDITS_WHILE_RUNNING : null;
     }
 
     private static boolean refuseWhileHeld(Main ui, Component source, Runnable putBack, String key)
