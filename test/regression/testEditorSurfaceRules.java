@@ -3544,7 +3544,7 @@ public class testEditorSurfaceRules
     {
         String door = codeOf("public JPopupMenu tileMenu(TileGraph.TileKey tile)");
 
-        int refreshes = door.indexOf("autonomyTileMenus.refreshRunLeaders()");
+        int refreshes = door.indexOf("autonomyTileMenus.annotations.refreshRunLeaders()");
         int builds = door.indexOf("autonomyTileMenus.buildTileMenu(");
 
         assertTrue(refreshes >= 0,

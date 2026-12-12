@@ -1481,12 +1481,6 @@ public class AutonomyEditorPanel extends JPanel
 
     // Square numbers follow the grid (OB-179, `LayoutGrid.coordinatesVisible`); Control+K toggles both.
 
-    /** Return Home's door to `EditorBulkTools.placeEveryTrainAtHome`. */
-    public void placeEveryTrainAtHome(String confirmKey, Supplier<String> refusedBecause, Consumer<String> saying)
-    {
-        bulk.placeEveryTrainAtHome(confirmKey, refusedBecause, saying);
-    }
-
     /** A door to `EditorBulkTools.clearLocomotivesWarning`, for tests outside the package. */
     public String clearLocomotivesWarning()
     {
@@ -3960,12 +3954,6 @@ public class AutonomyEditorPanel extends JPanel
     public TileAnnotation annotationFor(TileKey tile)
     {
         return annotations.annotationFor(tile);
-    }
-
-    /** The main window's door to `EditorAnnotations.refreshRunLeaders`. */
-    public void refreshRunLeaders()
-    {
-        annotations.refreshRunLeaders();
     }
 
     /** A door to `EditorAnnotations.lengthShownFor`, for tests outside the package. */

@@ -51,7 +51,7 @@ public final class AutonomyLifecycle
         void layoutEditorFollowsRename(String from, String to);
         JMenu layoutMenu();
         org.traincontrol.gui.layout.LayoutMenus layoutMenus();
-        AutonomyMenu newAutonomyMenu();
+        void newAutonomyMenu();
         AutonomyConfigurationsPanel newAutonomyViewerPanel(AutonomySession session);
         AutonomyOverlayToggle newAutonomyOverlayToggle();
         boolean openEditorIsDisplayable();

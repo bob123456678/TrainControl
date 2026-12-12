@@ -1891,10 +1891,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return autonomyMenu;
     }
 
-    public AutonomyMenu newAutonomyMenu()
+    public void newAutonomyMenu()
     {
         autonomyMenu = new AutonomyMenu(this);
-        return autonomyMenu;
     }
 
     public AutonomyOverlayToggle autonomyOverlayToggle()

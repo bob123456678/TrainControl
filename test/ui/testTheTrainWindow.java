@@ -2580,6 +2580,31 @@ public class testTheTrainWindow
             + " back");
     }
 
+    /**
+     * While an editor holds the setup, the diagram's Station Settings item and autonomy menu build no live setup panel
+     * of their own: that panel's edits would be reverted by the editor's Cancel (OB-076).
+     *
+     * MUTATION: drop `if (ui.isLayoutEditorOpen()) return null;` in `LiveSetupMenus.liveSetupPanel`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testWithAnEditorOpenTheDiagramBuildsNoSetupPanel() throws Exception
+    {
+        TileKey station = anEmptyStation();
+
+        theEditorsPanel();
+
+        assertTrue(Components.waitFor(() -> Components.onTheEventThread(ui::isLayoutEditorOpen), 10000),
+            "precondition: the editor did not open");
+
+        Components.onTheEventThread(() -> { ui.forgetLiveSetupMenus(); return null; });
+
+        assertNull(Components.onTheEventThread(() -> ui.stationSettingsItem(station)),
+            "with an editor open, the diagram still offers Station Settings");
+        assertNull(Components.onTheEventThread(() -> ui.buildAutonomyTileMenu(station)),
+            "with an editor open, the diagram still builds the autonomy setup menu");
+        assertNull(Reflect.liveSetupPanel(ui), "a live setup panel was built while an editor holds the setup");
+    }
+
     /** The squares of this page where the setup's own train stands. */
     private static java.util.List<TileKey> squaresWithTheirTrains()
     {

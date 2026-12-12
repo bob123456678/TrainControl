@@ -183,7 +183,7 @@ public final class LiveSetupMenus
         if (tile == null || liveSetupPanel() == null) return null;
 
         // Runs and their leaders are learned only on a refresh, so the menu binds to the square that speaks for a run.
-        autonomyTileMenus.refreshRunLeaders();
+        autonomyTileMenus.annotations.refreshRunLeaders();
 
         return autonomyTileMenus.buildTileMenu(tile, null);
     }
@@ -192,6 +192,6 @@ public final class LiveSetupMenus
     public void placeEveryTrainAtHome(String confirmKey, java.util.function.Supplier<String> whyNot,
         java.util.function.Consumer<String> said)
     {
-        liveSetupPanel().placeEveryTrainAtHome(confirmKey, whyNot, said);
+        liveSetupPanel().bulk.placeEveryTrainAtHome(confirmKey, whyNot, said);
     }
 }
