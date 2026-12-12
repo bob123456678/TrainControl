@@ -751,7 +751,7 @@ public final class LayoutLabel extends JLabel implements DeviceTile
                     if (img != null) imageCache().putIfAbsent(k, img);
 
                     // Then, apart, the copy a scaled screen draws (D191), so its first paint need not make it
-                    double scale = org.traincontrol.util.SharpIcon.screenScale(tcUI.frame());
+                    double scale = org.traincontrol.util.SharpIcon.screenScale(tcUI == null ? null : tcUI.frame());
                     int turn = c.getOrientation();
                     if (scale > 1) tcUI.getTileImageLoader().execute(() ->
                     {

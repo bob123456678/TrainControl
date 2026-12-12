@@ -112,7 +112,7 @@ public class testTheDebugMenuSwitchesTheEcho
         assertTrue(body.contains("isDebug()") && body.contains("isSimulation()"), "the Debug submenu is not held to"
             + " debug and simulation - \"visible only in this mode\": " + body);
 
-        assertTrue(body.contains("ECHO_COMMANDS_PREF"), "the stored choice is not read when the menu is mounted, so it"
+        assertTrue(body.contains("Preference.ECHO_COMMANDS.flag()"), "the stored choice is not read when the menu is mounted, so it"
             + " has to be made again on every launch - \"so we don't need to recompile every time\"");
     }
 

@@ -143,11 +143,11 @@ public class testDiagramDrawingSettings
                 + "on the diagram are not together");
         }
 
-        assertFalse(SourceOf.allCode().contains("layoutMenuItem.add(this.greyStationLabelsMenuItem)"),
+        assertFalse(SourceOf.allCode().contains("layoutMenu.add(greyStationLabelsMenuItem)"),
             "Grey Station Labels is back in the Layout menu, which is where the diagram is "
             + "configured rather than where what autonomy draws on it is");
 
-        assertFalse(SourceOf.allCode().contains("layoutMenuItem.add(this.restrictionArrowsMenuItem)"),
+        assertFalse(SourceOf.allCode().contains("layoutMenu.add(restrictionArrowsMenuItem)"),
             "the one-way arrows setting is in the Layout menu rather than with the group it belongs "
             + "to");
 
