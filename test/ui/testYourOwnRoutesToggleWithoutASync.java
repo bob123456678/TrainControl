@@ -49,9 +49,21 @@ public class testYourOwnRoutesToggleWithoutASync
 
         model = init(null, true, false, false, true);
 
-        SwingUtilities.invokeAndWait(() -> ui = new TrainControlUI());
+        // On the event thread, as Startup wires it: off it, the selector's pack() and its resize handler took the tree
+        // lock and the selector's monitor in opposite orders and hung the class.
+        SwingUtilities.invokeAndWait(() ->
+        {
+            ui = new TrainControlUI();
 
-        ui.setViewListener(model, new java.util.concurrent.CountDownLatch(1));
+            try
+            {
+                ui.setViewListener(model, new java.util.concurrent.CountDownLatch(1));
+            }
+            catch (java.io.IOException ex)
+            {
+                throw new java.io.UncheckedIOException(ex);
+            }
+        });
     }
 
     @AfterClass(alwaysRun = true)
