@@ -89,7 +89,6 @@ public final class LayoutMenus
 
     /** The items these menus build themselves. */
     private JMenuItem exportDiagramItem, managePagesItem;
-    private JCheckBoxMenuItem greyStationLabelsMenuItem, restrictionArrowsMenuItem;
 
     /** How many folders Layouts &gt; Recent Layouts lists (FR-145). */
     public static final int RECENT_LAYOUTS_SHOWN = 5;
@@ -527,42 +526,42 @@ public final class LayoutMenus
 
         autonomyToolbarMenu.add(show);
 
-        this.greyStationLabelsMenuItem = new JCheckBoxMenuItem(I18n.t("ui.main.toolbar.greyStationLabels"));
+        JCheckBoxMenuItem greyStationLabelsMenuItem = new JCheckBoxMenuItem(I18n.t("ui.main.toolbar.greyStationLabels"));
 
-        this.greyStationLabelsMenuItem.setToolTipText(
+        greyStationLabelsMenuItem.setToolTipText(
             TooltipText.wrappedIfLong(I18n.t("ui.main.toolbar.tooltip.greyStationLabels")));
 
-        this.greyStationLabelsMenuItem.setSelected(Preference.GRAY_STATION_LABELS.flag());
+        greyStationLabelsMenuItem.setSelected(Preference.GRAY_STATION_LABELS.flag());
 
-        this.greyStationLabelsMenuItem.addActionListener(event ->
+        greyStationLabelsMenuItem.addActionListener(event ->
         {
             prefs.putBoolean(Preference.GRAY_STATION_LABELS.key,
-                this.greyStationLabelsMenuItem.isSelected());
+                greyStationLabelsMenuItem.isSelected());
 
             // The grid, not a repaint: a caption's color is chosen when it is built.
             ui.repaintLayout();
         });
 
-        autonomyToolbarMenu.add(this.greyStationLabelsMenuItem);
+        autonomyToolbarMenu.add(greyStationLabelsMenuItem);
 
-        this.restrictionArrowsMenuItem = new JCheckBoxMenuItem(I18n.t("ui.main.toolbar.restrictionArrows"));
+        JCheckBoxMenuItem restrictionArrowsMenuItem = new JCheckBoxMenuItem(I18n.t("ui.main.toolbar.restrictionArrows"));
 
-        this.restrictionArrowsMenuItem.setToolTipText(
+        restrictionArrowsMenuItem.setToolTipText(
             TooltipText.wrappedIfLong(I18n.t("ui.main.toolbar.tooltip.restrictionArrows")));
 
-        this.restrictionArrowsMenuItem.setSelected(
+        restrictionArrowsMenuItem.setSelected(
             Preference.RESTRICTION_ARROWS.flag(prefs));
 
-        this.restrictionArrowsMenuItem.addActionListener(event ->
+        restrictionArrowsMenuItem.addActionListener(event ->
         {
             prefs.putBoolean(Preference.RESTRICTION_ARROWS.key,
-                this.restrictionArrowsMenuItem.isSelected());
+                restrictionArrowsMenuItem.isSelected());
 
             // The annotation layer, not the grid; handed the overlay's own state, which is safe with no setup loaded.
             ui.showStaticAutonomyLayer(ui.overlayShown());
         });
 
-        autonomyToolbarMenu.add(this.restrictionArrowsMenuItem);
+        autonomyToolbarMenu.add(restrictionArrowsMenuItem);
 
         // And the green (FR-110), chosen apart from the red: either, or both.
         this.allowedDirectionsMenuItem = new JCheckBoxMenuItem(I18n.t("ui.main.toolbar.allowedDirections"));

@@ -75,6 +75,7 @@ AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.base.LayoutDiagram	setShowAd
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.base.Locomotive	savePreferredSpeed	preferredSpeed	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.base.Locomotive	setPreferredSpeed	preferredSpeed	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.EditorWindows	openCarryingTheClick	clickCarried	1
+AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.autonomy.DiagramTrainKeys	dropByPaste	dropping	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	answer	answering	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	lambda$rebuildRunningLayoutSoon	setupChangePending	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	say	answering	1
@@ -85,7 +86,6 @@ AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.autonomyeditor.AutonomyE
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.autonomyeditor.StationSettingsWindow	lockTheWidth	controlWidth	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.autonomyeditor.StationSettingsWindow	lockTheWidth	formWidth	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.autonomyeditor.StationSettingsWindow	showAdvanced	advancedOpen	1
-AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.autonomy.DiagramTrainKeys	dropByPaste	dropping	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.layout.LayoutLabel	markSpacer	spacer	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.layout.LayoutLabel	setAutonomySquare	squareX	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.layout.LayoutLabel	setAutonomySquare	squareY	1
@@ -140,12 +140,6 @@ AT_UNSAFE_RESOURCE_ACCESS_IN_THREAD	org.traincontrol.marklin.udp.NetworkProxy	re
 AT_UNSAFE_RESOURCE_ACCESS_IN_THREAD	org.traincontrol.marklin.udp.NetworkProxy	recover	unconfirmed	2
 AT_UNSAFE_RESOURCE_ACCESS_IN_THREAD	org.traincontrol.marklin.udp.NetworkProxy	sendQuery	tcp	2
 AT_UNSAFE_RESOURCE_ACCESS_IN_THREAD	org.traincontrol.marklin.udp.NetworkProxy	useTcp	tcp	1
-BC_UNCONFIRMED_CAST	org.traincontrol.gui.layout.LayoutLabel$N	mouseClicked	val$parent	1
-BC_UNCONFIRMED_CAST	org.traincontrol.gui.layout.LayoutLabel$N	mouseDragged	val$parent	1
-BC_UNCONFIRMED_CAST	org.traincontrol.gui.layout.LayoutLabel$N	mouseEntered	val$parent	1
-BC_UNCONFIRMED_CAST	org.traincontrol.gui.layout.LayoutLabel$N	mouseExited	val$parent	1
-BC_UNCONFIRMED_CAST	org.traincontrol.gui.layout.LayoutLabel$N	mousePressed	val$parent	1
-BC_UNCONFIRMED_CAST	org.traincontrol.gui.layout.LayoutLabel$N	mouseReleased	val$parent	1
 BC_UNCONFIRMED_CAST	org.traincontrol.gui.layouteditor.LayoutEditor$PointerWatch	eventDispatched		1
 BC_UNCONFIRMED_CAST_OF_RETURN_VALUE	org.traincontrol.gui.route.RouteEditorWindow	narrowest		1
 BC_VACUOUS_INSTANCEOF	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	parentWindow		1
@@ -255,6 +249,7 @@ EI_EXPOSE_REP	org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus	getRunningL
 EI_EXPOSE_REP	org.traincontrol.gui.autonomy.AutonomyRun	session	autonomySession	1
 EI_EXPOSE_REP	org.traincontrol.gui.autonomy.AutonomyRun	settingsAsBuilt	settingsAsBuilt	1
 EI_EXPOSE_REP	org.traincontrol.gui.autonomy.AutonomyRun	settingsBuiltFor	settingsBuiltFor	1
+EI_EXPOSE_REP	org.traincontrol.gui.autonomy.DiagramTrainKeys	lastSeenDirection	lastSeenDirection	1
 EI_EXPOSE_REP	org.traincontrol.gui.autonomy.ReturnHomeController	popup	popup	1
 EI_EXPOSE_REP	org.traincontrol.gui.autonomy.TailCrossedPrompt$Answer	getRoad	road	1
 EI_EXPOSE_REP	org.traincontrol.gui.autonomy.TailCrossedPrompt$Answer	roadToRecord	road	1
@@ -264,9 +259,9 @@ EI_EXPOSE_REP	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	getExclude
 EI_EXPOSE_REP	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	getFindingsBox	findingsBox	1
 EI_EXPOSE_REP	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	getFindingsPanel	findingsPanel	1
 EI_EXPOSE_REP	org.traincontrol.gui.autonomyeditor.LiveSetupMenus	panel	autonomyTileMenus	1
-EI_EXPOSE_REP	org.traincontrol.gui.autonomy.DiagramTrainKeys	lastSeenDirection	lastSeenDirection	1
 EI_EXPOSE_REP	org.traincontrol.gui.layout.LayoutGrid	getContainer	container	1
 EI_EXPOSE_REP	org.traincontrol.gui.layout.LayoutLabel	getComponent	component	1
+EI_EXPOSE_REP	org.traincontrol.gui.layout.LayoutMenus	managePagesItem	managePagesItem	1
 EI_EXPOSE_REP	org.traincontrol.gui.layouteditor.LayoutEditor	getAutonomyPanel	autonomyPanel	1
 EI_EXPOSE_REP	org.traincontrol.gui.layouteditor.LayoutEditor	getMarklinLayout	layout	1
 EI_EXPOSE_REP	org.traincontrol.gui.layouteditor.LayoutEditor	getSelection	selection	1
@@ -354,6 +349,7 @@ EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.AutonomySettingsTab$Controls	<init>
 EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.AutonomySettingsTab$Controls	<init>	toggleSpecifiedRoutes	1
 EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.AutonomySettingsTab$Controls	<init>	turnOffFunctionsOnArrival	1
 EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.AutonomySettingsTab$Controls	<init>	turnOnFunctionsOnDeparture	1
+EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.DiagramTrainKeys	dropByPaste	cutLocomotive	1
 EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.ReturnHomeController$Controls	<init>	executeTimetable	1
 EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.ReturnHomeController$Controls	<init>	returnHomeButton	1
 EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.ReturnHomeController$Controls	<init>	timetableCapture	1
@@ -368,8 +364,7 @@ EI_EXPOSE_REP2	org.traincontrol.gui.layout.AddressLabel	answerOnlyOver	square	1
 EI_EXPOSE_REP2	org.traincontrol.gui.layout.DiagramMonitorDriver	<init>	registry	1
 EI_EXPOSE_REP2	org.traincontrol.gui.layout.DiagramMonitorDriver	<init>	ui	1
 EI_EXPOSE_REP2	org.traincontrol.gui.layout.DiagramMonitorDriver	bind	boundTo	1
-EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.DiagramTrainKeys	<init>	ui	1
-EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.DiagramTrainKeys	dropByPaste	cutLocomotive	1
+EI_EXPOSE_REP2	org.traincontrol.gui.layout.LayoutFileActions	<init>	initializeLocalLayoutMenuItem	1
 EI_EXPOSE_REP2	org.traincontrol.gui.layout.LayoutFileActions	<init>	ui	1
 EI_EXPOSE_REP2	org.traincontrol.gui.layout.LayoutGrid	<init>	builtMaster	1
 EI_EXPOSE_REP2	org.traincontrol.gui.layout.LayoutGrid	<init>	owner	1
@@ -377,7 +372,19 @@ EI_EXPOSE_REP2	org.traincontrol.gui.layout.LayoutGrid	<init>	window	1
 EI_EXPOSE_REP2	org.traincontrol.gui.layout.LayoutLabel	<init>	component	1
 EI_EXPOSE_REP2	org.traincontrol.gui.layout.LayoutLabel	<init>	parent	1
 EI_EXPOSE_REP2	org.traincontrol.gui.layout.LayoutLabel	<init>	tcUI	1
-EI_EXPOSE_REP2	org.traincontrol.gui.layout.LayoutMenus	<init>	ui	1
+EI_EXPOSE_REP2	org.traincontrol.gui.layout.LayoutMenus$Controls	<init>	InnerLayoutPanel	1
+EI_EXPOSE_REP2	org.traincontrol.gui.layout.LayoutMenus$Controls	<init>	autonomyToolbarMenu	1
+EI_EXPOSE_REP2	org.traincontrol.gui.layout.LayoutMenus$Controls	<init>	chooseLocalDataFolderMenuItem	1
+EI_EXPOSE_REP2	org.traincontrol.gui.layout.LayoutMenus$Controls	<init>	downloadCSLayoutMenuItem	1
+EI_EXPOSE_REP2	org.traincontrol.gui.layout.LayoutMenus$Controls	<init>	initializeLocalLayoutMenuItem	1
+EI_EXPOSE_REP2	org.traincontrol.gui.layout.LayoutMenus$Controls	<init>	interfaceMenu	1
+EI_EXPOSE_REP2	org.traincontrol.gui.layout.LayoutMenus$Controls	<init>	layoutMenu	1
+EI_EXPOSE_REP2	org.traincontrol.gui.layout.LayoutMenus$Controls	<init>	modifyLocalLayoutMenu	1
+EI_EXPOSE_REP2	org.traincontrol.gui.layout.LayoutMenus$Controls	<init>	openCS3AppMenuItem	1
+EI_EXPOSE_REP2	org.traincontrol.gui.layout.LayoutMenus$Controls	<init>	popUpAllMenuItem	1
+EI_EXPOSE_REP2	org.traincontrol.gui.layout.LayoutMenus$Controls	<init>	rememberLocationMenuItem	1
+EI_EXPOSE_REP2	org.traincontrol.gui.layout.LayoutMenus$Controls	<init>	showCurrentLayoutFolderMenuItem	1
+EI_EXPOSE_REP2	org.traincontrol.gui.layout.LayoutMenus$Controls	<init>	switchCSLayoutMenuItem	1
 EI_EXPOSE_REP2	org.traincontrol.gui.layout.LayoutPopupWindow	<init>	layout	1
 EI_EXPOSE_REP2	org.traincontrol.gui.layout.LayoutPopupWindow	<init>	parent	1
 EI_EXPOSE_REP2	org.traincontrol.gui.layouteditor.LayoutEditor	<init>	layout	1
@@ -823,10 +830,10 @@ THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.base.NodeExpression
 THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.base.RouteCommand	intToAccessorySwitched		1
 THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.examples.FeedbackEvents	execCode		1
 THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.gui.TrainControlUI$ExportText	generate		1
-THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu$Main	requestStartAutonomy		1
-THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu$Main	requestStopAutonomy		1
 THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.gui.autonomy.AutonomySettingsTab$Setting	write		1
 THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.gui.autonomy.AutonomySettingsTab$ValueSetting	write		1
+THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu$Main	requestStartAutonomy		1
+THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu$Main	requestStopAutonomy		1
 THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.gui.layout.DiagramExport	render		1
 THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.gui.layout.LayoutFileActions$PageEdit	write		1
 THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.gui.layouteditor.LayoutEditorContextMenu$Action	run		1

@@ -63,7 +63,7 @@ public final class LayoutLabel extends JLabel implements DeviceTile
     // ConcurrentHashMap, not HashMap: the EDT, the ImageLoader pools and the render executors share it, and a plain
     // HashMap can corrupt its bucket table and spin at 100% CPU on Java 8.  It rejects nulls, so every put site must
     // guard.  Eager and final, so the per-tile lookup takes no class-level lock.
-    private static final ConcurrentHashMap<String, Image> imageCache = new ConcurrentHashMap<>();
+    private static final Map<String, Image> imageCache = new ConcurrentHashMap<>();
 
     /** The tiles' picture cache: final and initialized with the class, so nothing to guard; asked per tile per repaint. */
     public static Map<String,Image> imageCache()
@@ -339,7 +339,7 @@ public final class LayoutLabel extends JLabel implements DeviceTile
 
                                // A tail question waiting on the diagram takes the click before the sensor flips
                                // (FR-100).
-                               if (tcUI != null && tcUI.diagramClickTaken(LayoutLabel.this, e.getClickCount())) return;
+                               if (tcUI.diagramClickTaken(LayoutLabel.this, e.getClickCount())) return;
 
                                component.execSwitching();
 
