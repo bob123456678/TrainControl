@@ -3168,9 +3168,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      */
     public Map<String, String[]> whereTheTrainsAre()
     {
-        if (this.model == null || !this.model.hasAutoLayout()) return new LinkedHashMap<>();
-
-        return whereTheTrainsAre(this.model.getAutoLayout());
+        return whereTheTrainsAre(this.model == null ? null : this.model.getAutoLayoutIfLoaded());
     }
 
     /**
@@ -3324,46 +3322,55 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     {
         editorWindows.editorWindowClosed();
     }
+    
     @Override
     public void autonomyEditorClosed()
     {
         editorWindows.autonomyEditorClosed();
     }
+    
     @Override
     public void autonomyEditorClosedFromTheEditor(Runnable then)
     {
         editorWindows.autonomyEditorClosedFromTheEditor(then);
     }
+    
     @Override
     public void openCarryingTheClick(boolean clicked, String findingFilter, Runnable open)
     {
         editorWindows.openCarryingTheClick(clicked, findingFilter, open);
     }
+    
     @Override
     public AutonomySession editableAutonomySession()
     {
         return editorWindows.editableAutonomySession();
     }
+    
     @Override
     public void selectLayoutPage(String page)
     {
         editorWindows.selectLayoutPage(page);
     }
+    
     @Override
     public void rememberEditorChoice(boolean autonomy)
     {
         editorWindows.rememberEditorChoice(autonomy);
     }
+    
     @Override
     public void setEditLayoutEnabled(boolean enabled)
     {
         editorWindows.setEditLayoutEnabled(enabled);
     }
+    
     @Override
     public void sortPagesByName(DiagramEditing from)
     {
         layoutFileActions.sortPagesByName(from);
     }
+    
     @Override
     public void movePage(int by, DiagramEditing from)
     {
