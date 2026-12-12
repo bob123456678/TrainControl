@@ -17004,21 +17004,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** The Auto tab's settings, holding the form's controls. */
     private final AutonomySettingsTab autonomySettingsTab;
 
-
-
-
-
-
-
-
-
-
-
-
-
-
-
-    
     /**
      * Updates the visibility of certain points and edges
      */
@@ -17799,7 +17784,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             return c;
         }
     }
-    
     
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JButton AButton;
