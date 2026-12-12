@@ -655,20 +655,20 @@ public class testDiagramLooksRight
     {
         // WHETHER IT WAS STORED, not what the accessor answers: writing back a captured default would materialize the
         // preference on a machine that never set it.
-        boolean had = TrainControlUI.getPrefs().get(TrainControlUI.STATION_LABELS_GREY, null) != null;
+        boolean had = TrainControlUI.getPrefs().get(org.traincontrol.util.Preference.GRAY_STATION_LABELS.key, null) != null;
 
-        boolean was = TrainControlUI.stationLabelsAreGrey();
+        boolean was = org.traincontrol.util.Preference.GRAY_STATION_LABELS.flag();
 
         try
         {
             // GRAY WHEN NOTHING HAS BEEN CHOSEN, blue being the optional setting via the existing preference
-            TrainControlUI.getPrefs().remove(TrainControlUI.STATION_LABELS_GREY);
+            TrainControlUI.getPrefs().remove(org.traincontrol.util.Preference.GRAY_STATION_LABELS.key);
 
             assertEquals(org.traincontrol.gui.layout.StationCaption.restingFill(),
                 org.traincontrol.gui.layout.StationCaption.PILL_GREY,
                 "with nothing chosen the station labels are not grey, which is the default now");
 
-            TrainControlUI.getPrefs().putBoolean(TrainControlUI.STATION_LABELS_GREY, false);
+            TrainControlUI.getPrefs().putBoolean(org.traincontrol.util.Preference.GRAY_STATION_LABELS.key, false);
 
             assertEquals(org.traincontrol.gui.layout.StationCaption.restingFill(),
                 org.traincontrol.gui.layout.StationCaption.PILL_AT_REST,
@@ -678,7 +678,7 @@ public class testDiagramLooksRight
                 org.traincontrol.gui.layout.StationCaption.restingFill()), java.awt.Color.WHITE,
                 "white text on the blue is the look that was asked for");
 
-            TrainControlUI.getPrefs().putBoolean(TrainControlUI.STATION_LABELS_GREY, true);
+            TrainControlUI.getPrefs().putBoolean(org.traincontrol.util.Preference.GRAY_STATION_LABELS.key, true);
 
             assertEquals(org.traincontrol.gui.layout.StationCaption.restingFill(),
                 org.traincontrol.gui.layout.StationCaption.PILL_GREY,
@@ -693,12 +693,12 @@ public class testDiagramLooksRight
         finally
         {
             // Put back as it was, INCLUDING never having been set.
-            if (had) TrainControlUI.getPrefs().putBoolean(TrainControlUI.STATION_LABELS_GREY, was);
-            else TrainControlUI.getPrefs().remove(TrainControlUI.STATION_LABELS_GREY);
+            if (had) TrainControlUI.getPrefs().putBoolean(org.traincontrol.util.Preference.GRAY_STATION_LABELS.key, was);
+            else TrainControlUI.getPrefs().remove(org.traincontrol.util.Preference.GRAY_STATION_LABELS.key);
         }
 
         // The finally above has just written this, so this guards only that the RESTORE ran.
-        assertEquals(TrainControlUI.stationLabelsAreGrey(), was,
+        assertEquals(org.traincontrol.util.Preference.GRAY_STATION_LABELS.flag(), was,
             "this test left the operator's own preference changed");
     }
 

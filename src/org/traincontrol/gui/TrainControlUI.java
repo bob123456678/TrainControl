@@ -171,6 +171,7 @@ import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.layout.LayoutMenus;
 import org.traincontrol.gui.layout.LayoutPopupWindow;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.gui.layout.DiagramEditing;
 import org.traincontrol.gui.locomotive.CurrentKeyRow;
 import org.traincontrol.gui.locomotive.LocomotiveActions;
 import org.traincontrol.gui.locomotive.LocomotiveButtonTransferHandler;
@@ -259,7 +260,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     RouteEditorWindow.Main, RouteContextMenu.Main, TimetableTab.Main, RestoreAction.Main, UpdateFlow.Main,
     LogExport.Main, AccessoryCountsExport.Main, WindowSetupHost.Main, AutonomyEditorPanel.Main,
     TailCrossedPrompt.Main, AutonomyLocomotiveStatus.Main, CaptionVisibility.Main, CoveredTrackView.Main,
-    StationCaptionText.Main, JsonExportPanel.Main, DiagramHost
+    StationCaptionText.Main, JsonExportPanel.Main, DiagramHost, LayoutEditor.Main
 {
     // External resources
     private static final String DEMO_LAYOUT_OUTPUT_PATH = "sample_layout/";
@@ -284,32 +285,14 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** This computer's last layout folder, kept when switching to the Central Station's layout (OB-308). */
     public static final String LAST_LOCAL_LAYOUT_PREF = Preference.LAST_LOCAL_LAYOUT.key;
 
-    /** The layout folders opened lately, most recent first, one per line (FR-145). */
-    public static final String RECENT_LAYOUTS_PREF = Preference.RECENT_LAYOUTS.key;
     private static final String SLIDER_SETTING_PREF = Preference.SLIDERS_CHANGE_ACTIVE_LOC.key;
-
-    /** Whether station captions are drawn light gray instead of the theme blue (FR-031); app-wide, not per folder. */
-    public static final String STATION_LABELS_GREY = Preference.GRAY_STATION_LABELS.key;
-
-    /** Whether the ordinary track diagram draws the one-way arrows (FR-037).  On by default. */
-    public static final String DIAGRAM_RESTRICTION_ARROWS = Preference.RESTRICTION_ARROWS.key;
-
-    public static final String DIAGRAM_ALLOWED_DIRECTIONS = Preference.ALLOWED_DIRECTIONS.key;
 
     /** Mapping pages in this installation, per FOLDER: the count must agree with that folder's UIState.data */
     private static final String LOC_MAPPING_PAGES_PREF = Preference.LOC_MAPPING_PAGES.key;
 
-    public static final String EDITOR_GRID_PREF = Preference.EDITOR_GRID.key;
-
     private static final String ROUTE_SORT_PREF = Preference.ROUTES_BY_NAME.key;
     private static final String ONTOP_SETTING_PREF = Preference.ALWAYS_ON_TOP.key;
     private static final String MENUBAR_SETTING_PREF = Preference.MENU_BAR.key;
-
-    /** Whether a simulation echoes every command sent, as a Central Station would; debug and simulation only. */
-    public static final String ECHO_COMMANDS_PREF = Preference.ECHO_COMMANDS.key;
-
-    /** Whether the diagram shows the captions of stations autonomy cannot choose.  On by default. */
-    public static final String SHOW_INACTIVE_LABELS_PREF = Preference.INACTIVE_LABELS.key;
 
     // Keys no longer read have no constant (AutoSave, ShowCoordinates, HideReversingEdges, ShowHomeLocomotives,
     // HideReversing, HideInactive, ShowStationLength); their stored values remain, so none may take another meaning.
@@ -1215,13 +1198,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public static boolean diagramShowsAllowedDirections()
     {
         return Preference.ALLOWED_DIRECTIONS.flag();
-    }
-
-    /** Whether station captions are light gray (FR-031).  Static: the asker is a LABEL, with no window to ask. */
-    public static boolean stationLabelsAreGrey()
-    {
-        // Gray by default; somebody who chose blue keeps it.
-        return Preference.GRAY_STATION_LABELS.flag();
     }
 
     public static Preferences getPrefs()
@@ -3341,6 +3317,57 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public EditorWindows editorWindows()
     {
         return this.editorWindows;
+    }
+
+    @Override
+    public void editorWindowClosed()
+    {
+        editorWindows.editorWindowClosed();
+    }
+    @Override
+    public void autonomyEditorClosed()
+    {
+        editorWindows.autonomyEditorClosed();
+    }
+    @Override
+    public void autonomyEditorClosedFromTheEditor(Runnable then)
+    {
+        editorWindows.autonomyEditorClosedFromTheEditor(then);
+    }
+    @Override
+    public void openCarryingTheClick(boolean clicked, String findingFilter, Runnable open)
+    {
+        editorWindows.openCarryingTheClick(clicked, findingFilter, open);
+    }
+    @Override
+    public AutonomySession editableAutonomySession()
+    {
+        return editorWindows.editableAutonomySession();
+    }
+    @Override
+    public void selectLayoutPage(String page)
+    {
+        editorWindows.selectLayoutPage(page);
+    }
+    @Override
+    public void rememberEditorChoice(boolean autonomy)
+    {
+        editorWindows.rememberEditorChoice(autonomy);
+    }
+    @Override
+    public void setEditLayoutEnabled(boolean enabled)
+    {
+        editorWindows.setEditLayoutEnabled(enabled);
+    }
+    @Override
+    public void sortPagesByName(DiagramEditing from)
+    {
+        layoutFileActions.sortPagesByName(from);
+    }
+    @Override
+    public void movePage(int by, DiagramEditing from)
+    {
+        layoutFileActions.movePage(by, from);
     }
 
     /** The diagram's keyboard gestures and the turns they write. */

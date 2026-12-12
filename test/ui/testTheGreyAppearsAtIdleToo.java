@@ -150,11 +150,11 @@ public class testTheGreyAppearsAtIdleToo
         // orange line measured here.  Put back by the teardown.
         java.util.prefs.Preferences prefs = TrainControlUI.getPrefs();
 
-        restrictionsWere = prefs.get(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, null);
-        allowedWere = prefs.get(TrainControlUI.DIAGRAM_ALLOWED_DIRECTIONS, null);
+        restrictionsWere = prefs.get(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, null);
+        allowedWere = prefs.get(org.traincontrol.util.Preference.ALLOWED_DIRECTIONS.key, null);
 
-        prefs.putBoolean(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, false);
-        prefs.putBoolean(TrainControlUI.DIAGRAM_ALLOWED_DIRECTIONS, false);
+        prefs.putBoolean(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, false);
+        prefs.putBoolean(org.traincontrol.util.Preference.ALLOWED_DIRECTIONS.key, false);
 
         // THE FROZEN COPY, NOT THE RAILWAY HE IS OPERATING (OB-111): `Scenario.folderFor` cannot spell its way out to
         // the operator's own railway, and `LayoutSandbox` copies what it names before anything reads it.
@@ -295,11 +295,11 @@ public class testTheGreyAppearsAtIdleToo
 
             java.util.prefs.Preferences prefs = TrainControlUI.getPrefs();
 
-            if (restrictionsWere == null) prefs.remove(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS);
-            else prefs.put(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, restrictionsWere);
+            if (restrictionsWere == null) prefs.remove(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key);
+            else prefs.put(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, restrictionsWere);
 
-            if (allowedWere == null) prefs.remove(TrainControlUI.DIAGRAM_ALLOWED_DIRECTIONS);
-            else prefs.put(TrainControlUI.DIAGRAM_ALLOWED_DIRECTIONS, allowedWere);
+            if (allowedWere == null) prefs.remove(org.traincontrol.util.Preference.ALLOWED_DIRECTIONS.key);
+            else prefs.put(org.traincontrol.util.Preference.ALLOWED_DIRECTIONS.key, allowedWere);
         }
     }
 
@@ -775,7 +775,7 @@ public class testTheGreyAppearsAtIdleToo
      */
     private static void paintWhileRunning() throws Exception
     {
-        TrainControlUI.getPrefs().putBoolean(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, true);
+        TrainControlUI.getPrefs().putBoolean(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, true);
 
         if (!chooseTheSquaresWhileRunning())
         {
@@ -827,7 +827,7 @@ public class testTheGreyAppearsAtIdleToo
 
         setRunning(false);
 
-        TrainControlUI.getPrefs().putBoolean(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, false);
+        TrainControlUI.getPrefs().putBoolean(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, false);
     }
 
     /**

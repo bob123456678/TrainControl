@@ -193,11 +193,11 @@ public class testTheOverlayBoxDuringARun
     public void testEverySquareATrainHoldsIsRedrawnWhenTheBoxIsClicked() throws Exception
     {
         java.util.prefs.Preferences prefs = TrainControlUI.getPrefs();
-        String arrows = prefs.get(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, null);
+        String arrows = prefs.get(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, null);
 
         try
         {
-            prefs.putBoolean(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, false);
+            prefs.putBoolean(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, false);
             tick(false);
             tick(true);
             support.CoveredMarks.refresh(ui);
@@ -222,8 +222,8 @@ public class testTheOverlayBoxDuringARun
         }
         finally
         {
-            if (arrows == null) prefs.remove(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS);
-            else prefs.put(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, arrows);
+            if (arrows == null) prefs.remove(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key);
+            else prefs.put(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, arrows);
 
             tick(false);
             tick(true);
@@ -241,11 +241,11 @@ public class testTheOverlayBoxDuringARun
     public void testHeldTrackTheLineDoesNotReachIsRedrawnWhenTheBoxIsClicked() throws Exception
     {
         java.util.prefs.Preferences prefs = TrainControlUI.getPrefs();
-        String arrows = prefs.get(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, null);
+        String arrows = prefs.get(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, null);
 
         try
         {
-            prefs.putBoolean(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, false);
+            prefs.putBoolean(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, false);
             SwingUtilities.invokeAndWait(() -> support.TileLengths.measureEveryTileAs(session, train.getTrainLength()));
             tick(false);
             tick(true);
@@ -271,8 +271,8 @@ public class testTheOverlayBoxDuringARun
         {
             SwingUtilities.invokeAndWait(() -> support.TileLengths.measureEveryTileAs(session, 1));
 
-            if (arrows == null) prefs.remove(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS);
-            else prefs.put(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, arrows);
+            if (arrows == null) prefs.remove(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key);
+            else prefs.put(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, arrows);
 
             tick(false);
             tick(true);

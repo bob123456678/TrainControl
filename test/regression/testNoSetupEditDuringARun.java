@@ -2885,7 +2885,7 @@ public class testNoSetupEditDuringARun
 
         boolean echoWas = org.traincontrol.marklin.MarklinControlStation.DEBUG_SIMULATE_PACKETS;
 
-        boolean storedWas = TrainControlUI.getPrefs().getBoolean(TrainControlUI.ECHO_COMMANDS_PREF, false);
+        boolean storedWas = TrainControlUI.getPrefs().getBoolean(org.traincontrol.util.Preference.ECHO_COMMANDS.key, false);
 
         final java.util.concurrent.atomic.AtomicBoolean going = new java.util.concurrent.atomic.AtomicBoolean(true);
 
@@ -2895,7 +2895,7 @@ public class testNoSetupEditDuringARun
                 + " debug simulation");
 
             // THE STORED CHOICE OFF, and somebody there to be told
-            TrainControlUI.getPrefs().putBoolean(TrainControlUI.ECHO_COMMANDS_PREF, false);
+            TrainControlUI.getPrefs().putBoolean(org.traincontrol.util.Preference.ECHO_COMMANDS.key, false);
 
             org.traincontrol.marklin.MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;
 
@@ -2943,7 +2943,7 @@ public class testNoSetupEditDuringARun
 
             org.traincontrol.marklin.MarklinControlStation.DEBUG_SIMULATE_PACKETS = echoWas;
 
-            TrainControlUI.getPrefs().putBoolean(TrainControlUI.ECHO_COMMANDS_PREF, storedWas);
+            TrainControlUI.getPrefs().putBoolean(org.traincontrol.util.Preference.ECHO_COMMANDS.key, storedWas);
         });
     }
 

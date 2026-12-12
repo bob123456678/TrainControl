@@ -1386,15 +1386,15 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
         java.util.prefs.Preferences prefs = org.traincontrol.gui.TrainControlUI.getPrefs();
 
         boolean had = prefs.get(
-            org.traincontrol.gui.TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, null) != null;
+            org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, null) != null;
 
         boolean was = prefs.getBoolean(
-            org.traincontrol.gui.TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, true);
+            org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, true);
 
         try
         {
             org.traincontrol.gui.TrainControlUI.getPrefs().putBoolean(
-                org.traincontrol.gui.TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, false);
+                org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, false);
 
             org.traincontrol.automationui.TileAnnotation off = session.staticAnnotationFor(straight);
 
@@ -1403,7 +1403,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
                 + "default has stopped being a bare diagram");
 
             org.traincontrol.gui.TrainControlUI.getPrefs().putBoolean(
-                org.traincontrol.gui.TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, true);
+                org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, true);
 
             org.traincontrol.automationui.TileAnnotation on = session.staticAnnotationFor(straight);
 
@@ -1422,11 +1422,11 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
             if (had)
             {
                 prefs.putBoolean(
-                    org.traincontrol.gui.TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, was);
+                    org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, was);
             }
             else
             {
-                prefs.remove(org.traincontrol.gui.TrainControlUI.DIAGRAM_RESTRICTION_ARROWS);
+                prefs.remove(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key);
             }
         }
     }
@@ -1469,14 +1469,14 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
         java.util.prefs.Preferences prefs = org.traincontrol.gui.TrainControlUI.getPrefs();
 
         boolean had = prefs.get(
-            org.traincontrol.gui.TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, null) != null;
+            org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, null) != null;
         boolean was = prefs.getBoolean(
-            org.traincontrol.gui.TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, true);
+            org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, true);
 
         try
         {
             prefs.putBoolean(
-                org.traincontrol.gui.TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, false);
+                org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, false);
 
             org.traincontrol.automationui.TileAnnotation off =
                 session.staticAnnotationFor(station);
@@ -1487,7 +1487,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
                 + "chevrons - which is the half-working state the coupling was asked for to stop");
 
             prefs.putBoolean(
-                org.traincontrol.gui.TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, true);
+                org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, true);
 
             org.traincontrol.automationui.TileAnnotation on =
                 session.staticAnnotationFor(station);
@@ -1503,11 +1503,11 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
             if (had)
             {
                 prefs.putBoolean(
-                    org.traincontrol.gui.TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, was);
+                    org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, was);
             }
             else
             {
-                prefs.remove(org.traincontrol.gui.TrainControlUI.DIAGRAM_RESTRICTION_ARROWS);
+                prefs.remove(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key);
             }
         }
     }

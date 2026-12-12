@@ -8,7 +8,6 @@ import javax.swing.JPopupMenu;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.base.Route;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.gui.layout.LayoutGrid;
@@ -54,7 +53,7 @@ final class LayoutEditorContextMenu extends JPopupMenu
         return item;
     }
 
-    public LayoutEditorContextMenu(LayoutEditor edit, TrainControlUI ui, LayoutLabel label, LayoutDiagramComponent component)
+    public LayoutEditorContextMenu(LayoutEditor edit, LayoutEditor.Main ui, LayoutLabel label, LayoutDiagramComponent component)
     {        
         this.owner = edit;
 
@@ -248,7 +247,7 @@ final class LayoutEditorContextMenu extends JPopupMenu
                             {
                                 javax.swing.SwingUtilities.invokeLater(() -> 
                                 {
-                                    ui.pressFromWindow(edit, () -> ui.routeListPanel().editRoute(route.getName()));
+                                    ui.pressFromWindow(edit, () -> ui.editRoute(route.getName()));
                                 });
                             }
                             catch (Exception e)

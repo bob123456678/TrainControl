@@ -24,12 +24,12 @@ public class testDiagramDrawingSettings
     {
         java.util.prefs.Preferences prefs = TrainControlUI.getPrefs();
 
-        boolean had = prefs.get(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, null) != null;
-        boolean was = prefs.getBoolean(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, true);
+        boolean had = prefs.get(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, null) != null;
+        boolean was = prefs.getBoolean(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, true);
 
         try
         {
-            prefs.remove(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS);
+            prefs.remove(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key);
 
             assertTrue(Reflect.<Boolean>call(TrainControlUI.class, null, "diagramShowsRestrictionArrows"),
                 "with nothing stored, the travel restrictions are off - so a new installation shows "
@@ -37,8 +37,8 @@ public class testDiagramDrawingSettings
         }
         finally
         {
-            if (had) prefs.putBoolean(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, was);
-            else prefs.remove(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS);
+            if (had) prefs.putBoolean(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, was);
+            else prefs.remove(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key);
         }
     }
 
@@ -210,25 +210,23 @@ public class testDiagramDrawingSettings
                 "public void showStaticAutonomyLayer(boolean show)"),
             java.util.Arrays.asList(1, 1), readers);
 
-        // The METHOD NAME is not the coupling; the STORED PREFERENCE is: reading DIAGRAM_RESTRICTION_ARROWS out of
+        // The METHOD NAME is not the coupling; the STORED PREFERENCE is: reading its key out of
         // Preferences directly would couple the two windows while leaving the check above satisfied.
         String keyNamed = "the stored preference key is now named somewhere beyond its declaration, its registry entry"
             + " and the menu's write - if it is the autonomy editor reading it directly, bypassing "
             + "diagramShowsRestrictionArrows() rather than calling it, that is the coupling Adam asked to "
             + "avoid, reached by a different door";
 
-        assertEquals(SourceOf.occurrences("DIAGRAM_RESTRICTION_ARROWS"), 1, keyNamed);
+        assertEquals(SourceOf.occurrences("DIAGRAM_RESTRICTION_ARROWS"), 0, keyNamed);
         assertEquals(SourceOf.occurrences("\"DiagramRestrictionArrows\""), 1, keyNamed);
 
-        // Place by place as well: the window's alias, and the menu's tick and write (the registry entry spells the key).
-        assertEquals(countsIn("DIAGRAM_RESTRICTION_ARROWS", "public static final String DIAGRAM_RESTRICTION_ARROWS"),
-            java.util.Arrays.asList(1), keyNamed);
+        // Place by place as well: the menu's tick and write (the registry entry spells the key).
         assertEquals(countsIn("Preference.RESTRICTION_ARROWS", "void buildDiagramDrawingMenu()"),
             java.util.Arrays.asList(2), keyNamed);
 
         // And the entry that reads it: only the accessor, the menu's tick and the session's static annotation, beside
-        // the window's alias of its key and the menu's write.
-        assertEquals(SourceOf.occurrences("Preference.RESTRICTION_ARROWS"), 5, keyNamed);
+        // the menu's write.
+        assertEquals(SourceOf.occurrences("Preference.RESTRICTION_ARROWS"), 4, keyNamed);
         assertEquals(countsIn("Preference.RESTRICTION_ARROWS.flag(", "public TileAnnotation staticAnnotationFor(TileKey tile)"),
             java.util.Arrays.asList(1), keyNamed);
     }

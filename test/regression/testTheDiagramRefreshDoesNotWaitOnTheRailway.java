@@ -319,7 +319,7 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
 
         final boolean was = org.traincontrol.util.Preference.INACTIVE_LABELS.flag();
 
-        prefs.putBoolean(TrainControlUI.SHOW_INACTIVE_LABELS_PREF, false);
+        prefs.putBoolean(org.traincontrol.util.Preference.INACTIVE_LABELS.key, false);
 
         try
         {
@@ -352,7 +352,7 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
         }
         finally
         {
-            prefs.putBoolean(TrainControlUI.SHOW_INACTIVE_LABELS_PREF, was);
+            prefs.putBoolean(org.traincontrol.util.Preference.INACTIVE_LABELS.key, was);
         }
     }
 

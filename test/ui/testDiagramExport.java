@@ -322,10 +322,10 @@ public class testDiagramExport
         // WHETHER IT WAS STORED, not what the accessor answers: writing the accessor's default back materializes a
         // preference on a machine that never set one, which a later change of default could not reach.  Both keys,
         // because this test writes both: the grid's, which decides, and the retired one, which must not.
-        boolean gridStored = TrainControlUI.getPrefs().get(TrainControlUI.EDITOR_GRID_PREF, null) != null;
+        boolean gridStored = TrainControlUI.getPrefs().get(org.traincontrol.util.Preference.EDITOR_GRID.key, null) != null;
 
         boolean gridWas = TrainControlUI.getPrefs().getBoolean(
-            TrainControlUI.EDITOR_GRID_PREF, false);
+            org.traincontrol.util.Preference.EDITOR_GRID.key, false);
 
         boolean retiredStored = TrainControlUI.getPrefs().get(RETIRED_COORDINATES_PREF, null) != null;
 
@@ -342,7 +342,7 @@ public class testDiagramExport
 
             for (final boolean on : new boolean[] { true, false })
             {
-                TrainControlUI.getPrefs().putBoolean(TrainControlUI.EDITOR_GRID_PREF, on);
+                TrainControlUI.getPrefs().putBoolean(org.traincontrol.util.Preference.EDITOR_GRID.key, on);
 
                 // THE EDITOR, which is one of the two windows that should carry it.
                 final javax.swing.JPanel forEditor = new javax.swing.JPanel();
@@ -388,7 +388,7 @@ public class testDiagramExport
             // and the defaults are asked, since the loop above proves only that the numbers follow a STORED grid
             // setting.
             TrainControlUI.getPrefs().remove(RETIRED_COORDINATES_PREF);
-            TrainControlUI.getPrefs().remove(TrainControlUI.EDITOR_GRID_PREF);
+            TrainControlUI.getPrefs().remove(org.traincontrol.util.Preference.EDITOR_GRID.key);
 
             final javax.swing.JPanel fresh = new javax.swing.JPanel();
             final org.traincontrol.gui.layout.LayoutGrid[] outOfTheBox = new org.traincontrol.gui.layout.LayoutGrid[1];
@@ -404,8 +404,8 @@ public class testDiagramExport
         }
         finally
         {
-            if (gridStored) TrainControlUI.getPrefs().putBoolean(TrainControlUI.EDITOR_GRID_PREF, gridWas);
-            else TrainControlUI.getPrefs().remove(TrainControlUI.EDITOR_GRID_PREF);
+            if (gridStored) TrainControlUI.getPrefs().putBoolean(org.traincontrol.util.Preference.EDITOR_GRID.key, gridWas);
+            else TrainControlUI.getPrefs().remove(org.traincontrol.util.Preference.EDITOR_GRID.key);
 
             if (retiredStored) TrainControlUI.getPrefs().putBoolean(RETIRED_COORDINATES_PREF, retiredWas);
             else TrainControlUI.getPrefs().remove(RETIRED_COORDINATES_PREF);
