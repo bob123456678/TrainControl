@@ -1888,6 +1888,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return autonomyOverlayToggle;
     }
 
+    /** Whether the overlay strip exists and shows the overlay. */
+    public boolean overlayShown()
+    {
+        return autonomyOverlayToggle != null && autonomyOverlayToggle.isOverlayShown();
+    }
+
     public AutonomyOverlayToggle newAutonomyOverlayToggle()
     {
         autonomyOverlayToggle = new AutonomyOverlayToggle(this);
