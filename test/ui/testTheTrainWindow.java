@@ -1713,6 +1713,42 @@ public class testTheTrainWindow
     }
 
     /**
+     * Station Settings opened from the track diagram goes read-only, saying why on its strip, once its watch sees an
+     * editor open over the diagram's setup.
+     *
+     * MUTATION: have `TrainControlUI.isLayoutEditorOpen` answer false, and this fails.
+     */
+    @Test(timeOut = 180000)
+    public void testADiagramWindowIsHeldOnceAnEditorOpens() throws Exception
+    {
+        Mouse.choose(AskingWindows.itemOf(AskingWindows.menuOn(ui, ui, aSquareWithATrain()),
+            I18n.t("autosetup.ui.menuStationSettings")));
+        Components.settle();
+
+        StationSettingsWindow window = StationDoors.showing(StationSettingsWindow.class);
+
+        assertNotNull(window, "Station Settings did not open from the track diagram");
+
+        try
+        {
+            assertFalse(Components.onTheEventThread(window::isReadOnly), "precondition: read-only at rest");
+
+            editor = support.FrozenEditor.editorOn(model, ui, session, PAGE);
+
+            assertTrue(Components.waitFor(() -> Components.onTheEventThread(ui.editorWindows()::isLayoutEditorOpen), 10000),
+                "precondition: the editor did not open");
+            assertTrue(Components.waitFor(() -> Components.onTheEventThread(window::isReadOnly), 10000),
+                "the track diagram's Station Settings stayed editable with an editor open");
+            assertEquals(StationDoors.said(window, "station.strip"), I18n.t("autosetup.ui.menuEditorOpen"),
+                "the window did not say the editor holds the setup");
+        }
+        finally
+        {
+            SwingUtilities.invokeAndWait(window::dispose);
+        }
+    }
+
+    /**
      * Hovering an (i) holds every tooltip up long enough to read, and only while the pointer is on it: a window closed
      * under the pointer, or a second arrival with no leaving between, still leaves the dismiss delay as it was.
      *
