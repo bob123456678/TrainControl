@@ -507,6 +507,7 @@ public class testControlStationFaults
 
         set(ui, "locMapping", pages);
         set(ui, "popups", new java.util.ArrayList<>());
+        set(ui, "autonomyLifecycle", new org.traincontrol.gui.autonomy.AutonomyLifecycle(ui, null));
 
         byte[] was = live.exists() ? java.nio.file.Files.readAllBytes(live.toPath()) : null;
 

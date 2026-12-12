@@ -2080,7 +2080,8 @@ public class testNoSetupEditWhileARouteRuns
         final Class<?> menuClass = Class.forName("org.traincontrol.gui.autonomy.TimetableContextMenu$RightClickMenu");
 
         final java.lang.reflect.Constructor<?> make = menuClass.getDeclaredConstructor(
-            org.traincontrol.gui.autonomy.TimetableContextMenu.class, TrainControlUI.class, java.awt.event.MouseEvent.class);
+            org.traincontrol.gui.autonomy.TimetableContextMenu.class, org.traincontrol.gui.autonomy.TimetableTab.Main.class,
+            java.awt.event.MouseEvent.class);
 
         make.setAccessible(true);
 
