@@ -389,7 +389,7 @@ public class testTilePicturesArriveTogether
         try
         {
             java.util.concurrent.Future<?> done = (java.util.concurrent.Future<?>) Reflect.method(LayoutLabel.class,
-                "decodeOnce", LayoutDiagramComponent.class, int.class, boolean.class, TrainControlUI.class)
+                "decodeOnce", LayoutDiagramComponent.class, int.class, boolean.class, org.traincontrol.gui.layout.DiagramHost.class)
                 .invoke(null, square, size, false, ui);
 
             sensor.setState(false);

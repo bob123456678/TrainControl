@@ -750,7 +750,7 @@ public class testPicturesAreSharpOnAScaledScreen
                 try
                 {
                     support.Reflect.method(org.traincontrol.gui.layout.LayoutGrid.class, "pickUp", StationCaption.class,
-                        javax.swing.JLabel.class, java.awt.Point.class, LayoutEditor.class)
+                        javax.swing.JLabel.class, java.awt.Point.class, org.traincontrol.gui.layout.DiagramEditing.class)
                         .invoke(null, caption, caption, new java.awt.Point(5, 5), editor.get());
                 }
                 catch (ReflectiveOperationException e)

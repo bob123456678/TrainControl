@@ -375,7 +375,7 @@ public class testAClosedWindowAndItsStationLetGo
     private static CompletableFuture<Void> decode(LayoutDiagramComponent c, int size, TrainControlUI ui) throws Exception
     {
         return (CompletableFuture<Void>) Reflect.method(LayoutLabel.class, "decodeOnce", LayoutDiagramComponent.class,
-            int.class, boolean.class, TrainControlUI.class).invoke(null, c, size, false, ui);
+            int.class, boolean.class, org.traincontrol.gui.layout.DiagramHost.class).invoke(null, c, size, false, ui);
     }
 
     /** Closes the window and its station as a program does, then the sandbox. */
