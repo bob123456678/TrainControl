@@ -147,6 +147,7 @@ import org.traincontrol.gui.autonomy.AutonomySettingsTab;
 import org.traincontrol.gui.autonomy.CaptionVisibility;
 import org.traincontrol.gui.autonomy.CoveredTrackView;
 import org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu;
+import org.traincontrol.gui.autonomy.DiagramTrainKeys;
 import org.traincontrol.gui.autonomy.JsonExportPanel;
 import org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus;
 import org.traincontrol.gui.autonomy.ReturnHomeController;
@@ -163,7 +164,6 @@ import org.traincontrol.gui.autonomy.TimetableContextMenu;
 import org.traincontrol.gui.autonomy.TailCrossedPrompt;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.autonomyeditor.LiveSetupMenus;
-import org.traincontrol.gui.layout.DiagramTrainKeys;
 import org.traincontrol.gui.layout.LayoutFileActions;
 import org.traincontrol.gui.layout.LayoutGrid;
 import org.traincontrol.gui.layout.LayoutLabel;
@@ -3269,6 +3269,18 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public DiagramTrainKeys diagramLocGestures()
     {
         return this.diagramLocGestures;
+    }
+
+    /** The diagram square under the pointer, for the keys; page null when the pointer left the diagram. */
+    public void hoveredTile(String page, int x, int y)
+    {
+        this.diagramLocGestures.setHoveredDiagramTile(page, x, y);
+    }
+
+    /** The station on a square, for a right-click on the track: see `DiagramTrainKeys.autonomyStationAt`. */
+    public TileGraph.TileKey autonomyStationAt(String onPage, int x, int y)
+    {
+        return this.diagramLocGestures.autonomyStationAt(onPage, x, y);
     }
 
     /**

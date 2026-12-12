@@ -214,7 +214,7 @@ public class testAPastedTrainFacesTheWayTheOperatorChose
                     + ", though " + SQUARE_NAME + " is no station");
             }
 
-            Field cut = Reflect.field(org.traincontrol.gui.layout.DiagramTrainKeys.class, "cutLocomotive");
+            Field cut = Reflect.field(org.traincontrol.gui.autonomy.DiagramTrainKeys.class, "cutLocomotive");
 
             assertSame(cut.get(ui.diagramLocGestures), train, "the refused paste took the train off the clipboard");
         }
@@ -416,9 +416,9 @@ public class testAPastedTrainFacesTheWayTheOperatorChose
 
         // WHAT CONTROL+X LEAVES BEHIND, set directly: the train on the clipboard and no remembered
         // heading, so the facing comes from the question and nothing else.
-        Field cut = Reflect.field(org.traincontrol.gui.layout.DiagramTrainKeys.class, "cutLocomotive");
+        Field cut = Reflect.field(org.traincontrol.gui.autonomy.DiagramTrainKeys.class, "cutLocomotive");
 
-        Field cutFacing = Reflect.field(org.traincontrol.gui.layout.DiagramTrainKeys.class, "cutFacing");
+        Field cutFacing = Reflect.field(org.traincontrol.gui.autonomy.DiagramTrainKeys.class, "cutFacing");
 
         final Method gesture =
             Reflect.method(TrainControlUI.class, "locomotiveGestureOnDiagram", int.class, boolean.class);

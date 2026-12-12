@@ -278,14 +278,14 @@ public final class LayoutLabel extends JLabel implements DeviceTile
                 {
                     // From the label's own square, not from what is drawn on it: a station's name sits on blank space
                     // beside the platform and must stay aimable.
-                    tcUI.diagramLocGestures.setHoveredDiagramTile(hovering.autonomyPage,
+                    tcUI.hoveredTile(hovering.autonomyPage,
                         hovering.squareX, hovering.squareY);
                 }
 
                 @Override
                 public void mouseExited(MouseEvent e)
                 {
-                    tcUI.diagramLocGestures.setHoveredDiagramTile(null, -1, -1);
+                    tcUI.hoveredTile(null, -1, -1);
                 }
             });
         }
@@ -663,7 +663,7 @@ public final class LayoutLabel extends JLabel implements DeviceTile
         // A station gets the station items; every other square gets the menu without them, so a right-click anywhere
         // leads into the autonomy setup.
         final org.traincontrol.automationui.TileGraph.TileKey station =
-            tcUI.diagramLocGestures.autonomyStationAt(autonomyPage, component.getX(), component.getY());
+            tcUI.autonomyStationAt(autonomyPage, component.getX(), component.getY());
 
         // The square itself, which the setup menu acts on whether or not anything has been made of it yet.
         final org.traincontrol.automationui.TileGraph.TileKey here =

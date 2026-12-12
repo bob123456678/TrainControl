@@ -167,7 +167,7 @@ public class testACutTrainArrivesTheWayItWouldDrive
         // GOING WEST, as he described it: the heading the cut remembered.  Set here rather than read, because what
         // the claim is about is a train cut facing west - and west is also the heading BottomMainA's westbound copy
         // holds, which is exactly what let the cut heading through.
-        Reflect.set(org.traincontrol.gui.layout.DiagramTrainKeys.class, ui.diagramLocGestures, "cutFacing", Side.W);
+        Reflect.set(org.traincontrol.gui.autonomy.DiagramTrainKeys.class, ui.diagramLocGestures, "cutFacing", Side.W);
 
         // CONTROL+V, with every question answered so nothing waits for a person.
         FacingPrompt.answerForTests(null);

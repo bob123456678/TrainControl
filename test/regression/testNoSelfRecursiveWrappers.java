@@ -135,7 +135,7 @@ public class testNoSelfRecursiveWrappers
             "TrainControlUI", "ui." },
         { "autonomyLifecycle", "src/org/traincontrol/gui/autonomy/AutonomyLifecycle.java", "AutonomyLifecycle", WINDOW,
             "TrainControlUI", "ui." },
-        { "diagramLocGestures", "src/org/traincontrol/gui/layout/DiagramTrainKeys.java", "DiagramTrainKeys", WINDOW,
+        { "diagramLocGestures", "src/org/traincontrol/gui/autonomy/DiagramTrainKeys.java", "DiagramTrainKeys", WINDOW,
             "TrainControlUI", "ui." },
         { "connectingNotice", "src/org/traincontrol/gui/ConnectingNotice.java", "ConnectingNotice", WINDOW,
             "TrainControlUI", "ui." },

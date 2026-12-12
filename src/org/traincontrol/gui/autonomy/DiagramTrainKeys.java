@@ -1,4 +1,4 @@
-package org.traincontrol.gui.layout;
+package org.traincontrol.gui.autonomy;
 
 import java.awt.event.KeyEvent;
 import java.util.Map;
@@ -9,11 +9,6 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.autonomy.ArrivalSidePrompt;
-import org.traincontrol.gui.autonomy.AutonomyReport;
-import org.traincontrol.gui.autonomy.FacingPrompt;
-import org.traincontrol.gui.autonomy.StationCaptionText;
-import org.traincontrol.gui.autonomy.TailCrossedPrompt;
 import org.traincontrol.util.I18n;
 
 /** The diagram's keyboard gestures: cutting, pasting and clearing a train on a square, and writing its turns. */
@@ -89,7 +84,7 @@ public final class DiagramTrainKeys
      * @param onPage the page the square is actually on
      * @return the station's square, or null when there is nothing there to act on
      */
-    TileGraph.TileKey autonomyStationAt(
+    public TileGraph.TileKey autonomyStationAt(
         String onPage, int x, int y)
     {
         if (!ui.overlayShown()) return null;

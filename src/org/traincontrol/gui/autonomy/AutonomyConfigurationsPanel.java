@@ -38,7 +38,6 @@ import org.traincontrol.automationui.AutonomyChecks;
 import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.layout.DiagramTrainKeys;
 import org.traincontrol.util.Preference;
 import org.traincontrol.gui.util.OnMouse;
 import org.traincontrol.gui.widgets.QuickFileChooser;

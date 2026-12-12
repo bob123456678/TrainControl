@@ -2,11 +2,6 @@
 # that no longer occurs.  Lines only go away.
 gui.layout.DiagramExport -> gui.TrainControlUI
 gui.layout.DiagramMonitorDriver -> gui.TrainControlUI
-gui.layout.DiagramTrainKeys -> gui.autonomy.ArrivalSidePrompt
-gui.layout.DiagramTrainKeys -> gui.autonomy.AutonomyReport
-gui.layout.DiagramTrainKeys -> gui.autonomy.FacingPrompt
-gui.layout.DiagramTrainKeys -> gui.autonomy.StationCaptionText
-gui.layout.DiagramTrainKeys -> gui.autonomy.TailCrossedPrompt
 gui.layout.LayoutFileActions -> gui.TrainControlUI
 gui.layout.LayoutFileActions -> gui.layouteditor.LayoutEditor
 gui.layout.LayoutGrid -> gui.TrainControlUI

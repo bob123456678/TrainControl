@@ -8,7 +8,7 @@ import static org.testng.Assert.assertTrue;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.layout.DiagramTrainKeys;
+import org.traincontrol.gui.autonomy.DiagramTrainKeys;
 import org.traincontrol.gui.locomotive.LocomotiveActions;
 import org.traincontrol.gui.locomotive.LocomotiveIconActions;
 import org.traincontrol.gui.locomotive.LocomotiveSelectorContextMenu;

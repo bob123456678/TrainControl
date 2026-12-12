@@ -849,13 +849,13 @@ public class LayoutGrid
                             @Override
                             public void mouseEntered(MouseEvent e)
                             {
-                                ui.diagramLocGestures.setHoveredDiagramTile(station.getPage(), station.getX(), station.getY());
+                                ui.hoveredTile(station.getPage(), station.getX(), station.getY());
                             }
 
                             @Override
                             public void mouseExited(MouseEvent e)
                             {
-                                ui.diagramLocGestures.setHoveredDiagramTile(null, -1, -1);
+                                ui.hoveredTile(null, -1, -1);
                             }
 
                             @Override

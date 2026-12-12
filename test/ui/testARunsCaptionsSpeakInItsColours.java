@@ -453,7 +453,7 @@ public class testARunsCaptionsSpeakInItsColours
     /** The square the main window believes the pointer is over, or null. */
     private static String hovered(TrainControlUI ui) throws Exception
     {
-        Object tile = Reflect.get(org.traincontrol.gui.layout.DiagramTrainKeys.class, ui.diagramLocGestures(),
+        Object tile = Reflect.get(org.traincontrol.gui.autonomy.DiagramTrainKeys.class, ui.diagramLocGestures(),
             "hoveredDiagramTile");
 
         return tile == null ? null : tile.toString();

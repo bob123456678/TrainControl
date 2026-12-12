@@ -839,7 +839,7 @@ public class testTheTailCanBeGivenInTheEditor
             org.traincontrol.gui.autonomy.FacingPrompt.answerForTests(heading);
             TailCrossedPrompt.answerForTests(farthest.getFarthest().getName());
 
-            final java.lang.reflect.Field cut = Reflect.field(org.traincontrol.gui.layout.DiagramTrainKeys.class, "cutLocomotive");
+            final java.lang.reflect.Field cut = Reflect.field(org.traincontrol.gui.autonomy.DiagramTrainKeys.class, "cutLocomotive");
 
             final java.lang.reflect.Method gesture =
                 Reflect.method(TrainControlUI.class, "locomotiveGestureOnDiagram", int.class, boolean.class);
@@ -1174,7 +1174,7 @@ public class testTheTailCanBeGivenInTheEditor
 
             try
             {
-                final java.lang.reflect.Field cut = Reflect.field(org.traincontrol.gui.layout.DiagramTrainKeys.class, "cutLocomotive");
+                final java.lang.reflect.Field cut = Reflect.field(org.traincontrol.gui.autonomy.DiagramTrainKeys.class, "cutLocomotive");
 
                 final java.lang.reflect.Method gesture =
                     Reflect.method(TrainControlUI.class, "locomotiveGestureOnDiagram", int.class, boolean.class);
@@ -1227,7 +1227,7 @@ public class testTheTailCanBeGivenInTheEditor
 
             try
             {
-                final java.lang.reflect.Field cut = Reflect.field(org.traincontrol.gui.layout.DiagramTrainKeys.class, "cutLocomotive");
+                final java.lang.reflect.Field cut = Reflect.field(org.traincontrol.gui.autonomy.DiagramTrainKeys.class, "cutLocomotive");
 
                 final java.lang.reflect.Method gesture =
                     Reflect.method(TrainControlUI.class, "locomotiveGestureOnDiagram", int.class, boolean.class);

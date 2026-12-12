@@ -85,7 +85,7 @@ AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.autonomyeditor.AutonomyE
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.autonomyeditor.StationSettingsWindow	lockTheWidth	controlWidth	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.autonomyeditor.StationSettingsWindow	lockTheWidth	formWidth	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.autonomyeditor.StationSettingsWindow	showAdvanced	advancedOpen	1
-AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.layout.DiagramTrainKeys	dropByPaste	dropping	1
+AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.autonomy.DiagramTrainKeys	dropByPaste	dropping	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.layout.LayoutLabel	markSpacer	spacer	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.layout.LayoutLabel	setAutonomySquare	squareX	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.layout.LayoutLabel	setAutonomySquare	squareY	1
@@ -264,7 +264,7 @@ EI_EXPOSE_REP	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	getExclude
 EI_EXPOSE_REP	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	getFindingsBox	findingsBox	1
 EI_EXPOSE_REP	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	getFindingsPanel	findingsPanel	1
 EI_EXPOSE_REP	org.traincontrol.gui.autonomyeditor.LiveSetupMenus	panel	autonomyTileMenus	1
-EI_EXPOSE_REP	org.traincontrol.gui.layout.DiagramTrainKeys	lastSeenDirection	lastSeenDirection	1
+EI_EXPOSE_REP	org.traincontrol.gui.autonomy.DiagramTrainKeys	lastSeenDirection	lastSeenDirection	1
 EI_EXPOSE_REP	org.traincontrol.gui.layout.LayoutGrid	getContainer	container	1
 EI_EXPOSE_REP	org.traincontrol.gui.layout.LayoutLabel	getComponent	component	1
 EI_EXPOSE_REP	org.traincontrol.gui.layouteditor.LayoutEditor	getAutonomyPanel	autonomyPanel	1
@@ -368,8 +368,8 @@ EI_EXPOSE_REP2	org.traincontrol.gui.layout.AddressLabel	answerOnlyOver	square	1
 EI_EXPOSE_REP2	org.traincontrol.gui.layout.DiagramMonitorDriver	<init>	registry	1
 EI_EXPOSE_REP2	org.traincontrol.gui.layout.DiagramMonitorDriver	<init>	ui	1
 EI_EXPOSE_REP2	org.traincontrol.gui.layout.DiagramMonitorDriver	bind	boundTo	1
-EI_EXPOSE_REP2	org.traincontrol.gui.layout.DiagramTrainKeys	<init>	ui	1
-EI_EXPOSE_REP2	org.traincontrol.gui.layout.DiagramTrainKeys	dropByPaste	cutLocomotive	1
+EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.DiagramTrainKeys	<init>	ui	1
+EI_EXPOSE_REP2	org.traincontrol.gui.autonomy.DiagramTrainKeys	dropByPaste	cutLocomotive	1
 EI_EXPOSE_REP2	org.traincontrol.gui.layout.LayoutFileActions	<init>	ui	1
 EI_EXPOSE_REP2	org.traincontrol.gui.layout.LayoutGrid	<init>	builtMaster	1
 EI_EXPOSE_REP2	org.traincontrol.gui.layout.LayoutGrid	<init>	owner	1
