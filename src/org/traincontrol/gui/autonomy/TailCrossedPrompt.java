@@ -551,14 +551,6 @@ public class TailCrossedPrompt
         return pairs;
     }
 
-    /**
-     * The road as the setup writes it, for a door that records the answer: [start, end] name pairs as JSON, or null.
-     */
-    public static String namesOf(List<Edge> road)
-    {
-        return Layout.namesOfRoad(road);
-    }
-
     // ---------------------------------------------------------------- on the diagram (FR-100)
 
     /** Whether the question goes on the diagram rather than into a list (FR-100). */

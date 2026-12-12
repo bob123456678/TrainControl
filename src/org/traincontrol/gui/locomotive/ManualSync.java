@@ -27,13 +27,11 @@ import org.traincontrol.util.I18n;
 /** The pressed Sync (FR-249): reads the station, asks in the Sync table, applies the answers, syncs and says so. */
 public final class ManualSync
 {
-    /** What the answers and an import's mark need of the main window: the railway, the menus, a run, the rename. */
+    /** What the answers need of the main window: the railway, a run, the rename. */
     public interface Main
     {
         /** The railway the answers change. */
         ViewListener getModel();
-        /** Grays what a run refuses and marks the Sync while something is unsettled. */
-        void greyWhatARunRefuses();
         /** Whether a run refuses the renames now, said over c. */
         boolean refuseWhileAutonomyRunning(Component c);
         /** Renames r's locomotive to the station's name over c (`renamed`); the outcome's log key. */

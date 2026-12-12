@@ -3197,16 +3197,8 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /**
-     * The home this exclusion list would break, or null: allowed, but shown rather than found at the end of a run
-     * (MT-112).
-     */
-    public static String homeBrokenBy(String home, List<String> excluded)
-    {
-        return homeBrokenBy(home, excluded, false);
-    }
-
-    /**
-     * The same, read in the list's mode (FR-121): a named home where it shuts out, an unnamed one where it allows only.
+     * The home this train list would break, or null: allowed, but shown rather than found at the end of a run.  Read in
+     * the list's mode (FR-121): a named home where it shuts out, an unnamed one where it allows only.
      */
     public static String homeBrokenBy(String home, List<String> chosen, boolean allowOnly)
     {

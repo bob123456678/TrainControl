@@ -936,12 +936,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         }
     }
 
-    /** Registers a track diagram label as showing the station on a square. */
-    private void addLayoutStation(TileGraph.TileKey station, JLabel value)
-    {
-        addLayoutStation(station, value, null);
-    }
-
     /**
      * Whether a caption shows: the overlay switch and Show Inactive Labels, asked together; no railway, none inactive.
      */
@@ -13315,12 +13309,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             Keys both = Held.BOTH.on(digit, numpad);
 
             return fn < FUNCTION_KEYS.length ? Held.ANY.on(FUNCTION_KEYS[fn]).or(both) : both;
-        }
-
-        /** Every shortcut, in the order they are asked. */
-        public static List<Row> rows()
-        {
-            return Collections.unmodifiableList(ROWS);
         }
 
         /** The row of this name; fails on a name no row has. */

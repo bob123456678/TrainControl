@@ -22,6 +22,7 @@ import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI.KeyShortcuts;
+import support.Reflect;
 import support.SourceOf;
 
 /**
@@ -56,8 +57,7 @@ public class testNoTwoShortcutsShareAKey
     {
         HANDLERS.put(EDITOR, new String[][] {
             {"public class LayoutEditor extends PositionAwareJFrame",
-                "private void formKeyPressed(java.awt.event.KeyEvent evt)"},
-            {null, "public void receiveKeyEvent(KeyEvent e, LayoutLabel label)"}});
+                "private void formKeyPressed(java.awt.event.KeyEvent evt)"}});
 
         HANDLERS.put(MAIN, new String[][] {
             {null, "public static final class KeyShortcuts"},
@@ -65,10 +65,9 @@ public class testNoTwoShortcutsShareAKey
     }
 
     /**
-     * `evt.isControlDown() && evt.getKeyCode() == KeyEvent.VK_X`, and the same with `e.`: the Control half first, the
-     * only order either file writes (the floor catches a spelling going unmatched).  Both names, because
-     * `formKeyPressed` calls its argument `evt` and `receiveKeyEvent` calls it `e`.  Or `is(evt, CUT_KEY)`, a named key
-     * the editor's right-click menus show too, in `LayoutEditor` or `AutonomyEditorPanel`: read as its letter.
+     * `evt.isControlDown() && evt.getKeyCode() == KeyEvent.VK_X` (or `e.`): the Control half first, the only order
+     * either file writes (the floor catches a spelling going unmatched).  Or `is(evt, CUT_KEY)`, a named key the
+     * editor's right-click menus show too, in `LayoutEditor` or `AutonomyEditorPanel`: read as its letter.
      */
     private static final Pattern IN_THE_EDITOR = Pattern.compile(
         "\\be(?:vt)?\\.isControlDown\\(\\)\\s*&&\\s*e(?:vt)?\\.getKeyCode\\(\\)"
@@ -114,9 +113,8 @@ public class testNoTwoShortcutsShareAKey
     private static final Set<String> BOUND_TWICE_ON_PURPOSE = new LinkedHashSet<>(java.util.Arrays.asList(
         "TrainControlUI.java#X", "TrainControlUI.java#V", "TrainControlUI.java#DELETE",
 
-        // `LayoutEditor.receiveKeyEvent` is a SECOND entry point, not a second branch: it has no caller today and
-        // returns at once in autonomy mode.  The handler's other Control+V is autonomy mode's Place (FR-200), asked only
-        // in that mode, above the track editor's paste.
+        // The handler binds Control+V twice: autonomy mode's Place (FR-200), asked only in that mode, above the track
+        // editor's paste.
         "LayoutEditor.java#V"));
 
     /**
@@ -368,7 +366,11 @@ public class testNoTwoShortcutsShareAKey
     {
         Set<String> names = new TreeSet<>();
 
-        for (KeyShortcuts.Row row : KeyShortcuts.rows())
+        // The table itself, as no window lists it whole: a row no press reaches is found only here.
+        @SuppressWarnings("unchecked")
+        List<KeyShortcuts.Row> rows = (List<KeyShortcuts.Row>) Reflect.get(KeyShortcuts.class, null, "ROWS");
+
+        for (KeyShortcuts.Row row : rows)
         {
             assertFalse(row.name().trim().isEmpty(), "a row has no name: " + row);
             assertTrue(names.add(row.name()), "two rows are called " + row.name());

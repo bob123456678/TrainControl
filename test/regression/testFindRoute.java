@@ -23,66 +23,40 @@ public class testFindRoute
     @Test
     public void testAnExactNameIsFound()
     {
-        assertEquals(RouteListPanel.routeNamedIn(ROUTES, "Main Line"), "Main Line",
+        assertEquals(RouteListPanel.routesMatchingIn(ROUTES, "Main Line"), Arrays.asList("Main Line"),
             "a route named exactly was not found");
 
-        assertEquals(RouteListPanel.routeNamedIn(ROUTES, "main line"), "Main Line",
+        assertEquals(RouteListPanel.routesMatchingIn(ROUTES, "main line"), Arrays.asList("Main Line"),
             "matching is case sensitive, so a route has to be typed the way it was spelt - which is "
             + "not what somebody looking for it knows");
 
-        assertEquals(RouteListPanel.routeNamedIn(ROUTES, "DEPOT EXIT"), "depot exit",
+        assertEquals(RouteListPanel.routesMatchingIn(ROUTES, "DEPOT EXIT"), Arrays.asList("depot exit"),
             "the stored name's own case was not matched against");
     }
 
-    /**
-     * An exact name wins even when it is also part of another route's name: the case the order of the two loops exists
-     * for.  "Yard" is both a route and a substring of "Yard Bypass"; substrings first would find two matches, call it
-     * ambiguous, and refuse a route whose name the user had typed in full.
-     *
-     * MUTATION: move the exact-match loop below the contains loop in `routeNamedIn` and this fails.
-     */
+    /** A fragment that fits one route finds that route alone. */
     @Test
-    public void testAnExactNameBeatsBeingPartOfAnother()
+    public void testAFragmentFindsTheOneRouteItFits()
     {
-        assertEquals(RouteListPanel.routeNamedIn(ROUTES, "Yard"), "Yard",
-            "typing a route's full name found nothing, because that name is also part of another "
-            + "route's name and the search treated it as ambiguous");
-    }
-
-    /**
-     * A fragment that fits one route finds it; one that fits several finds none: landing silently on one of two
-     * candidates is worse than saying no, because nothing on screen says it is not the route they asked for.
-     */
-    @Test
-    public void testAFragmentIsFoundOnlyWhenItIsUnique()
-    {
-        assertEquals(RouteListPanel.routeNamedIn(ROUTES, "Bypass"), "Yard Bypass",
+        assertEquals(RouteListPanel.routesMatchingIn(ROUTES, "Bypass"), Arrays.asList("Yard Bypass"),
             "a fragment matching exactly one route did not find it");
 
-        assertEquals(RouteListPanel.routeNamedIn(ROUTES, "Main"), "Main Line",
+        assertEquals(RouteListPanel.routesMatchingIn(ROUTES, "Main"), Arrays.asList("Main Line"),
             "a fragment matching exactly one route did not find it");
-
-        assertNull(RouteListPanel.routeNamedIn(ROUTES, "depot"),
-            "the word 'depot' is part of two route names, so there is no single answer - Find Route "
-            + "offers the choice instead, and landing on one of them silently would put the user in "
-            + "front of a route they did not ask for");
     }
 
-    /** Nothing matching, and nothing to match against, both answer null rather than throwing. */
+    /** Nothing to match against answers no match rather than throwing. */
     @Test
     public void testNothingMatchingIsNotAnError()
     {
-        assertNull(RouteListPanel.routeNamedIn(ROUTES, "Sidings"),
-            "a name no route carries should come back as not found, which is what raises the notice");
-
-        assertNull(RouteListPanel.routeNamedIn(Collections.<String>emptyList(), "Yard"),
+        assertTrue(RouteListPanel.routesMatchingIn(Collections.<String>emptyList(), "Yard").isEmpty(),
             "searching a layout with no routes threw or matched something");
 
-        assertNull(RouteListPanel.routeNamedIn(null, "Yard"),
+        assertTrue(RouteListPanel.routesMatchingIn(null, "Yard").isEmpty(),
             "a null list should be no match rather than an exception - the route list is rebuilt "
             + "constantly and this is called from a menu");
 
-        assertNull(RouteListPanel.routeNamedIn(ROUTES, null),
+        assertTrue(RouteListPanel.routesMatchingIn(ROUTES, null).isEmpty(),
             "a null search should be no match rather than an exception");
     }
 

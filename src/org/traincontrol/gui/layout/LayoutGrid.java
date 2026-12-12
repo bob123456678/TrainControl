@@ -12,7 +12,6 @@ import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.List;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
@@ -23,7 +22,6 @@ import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.gui.util.MenuClosingClick;
 import org.traincontrol.gui.widgets.LoadingSpinner;
-import org.traincontrol.util.I18n;
 
 /**
  * This class represents the model for a track diagram
@@ -690,6 +688,7 @@ public class LayoutGrid
                 });
             }
 
+            // Measured cells, never `column * tile size`: the gray grid's borders make a square wider than a tile.
             container.setBorder(AxisRuler.overRows(offsetX, offsetY, width - 1, height - 1,
                 columnSources, rowSources));
         }
@@ -1470,47 +1469,5 @@ public class LayoutGrid
         }
         
         return grid[x][y];
-    }
-    
-    /**
-    * Retrieves a specific column from the grid.
-    * @param colIndex The index of the column to retrieve.
-    * @return A List of LayoutLabel objects representing the row.
-    * @throws IndexOutOfBoundsException if the colIndex is invalid.
-    */
-    public List<LayoutLabel> getColumn(int colIndex)
-    {
-       if (colIndex < 0 || colIndex >= grid.length)
-       {
-            throw new IndexOutOfBoundsException(
-                I18n.f("error.columnIndexOutOfBounds", colIndex)
-            );
-       }
-       
-       return Arrays.asList(grid[colIndex]);
-    }
-
-   /**
-    * Retrieves a specific row from the grid.
-    * @param rowIndex The index of the row to retrieve.
-    * @return A List of LayoutLabel objects representing the row.
-    * @throws IndexOutOfBoundsException if the rowIndex is invalid.
-    */
-    public List<LayoutLabel> getRow(int rowIndex)
-    {
-        if (grid.length == 0 || rowIndex < 0 || rowIndex >= grid[0].length)
-        {
-            throw new IndexOutOfBoundsException(
-                I18n.f("error.rowIndexOutOfBounds", rowIndex)
-            );
-        }
-
-        List<LayoutLabel> column = new ArrayList<>();
-        for (LayoutLabel[] grid1 : grid)
-        {
-            column.add(grid1[rowIndex]);
-        }
-
-        return column;
     }
 }

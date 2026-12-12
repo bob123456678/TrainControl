@@ -1585,8 +1585,11 @@ public class RouteEditorWindow extends JFrame
     /** The marks of a command row, as a click drives them (MT-029); MOVE_UP and MOVE_DOWN as the menu's (FR-162). */
     public void clickCommandMarkForTest(int row, String mark)
     {
-        if (MOVE_UP.equals(mark)) moveRow(commands, row, -1);
-        else if (MOVE_DOWN.equals(mark)) moveRow(commands, row, 1);
+        if (MOVE_UP.equals(mark) || MOVE_DOWN.equals(mark))
+        {
+            commands.setRowSelectionInterval(row, row);
+            commands.shiftChosen(MOVE_UP.equals(mark) ? -1 : 1);
+        }
         else if (DELETE_ROW.equals(mark)) deleteRow(commands, row);
         else if (COPY_ROW.equals(mark)) duplicateRow(commands, row);
         else throw new IllegalArgumentException("no such mark: " + mark);
@@ -2137,14 +2140,6 @@ public class RouteEditorWindow extends JFrame
         item.addActionListener(e -> action.run());
 
         return item;
-    }
-
-    /** Nothing moves on a route that is not ours; checked here too, as the keyboard reaches this. */
-    private void moveRow(JTable table, int row, int by)
-    {
-        if (locked) return;
-
-        if (table == commands) commands.shift(row, by);
     }
 
     private void deleteRow(HandledTable table, int row)

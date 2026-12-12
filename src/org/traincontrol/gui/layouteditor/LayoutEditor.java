@@ -1010,23 +1010,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     }
     
     /**
-     * Key press on a tile
-     */
-    public void receiveKeyEvent(KeyEvent e, LayoutLabel label)
-    {
-        // A key listener wired here later would paste tiles in autonomy mode unnoticed.
-        if (isAutonomyMode()) return;
-        
-        if (is(e, PASTE_KEY))
-        {
-            if (this.hasToolFlag())
-            {
-                this.executeTool(label);
-            }
-        }
-    }
-    
-    /**
      * The station on a square, from the session, for the autonomy editor's tooltip; null for no tooltip.
      * @param label the square under the pointer
      * @return the station's name, or null
@@ -5199,11 +5182,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
      */
     private boolean changingPage;
 
-    public int getLayoutSize()
-    {
-        return this.size;
-    }
-    
     /**
      * Gets the last label that was hovered by the user
      */

@@ -270,10 +270,10 @@ public class testRouteEditorLocked
     }
 
     /**
-     * moveRow's own guard refuses a move, not just the arrow that is never drawn: reached through
-     * clickCommandMarkForTest, with the ordinary-route half first as the control.
+     * Move Down's own guard refuses a move, not just the menu item that is grayed: `CommandTable.shiftChosen`, which the
+     * menu and Alt+Down call, reached through clickCommandMarkForTest, with the ordinary-route half first as the control.
      *
-     * MUTATION: delete "if (locked) return;" from moveRow.
+     * MUTATION: delete "if (!canShiftChosen(by)) return;" from `CommandTable.shiftChosen`.
      */
     @Test
     public void testALockedRouteRefusesToMoveARow() throws Exception
@@ -289,7 +289,7 @@ public class testRouteEditorLocked
 
         assertNotEquals(ordinary.commandsAsSaved().get(0).getAddress(), movableFirst,
             "moving the top row down on an ordinary route left it where it was, so the locked "
-            + "half below would prove nothing about moveRow's own guard");
+            + "half below would prove nothing about shiftChosen's own guard");
 
         close(ordinary);
 
@@ -301,7 +301,7 @@ public class testRouteEditorLocked
             owned.clickCommandMarkForTest(0, org.traincontrol.gui.route.RouteEditorWindow.markMoveDown()));
 
         assertEquals(owned.commandsAsSaved().get(0).getAddress(), lockedFirst,
-            "moveRow moved a row on a route belonging to the Central Station - the drawing guard "
+            "shiftChosen moved a row on a route belonging to the Central Station - the drawing guard "
             + "is not the only door in");
 
         close(owned);

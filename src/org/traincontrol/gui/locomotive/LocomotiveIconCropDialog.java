@@ -188,30 +188,15 @@ public class LocomotiveIconCropDialog extends JDialog
     }
 
     /**
-     * Shows the crop dialog and returns what the user chose.  Call on the event dispatch thread; it blocks until the
-     * dialog closes.
+     * Shows the crop dialog and returns what the user chose, opening on a remembered view and reporting back the one the
+     * user settled on (OB-125).  Call on the event dispatch thread; it blocks until the dialog closes.
      *
      * @param parent the component the dialog should center on, may be null
-     * @param source the picture to crop, must not be null
-     * @param outWidth width of the icon to produce
-     * @param outHeight height of the icon to produce
-     * @return the cropped icon, or null if the user canceled: the caller must leave everything as it was
-     */
-    public static BufferedImage crop(Component parent, BufferedImage source, int outWidth,
-        int outHeight)
-    {
-        return crop(parent, source, outWidth, outHeight, null);
-    }
-
-    /**
-     * The same, opening on a remembered view and reporting back the one the user settled on (OB-125).
-     *
-     * @param parent the component to center on
      * @param source the picture to crop
      * @param outWidth width of the icon to produce
      * @param outHeight height of the icon to produce
      * @param view five numbers to open on, and where the view used is written back; may be null, ignored when unusable
-     * @return the cropped icon, or null if the user canceled
+     * @return the cropped icon, or null if the user canceled: the caller must leave everything as it was
      */
     public static BufferedImage crop(Component parent, BufferedImage source, int outWidth,
         int outHeight, double[] view)

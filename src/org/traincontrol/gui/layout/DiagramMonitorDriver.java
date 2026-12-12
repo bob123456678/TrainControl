@@ -258,11 +258,6 @@ public class DiagramMonitorDriver
         clear();
     }
 
-    public boolean isRunning()
-    {
-        return timer != null;
-    }
-
     /** Turns the monitoring layer on or off without unwiring anything. */
     public void setEnabled(boolean enabled)
     {

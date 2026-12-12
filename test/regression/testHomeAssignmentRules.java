@@ -82,16 +82,16 @@ public class testHomeAssignmentRules
     @Test
     public void testExcludingALocomotiveFromItsOwnHomeIsReported()
     {
-        assertEquals(AutonomyEditorPanel.homeBrokenBy("BR 218", Arrays.asList("V 200", "BR 218")),
+        assertEquals(AutonomyEditorPanel.homeBrokenBy("BR 218", Arrays.asList("V 200", "BR 218"), false),
             "BR 218", "shutting a locomotive out of the station it is homed at was not reported");
 
-        assertNull(AutonomyEditorPanel.homeBrokenBy("BR 218", Arrays.asList("V 200")),
+        assertNull(AutonomyEditorPanel.homeBrokenBy("BR 218", Arrays.asList("V 200"), false),
             "an exclusion that has nothing to do with the home was reported as breaking it");
 
-        assertNull(AutonomyEditorPanel.homeBrokenBy(null, Arrays.asList("V 200")),
+        assertNull(AutonomyEditorPanel.homeBrokenBy(null, Arrays.asList("V 200"), false),
             "a station with no home cannot have one broken");
 
-        assertNull(AutonomyEditorPanel.homeBrokenBy("BR 218", null));
+        assertNull(AutonomyEditorPanel.homeBrokenBy("BR 218", null, false));
     }
 
     /**
