@@ -118,12 +118,13 @@ public class testEditorAnnotations
     @Test
     public void testARunsLengthIsHeldByItsLeader()
     {
-        TileKey follower = run.get(3);
+        TileKey leader = Components.onTheEventThread(() -> panel.annotations.leaderOf(run.get(0)));
+        TileKey follower = run.get(0).equals(leader) ? run.get(3) : run.get(0);
 
-        TileKey leader = Components.onTheEventThread(() ->
+        Components.onTheEventThread(() ->
         {
             panel.annotations.setRunLength(follower, 8);
-            return panel.annotations.leaderOf(follower);
+            return null;
         });
 
         int total = 0;
@@ -131,6 +132,7 @@ public class testEditorAnnotations
         for (TileKey square : run) total += session.getStore().getTileLength(square);
 
         assertEquals(total, 8, "the run of four does not measure the 8 typed");
+        assertNotEquals(follower, leader, "precondition: the square typed on leads its run");
         assertEquals(session.getStore().getTileLength(leader), 8, "the run's leader does not hold its length");
 
         for (TileKey square : run)
