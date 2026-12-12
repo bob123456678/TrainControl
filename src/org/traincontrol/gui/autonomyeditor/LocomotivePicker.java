@@ -198,6 +198,9 @@ final class LocomotivePicker extends JPanel
         for (JComponent part : parts)
         {
             part.setAlignmentX(LEFT_ALIGNMENT);
+            // The list alone takes the height a larger window gives
+            if (part != scroll) part.setMaximumSize(new Dimension(part.getMaximumSize().width,
+                part.getPreferredSize().height));
             add(part);
         }
         fill();
@@ -256,7 +259,8 @@ final class LocomotivePicker extends JPanel
     {
         if (none != null) none.setSelected(ticked.isEmpty());
         for (AbstractButton row : rows()) row.setSelected(ticked.contains(nameOf(row)));
-        if (ok != null) ok.setEnabled(!nothingChosen());
+        // Gray while a single choice is out of sight, as OK would then answer nothing
+        if (ok != null) ok.setEnabled(!nothingChosen() && (!single || chosenShown()));
     }
 
     /** The rows Find shows, in order. */
@@ -292,11 +296,16 @@ final class LocomotivePicker extends JPanel
         }
         showTicks();
         scroll.setPreferredSize(new Dimension(10, tall + 4));
-        scroll.setMaximumSize(new Dimension(Integer.MAX_VALUE, tall + 4));
         list.revalidate();
         list.repaint();
         // The choice stays in sight as Find changes
-        if (single) for (AbstractButton row : shown) if (row.isSelected())
+        showChosen();
+    }
+
+    /** Scrolls a single choice's row into sight. */
+    private void showChosen()
+    {
+        if (single) for (AbstractButton row : rows()) if (row.isSelected())
         {
             scroll.validate();
             list.scrollRectToVisible(row.getBounds());
@@ -452,12 +461,14 @@ final class LocomotivePicker extends JPanel
         if (afterTheList == null) afterTheList = extra != null ? extra : ok;
         showTicks();
         dialog.getContentPane().add(south, BorderLayout.SOUTH);
-        if (caretInFind) dialog.addWindowListener(new java.awt.event.WindowAdapter()
+        dialog.addWindowListener(new java.awt.event.WindowAdapter()
         {
             @Override
             public void windowOpened(java.awt.event.WindowEvent e)
             {
-                find.requestFocusInWindow();
+                if (caretInFind) find.requestFocusInWindow();
+                // Not before: with no window yet, `fill` could not scroll
+                showChosen();
             }
         });
         holdAtLeast(dialog, scroll.getPreferredSize().height - threeRows);
