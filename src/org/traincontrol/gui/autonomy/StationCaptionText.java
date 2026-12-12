@@ -22,7 +22,7 @@ import org.traincontrol.gui.layout.StationCaption;
  */
 public final class StationCaptionText
 {
-    /** What the caption text asks of the main window; each member is documented where `TrainControlUI` implements it. */
+    /** What the caption text asks of the main window; each member is documented where the window implements it. */
     public interface Main
     {
         String getActiveDiagramConfiguration();

@@ -127,7 +127,8 @@ public final class AutonomySettingsTab
                         // Collect IDs of all selected routes
                         List<Integer> activateRouteIDs = new ArrayList<>();
 
-                        for (Route r:  this.controls.autoRouteList.getSelectedValuesList()) activateRouteIDs.add(r.getId());
+                        for (Route r : this.controls.autoRouteList.getSelectedValuesList())
+                            activateRouteIDs.add(r.getId());
 
                         // Push back into the model
                         this.ui.getModel().getAutoLayout().setActivateRouteIDs(activateRouteIDs);
@@ -384,7 +385,8 @@ public final class AutonomySettingsTab
     /** Puts the dropdown back to the rule in force with the flag held, so the listener stays quiet. */
     public void restoreRoutingLogicSelection()
     {
-        if (this.controls.algorithmType == null || this.ui.getModel() == null || !this.ui.getModel().hasAutoLayout()) return;
+        if (this.controls.algorithmType == null || this.ui.getModel() == null || !this.ui.getModel().hasAutoLayout())
+            return;
 
         Layout.PathPreference now = this.ui.getModel().getAutoLayout().getPathPreference();
 

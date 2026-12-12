@@ -158,12 +158,7 @@ public final class AutonomyLifecycle
         }
     }
 
-    /**
-     * Notes how the railway was built, for a door that snapshots the setup it may put back (OB-343): a rollback must
-     * restore this record with the setup, or what the railway changed alone would go with it.
-     *
-     * @return the note, or null where this window does not know how the running railway was built
-     */
+    /** How the railway was built, for a door that may put the setup back (OB-343); null where it is not known. */
     SettingsAsBuiltNote noteSettingsAsBuilt()
     {
         Object railway = ui.getModel() == null ? null : ui.getModel().getAutoLayoutIfLoaded();

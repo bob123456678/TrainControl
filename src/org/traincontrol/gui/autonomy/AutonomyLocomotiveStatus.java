@@ -45,7 +45,7 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
     /** The Auto tab's scroll pane, which takes the wheel the card's own list does not need. */
     private final JScrollPane autoLocScroll;
 
-    /** What a locomotive's card asks of the main window; each member is documented where `TrainControlUI` implements it. */
+    /** What a locomotive's card asks of the main window; each member is documented where the window implements it. */
     public interface Main
     {
         AutonomySession autonomySession();

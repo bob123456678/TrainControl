@@ -20,6 +20,8 @@ import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Components;
 import support.Display;
 import support.Reflect;
+import org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu;
+import org.traincontrol.gui.autonomy.ReturnHomeMenuItem;
 
 /**
  * OB-192: the window froze while autonomy ran.  One test per half: the railway must not take the window's monitor
@@ -289,7 +291,7 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
 
                 // The sentence as the menu hands it where Start is offered: none.
                 java.lang.reflect.Method door = Reflect.method(menu,
-                    "addReturnHomeItem", javax.swing.JComponent.class, org.traincontrol.gui.autonomy.ReturnHomeMenuItem.Main.class, String.class);
+                    "addReturnHomeItem", javax.swing.JComponent.class, ReturnHomeMenuItem.Main.class, String.class);
 
                 door.invoke(null, new javax.swing.JPanel(), ui, null);
             }
@@ -371,7 +373,7 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
         Class<?> menu = Class.forName("org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu");
 
         // By its signature: the class has two constructors, in no order reflection keeps
-        final java.lang.reflect.Constructor<?> build = menu.getDeclaredConstructor(org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu.Main.class,
+        final java.lang.reflect.Constructor<?> build = menu.getDeclaredConstructor(DiagramAutonomyContextMenu.Main.class,
             occupied.getClass(), occupied.getClass(), Class.forName(menu.getName() + "$PathOptions"));
 
         assertEquals(build.getParameterCount(), 4,
@@ -383,7 +385,7 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
         // Off the event thread, as the worker does; the square is resolved first, on the event thread, as `showFor`
         // does.
         java.lang.reflect.Method gather =
-            Reflect.method(menu, "gatherPathOptions", org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu.Main.class, org.traincontrol.automation.Point.class);
+            Reflect.method(menu, "gatherPathOptions", DiagramAutonomyContextMenu.Main.class, org.traincontrol.automation.Point.class);
 
         final Object answers = gather.invoke(null, ui, ui.stationCaptions().getAutonomyPointForTile(occupied));
 
@@ -416,7 +418,7 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
         final org.traincontrol.automation.Point standing =
             ui.stationCaptions().getAutonomyPointForTile(squareWithATrainOnIt());
         final java.lang.reflect.Method gather = Reflect.method(Class.forName(
-            "org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu"), "gatherPathOptions", org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu.Main.class,
+            "org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu"), "gatherPathOptions", DiagramAutonomyContextMenu.Main.class,
             org.traincontrol.automation.Point.class);
         final Reflect.RunField built = Reflect.runField("autonomySession");
 

@@ -10,6 +10,8 @@ import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 import support.Reflect;
 import support.SourceOf;
+import org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu;
+import org.traincontrol.gui.autonomy.ReturnHomeMenuItem;
 
 /**
  * A train is not sent by hand while the setup has errors, any more than autonomy is started (MT-263): the same
@@ -199,7 +201,7 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
 
                         // Handed the sentence, as the menu hands it where Start is grayed.
                         Method add = Class.forName("org.traincontrol.gui.autonomy.ReturnHomeMenuItem").getDeclaredMethod(
-                            "addReturnHomeItem", javax.swing.JComponent.class, org.traincontrol.gui.autonomy.ReturnHomeMenuItem.Main.class, String.class);
+                            "addReturnHomeItem", javax.swing.JComponent.class, ReturnHomeMenuItem.Main.class, String.class);
 
                         add.setAccessible(true);
                         // From the one reading the menu takes, checked against the two rules it stands for.
@@ -590,9 +592,9 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
             final Class<?> menuClass = Class.forName("org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu");
 
             final Method gather = Reflect.method(menuClass,
-                "gatherPathOptions", org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu.Main.class, org.traincontrol.automation.Point.class);
+                "gatherPathOptions", DiagramAutonomyContextMenu.Main.class, org.traincontrol.automation.Point.class);
 
-            final java.lang.reflect.Constructor<?> make = menuClass.getDeclaredConstructor(org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu.Main.class,
+            final java.lang.reflect.Constructor<?> make = menuClass.getDeclaredConstructor(DiagramAutonomyContextMenu.Main.class,
                 org.traincontrol.automationui.TileGraph.TileKey.class, org.traincontrol.automationui.TileGraph.TileKey.class,
                 Class.forName("org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu$PathOptions"));
 

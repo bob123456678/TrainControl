@@ -871,7 +871,8 @@ public class testEditorSurfaceRules
     public void testTheFullEditorShortcutAsksTheEditorsOwnRefusals() throws Exception
     {
         // Gone, `SourceOf.declaration` fails: it is the one answer to 'would the editor open'.
-        String predicate = codeOf("    public String whyAutonomyEditorCannotOpen()");
+        String predicate = SourceOf.withoutComments(memberOf("public final class EditorWindows",
+            "    public String whyAutonomyEditorCannotOpen()"));
 
         // The five-argument form, which the others hand on to.  Not found, SourceOf fails rather than this test reading
         // nothing.

@@ -19,7 +19,7 @@ import org.traincontrol.util.Preference;
  */
 public class JsonExportPanel extends javax.swing.JPanel
 {
-    /** What the export asks of the main window; each member is documented where `TrainControlUI` implements it. */
+    /** What the export asks of the main window; each member is documented where the window implements it. */
     public interface Main
     {
         java.awt.Frame frame();

@@ -18,7 +18,7 @@ import org.traincontrol.gui.util.SettledQuestion;
  */
 public final class CoveredTrackView extends SettledQuestion
 {
-    /** What the covered track asks of the main window; each member is documented where `TrainControlUI` implements it. */
+    /** What the covered track asks of the main window; each member is documented where the window implements it. */
     public interface Main
     {
         AutonomySession getAutonomySession();

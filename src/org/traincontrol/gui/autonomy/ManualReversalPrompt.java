@@ -244,7 +244,8 @@ public final class ManualReversalPrompt
                 // showOptionDialog with the application's own words, not showConfirmDialog, whose buttons follow the
                 // SYSTEM language (`testMessageBundles`).  It returns an INDEX, not YES_OPTION.
                 int chose = JOptionPane.showOptionDialog(
-                    parent instanceof TailCrossedPrompt.Main ? ((TailCrossedPrompt.Main) parent).dialogParent() : parent,
+                    parent instanceof TailCrossedPrompt.Main ? ((TailCrossedPrompt.Main) parent).dialogParent()
+                        : parent,
                     I18n.f("autolayout.ui.confirmManualReversal", train.getName(), where.getName()),
                     I18n.t("autolayout.ui.confirmManualReversalTitle"),
                     JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null,

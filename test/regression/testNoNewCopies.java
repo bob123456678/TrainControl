@@ -31,7 +31,7 @@ import support.CopyScan;
 public class testNoNewCopies
 {
     /** The groups as they stand.  Never raise it. */
-    private static final int GROUPS_ALLOWED = 33;
+    private static final int GROUPS_ALLOWED = 32;
 
     /**
      * The tokens standing in a second or later copy in `test/`, summed over its groups: an upper bound, so a commit that
@@ -53,7 +53,6 @@ public class testNoNewCopies
         "AutonomySession:2 (64)",
         "AutonomySession:2 (63)",
         "AutonomySession:3 (67)",
-        "AutonomySettingsTab:2 (61)", // D440: the word public (FR-241) carried this old pair past 60 tokens
         "CS2Message:1,LayoutDiagramComponent:2 (101)",
         "CS2Message:2 (242)",
         "CurrentKeyRow:1,TileAnnotation:1 (89)",
@@ -71,7 +70,7 @@ public class testNoNewCopies
         "TileAnnotation:3,TileOverlay:1 (86)",
         "TileGraph:1,TilePorts:1 (80)",
         "TileGraph:1,TileSelection:1 (72)",
-        "TrainControlUI:3 (180)", // the form-accessor runs the gui collaborators read through
+        "TrainControlUI:2 (102)", // the form-accessor runs the gui collaborators read through
         "TrainControlUI:2 (81)",
         "TrainControlUI:3 (107)",
     };

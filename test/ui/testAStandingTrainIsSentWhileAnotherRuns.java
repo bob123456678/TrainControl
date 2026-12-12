@@ -25,6 +25,7 @@ import support.AskingWindows;
 import support.Components;
 import support.Mouse;
 import support.Reflect;
+import org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu;
 
 /**
  * While one train is sent by hand, the track diagram's right-click menu over another standing train offers that train's
@@ -347,7 +348,7 @@ public class testAStandingTrainIsSentWhileAnotherRuns
         }
 
         java.lang.reflect.Method gather = Reflect.method(Class.forName("org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu"),
-            "gatherPathOptions", org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu.Main.class, Point.class);
+            "gatherPathOptions", DiagramAutonomyContextMenu.Main.class, Point.class);
         java.lang.reflect.Method mayTake = Reflect.method(TrainControlUI.class, "whyThisPathCannotBeTaken", Layout.class,
             List.class, Locomotive.class);
 

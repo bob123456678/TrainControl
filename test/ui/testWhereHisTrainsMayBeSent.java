@@ -28,6 +28,7 @@ import support.Reflect;
 import support.SourceOf;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import static support.StandingTrain.squareNamed;
+import org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu;
 
 /**
  * Where a train on the frozen copy of Adam's railway may be sent, read where the steps read it: the track diagram's
@@ -834,7 +835,7 @@ public class testWhereHisTrainsMayBeSent
     {
         final Class<?> menuClass = Class.forName("org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu");
 
-        final Method gather = Reflect.method(menuClass, "gatherPathOptions", org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu.Main.class, Point.class);
+        final Method gather = Reflect.method(menuClass, "gatherPathOptions", DiagramAutonomyContextMenu.Main.class, Point.class);
 
         final Point[] standing = new Point[1];
 

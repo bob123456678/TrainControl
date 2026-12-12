@@ -726,7 +726,8 @@ public class AutonomyConfigurationsPanel extends JPanel
 
         if (captureRunningState && runningNow != null && runningNow.equals(name))
         {
-            ui.runningLayoutSync().keepThePendingTurnsAcross(() -> loadPrepared(name, interactive, captureRunningState));
+            ui.runningLayoutSync().keepThePendingTurnsAcross(() ->
+                loadPrepared(name, interactive, captureRunningState));
         }
         else
         {
@@ -1403,7 +1404,8 @@ public class AutonomyConfigurationsPanel extends JPanel
             if (!details.isEmpty() && ui.getModel() != null)
                 ui.getModel().log(AutonomySession.listForTheLog(counted, details));
 
-            JOptionPane.showMessageDialog(ui.frame(), details.isEmpty() ? counted : DetailsArea.message(counted, details));
+            JOptionPane.showMessageDialog(ui.frame(),
+                details.isEmpty() ? counted : DetailsArea.message(counted, details));
 
             session().logLocomotivesLeftOut(into, leftOut, ui.getModel());
             showLocomotivesLeftOut(into, leftOut);
@@ -1599,7 +1601,8 @@ public class AutonomyConfigurationsPanel extends JPanel
 
         if (names.size() > 1)
         {
-            Object chosen = JOptionPane.showInputDialog(ui.frame(), I18n.t("autosetup.ui.promptWhichConfigurationToDelete"),
+            Object chosen = JOptionPane.showInputDialog(ui.frame(),
+                I18n.t("autosetup.ui.promptWhichConfigurationToDelete"),
                 I18n.t("autosetup.ui.titleDeleteConfiguration"), JOptionPane.QUESTION_MESSAGE, null, names.toArray(),
                 names.contains(name) ? name : names.get(0));
 

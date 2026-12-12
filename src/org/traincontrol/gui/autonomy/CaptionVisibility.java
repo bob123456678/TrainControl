@@ -12,7 +12,7 @@ import org.traincontrol.gui.util.CoalescedWorker;
  */
 public final class CaptionVisibility
 {
-    /** What the caption rule asks of the main window; each member is documented where `TrainControlUI` implements it. */
+    /** What the caption rule asks of the main window; each member is documented where the window implements it. */
     public interface Main
     {
         org.traincontrol.automationui.AutonomySession autonomySession();
