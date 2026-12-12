@@ -2683,7 +2683,7 @@ public final class CS2File
     }
 
     /** Fails an answer whose first line is not `header`: rubbish or an empty body, where an emptied page keeps it. */
-    private static void requireTheHeader(BufferedReader in, String header) throws Exception
+    private static void requireTheHeader(BufferedReader in, String header) throws java.io.IOException
     {
         // Room for a header after a few blank lines; an answer that reads past it before one has none
         in.mark(8192);
