@@ -169,7 +169,7 @@ public class testManualOnlyPathsAreADifferentColour
 
     /**
      * The editor's own path test marks the leg that ends at a manual-only station, and only that leg.  The flag is set
-     * in `AutonomyEditorPanel.trace`.  Both directions are asserted: the run OUT ends at the parking berth and is
+     * in `EditorWhy.trace`.  Both directions are asserted: the run OUT ends at the parking berth and is
      * manual-only, the run BACK is not, so a flag set from the wrong end fails one.
      */
     @Test
@@ -354,7 +354,7 @@ public class testManualOnlyPathsAreADifferentColour
      * a hand send takes and why autonomy will not, while between two ordinary stations, both legs autonomy's, it says
      * neither.
      *
-     * MUTATION: leave the notes off the strip in `AutonomyEditorPanel.applyTest`, or add them to every test, and this
+     * MUTATION: leave the notes off the strip in `EditorWhy.applyTest`, or add them to every test, and this
      * fails.
      */
     @Test

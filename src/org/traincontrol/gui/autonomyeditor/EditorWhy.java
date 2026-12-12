@@ -397,7 +397,7 @@ final class EditorWhy extends SettledQuestion
         whyWorking.decrementAndGet();
     }
 
-    /** Says why the train here is not moving and draws where it could go; worked out off the event thread (OB-192). */
+    /** Says why the train here is not moving; off the event thread (OB-192), as it takes the Layout's monitor. */
     void applyWhy(TileKey tile, LayoutDiagramComponent component)
     {
         Layout layout = editor.layoutSource == null ? null : editor.layoutSource.get();

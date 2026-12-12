@@ -400,7 +400,7 @@ public class testTheEditorSaysWhatItsToolsDo
      * A click on a square that is not a signal, while a guard is being picked, says why on the hint line, with no popup,
      * and the pick stays on, so the next click on a signal pairs it and brings the guard window back (FR-283).
      *
-     * MUTATION: end the pick at a non-signal click in `AutonomyEditorPanel.tileClicked`, or refuse it in a popup again.
+     * MUTATION: end the pick at a non-signal click in `EditorClicks.tileClicked`, or refuse it in a popup again.
      */
     @Test
     public void testANonSignalClickedAsAGuardKeepsThePickOn() throws Exception
@@ -444,7 +444,7 @@ public class testTheEditorSaysWhatItsToolsDo
      * The editor's banner shows the guard pick's prompt again once the not-a-signal notice fades, since the pick is
      * still on (FR-283), and does not when the pick has ended.
      *
-     * MUTATION: drop the `showThen` call in `AutonomyEditorPanel.tileClicked` (say it with `show` alone), and this fails.
+     * MUTATION: drop the `showThen` call in `EditorClicks.tileClicked` (say it with `show` alone), and this fails.
      */
     @Test
     public void testTheGuardPickPromptComesBackAfterTheNoticeFades() throws Exception
@@ -474,7 +474,7 @@ public class testTheEditorSaysWhatItsToolsDo
      * The same for the Unavailable while pick (D295): its prompt comes back once a refused square's notice fades, and
      * not once the pick has ended.
      *
-     * MUTATION: say the refusal with `say` alone in the blocker branch of `AutonomyEditorPanel.tileClicked`, and this fails.
+     * MUTATION: say the refusal with `say` alone in the blocker branch of `EditorClicks.tileClicked`, and this fails.
      */
     @Test
     public void testTheBlockerPickPromptComesBackAfterTheNoticeFades() throws Exception

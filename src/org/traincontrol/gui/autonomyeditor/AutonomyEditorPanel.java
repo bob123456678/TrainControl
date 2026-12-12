@@ -730,7 +730,8 @@ public class AutonomyEditorPanel extends JPanel
         panel.add(row(stationTools));
         panel.add(row(pickButton));
 
-        // One-Way Run and Name Everything are in Bulk Tools (OB-217); Exclude Page is the window's (`getExcludePage`).
+        // One-Way Run and Name Everything are in Bulk Tools (OB-217); the disarm path still un-presses One-Way Run
+        // (MT-098).  Exclude Page is the window's (`getExcludePage`).
 
         // The toggles only redraw; restored before anything listens, as a combo box redraws a half-built panel.
         showDirectionsView(Preference.EDITOR_DIRECTIONS.number(VIEW_PREFS));
@@ -1550,9 +1551,8 @@ public class AutonomyEditorPanel extends JPanel
         return false;
     }
 
-    /**
-     * Whether a setup edit is refused, having said so (Adam: *"There should be no setup edit possible during a run"*).
-     */
+    /** Whether a setup edit is refused, having said so (Adam: *"There should be no setup edit possible during a run"*):
+     * a menu opened at rest can be clicked after a run begins (OB-047). */
     boolean refusedWhileRunning()
     {
         return refusedWhileRunning(owner());
@@ -2645,7 +2645,7 @@ public class AutonomyEditorPanel extends JPanel
         refresh();
     }
 
-    /** Why a clicked square cannot hold this station back (FR-025): unrouted, or the station itself; or null. */
+    /** Why a clicked square cannot hold this station back (FR-025): unrouted, or the station (OB-083); or null. */
     String whyNotABlocker(TileKey station, TileKey tile)
     {
         if (tile == null || station == null) return I18n.t("autosetup.ui.errorNotABlockablePoint");
@@ -3160,7 +3160,7 @@ public class AutonomyEditorPanel extends JPanel
         return true;
     }
 
-    /** Redraws what shows this placement, grid and running layout (OB-034); `placementsEdited` wrote the setup only. */
+    /** Redraws a placement, grid and running layout (OB-034, OB-035); `placementsEdited` wrote the setup only. */
     void placementChanged(Collection<String> placementsEdited)
     {
         // Which trains the setup has a newer answer about; a required argument, so every call site decides.
@@ -3613,7 +3613,7 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /**
-     * Makes the two internal boxes agree with the caption choice (FR-061); Text Labels' switch is `applyTextLabels`'s.
+     * Makes the two internal boxes agree with the caption choice (FR-061, OB-174); Text Labels is `applyTextLabels`'s.
      */
     private void applyCaptionMode()
     {

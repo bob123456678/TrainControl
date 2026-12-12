@@ -4950,7 +4950,7 @@ public class testStationSettingsWindow
      * A click on a station opens its Station Settings and changes no arrow, even one an older version's setup left on it
      * (Adam: "have may depart just control the arrows on the station", OB-472); May depart shows that arrow, live.
      *
-     * MUTATION: have `AutonomyEditorPanel.cycle` step an s88 square's arrows as plain track, and this fails.
+     * MUTATION: have `EditorClicks.cycle` step an s88 square's arrows as plain track, and this fails.
      */
     @Test(timeOut = 120000)
     public void testAClickOnAStationOpensItsSettingsAndChangesNoArrow() throws Exception
@@ -4979,7 +4979,7 @@ public class testStationSettingsWindow
      * A double-click on a station opens its Station Settings, once, and changes nothing (OB-472: "double clicks on
      * autonomy stations (in the autonomy editor) don't work").
      *
-     * MUTATION: have `AutonomyEditorPanel.cycle` step an s88 square's arrows in place of opening the window, and this
+     * MUTATION: have `EditorClicks.cycle` step an s88 square's arrows in place of opening the window, and this
      * fails.
      */
     @Test(timeOut = 120000)
@@ -7487,7 +7487,7 @@ public class testStationSettingsWindow
      * In the autonomy editor the picture's notice outlines the run and every square past it to change, and offers Carry
      * On, This Run Alone and Cancel: Cancel changes nothing, and This Run Alone sets the run and nothing past it (D194).
      *
-     * MUTATION: have `AutonomyEditorPanel.alongTheLine` answer This Run Alone as Carry On, and this fails.
+     * MUTATION: have `EditorAnnotations.alongTheLine` answer This Run Alone as Carry On, and this fails.
      */
     @Test(timeOut = 180000)
     public void testThePicturesNoticeOffersThisRunAloneAndCancel() throws Exception

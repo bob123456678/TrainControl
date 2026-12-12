@@ -443,7 +443,7 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
     }
 
     /**
-     * The sixth door: the autonomy editor's "why is this train not moving" tool.  `AutonomyEditorPanel.applyWhy` must
+     * The sixth door: the autonomy editor's "why is this train not moving" tool.  `EditorWhy.applyWhy` must
      * not ask the synchronized `Layout.explainDestinations` straight from the click, as `findPaths` can hold the
      * monitor with nothing running (OB-047); the question goes to `WhyRenderer` and the answer is painted by an
      * `invokeLater`.
