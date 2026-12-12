@@ -138,17 +138,16 @@ public class testFindRoute
             "mountFindRoute is never called, so the menu item is built and never mounted");
 
         // The file holding the field is the point: the question is where in it the field stands.
-        String ui = SourceOf.fileDeclaring("    public javax.swing.JMenuItem findRouteMenuItem;");
+        String ui = SourceOf.fileDeclaring("    private JMenuItem findRouteMenuItem;");
 
-        int declared = ui.indexOf("    public javax.swing.JMenuItem findRouteMenuItem;");
+        int declared = ui.indexOf("    private JMenuItem findRouteMenuItem;");
 
         assertTrue(declared > 0, "findRouteMenuItem is no longer declared where this test can see it");
 
+        // AutonomyLifecycle holds it and has no form; a file with a generated variables block must declare it above
         int variables = ui.indexOf("// Variables declaration - do not modify");
 
-        assertTrue(variables > 0, "the generated variables block has moved - this scan needs updating");
-
-        assertTrue(declared < variables,
+        assertTrue(variables < 0 || declared < variables,
             "findRouteMenuItem is declared inside the generated variables block. The NetBeans designer "
             + "deletes anything there that is not one of its own components the next time the form is "
             + "regenerated - which is how cropOverlay disappeared twice - and Find Route would go with "

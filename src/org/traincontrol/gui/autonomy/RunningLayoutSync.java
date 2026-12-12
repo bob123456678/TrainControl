@@ -8,7 +8,6 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import java.util.LinkedHashMap;
@@ -20,29 +19,48 @@ import java.util.function.Consumer;
 /**
  * The setup and the running railway kept in step: folding the railway into the setup, rebuilding it from the setup with
  * every train and pending turn carried across, and the record of the settings the railway was built with.
- *
- * Every field stays on `TrainControlUI`, and every `synchronized` declaration with it; this takes no lock of its own.
+ * It takes no lock of its own.
  */
 public final class RunningLayoutSync
 {
-    private final TrainControlUI ui;
-    /** What the sync asks of the main window; the record of the settings as built it reads there itself (FR-259). */
+    private final Main ui;
+    /** What the sync asks of the main window; each member is documented where `TrainControlUI` implements it. */
     public interface Main
     {
+        AutonomyLifecycle autonomyLifecycle();
         AutonomySession autonomySession();
+        AutonomyConfigurationsPanel getAutonomyViewerPanel();
+        org.traincontrol.gui.layout.DiagramMonitorDriver diagramMonitorDriver();
         void autonomySetupChanged();
         void blockedTrackChanged();
         String getActiveDiagramConfiguration();
         org.traincontrol.model.ViewListener getModel();
         boolean isAutonomyBusy();
         void noteIfTheSetupWasNotTidied(org.traincontrol.automationui.AutonomyCompanionStore.Reconciliation report);
+        String settingsAtRest(Object railway);
         void setupNewerThanTheRailway(boolean newer);
         Map<String, String[]> whereTheTrainsAre();
     }
 
-    public RunningLayoutSync(TrainControlUI ui)
+    /** Where a Point a rebuild's record names is now; `AutonomySession.pointNamedNow` is the answer. */
+    public interface NamedNow
+    {
+        /**
+         * @param square the square it was a copy of, or null where the railway did not say
+         * @param facing the way a train on it faced, or null
+         * @return its name now, or null where the rebuild has no copy of that square facing that way
+         */
+        String pointNamedNow(String name, String square, String facing);
+    }
+
+    public RunningLayoutSync(Main ui)
     {
         this.ui = ui;
+    }
+
+    private AutonomyRun run()
+    {
+        return this.ui.autonomyLifecycle().run();
     }
 
     /**
@@ -109,7 +127,7 @@ public final class RunningLayoutSync
 
             // While the setup is newer, what the railway owns alone: where the trains stand, the settings, the
             // timetable.
-            if (this.ui.setupEditDeclinedDuringRun)
+            if (run().setupEditDeclinedDuringRun)
             {
                 this.ui.autonomySession().captureWhatTheRailwayOwns(railway, this.ui.getActiveDiagramConfiguration(), settingsAsBuiltFor(folding));
             }
@@ -152,12 +170,12 @@ public final class RunningLayoutSync
     {
         Object railway = this.ui.getModel() == null ? null : this.ui.getModel().getAutoLayoutIfLoaded();
 
-        if (railway == null || railway != this.ui.settingsBuiltFor || this.ui.settingsAsBuilt == null) return;
+        if (railway == null || railway != run().settingsBuiltFor || run().settingsAsBuilt == null) return;
 
         // sorted, as the railway writes its list, so the fold's comparison of the two lists reads them as the same
         Set<String> built = new java.util.TreeSet<>();
 
-        JSONArray list = this.ui.settingsAsBuilt.optJSONArray(Layout.PAUSED_LOCOMOTIVES);
+        JSONArray list = run().settingsAsBuilt.optJSONArray(Layout.PAUSED_LOCOMOTIVES);
 
         for (int i = 0; list != null && i < list.length(); i++)
         {
@@ -174,8 +192,8 @@ public final class RunningLayoutSync
             else built.remove(train.getName());
         }
 
-        if (built.isEmpty()) this.ui.settingsAsBuilt.remove(Layout.PAUSED_LOCOMOTIVES);
-        else this.ui.settingsAsBuilt.put(Layout.PAUSED_LOCOMOTIVES, new JSONArray(built));
+        if (built.isEmpty()) run().settingsAsBuilt.remove(Layout.PAUSED_LOCOMOTIVES);
+        else run().settingsAsBuilt.put(Layout.PAUSED_LOCOMOTIVES, new JSONArray(built));
     }
 
     /**
@@ -186,18 +204,18 @@ public final class RunningLayoutSync
     {
         Layout built = this.ui.getModel() == null ? null : this.ui.getModel().getAutoLayoutIfLoaded();
 
-        this.ui.settingsBuiltFor = built;
-        this.ui.settingsAsBuilt = null;
+        run().settingsBuiltFor = built;
+        run().settingsAsBuilt = null;
 
         if (built == null) return;
 
         try
         {
-            this.ui.settingsAsBuilt = AutonomySession.globalsOf(new JSONObject(built.toJSON()));
+            run().settingsAsBuilt = AutonomySession.globalsOf(new JSONObject(built.toJSON()));
         }
         catch (Exception cannotRead)
         {
-            this.ui.settingsAsBuilt = null;
+            run().settingsAsBuilt = null;
         }
     }
 
@@ -207,7 +225,7 @@ public final class RunningLayoutSync
      */
     public JSONObject settingsAsBuiltFor(Object railway)
     {
-        return railway != null && railway == this.ui.settingsBuiltFor ? this.ui.settingsAsBuilt : null;
+        return railway != null && railway == run().settingsBuiltFor ? run().settingsAsBuilt : null;
     }
 
     /**
@@ -322,9 +340,9 @@ public final class RunningLayoutSync
         recordTheTrainsNotPutBack(this.ui.getModel().getAutoLayout(), standing, notBack, naming, this.ui.getModel()::log);
 
         // AND THE DIAGRAM TOLD: it learned which trains stand on no Point inside the load, before this
-        if (!notBack.isEmpty() && naming != null && this.ui.diagramMonitorDriver != null)
+        if (!notBack.isEmpty() && naming != null && this.ui.diagramMonitorDriver() != null)
         {
-            this.ui.diagramMonitorDriver.trainsOnNoPointChanged(naming);
+            this.ui.diagramMonitorDriver().trainsOnNoPointChanged(naming);
         }
     }
 
@@ -400,7 +418,7 @@ public final class RunningLayoutSync
      */
     public static Set<String> putTheTrainsBack(Layout built,
         Map<String, String[]> standing, Consumer<String> log,
-        Set<String> placementsJustEdited, TrainControlUI.NamedNow namedNow)
+        Set<String> placementsJustEdited, NamedNow namedNow)
     {
         Set<String> nowhere = new LinkedHashSet<>();
 
@@ -421,7 +439,7 @@ public final class RunningLayoutSync
      * lacks is left out and stays where the rebuild put it.
      */
     private static Map<String, String[]> namedNow(Map<String, String[]> standing,
-        TrainControlUI.NamedNow namedNow, Set<String> nowhere)
+        NamedNow namedNow, Set<String> nowhere)
     {
         if (standing == null) return null;
 
@@ -674,7 +692,7 @@ public final class RunningLayoutSync
 
                 // And a declined edit has now been carried: left up, the guard stopped every fold for the rest of the
                 // session (OB-183).  Only when the layout was REPLACED.
-                if (this.ui.setupEditDeclinedDuringRun && this.ui.getModel() != null && this.ui.getModel().hasAutoLayout()
+                if (run().setupEditDeclinedDuringRun && this.ui.getModel() != null && this.ui.getModel().hasAutoLayout()
                     && this.ui.getModel().getAutoLayout() != runningBefore && this.ui.getModel().getAutoLayout().isValid())
                 {
                     this.ui.setupNewerThanTheRailway(false);

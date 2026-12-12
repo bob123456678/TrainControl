@@ -575,7 +575,7 @@ public class testTheTailCanBeGivenInTheEditor
     {
         Fixture f = Fixture.open();
         org.traincontrol.gui.autonomyeditor.StationSettingsWindow window = null;
-        final java.lang.reflect.Field staging = Reflect.field(TrainControlUI.class, "stagingFlowActive");
+        final Reflect.RunField staging = Reflect.runField("stagingFlowActive");
 
         try
         {
@@ -628,7 +628,7 @@ public class testTheTailCanBeGivenInTheEditor
     {
         Fixture f = Fixture.open();
         org.traincontrol.gui.autonomyeditor.StationSettingsWindow window = null;
-        final java.lang.reflect.Field staging = Reflect.field(TrainControlUI.class, "stagingFlowActive");
+        final Reflect.RunField staging = Reflect.runField("stagingFlowActive");
         final String title = I18n.f("autosetup.ui.menuTailCrossedGroup", f.train.getName());
 
         try
@@ -690,7 +690,7 @@ public class testTheTailCanBeGivenInTheEditor
         Components.drain(8);
     }
 
-    private void closeAfterTheDiagramPick(java.lang.reflect.Field staging, org.traincontrol.gui.autonomyeditor.StationSettingsWindow window,
+    private void closeAfterTheDiagramPick(Reflect.RunField staging, org.traincontrol.gui.autonomyeditor.StationSettingsWindow window,
         Fixture f) throws Exception
     {
         staging.set(ui, false);

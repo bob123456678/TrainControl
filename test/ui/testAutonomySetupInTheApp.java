@@ -965,7 +965,8 @@ public class testAutonomySetupInTheApp
         aProgramsClearOutlives("the menus' rebuild", () ->
         {
             AutonomyEditorPanel menus = Components.onTheEventThread(() -> (AutonomyEditorPanel) Reflect.method(
-                org.traincontrol.gui.autonomy.AutonomyLifecycle.class, "liveSetupPanel").invoke(ui.autonomyLifecycle()));
+                org.traincontrol.gui.autonomyeditor.LiveSetupMenus.class, "liveSetupPanel").invoke(
+                Reflect.get(TrainControlUI.class, ui, "liveSetupMenus")));
             assertNotNull(menus, "precondition: the diagram has its autonomy menus");
             Components.onTheEventThread(() -> Reflect.method(AutonomyEditorPanel.class, "rebuildRunningLayoutSoon").invoke(menus));
             Components.settle();
@@ -1307,7 +1308,7 @@ public class testAutonomySetupInTheApp
         AutonomySession session = ui.getAutonomySession();
         TileKey tile = Components.onTheEventThread(() -> support.AskingWindows.stationNamed(session, "BottomMainC"));
         assertNotNull(Components.onTheEventThread(() -> ui.stationSettingsItem(tile)), "precondition: the diagram offers it");
-        AutonomyEditorPanel menus = (AutonomyEditorPanel) Reflect.get(TrainControlUI.class, ui, "autonomyTileMenus");
+        AutonomyEditorPanel menus = Reflect.liveSetupPanel(ui);
         Components.onTheEventThread(() -> menus.openStationSettings(tile));
         Components.settle();
         assertNotNull(menus.stationSettingsWindow(), "precondition: Station Settings is open");
@@ -1315,7 +1316,7 @@ public class testAutonomySetupInTheApp
 
     private static void closeStationSettings() throws Exception
     {
-        AutonomyEditorPanel menus = (AutonomyEditorPanel) Reflect.get(TrainControlUI.class, ui, "autonomyTileMenus");
+        AutonomyEditorPanel menus = Reflect.liveSetupPanel(ui);
         Components.onTheEventThread(() ->
         {
             if (menus != null) menus.closeStationWindows();
@@ -1565,9 +1566,11 @@ public class testAutonomySetupInTheApp
 
     private static void flag(String name, boolean on) throws Exception
     {
-        Field field = TrainControlUI.class.getDeclaredField(name);
+        // The run's flags are held by its AutonomyRun, the editor's by the window
+        Object holder = "stagingFlowActive".equals(name) ? Reflect.run(ui) : ui;
+        Field field = holder.getClass().getDeclaredField(name);
         field.setAccessible(true);
-        field.setBoolean(ui, on);
+        field.setBoolean(holder, on);
     }
 
     /**
@@ -1978,7 +1981,7 @@ public class testAutonomySetupInTheApp
 
         withTheEventThreadHeld(() ->
         {
-            Reflect.set(TrainControlUI.class, ui, "autonomySession", null);
+            Reflect.setRun(ui, "autonomySession", null);
             return null;
         }, new Thread(() -> got.set(model.getAutonomySetup()), "a script"),
             () -> assertNull(ui.autonomySession(), "the script built the window's session off the event thread"));
@@ -1988,7 +1991,7 @@ public class testAutonomySetupInTheApp
         // The window's parts still hold the session dropped above: it goes back
         Components.onTheEventThread(() ->
         {
-            Reflect.set(TrainControlUI.class, ui, "autonomySession", was);
+            Reflect.setRun(ui, "autonomySession", was);
             return null;
         });
     }

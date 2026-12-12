@@ -341,7 +341,7 @@ public class testTheAutoTabKeepsItsCards
         // None built, and the event thread held meanwhile, so a build seen is the search's and not one there
         Object[] seen = Components.withTheEventThreadHeld(() ->
         {
-            Reflect.set(TrainControlUI.class, ui, "autonomySession", null);
+            Reflect.setRun(ui, "autonomySession", null);
             return null;
         }, () -> new Object[] {card.findPaths(), ui.autonomySession()});
 

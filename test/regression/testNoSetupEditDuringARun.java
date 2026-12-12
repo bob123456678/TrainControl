@@ -544,7 +544,7 @@ public class testNoSetupEditDuringARun
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        java.lang.reflect.Field declined = Reflect.field(TrainControlUI.class, "setupEditDeclinedDuringRun");
+        Reflect.RunField declined = Reflect.runField("setupEditDeclinedDuringRun");
 
         final Thread[] driving = new Thread[1];
 
@@ -1249,7 +1249,7 @@ public class testNoSetupEditDuringARun
         final List<String> asked = Collections.synchronizedList(new ArrayList<>());
         final java.util.concurrent.atomic.AtomicBoolean going = new java.util.concurrent.atomic.AtomicBoolean(true);
 
-        final java.lang.reflect.Field staging = Reflect.field(TrainControlUI.class, "stagingFlowActive");
+        final Reflect.RunField staging = Reflect.runField("stagingFlowActive");
 
         onItsOwnWindow("live-snapshot", ui ->
         {
@@ -1529,7 +1529,7 @@ public class testNoSetupEditDuringARun
                 });
                 assertTrue(released.await(30, java.util.concurrent.TimeUnit.SECONDS), "precondition: the hold did not end");
                 assertTrue(Settle.until(control(ui, "gracefulStop")::isEnabled, 10000), "precondition: the run did not start");
-                final java.lang.reflect.Field pending = Reflect.field(TrainControlUI.class, "startPending");
+                final Reflect.RunField pending = Reflect.runField("startPending");
                 seen[6] = Settle.until(() ->
                 {
                     try
@@ -2483,7 +2483,7 @@ public class testNoSetupEditDuringARun
             assertTrue(railway.isAutoRunning(), "closing, and then keeping TrainControl open, stopped autonomy - the close"
                 + " changed the trains' state before it asked (RSA-C7)");
 
-            java.lang.reflect.Field graceful = Reflect.field(TrainControlUI.class, "gracefulStopRequested");
+            Reflect.RunField graceful = Reflect.runField("gracefulStopRequested");
 
             assertFalse(graceful.getBoolean(ui[0]), "the close pressed Graceful Stop before it asked (RSA-C7)");
         }
@@ -3009,7 +3009,7 @@ public class testNoSetupEditDuringARun
             assertTrue(ui.getModel().getPowerState(), "precondition: the power is not on");
 
             // A GRACEFUL STOP PRESSED EARLIER IN THE SESSION
-            Reflect.set(TrainControlUI.class, ui, "gracefulStopRequested", true);
+            Reflect.setRun(ui, "gracefulStopRequested", true);
 
             // START TIMETABLE, somebody there to be told
             Reflect.call(TrainControlUI.class, null, "setUnattended", false);
@@ -3115,7 +3115,7 @@ public class testNoSetupEditDuringARun
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        java.lang.reflect.Field staging = Reflect.field(TrainControlUI.class, "stagingFlowActive");
+        Reflect.RunField staging = Reflect.runField("stagingFlowActive");
 
         onItsOwnWindow("live-snapshot", ui ->
         {
@@ -3186,7 +3186,7 @@ public class testNoSetupEditDuringARun
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        java.lang.reflect.Field staging = Reflect.field(TrainControlUI.class, "stagingFlowActive");
+        Reflect.RunField staging = Reflect.runField("stagingFlowActive");
 
         String[] greyed = {"chooseLocalDataFolderMenuItem", "modifyLocalLayoutMenu",
             "initializeLocalLayoutMenuItem", "switchCSLayoutMenuItem", "downloadCSLayoutMenuItem"};
@@ -3390,7 +3390,7 @@ public class testNoSetupEditDuringARun
 
         boolean echoWas = org.traincontrol.marklin.MarklinControlStation.DEBUG_SIMULATE_PACKETS;
 
-        java.lang.reflect.Field staging = Reflect.field(TrainControlUI.class, "stagingFlowActive");
+        Reflect.RunField staging = Reflect.runField("stagingFlowActive");
 
         final java.util.concurrent.atomic.AtomicBoolean going = new java.util.concurrent.atomic.AtomicBoolean(true);
 
@@ -3410,7 +3410,7 @@ public class testNoSetupEditDuringARun
             // A GRACEFUL STOP BEING CARRIED OUT: autonomy busy, the stop asked for
             staging.set(ui, true);
 
-            java.lang.reflect.Field graceful = Reflect.field(TrainControlUI.class, "gracefulStopRequested");
+            Reflect.RunField graceful = Reflect.runField("gracefulStopRequested");
 
             graceful.set(ui, true);
 
@@ -3470,7 +3470,7 @@ public class testNoSetupEditDuringARun
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        java.lang.reflect.Field staging = Reflect.field(TrainControlUI.class, "stagingFlowActive");
+        Reflect.RunField staging = Reflect.runField("stagingFlowActive");
 
         final java.util.concurrent.atomic.AtomicBoolean going = new java.util.concurrent.atomic.AtomicBoolean(true);
 
@@ -4022,7 +4022,7 @@ public class testNoSetupEditDuringARun
             assertTrue(ui.getModel().getPowerState(), "precondition: the power is not on");
 
             // A GRACEFUL STOP PRESSED IN AN EARLIER RUN
-            final java.lang.reflect.Field graceful = Reflect.field(TrainControlUI.class, "gracefulStopRequested");
+            final Reflect.RunField graceful = Reflect.runField("gracefulStopRequested");
 
             graceful.set(ui, true);
 
@@ -4405,7 +4405,7 @@ public class testNoSetupEditDuringARun
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        java.lang.reflect.Field staging = Reflect.field(TrainControlUI.class, "stagingFlowActive");
+        Reflect.RunField staging = Reflect.runField("stagingFlowActive");
 
         final java.util.concurrent.atomic.AtomicBoolean going = new java.util.concurrent.atomic.AtomicBoolean(true);
 

@@ -295,7 +295,7 @@ public class testTheUpdateIsWiredEndToEnd
 
         String why = bodyOf("String whyThisUpdateMustWait()");
 
-        assertTrue(why.contains("theAutoTabWaits()") && why.contains("stagingFlowActive"), "the update asks less than"
+        assertTrue(why.contains("theAutoTabWaits()") && why.contains("run().isStaging()"), "the update asks less than"
             + " the Auto tab does, so a hand send between its click and its thread is not refused");
 
         inOrder(bodyOf("private void downloadTheUpdate("), "Download & Update", "updateHandOver.begin()",

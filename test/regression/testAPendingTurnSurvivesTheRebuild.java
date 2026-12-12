@@ -84,7 +84,7 @@ public class testAPendingTurnSurvivesTheRebuild
 
             assertNotNull(active, "the snapshot names no active configuration");
 
-            Reflect.set(TrainControlUI.class, ui, "activeDiagramConfiguration", active);
+            Reflect.setRun(ui, "activeDiagramConfiguration", active);
         }
     }
 

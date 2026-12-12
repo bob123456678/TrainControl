@@ -519,7 +519,7 @@ public class testTheTimetableAnswersItsMenu
 
         final AbstractButton execute = executeButton();
 
-        Reflect.set(TrainControlUI.class, ui, "stagingFlowActive", true);
+        Reflect.setRun(ui, "stagingFlowActive", true);
 
         try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
         {
@@ -533,7 +533,7 @@ public class testTheTimetableAnswersItsMenu
         }
         finally
         {
-            Reflect.set(TrainControlUI.class, ui, "stagingFlowActive", false);
+            Reflect.setRun(ui, "stagingFlowActive", false);
         }
 
         // Grayed while the trains run (D420); the run's end gives it back, as Return Home's end turn does

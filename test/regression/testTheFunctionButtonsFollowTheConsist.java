@@ -608,7 +608,7 @@ public class testTheFunctionButtonsFollowTheConsist
 
         try
         {
-            Field session = Reflect.field(TrainControlUI.class, "autonomySession");
+            Reflect.RunField session = Reflect.runField("autonomySession");
 
             // The railway graph exists, so the guard gets as far as asking about the session.
             model.getAutoLayout();
@@ -646,7 +646,7 @@ public class testTheFunctionButtonsFollowTheConsist
             // PUT BACK, so the window and its viewer panel still agree about the session for anything after this.
             if (built[0] != null)
             {
-                Field restore = Reflect.field(TrainControlUI.class, "autonomySession");
+                Reflect.RunField restore = Reflect.runField("autonomySession");
 
                 if (restore.get(ui) == null) restore.set(ui, built[0]);
             }

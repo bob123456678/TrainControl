@@ -141,14 +141,14 @@ public class testARenameReachesTheTimetableOnScreen
 
             java.lang.reflect.Method repaint = Reflect.method(org.traincontrol.gui.autonomy.TimetableTab.class, "repaintTimetable");
 
-            java.lang.reflect.Field state = Reflect.field(TrainControlUI.class, "lastTimetableState");
+            java.lang.reflect.Field state = Reflect.field(org.traincontrol.gui.autonomy.TimetableTab.class, "lastTimetableState");
 
             // Once, to establish what it believes it is showing.
             repaint.invoke(ui[0].timetableTab());
 
             Components.drain(5);
 
-            String showing = String.valueOf(state.get(ui[0]));
+            String showing = String.valueOf(state.get(ui[0].timetableTab()));
 
             assertTrue(showing.contains(AFTER),
                 "repaintTimetable did not record what the table shows, so the guard below it "
@@ -161,7 +161,7 @@ public class testARenameReachesTheTimetableOnScreen
 
             Components.drain(5);
 
-            assertNotEquals(String.valueOf(state.get(ui[0])), showing,
+            assertNotEquals(String.valueOf(state.get(ui[0].timetableTab())), showing,
                 "the key repaintTimetable skips its redraw on did not move when every row of "
                 + "the table changed its text, so the redraw is discarded and the table goes "
                 + "on naming a locomotive that is not there.  That is what keying it on "

@@ -149,7 +149,7 @@ public class testChangeRouteIdTakesTheIdAlong extends support.ChangeRouteIdWindo
         // No setup built in the window, as before a user's first opening: a repair goes to the file
         Components.onTheEventThread(() ->
         {
-            Reflect.set(TrainControlUI.class, ui, "autonomySession", null);
+            Reflect.setRun(ui, "autonomySession", null);
             return null;
         });
 
@@ -488,7 +488,7 @@ public class testChangeRouteIdTakesTheIdAlong extends support.ChangeRouteIdWindo
             askedAsItReads(1, PATIENCE_MS);
             Components.onTheEventThread(() ->
             {
-                Reflect.set(TrainControlUI.class, ui, "autonomySession", null);
+                Reflect.setRun(ui, "autonomySession", null);
                 return null;
             });
             renumber(name, to + 1, 2, PATIENCE_MS);

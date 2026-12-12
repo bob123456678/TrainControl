@@ -1277,7 +1277,7 @@ public class testSeveralStationsAtOnce
     @Test(timeOut = 120000)
     public void testSeveralAreReadOnlyWhileARunHoldsTheSetup() throws Exception
     {
-        final java.lang.reflect.Field staging = Reflect.field(TrainControlUI.class, "stagingFlowActive");
+        final Reflect.RunField staging = Reflect.runField("stagingFlowActive");
 
         try
         {

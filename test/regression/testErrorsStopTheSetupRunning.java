@@ -424,7 +424,7 @@ public class testErrorsStopTheSetupRunning
 
         String body = SourceOf.withoutComments(ui.substring(from, Math.min(ui.length(), from + 4000)));
 
-        assertTrue(body.contains(".replace(ui.layoutArea(), stacked)"),
+        assertTrue(body.contains(".replace(controls.LayoutArea, stacked)"),
             "the strip is no longer moved out of the scroll pane with GroupLayout.replace, so it is "
             + "back to scrolling sideways with the diagram - which is OB-148's flicker and takes the "
             + "controls off screen with it");

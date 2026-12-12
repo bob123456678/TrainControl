@@ -105,7 +105,7 @@ public class testTheAutonomyEditorKnowsWhichSquare
 
             session.open(Arrays.asList(diagram));
 
-            Reflect.set(org.traincontrol.gui.TrainControlUI.class, open.ui, "autonomySession", session);
+            Reflect.setRun(open.ui, "autonomySession", session);
 
             final org.traincontrol.gui.layouteditor.LayoutEditor[] built = new org.traincontrol.gui.layouteditor.LayoutEditor[1];
 

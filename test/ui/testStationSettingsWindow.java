@@ -467,7 +467,7 @@ public class testStationSettingsWindow
         // The editors here are put away with a bare dispose, which does not give Edit back as closing one does
         javax.swing.SwingUtilities.invokeAndWait(() -> ui.editorWindows().setEditLayoutEnabled(true));
 
-        final java.lang.reflect.Field staging = Reflect.field(TrainControlUI.class, "stagingFlowActive");
+        final Reflect.RunField staging = Reflect.runField("stagingFlowActive");
         TileKey square = aStation();
 
         Components.onTheEventThread(() -> { staging.set(ui, true); return null; });
@@ -947,7 +947,7 @@ public class testStationSettingsWindow
     @Test(timeOut = 180000)
     public void testARunBegunInsideTheHandOversBuildLeavesThePencilWorking() throws Exception
     {
-        final java.lang.reflect.Field staging = Reflect.field(TrainControlUI.class, "stagingFlowActive");
+        final Reflect.RunField staging = Reflect.runField("stagingFlowActive");
         final StationSettingsWindow window = fromTheDiagramWithNoEditor();
         final AbstractButton pencil = StationDoors.part(window, "station.exitGuardChange", AbstractButton.class);
 
@@ -1304,7 +1304,7 @@ public class testStationSettingsWindow
 
         LayoutEditor page = frozen.editorOn(parking.getPage());
 
-        final java.lang.reflect.Field staging = Reflect.field(TrainControlUI.class, "stagingFlowActive");
+        final Reflect.RunField staging = Reflect.runField("stagingFlowActive");
 
         try
         {
@@ -5067,7 +5067,7 @@ public class testStationSettingsWindow
     {
         TileKey square = aStation();
 
-        final java.lang.reflect.Field staging = Reflect.field(TrainControlUI.class, "stagingFlowActive");
+        final Reflect.RunField staging = Reflect.runField("stagingFlowActive");
 
         try
         {
@@ -7708,7 +7708,7 @@ public class testStationSettingsWindow
         TileKey[] found = aStationBesideAFollowingSquare();
         org.traincontrol.automationui.TilePorts.Side side = sideBetween(found[0], found[1]);
 
-        final java.lang.reflect.Field staging = Reflect.field(TrainControlUI.class, "stagingFlowActive");
+        final Reflect.RunField staging = Reflect.runField("stagingFlowActive");
 
         StationSettingsWindow window = StationDoors.open(panel, found[0]);
         javax.swing.JComponent block = StationDoors.part(window, "station.picture.ways", javax.swing.JComponent.class);
@@ -7755,7 +7755,7 @@ public class testStationSettingsWindow
 
         Components.onTheEventThread(() -> session.setRunDirection(leader, road, Direction.BOTH));
 
-        final java.lang.reflect.Field staging = Reflect.field(TrainControlUI.class, "stagingFlowActive");
+        final Reflect.RunField staging = Reflect.runField("stagingFlowActive");
 
         StationSettingsWindow window = StationDoors.open(panel, found[0]);
         javax.swing.JComponent block = StationDoors.part(window, "station.picture.ways", javax.swing.JComponent.class);
@@ -9955,7 +9955,7 @@ public class testStationSettingsWindow
     {
         try
         {
-            Reflect.field(TrainControlUI.class, "stagingFlowActive").set(ui, holds);
+            Reflect.runField("stagingFlowActive").set(ui, holds);
         }
         catch (ReflectiveOperationException e)
         {

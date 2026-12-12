@@ -418,7 +418,7 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
         final java.lang.reflect.Method gather = Reflect.method(Class.forName(
             "org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu"), "gatherPathOptions", TrainControlUI.class,
             org.traincontrol.automation.Point.class);
-        final java.lang.reflect.Field built = Reflect.field(TrainControlUI.class, "autonomySession");
+        final Reflect.RunField built = Reflect.runField("autonomySession");
 
         try
         {

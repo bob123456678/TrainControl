@@ -99,7 +99,7 @@ public class testDiagramDrawingSettings
             "nothing checks that autonomy is showing and that there is a graph, so the arrows would "
             + "be drawn for a railway with no setup on it");
 
-        int noConfiguration = layer.indexOf("if (activeDiagramConfiguration == null)");
+        int noConfiguration = layer.indexOf("if (getActiveDiagramConfiguration() == null)");
 
         assertTrue(noConfiguration > 0,
             "nothing checks that a configuration is LOADED - the graph exists whenever there is "
@@ -187,7 +187,8 @@ public class testDiagramDrawingSettings
     @Test
     public void testTheEditorsArrivalsAreNotCoupledToTheViewersSetting() throws Exception
     {
-        assertTrue(SourceOf.allCode().contains("session.arrivalMarks(tile, directionsView() == VIEW_ARRIVALS)"),
+        assertTrue(SourceOf.allCode().contains(
+            "panel.session.arrivalMarks(tile, panel.directionsView() == AutonomyEditorPanel.VIEW_ARRIVALS)"),
             "the editor no longer asks its own directions control about arrivals, so the mode whose "
             + "whole purpose is showing every side of every station has lost its answer");
 

@@ -89,7 +89,7 @@ src/org/traincontrol/gui/util/SettledQuestion.java	495	0
 src/org/traincontrol/gui/autonomy/StationCaptionText.java	319	1
 src/org/traincontrol/gui/autonomy/TailCrossedPrompt.java	359	11
 src/org/traincontrol/gui/autonomy/TimetableTab.java	271	0
-src/org/traincontrol/gui/TrainControlUI.java	-	42
+src/org/traincontrol/gui/TrainControlUI.java	-	41
 src/org/traincontrol/gui/autonomy/ArrivalSidePrompt.java	524	4
 src/org/traincontrol/gui/autonomy/AutonomyLocomotiveStatus.java	364	11
 src/org/traincontrol/gui/autonomy/AutonomyBanner.java	401	9

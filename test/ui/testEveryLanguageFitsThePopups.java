@@ -445,7 +445,7 @@ public class testEveryLanguageFitsThePopups
     {
         Components.onTheEventThread(() ->
         {
-            Reflect.set(TrainControlUI.class, railway.ui, "autonomySession", session);
+            Reflect.setRun(railway.ui, "autonomySession", session);
             return null;
         });
     }

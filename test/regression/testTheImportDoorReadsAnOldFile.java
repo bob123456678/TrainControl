@@ -560,7 +560,7 @@ public class testTheImportDoorReadsAnOldFile
 
         assertTrue(MT491.isFile(), "precondition: the MT-491 file is not in test/autonomy_formats");
 
-        java.lang.reflect.Field staging = Reflect.field(TrainControlUI.class, "stagingFlowActive");
+        Reflect.RunField staging = Reflect.runField("stagingFlowActive");
 
         onItsOwnWindow("live-snapshot", ui ->
         {
@@ -924,7 +924,7 @@ public class testTheImportDoorReadsAnOldFile
 
         assertTrue(MT491.isFile(), "precondition: the MT-491 file is not in test/autonomy_formats");
 
-        java.lang.reflect.Field staging = Reflect.field(TrainControlUI.class, "stagingFlowActive");
+        Reflect.RunField staging = Reflect.runField("stagingFlowActive");
 
         onItsOwnWindow("live-snapshot", ui ->
         {
@@ -1190,9 +1190,9 @@ public class testTheImportDoorReadsAnOldFile
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        java.lang.reflect.Field declined = Reflect.field(TrainControlUI.class, "setupEditDeclinedDuringRun");
+        Reflect.RunField declined = Reflect.runField("setupEditDeclinedDuringRun");
 
-        java.lang.reflect.Field staging = Reflect.field(TrainControlUI.class, "stagingFlowActive");
+        Reflect.RunField staging = Reflect.runField("stagingFlowActive");
 
         onItsOwnWindow("live-snapshot", ui ->
         {
@@ -1401,7 +1401,7 @@ public class testTheImportDoorReadsAnOldFile
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        java.lang.reflect.Field declined = Reflect.field(TrainControlUI.class, "setupEditDeclinedDuringRun");
+        Reflect.RunField declined = Reflect.runField("setupEditDeclinedDuringRun");
 
         final Thread[] driving = new Thread[1];
 
@@ -1689,7 +1689,7 @@ public class testTheImportDoorReadsAnOldFile
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
         final Thread[] driving = new Thread[1];
-        final java.lang.reflect.Field declined = Reflect.field(TrainControlUI.class, "setupEditDeclinedDuringRun");
+        final Reflect.RunField declined = Reflect.runField("setupEditDeclinedDuringRun");
 
         onItsOwnWindow("live-snapshot", ui ->
         {
@@ -1833,7 +1833,7 @@ public class testTheImportDoorReadsAnOldFile
 
         final support.SandboxedWindow sandboxed = new support.SandboxedWindow();
 
-        java.lang.reflect.Field declined = Reflect.field(TrainControlUI.class, "setupEditDeclinedDuringRun");
+        Reflect.RunField declined = Reflect.runField("setupEditDeclinedDuringRun");
 
         try
         {
@@ -1847,7 +1847,7 @@ public class testTheImportDoorReadsAnOldFile
 
             final String[] move = moveAStandingTrain(ui[0], session);
 
-            java.lang.reflect.Field forgotten = Reflect.field(TrainControlUI.class, "forgottenByTheReset");
+            Reflect.RunField forgotten = Reflect.runField("forgottenByTheReset");
 
             declined.set(ui[0], true);
 
@@ -1997,9 +1997,9 @@ public class testTheImportDoorReadsAnOldFile
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        java.lang.reflect.Field declined = Reflect.field(TrainControlUI.class, "setupEditDeclinedDuringRun");
+        Reflect.RunField declined = Reflect.runField("setupEditDeclinedDuringRun");
 
-        java.lang.reflect.Field forgotten = Reflect.field(TrainControlUI.class, "forgottenByTheReset");
+        Reflect.RunField forgotten = Reflect.runField("forgottenByTheReset");
 
         onItsOwnWindow("live-snapshot", ui ->
         {
@@ -2097,7 +2097,7 @@ public class testTheImportDoorReadsAnOldFile
             assertFalse((Boolean) declined.get(ui), "Unload left the flag up, with no railway for an edit to wait for"
                 + " (RLV7-C2)");
 
-            java.lang.reflect.Field forgotten = Reflect.field(TrainControlUI.class, "forgottenByTheReset");
+            Reflect.RunField forgotten = Reflect.runField("forgottenByTheReset");
 
             assertEquals(forgotten.get(ui), null, "Unload remembers the configuration it unloaded, for a load to carry"
                 + " its trains across (RLV7-C2)");
@@ -2259,7 +2259,7 @@ public class testTheImportDoorReadsAnOldFile
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        java.lang.reflect.Field declined = Reflect.field(TrainControlUI.class, "setupEditDeclinedDuringRun");
+        Reflect.RunField declined = Reflect.runField("setupEditDeclinedDuringRun");
 
         final String source = TrainControlUI.getPrefs().get(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, "");
 
@@ -2789,7 +2789,7 @@ public class testTheImportDoorReadsAnOldFile
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        java.lang.reflect.Field declined = Reflect.field(TrainControlUI.class, "setupEditDeclinedDuringRun");
+        Reflect.RunField declined = Reflect.runField("setupEditDeclinedDuringRun");
 
         final Thread[] driving = new Thread[1];
 
@@ -4200,13 +4200,13 @@ public class testTheImportDoorReadsAnOldFile
     /** What a claim does with its window and the flag a declined setup edit raises. */
     interface WithTheFlag
     {
-        void run(TrainControlUI ui, java.lang.reflect.Field declined) throws Exception;
+        void run(TrainControlUI ui, Reflect.RunField declined) throws Exception;
     }
 
     /** A claim on its own window over the live snapshot; the declined-edit flag is lowered after, whatever it does. */
     static void withTheDeclinedFlag(WithTheFlag claim) throws Exception
     {
-        java.lang.reflect.Field declined = Reflect.field(TrainControlUI.class, "setupEditDeclinedDuringRun");
+        Reflect.RunField declined = Reflect.runField("setupEditDeclinedDuringRun");
 
         onItsOwnWindow("live-snapshot", ui -> claim.run(ui, declined), ui ->
         {

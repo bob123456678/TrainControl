@@ -10,7 +10,6 @@ import java.awt.event.KeyEvent;
 import java.util.List;
 import javax.swing.JCheckBox;
 import javax.swing.JPanel;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.util.CoalescedWorker;
 import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.model.ViewListener;
@@ -181,7 +180,8 @@ public final class LocomotiveSelector extends javax.swing.JFrame
         setAutoRequestFocus(false);
         setBackground(new java.awt.Color(238, 238, 238));
         setForeground(new java.awt.Color(238, 238, 238));
-        setIconImage(Toolkit.getDefaultToolkit().getImage(TrainControlUI.class.getResource("resources/locicon.png")));
+        setIconImage(Toolkit.getDefaultToolkit().getImage(
+            LocomotiveSelector.class.getResource("/org/traincontrol/gui/resources/locicon.png")));
         setMaximumSize(new java.awt.Dimension(4000, 4000));
         setMinimumSize(new java.awt.Dimension(730, 630));
         addFocusListener(new java.awt.event.FocusAdapter() {

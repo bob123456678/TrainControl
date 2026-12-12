@@ -62,7 +62,7 @@ public abstract class ChangeRouteIdWindow extends LiveSnapshotWindow
     {
         Components.onTheEventThread(() ->
         {
-            Reflect.set(TrainControlUI.class, ui, "autonomySession", null);
+            Reflect.setRun(ui, "autonomySession", null);
             ui.getAutonomySession().getStore().save();
             return null;
         });
@@ -96,7 +96,7 @@ public abstract class ChangeRouteIdWindow extends LiveSnapshotWindow
         {
             Components.onTheEventThread(() ->
             {
-                Reflect.set(TrainControlUI.class, ui, "autonomySession", null);
+                Reflect.setRun(ui, "autonomySession", null);
                 return null;
             });
             Reflect.set(MarklinControlStation.class, model, "layoutFolderHeld", path);

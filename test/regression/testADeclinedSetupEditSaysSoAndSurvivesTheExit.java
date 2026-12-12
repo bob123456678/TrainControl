@@ -170,14 +170,14 @@ public class testADeclinedSetupEditSaysSoAndSurvivesTheExit
     /** Makes `isAutonomyBusy()` answer as asked, through `stagingFlowActive`, a plain flag the predicate also reads. */
     private static void busy(boolean running) throws Exception
     {
-        Field flag = Reflect.field(TrainControlUI.class, "stagingFlowActive");
+        Reflect.RunField flag = Reflect.runField("stagingFlowActive");
         flag.setBoolean(ui, running);
     }
 
     /** Whether a decline has been recorded against the exit save. */
     private static boolean declined() throws Exception
     {
-        Field flag = Reflect.field(TrainControlUI.class, "setupEditDeclinedDuringRun");
+        Reflect.RunField flag = Reflect.runField("setupEditDeclinedDuringRun");
 
         return flag.getBoolean(ui);
     }

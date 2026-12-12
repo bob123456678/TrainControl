@@ -436,7 +436,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
     {
         Components.onTheEventThread(() ->
         {
-            Reflect.set(TrainControlUI.class, ui, "autonomySession", null);
+            Reflect.setRun(ui, "autonomySession", null);
             return null;
         });
     }
@@ -679,7 +679,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
                 renamedHere(rig, old);
                 Components.onTheEventThread(() ->
                 {
-                    Reflect.set(TrainControlUI.class, ui, "autonomySession", null);
+                    Reflect.setRun(ui, "autonomySession", null);
                     if (built) ui.getAutonomySession();
                     return null;
                 });

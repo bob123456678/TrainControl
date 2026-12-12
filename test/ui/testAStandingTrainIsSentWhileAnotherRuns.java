@@ -455,7 +455,7 @@ public class testAStandingTrainIsSentWhileAnotherRuns
         }
         else
         {
-            Components.onTheEventThread(() -> { Reflect.set(TrainControlUI.class, ui, "stagingFlowActive", up); return null; });
+            Components.onTheEventThread(() -> { Reflect.setRun(ui, "stagingFlowActive", up); return null; });
         }
     }
 

@@ -574,7 +574,7 @@ public class testNoSetupEditWhileARouteRuns
 
         final org.traincontrol.gui.layouteditor.LayoutEditor[] editor = new org.traincontrol.gui.layouteditor.LayoutEditor[1];
 
-        final java.lang.reflect.Field staging = Reflect.field(TrainControlUI.class, "stagingFlowActive");
+        final Reflect.RunField staging = Reflect.runField("stagingFlowActive");
 
         try
         {
@@ -1303,7 +1303,7 @@ public class testNoSetupEditWhileARouteRuns
             });
 
             // AUTONOMY BUSY without moving a train, as the staging flow is
-            final java.lang.reflect.Field staging = Reflect.field(TrainControlUI.class, "stagingFlowActive");
+            final Reflect.RunField staging = Reflect.runField("stagingFlowActive");
 
             answering.start();
 
@@ -1604,7 +1604,7 @@ public class testNoSetupEditWhileARouteRuns
 
             // WHILE AUTONOMY ITSELF IS BUSY the loads keep their offer to stop the trains (declined here, so nothing is
             // replaced), and Export refuses with the wait sentence as it does while a route runs
-            final java.lang.reflect.Field staging = Reflect.field(TrainControlUI.class, "stagingFlowActive");
+            final Reflect.RunField staging = Reflect.runField("stagingFlowActive");
 
             staging.setBoolean(ui, true);
 
@@ -1756,7 +1756,7 @@ public class testNoSetupEditWhileARouteRuns
 
             Components.drain(6);
 
-            final javax.swing.JButton banner = ((org.traincontrol.gui.autonomy.AutonomyBanner) fieldOf("autonomyDiagramBanner", ui))
+            final javax.swing.JButton banner = ((org.traincontrol.gui.autonomy.AutonomyBanner) fieldOf("autonomyDiagramBanner", ui.autonomyLifecycle()))
                 .getActionButton();
 
             assertTrue(banner.isShowing() || banner.getParent() != null, "precondition: the banner has no button");

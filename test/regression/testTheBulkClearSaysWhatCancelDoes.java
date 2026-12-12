@@ -370,7 +370,8 @@ public class testTheBulkClearSaysWhatCancelDoes
         final TileKey at = square;
         final javax.swing.JPopupMenu[] menu = new javax.swing.JPopupMenu[1];
         final String[] said = new String[1];
-        final java.lang.reflect.Field panel = Reflect.field(TrainControlUI.class, "autonomyTileMenus");
+        final java.lang.reflect.Field panel = Reflect.field(org.traincontrol.gui.autonomyeditor.LiveSetupMenus.class, "autonomyTileMenus");
+        final Object menus = Reflect.get(TrainControlUI.class, ui, "liveSetupMenus");
         // With no editor open, as a person meets the diagram's menu; built again straight after for the later claims.
         final LayoutEditor closing = editor;
         SwingUtilities.invokeAndWait(() -> closing.dispose());
@@ -379,7 +380,7 @@ public class testTheBulkClearSaysWhatCancelDoes
             menu[0] = ui.buildAutonomyTileMenu(at);
             try
             {
-                Object built = panel.get(ui);
+                Object built = panel.get(menus);
                 if (built != null) said[0] = ((org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel) built).clearLocomotivesWarning();
             }
             catch (IllegalAccessException failed)

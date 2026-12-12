@@ -234,7 +234,7 @@ public final class StationCaptionText
 
         final Layout shown = this.ui.getModel().getAutoLayoutIfLoaded();
 
-        if (shown != null && !this.ui.getLayoutStations(square).isEmpty() && this.ui.activeDiagramConfiguration != null)
+        if (shown != null && !this.ui.getLayoutStations(square).isEmpty() && this.ui.getActiveDiagramConfiguration() != null)
         {
             Point destination = shown.getDestination(p.getCurrentLocomotive());
             Point start = shown.getStart(p.getCurrentLocomotive());

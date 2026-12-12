@@ -215,7 +215,7 @@ public class testStartingAutonomyFromTheWindow
 
     /**
      * Start, then Graceful Stop: every train finishes its journey and the railway comes to rest with no track held, and
-     * Start is offered again.
+     * Start is offered again.  The press is recorded on the run's state, which Return Home's worker reads.
      *
      * MUTATION: have Graceful Stop's worker skip `stopGracefully`, and the run never comes to rest.
      */
@@ -225,6 +225,8 @@ public class testStartingAutonomyFromTheWindow
         Layout layout = startTheRun(() -> press(start(), message -> null));
 
         press(gracefulStop(), message -> null);
+
+        assertTrue(Reflect.run(ui).stopRequested(), "Graceful Stop's press is not on the run's state");
 
         assertRestsWithNothingHeld(layout, "Graceful Stop");
     }
@@ -1746,7 +1748,7 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testControlGWhileTrainsAreBusyOnlySaysSo() throws Exception
     {
-        java.lang.reflect.Field planning = Reflect.field(TrainControlUI.class, "stagingFlowActive");
+        Reflect.RunField planning = Reflect.runField("stagingFlowActive");
 
         java.util.concurrent.atomic.AtomicInteger sending = (java.util.concurrent.atomic.AtomicInteger) Reflect.get(
             Layout.class, model.getAutoLayout(), "locomotiveThreads");
@@ -1852,7 +1854,7 @@ public class testStartingAutonomyFromTheWindow
             assertFalse(grayed.isEmpty(), "Control+H answered Yes did not set off for home: " + answering.asked());
 
             // Until the trip ends, with its answers given here
-            assertTrue(Settle.until(() -> !(Boolean) field("stagingFlowActive"), Settle.PATIENCE_MS),
+            assertTrue(Settle.until(() -> !Reflect.run(ui).isStaging(), Settle.PATIENCE_MS),
                 "the trip home did not end");
 
             Components.settle();

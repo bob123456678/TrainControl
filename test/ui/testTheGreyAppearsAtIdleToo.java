@@ -191,7 +191,7 @@ public class testTheGreyAppearsAtIdleToo
                 return;
             }
 
-            Reflect.set(TrainControlUI.class, ui, "activeDiagramConfiguration", active);
+            Reflect.setRun(ui, "activeDiagramConfiguration", active);
         }
 
         // NOTHING IS RUNNING, asserted rather than assumed: a run would make every claim below about the old, fenced
@@ -1139,7 +1139,7 @@ public class testTheGreyAppearsAtIdleToo
     {
         assertBuilt();
 
-        Field active = Reflect.field(TrainControlUI.class, "activeDiagramConfiguration");
+        Reflect.RunField active = Reflect.runField("activeDiagramConfiguration");
 
         final Object was = active.get(ui);
 
@@ -1189,7 +1189,7 @@ public class testTheGreyAppearsAtIdleToo
     {
         assertBuilt();
 
-        Field active = Reflect.field(TrainControlUI.class, "activeDiagramConfiguration");
+        Reflect.RunField active = Reflect.runField("activeDiagramConfiguration");
 
         final Object was = active.get(ui);
 
@@ -1246,7 +1246,7 @@ public class testTheGreyAppearsAtIdleToo
     {
         assertBuilt();
 
-        Field active = Reflect.field(TrainControlUI.class, "activeDiagramConfiguration");
+        Reflect.RunField active = Reflect.runField("activeDiagramConfiguration");
 
         final String was = (String) active.get(ui);
 

@@ -608,7 +608,7 @@ public class testCancelUndoesAutonomyEdits
     public void testADeclinedEditSurvivesTheNextCapture() throws Exception
     {
         org.json.JSONObject asFound = session.snapshotSetup();
-        final java.lang.reflect.Field declined = Reflect.field(TrainControlUI.class, "setupEditDeclinedDuringRun");
+        final Reflect.RunField declined = Reflect.runField("setupEditDeclinedDuringRun");
         try
         {
             final Map.Entry<TileKey, String> standing = aLocomotiveWithNoHome();
@@ -655,7 +655,7 @@ public class testCancelUndoesAutonomyEdits
     @Test
     public void testTheDeclinedEditGuardEndsWhenARebuildCarriesTheEdit() throws Exception
     {
-        final java.lang.reflect.Field declined = Reflect.field(TrainControlUI.class, "setupEditDeclinedDuringRun");
+        final Reflect.RunField declined = Reflect.runField("setupEditDeclinedDuringRun");
         try
         {
             declined.setBoolean(ui, true);
@@ -684,7 +684,7 @@ public class testCancelUndoesAutonomyEdits
     @Test
     public void testADeclinedRebuildLeavesTheDeclinedEditGuardUp() throws Exception
     {
-        final java.lang.reflect.Field declined = Reflect.field(TrainControlUI.class, "setupEditDeclinedDuringRun");
+        final Reflect.RunField declined = Reflect.runField("setupEditDeclinedDuringRun");
         final org.json.JSONObject asFound = session.snapshotSetup();
         try
         {

@@ -284,7 +284,7 @@ public final class EditorWindows
         ui.captureRunningLayout();
 
         // Every door settles the track diagram's Station Settings first, and the editor closes it once open
-        if (ui.autonomyTileMenus != null && !ui.autonomyTileMenus.stationSettingsLetGo()) return;
+        if (ui.liveSetupMenus.panel() != null && !ui.liveSetupMenus.panel().stationSettingsLetGo()) return;
         setEditLayoutEnabled(false);
 
         // The editor edits one page, so it is selected first; selecting the page shown again only redraws it (FR-334)
@@ -345,9 +345,9 @@ public final class EditorWindows
                 // Once the editor shows, the track diagram's Station Settings goes; not under an editor closed since
                 SwingUtilities.invokeLater(() -> SwingUtilities.invokeLater(() ->
                 {
-                    if (editor.isDisplayable() && ui.openEditor == editor && ui.autonomyTileMenus != null)
+                    if (editor.isDisplayable() && ui.openEditor == editor && ui.liveSetupMenus.panel() != null)
                     {
-                        ui.autonomyTileMenus.closeStationWindows();
+                        ui.liveSetupMenus.panel().closeStationWindows();
                     }
                 }));
 
