@@ -169,7 +169,7 @@ public class testManualOnlyPathsAreADifferentColour
 
     /**
      * The editor's own path test marks the leg that ends at a manual-only station, and only that leg.  The flag is set
-     * in `AutonomyEditorPanel.trace`.  Both directions are asserted: the run OUT ends at the parking berth and is
+     * in `EditorWhy.trace`.  Both directions are asserted: the run OUT ends at the parking berth and is
      * manual-only, the run BACK is not, so a flag set from the wrong end fails one.
      */
     @Test
@@ -263,11 +263,11 @@ public class testManualOnlyPathsAreADifferentColour
 
         ((javax.swing.AbstractButton) field(panel, "testButton")).doClick();
 
-        java.lang.reflect.Method applyTest = Reflect.method(AutonomyEditorPanel.class,
+        java.lang.reflect.Method applyTest = Reflect.method(Class.forName("org.traincontrol.gui.autonomyeditor.EditorWhy"),
             "applyTest", TileKey.class, org.traincontrol.base.LayoutDiagramComponent.class);
 
-        applyTest.invoke(panel, pair[0], graph.getTiles().get(pair[0]));
-        applyTest.invoke(panel, pair[1], graph.getTiles().get(pair[1]));
+        applyTest.invoke(Reflect.get(AutonomyEditorPanel.class, panel, "whyAnswers"), pair[0], graph.getTiles().get(pair[0]));
+        applyTest.invoke(Reflect.get(AutonomyEditorPanel.class, panel, "whyAnswers"), pair[1], graph.getTiles().get(pair[1]));
 
         return panel;
     }
@@ -354,7 +354,7 @@ public class testManualOnlyPathsAreADifferentColour
      * a hand send takes and why autonomy will not, while between two ordinary stations, both legs autonomy's, it says
      * neither.
      *
-     * MUTATION: leave the notes off the strip in `AutonomyEditorPanel.applyTest`, or add them to every test, and this
+     * MUTATION: leave the notes off the strip in `EditorWhy.applyTest`, or add them to every test, and this
      * fails.
      */
     @Test
@@ -457,12 +457,12 @@ public class testManualOnlyPathsAreADifferentColour
             }
         });
 
-        java.lang.reflect.Method applyTest = Reflect.method(AutonomyEditorPanel.class,
+        java.lang.reflect.Method applyTest = Reflect.method(Class.forName("org.traincontrol.gui.autonomyeditor.EditorWhy"),
             "applyTest", TileKey.class, org.traincontrol.base.LayoutDiagramComponent.class);
 
         // The first click names the origin and draws nothing; the second runs the test.
-        applyTest.invoke(panel, from, graph.getTiles().get(from));
-        applyTest.invoke(panel, to, graph.getTiles().get(to));
+        applyTest.invoke(Reflect.get(AutonomyEditorPanel.class, panel, "whyAnswers"), from, graph.getTiles().get(from));
+        applyTest.invoke(Reflect.get(AutonomyEditorPanel.class, panel, "whyAnswers"), to, graph.getTiles().get(to));
 
         java.lang.reflect.Field traces = Reflect.field(AutonomyEditorPanel.class, "traces");
 

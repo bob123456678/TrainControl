@@ -297,7 +297,8 @@ public class testEditorSurfaceRules
     public void testTheDeclutterIsOneDecision() throws Exception
     {
         // The method that makes the three decisions; `focused` is its local.
-        String decisions = codeOf("public org.traincontrol.automationui.TileAnnotation annotationFor(TileKey tile)");
+        String decisions = SourceOf.withoutComments(
+            memberOf("final class EditorAnnotations", "public TileAnnotation annotationFor(TileKey tile)"));
 
         int uses = 0;
 
@@ -315,8 +316,7 @@ public class testEditorSurfaceRules
         // AND NOTHING ELSE ASKS IT: counted in annotationFor alone, a de-clutter of its own in another method was not
         // seen.  `followTheGuardPick` reads the answer to hide Station Settings (MT-956), and decides nothing drawn.
         assertEquals(outside("isFocusedOnSignals()",
-                "public org.traincontrol.automationui.TileAnnotation annotationFor(TileKey tile)",
-                "public boolean isFocusedOnSignals()", "    void followTheGuardPick()"), 0,
+                "public boolean isFocusedOnSignals()", "    void followTheGuardPick()") - count(decisions, "isFocusedOnSignals()"), 0,
             "the signal focus is asked somewhere besides annotationFor, so the de-clutter is decided twice - and two "
             + "decisions that have to agree are the shape that produced OB-037");
 
@@ -1214,7 +1214,7 @@ public class testEditorSurfaceRules
     public void testAnArrowChangeDoesNotRebuildTheDiagram() throws Exception
     {
         // Gone, `SourceOf.declaration` fails: the light redraw door has gone (OB-185).
-        String light = codeOf("private void annotationsChanged()");
+        String light = codeOf("    void annotationsChanged()");
 
         assertTrue(light.contains("onAnnotationsChanged.run()"),
             "the light door does not refresh the annotations, so moving an arrow draws nothing");
@@ -1225,7 +1225,7 @@ public class testEditorSurfaceRules
             + " heavy door exists to prevent - the point was to stop the FLICKER, not the rebuild");
 
         // AND THE ONE-WAY TOOL USES IT: the door existing and nothing calling it is what a refactor leaves behind.
-        assertTrue(SourceOf.allCode().contains("if (changed >= 0) annotationsChanged();"),
+        assertTrue(SourceOf.allCode().contains("if (changed >= 0) panel.annotationsChanged();"),
             "the one-way tool does not use the light door, so the flicker Adam reported is still there"
             + " on the one tool that is used many times in a row (OB-185)");
     }
@@ -1970,7 +1970,7 @@ public class testEditorSurfaceRules
             "anythingIsArmed()"),
             "cancelPendingGesture has its own copy of what 'armed' means again");
 
-        String armed = codeOf("private boolean anythingIsArmed()");
+        String armed = codeOf("    boolean anythingIsArmed()");
 
         for (String held : new String[] { "tool != Tool.NONE", "testFrom", "oneWayFrom",
             "pendingPortal", "signalFor", "blockingFor" })
@@ -2967,7 +2967,7 @@ public class testEditorSurfaceRules
             + " hiding them (FR-111)");
 
         // And the light door's exemption is only sound while it announces (MT-334), as for radio above.
-        assertTrue(codeOf("private void annotationsChanged()")
+        assertTrue(codeOf("    void annotationsChanged()")
             .contains("rebuildRunningLayoutSoon()"),
             "annotationsChanged no longer rebuilds the running layout, so the four direction doors "
             + "exempted through it announce nothing to the railway (MT-334)");
@@ -3655,7 +3655,7 @@ public class testEditorSurfaceRules
     @Test
     public void testTheWhyWorkerReadsNoSetupCollection() throws Exception
     {
-        String worker = codeOf("    AutonomyEditorPanel.WhyAnswer composeWhy(");
+        String worker = codeOf("    WhyAnswer composeWhy(");
 
         for (String asked : new String[] {
             ".mandatoryTurnTiles(", ".mayTurnTiles(", ".barredArrivals(", ".shutTiles(", ".getReducer(" })

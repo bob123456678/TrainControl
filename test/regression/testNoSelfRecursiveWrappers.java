@@ -120,8 +120,12 @@ public class testNoSelfRecursiveWrappers
             "AutonomyEditorPanel", "editor." },
         { "signalPairing", "src/org/traincontrol/gui/autonomyeditor/EditorSignals.java", "EditorSignals", AUTONOMY_EDITOR,
             "AutonomyEditorPanel", "editor." },
-        { "whyAnswers", "src/org/traincontrol/gui/autonomyeditor/EditorWhy.java", "EditorWhy", AUTONOMY_EDITOR,
-            "AutonomyEditorPanel", "editor." },
+        { "bulk", "src/org/traincontrol/gui/autonomyeditor/EditorBulkTools.java", "EditorBulkTools", AUTONOMY_EDITOR,
+            "AutonomyEditorPanel", "panel." },
+        { "clicks", "src/org/traincontrol/gui/autonomyeditor/EditorClicks.java", "EditorClicks", AUTONOMY_EDITOR,
+            "AutonomyEditorPanel", "panel." },
+        { "annotations", "src/org/traincontrol/gui/autonomyeditor/EditorAnnotations.java", "EditorAnnotations",
+            AUTONOMY_EDITOR, "AutonomyEditorPanel", "panel." },
         { "RunGates", "src/org/traincontrol/gui/RunGates.java", "RunGates", WINDOW, "TrainControlUI", "ui." },
         { "returnHomeController", "src/org/traincontrol/gui/autonomy/ReturnHomeController.java", "ReturnHomeController", WINDOW,
             "TrainControlUI", "ui." },
@@ -557,17 +561,17 @@ public class testNoSelfRecursiveWrappers
                 + " checks nothing");
         }
 
-        assertEquals(rows, 4, "the panel is expected to hand to four helpers");
+        assertEquals(rows, 6, "the panel is expected to hand to six helpers");
     }
 
     /**
-     * The autonomy editor panel, its five helpers (FR-136) and the two windows that stand in for its square menus, whose
+     * The autonomy editor panel, its helpers (FR-136) and the two windows that stand in for its square menus, whose
      * writes go through `StationWindowBase.act` and so the panel (FR-111): the only classes that may reach `session`,
      * `promptName(` or `applyLength(` through a panel.
      */
     private static final String[] EDITOR_FILES = {
         "AutonomyEditorPanel", "EditorTileMenus", "EditorPrompts", "EditorSignals", "EditorMassAssign", "EditorWhy",
-        "StationSettingsWindow", "StationSettingsForm", "TrainTab" };
+        "EditorBulkTools", "EditorClicks", "EditorAnnotations", "StationSettingsWindow", "StationSettingsForm", "TrainTab" };
 
     /**
      * What a file reaches into an AutonomyEditorPanel for: each `session`, `promptName(` or `applyLength(` taken from
@@ -637,8 +641,8 @@ public class testNoSelfRecursiveWrappers
             String code = support.SourceOf.withoutComments(new String(Files.readAllBytes(helper.toPath()),
                 StandardCharsets.UTF_8));
 
-            assertTrue(panelNames(code).contains("editor") || code.contains("window.editor"),
-                name + " no longer declares its AutonomyEditorPanel as `editor`");
+            assertTrue(panelNames(code).contains("editor") || panelNames(code).contains("panel")
+                || code.contains("window.editor"), name + " no longer declares its AutonomyEditorPanel as `editor` or `panel`");
 
             for (String hit : reachesIntoThePanel(code)) seen.add(hit.substring(0, hit.indexOf(':')));
         }

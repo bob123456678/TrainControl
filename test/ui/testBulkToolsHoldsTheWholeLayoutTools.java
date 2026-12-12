@@ -105,7 +105,7 @@ public class testBulkToolsHoldsTheWholeLayoutTools
      * The Bulk Tools items stand in four groups behind dividers: the map's paths and names, the lengths (assigned, then
      * cleared), where the trains stand, and whether they run.
      *
-     * MUTATION: put the items back in one run of nine behind one divider, in `AutonomyEditorPanel.bulkTools`, and this
+     * MUTATION: put the items back in one run of nine behind one divider, in `EditorBulkTools.bulkTools`, and this
      * fails.
      */
     @Test

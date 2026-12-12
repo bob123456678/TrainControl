@@ -653,9 +653,9 @@ public class testTwoYsMakeACrossing
                 panel[0] = new org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel(session, "main", () -> { });
 
                 java.lang.reflect.Method cycle =
-                    Reflect.method(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class,
+                    Reflect.method(Class.forName("org.traincontrol.gui.autonomyeditor.EditorClicks"),
                         "cycle", TileKey.class);
-                cycle.invoke(panel[0], key(5, 5));
+                cycle.invoke(Reflect.get(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, panel[0], "clicks"), key(5, 5));
 
                 java.lang.reflect.Field hint =
                     Reflect.field(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, "hint");
@@ -948,20 +948,7 @@ public class testTwoYsMakeACrossing
     private static void clickOn(final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel, final TileKey square)
         throws Exception
     {
-        final java.lang.reflect.Method cycle =
-            Reflect.method(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, "cycle", TileKey.class);
-
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                cycle.invoke(panel, square);
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
-        });
+        AutonomySessionFixture.leftClick(panel, square);
     }
 
     /** Asserts that none of the squares is half of a crossing. */

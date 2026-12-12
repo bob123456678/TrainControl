@@ -4396,11 +4396,12 @@ public class testTheTrainWindow
     private static void bulkDoor(AutonomyEditorPanel panel, String door, java.util.function.BooleanSupplier done,
         String notDone) throws Exception
     {
-        final java.lang.reflect.Method method = Reflect.method(AutonomyEditorPanel.class, door);
+        final java.lang.reflect.Method method = Reflect.method(Class.forName("org.traincontrol.gui.autonomyeditor.EditorBulkTools"), door);
+        final Object bulk = Reflect.get(AutonomyEditorPanel.class, panel, "bulk");
 
         try (support.Answering answering = support.Answering.start(message -> support.Answering.press(AskingWindows.YES)))
         {
-            SwingUtilities.invokeLater(() -> Components.onTheEventThread(() -> method.invoke(panel)));
+            SwingUtilities.invokeLater(() -> Components.onTheEventThread(() -> method.invoke(bulk)));
 
             assertTrue(Components.waitFor(done, 20000), "precondition: " + notDone);
         }

@@ -62,7 +62,7 @@ public class testPathTypeRedrawsTheTestInTheEditor
      * Test a path to a station autonomy leaves alone answers for both tiers at once (FR-221): the leg there is drawn
      * purple, the leg back is autonomy's, and the strip says what purple means and why autonomy would not go there.
      *
-     * MUTATION: in `AutonomyEditorPanel.applyTest`, take every leg from `session.testPath` alone, and this fails.
+     * MUTATION: in `EditorWhy.applyTest`, take every leg from `session.testPath` alone, and this fails.
      */
     @Test
     public void testTestAPathShowsBothTiersInTheEditor() throws Exception
@@ -145,7 +145,7 @@ public class testPathTypeRedrawsTheTestInTheEditor
      * test; nothing once the tool is put down (FR-159).  No station takes Why not Moving?'s colors here: the
      * green/purple station highlighting belongs to "why not moving" (MT-854).
      *
-     * MUTATION: drop the `annotation.markedByATool` call in `AutonomyEditorPanel.annotationFor`, mark `testFrom`
+     * MUTATION: drop the `annotation.markedByATool` call in `EditorAnnotations.annotationFor`, mark `testFrom`
      * CLICKABLE in `toolMark`, or forget the last test's ends there, and this fails.
      */
     @Test
@@ -222,7 +222,7 @@ public class testPathTypeRedrawsTheTestInTheEditor
      * with no train, takes the marks off (and asking about a square with no train, the lines), and an answer that lands
      * after the tool was put down and armed again, or after a right-click let go of the tool, marks nothing.
      *
-     * MUTATION: install no marks in `AutonomyEditorPanel.paintWhy`, mark the by-hand stations NOT_NOW or none NOT_NOW
+     * MUTATION: install no marks in `EditorWhy.paintWhy`, mark the by-hand stations NOT_NOW or none NOT_NOW
      * in `EditorWhy.composeWhy`, leave the marks or `whyAsked` alone in `clearGesture`, leave `whyAsked` alone in
      * `cancelPendingGesture`, or give the no-train answer no marks or no lines, and this fails.
      */
@@ -1072,9 +1072,9 @@ public class testPathTypeRedrawsTheTestInTheEditor
     /** Waits for the worker to finish the answer, then for the event thread to paint it. */
     private static void answered(AutonomyEditorPanel panel) throws Exception
     {
-        java.lang.reflect.Method await = Reflect.method(AutonomyEditorPanel.class, "awaitWhy", long.class);
+        java.lang.reflect.Method await = Reflect.method(Class.forName("org.traincontrol.gui.autonomyeditor.EditorWhy"), "awaitWhy", long.class);
 
-        assertTrue((Boolean) await.invoke(panel, 120000L), "the Why answer was not worked out within two minutes");
+        assertTrue((Boolean) await.invoke(Reflect.get(AutonomyEditorPanel.class, panel, "whyAnswers"), 120000L), "the Why answer was not worked out within two minutes");
 
         Components.drain(8);
     }

@@ -1079,14 +1079,14 @@ public final class StationSettingsWindow extends StationWindowBase
         final TileKey square = mark.square;
         String name = editor.describeTile(square);
         Map<RouteId, TilePorts.Route> routes = editor.session.getRoutes(square);
-        List<TilePorts.Side> arms = AutonomyEditorPanel.armsOf(routes);
+        List<TilePorts.Side> arms = EditorClicks.armsOf(routes);
         int at = arms.indexOf(mark.side);
         if (!editor.session.canCarryDirection(square) || at < 0) return said(null, I18n.f("autosetup.ui.stationPicNextCannot", name));
 
         // As the picture shows it: a run pointing opposite ways is drawn closed, whatever the square stores
         final boolean open = mark.open;
         int mask = !open && editor.session.getGraph().runsPointingOppositeWays().values().stream()
-            .anyMatch(run -> run.getTiles().contains(square)) ? 0 : editor.armMask(square, routes, arms);
+            .anyMatch(run -> run.getTiles().contains(square)) ? 0 : editor.clicks.armMask(square, routes, arms);
 
         if (routes.size() == 1)
         {
@@ -1097,11 +1097,11 @@ public final class StationSettingsWindow extends StationWindowBase
                 return said(null, I18n.f("autosetup.ui.stationPicNextCannot", name));
             }
 
-            if (press) actAlone(() -> editor.setRunDirection(square, only.getKey(), wanted, true));
+            if (press) actAlone(() -> editor.annotations.setRunDirection(square, only.getKey(), wanted, true));
         }
         else if (press)
         {
-            actAlone(() -> editor.setArm(square, mark.side, !open));
+            actAlone(() -> editor.clicks.setArm(square, mark.side, !open));
         }
 
         return said(I18n.f(open ? "autosetup.ui.stationPicMeansNextOpen" : "autosetup.ui.stationPicMeansNextShut", name),
@@ -1123,8 +1123,8 @@ public final class StationSettingsWindow extends StationWindowBase
         final List<String> named = new ArrayList<>();
         for (String name : matrix.chosen())
         {
-            if (editor.modelTrain(name) != null) trains.add(editor.modelTrain(name));
-            if (editor.modelTrain(name) != null) named.add(name);
+            if (editor.bulk.modelTrain(name) != null) trains.add(editor.bulk.modelTrain(name));
+            if (editor.bulk.modelTrain(name) != null) named.add(name);
         }
         // A train renamed or deleted meanwhile leaves the line, which says whom the table answers for
         if (named.size() < matrix.chosen().size()) matrix.choose(named);

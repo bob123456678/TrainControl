@@ -31,7 +31,7 @@ public class testTestAPathStartsWhereTheFindingsDo extends AutonomySessionFixtur
      * end.  Only the barred copy faces west, to WestEnd, and no train is sent onto it.  So nothing is drawn from Middle,
      * as the check says, while WestEnd, which can turn around and leave, still draws its way to Middle.
      *
-     * MUTATION: pass null for the starting sides in `AutonomyEditorPanel.applyTest`, so the walk starts facing every
+     * MUTATION: pass null for the starting sides in `EditorWhy.applyTest`, so the walk starts facing every
      * way, and this fails.
      */
     @Test
@@ -57,7 +57,7 @@ public class testTestAPathStartsWhereTheFindingsDo extends AutonomySessionFixtur
      * Middle is reached from the east only, as the run west of it is one way westward: its one copy faces west, into a
      * dead end.  EastEnd, which can turn around, still draws its way to Middle.
      *
-     * MUTATION: pass null for the starting sides in `AutonomyEditorPanel.applyTest`, and this fails.
+     * MUTATION: pass null for the starting sides in `EditorWhy.applyTest`, and this fails.
      */
     @Test
     public void testNoPathIsDrawnFromAStationWhoseOnlyCopyFacesADeadEnd() throws Exception
@@ -324,7 +324,7 @@ public class testTestAPathStartsWhereTheFindingsDo extends AutonomySessionFixtur
      * has a route: `Layout.bfs` from the copies a train stands on (`BuiltReach.startsOf`), its alternatives tried as
      * the dispatch loops try them, until one throws no switch two ways (`isPathClear`'s preview).
      *
-     * MUTATION: pass null for the starting sides in `AutonomyEditorPanel.applyTest`, or take an edge whose settings
+     * MUTATION: pass null for the starting sides in `EditorWhy.applyTest`, or take an edge whose settings
      * contradict the route in `GraphReducer.findPath`, and this fails.
      */
     @Test

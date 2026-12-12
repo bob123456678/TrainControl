@@ -565,4 +565,25 @@ abstract class AutonomySessionFixture
 
         return page;
     }
+
+    /** A left click on a square with no tool armed, as the autonomy editor takes it (`EditorClicks.cycle`). */
+    static void leftClick(final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel, final TileKey square)
+        throws Exception
+    {
+        final java.lang.reflect.Method cycle =
+            Reflect.method(Class.forName("org.traincontrol.gui.autonomyeditor.EditorClicks"), "cycle", TileKey.class);
+        final Object clicks = Reflect.get(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, panel, "clicks");
+
+        javax.swing.SwingUtilities.invokeAndWait(() ->
+        {
+            try
+            {
+                cycle.invoke(clicks, square);
+            }
+            catch (ReflectiveOperationException e)
+            {
+                throw new IllegalStateException(e);
+            }
+        });
+    }
 }

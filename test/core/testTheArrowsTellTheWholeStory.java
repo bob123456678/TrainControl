@@ -889,20 +889,7 @@ public class testTheArrowsTellTheWholeStory
     /** A left click on a square, as the editor takes it. */
     private static void cycle(final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel, final TileKey square) throws Exception
     {
-        final java.lang.reflect.Method cycle =
-            Reflect.method(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, "cycle", TileKey.class);
-
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                cycle.invoke(panel, square);
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
-        });
+        AutonomySessionFixture.leftClick(panel, square);
     }
 
     /** The text of every item on a menu and its submenus. */
