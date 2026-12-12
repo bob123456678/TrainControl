@@ -499,6 +499,13 @@ public class testEveryLanguageFitsThePopups
                     "C:\\Users\\Railway\\Documents\\TrainControl\\Main Layout", 3, 2, 4, 1, 5, 0, 2));
                 return null;
             }), null));
+            // The crop's Central Station picture unread, as `LocomotiveIconActions` says it
+            found.addAll(popup("popup-crop-unread", language, m -> null, null, later(() ->
+            {
+                JOptionPane.showMessageDialog(railway.ui, I18n.t("loc.ui.errorStationPictureUnread"),
+                    I18n.t("loc.ui.cropTitle"), JOptionPane.ERROR_MESSAGE);
+                return null;
+            }), null));
             return found;
         }));
     }
