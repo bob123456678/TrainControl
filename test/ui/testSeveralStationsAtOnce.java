@@ -325,7 +325,7 @@ public class testSeveralStationsAtOnce
      * Several stations' window has no tabs (FR-195): the Train tab is about one station's train, so the window is the
      * Settings tab's content alone, with no tab strip over it.
      *
-     * MUTATION: have `StationSettingsWindow.showForHowMany` leave the tabs in the window for several, and this fails.
+     * MUTATION: have `StationSettingsForm.showForHowMany` leave the tabs in the window for several, and this fails.
      */
     @Test(timeOut = 120000)
     public void testSeveralHaveNoTrainTab() throws Exception
@@ -649,7 +649,7 @@ public class testSeveralStationsAtOnce
      * For several stations the Advanced heading wears a * while a setting under it is set on any of them (FR-226): none
      * set, plain; one station's priority set from another door, so they differ, starred; 0 typed for all, plain again.
      *
-     * MUTATION: have `altered` in `StationSettingsWindow.fill` take a priority they differ on (`rank` null) for the
+     * MUTATION: have `altered` in `StationSettingsForm.fill` take a priority they differ on (`rank` null) for the
      * default, and this fails.
      */
     @Test(timeOut = 120000)

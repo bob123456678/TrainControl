@@ -949,7 +949,7 @@ public class testAutonomySetupThroughTheStation
     @Test
     public void testEverySettingTheEditorShowsHasAGetterAndASetter() throws Exception
     {
-        String window = source("src/org/traincontrol/gui/autonomyeditor/StationSettingsWindow.java");
+        String window = source("src/org/traincontrol/gui/autonomyeditor/StationSettingsForm.java");
         Set<String> rows = new LinkedHashSet<>();
         Matcher labels = Pattern.compile("\\b(?:rowOf|typedRow|numberRow)\\(\"([\\w.]+)\"").matcher(window);
         while (labels.find()) rows.add(labels.group(1));

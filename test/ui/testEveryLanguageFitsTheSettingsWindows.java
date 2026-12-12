@@ -121,7 +121,7 @@ public class testEveryLanguageFitsTheSettingsWindows
      * Every pencil's X shows, a gap clear of its pencil and inside the window as it opens, its narrowest (FR-263).  No
      * drop-down is wider than its longest choice, and each pencil sits right after its setting (OB-555).
      *
-     * MUTATION: see the class; for the X, take the gap out of `StationSettingsWindow.withReset`; for the lists, give the
+     * MUTATION: see the class; for the X, take the gap out of `StationSettingsForm.withReset`; for the lists, give the
      * May depart lists `fill = HORIZONTAL` again in `fillDepart`; for the pencils, put a guard's pencil in the row's last
      * column again in `guardRow`; and this fails.
      */

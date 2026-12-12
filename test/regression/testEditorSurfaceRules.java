@@ -3005,8 +3005,10 @@ public class testEditorSurfaceRules
             String text = new String(java.nio.file.Files.readAllBytes(f.toPath()),
                 java.nio.charset.StandardCharsets.UTF_8);
 
-            // Station Settings and the train window hold it through their base, as `editor`
-            if (holds.matcher(SourceOf.withoutComments(text)).find() || text.contains(" extends StationWindowBase"))
+            // Station Settings and the train window hold it through their base, as `editor`; Station Settings' form
+            // through the window
+            if (holds.matcher(SourceOf.withoutComments(text)).find() || text.contains(" extends StationWindowBase")
+                || text.contains("final StationSettingsWindow window;"))
             {
                 family.put(f.getName().replace(".java", ""), text);
             }
