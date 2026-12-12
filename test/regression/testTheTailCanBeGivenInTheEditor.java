@@ -20,7 +20,8 @@ import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.autonomy.TailCrossedPrompt;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.util.I18n;
+import org.traincontrol.util.I18n;
+import org.traincontrol.gui.util.ControlHints;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Components;
 import support.Display;
@@ -585,7 +586,7 @@ public class testTheTailCanBeGivenInTheEditor
             staging.set(ui, true);
             List<String> said = support.StationDoors.pressThoughGrayed(pick);
             Components.drain(8);
-            assertTrue(said.contains(I18n.t(org.traincontrol.gui.RunGates.NO_EDITS_WHILE_RUNNING)),
+            assertTrue(said.contains(I18n.t(ControlHints.NO_EDITS_WHILE_RUNNING)),
                 "Pick on the Diagram during a run did not say why: " + said);
             assertFalse(Components.onTheEventThread(() -> ui.editorWindows().isLayoutEditorOpen()), "the editor opened during a run");
             staging.set(ui, false);
@@ -644,7 +645,7 @@ public class testTheTailCanBeGivenInTheEditor
             {
                 SwingUtilities.invokeAndWait(pick::doClick);
                 Components.settle();
-                assertTrue(answering.asked().contains(I18n.t(org.traincontrol.gui.RunGates.NO_EDITS_WHILE_RUNNING)),
+                assertTrue(answering.asked().contains(I18n.t(ControlHints.NO_EDITS_WHILE_RUNNING)),
                     "Pick on the diagram during a run did not say why: " + answering.asked());
             }
             assertFalse(Components.onTheEventThread(() -> ui.editorWindows().isLayoutEditorOpen()), "the editor opened during a run");

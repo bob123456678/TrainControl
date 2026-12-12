@@ -82,7 +82,6 @@ import org.traincontrol.util.Preference;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.layout.LayoutGrid;
 import org.traincontrol.gui.layout.LayoutLabel;
-import org.traincontrol.gui.RunGates;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomy.AutonomyBanner;
 import org.traincontrol.gui.util.HandPointer;
@@ -4944,7 +4943,7 @@ public class LayoutEditor extends PositionAwareJFrame
         {
             autonomyModeButton.setEnabled(false);
             autonomyModeButton.setToolTipText(
-                TooltipText.wrapped(I18n.t(RunGates.NO_EDITS_WHILE_RUNNING)));
+                TooltipText.wrapped(I18n.t(ControlHints.NO_EDITS_WHILE_RUNNING)));
         }
 
         return column;

@@ -35,8 +35,7 @@ import javax.swing.Timer;
 import javax.swing.event.PopupMenuEvent;
 import javax.swing.event.PopupMenuListener;
 import org.traincontrol.automationui.TileGraph.TileKey;
-import org.traincontrol.gui.RunGates;
-import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.gui.widgets.InfoMark;
@@ -318,13 +317,13 @@ abstract class StationWindowBase extends JDialog
     /** @return why nothing may be changed now, or null */
     final String whyHeld()
     {
-        TrainControlUI main = editor.parentWindow();
+        AutonomyEditorPanel.Main main = editor.parentWindow();
 
         if (main == null) return null;
 
-        if (editor.menuOnly && main.editorWindows().isLayoutEditorOpen()) return I18n.t("autosetup.ui.menuEditorOpen");
+        if (editor.menuOnly && main.isLayoutEditorOpen()) return I18n.t("autosetup.ui.menuEditorOpen");
 
-        return main.aRunHoldsTheSetup() ? I18n.t(RunGates.NO_EDITS_WHILE_RUNNING) : null;
+        return main.aRunHoldsTheSetup() ? I18n.t(ControlHints.NO_EDITS_WHILE_RUNNING) : null;
     }
 
     private void readHeld()
@@ -446,7 +445,7 @@ abstract class StationWindowBase extends JDialog
             return true;
         }
 
-        TrainControlUI main = editor.parentWindow();
+        AutonomyEditorPanel.Main main = editor.parentWindow();
 
         return editor.menuOnly && main != null && main.refuseWhileEditorOpen(this) || editor.refusedWhileRunning();
     }

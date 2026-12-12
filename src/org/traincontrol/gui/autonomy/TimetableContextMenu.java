@@ -4,9 +4,9 @@ import java.awt.Color;
 import java.awt.event.MouseEvent;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
-import org.traincontrol.gui.RunGates;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.util.PopupMenuTrigger;
+import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.util.I18n;
 
@@ -51,7 +51,7 @@ public class TimetableContextMenu extends PopupMenuTrigger
             // All four handlers open with the same `ui.isAutonomyBusy()` refusal, so during a run they would offer four
             // items and refuse all four.  Grayed here on the same question, with the same sentence as the tooltip.
             boolean busy = ui.aRunHoldsTheSetup();
-            String busyTooltip = busy ? I18n.t(RunGates.NO_EDITS_WHILE_RUNNING) : null;
+            String busyTooltip = busy ? I18n.t(ControlHints.NO_EDITS_WHILE_RUNNING) : null;
 
             menuItem = new JMenuItem(
                 I18n.t("timetable.ui.menuChangeDelay")

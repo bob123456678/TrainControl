@@ -11,6 +11,9 @@ public final class ControlHints
     {
     }
 
+    /** What a door that edits the setup, the diagram, the timetable or the settings says while a run holds the setup. */
+    public static final String NO_EDITS_WHILE_RUNNING = "ui.main.errorNoEditsWhileRunning";
+
     /** Shows keys on a menu item, unbound: the window's keys act; Hide Hover Tooltips takes them off an open menu. */
     public static void showShortcut(JMenuItem item, KeyStroke keys)
     {

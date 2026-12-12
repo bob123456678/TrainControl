@@ -101,6 +101,13 @@ final class StationSettingsForm
     private final Map<JTextField, JLabel> mixedMarks = new LinkedHashMap<>();
     /** The sides the arrival boxes were built for. */
     private List<TilePorts.Side> arriveSides;
+    /** The rows the lists per side start at under each heading, the sides they were built for, and their refills. */
+    private volatile int stopSidesAt;
+    private volatile int throughSidesAt;
+    private List<TilePorts.Side> sideRowsFor;
+    private List<java.util.function.BiConsumer<Boolean, Boolean>> sideCells;
+    /** The roads, with their sides, the May depart lists were built for. */
+    private List<Object> departShape;
 
     StationSettingsForm(StationSettingsWindow window)
     {
@@ -219,11 +226,11 @@ final class StationSettingsForm
         stopSection.add(window.home);
         window.perStation.addAll(rowsFrom(row - 1));
         fly("home", TooltipText.wrapped(I18n.t("autosetup.ui.stationHomeTip")));
-        window.stopSidesAt = row;
+        stopSidesAt = row;
         row += TilePorts.Side.values().length;
         window.throughLine = section(window.runsThrough, mark("runsThrough"), window.throughMixed);
         window.runsThrough.addActionListener(e -> window.pressBoxes(window.runsThrough));
-        window.throughSidesAt = row;
+        throughSidesAt = row;
         row += TilePorts.Side.values().length;
         window.advanced.setName("station.advanced");
         window.advanced.setIcon(RowIcons.arrow(14, false));
@@ -1066,9 +1073,9 @@ final class StationSettingsForm
             shape.add(String.valueOf(entry.getValue().getA()) + entry.getValue().getB());
         }
 
-        boolean same = shape.equals(window.departShape);
+        boolean same = shape.equals(departShape);
 
-        window.departShape = shape;
+        departShape = shape;
 
         if (!same)
         {
@@ -1157,20 +1164,20 @@ final class StationSettingsForm
     {
         List<TilePorts.Side> sides = window.editor.session.arrivalSides(window.tile);
         // The rows stay while the sides do, as the arrival boxes (OB-436)
-        if (!sides.equals(window.sideRowsFor))
+        if (!sides.equals(sideRowsFor))
         {
             for (JComponent part : window.sideRows) window.form.remove(part);
             window.sideRows.clear();
-            window.sideCells = new ArrayList<>();
+            sideCells = new ArrayList<>();
             for (int i = 0; i < sides.size(); i++)
             {
-                sideRow(sides.get(i), false, window.stopSidesAt + i);
-                sideRow(sides.get(i), true, window.throughSidesAt + i);
+                sideRow(sides.get(i), false, stopSidesAt + i);
+                sideRow(sides.get(i), true, throughSidesAt + i);
             }
-            window.sideRowsFor = new ArrayList<>(sides);
+            sideRowsFor = new ArrayList<>(sides);
             window.form.revalidate();
         }
-        for (java.util.function.BiConsumer<Boolean, Boolean> cell : window.sideCells) cell.accept(stopLive, throughLive);
+        for (java.util.function.BiConsumer<Boolean, Boolean> cell : sideCells) cell.accept(stopLive, throughLive);
     }
 
     /** A side's list: its label, the choice, the pencil, then its names in the room left. */
@@ -1204,7 +1211,7 @@ final class StationSettingsForm
         window.sideRows.add(label);
         window.sideRows.add(mark);
         window.sideRows.add(cell);
-        window.sideCells.add((stopLive, throughLive) ->
+        sideCells.add((stopLive, throughLive) ->
         {
             // A side trains cannot arrive from grays its stop row, list kept; its run-through list still applies (FR-291)
             boolean shut = !through && window.editor.session.getBarredArrivals(window.tile).contains(side);

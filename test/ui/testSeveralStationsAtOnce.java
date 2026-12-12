@@ -31,7 +31,7 @@ import org.traincontrol.automationui.TileAnnotation;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.automation.Point;
-import org.traincontrol.gui.RunGates;
+import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.autonomyeditor.StationSettingsWindow;
@@ -1294,7 +1294,7 @@ public class testSeveralStationsAtOnce
             List<String> said = StationDoors.pressThoughGrayed(StationDoors.part(window, "station.preset.TERMINUS",
                 AbstractButton.class));
 
-            assertTrue(said.contains(I18n.t(RunGates.NO_EDITS_WHILE_RUNNING)), "a press during a run did not say why: " + said);
+            assertTrue(said.contains(I18n.t(ControlHints.NO_EDITS_WHILE_RUNNING)), "a press during a run did not say why: " + said);
 
             assertEquals(setup(), before, "a press during a run wrote to the stations");
         }

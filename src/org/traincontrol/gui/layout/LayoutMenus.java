@@ -16,9 +16,9 @@ import javax.swing.JSeparator;
 import org.traincontrol.gui.EditorWindows;
 import org.traincontrol.gui.HoverTooltips;
 import org.traincontrol.util.Preference;
-import org.traincontrol.gui.RunGates;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomy.AutonomyMenu;
+import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.gui.widgets.BusyDialog;
 import org.traincontrol.gui.widgets.QuickFileChooser;
@@ -120,7 +120,7 @@ public final class LayoutMenus
         boolean running = ui.isAutonomyBusy() || (ui.getModel() != null && ui.getModel().isAutonomyRunning())
             || ui.aRunHoldsTheSetup();
 
-        String why = running ? I18n.t(RunGates.NO_EDITS_WHILE_RUNNING) : null;
+        String why = running ? I18n.t(ControlHints.NO_EDITS_WHILE_RUNNING) : null;
 
         greyForTheRun(ui.chooseLocalDataFolderMenuItem(), running, false, why);
         // The layouts Recent Layouts lists wait; the folder under them stays live, as opening it changes nothing.

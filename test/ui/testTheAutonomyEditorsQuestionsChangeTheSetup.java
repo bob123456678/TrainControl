@@ -32,7 +32,8 @@ import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.util.I18n;
+import org.traincontrol.util.I18n;
+import org.traincontrol.gui.util.ControlHints;
 import support.Answering;
 import support.Components;
 
@@ -535,7 +536,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
             Object banner = support.Reflect.get(AutonomyEditorPanel.class, panel(), "messageBanner");
 
             assertEquals(String.valueOf(support.Reflect.get(banner.getClass(), banner, "saying")),
-                I18n.t(org.traincontrol.gui.RunGates.NO_EDITS_WHILE_RUNNING), "Delete during a run did not say why");
+                I18n.t(ControlHints.NO_EDITS_WHILE_RUNNING), "Delete during a run did not say why");
         }
         finally
         {

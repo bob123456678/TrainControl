@@ -51,7 +51,6 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.gui.util.TypedText;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.gui.widgets.RowIcons;
 import org.traincontrol.gui.widgets.TabIcons;
@@ -176,12 +175,8 @@ public final class StationSettingsWindow extends StationWindowBase
     final JPanel whichButtons = new JPanel(new FlowLayout(FlowLayout.LEFT, 0, 0));
     /** Different per side is ticked: by the user, or by a setup with lists per side; it writes nothing alone. */
     volatile boolean perSideAsked;
-    /** The form rows kept for the lists per side under each heading, the sides they were built for, and their refills. */
-    volatile int stopSidesAt;
-    volatile int throughSidesAt;
-    transient List<TilePorts.Side> sideRowsFor;
+    /** The form rows kept for the lists per side under each heading. */
     final List<JComponent> sideRows = new ArrayList<>();
-    transient List<java.util.function.BiConsumer<Boolean, Boolean>> sideCells;
     final JLabel unavailable = setting("station.unavailable");
 
     /** Information for's pencil and X (FR-325). */
@@ -803,8 +798,7 @@ public final class StationSettingsWindow extends StationWindowBase
         return TooltipText.wrapped(blankKey == null ? said : said + "  " + I18n.t(blankKey));
     }
 
-    /** The roads, with their sides, the May depart lists were built for; and why May depart is grayed, or null. */
-    List<Object> departShape;
+    /** Why May depart is grayed, or null. */
     String departWhy;
 
     String namesOf(List<TileKey> squares)
@@ -888,7 +882,7 @@ public final class StationSettingsWindow extends StationWindowBase
     {
         String current = editor.session.getHome(tile);
         String parked = editor.locomotiveAt(tile);
-        TrainControlUI main = editor.parentWindow();
+        AutonomyEditorPanel.Main main = editor.parentWindow();
         String driving = main == null || main.getActiveLoc() == null ? null : main.getActiveLoc().getName();
 
         return pickAnother("home", homeOffered, picker -> picker.prompt(I18n.t("autosetup.ui.promptHomeFor"))

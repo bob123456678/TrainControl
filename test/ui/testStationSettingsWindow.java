@@ -49,7 +49,8 @@ import org.traincontrol.gui.widgets.PillButton;
 import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.util.I18n;
+import org.traincontrol.util.I18n;
+import org.traincontrol.gui.util.ControlHints;
 import support.Answering;
 import support.Components;
 import support.Narrowed;
@@ -487,7 +488,7 @@ public class testStationSettingsWindow
 
                 Components.settle();
 
-                assertTrue(said.contains(I18n.t(org.traincontrol.gui.RunGates.NO_EDITS_WHILE_RUNNING)),
+                assertTrue(said.contains(I18n.t(ControlHints.NO_EDITS_WHILE_RUNNING)),
                     pencil + " did not say why during a run: " + said);
                 assertNull(StationDoors.guardWindow(), pencil + " opened the guard window during a run");
                 assertNull(dialogTitled(BLOCKERS), pencil + " opened the Unavailable while list during a run");
@@ -963,7 +964,7 @@ public class testStationSettingsWindow
                 assertTrue(answering.awaitAsked(1, 15000), "the refusal said nothing");
                 Components.settle();
                 assertFalse(Components.onTheEventThread(() -> ui.editorWindows().isLayoutEditorOpen()), "the editor opened");
-                assertTrue(answering.asked().get(0).contains(I18n.t(org.traincontrol.gui.RunGates.NO_EDITS_WHILE_RUNNING)),
+                assertTrue(answering.asked().get(0).contains(I18n.t(ControlHints.NO_EDITS_WHILE_RUNNING)),
                     "the refusal did not say why: " + answering.asked());
                 assertNull(StationDoors.guardWindow(), "the guard window opened during a run");
                 assertTrue(Components.onTheEventThread(() -> window.isDisplayable()), "the window closed on a refusal");
@@ -1123,7 +1124,7 @@ public class testStationSettingsWindow
             assertTrue(answering.awaitAsked(2, 15000), (pick ? "Pick on the Diagram" : "OK") + " during a run said nothing: "
                 + answering.asked());
             Components.settle();
-            assertTrue(answering.asked().get(1).contains(I18n.t(org.traincontrol.gui.RunGates.NO_EDITS_WHILE_RUNNING)),
+            assertTrue(answering.asked().get(1).contains(I18n.t(ControlHints.NO_EDITS_WHILE_RUNNING)),
                 "the refusal did not say why: " + answering.asked());
             assertSame(answering.questions().get(1).owner, window, "the refusal does not hang off Station Settings");
             assertEquals(Components.onTheEventThread(() -> ui.getAutonomySession().getStore().getBlockingPoints(aStation())),
@@ -1350,7 +1351,7 @@ public class testStationSettingsWindow
             List<String> said = StationDoors.pressThoughGrayed(StationDoors.part(held, "station.runsThrough",
                 AbstractButton.class));
 
-            assertTrue(said.contains(I18n.t(org.traincontrol.gui.RunGates.NO_EDITS_WHILE_RUNNING)), "a press during a run"
+            assertTrue(said.contains(I18n.t(ControlHints.NO_EDITS_WHILE_RUNNING)), "a press during a run"
                 + " did not say why: " + said);
             assertEquals(setup(), before, "a press during a run changed the setup");
 
@@ -7726,7 +7727,7 @@ public class testStationSettingsWindow
                     (int) Math.round(middle[0]), (int) Math.round(middle[1]), 0, false));
             });
 
-            assertTrue(tip.contains(I18n.t(org.traincontrol.gui.RunGates.NO_EDITS_WHILE_RUNNING)),
+            assertTrue(tip.contains(I18n.t(ControlHints.NO_EDITS_WHILE_RUNNING)),
                 "the tooltip offers the edit as a run starts: " + tip);
         }
         finally
@@ -9664,7 +9665,7 @@ public class testStationSettingsWindow
         Components.onTheEventThread(() -> session.addGuard(square, false, session.typedGuard(97, null)));
         final int guards = Components.onTheEventThread(() -> session.getGuards(square, false).size());
         StationSettingsWindow settings = Components.onTheEventThread(() -> panel.openStationSettings(square));
-        String why = I18n.t(org.traincontrol.gui.RunGates.NO_EDITS_WHILE_RUNNING);
+        String why = I18n.t(ControlHints.NO_EDITS_WHILE_RUNNING);
 
         try (Answering answering = Answering.start(message -> message.equals(I18n.t("autosetup.ui.promptSignalAddress"))
             ? Answering.type("98") : Answering.pressAt(0)))
@@ -9775,7 +9776,7 @@ public class testStationSettingsWindow
     {
         StationSettingsWindow window = StationDoors.open(panel, aStation());
         AbstractButton pencil = StationDoors.part(window, "station.exitGuardChange", AbstractButton.class);
-        String why = I18n.t(org.traincontrol.gui.RunGates.NO_EDITS_WHILE_RUNNING);
+        String why = I18n.t(ControlHints.NO_EDITS_WHILE_RUNNING);
         AbstractButton choose = StationDoors.part(window, "station.whichChoose", AbstractButton.class);
 
         try
@@ -9906,7 +9907,7 @@ public class testStationSettingsWindow
 
             assertTrue(answering.awaitAsked(2, 15000), "OK during a run said nothing: " + answering.asked());
             Components.settle();
-            assertTrue(answering.asked().contains(I18n.t(org.traincontrol.gui.RunGates.NO_EDITS_WHILE_RUNNING)) || atTheHomeWarning,
+            assertTrue(answering.asked().contains(I18n.t(ControlHints.NO_EDITS_WHILE_RUNNING)) || atTheHomeWarning,
                 "OK during a run did not say why: " + answering.asked());
             assertEquals(Components.onTheEventThread(() -> ui.getAutonomySession().getTrainList(square)), kept,
                 "the list chosen while the run began was stored; asked " + answering.asked());

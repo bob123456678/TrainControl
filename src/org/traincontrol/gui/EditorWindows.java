@@ -7,6 +7,7 @@ import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.gui.autonomy.AutonomyLifecycle;
 import org.traincontrol.gui.layout.LayoutMenus;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Preference;
 import java.awt.Component;
@@ -189,7 +190,7 @@ public final class EditorWindows
         }
 
         // Not while a route runs either (`RunGates.refuseWhileARunHoldsTheSetup`)
-        if (ui.aRunHoldsTheSetup()) return RunGates.NO_EDITS_WHILE_RUNNING;
+        if (ui.aRunHoldsTheSetup()) return ControlHints.NO_EDITS_WHILE_RUNNING;
 
         if (!ui.editLayoutButton().isEnabled() && !isLayoutEditorOpen()) return "autosetup.ui.errorEditorAlreadyOpen";
 

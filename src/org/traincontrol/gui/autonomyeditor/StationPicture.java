@@ -42,7 +42,6 @@ import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.gui.widgets.InfoMark;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.util.OnMouse;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.util.I18n;
@@ -202,7 +201,7 @@ final class StationPicture extends JPanel
     }
 
     /** Puts the squares up when the station changes, and what the setup says on them every time. */
-    void show(AutonomySession session, TileKey tile, TrainControlUI main, Doors doors)
+    void show(AutonomySession session, TileKey tile, AutonomyEditorPanel.Main main, Doors doors)
     {
         this.session = session;
         this.doors = doors;
@@ -314,13 +313,13 @@ final class StationPicture extends JPanel
     }
 
     /** A square of the diagram, as a picture, a sensor as free (OB-485): the pointer over it is the picture's. */
-    private LayoutLabel label(TileKey at, TrainControlUI main)
+    private LayoutLabel label(TileKey at, AutonomyEditorPanel.Main main)
     {
         LayoutDiagramComponent art = session.getGraph() == null ? null : session.getGraph().getTiles().get(at);
 
         if (art == null || main == null) return null;
 
-        LayoutLabel out = LayoutLabel.sensorsAsFree(art, block, SQUARE, main);
+        LayoutLabel out = main.squareAtRest(art, block, SQUARE);
 
         this.art.add(out);
 

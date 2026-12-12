@@ -22,10 +22,8 @@ import javax.swing.JToggleButton;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomy.ArrivalSidePrompt;
 import org.traincontrol.gui.autonomy.TailCrossedPrompt;
-import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
 import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.gui.widgets.InfoMark;
@@ -222,14 +220,14 @@ final class TrainTab extends StationWindowBase.RoomyPanel
     /** Whether Active pauses the train alone: in the track diagram's window, when the main window's rule says so. */
     private boolean pausesAlone()
     {
-        TrainControlUI main = editor.parentWindow();
+        AutonomyEditorPanel.Main main = editor.parentWindow();
 
         return editor.menuOnly && main != null && main.isActivePausesAlone();
     }
 
     private Locomotive train(String name)
     {
-        TrainControlUI main = editor.parentWindow();
+        AutonomyEditorPanel.Main main = editor.parentWindow();
 
         return name == null || main == null || main.getModel() == null ? null : main.getModel().getLocByName(name);
     }
@@ -409,13 +407,13 @@ final class TrainTab extends StationWindowBase.RoomyPanel
 
     private void pressSettings()
     {
-        TrainControlUI main = editor.parentWindow();
+        AutonomyEditorPanel.Main main = editor.parentWindow();
 
         Locomotive model = train(editor.tileMenus.trainStanding(window.tile));
 
         if (main == null || model == null) return;
 
-        main.pressFromWindow(window, () -> main.openLocomotiveSettings(model, LocomotiveSettingsWindow.Tab.AUTONOMY, null));
+        main.pressFromWindow(window, () -> main.openLocomotiveAutonomySettings(model));
     }
 
     private void pressActive()

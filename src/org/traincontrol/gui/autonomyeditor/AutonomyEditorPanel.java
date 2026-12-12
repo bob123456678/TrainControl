@@ -12,7 +12,6 @@ import java.awt.Insets;
 import java.awt.Rectangle;
 import java.awt.Toolkit;
 import java.awt.Window;
-import java.awt.datatransfer.StringSelection;
 import java.awt.event.KeyEvent;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
@@ -81,13 +80,14 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel;
 import org.traincontrol.gui.util.MenuClosingClick;
 import org.traincontrol.gui.util.OnMouse;
-import org.traincontrol.gui.RunGates;
 import org.traincontrol.gui.autonomy.TailCrossedPrompt;
-import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.layout.DiagramHighlights;
+import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.autonomy.AutonomyBanner;
 import org.traincontrol.gui.autonomy.AutonomyReport;
 import org.traincontrol.gui.autonomy.FacingPrompt;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.gui.util.TypedText;
 import org.traincontrol.util.I18n;
@@ -111,6 +111,33 @@ import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
  */
 public class AutonomyEditorPanel extends JPanel
 {
+    /** What the editor and its windows ask of the main window, each documented where `TrainControlUI` implements it. */
+    public interface Main extends DiagramHighlights.Diagrams, TailCrossedPrompt.Main
+    {
+        boolean aRunHoldsTheSetup();
+        void applyTrainLength(Locomotive l, int units);
+        boolean canTrainLandOn(String locomotive, TileKey to);
+        Window dialogParent();
+        boolean dropTrainByPaste(String locomotive, TileKey to);
+        void flashSquare(TileKey tile);
+        java.awt.Frame frame();
+        Locomotive getActiveLoc();
+        boolean isActivePausesAlone();
+        boolean isLayoutEditorOpen();
+        void openAutonomyEditor(TileKey station, Consumer<AutonomyEditorPanel> then);
+        void openLocomotiveAutonomySettings(Locomotive l);
+        void pressFromWindow(Window from, Runnable handler);
+        void pressIsActive(AutonomySession setup, Locomotive train, boolean active);
+        void rebuildRunningLayoutFromSetup(boolean sayIfDeclined, Set<String> placementsJustEdited);
+        boolean refuseWhileARunHoldsTheSetup(Component source);
+        boolean refuseWhileEditorOpen(Window asked);
+        void setLocomotivesActive(AutonomySession setup, Collection<Locomotive> trains, boolean active);
+        LayoutLabel squareAtRest(LayoutDiagramComponent c, java.awt.Container parent, int size);
+        Map<String, Integer> trainLengths();
+        List<String> trainsWithoutALength();
+        String whyTheTrainsCannotBePlacedAtTheirHomes();
+    }
+
     /** What a click on a tile does. */
     public static enum Tool
     {
@@ -1162,7 +1189,7 @@ public class AutonomyEditorPanel extends JPanel
             // And its text onto the clipboard (MT-767), for a notice, not a heading
             if (row >= 0 && row < findingSeverity.size() && findingSeverity.get(row) != null)
             {
-                copyNoticeToClipboard(findingsModel.get(row));
+                AutonomyConfigurationsPanel.copyNoticeToClipboard(findingsModel.get(row));
             }
 
             if (row >= 0 && row < findingTiles.size() && findingTiles.get(row) != null)
@@ -1690,7 +1717,7 @@ public class AutonomyEditorPanel extends JPanel
     /** The model's train of this name, or null (FR-126). */
     Locomotive modelTrain(String name)
     {
-        TrainControlUI window = parentWindow();
+        Main window = parentWindow();
         return window == null || window.getModel() == null ? null : window.getModel().getLocByName(name);
     }
 
@@ -1706,7 +1733,7 @@ public class AutonomyEditorPanel extends JPanel
     {
         Set<String> names = new TreeSet<>();
 
-        TrainControlUI window = parentWindow();
+        Main window = parentWindow();
 
         if (window != null && window.getModel() != null)
         {
@@ -1764,7 +1791,7 @@ public class AutonomyEditorPanel extends JPanel
         if (active) names.addAll(session.getPausedLocomotives());
         else names.addAll(trainsStanding());
 
-        TrainControlUI window = parentWindow();
+        Main window = parentWindow();
 
         List<Locomotive> trains = new ArrayList<>();
         List<String> unknown = new ArrayList<>();
@@ -1819,7 +1846,7 @@ public class AutonomyEditorPanel extends JPanel
     private void placeEveryTrainAtHome()
     {
         // On the track diagram, as Return Home asks (FR-129): no banner, so said in the log
-        final TrainControlUI window = menuOnly ? parentWindow() : null;
+        final Main window = menuOnly ? parentWindow() : null;
 
         if (window != null)
         {
@@ -1983,7 +2010,7 @@ public class AutonomyEditorPanel extends JPanel
     /** The same, said over the window whose answer is about to be stored. */
     boolean refusedWhileRunning(Component over)
     {
-        TrainControlUI window = parentWindow();
+        Main window = parentWindow();
         return window != null && window.refuseWhileARunHoldsTheSetup(over);
     }
 
@@ -1993,11 +2020,11 @@ public class AutonomyEditorPanel extends JPanel
      */
     boolean heldByARun()
     {
-        TrainControlUI window = parentWindow();
+        Main window = parentWindow();
 
         if (window == null || !window.aRunHoldsTheSetup()) return false;
 
-        say(hint, I18n.t(RunGates.NO_EDITS_WHILE_RUNNING));
+        say(hint, I18n.t(ControlHints.NO_EDITS_WHILE_RUNNING));
 
         return true;
     }
@@ -2465,7 +2492,7 @@ public class AutonomyEditorPanel extends JPanel
 
         // A menu-only panel is in no window, and a dialog parented on it can land hidden behind the main window.  The
         // main window knows whose door is being pressed (OB-324).
-        if (dialogOwner instanceof TrainControlUI) return ((TrainControlUI) dialogOwner).dialogParent();
+        if (dialogOwner instanceof Main) return ((Main) dialogOwner).dialogParent();
 
         return dialogOwner == null ? this : dialogOwner;
     }
@@ -2915,12 +2942,12 @@ public class AutonomyEditorPanel extends JPanel
     boolean handedToTheEditor(TileKey station, Consumer<AutonomyEditorPanel> then)
     {
         if (!menuOnly) return false;
-        final TrainControlUI main = parentWindow();
+        final Main main = parentWindow();
         final StationSettingsWindow here = stationWindows.openOn(station);
         if (main == null) return true;
         if (here != null) here.handedOver = true;
         // The opening settles and closes this window, as every door into the editor does
-        main.editorWindows().openAutonomyEditor(station, null, panel ->
+        main.openAutonomyEditor(station, panel ->
         {
             panel.openStationSettings(station);
             then.accept(panel);
@@ -3307,24 +3334,24 @@ public class AutonomyEditorPanel extends JPanel
      * The main window, told by setMainWindow where it is not up the tree (inside the layout editor's JFrame); the walk
      * stays as the fallback.
      */
-    TrainControlUI parentWindow()
+    Main parentWindow()
     {
         if (mainWindow != null) return mainWindow;
 
         Window window = SwingUtilities.getWindowAncestor(this);
 
-        while (window != null && !(window instanceof TrainControlUI)) window = window.getOwner();
+        while (window != null && !(window instanceof Main)) window = window.getOwner();
 
-        return window instanceof TrainControlUI ? (TrainControlUI) window : null;
+        return window instanceof Main ? (Main) window : null;
     }
 
     /** @param window the main window, for the surfaces that are not inside it */
-    public void setMainWindow(TrainControlUI window)
+    public void setMainWindow(Main window)
     {
         this.mainWindow = window;
     }
 
-    private TrainControlUI mainWindow;
+    private Main mainWindow;
 
     /**
      * The Is Active tick (FR-117): train and setup together through the window's door, else the setup alone; then the
@@ -3332,7 +3359,7 @@ public class AutonomyEditorPanel extends JPanel
      */
     void setActive(String name, boolean active)
     {
-        TrainControlUI window = parentWindow();
+        Main window = parentWindow();
 
         Locomotive train = window == null || window.getModel() == null ? null : window.getModel().getLocByName(name);
 
@@ -3440,7 +3467,7 @@ public class AutonomyEditorPanel extends JPanel
 
         SwingUtilities.invokeLater(() -> pressedFrom(asker, () ->
         {
-            TrainControlUI ui = parentWindow();
+            Main ui = parentWindow();
             Layout running = layoutSource == null ? null : layoutSource.get();
             org.traincontrol.automation.Point point = standingOn(running, name);
 
@@ -3451,7 +3478,8 @@ public class AutonomyEditorPanel extends JPanel
             }
 
             boolean stands = TailCrossedPrompt.recordTheTail(session, tile, running, point, side, name, roadBefore,
-                sameSquare, sideBefore, ui, menuOnly ? ui : owner(), saved -> AutonomyReport.show(owner(), saved));
+                sameSquare, sideBefore, ui, menuOnly ? ui.frame() : owner(),
+                saved -> AutonomyReport.show(owner(), saved));
 
             if (stands) placementChanged(null);
         }));
@@ -3582,7 +3610,7 @@ public class AutonomyEditorPanel extends JPanel
         if (anythingIsArmed() || setupIsHeldByARun()) return false;
 
         // Without a railway to paste onto the editor's Place does the placing, and asks the railway nothing
-        TrainControlUI window = parentWindow();
+        Main window = parentWindow();
 
         return window == null || window.getModel() == null || !window.getModel().hasAutoLayout()
             || window.canTrainLandOn(locomotiveAt(from), to);
@@ -3597,7 +3625,7 @@ public class AutonomyEditorPanel extends JPanel
     /** Whether a run holds the setup, asked without saying anything: a drag is simply not offered then (FR-160). */
     public boolean setupIsHeldByARun()
     {
-        TrainControlUI window = parentWindow();
+        Main window = parentWindow();
         return window != null && window.aRunHoldsTheSetup();
     }
 
@@ -3613,7 +3641,7 @@ public class AutonomyEditorPanel extends JPanel
 
         String name = locomotiveAt(from);
 
-        TrainControlUI window = parentWindow();
+        Main window = parentWindow();
 
         if (window != null && window.getModel() != null && window.getModel().hasAutoLayout())
         {
@@ -5692,7 +5720,7 @@ public class AutonomyEditorPanel extends JPanel
     {
         if (menuOnly && parentWindow() != null)
         {
-            org.traincontrol.gui.layout.DiagramHighlights.hold(parentWindow(), squares, on);
+            DiagramHighlights.hold(parentWindow(), squares, on);
             return;
         }
         noticeOutline.clear();
@@ -6277,7 +6305,7 @@ public class AutonomyEditorPanel extends JPanel
             @Override
             public List<String> trainsWithoutALength()
             {
-                TrainControlUI window = parentWindow();
+                Main window = parentWindow();
 
                 return window == null ? new ArrayList<String>() : window.trainsWithoutALength();
             }
@@ -6285,7 +6313,7 @@ public class AutonomyEditorPanel extends JPanel
             @Override
             public Map<String, Integer> trainLengths()
             {
-                TrainControlUI window = parentWindow();
+                Main window = parentWindow();
 
                 return window == null ? new LinkedHashMap<String, Integer>() : window.trainLengths();
             }
@@ -6293,37 +6321,13 @@ public class AutonomyEditorPanel extends JPanel
             @Override
             public void applyTrainLength(String train, int units)
             {
-                TrainControlUI window = parentWindow();
+                Main window = parentWindow();
 
                 if (window == null) return;
 
                 window.applyTrainLength(window.getModel().getLocByName(train), units);
             }
         };
-    }
-
-    /**
-     * Puts a clicked notice on the clipboard as the list shows it, unindented, for both lists of notices (MT-767); a
-     * busy or missing clipboard is silently skipped.
-     */
-    public static void copyNoticeToClipboard(String shown)
-    {
-        if (shown == null) return;
-
-        String plain = shown.trim();
-
-        if (plain.isEmpty()) return;
-
-        try
-        {
-            StringSelection selection = new StringSelection(plain);
-
-            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(selection, selection);
-        }
-        catch (IllegalStateException | java.awt.HeadlessException | SecurityException e)
-        {
-            // Not copied; the click still works
-        }
     }
 
     /**

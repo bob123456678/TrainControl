@@ -15,8 +15,8 @@ import javax.swing.event.MenuListener;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.EditorWindows;
-import org.traincontrol.gui.RunGates;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.I18n;
@@ -181,7 +181,7 @@ public class AutonomyMenu extends JMenu
         // A route too (`TrainControlUI.aRunHoldsTheSetup`); the sentence every item's door refuses with
         if (!ui.aRunHoldsTheSetup()) return;
 
-        String why = TooltipText.wrapped(I18n.t(RunGates.NO_EDITS_WHILE_RUNNING));
+        String why = TooltipText.wrapped(I18n.t(ControlHints.NO_EDITS_WHILE_RUNNING));
 
         for (int i = 0; i < getMenuComponentCount(); i++)
         {
