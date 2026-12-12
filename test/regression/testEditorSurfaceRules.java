@@ -2359,7 +2359,7 @@ public class testEditorSurfaceRules
     @Test
     public void testWhetherAnEditorIsOpenIsAskedOfTheEditor() throws Exception
     {
-        String open = codeOf("    public boolean isLayoutEditorOpen()");
+        String open = SourceOf.withoutComments(memberOf("final class EditorWindows", "public boolean isLayoutEditorOpen()"));
 
         // AND INTO anEditorWindow, which asks the editor windows
         if (open.contains("anEditorWindow()"))
