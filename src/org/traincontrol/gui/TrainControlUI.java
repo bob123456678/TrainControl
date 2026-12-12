@@ -14632,7 +14632,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** The page the main diagram was last drawn from, for its page ID once its pages are read again. */
     private LayoutDiagram drawnPage;
 
-    /** Where page `shown` (at `at`, page ID `id`) is listed now: there, by name, by page ID; else the first page. */
+    /** Where page `shown` (at `at`, page ID `id`) is listed now: there, by name, by page ID; else at `at` as before. */
     private int whereThePageIsNow(Object shown, int at, String id)
     {
         javax.swing.ListModel<?> listed = this.LayoutList.getModel();
@@ -14644,7 +14644,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             LayoutDiagram page = this.model.getLayout(String.valueOf(listed.getElementAt(i)));
             if (page != null && id.equals(page.getPageId())) return i;
         }
-        return 0;
+        return at >= 0 && at < listed.getSize() ? at : 0;
     }
 
     /** The page list and the autonomy setup follow pages read again as new objects, as after a page edit. */
