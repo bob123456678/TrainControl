@@ -503,11 +503,12 @@ public class testWhereHisTrainsMayBeSent
 
         SwingUtilities.invokeAndWait(() -> panel.tileClicked(clicked, session.getGraph().getTiles().get(clicked), false));
 
-        Method waitsOn = Reflect.method(AutonomyEditorPanel.class, "whyWaitsOn", TileKey.class);
+        Method waitsOn = Reflect.method(Class.forName("org.traincontrol.gui.autonomyeditor.EditorAnnotations"), "whyWaitsOn", TileKey.class);
+        Object marks = Reflect.get(AutonomyEditorPanel.class, panel, "annotations");
 
         for (TileKey tile : withTrains)
         {
-            assertFalse((Boolean) waitsOn.invoke(panel, tile), "after a click, " + tile + " is still outlined as"
+            assertFalse((Boolean) waitsOn.invoke(marks, tile), "after a click, " + tile + " is still outlined as"
                 + " somewhere to click (MT-570 step 2)");
         }
 

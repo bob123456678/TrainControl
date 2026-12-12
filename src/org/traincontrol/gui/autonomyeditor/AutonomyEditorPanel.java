@@ -177,11 +177,17 @@ public class AutonomyEditorPanel extends JPanel
 
     final EditorWhy whyAnswers = new EditorWhy(this);
 
+    final EditorBulkTools bulk = new EditorBulkTools(this);
+
+    final EditorClicks clicks = new EditorClicks(this);
+
+    final EditorAnnotations annotations = new EditorAnnotations(this);
+
     // The page shown, so findings can be about it
     final String page;
 
     // Scrolls to and flashes a tile when a finding is clicked
-    private Consumer<TileKey> onReveal;
+    Consumer<TileKey> onReveal;
 
     /** What to do about a finding on another page: open an editor that shows it. */
     private Consumer<TileKey> onJumpToPage;
@@ -217,7 +223,7 @@ public class AutonomyEditorPanel extends JPanel
     // Each row's severity, colored as the Auto tab colors its own list
     private final List<AutonomyChecks.Severity> findingSeverity = new ArrayList<>();
 
-    private Tool tool = Tool.NONE;
+    Tool tool = Tool.NONE;
 
     /** The column width: its own widest text, until the window widens it with its own (`setColumnWidth`). */
     private int width;
@@ -252,10 +258,7 @@ public class AutonomyEditorPanel extends JPanel
         return component;
     }
 
-    /**
-     * The verdict and count under the findings, with no minimum width (OB-342): its text would push the column off the
-     * window; cut with an ellipsis, the tooltip holds the whole.
-     */
+    /** The verdict and count under the findings, no minimum width (OB-342): cut with an ellipsis, the tooltip whole. */
     private final JLabel banner = new JLabel()
     {
         @Override
@@ -337,18 +340,15 @@ public class AutonomyEditorPanel extends JPanel
     private static final int POPUP_PADDING = 32;
 
     /** The view showing only where trains may pull in, on its own, as its marks sit where the arrows are. */
-    private static final int VIEW_ARRIVALS = 3;
+    static final int VIEW_ARRIVALS = 3;
 
     /** The view that shows only the directions trains may run: the green arrows, none of the red. */
-    private static final int VIEW_ALLOWED = 4;
+    static final int VIEW_ALLOWED = 4;
 
     /** What each entry of the directions box means, by place; the meaning is what is remembered. */
     private static final int[] DIRECTIONS_BY_ENTRY = {0, 1, VIEW_ALLOWED, 2, VIEW_ARRIVALS};
 
-    /**
-     * The visibility controls, remembered in Preferences: a person's taste, not the railway's, so not exported.  The
-     * window's node, /org/traincontrol/gui, where users' settings were saved before this class moved package.
-     */
+    /** The view boxes' remembered ticks: a person's taste, not exported; the window's node, where they were saved. */
     private static final java.util.prefs.Preferences VIEW_PREFS = Preference.node();
 
     /**
@@ -368,9 +368,9 @@ public class AutonomyEditorPanel extends JPanel
     private static final int LEGACY_LABELS_ONLY = 4;
 
     private static final int DIRECTIONS_DEFAULT = (Integer) Preference.EDITOR_DIRECTIONS.fallback;
-    private final JCheckBox showLengths = new JCheckBox(I18n.t("autosetup.ui.btnShowLengths"), false);
+    final JCheckBox showLengths = new JCheckBox(I18n.t("autosetup.ui.btnShowLengths"), false);
 
-    private final JCheckBox showUnmeasured = new JCheckBox(I18n.t("autosetup.ui.btnShowUnmeasured"), false);
+    final JCheckBox showUnmeasured = new JCheckBox(I18n.t("autosetup.ui.btnShowUnmeasured"), false);
 
     /** Draws the trains on this editor's diagram, or hides them (FR-119). */
     private final JCheckBox showTrains = new JCheckBox(I18n.t("autosetup.ui.btnShowTrains"), true);
@@ -379,13 +379,13 @@ public class AutonomyEditorPanel extends JPanel
     private final JCheckBox showText = new JCheckBox(I18n.t("layout.ui.textLabels"), false);
 
     /** Draws the squares autonomy ignores grayed out, or leaves them empty (FR-197). */
-    private final JCheckBox showIgnored = new JCheckBox(I18n.t("autosetup.ui.btnShowIgnored"), true);
+    final JCheckBox showIgnored = new JCheckBox(I18n.t("autosetup.ui.btnShowIgnored"), true);
 
     /** The squares it highlights, worked out once per refresh; null until asked. */
-    private Set<TileKey> unmeasuredSquares = null;
+    Set<TileKey> unmeasuredSquares = null;
 
     /** Why not Moving?'s answer on the stations and the train's square (FR-159), installed with its lines. */
-    private final Map<TileKey, TileAnnotation.ToolMark> whyMarks = new HashMap<>();
+    final Map<TileKey, TileAnnotation.ToolMark> whyMarks = new HashMap<>();
 
     /** The keys `LayoutEditor` binds to this panel's actions, as their tooltips name them (OB-214). */
     public static final String SHORTCUT_HOME = "Control+H";
@@ -415,10 +415,7 @@ public class AutonomyEditorPanel extends JPanel
     private final JCheckBox showHomeLocomotives =
         new JCheckBox(I18n.t("autosetup.ui.btnShowHomeLocomotives"), false);
 
-    /**
-     * The one control that decides what a caption says (FR-061); the two boxes above, unmounted, are what drawing asks.
-     * The index is the mode, which is remembered.
-     */
+    /** The one control deciding what a caption says (FR-061), its index the remembered mode; the boxes above draw. */
     private final JComboBox<String> captions = new WideListBox(new String[]
     {
         I18n.t("autosetup.ui.captionsStations"),
@@ -432,7 +429,7 @@ public class AutonomyEditorPanel extends JPanel
     private JPanel findingsBox;
 
     // Offered only while something is unnamed
-    private JButton nameAll;
+    JButton nameAll;
     private JCheckBox excludePage;
 
     // The first click of a portal pairing
@@ -445,24 +442,24 @@ public class AutonomyEditorPanel extends JPanel
     private Runnable onDiagramChanged;
 
     // The first end of a path test
-    private TileKey testFrom;
+    TileKey testFrom;
 
     /** The last path test's squares, which stay marked while its answer shows (OB-395); gone with the route. */
-    private TileKey lastTestFrom;
-    private TileKey lastTestTo;
+    TileKey lastTestFrom;
+    TileKey lastTestTo;
 
     /** The last Why Not Moving? square, whose answer the marks show. */
-    private TileKey lastWhyTile;
+    TileKey lastWhyTile;
 
     /** The one-way run tool, a button and not a menu item (OB-006). */
-    private JToggleButton oneWayButton;
+    JToggleButton oneWayButton;
 
     private JToggleButton whyButton;
 
     private JToggleButton pickButton;
 
     /** The stations Bulk Edit... has picked, in the order picked. */
-    private final Set<TileKey> stationPicks = new LinkedHashSet<>();
+    final Set<TileKey> stationPicks = new LinkedHashSet<>();
 
     /**
      * How the panel reaches the running layout, for the "why" test.
@@ -470,7 +467,7 @@ public class AutonomyEditorPanel extends JPanel
      * A supplier rather than the Layout itself, because the layout is replaced wholesale when a
      * configuration is loaded and a held reference would go stale without saying so.
      */
-    private Supplier<Layout> layoutSource;
+    Supplier<Layout> layoutSource;
 
     /**
      * Where the "why" test looks for the running layout.
@@ -483,9 +480,9 @@ public class AutonomyEditorPanel extends JPanel
     /** Held so a gesture can be called off from elsewhere: a tool left pressed with nothing waiting lies. */
     private JToggleButton testButton;
     // The squares a tested path runs through, and which way; cleared with the tool or a new test.
-    private final Map<TileKey, List<TileAnnotation.Trace>> traces = new LinkedHashMap<>();
+    final Map<TileKey, List<TileAnnotation.Trace>> traces = new LinkedHashMap<>();
 
-    private TileKey oneWayFrom;
+    TileKey oneWayFrom;
 
     // The station whose protecting signal is being picked by clicking one
     TileKey signalFor;
@@ -541,16 +538,16 @@ public class AutonomyEditorPanel extends JPanel
 
     // The squares a clicked finding is about, outlined (MT-505); not the bulk selection.  Cleared by the next click,
     // finding, Escape or tool.
-    private final Set<TileKey> noticeOutline = new LinkedHashSet<>();
+    final Set<TileKey> noticeOutline = new LinkedHashSet<>();
 
     // The locomotive roster, supplied, as the session is headless
     private Supplier<List<String>> locomotiveNames;
 
     // One arrow per run between sensors, recomputed on refresh from the whole reduction
-    private Map<TileKey, TileAnnotation.Mark> flowMarks = new LinkedHashMap<>();
+    Map<TileKey, TileAnnotation.Mark> flowMarks = new LinkedHashMap<>();
 
     // Which tile speaks for each run; the rest follow and are drawn grayed
-    private Map<TileKey, TileKey> runLeaders = new LinkedHashMap<>();
+    Map<TileKey, TileKey> runLeaders = new LinkedHashMap<>();
 
     /**
      * @param session the setup being edited
@@ -616,7 +613,7 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /** A refusal that leaves a pick on: once it fades, the pick's prompt comes back while `prompt` gives one (FR-283). */
-    private void refuseAndAskAgain(String refusal, java.util.function.Supplier<String> prompt)
+    void refuseAndAskAgain(String refusal, java.util.function.Supplier<String> prompt)
     {
         if (messageBanner == null) say(hint, refusal);
         else messageBanner.showThen(refusal, prompt);
@@ -655,10 +652,9 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /**
-     * An answer to a click, which stays until the next notice or the strip's X rather than fading (MT-864).
-     * @param rich whether the text is mark-up this class built, as sayRich takes, rather than a sentence
+     * An answer to a click, staying until the next notice or the strip's X (MT-864); `rich` for this class's mark-up.
      */
-    private void answer(String text, boolean rich)
+    void answer(String text, boolean rich)
     {
         if (messageBanner != null) messageBanner.showUntilChanged(rich ? "<html>" + text + "</html>" : text);
         else if (rich) sayRich(hint, text);
@@ -671,8 +667,7 @@ public class AutonomyEditorPanel extends JPanel
     private boolean answering;
 
     /**
-     * Back to editing with no tool down: an answer on the strip closes with its tool (MT-864), and otherwise the strip
-     * says what a click does now.
+     * Back to editing with no tool down: an answer closes with its tool (MT-864), else the strip says what clicks do.
      */
     private void backToEditing()
     {
@@ -735,11 +730,9 @@ public class AutonomyEditorPanel extends JPanel
         panel.add(row(stationTools));
         panel.add(row(pickButton));
 
-        // One-Way Run and Name Everything are in Bulk Tools (OB-217); the disarm path still un-presses One-Way Run
-        // (MT-098).  Exclude Page is the window's to mount, under its mode buttons (`getExcludePage`).
+        // One-Way Run and Name Everything are in Bulk Tools (OB-217); Exclude Page is the window's (`getExcludePage`).
 
-        // The toggles only redraw; they live in the window's Toggle visibility box.  Restored first, before anything
-        // listens, as setting a combo box fires a redraw of a half-built panel.
+        // The toggles only redraw; restored before anything listens, as a combo box redraws a half-built panel.
         showDirectionsView(Preference.EDITOR_DIRECTIONS.number(VIEW_PREFS));
 
         showLengths.setSelected(Preference.EDITOR_LENGTHS.flag(VIEW_PREFS));
@@ -1065,7 +1058,7 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /** Picks a station to set with the others, or drops it (FR-052); Station Settings follows the picks. */
-    private void pickStation(TileKey tile)
+    void pickStation(TileKey tile)
     {
         if (!offersStationSettings(tile))
         {
@@ -1074,7 +1067,7 @@ public class AutonomyEditorPanel extends JPanel
             return;
         }
 
-        TileKey square = leaderOf(tile);
+        TileKey square = annotations.leaderOf(tile);
 
         if (!stationPicks.remove(square)) stationPicks.add(square);
 
@@ -1104,7 +1097,7 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /** From a pick ended by a right-click or Escape until its window, posted back, closes: clicks wait as in a pick. */
-    private volatile boolean pickReturning;
+    volatile boolean pickReturning;
 
     /** Reopens a pick's window once the key or click is done (OB-562), only over the Station Settings it left. */
     private void askAgainOnceDone(TileKey guarded, Guard guard, TileKey held)
@@ -1151,7 +1144,7 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /** Whether a tool is armed or a gesture half made: one definition for `putToolsDown` and `cancelPendingGesture`. */
-    private boolean anythingIsArmed()
+    boolean anythingIsArmed()
     {
         return tool != Tool.NONE || testFrom != null || oneWayFrom != null
             || pendingPortal != null || signalFor != null || blockingFor != null || tailFor != null;
@@ -1278,10 +1271,7 @@ public class AutonomyEditorPanel extends JPanel
         return whole;
     }
 
-    /**
-     * The filter box.  Unfocusable until clicked, so the window's keys work as with every other control; it gives the
-     * keyboard back on Escape (which also clears it), Enter, or a click elsewhere in its window.
-     */
+    /** The filter box: unfocusable until clicked, so the window's keys work; Escape, Enter or a click away let go. */
     private static final class FilterField extends JTextField
     {
         private final java.awt.event.AWTEventListener clickAway = event ->
@@ -1400,7 +1390,7 @@ public class AutonomyEditorPanel extends JPanel
     /** A right-click on another square moves a window already open there (FR-111). */
     public void stationWindowsFollow(TileKey tile)
     {
-        if (tile != null) stationWindows.rightClicked(leaderOf(tile));
+        if (tile != null) stationWindows.rightClicked(annotations.leaderOf(tile));
     }
 
     /**
@@ -1490,460 +1480,22 @@ public class AutonomyEditorPanel extends JPanel
 
     // Square numbers follow the grid (OB-179, `LayoutGrid.coordinatesVisible`); Control+K toggles both.
 
-    /**
-     * The setup-wide actions (MT-257), for the tile menu and an ignored square's one-item menu; each grays on its own
-     * count.
-     */
-    JMenu bulkTools()
+    /** Return Home's door to `EditorBulkTools.placeEveryTrainAtHome`. */
+    public void placeEveryTrainAtHome(String confirmKey, Supplier<String> refusedBecause, Consumer<String> saying)
     {
-        JMenu bulk = new JMenu(I18n.t("autosetup.ui.menuBulkTools"));
-
-        JMenuItem oneWayRun = null;
-        JMenuItem nameEverythingItem = null;
-        JMenuItem massAssign = null;
-        JMenuItem massAssignMaximum = null;
-        JMenuItem massAssignTrains = null;
-
-        // One-Way Run and Name Everything in the autonomy editor only (OB-217): the track diagram's menus have no page.
-        if (page != null)
-        {
-            if (oneWayButton != null)
-            {
-                oneWayRun = item(I18n.t("autosetup.ui.toolOneWay"), () ->
-                {
-                    // Through the button's own action, which holds the arming rules.
-                    if (!oneWayButton.isSelected()) oneWayButton.doClick();
-                });
-
-                oneWayRun.setToolTipText(oneWayButton.getToolTipText());
-
-                // Grayed on a page left out (OB-235, MT-528).
-                if (session != null && session.getStore().getExcludedPages().contains(page))
-                {
-                    oneWayRun.setEnabled(false);
-                    oneWayRun.setToolTipText(
-                        TooltipText.wrapped(I18n.t("autosetup.ui.infoPageLeftOutNothingToMeasure")));
-                }
-            }
-
-            if (nameAll != null)
-            {
-                nameEverythingItem = item(I18n.t("autosetup.ui.btnNameEverything"), () -> nameEverything());
-
-                nameEverythingItem.setEnabled(nameAll.isEnabled());
-                nameEverythingItem.setToolTipText(nameAll.getToolTipText());
-            }
-
-            // Mass Assign Lengths, grayed on the walk's own count
-            int piecesToMeasure = session == null ? 0 : session.stretchesNeedingALengthOn(page).size();
-            int switchesToMeasure = session == null ? 0 : session.switchesNeedingALengthOn(page).size();
-
-            // And the squares two roads share
-            int crossingsToMeasure = session == null ? 0 : session.sharedSquaresNeedingALengthOn(page).size();
-
-            boolean leftOut = session != null && session.getStore().getExcludedPages().contains(page);
-
-            massAssign = item(I18n.t("autosetup.ui.menuMassAssignLengths"), () -> massAssignment.massAssignLengths());
-
-            massAssign.setEnabled(piecesToMeasure + switchesToMeasure + crossingsToMeasure > 0);
-
-            // A page left out says so: its 0 would be vacuously true.
-            massAssign.setToolTipText(TooltipText.wrapped(leftOut
-                ? I18n.t("autosetup.ui.infoPageLeftOutNothingToMeasure")
-                : piecesToMeasure + switchesToMeasure + crossingsToMeasure > 0
-                    ? I18n.f("autosetup.ui.tooltipMassAssignLengths", piecesToMeasure, switchesToMeasure,
-                        crossingsToMeasure)
-                    : I18n.t("autosetup.ui.infoNothingToMeasure")));
-
-            // Mass Assign Station Max Train Lengths, grayed on the walk's own count
-            int stationsToLimit = session == null ? 0 : session.stationsWithoutAMaximumOn(page).size();
-
-            massAssignMaximum =
-                item(I18n.t("autosetup.ui.menuMassAssignMaxTrainLengths"),
-                    () -> massAssignment.massAssignMaxTrainLengths());
-
-            massAssignMaximum.setEnabled(stationsToLimit > 0);
-
-            massAssignMaximum.setToolTipText(TooltipText.wrapped(leftOut
-                ? I18n.t("autosetup.ui.infoPageLeftOutNothingToMeasure")
-                : stationsToLimit > 0
-                    ? I18n.f("autosetup.ui.tooltipMassAssignMaxTrainLengths", stationsToLimit)
-                    : I18n.t("autosetup.ui.infoEveryStationHasAMaximum")));
-
-            // Mass Assign Train Lengths (FR-094), not a page's question
-            int trainsToMeasure = trainLengthDoor().trainsWithoutALength().size();
-
-            // Never grayed, the count in its label (MT-533: *"This option should never be greyed out completely (show
-            // the number of missing trains in parens)"*).
-            massAssignTrains = item(
-                I18n.f("autosetup.ui.menuMassAssignTrainLengthsCounted", trainsToMeasure),
-                () -> massAssignment.massAssignTrainLengths());
-
-            massAssignTrains.setName("massAssignTrainLengths");
-
-            massAssignTrains.setToolTipText(TooltipText.wrapped(trainsToMeasure > 0
-                ? I18n.f("autosetup.ui.tooltipMassAssignTrainLengths", trainsToMeasure)
-                : trainLengthDoor().trainLengths().isEmpty() ? I18n.t("autosetup.ui.infoNoTrainToMeasure")
-                : I18n.t("autosetup.ui.infoEveryTrainHasALength")));
-        }
-
-        // The set the bulk home door writes
-        int placed = session == null ? 0 : session.placementsAutonomyWillWrite().size();
-        int homed = session == null ? 0 : session.tilesWithAHome().size();
-
-        // The dialog's sentence in short (OB-194, FR-112), from the same builder.
-        JMenuItem clearLocs = bulkItem("autolayout.ui.menuClearLocomotives", placed, () -> clearAllPlacements(),
-            () -> clearLocomotivesTip(), "autosetup.ui.infoNoLocomotivesToClear");
-
-        JMenuItem clearHomesItem = bulkItem("autolayout.ui.menuClearAllHomeLocomotives", homed, () -> clearAllHomes(),
-            () -> I18n.t("autosetup.ui.tipClearAllHomeLocomotives"), "autosetup.ui.infoNoHomesToClear");
-
-        // Clear All Track Lengths (FR-069)
-        int measured = session == null ? 0 : session.tilesWithALength().size();
-
-        JMenuItem clearLengths = bulkItem("autolayout.ui.menuClearAllTrackLengths", measured,
-            () -> clearAllTileLengths(), () -> bulkClearCounted("autosetup.ui.tipClearAllTrackLengths", measured),
-            "autosetup.ui.infoNoTrackLengthsToClear");
-
-        int limited = session == null ? 0 : session.tilesWithAMaxTrainLength().size();
-
-        JMenuItem clearMaxima = bulkItem("autolayout.ui.menuClearAllMaxTrainLengths", limited,
-            () -> clearAllMaxTrainLengths(), () -> bulkClearCounted("autosetup.ui.tipClearAllMaxTrainLengths", limited),
-            "autosetup.ui.infoNoMaxTrainLengthsToClear");
-
-        // Allow Every Path (FR-108)
-        int oneWay = session == null ? 0 : session.routesNotOpenBothWays().size();
-
-        JMenuItem allowAll = bulkItem("autolayout.ui.menuAllowEveryPath", oneWay, () -> allowEveryPath(),
-            () -> bulkClearCounted("autosetup.ui.tipAllowEveryPath", oneWay), "autosetup.ui.infoNothingOneWay");
-
-        // Home Every Train Where It Stands (FR-075), counted off `trainsWhereTheyStand`, as the door is.
-        int standing = session == null ? 0 : session.trainsWhereTheyStand().size();
-
-        JMenuItem homeHere = bulkItem("autolayout.ui.menuHomeEveryTrainWhereItStands", standing,
-            () -> homeEveryPlacedTrain(), () -> I18n.f("autosetup.ui.tipHomeEveryTrainWhereItStands", standing),
-            "autosetup.ui.infoNoLocomotivesToHome");
-
-        // Place All at Their Homes (FR-115), counted off `homesToPlace`, as the door is.
-        int homes = session == null ? 0 : session.homesToPlace().size();
-
-        JMenuItem placeHome = item(
-            I18n.f("autolayout.ui.menuPlaceEveryTrainAtHome", homes), () -> placeEveryTrainAtHome());
-
-        // On the track diagram, refused while anything runs (FR-129)
-        String placeRefused = menuOnly && parentWindow() != null
-            ? parentWindow().whyTheTrainsCannotBePlacedAtTheirHomes()
-            : homes > 0 ? null : I18n.t("autosetup.ui.infoNoHomesToPlace");
-
-        placeHome.setEnabled(placeRefused == null);
-        placeHome.setToolTipText(TooltipText.wrapped(placeRefused == null
-            ? I18n.f("autosetup.ui.tipPlaceEveryTrainAtHome", homes)
-            : placeRefused));
-
-        // Activate and Deactivate Every Train (FR-126), counted off what each walks: every paused train; every going
-        // train standing.  Nothing to confirm, as each undoes the other.
-        int pausedTrains = pausedTrains().size();
-        int goingTrains = goingTrainsStanding().size();
-
-        JMenuItem activateAll = bulkItem("autosetup.ui.menuActivateAllTrains", pausedTrains,
-            () -> setEveryTrainActive(true), () -> I18n.f("autosetup.ui.tipActivateAllTrains", pausedTrains),
-            "autosetup.ui.infoNoTrainsToActivate");
-
-        JMenuItem deactivateAll = bulkItem("autosetup.ui.menuDeactivateAllTrains", goingTrains,
-            () -> setEveryTrainActive(false), () -> I18n.f("autosetup.ui.tipDeactivateAllTrains", goingTrains),
-            "autosetup.ui.infoNoTrainsToDeactivate");
-
-        // Grouped by what they are for; a group the page leaves out has no divider of its own.
-        addGroups(bulk,
-            new JMenuItem[] {oneWayRun, nameEverythingItem, allowAll},
-            new JMenuItem[] {massAssign, massAssignMaximum, massAssignTrains, clearLengths, clearMaxima},
-            new JMenuItem[] {homeHere, placeHome, clearHomesItem, clearLocs},
-            new JMenuItem[] {activateAll, deactivateAll});
-
-        return bulk;
+        bulk.placeEveryTrainAtHome(confirmKey, refusedBecause, saying);
     }
 
-    /** A bulk action's counted item, grayed with `noneKey` for its tip at 0. */
-    private JMenuItem bulkItem(String labelKey, int count, Runnable action, Supplier<String> tip, String noneKey)
+    /** A door to `EditorBulkTools.clearLocomotivesWarning`, for tests outside the package. */
+    public String clearLocomotivesWarning()
     {
-        JMenuItem made = item(I18n.f(labelKey, count), action);
-
-        made.setEnabled(count > 0);
-        made.setToolTipText(TooltipText.wrapped(count > 0 ? tip.get() : I18n.t(noneKey)));
-
-        return made;
-    }
-
-    /** Adds each group's items, with a divider between one group and the next that has any. */
-    private static void addGroups(JMenu menu, JMenuItem[]... groups)
-    {
-        boolean first = true;
-
-        for (JMenuItem[] group : groups)
-        {
-            boolean any = false;
-
-            for (JMenuItem each : group)
-            {
-                if (each == null) continue;
-
-                if (!any && !first) menu.addSeparator();
-
-                menu.add(each);
-
-                any = true;
-            }
-
-            first &= !any;
-        }
-    }
-
-    /** The trains standing on the layout, by name, once each (FR-126), as `trainsWhereTheyStand` has them. */
-    private List<String> trainsStanding()
-    {
-        Set<String> names = new LinkedHashSet<>();
-
-        if (session != null)
-        {
-            for (String name : session.trainsWhereTheyStand().values())
-            {
-                if (name != null && !name.trim().isEmpty()) names.add(name);
-            }
-        }
-
-        return new ArrayList<>(names);
-    }
-
-    /** The model's train of this name, or null (FR-126). */
-    Locomotive modelTrain(String name)
-    {
-        Main window = parentWindow();
-        return window == null || window.getModel() == null ? null : window.getModel().getLocByName(name);
-    }
-
-    /** Whether a train is paused (FR-126): the train's own flag where the model has it, else the list. */
-    boolean isPaused(String name, Set<String> listed)
-    {
-        Locomotive train = modelTrain(name);
-        return train != null ? train.isAutonomyPaused() : listed.contains(name);
-    }
-
-    /** Every paused train, on the layout or not (FR-126): what Activate All Trains sets going. */
-    private List<String> pausedTrains()
-    {
-        Set<String> names = new TreeSet<>();
-
-        Main window = parentWindow();
-
-        if (window != null && window.getModel() != null)
-        {
-            for (Locomotive train : window.getModel().getLocomotives())
-            {
-                if (train != null && train.getName() != null && train.isAutonomyPaused()) names.add(train.getName());
-            }
-        }
-
-        if (session != null)
-        {
-            for (String name : session.getPausedLocomotives())
-            {
-                if (modelTrain(name) == null) names.add(name);
-            }
-        }
-
-        return new ArrayList<>(names);
-    }
-
-    /** Every going train standing on the layout (FR-126): what Deactivate All Trains pauses. */
-    private List<String> goingTrainsStanding()
-    {
-        Set<String> listed = session == null ? new HashSet<String>() : session.getPausedLocomotives();
-
-        List<String> going = new ArrayList<>();
-
-        for (String name : trainsStanding())
-        {
-            if (!isPaused(name, listed)) going.add(name);
-        }
-
-        return going;
-    }
-
-    /**
-     * Activates every paused train, or pauses every going one standing, and says how many changed (FR-126): through the
-     * window's door per train where it can, else the setup alone; then the railway is told.
-     */
-    private void setEveryTrainActive(boolean active)
-    {
-        List<String> covered = active ? pausedTrains() : goingTrainsStanding();
-
-        if (covered.isEmpty())
-        {
-            say(hint, I18n.t(active ? "autosetup.ui.infoNoTrainsToActivate" : "autosetup.ui.infoNoTrainsToDeactivate"));
-
-            return;
-        }
-
-        Set<String> names = new LinkedHashSet<>(covered);
-
-        // Trains already as asked go through the door too, so an outrun list entry does not stand: the rebuild would
-        // pause them again (OB-343).
-        if (active) names.addAll(session.getPausedLocomotives());
-        else names.addAll(trainsStanding());
-
-        Main window = parentWindow();
-
-        List<Locomotive> trains = new ArrayList<>();
-        List<String> unknown = new ArrayList<>();
-
-        for (String name : names)
-        {
-            Locomotive train = modelTrain(name);
-
-            if (train != null) trains.add(train);
-            else unknown.add(name);
-        }
-
-        try
-        {
-            if (window != null) window.setLocomotivesActive(session, trains, active);
-
-            if (!unknown.isEmpty()) session.setLocomotivesPaused(unknown, !active);
-        }
-        catch (IOException cannotSave)
-        {
-            throw new IllegalStateException(cannotSave.getMessage(), cannotSave);
-        }
-
-        say(hint, active ? I18n.f("autosetup.ui.infoTrainsActivated", covered.size())
-            : I18n.f("autosetup.ui.infoTrainsDeactivated", covered.size()));
-
-        setupChanged();
-    }
-
-    /**
-     * Makes every placed train's square its home, after confirming; the confirmation names what it overwrites (FR-075).
-     */
-    private void homeEveryPlacedTrain()
-    {
-        // Counted off the set the door walks, excluded pages skipped
-        List<TileKey> placed = new ArrayList<>(session.trainsWhereTheyStand().keySet());
-
-        if (!confirmedBulk(placed.size(), "autosetup.ui.infoNoLocomotivesToHome",
-            count -> I18n.f("autolayout.ui.confirmHomeEveryTrainWhereItStands", count),
-            "autolayout.ui.menuHomeEveryTrainWhereItStands")) return;
-
-        homesChangedInBulk(session.homeEveryPlacedTrain(), "autosetup.ui.infoTrainsHomed");
-
-        // And the running layout, or Return Home offers the arrangement just replaced (as `clearAllHomes`).
-        setupChanged();
-    }
-
-    /**
-     * Puts every homed train on its home and takes the rest off, after confirming, in the setup only (FR-115).  The
-     * rebuild is told every train touched, or it puts the missed ones back.
-     */
-    private void placeEveryTrainAtHome()
-    {
-        // On the track diagram, as Return Home asks (FR-129): no banner, so said in the log
-        final Main window = menuOnly ? parentWindow() : null;
-
-        if (window != null)
-        {
-            placeEveryTrainAtHome("autolayout.ui.confirmPlaceEveryTrainAtHomeByHand",
-                window::whyTheTrainsCannotBePlacedAtTheirHomes, said -> window.getModel().log(said));
-
-            return;
-        }
-
-        placeEveryTrainAtHome("autolayout.ui.confirmPlaceEveryTrainAtHome", () -> null, text -> say(hint, text));
-    }
-
-    /**
-     * The door behind Place All Trains at Their Homes, for this menu and for Return Home with no editor open (FR-129);
-     * the caller's question is asked again after the confirmation.
-     * @param confirmKey the bundle key of the confirmation text, which takes the homed count and the homeless count
-     * @param refusedBecause why the placement is not allowed now, or null; asked after the confirmation
-     * @param saying where the outcome is said
-     */
-    public void placeEveryTrainAtHome(String confirmKey, Supplier<String> refusedBecause,
-        Consumer<String> saying)
-    {
-        Map<TileKey, String> homes = session.homesToPlace();
-
-        if (homes.isEmpty())
-        {
-            saying.accept(I18n.t("autosetup.ui.infoNoHomesToPlace"));
-            return;
-        }
-
-        Set<String> homed = new HashSet<>(homes.values());
-
-        int homeless = 0;
-
-        for (String standing : new LinkedHashSet<>(session.trainsWhereTheyStand().values()))
-        {
-            if (standing != null && !homed.contains(standing)) homeless++;
-        }
-
-        if (JOptionPane.showOptionDialog(owner(),
-            I18n.f(confirmKey, homes.size(), homeless),
-            I18n.f("autolayout.ui.menuPlaceEveryTrainAtHome", homes.size()),
-            JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE, null,
-            WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]) != JOptionPane.YES_OPTION)
-        {
-            return;
-        }
-
-        String refused = refusedBecause.get();
-
-        if (refused != null)
-        {
-            JOptionPane.showMessageDialog(owner(), refused);
-            return;
-        }
-
-        Set<String> touched = session.placeEveryTrainAtHome(homeCopyFacings());
-
-        saying.accept(I18n.f("autosetup.ui.infoTrainsPlacedAtHome", homes.size(), homeless));
-
-        placementChanged(touched);
-    }
-
-    /**
-     * Home square to the facing of the copy the running layout made its home, for homes recorded without one (FR-115);
-     * read off the Points, taking no monitor.
-     */
-    private Map<TileKey, TilePorts.Side> homeCopyFacings()
-    {
-        Map<TileKey, TilePorts.Side> out = new HashMap<>();
-
-        Layout layout = layoutSource == null ? null : layoutSource.get();
-
-        if (layout == null) return out;
-
-        StationIndex index = session.getStationIndex();
-
-        for (org.traincontrol.automation.Point point : layout.getPoints())
-        {
-            if (point.getHomeLoc() == null) continue;
-
-            TileKey square = index.squareOf(point);
-
-            if (square == null) continue;
-
-            TilePorts.Side facing = index.facingsAt(square).get(point.getName());
-
-            if (facing != null) out.put(square, facing);
-        }
-
-        return out;
+        return bulk.clearLocomotivesWarning();
     }
 
     /** For tests: the Bulk Tools menu as the right-click menu builds it, through `bulkTools()` itself (OB-194). */
     public JMenu buildBulkMenuForTest()
     {
-        return bulkTools();
+        return bulk.bulkTools();
     }
 
     TileKey menuTarget;
@@ -1999,8 +1551,7 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /**
-     * Whether a setup edit is refused because trains are running, having said so (Adam: *"There should be no setup edit
-     * possible during a run"*): a menu opened at rest can be clicked after a run begins (OB-047).
+     * Whether a setup edit is refused, having said so (Adam: *"There should be no setup edit possible during a run"*).
      */
     boolean refusedWhileRunning()
     {
@@ -2015,8 +1566,7 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /**
-     * The same refusal for a diagram gesture or key, said on the message strip: an editor opened at rest stays open
-     * when a route begins.
+     * The same refusal for a diagram gesture or key, said on the strip: an editor opened at rest stays open in a run.
      */
     boolean heldByARun()
     {
@@ -2141,8 +1691,7 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /**
-     * Why a dragged label may not land here, or null when it may: one method, so refusal and reason cannot drift.  ""
-     * is a silent no, for a drop back where it came from.
+     * Why a dragged label may not land here, or null when it may; "" is a silent no, for a drop back where it began.
      */
     private String refuseCaptionDrop(TileKey from, TileKey to, LayoutDiagramComponent onTarget)
     {
@@ -2208,10 +1757,7 @@ public class AutonomyEditorPanel extends JPanel
     /** The station last clicked or right-clicked, so a label offered next defaults to it. */
     private TileKey lastStationTouched;
 
-    /**
-     * The station nearest this square on this page (FR-034; Adam: *"prefill it with the label of the nearest station by
-     * tile distance."*); ties go to the store's order.
-     */
+    /** The station nearest this square on this page by tile distance (FR-034); ties go to the store's order. */
     private TileKey nearestStation(TileKey from)
     {
         if (from == null || session == null || session.getReducer() == null) return null;
@@ -2282,10 +1828,7 @@ public class AutonomyEditorPanel extends JPanel
         return takeAnotherNameQuestion;
     }
 
-    /**
-     * Whether a station square may show its own name where it shows ANOTHER station's only caption on this page
-     * (OB-341): asked, naming both, unless nothing is lost.  The drop refuses the same loss; this menu item asks.
-     */
+    /** Whether a station may show its own name where it shows another station's only caption here, asked (OB-341). */
     private boolean mayTakeAnotherStationsOnlyName(TileKey tile)
     {
         TileKey other = session.getCaptionTarget(tile);
@@ -2396,10 +1939,7 @@ public class AutonomyEditorPanel extends JPanel
         applyCaption(tile, stationTileNamed((String) choice.getSelectedItem()));
     }
 
-    /**
-     * Shows a station's name on a square, or stops showing it, and says so; the caption is the setup's, not the layout
-     * file's.
-     */
+    /** Shows a station's name on a square, or stops, and says so; the caption is the setup's, not the layout file's. */
     void applyCaption(TileKey tile, TileKey station)
     {
         session.setCaption(tile, station);
@@ -2450,8 +1990,7 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /**
-     * Writes a station's name onto the diagram, rebuilding the grid if it went anywhere.  Where there is no room the
-     * not-shown check reports it; a dialog would interrupt the click that made the station.
+     * Writes a station's name onto the diagram, rebuilding the grid if it went anywhere; no room is the check's to say.
      */
     private void placeLabelFor(TileKey tile)
     {
@@ -2467,11 +2006,7 @@ public class AutonomyEditorPanel extends JPanel
         if (onDiagramChanged != null) onDiagramChanged.run();
     }
 
-    /**
-     * The window this panel's dialogs belong to (MT-182): `owner()` itself where it is one, as a top-level window has
-     * no ancestor.
-     * @return the window, or null when this panel is in none
-     */
+    /** The window this panel's dialogs belong to (MT-182): `owner()` itself where it is one; null when in none. */
     Window ownerWindow()
     {
         Component anchor = owner();
@@ -2490,8 +2025,7 @@ public class AutonomyEditorPanel extends JPanel
 
         if (window != null) return window;
 
-        // A menu-only panel is in no window, and a dialog parented on it can land hidden behind the main window.  The
-        // main window knows whose door is being pressed (OB-324).
+        // A dialog on a menu-only panel can hide behind the main window, which knows whose door is pressed (OB-324).
         if (dialogOwner instanceof Main) return ((Main) dialogOwner).dialogParent();
 
         return dialogOwner == null ? this : dialogOwner;
@@ -2515,9 +2049,9 @@ public class AutonomyEditorPanel extends JPanel
 
         cancelPendingGesture();
 
-        flashSquare(leaderOf(tile));
+        flashSquare(annotations.leaderOf(tile));
 
-        return showTab(stationWindows.station(leaderOf(tile)), false);
+        return showTab(stationWindows.station(annotations.leaderOf(tile)), false);
     }
 
     /**
@@ -2530,7 +2064,7 @@ public class AutonomyEditorPanel extends JPanel
 
         cancelPendingGesture();
 
-        return showTab(stationWindows.station(leaderOf(tile)), true);
+        return showTab(stationWindows.station(annotations.leaderOf(tile)), true);
     }
 
     private static StationSettingsWindow showTab(StationSettingsWindow window, boolean train)
@@ -2558,7 +2092,7 @@ public class AutonomyEditorPanel extends JPanel
 
         if (session.ignores(tile)) return false;
 
-        return session.getReducer().getPoints().containsKey(leaderOf(tile));
+        return session.getReducer().getPoints().containsKey(annotations.leaderOf(tile));
     }
 
     /** The Station Settings window on screen for this surface, or null. */
@@ -2604,8 +2138,7 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /**
-     * Sets the settings a preset names (FR-176), through the doors the window's own controls use.
-     * @return false where the operator canceled a new station's name, and nothing changed
+     * Sets a preset's settings (FR-176) through the window's own doors; false where a new station's name was canceled.
      */
     boolean applyPreset(TileKey tile, StationPreset preset)
     {
@@ -2645,10 +2178,7 @@ public class AutonomyEditorPanel extends JPanel
         WhyRenderer.execute(question);
     }
 
-    /**
-     * Why this square's settings stop everything, as the setup check says: a station every train must turn at with two
-     * sides open to arrivals (`checkTerminusTwoWaysIn`); else null.
-     */
+    /** Why this square stops all, as the check says: a must-turn station with two sides open to arrivals, or null. */
     String whyTheSetupStopsThisSquare(TileKey tile)
     {
         for (AutonomyChecks.Finding finding : session.check())
@@ -2716,10 +2246,7 @@ public class AutonomyEditorPanel extends JPanel
         this.dialogOwner = dialogOwner;
     }
 
-    /**
-     * Whether this panel only builds menus, with no diagram: items wanting a second click open the editor at that
-     * square instead.
-     */
+    /** Whether this panel only builds menus, with no diagram: a second click's item opens the editor at that square. */
     boolean menuOnly;
 
     /**
@@ -2781,9 +2308,7 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /**
-     * Hands the next click to the tail of the train at `target`: the sensors it can have crossed are outlined, a click
-     * on one records its road, elsewhere it says so and stays armed.  Two roads to one sensor are then offered as a
-     * list.
+     * Hands the next click to the tail of the train at `target`: its crossable sensors outlined; a click picks a road.
      */
     void armTailPick(TileKey target)
     {
@@ -2831,9 +2356,7 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /**
-     * Ends the tail pick waiting for a click about `station`, with its outlines: Station Settings closing, Escape there,
-     * or its Pick on the Diagram pressed again (MT-959).  A road already picked stays.
-     * @return whether a pick for that square was waiting
+     * Ends the tail pick for `station` and its outlines (MT-959), keeping a road already picked; whether one waited.
      */
     boolean endTailPick(TileKey station)
     {
@@ -2849,7 +2372,7 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /** Lets go of the tail pick and what it outlined: every way it ends comes here. */
-    private void dropTailPick()
+    void dropTailPick()
     {
         if (tailFor != null) highlightedSignals.clear();
 
@@ -2857,10 +2380,10 @@ public class AutonomyEditorPanel extends JPanel
         tailPicks.clear();
     }
 
-    private TileKey tailFor;
+    TileKey tailFor;
 
     /** The sensors that click may land on, with the road each means. */
-    private final Map<TileKey, List<TailCrossedPrompt.Choice>> tailPicks = new LinkedHashMap<>();
+    final Map<TileKey, List<TailCrossedPrompt.Choice>> tailPicks = new LinkedHashMap<>();
 
     /** The square whose tail a click is awaited for, or null. */
     public TileKey tailPickFor()
@@ -2874,10 +2397,7 @@ public class AutonomyEditorPanel extends JPanel
         return Collections.unmodifiableSet(tailPicks.keySet());
     }
 
-    /**
-     * Goes to a link's other end: on this page a scroll and flash, else the jump hook reopens the window there.  The
-     * deep menu always jumps, having no page.
-     */
+    /** Goes to a link's other end: a scroll and flash on this page, else the jump hook; the deep menu always jumps. */
     void goToLink(TileKey partner)
     {
         if (partner == null) return;
@@ -2955,10 +2475,7 @@ public class AutonomyEditorPanel extends JPanel
         return true;
     }
 
-    /**
-     * One of the exclusive answers to a question about the square, as a radio item; with no group, a plain item that
-     * writes the setup the same way, such as Change Direction (FR-181).
-     */
+    /** An exclusive answer to a square's question as a radio item; with no group a plain item, as Change Direction. */
     JMenuItem radio(ButtonGroup group, String text, String tooltipKey,
         boolean on, final Runnable action)
     {
@@ -3000,11 +2517,7 @@ public class AutonomyEditorPanel extends JPanel
         setupChanged();
     }
 
-    /**
-     * Applies Station Settings' two boxes (FR-111): both a station, only `stops` a stop-only station, only `runsThrough`
-     * a pass-through, neither Nothing Can Pass.
-     * @return false where the operator canceled a new station's name, and nothing changed
-     */
+    /** Applies Station Settings' two boxes (FR-111) as the station's kind; false where its new name was canceled. */
     boolean setUsage(TileKey tile, boolean stops, boolean runsThrough)
     {
         // A nameless sensor is named as it becomes a station (FR-120); Cancel or blank changes nothing.
@@ -3038,10 +2551,7 @@ public class AutonomyEditorPanel extends JPanel
         return name != null && !name.trim().isEmpty();
     }
 
-    /**
-     * Asks a sensor becoming a station for its name (FR-120), again with the reason for an unusable or taken name, and
-     * names it; false for Cancel or a blank name.
-     */
+    /** Asks a sensor becoming a station for its name (FR-120) until usable, and names it; false for Cancel or blank. */
     private boolean askTheNewStationsName(TileKey tile)
     {
         String prompt = oneOfSeveral ? I18n.f("autosetup.ui.promptNewStationNameAt", describeTile(tile))
@@ -3079,10 +2589,7 @@ public class AutonomyEditorPanel extends JPanel
         return value instanceof Number ? ((Number) value).intValue() : fallback;
     }
 
-    /**
-     * Sets the speed multiplier from what was typed (`AutonomySession.setSpeedPercent`).
-     * @return why it was refused, with nothing written, or null
-     */
+    /** Sets the speed multiplier from what was typed (`AutonomySession.setSpeedPercent`); why refused, or null. */
     String applyPercent(TileKey tile, String entered)
     {
         try
@@ -3138,11 +2645,8 @@ public class AutonomyEditorPanel extends JPanel
         refresh();
     }
 
-    /**
-     * Why a clicked square cannot hold this station back, or null (FR-025): a square autonomy does not route over, or
-     * the station itself, by name or caption (OB-083).  A click needs no name, as blockers resolve by tile.
-     */
-    private String whyNotABlocker(TileKey station, TileKey tile)
+    /** Why a clicked square cannot hold this station back (FR-025): unrouted, or the station itself; or null. */
+    String whyNotABlocker(TileKey station, TileKey tile)
     {
         if (tile == null || station == null) return I18n.t("autosetup.ui.errorNotABlockablePoint");
 
@@ -3330,10 +2834,7 @@ public class AutonomyEditorPanel extends JPanel
         return first;
     }
 
-    /**
-     * The main window, told by setMainWindow where it is not up the tree (inside the layout editor's JFrame); the walk
-     * stays as the fallback.
-     */
+    /** The main window: told by setMainWindow inside the layout editor's JFrame, else found up the tree. */
     Main parentWindow()
     {
         if (mainWindow != null) return mainWindow;
@@ -3354,8 +2855,7 @@ public class AutonomyEditorPanel extends JPanel
     private Main mainWindow;
 
     /**
-     * The Is Active tick (FR-117): train and setup together through the window's door, else the setup alone; then the
-     * railway is told.
+     * The Is Active tick (FR-117): train and setup through the window's door, else the setup alone; then the railway.
      */
     void setActive(String name, boolean active)
     {
@@ -3390,8 +2890,7 @@ public class AutonomyEditorPanel extends JPanel
     /** Puts this locomotive on the square: the one placement door, whichever control chose it (OB-373). */
     void placeLocomotive(TileKey tile, String name)
     {
-        // The session lifts it off everywhere, excluded pages too.  Its heading is read first: the facing would
-        // otherwise be the previous occupant's.  A lifted train's, turned as often as it was turned since.
+        // Lifted off everywhere, excluded pages too; heading read first, else the facing is the last occupant's.
         TilePorts.Side heading = session.facingOf(name);
 
         if (heading == null) heading = session.headingOfALiftedTrain(name);
@@ -3435,8 +2934,7 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /**
-     * The side a train put here by hand came in by: from the rule (`ArrivalSidePrompt.suggestedFor`), else the first
-     * side the square has; null where nothing can say.
+     * The side a train put here by hand came in by: `ArrivalSidePrompt.suggestedFor`, else the square's first; or null.
      */
     private String arrivalSideFor(TileKey tile, Layout running,
         TilePorts.Side heading)
@@ -3456,8 +2954,7 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /**
-     * Asks where the tail lies (`TailCrossedPrompt.recordTheTail`) once the posted rebuild has put the train on the
-     * railway, hung off the window that asked: the editor's own window, or on the track diagram as its doors ask.
+     * Asks where the tail lies (`TailCrossedPrompt.recordTheTail`) once the rebuild placed the train, off the asker.
      */
     private void askWhereTheTailIsOnceBuilt(final TileKey tile, final String name, final String side,
         final List<Edge> roadBefore, final boolean sameSquare, final String sideBefore)
@@ -3499,8 +2996,7 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /**
-     * The trains leaving a square, other than `arriving`: the one the railway has there, and the setup's unless a run
-     * has moved it to another square, where it stays (after a run they can differ, OB-416).
+     * The trains leaving a square but `arriving`: the railway's there, and the setup's unless a run moved it (OB-416).
      */
     private Set<String> trainsLeaving(TileKey tile, String arriving)
     {
@@ -3519,10 +3015,7 @@ public class AutonomyEditorPanel extends JPanel
         return leaving;
     }
 
-    /**
-     * The squares other than `tile` the setup still places these trains on: cleared by the doors that name them, so the
-     * rebuild takes them off rather than standing them back there.
-     */
+    /** The other squares the setup still places these trains on, cleared by the doors so the rebuild takes them off. */
     private List<TileKey> otherSquaresOf(Set<String> trains, TileKey tile)
     {
         List<TileKey> out = new ArrayList<>();
@@ -3667,15 +3160,10 @@ public class AutonomyEditorPanel extends JPanel
         return true;
     }
 
-    /**
-     * Redraws whatever shows this placement: this window's grid, and the running layout, which the track diagram draws
-     * from (OB-034, OB-035).  `placementsEdited`: the locomotives whose placement this gesture wrote into the setup
-     * only, or null.
-     */
+    /** Redraws what shows this placement, grid and running layout (OB-034); `placementsEdited` wrote the setup only. */
     void placementChanged(Collection<String> placementsEdited)
     {
-        // Which trains the setup has a newer answer about, which the data cannot tell: only setup-only placement doors
-        // name them.  A required argument, so every call site decides.
+        // Which trains the setup has a newer answer about; a required argument, so every call site decides.
         if (placementsEdited != null)
         {
             for (String name : placementsEdited)
@@ -3690,10 +3178,7 @@ public class AutonomyEditorPanel extends JPanel
         refresh();
     }
 
-    /**
-     * The plain name behind a marked row, matched against the names rather than parsed: a locomotive may be called
-     * "BR 218 (elsewhere)".  Null if the row matched nothing.
-     */
+    /** The plain name behind a marked row, matched against the names, not parsed (a name may hold a mark); or null. */
     private String unmark(String chosen, List<String> placed)
     {
         for (String name : placed)
@@ -3704,11 +3189,7 @@ public class AutonomyEditorPanel extends JPanel
         return chosen;
     }
 
-    /**
-     * Allowed trains (FR-111), the square's one list for a null `side`, else one cell (FR-260), asking about a home the
-     * choice would break as the list does (OB-022); running through breaks none.
-     * @return false where the operator kept it as it was
-     */
+    /** Allowed trains (FR-111), the square's list or one cell, asking about a home it would break; false where kept. */
     boolean setWhichTrains(TileKey tile, TilePorts.Side side, boolean through, AutonomySession.WhichTrains which)
     {
         List<String> listed = side == null ? session.getTrainList(tile) : session.getTrainList(tile, side, through);
@@ -3835,7 +3316,7 @@ public class AutonomyEditorPanel extends JPanel
      */
     public TileKey squareTheLengthWouldGoOn(TileKey tile)
     {
-        return offersALength(tile) ? leaderOf(tile) : null;
+        return offersALength(tile) ? annotations.leaderOf(tile) : null;
     }
 
     /**
@@ -3890,7 +3371,7 @@ public class AutonomyEditorPanel extends JPanel
      */
     public TileKey squareTheMaximumWouldGoOn(TileKey tile)
     {
-        return offersAMaximumTrainLength(tile) ? leaderOf(tile) : null;
+        return offersAMaximumTrainLength(tile) ? annotations.leaderOf(tile) : null;
     }
 
     /**
@@ -3900,7 +3381,7 @@ public class AutonomyEditorPanel extends JPanel
     {
         if (!offersALength(tile)) return false;
 
-        TileKey target = leaderOf(tile);
+        TileKey target = annotations.leaderOf(tile);
 
         return session.getReducer() != null
             && session.getReducer().getPoints().containsKey(target)
@@ -3936,10 +3417,7 @@ public class AutonomyEditorPanel extends JPanel
         if (refused != null) JOptionPane.showMessageDialog(owner(), refused);
     }
 
-    /**
-     * Names the square as typed, the one path of every door that names one (OB-578): `asAName`, then `whyNotNamed`.
-     * @return why the name is refused, with nothing written, or null
-     */
+    /** Names the square as typed, every naming door's one path (OB-578); why the name is refused, or null. */
     String applyName(TileKey tile, String typed)
     {
         return applyName(tile, typed, true);
@@ -4096,8 +3574,7 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /**
-     * Where Station Settings first opens over `window`: `besideTheWindow`, the column's top this panel's; `besideOwner`
-     * where the track diagram's window has no room beside it (its right side is the throttle and Power).
+     * Where Station Settings first opens over `window`: `besideTheWindow`, else `besideOwner` where there is no room.
      */
     java.awt.Point whereStationSettingsOpens(Window window, Dimension size)
     {
@@ -4136,8 +3613,7 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /**
-     * Makes the two internal boxes agree with the caption choice (FR-061, OB-174).  The text switch is not touched
-     * (OB-272, FR-133): that is the Text Labels box's (`applyTextLabels`).
+     * Makes the two internal boxes agree with the caption choice (FR-061); Text Labels' switch is `applyTextLabels`'s.
      */
     private void applyCaptionMode()
     {
@@ -4229,8 +3705,7 @@ public class AutonomyEditorPanel extends JPanel
     private static final int MAX_LENGTH_DIGITS = 3;
 
     /**
-     * Asks for a length and writes it to the selection, or the square's leader with none (FR-066); others go through
-     * `promptLengthFor`.
+     * Asks for a length and writes it to the selection, or the square's leader (FR-066); others use `promptLengthFor`.
      */
     void applyLength(TileKey tile)
     {
@@ -4296,7 +3771,7 @@ public class AutonomyEditorPanel extends JPanel
      */
     public String segmentLengthPrefill(TileKey sample, boolean wholeRun)
     {
-        int measured = wholeRun ? lengthShownFor(sample) : session.getStore().getTileLength(sample);
+        int measured = wholeRun ? annotations.lengthShownFor(sample) : session.getStore().getTileLength(sample);
 
         // Empty where nothing was said, or OK would write a deliberate 0 nobody gave.
         if (measured <= 0 && !session.getStore().isTileLengthAnswered(sample)) return "";
@@ -4316,7 +3791,7 @@ public class AutonomyEditorPanel extends JPanel
 
         if (length != null && length == 0)
         {
-            session.answerTileLengthsZero(selection.isEmpty() ? runTilesOf(tile) : targets);
+            session.answerTileLengthsZero(selection.isEmpty() ? annotations.runTilesOf(tile) : targets);
 
             selection.clear();
 
@@ -4330,7 +3805,7 @@ public class AutonomyEditorPanel extends JPanel
         if (selection.isEmpty())
         {
             // One square speaks for the run, which measures what was typed; this announces itself.
-            setRunLength(tile, typed);
+            annotations.setRunLength(tile, typed);
             selection.clear();
 
             return;
@@ -4351,857 +3826,26 @@ public class AutonomyEditorPanel extends JPanel
         setupChanged();
     }
 
-    /**
-     * Whether Why Not Moving waits for its click and this square has a train to ask about (FR-102): the railway's
-     * train where there is one, else the setup's.
-     */
-    private boolean whyWaitsOn(TileKey tile)
-    {
-        if (tool != Tool.WHY || lastWhyTile != null || tile == null) return false;
-
-        Layout now = runningLayout == null ? null : runningLayout.get();
-
-        if (now != null && session.getStationIndex() != null)
-        {
-            for (org.traincontrol.automation.Point point : now.getPoints())
-            {
-                if (point.getCurrentLocomotive() != null && tile.equals(session.getStationIndex().squareOf(point)))
-                {
-                    return true;
-                }
-            }
-
-            return false;
-        }
-
-        return session.getLocomotiveNameAt(tile) != null;
-    }
-
-    /**
-     * A tile on the diagram was clicked while autonomy mode is on.
-     * @param addToSelection whether the click was a shift-click, which adds to a bulk selection instead
-     *        of acting immediately
-     */
+    /** LayoutEditor's door to `EditorClicks.tileClicked`. */
     public void tileClicked(TileKey tile, LayoutDiagramComponent component, boolean addToSelection)
     {
-        if (tile == null || session.getGraph() == null || pickReturning) return;
-
-        if (!noticeOutline.isEmpty())
-        {
-            noticeOutline.clear();
-
-            refresh();
-        }
-
-        rememberIfStation(tile);
-
-        // A tail pick waits for this click: answered first, as every gesture that asked for a square is.
-        if (tailFor != null)
-        {
-            if (heldByARun()) return;
-
-            List<TailCrossedPrompt.Choice> here = tailPicks.get(tile);
-
-            if (here == null)
-            {
-                // Stays armed: Escape or a right-click cancels.
-                say(hint, I18n.t("autosetup.ui.errorNotATailCrossing"));
-
-                return;
-            }
-
-            TileKey standing = tailFor;
-
-            TailCrossedPrompt.Choice chosen = here.size() == 1 ? here.get(0)
-                : TailCrossedPrompt.ask(owner(), locomotiveAt(standing), describeTile(standing), here);
-
-            dropTailPick();
-
-            if (chosen != null) recordTailRoad(standing, chosen.getRoad());
-
-            say(hint, I18n.t("autosetup.ui.hintClickToCycle"));
-
-            refresh();
-
-            return;
-        }
-
-        if (tool == Tool.ONE_WAY && oneWayFrom == null)
-        {
-            if (heldByARun()) return;
-
-            if (needsTheGrid(tile)) return;
-
-            // Not on a square autonomy ignores (OB-235).
-            if (session.ignores(tile))
-            {
-                say(hint, I18n.t("autosetup.ui.infoTileIgnored"));
-
-                return;
-            }
-
-            oneWayFrom = tile;
-
-            say(hint, I18n.f("autosetup.ui.promptOneWayTo", describeTile(tile)));
-
-            refresh();
-            return;
-        }
-
-        if (oneWayFrom != null)
-        {
-            if (heldByARun()) return;
-
-            TileKey from = oneWayFrom;
-
-            // Cleared before the dialog, whose event loop could take a second click.
-            oneWayFrom = null;
-
-            if (from.equals(tile))
-            {
-                say(hint, I18n.t("autosetup.ui.oneWaySameSquare"));
-
-                oneWayFrom = from;
-
-                refresh();
-                return;
-            }
-
-            // Which way, asked (OB-006): two squares name a run, not a direction; named by the squares on screen.
-            String there = I18n.f("autosetup.ui.oneWayLeaving",
-                describeTile(from), describeTile(tile));
-
-            String back = I18n.f("autosetup.ui.oneWayLeaving",
-                describeTile(tile), describeTile(from));
-
-            Object[] answers = { there, back, I18n.t("autosetup.ui.oneWayCancel") };
-
-            int answer = JOptionPane.showOptionDialog(this,
-                I18n.t("autosetup.ui.oneWayWhichWay"),
-                I18n.t("autosetup.ui.oneWayTitle"),
-                JOptionPane.YES_NO_CANCEL_OPTION,
-                JOptionPane.QUESTION_MESSAGE,
-                null, answers, answers[0]);
-
-            if (answer != 0 && answer != 1)
-            {
-                say(hint, I18n.t("autosetup.ui.promptOneWayFrom"));
-
-                refresh();
-                return;
-            }
-
-            int changed = answer == 0
-                ? session.setOneWayRun(from, tile)
-                : session.setOneWayRun(tile, from);
-
-            say(hint, changed < 0 ? I18n.t("autosetup.ui.oneWayNoPath")
-                : I18n.f("autosetup.ui.oneWayDone", changed));
-
-            if (changed >= 0) showRestrictionsIfHidden();
-
-            // The arrows, not the diagram (OB-185): redrawing every label would flicker per click.
-            if (changed >= 0) annotationsChanged();
-
-            // Armed for the next: a yard is several runs.
-            if (changed >= 0 && tool == Tool.ONE_WAY) say(hint, I18n.f("autosetup.ui.oneWayDoneAgain", changed));
-
-            refresh();
-            return;
-        }
-
-        // A signal pick waits for this click, answered before the ignored check, which grays signals.
-        if (signalFor != null)
-        {
-            if (heldByARun()) return;
-
-            TileKey station = signalFor;
-
-            // Stays armed for another click, as the blocker pick does (FR-283)
-            if (!AutonomySession.isPairableSignal(component))
-            {
-                refuseAndAskAgain(I18n.t("autosetup.ui.errorNotASignal"), () -> signalFor == station
-                    ? I18n.f(signalForGuard.click, describeTile(station)) : null);
-                return;
-            }
-
-            Guard guard = signalForGuard;
-
-            // Still awaited while it is answered, so the pick stays on until the answer is in (MT-956)
-            String refused = signalPairing.addGuardSignal(guard, station, tile, true);
-
-            // On the line, and in a popup over the list once it is back: *"any rejection errors should trigger a popup."*
-            if (refused != null) say(hint, refused);
-
-            signalFor = null;
-
-            // And back to the list, where the signal now appears.
-            signalPairing.refuseOverTheList(refused);
-            signalPairing.pairGuardSignals(guard, station);
-            return;
-        }
-
-        // A blocker pick waits for this click (FR-025), answered before the ignored check too.
-        if (blockingFor != null)
-        {
-            if (heldByARun()) return;
-
-            TileKey station = blockingFor;
-
-            String refusal = whyNotABlocker(station, tile);
-
-            if (refusal != null)
-            {
-                // Stays armed on a refusal: missing a small square is the ordinary mistake.
-                refuseAndAskAgain(refusal, () -> blockingFor == station
-                    ? I18n.f("autosetup.ui.promptClickBlocker", describeTile(station)) : null);
-                return;
-            }
-
-            blockingFor = null;
-
-            List<TileKey> held = new ArrayList<>(session.getStore().getBlockingPoints(station));
-
-            if (!held.contains(tile)) held.add(tile);
-
-            session.getStore().setBlockingPoints(station, held);
-
-            // Built as lock edges, so the running layout is regenerated.
-            placementChanged(null);
-
-            // And back to the list, the square now ticked.
-            prompts.promptBlockingPoints(station);
-            return;
-        }
-
-        // A square autonomy ignores: a route button's connections are inferred, so setting them would be discarded.
-        if (session.ignores(tile))
-        {
-            say(hint, I18n.t("autosetup.ui.infoTileIgnored"));
-            return;
-        }
-
-        // Picking only reads, so a run does not stop it; the window opens read-only then
-        if (tool == Tool.STATIONS)
-        {
-            pickStation(tile);
-
-            refresh();
-            return;
-        }
-
-        if (addToSelection)
-        {
-            if (!selection.remove(tile)) selection.add(tile);
-
-            refresh();
-            return;
-        }
-
-        try
-        {
-            switch (tool)
-            {
-                case TEST: applyTest(tile, component); break;
-                case WHY: applyWhy(tile, component); break;
-                default: if (clickOnlyOpens(tile) || !heldByARun()) cycle(tile); break;
-            }
-        }
-        catch (RuntimeException e)
-        {
-            JOptionPane.showMessageDialog(owner(), String.valueOf(e.getMessage()));
-        }
-
-        refresh();
+        clicks.tileClicked(tile, component, addToSelection);
     }
 
-    /**
-     * Turns the arrows back to Restrictions when an edit would otherwise be invisible under None (OB-008), only from
-     * None and only on an edit.
-     */
-    private void showRestrictionsIfHidden()
-    {
-        if (directionsView() != 2) return;
-
-        showDirectionsView(1);
-
-        say(hint, I18n.t("autosetup.ui.infoDirectionsShownAgain"));
-    }
-
-    /**
-     * Whether an ordinary click here changes a direction, as the pointer and tooltip offer (FR-112): `tileClicked` and
-     * `cycle`'s questions in their order (`regression.testTheEditorSaysWhatItsToolsDo.testTheClickAndItsPointerAgree`).
-     * @param tile a square, or null
-     */
+    /** LayoutEditor's door to `EditorClicks.clickChangesDirections`. */
     public boolean clickChangesDirections(TileKey tile)
     {
-        if (tile == null || session.getGraph() == null || anythingIsArmed() || session.ignores(tile)) return false;
-
-        TileKey target = leaderOf(tile);
-
-        // An s88 square's click opens Station Settings (OB-472); nor a link, nor stationless track (OB-353)
-        if (session.isSensorSquare(target) || isALink(target) || session.reachesNoStation(target)) return false;
-
-        Map<RouteId, TilePorts.Route> routes = session.getRoutes(target);
-
-        if (routes.isEmpty()) return false;
-
-        // A switch, crossing or double curve steps through its arms, always
-        if (routes.size() > 1) return true;
-
-        // One track: one way lands only on a run with track between its ends (`cycle`)
-        Direction next = after(session.directionAsDrawn(target, routes.keySet().iterator().next()));
-
-        return next == Direction.BOTH || next == Direction.NONE || session.canRunOneWay(target);
-    }
-
-    /** Whether a click here only opens Station Settings, a read, which a run does not stop (OB-472). */
-    private boolean clickOnlyOpens(TileKey tile)
-    {
-        return session.isSensorSquare(leaderOf(tile));
-    }
-
-    /** Whether a square is a link, which has no direction of its own. */
-    private boolean isALink(TileKey target)
-    {
-        LayoutDiagramComponent here = session.getGraph() == null ? null : session.getGraph().getTiles().get(target);
-        return here != null && TilePorts.hasPortal(here.getType());
-    }
-
-    /**
-     * Left-click: cycles both ways, one way, the other, closed, and says what it became; a switch, crossing or double
-     * curve steps through its arms (`cycleBranching`, `cycleCrossing`).  It lands on the whole run.  An s88 square
-     * opens Station Settings instead (OB-472).
-     */
-    private void cycle(TileKey tile)
-    {
-        TileKey target = leaderOf(tile);
-
-        if (clickOnlyOpens(target))
-        {
-            openStationSettings(target);
-            return;
-        }
-
-        // A link has no direction (its route is a stub); the menu declines it too.
-        if (isALink(target))
-        {
-            say(hint, I18n.t("autosetup.ui.infoLinkHasNoDirection"));
-            return;
-        }
-
-        // Nor stationless track (OB-353), which draws no arrows
-        if (session.reachesNoStation(target))
-        {
-            say(hint, I18n.t("autosetup.ui.infoNoStationHasNoDirection"));
-            return;
-        }
-
-        Map<RouteId, TilePorts.Route> routes = session.getRoutes(target);
-
-        if (routes.isEmpty()) return;
-
-        // A two-square crossing steps through its tracks' ways (OB-320)
-        if (routes.size() == 2 && session.getGraph().crossingPartner(target) != null)
-        {
-            cycleCrossing(target);
-            return;
-        }
-
-        if (routes.size() > 1)
-        {
-            cycleBranching(target, routes);
-            return;
-        }
-
-        Map.Entry<RouteId, TilePorts.Route> only = routes.entrySet().iterator().next();
-
-        TilePorts.Route route = only.getValue();
-
-        Direction next = after(session.directionAsDrawn(target, only.getKey()));
-
-        int changed = session.setRunDirection(target, only.getKey(), next);
-
-        // The tile changed can be the head of a long run, so it is flashed too.
-        if (!target.equals(tile) && onReveal != null) onReveal.accept(target);
-
-        // A run that could not be set must not report success.
-        say(hint, changed == 0 ? I18n.t("autosetup.ui.oneWayNoPath")
-            : I18n.f("autosetup.ui.cycledTo", describeTile(target), describeDirection(next, route)));
-
-        if (changed != 0) showRestrictionsIfHidden();
-
-        // The arrows, not the diagram (MT-334).
-        annotationsChanged();
-    }
-
-    /**
-     * Left-click on a switch, crossing or double curve: a binary counter over its ARMS, one bit each for whether a
-     * train may leave by it, as the drawing shows; whole-tile states cannot reach "north-south open, east-west shut".
-     * A shared arm (a switch's toe) is one bit, so its branches agree.
-     */
-    private void cycleBranching(TileKey target,
-        Map<RouteId, TilePorts.Route> routes)
-    {
-        List<TilePorts.Side> sides = armsOf(routes);
-
-        if (sides.isEmpty()) return;
-
-        // Most wanted first: everything, each route alone, nothing, then the rest.
-        List<Integer> states = cycleStates(routes, sides);
-
-        // Counted from what is in force, as shown: from what is stored a turnout's closure matches no state.
-        int current = armMask(target, routes, sides);
-
-        int at = states.indexOf(current);
-
-        int next = states.get((at + 1) % states.size());
-
-        applyArmMask(target, routes, sides, next);
-
-        say(hint, I18n.f("autosetup.ui.cycledSwitch", describeTile(target), armState(next, sides)));
-
-        showRestrictionsIfHidden();
-
-        // Not refreshed here: the click's caller refreshes.
-    }
-
-    /**
-     * Left-click on a two-square crossing (OB-320): both tracks both ways, each one way with the other both ways, the
-     * four one-way pairs, both closed.  Not arms, as the tracks share a side.  Counted on the crossing's north or west
-     * square, so either click carries on alike.
-     */
-    private void cycleCrossing(TileKey clicked)
-    {
-        TileGraph graph = session.getGraph();
-
-        TileKey other = graph.crossingPartner(clicked);
-
-        TilePorts.Side clickedToe = graph.sideTowardNeighbour(clicked, other);
-
-        boolean clickedLeads = clickedToe == TilePorts.Side.S || clickedToe == TilePorts.Side.E;
-
-        TileKey leader = clickedLeads ? clicked : other;
-        TileKey follower = clickedLeads ? other : clicked;
-
-        TilePorts.Side toe = graph.sideTowardNeighbour(leader, follower);
-
-        Map<RouteId, TilePorts.Route> routes = session.getRoutes(leader);
-
-        List<RouteId> tracks = new ArrayList<>(routes.keySet());
-
-        if (tracks.size() != 2 || toe == null) return;
-
-        Direction[] onto = new Direction[2];
-        Direction[] off = new Direction[2];
-
-        for (int i = 0; i < 2; i++)
-        {
-            onto[i] = routes.get(tracks.get(i)).getA() == toe ? Direction.TOWARD_A : Direction.TOWARD_B;
-            off[i] = onto[i] == Direction.TOWARD_A ? Direction.TOWARD_B : Direction.TOWARD_A;
-        }
-
-        Direction[][] states =
-        {
-            {Direction.BOTH, Direction.BOTH},
-            // One track one way, the other both ways (MT-688)
-            {onto[0], Direction.BOTH}, {off[0], Direction.BOTH}, {Direction.BOTH, onto[1]}, {Direction.BOTH, off[1]},
-            {onto[0], onto[1]}, {onto[0], off[1]}, {off[0], onto[1]}, {off[0], off[1]},
-            {Direction.NONE, Direction.NONE}
-        };
-
-        Direction[] now = {graph.getDirection(leader, tracks.get(0)), graph.getDirection(leader, tracks.get(1))};
-
-        int at = -1;
-
-        for (int i = 0; i < states.length; i++)
-        {
-            if (Arrays.equals(states[i], now)) at = i;
-        }
-
-        Direction[] next = states[(at + 1) % states.length];
-
-        Map<RouteId, Direction> wanted = new LinkedHashMap<>();
-
-        wanted.put(tracks.get(0), next[0]);
-        wanted.put(tracks.get(1), next[1]);
-
-        session.setDirections(leader, wanted);
-
-        String[] said = new String[4];
-
-        for (int i = 0; i < 2; i++)
-        {
-            TilePorts.Side leg = routes.get(tracks.get(i)).other(toe);
-
-            // Each end by its corner, or by its side where the track runs straight through the toes
-            String near = end(toe.opposite(), leg);
-            String far = end(toe, leg.opposite());
-
-            boolean nearFirst = near.contains("N") || !far.contains("N") && near.contains("W");
-
-            said[2 * i] = compass(nearFirst ? near + "-" + far : far + "-" + near);
-
-            said[2 * i + 1] = next[i] == Direction.BOTH ? I18n.t("autosetup.ui.dirBoth")
-                : next[i] == Direction.NONE ? I18n.t("autosetup.ui.dirNone")
-                : I18n.f("autosetup.ui.dirToward", compass(next[i] == onto[i] ? far : near));
-        }
-
-        say(hint, I18n.f("autosetup.ui.cycledCrossing", describeTile(clicked), said[0], said[1], said[2], said[3]));
-
-        showRestrictionsIfHidden();
-
-        annotationsChanged();
-    }
-
-    /** Where a crossing's track ends: a square's side, where the track runs straight on, else its corner - NW, SE. */
-    private static String end(TilePorts.Side square,
-        TilePorts.Side leg)
-    {
-        return leg == square ? leg.toString() : corner(square, leg);
-    }
-
-    /** A corner of a square, named north or south first: NW, SE. */
-    private static String corner(TilePorts.Side one,
-        TilePorts.Side two)
-    {
-        boolean oneIsNorthOrSouth = one == TilePorts.Side.N || one == TilePorts.Side.S;
-        return oneIsNorthOrSouth ? one.toString() + two : two.toString() + one;
-    }
-
-    /** Turns open arms into each route's direction and applies them together: one translation for click and boxes. */
-    private void applyArmMask(TileKey target,
-        Map<RouteId, TilePorts.Route> routes,
-        List<TilePorts.Side> sides, int mask)
-    {
-        Map<RouteId, Direction> wanted = new LinkedHashMap<>();
-
-        for (Map.Entry<RouteId, TilePorts.Route> entry
-            : routes.entrySet())
-        {
-            wanted.put(entry.getKey(), answerFor(entry.getValue(), sides, mask));
-        }
-
-        session.setDirections(target, wanted);
-
-        // The arrows, not the diagram (MT-334).
-        annotationsChanged();
-    }
-
-    /** Opens or shuts one arm of a square, leaving the others as they are. */
-    void setArm(TileKey target, TilePorts.Side arm, boolean open)
-    {
-        Map<RouteId, TilePorts.Route> routes = session.getRoutes(target);
-
-        List<TilePorts.Side> sides = armsOf(routes);
-
-        int at = sides.indexOf(arm);
-
-        if (at < 0) return;
-
-        int mask = armMask(target, routes, sides);
-
-        applyArmMask(target, routes, sides, open ? mask | (1 << at) : mask & ~(1 << at));
-    }
-
-    /** The direction a route stores for these open arms: `applyArmMask`'s translation, the click's too. */
-    private static Direction answerFor(TilePorts.Route route,
-        List<TilePorts.Side> sides, int mask)
-    {
-        // One translation, the session's too (OB-351)
-        return TileGraph.answerFor(route, sides, mask);
-    }
-
-    /** Whether every route's answer for these open arms has a meaning the hardware allows (`cycleStates`). */
-    private static boolean everyAnswerIsPossible(Map<RouteId, TilePorts.Route> routes,
-        List<TilePorts.Side> sides, int mask)
-    {
-        for (TilePorts.Route route : routes.values())
-        {
-            if (!TileGraph.directionIsPossible(answerFor(route, sides, mask), route)) return false;
-        }
-
-        return true;
-    }
-
-    /** The masks a click steps through: everything open, each route's own arms, then everything shut. */
-    private List<Integer> cycleStates(
-        Map<RouteId, TilePorts.Route> routes,
-        List<TilePorts.Side> sides)
-    {
-        List<Integer> states = new ArrayList<>();
-
-        int all = (1 << sides.size()) - 1;
-
-        states.add(all);
-
-        // One state per route, its own arms open, unless it repeats one listed.
-        for (TilePorts.Route route : routes.values())
-        {
-            int mask = 0;
-
-            if (sides.indexOf(route.getA()) >= 0) mask |= 1 << sides.indexOf(route.getA());
-            if (sides.indexOf(route.getB()) >= 0) mask |= 1 << sides.indexOf(route.getB());
-
-            if (mask != 0 && mask != all && !states.contains(mask)) states.add(mask);
-        }
-
-        states.add(0);
-
-        // Then everything else, so every combination is reachable.
-        for (int mask = 1; mask < all; mask++)
-        {
-            if (!states.contains(mask)) states.add(mask);
-        }
-
-        // Only states the click stores as it means them (`TileGraph.directionIsPossible`); all shut always qualifies.
-        states.removeIf(state -> !everyAnswerIsPossible(routes, sides, state));
-
-        return states;
-    }
-
-    /** The arms of a tile, every side any route touches, in a fixed order. */
-    static List<TilePorts.Side> armsOf(
-        Map<RouteId, TilePorts.Route> routes)
-    {
-        return TileGraph.armsOf(routes.values());
-    }
-
-    /**
-     * Which arms are open in force, as a bitmask over armsOf(), the way the arrows draw them; stored values would open
-     * every arm of an untouched permanent turnout.
-     */
-    int armMask(TileKey target,
-        Map<RouteId, TilePorts.Route> routes,
-        List<TilePorts.Side> sides)
-    {
-        TileGraph graph = session.getGraph();
-        return graph == null ? 0 : graph.armMask(target, routes, sides);
-    }
-
-    /** The open arms in words ("N, W"), or the whole-tile answer when all or none are open. */
-    private String armState(int mask, List<TilePorts.Side> sides)
-    {
-        if (mask == 0) return I18n.t("autosetup.ui.dirNone");
-
-        if (mask == (1 << sides.size()) - 1) return I18n.t("autosetup.ui.dirBoth");
-
-        return I18n.f("autosetup.ui.dirOpenArms", compass(TileGraph.armsInWords(mask, sides)));
-    }
-
-    /** The next state: both ways, one way, the other way, closed. */
-    private static Direction after(Direction current)
-    {
-        switch (current)
-        {
-            case BOTH: return Direction.TOWARD_A;
-            case TOWARD_A: return Direction.TOWARD_B;
-            case TOWARD_B: return Direction.NONE;
-            default: return Direction.BOTH;
-        }
-    }
-
-    /** What a direction means, in words, naming the side. */
-    private String describeDirection(Direction direction, TilePorts.Route route)
-    {
-        switch (direction)
-        {
-            case TOWARD_A: return I18n.f("autosetup.ui.dirToward", compass(route.getA()));
-            case TOWARD_B: return I18n.f("autosetup.ui.dirToward", compass(route.getB()));
-            case NONE: return I18n.t("autosetup.ui.dirNone");
-            default: return I18n.t("autosetup.ui.dirBoth");
-        }
-    }
-
-    /**
-     * Says why the train on this square is not going anywhere, and draws where it could go.
-     *
-     * Every station the train might be sent to and why each was refused, against the layout as last loaded.  Not on the
-     * event thread (OB-192): `Layout.explainDestinations` takes the Layout's monitor, so the station index and the
-     * layout are captured on the event thread and handed to the worker.
-     */
-    private void applyWhy(TileKey tile, LayoutDiagramComponent component)
-    {
-        Layout layout = layoutSource == null ? null : layoutSource.get();
-
-        if (layout == null)
-        {
-            say(hint, I18n.t("autosetup.ui.whyNoLayout"));
-            return;
-        }
-
-        if (component == null || !component.isFeedback())
-        {
-            say(hint, I18n.t("autosetup.ui.labelPointNotStation"));
-            return;
-        }
-
-        // Captured on the event thread, which owns the setup.
-        StationIndex index = session.getStationIndex();
-
-        // And the edge names the routes are drawn by, from the setup this thread edits: kept until the next edit.
-        if (whySetup == null || whySetup.reducer != session.getReducer()) whySetup = new WhySetup(session);
-
-        final WhySetup setup = whySetup;
-
-        lastWhyTile = tile;
-
-        // Said now, as the answer lands a beat later.
-        say(hint, I18n.t("autolayout.ui.whyWorking"));
-
-        // Numbered, so `paintWhy` drops any answer but the latest.
-        long asked = whyAsked.incrementAndGet();
-
-        whyWorking.incrementAndGet();
-
-        try
-        {
-            WhyRenderer.execute(() -> workOutWhy(asked, layout, index, setup, tile));
-        }
-        catch (RuntimeException refused)
-        {
-            // Counted down before rethrowing, so `awaitWhy` cannot wait for nothing.
-            whyAnswers.settle();
-
-            throw refused;
-        }
-    }
-
-    /**
-     * Works the answer out off the event thread and hands it back to paint, as `CoveredTrackRenderer` does.  `asked`
-     * identifies the ask so a stale answer is discarded; `layout`, `index` and `setup` are captured on the event
-     * thread.
-     */
-    private void workOutWhy(long asked, Layout layout,
-        StationIndex index, WhySetup setup, TileKey tile)
-    {
-        try
-        {
-            WhyAnswer answer;
-
-            try
-            {
-                answer = composeWhy(layout, index, setup, tile);
-            }
-            catch (RuntimeException failed)
-            {
-                // Said, not swallowed, or "Working out the reasons..." stays for ever.
-                answer = new WhyAnswer(String.valueOf(failed.getMessage()), false, null);
-            }
-
-            WhyAnswer painted = answer;
-
-            SwingUtilities.invokeLater(() -> paintWhy(asked, painted));
-        }
-        finally
-        {
-            whyAnswers.settle();
-        }
-    }
-
-    private WhyAnswer composeWhy(Layout layout,
-        StationIndex index, WhySetup setup, TileKey tile)
-    {
-        return whyAnswers.composeWhy(layout, index, setup, tile);
-    }
-
-    /** Paints the worker's answer, on the event thread; only the latest ask's answer (`asked`) paints. */
-    private void paintWhy(long asked, WhyAnswer answer)
-    {
-        if (asked != whyAsked.get()) return;
-
-        if (answer.drawn != null)
-        {
-            traces.clear();
-            traces.putAll(answer.drawn);
-        }
-
-        if (answer.marks != null)
-        {
-            whyMarks.clear();
-            whyMarks.putAll(answer.marks);
-        }
-
-        answer(answer.message, answer.rich);
-
-        refresh();
-    }
-
-    /**
-     * Waits until every why ask already started is worked out, for a test: for the answer, not its `invokeLater` paint,
-     * so flush the queue after, and never call it on the event thread.  Bounded; true when nothing is outstanding.
-     */
-    boolean awaitWhy(long millis)
-    {
-        return whyAnswers.awaitSettled(millis);
-    }
-
-    /** What a why ask needs of the setup, read on the event thread for the worker. */
-    static final class WhySetup
-    {
-        /**
-         * The setup's edge names to the reduced edges they were built from, to draw the router's routes: the running
-         * railway's own once an edit's rebuild has run.
-         */
-        final Map<String, GraphReducer.ReducedEdge> edgesByName;
-
-        /** The reduction they were read from. */
-        final GraphReducer reducer;
-
-        private WhySetup(AutonomySession session)
-        {
-            this.reducer = session.getReducer();
-            this.edgesByName = reducer == null ? Collections.emptyMap() : session.builder(null).edgesByName();
-        }
+        return clicks.clickChangesDirections(tile);
     }
 
     /** The last ask's, forgotten with every edit as `unmeasuredSquares` is: a full builder is not cheap. */
-    private WhySetup whySetup = null;
+    EditorWhy.WhySetup whySetup = null;
 
-    /** What one why ask worked out, a message and lines to draw: finished before the event thread sees it. */
-    static final class WhyAnswer
-    {
-    /** The report, mark-up included when `rich`. */
-        private final String message;
-
-        private final boolean rich;
-
-        /** The lines to lay on the diagram, or null to leave what is drawn. */
-        private final Map<TileKey, List<TileAnnotation.Trace>> drawn;
-
-        /** The marks for the train's square and the stations (FR-159), or null to leave what is marked. */
-        private final Map<TileKey, TileAnnotation.ToolMark> marks;
-
-        WhyAnswer(String message, boolean rich, Map<TileKey,
-            List<TileAnnotation.Trace>> drawn)
-        {
-            this(message, rich, drawn, null);
-        }
-
-        WhyAnswer(String message, boolean rich, Map<TileKey,
-            List<TileAnnotation.Trace>> drawn,
-            Map<TileKey, TileAnnotation.ToolMark> marks)
-        {
-            this.message = message;
-            this.rich = rich;
-            this.drawn = drawn;
-            this.marks = marks;
-        }
-    }
-
-    /**
-     * The why thread: daemon, timing out when idle, as every panel builds one.  Not coalesced: two clicks are two
-     * questions and the second wins (`whyAsked`).
-     */
-    private final ThreadPoolExecutor WhyRenderer = whyRenderer();
+    /** The why thread: daemon, idle timeout; not coalesced, the latest ask wins (`whyAsked`). */
+    final ThreadPoolExecutor WhyRenderer = whyRenderer();
 
     /** The current ask, so a slow answer to an abandoned one is discarded. */
-    private final AtomicLong whyAsked = new AtomicLong();
-
-    final AtomicInteger whyWorking = new AtomicInteger();
-
-    /** Notified when an ask finishes; the count changes under it, so `awaitWhy` cannot miss the moment. */
-    final Object whySettled = new Object();
+    final AtomicLong whyAsked = new AtomicLong();
 
     /** Builds the pool above; `allowCoreThreadTimeOut` is called after construction. */
     private static ThreadPoolExecutor whyRenderer()
@@ -5221,152 +3865,6 @@ public class AutonomyEditorPanel extends JPanel
         pool.allowCoreThreadTimeOut(true);
 
         return pool;
-    }
-
-    /** Asks whether a train could get from one sensor to another and draws the route, off the shared reduction. */
-    private void applyTest(TileKey tile, LayoutDiagramComponent component)
-    {
-        if (component == null || !component.isFeedback())
-        {
-            say(hint, I18n.t("autosetup.ui.labelPointNotStation"));
-            return;
-        }
-
-        if (testFrom == null)
-        {
-            testFrom = tile;
-            traces.clear();
-            waitFor(I18n.t("autosetup.ui.promptTestDestination"));
-            return;
-        }
-
-        if (testFrom.equals(tile))
-        {
-            say(hint, I18n.t("autosetup.ui.testSameTile"));
-            return;
-        }
-
-        // Autonomy's route each way, else one only a hand send can take, drawn purple (FR-221)
-        Map<TileKey, Set<org.traincontrol.automationui.TilePorts.Side>> arrivals = session.startingArrivals();
-
-        List<GraphReducer.ReducedEdge> there = session.testPathForAutonomy(testFrom, tile, arrivals);
-        List<GraphReducer.ReducedEdge> back = session.testPathForAutonomy(tile, testFrom, arrivals);
-
-        boolean thereByHand = there == null && (there = session.testPath(testFrom, tile, arrivals)) != null;
-        boolean backByHand = back == null && (back = session.testPath(tile, testFrom, arrivals)) != null;
-
-        traces.clear();
-
-        trace(traces, there, testFrom, true, thereByHand);
-        trace(traces, back, tile, false, backByHand);
-
-        // A shut square binds every tier; a purple leg says why autonomy would not take it.
-        Set<String> notes = new LinkedHashSet<>();
-
-        if (session.shutTiles().contains(tile)) notes.add(I18n.f("autosetup.ui.testSquareIsOutOfService", describeTile(tile)));
-
-        if (thereByHand || backByHand) notes.add(I18n.t("autosetup.ui.testColorLegend"));
-
-        // On every known railway a purple leg ends at a station left alone (D184).
-        Set<TileKey> leftAlone = session.manualOnlyStations();
-
-        if (thereByHand && leftAlone.contains(tile)) notes.add(I18n.f("autosetup.ui.testNotAnAutoDestination", describeTile(tile)));
-        if (backByHand && leftAlone.contains(testFrom)) notes.add(I18n.f("autosetup.ui.testNotAnAutoDestination", describeTile(testFrom)));
-
-        StringBuilder said = new StringBuilder();
-
-        for (String note : notes) said.append("<br>").append(escape(note));
-
-        // Named: the sensors it calls at say where it went.
-        answer(I18n.f("autosetup.ui.testBothWays",
-            escape(describeTile(testFrom)), escape(describeTile(tile)),
-            leg(there), escape(via(there)), leg(back), legColor(thereByHand, true), legColor(backByHand, false)) + said,
-            true);
-
-        lastTestFrom = testFrom;
-        lastTestTo = tile;
-
-        testFrom = null;
-    }
-
-    static String escape(String text)
-    {
-        return text.replace("&", "&amp;").replace("<", "&lt;");
-    }
-
-    private String leg(List<GraphReducer.ReducedEdge> run)
-    {
-        return run == null ? I18n.t("autosetup.ui.testLegBlocked")
-            : I18n.f("autosetup.ui.testLegReachable", run.size());
-    }
-
-    /** The color a tested leg is drawn in, as `trace` draws it: purple where only a hand send takes it. */
-    private String legColor(boolean byHand, boolean forward)
-    {
-        return I18n.t(byHand ? "autosetup.ui.testColorPurple"
-            : forward ? "autosetup.ui.testColorYellow" : "autosetup.ui.testColorAmber");
-    }
-
-    /**
-     * Lays one leg of a route onto the squares it crosses, into a given map: a worker builds its own and the event thread
-     * installs it.  `manualOnly` draws it purple, as a route only a hand send takes.
-     */
-    void trace(Map<TileKey,
-        List<TileAnnotation.Trace>> into,
-        List<GraphReducer.ReducedEdge> run,
-        TileKey from, boolean forward, boolean manualOnly)
-    {
-        if (run == null) return;
-
-        // The squares in order: each edge carries the track between its Points, which go back between them.
-        List<TileKey> seq = new ArrayList<>();
-        seq.add(from);
-
-        for (GraphReducer.ReducedEdge edge : run)
-        {
-            for (GraphReducer.TileStep step : edge.getPath()) seq.add(step.getTile());
-
-            seq.add(edge.getEnd());
-        }
-
-        for (int i = 0; i < seq.size(); i++)
-        {
-            TileKey at = seq.get(i);
-
-            // Which way the line enters and leaves; null at the run's ends, where it stops mid-square.
-            TilePorts.Side in = i == 0 ? null : towards(at, seq.get(i - 1));
-
-            TilePorts.Side out = i == seq.size() - 1 ? null : towards(at, seq.get(i + 1));
-
-            List<TileAnnotation.Trace> here = into.get(at);
-
-            if (here == null)
-            {
-                here = new ArrayList<>();
-                into.put(at, here);
-            }
-
-            here.add(new TileAnnotation.Trace(in, out, forward, manualOnly));
-        }
-    }
-
-    /** Which side of one square faces another, or null when not neighbors (a jump through a link). */
-    private TilePorts.Side towards(TileKey from, TileKey to)
-    {
-        return TileGraph.gridSideTowards(from, to);
-    }
-
-    /** The sensors a route calls at, in order, ends excluded, so a disputed route can be checked. */
-    private String via(List<GraphReducer.ReducedEdge> run)
-    {
-        if (run == null || run.size() < 2) return "";
-
-        List<String> names = new ArrayList<>();
-
-        for (int i = 0; i < run.size() - 1; i++) names.add(describeTile(run.get(i).getEnd()));
-
-        // The space is here because Properties strips a value's leading whitespace.
-        return " " + I18n.f("autosetup.ui.testVia", String.join(", ", names));
     }
 
     /** The address written on a signal, which is how anybody refers to one. */
@@ -5395,11 +3893,8 @@ public class AutonomyEditorPanel extends JPanel
         return view == 0 || view == 1 || view == VIEW_ALLOWED;
     }
 
-    /**
-     * @return the directions view by meaning: 0 Show All, 1 Restrictions only, 2 Hide All, `VIEW_ARRIVALS`,
-     * `VIEW_ALLOWED`
-     */
-    private int directionsView()
+    /** The directions view by meaning: 0 all, 1 restrictions, 2 none, `VIEW_ARRIVALS`, `VIEW_ALLOWED`. */
+    int directionsView()
     {
         int entry = directions.getSelectedIndex();
 
@@ -5407,7 +3902,7 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /** Puts the directions box on a view by meaning, the default for one it lacks. */
-    private void showDirectionsView(int view)
+    void showDirectionsView(int view)
     {
         int entry = -1;
         int fallback = 0;
@@ -5461,371 +3956,28 @@ public class AutonomyEditorPanel extends JPanel
         }
     }
 
-    /**
-     * What the editor draws over one square: its routes and directions, its length, its selection; asked per tile by
-     * the editor's own walk.
-     * @return the annotation, possibly blank, never null
-     */
+    /** LayoutEditor's door to `EditorAnnotations.annotationFor`. */
     public TileAnnotation annotationFor(TileKey tile)
     {
-        List<TileAnnotation.Mark> marks = new ArrayList<>();
-
-        boolean ignored = session.ignores(tile);
-
-        // Stationless track is grayed and arrowless (OB-353), but still editable.
-        boolean stationless = !ignored && session.reachesNoStation(tile);
-
-        // Everything not a signal gets out of the way (OB-040), asked once for its three uses.
-        final boolean focused = isFocusedOnSignals();
-
-        // While picking a signal, everything else is grayed, and nothing for its track (OB-353).
-        boolean pickable = false;
-
-        if (focused) { pickable = AutonomySession.isPairableSignal(componentAt(tile)); ignored = !pickable; stationless = false; }
-
-        // An ignored link carries no trains, so no arrows.
-        LayoutDiagramComponent atTile =
-            session.getGraph() == null ? null : session.getGraph().getTiles().get(tile);
-
-        if (atTile != null && TilePorts.hasPortal(atTile.getType())
-            && session.getStore().isPortalDisabled(tile))
-        {
-            ignored = true;
-        }
-
-        // A follower draws no arrows of its own, but is not shaded: it is usable.
-        boolean follower = session.followsItsRun(tile);
-
-        if (isShowingDirections() && !focused && session.getGraph() != null && !ignored && !follower && !stationless)
-        {
-            // Asked of the session (FR-037), as the track diagram is; every state drawn, both-ways included.
-            marks.addAll(session.directionMarks(tile));
-
-            // A bare layout gets one arrow per run between sensors.
-            if (marks.isEmpty() && flowMarks.containsKey(tile)) marks.add(flowMarks.get(tile));
-        }
-
-        // 0 is "does not count", not drawn
-        int length = -1;
-
-        if (showLengths.isSelected() && !focused)
-        {
-            int stored = session.getStore().getTileLength(tile);
-
-            if (stored > 0) length = stored;
-        }
-
-        boolean outlined = isOutlined(tile);
-
-        // Shaded from the same answer as above, not `isDimmed`; an empty square never.
-        boolean shaded = ignored && componentAt(tile) != null;
-
-        TileAnnotation annotation =
-            new TileAnnotation(marks, length, outlined,
-            badgeFor(tile), shaded, session.isCurveSquare(tile), isPairedPortal(tile),
-            traces.get(tile), directionsView() == 1,
-            ignored ? null
-                : session.arrivalMarks(tile, directionsView() == VIEW_ARRIVALS));
-
-        // Unticked, a square autonomy ignores is left empty; picking a signal still grays the rest (FR-197).  A page left
-        // out of autonomy stays drawn, so the user sees the page to put back (OB-500).
-        if (shaded && !showIgnored.isSelected() && session.ignores(tile)
-            && !session.getStore().getExcludedPages().contains(tile.getPage())) annotation.leftEmpty();
-
-        // None where a crossing's squares meet (OB-322)
-        session.withoutTheCrossingsMiddle(tile, annotation);
-
-        // Grayed where no station is on its track (OB-353)
-        if (stationless && !ignored && componentAt(tile) != null) annotation.withNoStation();
-
-        if (directionsView() == VIEW_ALLOWED) annotation.withoutRestrictions();
-
-        // Signals and lamps (isSignal) in gray, to simplify the picture, but in color while they can be picked.
-        if (!pickable && componentAt(tile) != null && componentAt(tile).isSignal()) annotation.inGray();
-
-        // A train the setup puts here gets its own mark, unless Show Trains is off.
-        if (locomotiveAt(tile) != null && isShowingTrains()) annotation.withTrain();
-
-        // Unmeasured track, by the session's one answer, as Mass Assign Lengths.
-        if (showUnmeasured.isSelected())
-        {
-            if (unmeasuredSquares == null) unmeasuredSquares = session.squaresNeedingALength();
-
-            if (unmeasuredSquares.contains(tile)) annotation.needsALength();
-        }
-
-        TileAnnotation.ToolMark mark = toolMark(tile);
-
-        if (mark != null) annotation.markedByATool(mark);
-
-        return annotation;
+        return annotations.annotationFor(tile);
     }
 
-    /**
-     * The armed tool's mark on a square (FR-159): what can be clicked, then Why not Moving?'s answer once it has one.
-     */
-    private TileAnnotation.ToolMark toolMark(TileKey tile)
-    {
-        if (tool == Tool.STATIONS)
-        {
-            if (stationPicks.contains(tile)) return TileAnnotation.ToolMark.TOGETHER;
-
-            return offersStationSettings(tile) && tile.equals(leaderOf(tile)) ? TileAnnotation.ToolMark.PICKABLE : null;
-        }
-
-        if (tool == Tool.TEST)
-        {
-            // Both ends stay blue while their answer shows (OB-395)
-            boolean picked = testFrom != null ? tile.equals(testFrom)
-                : tile.equals(lastTestFrom) || tile.equals(lastTestTo);
-
-            if (picked) return TileAnnotation.ToolMark.PICKED;
-
-            boolean station = session.getReducer() != null && session.getReducer().getPoints().containsKey(tile)
-                && session.getStore().isStation(tile);
-
-            return station ? TileAnnotation.ToolMark.CLICKABLE : null;
-        }
-
-        if (tool == Tool.WHY)
-        {
-            if (lastWhyTile == null)
-            {
-                return whyWaitsOn(tile) ? TileAnnotation.ToolMark.CLICKABLE : null;
-            }
-
-            return whyMarks.get(tile);
-        }
-
-        return null;
-    }
-
-    /** Whether this square is a paired link: an unpaired one draws no door, and has its own finding. */
-    private boolean isPairedPortal(TileKey tile)
-    {
-        if (session.getStore().isPortalDisabled(tile)) return false;
-
-        LayoutDiagramComponent component =
-            session.getGraph() == null ? null : session.getGraph().getTiles().get(tile);
-
-        return component != null
-            && TilePorts.hasPortal(component.getType())
-            && session.getStore().getPortalPartner(tile) != null;
-    }
-
-    /**
-     * The answers for one route, one-way options named by where they lead; only those the hardware leaves a meaning
-     * (Adam: *"green arrows in the direction that can't be chosen shouldn't be offered"*).  The tick follows what is in
-     * force (`inForce`), as the stored default `BOTH` is not offered.
-     */
-    List<JMenuItem> directionItems(final TileKey tile, final RouteId routeId,
-        TilePorts.Route route)
-    {
-        List<JMenuItem> items = new ArrayList<>();
-
-        // In force, as the arm boxes ask, so the two tick alike.
-        Direction current = inForce(session.directionAsDrawn(tile, routeId), route);
-
-        if (TileGraph.directionIsPossible(Direction.BOTH, route))
-        {
-            items.add(directionItem(tile, routeId, Direction.BOTH,
-                I18n.t("autosetup.ui.menuRouteBoth"), current));
-        }
-
-        if (TileGraph.directionIsPossible(Direction.TOWARD_A, route))
-        {
-            items.add(directionItem(tile, routeId, Direction.TOWARD_A,
-                I18n.f("autosetup.ui.menuRouteToward", compass(route.getA())), current));
-        }
-
-        if (TileGraph.directionIsPossible(Direction.TOWARD_B, route))
-        {
-            items.add(directionItem(tile, routeId, Direction.TOWARD_B,
-                I18n.f("autosetup.ui.menuRouteToward", compass(route.getB())), current));
-        }
-
-        items.add(directionItem(tile, routeId, Direction.NONE,
-            I18n.t("autosetup.ui.menuRouteNone"), current));
-
-        return items;
-    }
-
-    /**
-     * The answer in force on a route: stored, narrowed by the hardware.  A stored answer not offered is either the
-     * turnout's default `BOTH`, narrowed to its one road, or a closure; one answer for submenus and arm boxes.
-     */
-    private static Direction inForce(Direction stored, TilePorts.Route route)
-    {
-        return TileGraph.inForce(stored, route);
-    }
-
-    private JMenuItem directionItem(final TileKey tile, final RouteId routeId,
-        final Direction direction, String text, Direction current)
-    {
-        JRadioButtonMenuItem item = new JRadioButtonMenuItem(text, direction == current);
-
-        item.addActionListener(e ->
-        {
-            if (refusedWhileRunning()) return;
-
-            setRunDirection(tile, routeId, direction, false);
-        });
-
-        return item;
-    }
-
-    /**
-     * Sets which way trains may run over a square's run; `offer` first asks whether to carry it on down the line (D194).
-     */
-    void setRunDirection(TileKey tile, RouteId routeId, Direction direction, boolean offer)
-    {
-        Boolean along = offer ? alongTheLine(tile, routeId, direction) : Boolean.FALSE;
-        if (along == null) return;
-        // Set on the run, not the tile: a run has one direction.
-        int set = session.setRunDirection(tile, routeId, direction, along);
-        if (set == 0) say(hint, I18n.t("autosetup.ui.oneWayNoPath"));
-        refresh();
-
-        // Here, beside the write, through the light door (MT-334).
-        annotationsChanged();
-    }
-
-    /**
-     * Whether to carry a run's direction on along the line: false when nothing past it changes, else asked; null Cancel.
-     */
-    private Boolean alongTheLine(TileKey tile, RouteId routeId, Direction direction)
-    {
-        Set<TileKey> further = session.alongTheLine(tile, routeId, direction).keySet();
-        if (further.isEmpty()) return false;
-        Set<TileKey> lit = new LinkedHashSet<>(session.getGraph().runOf(tile).getTiles());
-        lit.addAll(further);
-        light(lit, true);
-        try
-        {
-            Object[] answers = {I18n.t("autosetup.ui.buttonCarryOn"), I18n.t("autosetup.ui.buttonThisRunAlone"),
-                I18n.t("ui.cancel")};
-            int answer = JOptionPane.showOptionDialog(owner(), I18n.t("autosetup.ui.alongTheLine"),
-                I18n.t("autosetup.ui.titleAlongTheLine"), JOptionPane.YES_NO_CANCEL_OPTION,
-                JOptionPane.QUESTION_MESSAGE, null, answers, answers[0]);
-            return answer == 0 ? Boolean.TRUE : answer == 1 ? Boolean.FALSE : null;
-        }
-        finally
-        {
-            light(lit, false);
-        }
-    }
-
-    /** Lights squares where this surface draws, or puts them out: outlined in the editor, yellow on the track diagram. */
-    private void light(Set<TileKey> squares, boolean on)
-    {
-        if (menuOnly && parentWindow() != null)
-        {
-            DiagramHighlights.hold(parentWindow(), squares, on);
-            return;
-        }
-        noticeOutline.clear();
-        if (on) noticeOutline.addAll(squares);
-        redrawTheMarks();
-    }
-
-    /** What this sensor has been designated as, or null when it is not a station. */
-    private TileAnnotation.Badge badgeFor(TileKey tile)
-    {
-        // Every sensor in the graph gets a badge: a plain point is a decision too.
-        if (session.getReducer() == null
-            || !session.getReducer().getPoints().containsKey(tile)) return null;
-
-        String name = session.getStore().getPointName(tile);
-
-        // the contact's road, as on the track diagram (MT-712)
-        TilePorts.Route route = session.stationRoad(tile);
-
-        boolean station = session.getStore().isStation(tile);
-
-        // Read off the three switches, not their derived flags: a station that turns trains is a terminus badge.
-        boolean turns = session.isTurnAround(tile);
-
-        return new TileAnnotation.Badge(
-            station,
-            station && turns,
-            !station && turns,
-            Boolean.FALSE.equals(session.getPointProperty(tile, "active"))
-                || !session.isAutoDestination(tile),
-            name != null && !name.trim().isEmpty(),
-            route == null ? null : route.getA(),
-            route == null ? null : route.getB(),
-            turns && !session.isMustTurnAround(tile),
-            Boolean.FALSE.equals(session.getPointProperty(tile, "active")),
-            // which way a station's track runs out, for the terminus's flat end (FR-118)
-            station ? session.deadEndSide(tile) : null,
-            session.isStopOnly(tile));
-    }
-
-    /**
-     * Re-derives only the run map the menu binds items by, announcing nothing: `refresh()` would save and run the
-     * findings on every right-click.
-     */
+    /** The main window's door to `EditorAnnotations.refreshRunLeaders`. */
     public void refreshRunLeaders()
     {
-        runLeaders = session.runLeaders();
+        annotations.refreshRunLeaders();
     }
 
-    /**
-     * What Segment Length shows for this square: the whole run's measure, not the leader's share after Mass Assign
-     * Lengths (`behaviour/length.md` 5b).
-     * @return the sum over every square the run covers
-     */
+    /** A door to `EditorAnnotations.lengthShownFor`, for tests outside the package. */
     public int lengthShownFor(TileKey tile)
     {
-        int total = 0;
-
-        for (TileKey square : runTilesOf(tile)) total += Math.max(0, session.getStore().getTileLength(square));
-
-        return total;
+        return annotations.lengthShownFor(tile);
     }
 
-    /**
-     * Gives a run the length typed: the leader holds it and the followers 0, or Mass Assign's shares would add on.
-     * @param length the whole run's length
-     */
+    /** A door to `EditorAnnotations.setRunLength`, for tests outside the package. */
     public void setRunLength(TileKey tile, int length)
     {
-        TileKey leader = leaderOf(tile);
-
-        // One re-derivation for the whole run.
-        Map<TileKey, Integer> lengths = new LinkedHashMap<>();
-
-        for (TileKey square : runTilesOf(tile)) lengths.put(square, square.equals(leader) ? length : 0);
-
-        session.setTileLengths(lengths);
-
-        // And the running layout told: a public door with no Save (MT-246).
-        setupChanged();
-    }
-
-    /** Every square of this one's run, the leader included; itself when in none. */
-    private Set<TileKey> runTilesOf(TileKey tile)
-    {
-        TileKey leader = leaderOf(tile);
-
-        Set<TileKey> run = new LinkedHashSet<>();
-
-        run.add(leader);
-
-        for (Map.Entry<TileKey, TileKey> entry : runLeaders.entrySet())
-        {
-            if (leader.equals(entry.getValue())) run.add(entry.getKey());
-        }
-
-        return run;
-    }
-
-    /** The tile that actually gets set when the user acts on this one. */
-    TileKey leaderOf(TileKey tile)
-    {
-        TileKey leader = runLeaders.get(tile);
-
-        return leader == null ? tile : leader;
+        annotations.setRunLength(tile, length);
     }
 
     /** The diagram square at a key, from the page: the graph omits excluded pages. */
@@ -5846,10 +3998,7 @@ public class AutonomyEditorPanel extends JPanel
         return null;
     }
 
-    /**
-     * Run when only the arrows need redrawing (OB-185: *"changing any pathing arrow in the track autonomy editor makes
-     * the whole screen flicker."*), `LayoutEditor.refreshAutonomyAnnotations`; null outside an editor.
-     */
+    /** Run when only the arrows need redrawing (OB-185), `LayoutEditor.refreshAutonomyAnnotations`; null elsewhere. */
     private Runnable onAnnotationsChanged;
 
     /** @param listener what to run when only the arrows need redrawing */
@@ -5858,11 +4007,8 @@ public class AutonomyEditorPanel extends JPanel
         this.onAnnotationsChanged = listener;
     }
 
-    /**
-     * A change moving only the arrows (OB-185): the running layout is still rebuilt, the tiles left alone; the full
-     * redraw where there is no annotation door.
-     */
-    private void annotationsChanged()
+    /** A change moving only the arrows (OB-185): the railway still rebuilt, the tiles left; else the full redraw. */
+    void annotationsChanged()
     {
         // The wash depends on directions (MT-455): a closed run is no longer unmeasured track.
         unmeasuredSquares = null;
@@ -5880,11 +4026,7 @@ public class AutonomyEditorPanel extends JPanel
         rebuildRunningLayoutSoon();
     }
 
-    /**
-     * Says the setup changed: rebuild the railway it describes, and redraw.  Every door must end here (MT-246;
-     * `testEditorSurfaceRules`): affordances read the running layout, and the exit capture would delete an edit it
-     * never heard of.  It does not save: `refresh()` runs `onChanged`, which does.
-     */
+    /** Says the setup changed, where every door ends (MT-246): rebuilds its railway and redraws; `refresh()` saves. */
     void setupChanged()
     {
         // Forgotten here too: Control+E arrives without refresh().
@@ -5961,9 +4103,7 @@ public class AutonomyEditorPanel extends JPanel
             }
         }
 
-        // What must be fixed and what is worth checking, over the whole layout, as a load refuses on any problem; the
-        // graph's own problems are among the findings.  Warnings and notices apart: the diagram's count adds errors and
-        // warnings only.
+        // Findings over the whole layout, as a load refuses on any problem; the count adds errors and warnings only.
         Map<AutonomyChecks.Severity, List<Object[]>> sorted =
             AutonomyConfigurationsPanel.findingRows(session.check(), this::describeTile);
 
@@ -6053,11 +4193,7 @@ public class AutonomyEditorPanel extends JPanel
         stationWindows.changed();
     }
 
-    /**
-     * Rebuilds the list from the last check's rows through the filter (FR-073); the four parallel lists are rebuilt
-     * together, so a click on a row reaches that row's finding.  A heading with no match goes, and the rest say
-     * "1 of 4".
-     */
+    /** Rebuilds the list from the last check's rows through the filter (FR-073), its four parallel lists together. */
     private void showFindings()
     {
         findingsModel.clear();
@@ -6168,8 +4304,7 @@ public class AutonomyEditorPanel extends JPanel
     }
 
     /**
-     * Takes this page out of autonomy or puts it back, confirming only on the way out; not saved here, so Cancel
-     * undoes it.
+     * Takes this page out of autonomy or puts it back, confirming only on the way out; unsaved, so Cancel undoes it.
      */
     private void setPageExcluded(boolean excluded)
     {
@@ -6207,11 +4342,8 @@ public class AutonomyEditorPanel extends JPanel
         setupChanged();
     }
 
-    /**
-     * Walks the unnamed sensors on this page, one prompt each, the one being named highlighted: a generated name turns
-     * up as a coordinate in a timetable weeks later.
-     */
-    private void nameEverything()
+    /** Walks this page's unnamed sensors, one highlighted prompt each: a generated name surfaces in a timetable. */
+    void nameEverything()
     {
         // A new round opens afresh, each prompt where the last was left.
         walkPromptAt = null;
@@ -6415,10 +4547,7 @@ public class AutonomyEditorPanel extends JPanel
         }
     }
 
-    /**
-     * Where the walk's last prompt was left, so the next opens there; null at a round's start (MT-454: *"when the popup
-     * closes and reopens, make sure it remembers its location unless I reopen a new mass assignment round"*).
-     */
+    /** Where the walk's last prompt was left, for the next to open there; null at a round's start (MT-454). */
     java.awt.Point walkPromptAt;
 
     void placeWalkPrompt(JDialog dialog)
@@ -6444,180 +4573,6 @@ public class AutonomyEditorPanel extends JPanel
         if (chosen != null && chosen.equals(answers[1])) return ANSWER_SKIP;
 
         return ANSWER_STOP;
-    }
-
-    /** Opens every one-way and closed piece of track both ways, after a warning (FR-108). */
-    private void allowEveryPath()
-    {
-        int shut = session.routesNotOpenBothWays().size();
-
-        if (!confirmedBulk(shut, "autosetup.ui.infoNothingOneWay",
-            count -> bulkClearCounted("autolayout.ui.confirmAllowEveryPath", count),
-            "autolayout.ui.menuAllowEveryPath")) return;
-
-        squaresChangedInBulk(session.allowEveryPath(), "autosetup.ui.infoEveryPathAllowed");
-
-        // Directions build the running railway
-        setupChanged();
-    }
-
-    /**
-     * Forgets every length on every page, after asking (FR-069); the dialog says whether Cancel brings them back, which
-     * it does in the editor (OB-223) and not on the track diagram's menu.
-     */
-    private void clearAllTileLengths()
-    {
-        List<TileKey> measured = session.tilesWithALength();
-
-        if (!confirmedBulk(measured.size(), "autosetup.ui.infoNoTrackLengthsToClear",
-            count -> bulkClearCounted("autolayout.ui.confirmClearAllTrackLengths", count),
-            "autolayout.ui.menuClearAllTrackLengths")) return;
-
-        squaresChangedInBulk(session.clearEveryTileLength(), "autosetup.ui.infoTrackLengthsCleared");
-
-        // The room rule asks the running layout.
-        setupChanged();
-    }
-
-    /** Clears the selection and says how many squares changed. */
-    private void squaresChangedInBulk(int changed, String doneKey)
-    {
-        selection.clear();
-
-        say(hint, I18n.f(doneKey, changed));
-    }
-
-    /** Takes the maximum train length off every station, after asking. */
-    private void clearAllMaxTrainLengths()
-    {
-        List<TileKey> limited = session.tilesWithAMaxTrainLength();
-
-        if (!confirmedBulk(limited.size(), "autosetup.ui.infoNoMaxTrainLengthsToClear",
-            count -> bulkClearCounted("autolayout.ui.confirmClearAllMaxTrainLengths", count),
-            "autolayout.ui.menuClearAllMaxTrainLengths")) return;
-
-        int cleared = session.clearEveryMaxTrainLength();
-
-        say(hint, I18n.f("autosetup.ui.infoMaxTrainLengthsCleared", cleared));
-
-        // The running layout's Points read the maximum, so it is told.
-        setupChanged();
-    }
-
-    /**
-     * Takes the home off every square (Adam: **"that option should be added back in to the autonomy editor, with a
-     * confirmation."**), through the session's bulk door, waiting for Save so Cancel undoes it.
-     */
-    private void clearAllHomes()
-    {
-        List<TileKey> homed = session.tilesWithAHome();
-
-        if (!confirmedBulk(homed.size(), "autosetup.ui.infoNoHomesToClear",
-            count -> I18n.t("autolayout.ui.confirmClearAllHomeLocomotives"),
-            "autolayout.ui.menuClearAllHomeLocomotives")) return;
-
-        homesChangedInBulk(session.clearEveryHome(), "autosetup.ui.infoHomesCleared");
-
-        // MT-246 in bulk: else Return Home sends trains to cleared homes.
-        setupChanged();
-    }
-
-    /** Says how many homes changed, and redraws. */
-    private void homesChangedInBulk(int changed, String doneKey)
-    {
-        say(hint, I18n.f(doneKey, changed));
-
-        refresh();
-    }
-
-    /** `noneKey` in the hint at 0 (OB-057), else the bulk warning; true on Yes. */
-    private boolean confirmedBulk(int count, String noneKey, IntFunction<String> question, String titleKey)
-    {
-        if (count == 0)
-        {
-            say(hint, I18n.t(noneKey));
-            return false;
-        }
-
-        return JOptionPane.showOptionDialog(owner(), question.apply(count), I18n.f(titleKey, count),
-            JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE, null,
-            WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]) == JOptionPane.YES_OPTION;
-    }
-
-    /**
-     * The sentence a bulk clear shows on this surface (FR-112): on the track diagram's menu it is immediate, in the
-     * editor Cancel undoes it; the key's "AtOnce" sibling is the former.  For a count not before a noun.
-     */
-    private String bulkClearWarning(String key, int count)
-    {
-        return I18n.f(onThisSurface(key), count);
-    }
-
-    /** `bulkClearWarning` for a count before a noun, in the form it takes: "1 square", not "1 squares". */
-    private String bulkClearCounted(String key, int count)
-    {
-        return I18n.f(onThisSurface(key) + I18n.countForm(count), count);
-    }
-
-    private String onThisSurface(String key)
-    {
-        return page == null ? key + "AtOnce" : key;
-    }
-
-    /**
-     * What the bulk clear says before it takes every locomotive off, naming them (OB-194).  In the editor Cancel puts
-     * them back (OB-223); on the track diagram's menu they are saved at once
-     * (`regression.testTheBulkClearSaysWhatCancelDoes`).
-     * @return the warning, already translated
-     */
-    public String clearLocomotivesWarning()
-    {
-        if (session == null) return I18n.t("autosetup.ui.infoNoLocomotivesToClear");
-
-        // The set the clear walks, by locomotive (not square), sorted
-        Set<String> locomotives = new TreeSet<>(session.placementsAutonomyWillWrite().values());
-        String names = WrappingOptionPaneUI.names(locomotives);
-
-        if (page == null)
-        {
-            return I18n.f("autolayout.ui.confirmClearLocomotivesAtOnce", locomotives.size(), names);
-        }
-
-        return I18n.f("autolayout.ui.confirmClearLocomotives", locomotives.size(), names);
-    }
-
-    /**
-     * The menu item's tooltip: `clearLocomotivesWarning` in short (FR-112), counting locomotives.
-     * @return the tooltip, already translated
-     */
-    public String clearLocomotivesTip()
-    {
-        if (session == null) return I18n.t("autosetup.ui.infoNoLocomotivesToClear");
-
-        return bulkClearWarning("autosetup.ui.tipClearLocomotives",
-            new TreeSet<>(session.placementsAutonomyWillWrite().values()).size());
-    }
-
-    /**
-     * Takes every locomotive off the setup (MT-257; Adam: **"Yes, I want it back."**) through the per-square Remove
-     * door; Cancel puts them back (OB-223).
-     */
-    private void clearAllPlacements()
-    {
-        // The set `clearEveryPlacement` walks, excluded pages skipped.
-        List<TileKey> placed = new ArrayList<>(session.placementsAutonomyWillWrite().keySet());
-
-        if (!confirmedBulk(placed.size(), "autosetup.ui.infoNoLocomotivesToClear",
-            count -> clearLocomotivesWarning(), "autolayout.ui.menuClearLocomotives")) return;
-
-        // The session's bulk door; the names read first, so the rebuild knows whose placements went.
-        List<String> lifted = placedLocomotives();
-
-        int cleared = session.clearEveryPlacement();
-
-        say(hint, I18n.f("autosetup.ui.infoLocomotivesCleared", cleared));
-
-        placementChanged(lifted);
     }
 
     /** Asks for one name in the walks' prompt: "" skips this one, null stops. */

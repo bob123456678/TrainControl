@@ -187,7 +187,7 @@ final class TrainTab extends StationWindowBase.RoomyPanel
 
         Locomotive model = train(standing);
 
-        boolean going = standing != null && !editor.isPaused(standing, editor.session.getPausedLocomotives());
+        boolean going = standing != null && !editor.bulk.isPaused(standing, editor.session.getPausedLocomotives());
 
         active.setSelected(going);
 

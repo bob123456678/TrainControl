@@ -263,11 +263,11 @@ public class testManualOnlyPathsAreADifferentColour
 
         ((javax.swing.AbstractButton) field(panel, "testButton")).doClick();
 
-        java.lang.reflect.Method applyTest = Reflect.method(AutonomyEditorPanel.class,
+        java.lang.reflect.Method applyTest = Reflect.method(Class.forName("org.traincontrol.gui.autonomyeditor.EditorWhy"),
             "applyTest", TileKey.class, org.traincontrol.base.LayoutDiagramComponent.class);
 
-        applyTest.invoke(panel, pair[0], graph.getTiles().get(pair[0]));
-        applyTest.invoke(panel, pair[1], graph.getTiles().get(pair[1]));
+        applyTest.invoke(Reflect.get(AutonomyEditorPanel.class, panel, "whyAnswers"), pair[0], graph.getTiles().get(pair[0]));
+        applyTest.invoke(Reflect.get(AutonomyEditorPanel.class, panel, "whyAnswers"), pair[1], graph.getTiles().get(pair[1]));
 
         return panel;
     }
@@ -457,12 +457,12 @@ public class testManualOnlyPathsAreADifferentColour
             }
         });
 
-        java.lang.reflect.Method applyTest = Reflect.method(AutonomyEditorPanel.class,
+        java.lang.reflect.Method applyTest = Reflect.method(Class.forName("org.traincontrol.gui.autonomyeditor.EditorWhy"),
             "applyTest", TileKey.class, org.traincontrol.base.LayoutDiagramComponent.class);
 
         // The first click names the origin and draws nothing; the second runs the test.
-        applyTest.invoke(panel, from, graph.getTiles().get(from));
-        applyTest.invoke(panel, to, graph.getTiles().get(to));
+        applyTest.invoke(Reflect.get(AutonomyEditorPanel.class, panel, "whyAnswers"), from, graph.getTiles().get(from));
+        applyTest.invoke(Reflect.get(AutonomyEditorPanel.class, panel, "whyAnswers"), to, graph.getTiles().get(to));
 
         java.lang.reflect.Field traces = Reflect.field(AutonomyEditorPanel.class, "traces");
 

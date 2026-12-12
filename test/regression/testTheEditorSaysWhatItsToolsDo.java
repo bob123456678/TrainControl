@@ -205,15 +205,15 @@ public class testTheEditorSaysWhatItsToolsDo
             }
 
             // Asked of the waiting outline itself: once a square is asked about, the answer draws outlines of its own.
-            java.lang.reflect.Method waitsOn = Reflect.method(AutonomyEditorPanel.class, "whyWaitsOn", TileKey.class);
+            java.lang.reflect.Method waitsOn = Reflect.method(Class.forName("org.traincontrol.gui.autonomyeditor.EditorAnnotations"), "whyWaitsOn", TileKey.class);
 
-            assertTrue((Boolean) waitsOn.invoke(panel, WITH_A_TRAIN), "precondition: the second train at 3,1 is not"
+            assertTrue((Boolean) waitsOn.invoke(Reflect.get(AutonomyEditorPanel.class, panel, "annotations"), WITH_A_TRAIN), "precondition: the second train at 3,1 is not"
                 + " outlined as somewhere to click while Why Not Moving waits");
 
             javax.swing.SwingUtilities.invokeAndWait(() ->
                 panel.tileClicked(EMPTY, session.getGraph().getTiles().get(EMPTY), false));
 
-            assertFalse((Boolean) waitsOn.invoke(panel, WITH_A_TRAIN), "Why Not Moving was asked about 1,1 and still"
+            assertFalse((Boolean) waitsOn.invoke(Reflect.get(AutonomyEditorPanel.class, panel, "annotations"), WITH_A_TRAIN), "Why Not Moving was asked about 1,1 and still"
                 + " outlines the train at 3,1 as somewhere to click");
         }
         finally
@@ -1306,6 +1306,21 @@ public class testTheEditorSaysWhatItsToolsDo
         }
     }
 
+    /** The same, of the panel's helper held in `helper` (`annotations`, `clicks`). */
+    private static Object asked(AutonomyEditorPanel panel, String helper, String method, TileKey tile)
+    {
+        try
+        {
+            Object held = Reflect.get(AutonomyEditorPanel.class, panel, helper);
+
+            return Reflect.method(held.getClass(), method, TileKey.class).invoke(held, tile);
+        }
+        catch (ReflectiveOperationException cannot)
+        {
+            throw new IllegalStateException(cannot);
+        }
+    }
+
     /**
      * Everything the tile menus read off a square for a tooltip, and nothing of where it is (FR-209): what is drawn
      * there, whether autonomy ignores it, the point's station-ness and train, the roads and arms it has, its caption
@@ -1380,7 +1395,7 @@ public class testTheEditorSaysWhatItsToolsDo
                             TileKey tile = new TileKey(page.getName(), x, y);
 
                             if (met.add(page.getName() + "|" + kindOf(own, railway, tile) + "/"
-                                + kindOf(own, railway, (TileKey) asked(own, "leaderOf", tile)))) kinds.add(tile);
+                                + kindOf(own, railway, (TileKey) asked(own, "annotations", "leaderOf", tile)))) kinds.add(tile);
                         }
                     }
                 }

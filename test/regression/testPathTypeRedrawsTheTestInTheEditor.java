@@ -1072,9 +1072,9 @@ public class testPathTypeRedrawsTheTestInTheEditor
     /** Waits for the worker to finish the answer, then for the event thread to paint it. */
     private static void answered(AutonomyEditorPanel panel) throws Exception
     {
-        java.lang.reflect.Method await = Reflect.method(AutonomyEditorPanel.class, "awaitWhy", long.class);
+        java.lang.reflect.Method await = Reflect.method(Class.forName("org.traincontrol.gui.autonomyeditor.EditorWhy"), "awaitWhy", long.class);
 
-        assertTrue((Boolean) await.invoke(panel, 120000L), "the Why answer was not worked out within two minutes");
+        assertTrue((Boolean) await.invoke(Reflect.get(AutonomyEditorPanel.class, panel, "whyAnswers"), 120000L), "the Why answer was not worked out within two minutes");
 
         Components.drain(8);
     }

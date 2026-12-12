@@ -443,7 +443,7 @@ final class StationMatrixPanel extends JPanel
     private static String conditions(String title, Map<String, Cell> cells, String sideKey, boolean bySide)
     {
         StringBuilder html = new StringBuilder("<html><body style='width: 300px'><b>")
-            .append(AutonomyEditorPanel.escape(title)).append("</b>");
+            .append(EditorWhy.escape(title)).append("</b>");
 
         for (Map.Entry<String, Cell> each : cells.entrySet())
         {
@@ -453,24 +453,24 @@ final class StationMatrixPanel extends JPanel
 
             if (cell.getLimits().isEmpty() || cell.getAnswer() != Answer.SOME)
             {
-                said.append(AutonomyEditorPanel.escape(cell.getWhy()));
+                said.append(EditorWhy.escape(cell.getWhy()));
             }
             else
             {
-                if (cell.getReason() != null) said.append(AutonomyEditorPanel.escape(cell.getReason())).append(' ');
+                if (cell.getReason() != null) said.append(EditorWhy.escape(cell.getReason())).append(' ');
 
-                said.append(AutonomyEditorPanel.escape(I18n.t("autosetup.ui.stationSomeTrains")));
+                said.append(EditorWhy.escape(I18n.t("autosetup.ui.stationSomeTrains")));
 
                 for (Map.Entry<Limit, String> limit : cell.getLimits().entrySet())
                 {
                     said.append("<br>&bull; ").append(I18n.f("autosetup.ui.stationCellSide",
-                        "<b>" + AutonomyEditorPanel.escape(I18n.t(LIMIT_LABELS.get(limit.getKey()))) + "</b>",
-                        AutonomyEditorPanel.escape(limit.getValue())));
+                        "<b>" + EditorWhy.escape(I18n.t(LIMIT_LABELS.get(limit.getKey()))) + "</b>",
+                        EditorWhy.escape(limit.getValue())));
                 }
             }
 
             html.append("<br>").append(!bySide || each.getKey().isEmpty() ? said : I18n.f("autosetup.ui.stationCellSide",
-                "<b>" + AutonomyEditorPanel.escape(I18n.f(sideKey, sideName(each.getKey()))) + "</b>", said.toString()));
+                "<b>" + EditorWhy.escape(I18n.f(sideKey, sideName(each.getKey()))) + "</b>", said.toString()));
 
             // Every side says the same: once
             if (!bySide) break;

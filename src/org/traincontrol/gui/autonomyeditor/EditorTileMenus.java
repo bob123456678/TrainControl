@@ -141,7 +141,7 @@ final class EditorTileMenus
                 only.addSeparator();
             }
 
-            only.add(editor.bulkTools());
+            only.add(editor.bulk.bulkTools());
 
             return only;
         }
@@ -149,7 +149,7 @@ final class EditorTileMenus
         // Right-clicking anywhere in a run opens the run's own menu: the grayed tiles hand the question to the tile that
         // answers it.  A new local rather than the parameter, which the lambdas below capture and so must stay
         // effectively final.
-        final TileKey target = editor.leaderOf(tile);
+        final TileKey target = editor.annotations.leaderOf(tile);
 
         // Remembered so every item on this menu can flash what it changed without being told twice.
         editor.menuTarget = target;
@@ -188,7 +188,7 @@ final class EditorTileMenus
                 {
                     menu.add(editor.toggle(I18n.f("autolayout.ui.menuLocomotiveActive", standing),
                         "autolayout.ui.hintLocomotiveActive",
-                        !editor.isPaused(standing, editor.session.getPausedLocomotives()),
+                        !editor.bulk.isPaused(standing, editor.session.getPausedLocomotives()),
                         on -> editor.setActive(standing, on)));
                 }
 
@@ -244,9 +244,9 @@ final class EditorTileMenus
             // switch they are the whole of its settings (OB-351).
             if (many)
             {
-                final List<TilePorts.Side> arms = AutonomyEditorPanel.armsOf(routes);
+                final List<TilePorts.Side> arms = EditorClicks.armsOf(routes);
 
-                int mask = editor.armMask(target, routes, arms);
+                int mask = editor.clicks.armMask(target, routes, arms);
 
                 editor.title(connections, I18n.t("autosetup.ui.menuArmsHeading"));
 
@@ -256,7 +256,7 @@ final class EditorTileMenus
 
                     connections.add(editor.toggle(I18n.f("autosetup.ui.menuArm", AutonomyEditorPanel.compass(arm)),
                         "autosetup.ui.hintArms", (mask & (1 << i)) != 0,
-                        on -> editor.setArm(target, arm, on)));
+                        on -> editor.clicks.setArm(target, arm, on)));
                 }
 
                 connections.addSeparator();
@@ -282,7 +282,7 @@ final class EditorTileMenus
                         I18n.f("autosetup.ui.menuBranch",
                             AutonomyEditorPanel.compass(route.getA()), AutonomyEditorPanel.compass(route.getB())));
 
-                    for (JMenuItem option : editor.directionItems(target, entry.getKey(), route))
+                    for (JMenuItem option : editor.annotations.directionItems(target, entry.getKey(), route))
                     {
                         branch.add(option);
                     }
@@ -291,7 +291,7 @@ final class EditorTileMenus
                 }
                 else
                 {
-                    for (JMenuItem option : editor.directionItems(target, entry.getKey(), route))
+                    for (JMenuItem option : editor.annotations.directionItems(target, entry.getKey(), route))
                     {
                         connections.add(option);
                     }
@@ -422,7 +422,7 @@ final class EditorTileMenus
         // leave a stray line above the submenu.
         menu.addSeparator();
 
-        menu.add(editor.bulkTools());
+        menu.add(editor.bulk.bulkTools());
 
         AutonomyEditorPanel.tidy(menu);
 
@@ -483,7 +483,7 @@ final class EditorTileMenus
      */
     void clickByKey(TileKey tile, boolean place)
     {
-        final TileKey target = editor.leaderOf(tile);
+        final TileKey target = editor.annotations.leaderOf(tile);
 
         if (editor.menuOnly || editor.session.ignores(tile) || editor.heldByARun() || editor.pickOrReturnInProgress()
             || editor.tailPickFor() != null
@@ -547,7 +547,7 @@ final class EditorTileMenus
         // square under the pointer, so they go at the bottom behind a divider, as `buildTileMenu` places them (MT-257).
         menu.addSeparator();
 
-        menu.add(editor.bulkTools());
+        menu.add(editor.bulk.bulkTools());
 
         AutonomyEditorPanel.tidy(menu);
 
