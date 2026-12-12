@@ -1,6 +1,7 @@
 package org.traincontrol.gui.autonomyeditor;
 
 import java.io.File;
+import java.io.IOException;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
@@ -13,9 +14,6 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileAnnotation;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import support.Components;
-import support.Diagrams;
-import support.Reflect;
-import support.Trees;
 
 /**
  * `EditorAnnotations` on a fixture session, its panel never shown: what it draws over a run of track between two
@@ -35,7 +33,7 @@ public class testEditorAnnotations
     public void setUp() throws Exception
     {
         folder = Files.createTempDirectory("tc-editor-marks").toFile();
-        session = Diagrams.aStationRun(folder, "Marks", 4);
+        session = testEditorClicks.aStationRun(folder, "Marks", 4);
 
         run.clear();
 
@@ -45,9 +43,9 @@ public class testEditorAnnotations
     }
 
     @AfterMethod(alwaysRun = true)
-    public void tearDown()
+    public void tearDown() throws IOException
     {
-        Trees.delete(folder);
+        testEditorClicks.deleteAll(folder);
     }
 
     /**
@@ -142,8 +140,11 @@ public class testEditorAnnotations
         }
     }
 
-    private TileAnnotation.Badge badgeFor(TileKey square)
+    private TileAnnotation.Badge badgeFor(TileKey square) throws Exception
     {
-        return Reflect.call(EditorAnnotations.class, panel.annotations, "badgeFor", square);
+        java.lang.reflect.Method door = EditorAnnotations.class.getDeclaredMethod("badgeFor", TileKey.class);
+
+        door.setAccessible(true);
+        return (TileAnnotation.Badge) door.invoke(panel.annotations, square);
     }
 }

@@ -1,6 +1,7 @@
 package org.traincontrol.gui.autonomyeditor;
 
 import java.io.File;
+import java.io.IOException;
 import java.nio.file.Files;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
@@ -13,8 +14,6 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.util.I18n;
 import support.Components;
-import support.Diagrams;
-import support.Trees;
 
 /**
  * `EditorBulkTools` on a fixture session, its panel never shown: what the Bulk Tools menu counts, grays and says.  Its
@@ -31,13 +30,13 @@ public class testEditorBulkTools
     public void setUp() throws Exception
     {
         folder = Files.createTempDirectory("tc-editor-bulk").toFile();
-        session = Diagrams.aStationRun(folder, "Bulk", 3);
+        session = testEditorClicks.aStationRun(folder, "Bulk", 3);
     }
 
     @AfterMethod(alwaysRun = true)
-    public void tearDown()
+    public void tearDown() throws IOException
     {
-        Trees.delete(folder);
+        testEditorClicks.deleteAll(folder);
     }
 
     /**

@@ -3,12 +3,15 @@ package org.traincontrol.gui.autonomyeditor;
 import java.io.File;
 import java.io.IOException;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.stream.Stream;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
@@ -18,11 +21,10 @@ import org.traincontrol.automationui.GraphReducer;
 import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts;
+import org.traincontrol.base.Accessory.accessoryDecoderType;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import support.Components;
-import support.Diagrams;
-import support.Trees;
 
 /**
  * `EditorClicks` on fixture sessions, its panel never shown: what a click with no tool armed does to a crossing, a
@@ -41,9 +43,9 @@ public class testEditorClicks
     }
 
     @AfterMethod(alwaysRun = true)
-    public void tearDown()
+    public void tearDown() throws IOException
     {
-        Trees.delete(folder);
+        deleteAll(folder);
     }
 
     /**
@@ -59,8 +61,8 @@ public class testEditorClicks
         LayoutDiagram page = page();
 
         // Two permanent Ys toe to toe (OB-320), a sensor at each of the four ends
-        Diagrams.put(page, componentType.CUSTOM_PERM_Y, 5, 5, 0, 0, 0);
-        Diagrams.put(page, componentType.CUSTOM_PERM_Y, 5, 6, 2, 0, 0);
+        put(page, componentType.CUSTOM_PERM_Y, 5, 5, 0, 0);
+        put(page, componentType.CUSTOM_PERM_Y, 5, 6, 2, 0);
         sensors(page, new int[][] {{4, 5, 0}, {6, 5, 0}, {4, 6, 0}, {6, 6, 0}});
         open(page);
 
@@ -126,7 +128,7 @@ public class testEditorClicks
     @Test
     public void testASensorsClickOnlyOpensWhileItsTrackTurns() throws Exception
     {
-        session = Diagrams.aStationRun(folder, "Clicks", 3);
+        session = aStationRun(folder, "Clicks", 3);
 
         AutonomyEditorPanel panel = panel();
         TileKey sensor = new TileKey("main", 1, 1), track = new TileKey("main", 3, 1);
@@ -143,6 +145,44 @@ public class testEditorClicks
         assertNotEquals(edges(), before, "a click on plain track between two stations changed no direction");
     }
 
+    /** A session on one page, "main": station sensors 64 at (1,1) and 65 east of `straights` plain squares. */
+    static AutonomySession aStationRun(File folder, String name, int straights) throws Exception
+    {
+        LayoutDiagram page = new LayoutDiagram("main", straights + 4, 3, null, null);
+
+        for (int x = 1; x <= straights + 2; x++)
+        {
+            boolean end = x == 1 || x == straights + 2;
+
+            put(page, end ? componentType.FEEDBACK : componentType.STRAIGHT, x, 1, 0, end ? (x == 1 ? 64 : 65) : 0);
+        }
+        page.setPageId("1");
+
+        AutonomySession made = new AutonomySession(folder);
+
+        made.open(Arrays.asList(page));
+        made.initialize(name);
+        made.setStation(new TileKey("main", 1, 1), true);
+        made.setStation(new TileKey("main", straights + 2, 1), true);
+
+        return made;
+    }
+
+    /** Deletes a fixture's folder and everything in it. */
+    static void deleteAll(File folder) throws IOException
+    {
+        try (Stream<Path> each = Files.walk(folder.toPath()))
+        {
+            each.sorted(Comparator.reverseOrder()).forEach(path -> path.toFile().delete());
+        }
+    }
+
+    /** A square at (x, y): MM2, no text, its raw address its address. */
+    private static void put(LayoutDiagram page, componentType type, int x, int y, int orientation, int address)
+        throws IOException
+    {
+        page.addComponent(type, x, y, orientation, 0, address, address, accessoryDecoderType.MM2, null);
+    }
     private static LayoutDiagram page()
     {
         LayoutDiagram page = new LayoutDiagram("main", 12, 12, null, null);
@@ -157,7 +197,7 @@ public class testEditorClicks
     {
         int n = 64;
 
-        for (int[] each : at) Diagrams.put(page, componentType.FEEDBACK, each[0], each[1], each[2], n, n++);
+        for (int[] each : at) put(page, componentType.FEEDBACK, each[0], each[1], each[2], n++);
     }
 
     private void open(LayoutDiagram page) throws Exception

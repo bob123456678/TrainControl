@@ -1,11 +1,7 @@
 package support;
 
-import java.io.File;
 import java.io.IOException;
-import java.util.Arrays;
 import java.util.List;
-import org.traincontrol.automationui.AutonomySession;
-import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Accessory.accessoryDecoderType;
 import org.traincontrol.base.LayoutDiagram;
@@ -47,29 +43,6 @@ public final class Diagrams
         }
     }
 
-    /**
-     * A session in this folder on one page, "main": station sensors at (1,1) and east of `straights` plain squares,
-     * addresses 64 and 65.
-     */
-    public static AutonomySession aStationRun(File folder, String name, int straights) throws IOException
-    {
-        LayoutDiagram page = new LayoutDiagram("main", straights + 4, 3, null, null);
-        StringBuilder squares = new StringBuilder("F");
-
-        for (int i = 0; i < straights; i++) squares.append('S');
-
-        row(page, 1, 1, squares.append('F').toString(), 64, 65);
-        page.setPageId("1");
-
-        AutonomySession session = new AutonomySession(folder);
-
-        session.open(Arrays.asList(page));
-        session.initialize(name);
-        session.setStation(new TileKey("main", 1, 1), true);
-        session.setStation(new TileKey("main", straights + 2, 1), true);
-
-        return session;
-    }
     /** A square of this type at (x, y) with this orientation, address and raw address; MM2, no text, state 0. */
     public static void put(LayoutDiagram page, componentType type, int x, int y, int orientation, int address, int raw)
         throws IOException
