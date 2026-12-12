@@ -188,7 +188,7 @@ public class testEveryLanguageFitsThePopups
             Class.forName("org.traincontrol.gui.locomotive.LocomotiveCsvImport$Main"), java.awt.Component.class);
         java.lang.reflect.Method linkRefused = Reflect.method(org.traincontrol.gui.RunGates.class,
             "refuseALinkOrSyncWhileEditorOpen", org.traincontrol.gui.RunGates.Main.class, java.awt.Component.class);
-        java.lang.reflect.Method clearAll = Reflect.method(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class,
+        java.lang.reflect.Method clearAll = Reflect.method(Class.forName("org.traincontrol.gui.autonomyeditor.EditorBulkTools"),
             "clearAllPlacements");
         java.lang.reflect.Method cancel = Reflect.method(LayoutEditor.class, "confirmExit");
         java.lang.reflect.Method unrepaired = Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class, "leftUnrepaired",
@@ -248,7 +248,7 @@ public class testEveryLanguageFitsThePopups
                 found.addAll(popup("popup-no-link-while-editing", language, m -> null, null,
                     later(() -> linkRefused.invoke(null, railway.ui, railway.ui)), null));
                 found.addAll(popup("popup-clear-all", language, m -> Answering.press(AskingWindows.YES), null,
-                    later(() -> clearAll.invoke(panel)), null));
+                    later(() -> clearAll.invoke(Reflect.get(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, panel, "bulk"))), null));
 
                 Components.settle();
 

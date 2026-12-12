@@ -44,7 +44,7 @@ public class testSignalsAreGrayInTheAutonomyEditor
     /**
      * Every signal square in the autonomy editor paints with no color but that of the editor's marks over it.
      *
-     * MUTATION: drop the `inGray()` call in `AutonomyEditorPanel.annotationFor`, and this fails.
+     * MUTATION: drop the `inGray()` call in `EditorAnnotations.annotationFor`, and this fails.
      */
     @Test(timeOut = 120000)
     public void testASignalIsGrayInTheAutonomyEditor() throws Exception
@@ -56,7 +56,7 @@ public class testSignalsAreGrayInTheAutonomyEditor
      * Every lamp square in the autonomy editor paints with no color, and stays so while a guard signal is being picked:
      * a lamp cannot be one.
      *
-     * MUTATION: gray only `componentType.SIGNAL` in `AutonomyEditorPanel.annotationFor`, and this fails.
+     * MUTATION: gray only `componentType.SIGNAL` in `EditorAnnotations.annotationFor`, and this fails.
      */
     @Test(timeOut = 120000)
     public void testALampIsGrayInTheAutonomyEditor() throws Exception
@@ -399,7 +399,7 @@ public class testSignalsAreGrayInTheAutonomyEditor
      * draws them and the tick is remembered (FR-197; Adam: "option to hide greyed out icons").  A default start opens it
      * ticked, and a start with it remembered unticked opens unticked at the default start's size.
      *
-     * MUTATION: drop the `leftEmpty()` call in `AutonomyEditorPanel.annotationFor`, and this fails.
+     * MUTATION: drop the `leftEmpty()` call in `EditorAnnotations.annotationFor`, and this fails.
      */
     @Test(timeOut = 180000)
     public void testGrayedOutIconsUntickedLeavesTheIgnoredSquaresEmpty() throws Exception
@@ -531,7 +531,7 @@ public class testSignalsAreGrayInTheAutonomyEditor
      * With Grayed-out Icons unticked, a switched-off link stays drawn: it is track the user turned off, not a square
      * autonomy cannot use (FR-197).
      *
-     * MUTATION: leave `session.ignores(tile)` out of the left-empty test in `AutonomyEditorPanel.annotationFor`, and this fails.
+     * MUTATION: leave `session.ignores(tile)` out of the left-empty test in `EditorAnnotations.annotationFor`, and this fails.
      */
     @Test(timeOut = 180000)
     public void testASwitchedOffLinkStaysDrawnUnticked() throws Exception
@@ -567,7 +567,7 @@ public class testSignalsAreGrayInTheAutonomyEditor
      * A page left out of autonomy draws its squares gray in the autonomy editor whether Grayed-out Icons is ticked or
      * not: emptied, the page shows a blank grid and the user cannot see the page to put it back (OB-500).
      *
-     * MUTATION: drop the excluded-page test from the left-empty condition in `AutonomyEditorPanel.annotationFor`, or
+     * MUTATION: drop the excluded-page test from the left-empty condition in `EditorAnnotations.annotationFor`, or
      * leave a left-out page's squares out of `shaded` there, and this fails.
      */
     @Test(timeOut = 180000)

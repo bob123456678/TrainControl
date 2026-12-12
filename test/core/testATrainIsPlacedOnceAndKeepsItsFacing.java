@@ -728,9 +728,9 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
             "main", () -> { }));
 
         java.lang.reflect.Method badgeFor =
-            Reflect.method(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, "badgeFor", TileKey.class);
+            Reflect.method(Class.forName("org.traincontrol.gui.autonomyeditor.EditorAnnotations"), "badgeFor", TileKey.class);
 
-        assertEquals(((TileAnnotation.Badge) badgeFor.invoke(panel[0], open)).getDeadEnd(), Side.E, "the editor's badge"
+        assertEquals(((TileAnnotation.Badge) badgeFor.invoke(Reflect.get(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, panel[0], "annotations"), open)).getDeadEnd(), Side.E, "the editor's badge"
             + " for the station whose track stops does not say which way it runs out");
 
         session.setDirection(new TileKey("main", 6, 1), new RouteId(0, 0), Direction.TOWARD_B);

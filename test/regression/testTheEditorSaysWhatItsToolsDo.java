@@ -205,15 +205,15 @@ public class testTheEditorSaysWhatItsToolsDo
             }
 
             // Asked of the waiting outline itself: once a square is asked about, the answer draws outlines of its own.
-            java.lang.reflect.Method waitsOn = Reflect.method(AutonomyEditorPanel.class, "whyWaitsOn", TileKey.class);
+            java.lang.reflect.Method waitsOn = Reflect.method(Class.forName("org.traincontrol.gui.autonomyeditor.EditorAnnotations"), "whyWaitsOn", TileKey.class);
 
-            assertTrue((Boolean) waitsOn.invoke(panel, WITH_A_TRAIN), "precondition: the second train at 3,1 is not"
+            assertTrue((Boolean) waitsOn.invoke(Reflect.get(AutonomyEditorPanel.class, panel, "annotations"), WITH_A_TRAIN), "precondition: the second train at 3,1 is not"
                 + " outlined as somewhere to click while Why Not Moving waits");
 
             javax.swing.SwingUtilities.invokeAndWait(() ->
                 panel.tileClicked(EMPTY, session.getGraph().getTiles().get(EMPTY), false));
 
-            assertFalse((Boolean) waitsOn.invoke(panel, WITH_A_TRAIN), "Why Not Moving was asked about 1,1 and still"
+            assertFalse((Boolean) waitsOn.invoke(Reflect.get(AutonomyEditorPanel.class, panel, "annotations"), WITH_A_TRAIN), "Why Not Moving was asked about 1,1 and still"
                 + " outlines the train at 3,1 as somewhere to click");
         }
         finally
@@ -400,7 +400,7 @@ public class testTheEditorSaysWhatItsToolsDo
      * A click on a square that is not a signal, while a guard is being picked, says why on the hint line, with no popup,
      * and the pick stays on, so the next click on a signal pairs it and brings the guard window back (FR-283).
      *
-     * MUTATION: end the pick at a non-signal click in `AutonomyEditorPanel.tileClicked`, or refuse it in a popup again.
+     * MUTATION: end the pick at a non-signal click in `EditorClicks.tileClicked`, or refuse it in a popup again.
      */
     @Test
     public void testANonSignalClickedAsAGuardKeepsThePickOn() throws Exception
@@ -444,7 +444,7 @@ public class testTheEditorSaysWhatItsToolsDo
      * The editor's banner shows the guard pick's prompt again once the not-a-signal notice fades, since the pick is
      * still on (FR-283), and does not when the pick has ended.
      *
-     * MUTATION: drop the `showThen` call in `AutonomyEditorPanel.tileClicked` (say it with `show` alone), and this fails.
+     * MUTATION: drop the `showThen` call in `EditorClicks.tileClicked` (say it with `show` alone), and this fails.
      */
     @Test
     public void testTheGuardPickPromptComesBackAfterTheNoticeFades() throws Exception
@@ -474,7 +474,7 @@ public class testTheEditorSaysWhatItsToolsDo
      * The same for the Unavailable while pick (D295): its prompt comes back once a refused square's notice fades, and
      * not once the pick has ended.
      *
-     * MUTATION: say the refusal with `say` alone in the blocker branch of `AutonomyEditorPanel.tileClicked`, and this fails.
+     * MUTATION: say the refusal with `say` alone in the blocker branch of `EditorClicks.tileClicked`, and this fails.
      */
     @Test
     public void testTheBlockerPickPromptComesBackAfterTheNoticeFades() throws Exception
@@ -1306,6 +1306,21 @@ public class testTheEditorSaysWhatItsToolsDo
         }
     }
 
+    /** The same, of the panel's helper held in `helper` (`annotations`, `clicks`). */
+    private static Object asked(AutonomyEditorPanel panel, String helper, String method, TileKey tile)
+    {
+        try
+        {
+            Object held = Reflect.get(AutonomyEditorPanel.class, panel, helper);
+
+            return Reflect.method(held.getClass(), method, TileKey.class).invoke(held, tile);
+        }
+        catch (ReflectiveOperationException cannot)
+        {
+            throw new IllegalStateException(cannot);
+        }
+    }
+
     /**
      * Everything the tile menus read off a square for a tooltip, and nothing of where it is (FR-209): what is drawn
      * there, whether autonomy ignores it, the point's station-ness and train, the roads and arms it has, its caption
@@ -1380,7 +1395,7 @@ public class testTheEditorSaysWhatItsToolsDo
                             TileKey tile = new TileKey(page.getName(), x, y);
 
                             if (met.add(page.getName() + "|" + kindOf(own, railway, tile) + "/"
-                                + kindOf(own, railway, (TileKey) asked(own, "leaderOf", tile)))) kinds.add(tile);
+                                + kindOf(own, railway, (TileKey) asked(own, "annotations", "leaderOf", tile)))) kinds.add(tile);
                         }
                     }
                 }

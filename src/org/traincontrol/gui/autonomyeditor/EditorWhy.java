@@ -17,6 +17,16 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Collections;
+import java.util.LinkedHashSet;
+import java.util.Set;
+import java.util.concurrent.atomic.AtomicInteger;
+import javax.swing.SwingUtilities;
+import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.base.LayoutDiagramComponent;
+import org.traincontrol.automationui.TileGraph;
+import org.traincontrol.automationui.StationIndex;
+import org.traincontrol.automationui.TilePorts;
 
 /**
  * The autonomy editor's answer to Why Not Moving?: for the train on the clicked square, every station it might be
@@ -27,6 +37,11 @@ import java.util.Map;
 final class EditorWhy extends SettledQuestion
 {
     private final AutonomyEditorPanel editor;
+
+    final AtomicInteger whyWorking = new AtomicInteger();
+
+    /** Notified when an ask finishes; the count changes under it, so `awaitWhy` cannot miss the moment. */
+    final Object whySettled = new Object();
 
     EditorWhy(AutonomyEditorPanel editor)
     {
@@ -43,8 +58,8 @@ final class EditorWhy extends SettledQuestion
      * @param tile the square that was clicked
      * @return what to say and what to draw
      */
-    AutonomyEditorPanel.WhyAnswer composeWhy(Layout layout,
-        org.traincontrol.automationui.StationIndex index, AutonomyEditorPanel.WhySetup setup, TileKey tile)
+    WhyAnswer composeWhy(Layout layout,
+        org.traincontrol.automationui.StationIndex index, WhySetup setup, TileKey tile)
     {
         // Which train is standing here, asked of the layout rather than the setup, whose opinion of where trains are
         // decides what runs.
@@ -65,7 +80,7 @@ final class EditorWhy extends SettledQuestion
         if (standing == null)
         {
             // Empty, so the previous train's lines and marks go: they answered a question about another square.
-            return new AutonomyEditorPanel.WhyAnswer(I18n.t("autosetup.ui.whyNoTrainHere"), false,
+            return new WhyAnswer(I18n.t("autosetup.ui.whyNoTrainHere"), false,
                 new HashMap<TileKey, List<TileAnnotation.Trace>>(),
                 java.util.Collections.<TileKey, ToolMark>emptyMap());
         }
@@ -84,8 +99,8 @@ final class EditorWhy extends SettledQuestion
 
         if (table.cannotStart != null)
         {
-            return new AutonomyEditorPanel.WhyAnswer(I18n.f("autosetup.ui.whyCannotStart",
-                AutonomyEditorPanel.escape(standing.getName()), AutonomyEditorPanel.escape(table.cannotStart))
+            return new WhyAnswer(I18n.f("autosetup.ui.whyCannotStart",
+                escape(standing.getName()), escape(table.cannotStart))
                 + unsavedWarning(), true, drawn, marks);
         }
 
@@ -155,7 +170,7 @@ final class EditorWhy extends SettledQuestion
         }
 
         // A count only, the table names them (D175)
-        String name = AutonomyEditorPanel.escape(standing.getName());
+        String name = escape(standing.getName());
         String going = available == 0 ? I18n.f("autosetup.ui.whyReport", name, I18n.t("autosetup.ui.whyNowhere"), "")
             : I18n.f("autosetup.ui.whyCanGo" + I18n.countForm(available), name, available);
 
@@ -163,9 +178,9 @@ final class EditorWhy extends SettledQuestion
         // from "there were no stations to refuse it", which need opposite things done.  So when nothing was considered,
         // say what the setup holds.
         String detail = table.points().isEmpty()
-            ? "<br>" + AutonomyEditorPanel.escape(I18n.f("autosetup.ui.whyNothingConsidered",
+            ? "<br>" + escape(I18n.f("autosetup.ui.whyNothingConsidered",
                 countStations(layout), countDestinations(layout),
-                AutonomyEditorPanel.escape(describeBlock(layout.getLocomotiveLocation(standing)))))
+                escape(describeBlock(layout.getLocomotiveLocation(standing)))))
             : "<br>" + table.html(Integer.MAX_VALUE);
 
         // The reason behind the reason: "No track route leads there", said once per station, is what a severed railway
@@ -177,12 +192,12 @@ final class EditorWhy extends SettledQuestion
 
             if (blockingFindings > 0)
             {
-                detail = "<br><b>" + AutonomyEditorPanel.escape(I18n.f("autosetup.ui.whyBlockedBySetup", blockingFindings))
+                detail = "<br><b>" + escape(I18n.f("autosetup.ui.whyBlockedBySetup", blockingFindings))
                     + "</b>" + detail;
             }
         }
 
-        return new AutonomyEditorPanel.WhyAnswer(going + detail + unsavedWarning(), true, drawn, marks);
+        return new WhyAnswer(going + detail + unsavedWarning(), true, drawn, marks);
     }
 
     /**
@@ -211,7 +226,7 @@ final class EditorWhy extends SettledQuestion
 
         Map<TileKey, List<TileAnnotation.Trace>> one = new LinkedHashMap<>();
 
-        editor.trace(one, run, run.get(0).getStart(), true, purple);
+        trace(one, run, run.get(0).getStart(), true, purple);
 
         for (Map.Entry<TileKey, List<TileAnnotation.Trace>> square
             : one.entrySet())
@@ -360,25 +375,321 @@ final class EditorWhy extends SettledQuestion
     private String unsavedWarning()
     {
         return editor.session != null && editor.session.isDirty()
-            ? "<br><br>" + AutonomyEditorPanel.escape(I18n.t("autosetup.ui.whyUnsaved")) : "";
+            ? "<br><br>" + escape(I18n.t("autosetup.ui.whyUnsaved")) : "";
     }
 
     @Override
     protected Object settledLock()
     {
-        return editor.whySettled;
+        return whySettled;
     }
 
     /** Counted, not coalesced: every ask started is its own question until its worker gives it up. */
     @Override
     protected boolean outstanding()
     {
-        return editor.whyWorking.get() > 0;
+        return whyWorking.get() > 0;
     }
 
     @Override
     protected void giveUp()
     {
-        editor.whyWorking.decrementAndGet();
+        whyWorking.decrementAndGet();
+    }
+
+    /** Says why the train here is not moving; off the event thread (OB-192), as it takes the Layout's monitor. */
+    void applyWhy(TileKey tile, LayoutDiagramComponent component)
+    {
+        Layout layout = editor.layoutSource == null ? null : editor.layoutSource.get();
+
+        if (layout == null)
+        {
+            editor.say(editor.hint, I18n.t("autosetup.ui.whyNoLayout"));
+            return;
+        }
+
+        if (component == null || !component.isFeedback())
+        {
+            editor.say(editor.hint, I18n.t("autosetup.ui.labelPointNotStation"));
+            return;
+        }
+
+        // Captured on the event thread, which owns the setup.
+        StationIndex index = editor.session.getStationIndex();
+
+        // And the edge names the routes are drawn by, from the setup this thread edits: kept until the next edit.
+        if (editor.whySetup == null || editor.whySetup.reducer != editor.session.getReducer()) editor.whySetup = new WhySetup(editor.session);
+
+        final WhySetup setup = editor.whySetup;
+
+        editor.lastWhyTile = tile;
+
+        // Said now, as the answer lands a beat later.
+        editor.say(editor.hint, I18n.t("autolayout.ui.whyWorking"));
+
+        // Numbered, so `paintWhy` drops any answer but the latest.
+        long asked = editor.whyAsked.incrementAndGet();
+
+        whyWorking.incrementAndGet();
+
+        try
+        {
+            editor.WhyRenderer.execute(() -> workOutWhy(asked, layout, index, setup, tile));
+        }
+        catch (RuntimeException refused)
+        {
+            // Counted down before rethrowing, so `awaitWhy` cannot wait for nothing.
+            settle();
+
+            throw refused;
+        }
+    }
+
+    /** Works the answer out off the event thread and hands it back to paint; a stale `asked` is discarded. */
+    private void workOutWhy(long asked, Layout layout,
+        StationIndex index, WhySetup setup, TileKey tile)
+    {
+        try
+        {
+            WhyAnswer answer;
+
+            try
+            {
+                answer = composeWhy(layout, index, setup, tile);
+            }
+            catch (RuntimeException failed)
+            {
+                // Said, not swallowed, or "Working out the reasons..." stays for ever.
+                answer = new WhyAnswer(String.valueOf(failed.getMessage()), false, null);
+            }
+
+            WhyAnswer painted = answer;
+
+            SwingUtilities.invokeLater(() -> paintWhy(asked, painted));
+        }
+        finally
+        {
+            settle();
+        }
+    }
+
+    /** Paints the worker's answer, on the event thread; only the latest ask's answer (`asked`) paints. */
+    private void paintWhy(long asked, WhyAnswer answer)
+    {
+        if (asked != editor.whyAsked.get()) return;
+
+        if (answer.drawn != null)
+        {
+            editor.traces.clear();
+            editor.traces.putAll(answer.drawn);
+        }
+
+        if (answer.marks != null)
+        {
+            editor.whyMarks.clear();
+            editor.whyMarks.putAll(answer.marks);
+        }
+
+        editor.answer(answer.message, answer.rich);
+
+        editor.refresh();
+    }
+
+    /**
+     * For a test, off the event thread: waits for every started ask's answer, not its paint; true when none is left.
+     */
+    boolean awaitWhy(long millis)
+    {
+        return awaitSettled(millis);
+    }
+
+    /** What a why ask needs of the setup, read on the event thread for the worker. */
+    static final class WhySetup
+    {
+        /** The setup's edge names to the reduced edges they were built from, to draw the router's routes. */
+        final Map<String, GraphReducer.ReducedEdge> edgesByName;
+
+        /** The reduction they were read from. */
+        final GraphReducer reducer;
+
+        private WhySetup(AutonomySession session)
+        {
+            this.reducer = session.getReducer();
+            this.edgesByName = reducer == null ? Collections.emptyMap() : session.builder(null).edgesByName();
+        }
+    }
+
+    /** What one why ask worked out, a message and lines to draw: finished before the event thread sees it. */
+    static final class WhyAnswer
+    {
+    /** The report, mark-up included when `rich`. */
+        private final String message;
+
+        private final boolean rich;
+
+        /** The lines to lay on the diagram, or null to leave what is drawn. */
+        private final Map<TileKey, List<TileAnnotation.Trace>> drawn;
+
+        /** The marks for the train's square and the stations (FR-159), or null to leave what is marked. */
+        private final Map<TileKey, TileAnnotation.ToolMark> marks;
+
+        WhyAnswer(String message, boolean rich, Map<TileKey,
+            List<TileAnnotation.Trace>> drawn)
+        {
+            this(message, rich, drawn, null);
+        }
+
+        WhyAnswer(String message, boolean rich, Map<TileKey,
+            List<TileAnnotation.Trace>> drawn,
+            Map<TileKey, TileAnnotation.ToolMark> marks)
+        {
+            this.message = message;
+            this.rich = rich;
+            this.drawn = drawn;
+            this.marks = marks;
+        }
+    }
+
+    /** Asks whether a train could get from one sensor to another and draws the route, off the shared reduction. */
+    void applyTest(TileKey tile, LayoutDiagramComponent component)
+    {
+        if (component == null || !component.isFeedback())
+        {
+            editor.say(editor.hint, I18n.t("autosetup.ui.labelPointNotStation"));
+            return;
+        }
+
+        if (editor.testFrom == null)
+        {
+            editor.testFrom = tile;
+            editor.traces.clear();
+            editor.waitFor(I18n.t("autosetup.ui.promptTestDestination"));
+            return;
+        }
+
+        if (editor.testFrom.equals(tile))
+        {
+            editor.say(editor.hint, I18n.t("autosetup.ui.testSameTile"));
+            return;
+        }
+
+        // Autonomy's route each way, else one only a hand send can take, drawn purple (FR-221)
+        Map<TileKey, Set<org.traincontrol.automationui.TilePorts.Side>> arrivals = editor.session.startingArrivals();
+
+        List<GraphReducer.ReducedEdge> there = editor.session.testPathForAutonomy(editor.testFrom, tile, arrivals);
+        List<GraphReducer.ReducedEdge> back = editor.session.testPathForAutonomy(tile, editor.testFrom, arrivals);
+
+        boolean thereByHand = there == null && (there = editor.session.testPath(editor.testFrom, tile, arrivals)) != null;
+        boolean backByHand = back == null && (back = editor.session.testPath(tile, editor.testFrom, arrivals)) != null;
+
+        editor.traces.clear();
+
+        trace(editor.traces, there, editor.testFrom, true, thereByHand);
+        trace(editor.traces, back, tile, false, backByHand);
+
+        // A shut square binds every tier; a purple leg says why autonomy would not take it.
+        Set<String> notes = new LinkedHashSet<>();
+
+        if (editor.session.shutTiles().contains(tile)) notes.add(I18n.f("autosetup.ui.testSquareIsOutOfService", editor.describeTile(tile)));
+
+        if (thereByHand || backByHand) notes.add(I18n.t("autosetup.ui.testColorLegend"));
+
+        // On every known railway a purple leg ends at a station left alone (D184).
+        Set<TileKey> leftAlone = editor.session.manualOnlyStations();
+
+        if (thereByHand && leftAlone.contains(tile)) notes.add(I18n.f("autosetup.ui.testNotAnAutoDestination", editor.describeTile(tile)));
+        if (backByHand && leftAlone.contains(editor.testFrom)) notes.add(I18n.f("autosetup.ui.testNotAnAutoDestination", editor.describeTile(editor.testFrom)));
+
+        StringBuilder said = new StringBuilder();
+
+        for (String note : notes) said.append("<br>").append(escape(note));
+
+        // Named: the sensors it calls at say where it went.
+        editor.answer(I18n.f("autosetup.ui.testBothWays",
+            escape(editor.describeTile(editor.testFrom)), escape(editor.describeTile(tile)),
+            leg(there), escape(via(there)), leg(back), legColor(thereByHand, true), legColor(backByHand, false)) + said,
+            true);
+
+        editor.lastTestFrom = editor.testFrom;
+        editor.lastTestTo = tile;
+
+        editor.testFrom = null;
+    }
+
+    static String escape(String text)
+    {
+        return text.replace("&", "&amp;").replace("<", "&lt;");
+    }
+
+    private String leg(List<GraphReducer.ReducedEdge> run)
+    {
+        return run == null ? I18n.t("autosetup.ui.testLegBlocked")
+            : I18n.f("autosetup.ui.testLegReachable", run.size());
+    }
+
+    /** The color a tested leg is drawn in, as `trace` draws it: purple where only a hand send takes it. */
+    private String legColor(boolean byHand, boolean forward)
+    {
+        return I18n.t(byHand ? "autosetup.ui.testColorPurple"
+            : forward ? "autosetup.ui.testColorYellow" : "autosetup.ui.testColorAmber");
+    }
+
+    /** Lays one leg of a route onto the squares it crosses, into the given map; `manualOnly` draws it purple. */
+    void trace(Map<TileKey,
+        List<TileAnnotation.Trace>> into,
+        List<GraphReducer.ReducedEdge> run,
+        TileKey from, boolean forward, boolean manualOnly)
+    {
+        if (run == null) return;
+
+        // The squares in order: each edge carries the track between its Points, which go back between them.
+        List<TileKey> seq = new ArrayList<>();
+        seq.add(from);
+
+        for (GraphReducer.ReducedEdge edge : run)
+        {
+            for (GraphReducer.TileStep step : edge.getPath()) seq.add(step.getTile());
+
+            seq.add(edge.getEnd());
+        }
+
+        for (int i = 0; i < seq.size(); i++)
+        {
+            TileKey at = seq.get(i);
+
+            // Which way the line enters and leaves; null at the run's ends, where it stops mid-square.
+            TilePorts.Side in = i == 0 ? null : towards(at, seq.get(i - 1));
+
+            TilePorts.Side out = i == seq.size() - 1 ? null : towards(at, seq.get(i + 1));
+
+            List<TileAnnotation.Trace> here = into.get(at);
+
+            if (here == null)
+            {
+                here = new ArrayList<>();
+                into.put(at, here);
+            }
+
+            here.add(new TileAnnotation.Trace(in, out, forward, manualOnly));
+        }
+    }
+
+    /** Which side of one square faces another, or null when not neighbors (a jump through a link). */
+    private TilePorts.Side towards(TileKey from, TileKey to)
+    {
+        return TileGraph.gridSideTowards(from, to);
+    }
+
+    /** The sensors a route calls at, in order, ends excluded, so a disputed route can be checked. */
+    private String via(List<GraphReducer.ReducedEdge> run)
+    {
+        if (run == null || run.size() < 2) return "";
+
+        List<String> names = new ArrayList<>();
+
+        for (int i = 0; i < run.size() - 1; i++) names.add(editor.describeTile(run.get(i).getEnd()));
+
+        // The space is here because Properties strips a value's leading whitespace.
+        return " " + I18n.f("autosetup.ui.testVia", String.join(", ", names));
     }
 }

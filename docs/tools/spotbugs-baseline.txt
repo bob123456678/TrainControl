@@ -610,8 +610,11 @@ SE_BAD_FIELD	org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu		here	1
 SE_BAD_FIELD	org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu		session	1
 SE_BAD_FIELD	org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu		station	1
 SE_BAD_FIELD	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel		WhyRenderer	1
+SE_BAD_FIELD	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel		annotations	1
 SE_BAD_FIELD	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel		blockingFor	1
+SE_BAD_FIELD	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel		bulk	1
 SE_BAD_FIELD	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel		chosenFinding	1
+SE_BAD_FIELD	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel		clicks	1
 SE_BAD_FIELD	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel		findingRelated	1
 SE_BAD_FIELD	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel		findingTiles	1
 SE_BAD_FIELD	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel		flowMarks	1
@@ -819,7 +822,7 @@ THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.automation.Layout$Configu
 THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.automationui.AutonomyCompanionStore	load		1
 THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.automationui.AutonomyCompanionStore	restoreSetup		1
 THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.gui.Startup	onTheEventThread		1
-THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	applyWhy		1
+THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.gui.autonomyeditor.EditorWhy	applyWhy		1
 THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.marklin.udp.NetworkProxy	readTcp		1
 UCF_USELESS_CONTROL_FLOW	org.traincontrol.marklin.file.CS2File	parseRoutes		1
 UC_USELESS_CONDITION	org.traincontrol.automation.Layout	bfs		1

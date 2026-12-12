@@ -1034,13 +1034,13 @@ public class testCancelUndoesAutonomyEdits
     private static void clearAllPlacements(final LayoutEditor editor) throws Exception
     {
         final java.lang.reflect.Method clear =
-            Reflect.method(editor.getAutonomyPanel().getClass(), "clearAllPlacements");
+            Reflect.method(Class.forName("org.traincontrol.gui.autonomyeditor.EditorBulkTools"), "clearAllPlacements");
 
         SwingUtilities.invokeAndWait(() ->
         {
             try
             {
-                clear.invoke(editor.getAutonomyPanel());
+                clear.invoke(Reflect.get(editor.getAutonomyPanel().getClass(), editor.getAutonomyPanel(), "bulk"));
             }
             catch (Exception failed)
             {
@@ -1138,13 +1138,13 @@ public class testCancelUndoesAutonomyEdits
     private static void click(final LayoutEditor editor, final TileKey square) throws Exception
     {
         final java.lang.reflect.Method cycle =
-            Reflect.method(editor.getAutonomyPanel().getClass(), "cycle", TileKey.class);
+            Reflect.method(Class.forName("org.traincontrol.gui.autonomyeditor.EditorClicks"), "cycle", TileKey.class);
 
         SwingUtilities.invokeAndWait(() ->
         {
             try
             {
-                cycle.invoke(editor.getAutonomyPanel(), square);
+                cycle.invoke(Reflect.get(editor.getAutonomyPanel().getClass(), editor.getAutonomyPanel(), "clicks"), square);
             }
             catch (Exception failed)
             {

@@ -443,7 +443,7 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
     }
 
     /**
-     * The sixth door: the autonomy editor's "why is this train not moving" tool.  `AutonomyEditorPanel.applyWhy` must
+     * The sixth door: the autonomy editor's "why is this train not moving" tool.  `EditorWhy.applyWhy` must
      * not ask the synchronized `Layout.explainDestinations` straight from the click, as `findPaths` can hold the
      * monitor with nothing running (OB-047); the question goes to `WhyRenderer` and the answer is painted by an
      * `invokeLater`.
@@ -462,11 +462,11 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
 
         final java.lang.reflect.Method why = theWhyTool();
 
-        whileTheRailwayIsHeld("AutonomyEditorPanel.applyWhy", () ->
+        whileTheRailwayIsHeld("EditorWhy.applyWhy", () ->
         {
             try
             {
-                why.invoke(panel, occupied, drawn);
+                why.invoke(Reflect.get(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, panel, "whyAnswers"), occupied, drawn);
             }
             catch (Exception failed)
             {
@@ -734,7 +734,7 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
         {
             try
             {
-                why.invoke(panel, occupied, drawn);
+                why.invoke(Reflect.get(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, panel, "whyAnswers"), occupied, drawn);
             }
             catch (Exception failed)
             {
@@ -887,7 +887,7 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
     /** The tool itself, which is private and reached from a mouse listener. */
     private static java.lang.reflect.Method theWhyTool() throws Exception
     {
-        java.lang.reflect.Method why = org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class
+        java.lang.reflect.Method why = Class.forName("org.traincontrol.gui.autonomyeditor.EditorWhy")
             .getDeclaredMethod("applyWhy", org.traincontrol.automationui.TileGraph.TileKey.class,
                 org.traincontrol.base.LayoutDiagramComponent.class);
 
@@ -900,9 +900,9 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
     private static boolean awaitWhy(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel) throws Exception
     {
         java.lang.reflect.Method waiting =
-            Reflect.method(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, "awaitWhy", long.class);
+            Reflect.method(Class.forName("org.traincontrol.gui.autonomyeditor.EditorWhy"), "awaitWhy", long.class);
 
-        return (Boolean) waiting.invoke(panel, 60000L);
+        return (Boolean) waiting.invoke(Reflect.get(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, panel, "whyAnswers"), 60000L);
     }
 
     /**

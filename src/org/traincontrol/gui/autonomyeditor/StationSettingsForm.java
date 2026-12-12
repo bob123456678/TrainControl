@@ -1129,7 +1129,7 @@ final class StationSettingsForm
             }
 
             final JComboBox<String> choice = same ? window.departChoices.get(entry.getKey())
-                : window.new Choice(at -> window.actAlone(() -> window.editor.setRunDirection(window.tile, entry.getKey(), answers.get(at), false)),
+                : window.new Choice(at -> window.actAlone(() -> window.editor.annotations.setRunDirection(window.tile, entry.getKey(), answers.get(at), false)),
                     labels.toArray(new String[0]));
 
             choice.setName("station.depart." + y);

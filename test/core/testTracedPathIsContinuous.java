@@ -57,7 +57,7 @@ public class testTracedPathIsContinuous
     }
 
     /**
-     * Every run of track the reduction knows is a chain of neighboring squares, built the way AutonomyEditorPanel.trace
+     * Every run of track the reduction knows is a chain of neighboring squares, built the way EditorWhy.trace
      * builds it: the squares between two sensors, with the sensors themselves put back in between.
      */
     @Test

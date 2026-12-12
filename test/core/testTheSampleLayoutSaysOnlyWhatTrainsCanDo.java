@@ -422,20 +422,7 @@ public class testTheSampleLayoutSaysOnlyWhatTrainsCanDo
     /** A click on a square in the editor, as the mouse gives it. */
     private static void click(final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel, final TileKey square) throws Exception
     {
-        final java.lang.reflect.Method cycle =
-            Reflect.method(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, "cycle", TileKey.class);
-
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                cycle.invoke(panel, square);
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
-        });
+        AutonomySessionFixture.leftClick(panel, square);
     }
 
     /** A session on a folder of the sample, opened on the model's pages. */
