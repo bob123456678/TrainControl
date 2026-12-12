@@ -6234,9 +6234,19 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     {
         // Owed before the question, so an editor closing in between still finds it
         syncOwed.set(true);
-
-        return runTheOwedSync();
+        final LayoutDiagram before = shownDiagram();
+        int synced = runTheOwedSync();
+        // Whichever door owed it, the diagram, its cache and the page windows follow pages it read again
+        if (before != shownDiagram())
+        {
+            redrawRouteSquaresOrRebuild(before);
+            this.followedTo = shownDiagram();
+        }
+        return synced;
     }
+
+    /** The page an owed sync's follow rebuilt the diagram from, so the door that owed it does not rebuild it again. */
+    private volatile LayoutDiagram followedTo;
 
     /**
      * The owed sync, run now unless an editor is open or on its way; SYNC_OWED when it stays owed, another took it, or
@@ -14619,11 +14629,31 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // Revert preference for graph UI
     }
 
+    /** The page the main diagram was last drawn from, for its page ID once its pages are read again. */
+    private LayoutDiagram drawnPage;
+
+    /** Where page `shown` (at `at`, page ID `id`) is listed now: there, by name, by page ID; else the first page. */
+    private int whereThePageIsNow(Object shown, int at, String id)
+    {
+        javax.swing.ListModel<?> listed = this.LayoutList.getModel();
+        if (shown == null) return 0;
+        if (at >= 0 && at < listed.getSize() && shown.equals(listed.getElementAt(at))) return at;
+        for (int i = 0; i < listed.getSize(); i++) if (shown.equals(listed.getElementAt(i))) return i;
+        for (int i = 0; id != null && i < listed.getSize(); i++)
+        {
+            LayoutDiagram page = this.model.getLayout(String.valueOf(listed.getElementAt(i)));
+            if (page != null && id.equals(page.getPageId())) return i;
+        }
+        return 0;
+    }
+
     /** The page list and the autonomy setup follow pages read again as new objects, as after a page edit. */
     private void followThePagesReadAgain()
     {
-        // The first page where none was shown
-        int oldIndex = Math.max(0, this.LayoutList.getSelectedIndex());
+        Object shown = this.LayoutList.getSelectedItem();
+        int at = this.LayoutList.getSelectedIndex();
+        LayoutDiagram drawn = this.drawnPage;
+        String id = drawn != null && shown != null && shown.equals(drawn.getName()) ? drawn.getPageId() : null;
 
         // Update list of pages
         if (this.model.getLayoutList() != null && !this.model.getLayoutList().isEmpty())
@@ -14631,11 +14661,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             this.LayoutList.setModel(new DefaultComboBoxModel(this.model.getLayoutList().toArray()));
         }
 
-        // Restore index
-        if (this.LayoutList.getModel().getSize() > oldIndex)
-        {
-            this.LayoutList.setSelectedIndex(oldIndex);
-        }
+        if (this.LayoutList.getModel().getSize() > 0) this.LayoutList.setSelectedIndex(whereThePageIsNow(shown, at, id));
 
         // The old LayoutDiagram objects are gone: the session is reset and the running configuration put back, as
         // editing the diagram is not a request to switch autonomy off.
@@ -18584,9 +18610,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         if (before == null || before != shownDiagram())
         {
             followIfReadAgain(before);
-
-            repaintLayout();
-
+            if (this.followedTo == null || this.followedTo != shownDiagram()) repaintLayout();
             return;
         }
 
@@ -18678,6 +18702,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             Object page = this.LayoutList.getSelectedItem();
             Integer tiles = this.layoutSizes.get(String.valueOf(this.SizeList.getSelectedItem()));
             LayoutDiagram diagram = page == null || tiles == null ? null : this.model.getLayout(page.toString());
+            if (diagram != null) this.drawnPage = diagram;
 
             shown.complete(diagram == null ? null : new java.util.AbstractMap.SimpleImmutableEntry<>(diagram, tiles));
         };

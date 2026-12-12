@@ -35,7 +35,7 @@ public class testASlowStationCannotHangTheWindow
         "\\b(?:Util\\s*\\.\\s*(?:downloadFile|getLatestReleaseInfo)|CS2File\\s*\\.\\s*(?:fetchURL|fetchText|readPicture"
         + "|ping)|CSDetect\\s*\\.\\s*\\w+)\\s*\\("
         + "|\\b(?:model|getModel\\(\\))\\s*\\.\\s*(?:syncWithCS2|getRenameProposals|getLocomotivesToRenameFromImport"
-        + "|syncLayouts)\\s*\\(|(?<![\\w])(" + String.join("|", REACHES_A_READ) + ")\\s*\\(");
+        + "|syncLayouts|refreshLayouts)\\s*\\(|(?<![\\w])(" + String.join("|", REACHES_A_READ) + ")\\s*\\(");
 
     /** Every call onto a station read, keyed `File.java#member`; the value begins `OFF THE EVENT THREAD: ` or `ON ...`. */
     private static final Map<String, String> ALLOWED = entries(
@@ -43,6 +43,8 @@ public class testASlowStationCannotHangTheWindow
         "TrainControlUI.java#syncHolding = OFF THE EVENT THREAD: BusyDialog.run's worker, or the caller's thread when"
             + " that is not the event thread",
         "TrainControlUI.java#repaintIcon = OFF THE EVENT THREAD: the ImageLoader executor",
+        "TrainControlUI.java#layoutEditingComplete = OFF THE EVENT THREAD: its own refresh thread",
+        "LayoutFileActions.java#combineOnAWorker = OFF THE EVENT THREAD: its worker",
         "TrainControlUI.java#renderActiveLoc = OFF THE EVENT THREAD: the ImageLoaderLoc executor",
         "UpdateFlow.java#downloadTheUpdate = OFF THE EVENT THREAD: its own thread",
         "LocomotiveIconActions.java#cropTheCentralStationPicture = OFF THE EVENT THREAD: BusyDialog.run's worker",
