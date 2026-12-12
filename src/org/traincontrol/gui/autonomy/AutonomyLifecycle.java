@@ -31,6 +31,7 @@ import java.io.File;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import org.json.JSONObject;
 
 /** The autonomy session's life, and the menu, strip and Auto tabs mounted around it. */
 public final class AutonomyLifecycle
@@ -141,6 +142,40 @@ public final class AutonomyLifecycle
     public AutonomyRun run()
     {
         return run;
+    }
+
+    /** How the railway was built and the railway it describes; the old-file import keeps it with its setup snapshot. */
+    static final class SettingsAsBuiltNote
+    {
+        private final Object railway;
+
+        private final JSONObject settings;
+
+        private SettingsAsBuiltNote(Object railway, JSONObject settings)
+        {
+            this.railway = railway;
+            this.settings = settings;
+        }
+    }
+
+    /** How the railway was built, for a door that may put the setup back (OB-343); null where it is not known. */
+    SettingsAsBuiltNote noteSettingsAsBuilt()
+    {
+        Object railway = ui.getModel() == null ? null : ui.getModel().getAutoLayoutIfLoaded();
+
+        JSONObject built = run.settingsAsBuilt();
+
+        if (railway == null || railway != run.settingsBuiltFor() || built == null) return null;
+
+        return new SettingsAsBuiltNote(railway, new JSONObject(built.toString()));
+    }
+
+    /** Restores the record from a note (null is ignored), only for the railway the note was taken from. */
+    void putSettingsAsBuiltBack(SettingsAsBuiltNote noted)
+    {
+        if (noted == null || noted.railway != run.settingsBuiltFor()) return;
+
+        run.setSettingsAsBuilt(new JSONObject(noted.settings.toString()));
     }
 
     public AutonomyConfigurationsPanel getAutonomyViewerPanel()

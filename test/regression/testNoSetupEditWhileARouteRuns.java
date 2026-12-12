@@ -32,6 +32,7 @@ import static regression.testTheImportDoorReadsAnOldFile.openTheWindow;
 import static regression.testTheImportDoorReadsAnOldFile.putTheFolderBack;
 import support.Components;
 import support.Reflect;
+import org.traincontrol.gui.autonomy.AutonomyMenu;
 
 /**
  * No setup edit is made while a route runs with autonomy idle, at any door that refuses one while autonomy is busy
@@ -838,7 +839,7 @@ public class testNoSetupEditWhileARouteRuns
             final Object autonomyMenu = autonomyMenu(ui);
 
             final java.lang.reflect.Method deleteEverything = autonomyMenu.getClass()
-                .getDeclaredMethod("deleteEverything", TrainControlUI.class, AutonomySession.class);
+                .getDeclaredMethod("deleteEverything", AutonomyMenu.Manage.class, AutonomySession.class);
 
             deleteEverything.setAccessible(true);
 
@@ -1277,7 +1278,7 @@ public class testNoSetupEditWhileARouteRuns
             final Object panel = ui.getAutonomyViewerPanel();
             final Object autonomyMenu = autonomyMenu(ui);
             final java.lang.reflect.Method deleteEverything = autonomyMenu.getClass()
-                .getDeclaredMethod("deleteEverything", TrainControlUI.class, AutonomySession.class);
+                .getDeclaredMethod("deleteEverything", AutonomyMenu.Manage.class, AutonomySession.class);
 
             deleteEverything.setAccessible(true);
 

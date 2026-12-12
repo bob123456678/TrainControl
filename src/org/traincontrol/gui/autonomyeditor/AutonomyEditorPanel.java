@@ -117,16 +117,13 @@ public class AutonomyEditorPanel extends JPanel
         boolean aRunHoldsTheSetup();
         void applyTrainLength(Locomotive l, int units);
         boolean canTrainLandOn(String locomotive, TileKey to);
-        Window dialogParent();
         boolean dropTrainByPaste(String locomotive, TileKey to);
         void flashSquare(TileKey tile);
         java.awt.Frame frame();
         Locomotive getActiveLoc();
         boolean isActivePausesAlone();
-        boolean isLayoutEditorOpen();
         void openAutonomyEditor(TileKey station, Consumer<AutonomyEditorPanel> then);
         void openLocomotiveAutonomySettings(Locomotive l);
-        void pressFromWindow(Window from, Runnable handler);
         void pressIsActive(AutonomySession setup, Locomotive train, boolean active);
         void rebuildRunningLayoutFromSetup(boolean sayIfDeclined, Set<String> placementsJustEdited);
         boolean refuseWhileARunHoldsTheSetup(Component source);

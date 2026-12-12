@@ -8,6 +8,8 @@ import java.util.List;
 import javax.swing.GroupLayout;
 import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
+import javax.swing.JLabel;
+import javax.swing.JList;
 import javax.swing.JComponent;
 import javax.swing.JOptionPane;
 import javax.swing.JPanel;
@@ -17,14 +19,14 @@ import javax.swing.SwingUtilities;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.Route;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.util.ControlHints;
+import org.traincontrol.util.Preference;
 import org.traincontrol.util.I18n;
 
 /**
  * The Auto tab's settings: loading every control from the railway, and the handler each control calls when it is let
  * go, which writes the setting or, while a run holds the setup, refuses and puts the tab back.  The controls are the
- * window's, reached through its accessors; every field stays on `TrainControlUI`.
+ * window's form's, handed over once in its constructor.
  */
 public final class AutonomySettingsTab
 {
@@ -34,14 +36,53 @@ public final class AutonomySettingsTab
         void applyAutoRouteListSelections();
         AutonomySession autonomySession();
         AutonomySession getAutonomySession();
+        java.awt.Frame frame();
         org.traincontrol.model.ViewListener getModel();
         boolean isAutoLayoutRunning();
         void refreshActivateRoutesControls();
+        void refreshRouteList();
         boolean refuseWhileARunHoldsTheSetup(java.awt.Component source);
         boolean refuseWhileARunHoldsTheSetup(java.awt.Component source, Runnable putBack);
         String whyNonAtomicRoutesAreRefused();
     }
-    private final TrainControlUI ui;
+
+    /** The Auto tab's settings controls, drawn by the window's form and handed over once. */
+    public static final class Controls
+    {
+        final JComboBox<String> algorithmType;
+        final JLabel jLabel2;
+        final JCheckBox atomicRoutes, simulate, toggleSpecifiedRoutes, turnOffFunctionsOnArrival,
+            turnOnFunctionsOnDeparture;
+        final JList<Route> autoRouteList;
+        final JSlider defaultLocSpeed, maxActiveTrains, maxDelay, maxLocInactiveSeconds, maximumLatency, minDelay,
+            preArrivalSpeedReduction;
+
+        public Controls(JComboBox<String> algorithmType, JLabel jLabel2, JCheckBox atomicRoutes,
+            JList<Route> autoRouteList, JSlider defaultLocSpeed, JSlider maxActiveTrains, JSlider maxDelay,
+            JSlider maxLocInactiveSeconds, JSlider maximumLatency, JSlider minDelay, JSlider preArrivalSpeedReduction,
+            JCheckBox simulate, JCheckBox toggleSpecifiedRoutes, JCheckBox turnOffFunctionsOnArrival,
+            JCheckBox turnOnFunctionsOnDeparture)
+        {
+            this.algorithmType = algorithmType;
+            this.jLabel2 = jLabel2;
+            this.atomicRoutes = atomicRoutes;
+            this.autoRouteList = autoRouteList;
+            this.defaultLocSpeed = defaultLocSpeed;
+            this.maxActiveTrains = maxActiveTrains;
+            this.maxDelay = maxDelay;
+            this.maxLocInactiveSeconds = maxLocInactiveSeconds;
+            this.maximumLatency = maximumLatency;
+            this.minDelay = minDelay;
+            this.preArrivalSpeedReduction = preArrivalSpeedReduction;
+            this.simulate = simulate;
+            this.toggleSpecifiedRoutes = toggleSpecifiedRoutes;
+            this.turnOffFunctionsOnArrival = turnOffFunctionsOnArrival;
+            this.turnOnFunctionsOnDeparture = turnOnFunctionsOnDeparture;
+        }
+    }
+
+    private final Main ui;
+    private final Controls controls;
 
     /** Set while the routing dropdown is put back by us, so its ActionEvent does not re-enter the listener. */
     private boolean restoringRoutingLogic = false;
@@ -64,9 +105,10 @@ public final class AutonomySettingsTab
     /** Whether this session has already carried the pre-3.0.0 routing preference across; the state cannot say. */
     private boolean pathPreferenceCarried = false;
 
-    public AutonomySettingsTab(TrainControlUI ui)
+    public AutonomySettingsTab(Main ui, Controls controls)
     {
         this.ui = ui;
+        this.controls = controls;
     }
 
     /**
@@ -80,17 +122,18 @@ public final class AutonomySettingsTab
             {
                 if (this.ui.getModel().hasAutoLayout())
                 {
-                    if (!this.ui.refuseWhileARunHoldsTheSetup(this.ui, this.ui::applyAutoRouteListSelections))
+                    if (!this.ui.refuseWhileARunHoldsTheSetup(this.ui.frame(), this.ui::applyAutoRouteListSelections))
                     {
                         // Collect IDs of all selected routes
                         List<Integer> activateRouteIDs = new ArrayList<>();
 
-                        for (Route r:  this.ui.autoRouteList().getSelectedValuesList()) activateRouteIDs.add(r.getId());
+                        for (Route r : this.controls.autoRouteList.getSelectedValuesList())
+                            activateRouteIDs.add(r.getId());
 
                         // Push back into the model
                         this.ui.getModel().getAutoLayout().setActivateRouteIDs(activateRouteIDs);
                         this.ui.getModel().applyAutonomyRouteActivations();
-                        this.ui.routeListPanel().refreshRouteList();
+                        this.ui.refreshRouteList();
                     }
                 }
             });
@@ -105,13 +148,13 @@ public final class AutonomySettingsTab
 
         SwingUtilities.invokeLater(() ->
             {
-                if (!this.ui.refuseWhileARunHoldsTheSetup(this.ui))
+                if (!this.ui.refuseWhileARunHoldsTheSetup(this.ui.frame()))
                 {
                     this.ui.getModel().getAutoLayout().setActivateRoutes(!this.ui.getModel().getAutoLayout().isActivateRoutes());
                     this.ui.getModel().applyAutonomyRouteActivations();
                 }
 
-                this.ui.toggleSpecifiedRoutes().setSelected(this.ui.getModel().getAutoLayout().isActivateRoutes());
+                this.controls.toggleSpecifiedRoutes.setSelected(this.ui.getModel().getAutoLayout().isActivateRoutes());
 
                 this.ui.refreshActivateRoutesControls();
             });
@@ -143,7 +186,7 @@ public final class AutonomySettingsTab
         }
         catch (Exception e)
         {
-            JOptionPane.showMessageDialog(this.ui, e.getMessage());
+            JOptionPane.showMessageDialog(this.ui.frame(), e.getMessage());
             loadAutoLayoutSettings();
         }
     }
@@ -169,7 +212,7 @@ public final class AutonomySettingsTab
     /** The trains-at-once slider, let go. */
     public void maxActiveTrainsMouseReleased(MouseEvent evt)
     {
-        letGo(evt, ui.maxActiveTrains(), Layout::setMaxActiveTrains);
+        letGo(evt, controls.maxActiveTrains, Layout::setMaxActiveTrains);
     }
 
     /** The maximum latency slider, let go. */
@@ -177,21 +220,21 @@ public final class AutonomySettingsTab
     {
         letGo(evt, () ->
         {
-            this.ui.getModel().getAutoLayout().setMaxLatency(this.ui.maximumLatency().getValue());
-            this.ui.maximumLatency().setValue(this.ui.getModel().getAutoLayout().getMaxLatency());
+            this.ui.getModel().getAutoLayout().setMaxLatency(this.controls.maximumLatency.getValue());
+            this.controls.maximumLatency.setValue(this.ui.getModel().getAutoLayout().getMaxLatency());
         });
     }
 
     /** The functions-on-departure box, let go. */
     public void turnOnFunctionsOnDepartureMouseReleased(MouseEvent evt)
     {
-        letGo(evt, ui.turnOnFunctionsOnDeparture(), Layout::setTurnOnFunctionsOnDeparture);
+        letGo(evt, controls.turnOnFunctionsOnDeparture, Layout::setTurnOnFunctionsOnDeparture);
     }
 
     /** The functions-off-on-arrival box, let go. */
     public void turnOffFunctionsOnArrivalMouseReleased(MouseEvent evt)
     {
-        letGo(evt, ui.turnOffFunctionsOnArrival(), Layout::setTurnOffFunctionsOnArrival);
+        letGo(evt, controls.turnOffFunctionsOnArrival, Layout::setTurnOffFunctionsOnArrival);
     }
 
     /**
@@ -202,13 +245,13 @@ public final class AutonomySettingsTab
         letGo(evt, () ->
         {
             // Only switching OFF can be refused (while lengths are missing); going back to atomic is always safe.
-            if (!this.ui.atomicRoutes().isSelected())
+            if (!this.controls.atomicRoutes.isSelected())
             {
                 String why = this.ui.whyNonAtomicRoutesAreRefused();
 
                 if (why != null)
                 {
-                    JOptionPane.showMessageDialog(this.ui, why);
+                    JOptionPane.showMessageDialog(this.ui.frame(), why);
 
                     // The tick goes back, as every other refusal on this panel puts it; the setting is never
                     // touched.
@@ -218,38 +261,38 @@ public final class AutonomySettingsTab
                 }
             }
 
-            this.ui.getModel().getAutoLayout().setAtomicRoutes(this.ui.atomicRoutes().isSelected());
+            this.ui.getModel().getAutoLayout().setAtomicRoutes(this.controls.atomicRoutes.isSelected());
         });
     }
 
     /** The pre-arrival speed reduction slider, let go. */
     public void preArrivalSpeedReductionMouseReleased(MouseEvent evt)
     {
-        letGo(evt, ui.preArrivalSpeedReduction(), (auto, v) -> auto.setPreArrivalSpeedReduction(v / 100.0));
+        letGo(evt, controls.preArrivalSpeedReduction, (auto, v) -> auto.setPreArrivalSpeedReduction(v / 100.0));
     }
 
     /** The default speed slider, let go. */
     public void defaultLocSpeedMouseReleased(MouseEvent evt)
     {
-        letGo(evt, ui.defaultLocSpeed(), Layout::setDefaultLocSpeed);
+        letGo(evt, controls.defaultLocSpeed, Layout::setDefaultLocSpeed);
     }
 
     /** The maximum delay slider, let go. */
     public void maxDelayMouseReleased(MouseEvent evt)
     {
-        letGo(evt, ui.maxDelay(), Layout::setMaxDelay);
+        letGo(evt, controls.maxDelay, Layout::setMaxDelay);
     }
 
     /** The inactive-minutes slider, let go. */
     public void maxLocInactiveSecondsMouseReleased(MouseEvent evt)
     {
-        letGo(evt, ui.maxLocInactiveSeconds(), (auto, v) -> auto.setMaxLocInactiveSeconds(v * 60));
+        letGo(evt, controls.maxLocInactiveSeconds, (auto, v) -> auto.setMaxLocInactiveSeconds(v * 60));
     }
 
     /** The minimum delay slider, let go. */
     public void minDelayMouseReleased(MouseEvent evt)
     {
-        letGo(evt, ui.minDelay(), Layout::setMinDelay);
+        letGo(evt, controls.minDelay, Layout::setMinDelay);
     }
 
     /**
@@ -292,23 +335,23 @@ public final class AutonomySettingsTab
     {
         org.traincontrol.automation.Layout auto = this.ui.getModel().getAutoLayout();
 
-        this.ui.minDelay().setValue(auto.getMinDelay());
-        this.ui.maxDelay().setValue(auto.getMaxDelay());
-        this.ui.defaultLocSpeed().setValue(auto.getDefaultLocSpeed());
-        this.ui.preArrivalSpeedReduction().setValue((int) Math.round(auto.getPreArrivalSpeedReduction() * 100));
-        this.ui.maxLocInactiveSeconds().setValue(Double.valueOf(auto.getMaxLocInactiveSeconds() / 60).intValue());
-        this.ui.maxActiveTrains().setValue(auto.getMaxActiveTrains());
+        this.controls.minDelay.setValue(auto.getMinDelay());
+        this.controls.maxDelay.setValue(auto.getMaxDelay());
+        this.controls.defaultLocSpeed.setValue(auto.getDefaultLocSpeed());
+        this.controls.preArrivalSpeedReduction.setValue((int) Math.round(auto.getPreArrivalSpeedReduction() * 100));
+        this.controls.maxLocInactiveSeconds.setValue(Double.valueOf(auto.getMaxLocInactiveSeconds() / 60).intValue());
+        this.controls.maxActiveTrains.setValue(auto.getMaxActiveTrains());
         // Shown, never chosen: a simulation simulates (FR-267)
-        this.ui.simulate().setSelected(auto.isSimulate());
-        this.ui.simulate().setEnabled(false);
-        this.ui.atomicRoutes().setSelected(auto.isAtomicRoutes());
-        this.ui.turnOffFunctionsOnArrival().setSelected(auto.isTurnOffFunctionsOnArrival());
-        this.ui.turnOnFunctionsOnDeparture().setSelected(auto.isTurnOnFunctionsOnDeparture());
-        this.ui.maximumLatency().setValue(auto.getMaxLatency());
+        this.controls.simulate.setSelected(auto.isSimulate());
+        this.controls.simulate.setEnabled(false);
+        this.controls.atomicRoutes.setSelected(auto.isAtomicRoutes());
+        this.controls.turnOffFunctionsOnArrival.setSelected(auto.isTurnOffFunctionsOnArrival());
+        this.controls.turnOnFunctionsOnDeparture.setSelected(auto.isTurnOnFunctionsOnDeparture());
+        this.controls.maximumLatency.setValue(auto.getMaxLatency());
 
         // The routing rule, pulled from the layout like every other setting here (MT-226), so the control shows the
         // rule of the configuration that runs.
-        if (this.ui.algorithmType() != null)
+        if (this.controls.algorithmType != null)
         {
             migrateStoredPathPreference(this.ui.getModel().getAutoLayout());
 
@@ -320,21 +363,21 @@ public final class AutonomySettingsTab
     /** Puts what the chosen routing rule does onto its control, so ten similar options can be told apart (OB-163). */
     void refreshRoutingLogicTooltip()
     {
-        if (this.ui.algorithmType() == null) return;
+        if (this.controls.algorithmType == null) return;
 
         String general = I18n.t("ui.main.tooltip.routingLogic");
 
-        int at = this.ui.algorithmType().getSelectedIndex();
+        int at = this.controls.algorithmType.getSelectedIndex();
 
         if (at < 0 || at >= ROUTING_ORDER.length)
         {
-            ControlHints.setToolTipAtRest(this.ui.algorithmType(), general);
+            ControlHints.setToolTipAtRest(this.controls.algorithmType, general);
 
             return;
         }
 
         // HTML so the two paragraphs wrap.
-        ControlHints.setToolTipAtRest(this.ui.algorithmType(), "<html><p width=\"420\">" + general + "<br><br>"
+        ControlHints.setToolTipAtRest(this.controls.algorithmType, "<html><p width=\"420\">" + general + "<br><br>"
             + I18n.t("autolayout.ui.tooltip.pathPreference" + ROUTING_ORDER[at].name())
             + "</p></html>");
     }
@@ -342,7 +385,8 @@ public final class AutonomySettingsTab
     /** Puts the dropdown back to the rule in force with the flag held, so the listener stays quiet. */
     public void restoreRoutingLogicSelection()
     {
-        if (this.ui.algorithmType() == null || this.ui.getModel() == null || !this.ui.getModel().hasAutoLayout()) return;
+        if (this.controls.algorithmType == null || this.ui.getModel() == null || !this.ui.getModel().hasAutoLayout())
+            return;
 
         Layout.PathPreference now = this.ui.getModel().getAutoLayout().getPathPreference();
 
@@ -354,7 +398,7 @@ public final class AutonomySettingsTab
             {
                 if (ROUTING_ORDER[at] == now)
                 {
-                    this.ui.algorithmType().setSelectedIndex(at);
+                    this.controls.algorithmType.setSelectedIndex(at);
 
                     // Inside the flag the listener is suppressed, so ask for the tooltip here too.
                     refreshRoutingLogicTooltip();
@@ -372,15 +416,15 @@ public final class AutonomySettingsTab
     /** Fills in the routing dropdown (MT-226) without touching its layout: a GroupLayout.replace can stop the start. */
     public void mountRoutingLogic()
     {
-        final JComboBox<String> algorithmType = this.ui.algorithmType();
+        final JComboBox<String> algorithmType = this.controls.algorithmType;
 
         if (algorithmType == null) return;
 
         // Translated at runtime: the form's English label is not ours to edit.
-        if (this.ui.jLabel2() != null)
+        if (this.controls.jLabel2 != null)
         {
-            this.ui.jLabel2().setText(I18n.t("ui.main.routingLogic"));
-            this.ui.jLabel2().setToolTipText(I18n.t("ui.main.tooltip.routingLogic"));
+            this.controls.jLabel2.setText(I18n.t("ui.main.routingLogic"));
+            this.controls.jLabel2.setToolTipText(I18n.t("ui.main.tooltip.routingLogic"));
         }
 
         algorithmType.removeAllItems();
@@ -411,7 +455,7 @@ public final class AutonomySettingsTab
                 if (this.ui.getModel().hasAutoLayout())
                 {
                     // Back before the modal message: a rule changed mid-run would leave two in force.
-                    if (!this.ui.refuseWhileARunHoldsTheSetup(this.ui, () ->
+                    if (!this.ui.refuseWhileARunHoldsTheSetup(this.ui.frame(), () ->
                         {
                             this.ui.applyAutoRouteListSelections();
                             restoreRoutingLogicSelection();
@@ -467,7 +511,7 @@ public final class AutonomySettingsTab
 
         final String legacy = "AutonomyPathPreference";
 
-        String was = TrainControlUI.getPrefs().get(legacy, null);
+        String was = Preference.node().get(legacy, null);
 
         if (was == null) return;
 
@@ -480,7 +524,7 @@ public final class AutonomySettingsTab
         // A legacy autonomy.json can carry a rule getGlobal cannot see.
         if (live.getPathPreference() != Layout.PathPreference.RANDOM)
         {
-            TrainControlUI.getPrefs().remove(legacy);
+            Preference.node().remove(legacy);
 
             return;
         }
@@ -488,7 +532,7 @@ public final class AutonomySettingsTab
         if (stored != null && stored.getGlobal("pathPreference") != null)
         {
             // The configuration has its own answer: the old one is stale.
-            TrainControlUI.getPrefs().remove(legacy);
+            Preference.node().remove(legacy);
 
             return;
         }
@@ -502,7 +546,7 @@ public final class AutonomySettingsTab
             this.pathPreferenceCarried = true;
 
             // The old key goes only once the new home has it.
-            if (persistPathPreference(option, false)) TrainControlUI.getPrefs().remove(legacy);
+            if (persistPathPreference(option, false)) Preference.node().remove(legacy);
         }
         catch (Exception e)
         {

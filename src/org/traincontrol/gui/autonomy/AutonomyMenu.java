@@ -14,8 +14,6 @@ import javax.swing.event.MenuEvent;
 import javax.swing.event.MenuListener;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.LayoutDiagram;
-import org.traincontrol.gui.EditorWindows;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
@@ -32,38 +30,49 @@ import org.traincontrol.util.I18n;
 public class AutonomyMenu extends JMenu
 {
     /** What the Autonomy menu asks of the main window; each member is documented where `TrainControlUI` implements it. */
-    public interface Main
+    public interface Main extends Manage
     {
         boolean aRunHoldsTheSetup();
         boolean anEditorIsOpenOrOnItsWay();
-        AutonomyLifecycle autonomyLifecycle();
-        void autonomyMenuActed();
         boolean autonomyMenuIsUsable();
-        void autonomySetupDeleted();
         boolean canCreateNewLayout();
         void createNewLayout();
         void downloadCentralStationLayout();
-        EditorWindows editorWindows();
-        String getActiveDiagramConfiguration();
+        void forceEndAutonomy();
         AutonomySession getAutonomySession();
         AutonomyConfigurationsPanel getAutonomyViewerPanel();
         org.traincontrol.model.ViewListener getModel();
         boolean hasPagesToDownload();
         String heldLayoutFolder();
+        boolean isAutonomyBusy();
         boolean isCentralStationConnected();
         boolean isRemoteLayout();
         List<String> locomotivesMoving();
-        boolean refuseWhileARunHoldsTheSetup(Component source);
+        void openAutonomyEditorOnPage(String page);
         boolean refuseWhileARunHoldsTheSetup(Component source, Runnable putBack);
-        boolean refuseWhileEditorOpen();
         void reloadActiveDiagramConfiguration();
         void showAutonomySettingsTab();
+        void showOpenEditor();
+        String whyAutonomyEditorCannotOpen();
         String whyAutonomyIsUnavailable();
         String whyTheSetupCannotBeRead();
     }
-    private final TrainControlUI ui;
 
-    public AutonomyMenu(TrainControlUI ui)
+    /** What the Manage list asks of the main window, from the Autonomy menu and the configurations panel alike. */
+    public interface Manage
+    {
+        AutonomyLifecycle autonomyLifecycle();
+        void autonomyMenuActed();
+        void autonomySetupDeleted();
+        java.awt.Frame frame();
+        String getActiveDiagramConfiguration();
+        boolean refuseWhileARunHoldsTheSetup(Component source);
+        boolean refuseWhileEditorOpen();
+    }
+
+    private final Main ui;
+
+    public AutonomyMenu(Main ui)
     {
         super(I18n.t("autosetup.ui.menuAutonomy"));
 
@@ -138,18 +147,18 @@ public class AutonomyMenu extends JMenu
         }
 
         // First, as the only thing that can be done.
-        insert(goToOpenEditorItem(ui), 0);
+        insert(goToOpenEditorItem(ui::showOpenEditor), 0);
 
         // Under the item it belongs to: addSeparator appends.
         insertSeparator(1);
     }
 
     /** Go to the Opened Editor, which brings the open editor forward (OB-033): every menu an editor holds offers it. */
-    public static JMenuItem goToOpenEditorItem(TrainControlUI ui)
+    public static JMenuItem goToOpenEditorItem(Runnable showOpenEditor)
     {
         JMenuItem item = new JMenuItem(I18n.t("autosetup.ui.menuGoToOpenEditor"));
 
-        item.addActionListener(e -> ui.editorWindows.showOpenEditor());
+        item.addActionListener(e -> showOpenEditor.run());
 
         return item;
     }
@@ -350,7 +359,7 @@ public class AutonomyMenu extends JMenu
             // Documentation; this item asks the editor's own refusals as well, at rest, through
             // `whyAutonomyEditorCannotOpen` as DiagramAutonomyContextMenu.addSetupMenu does, rather than re-deriving
             // them by hand.
-            String editRefusal = ui.editorWindows().whyAutonomyEditorCannotOpen();
+            String editRefusal = ui.whyAutonomyEditorCannotOpen();
             boolean pagesAvailable = edit.getItemCount() > 0;
 
             edit.setEnabled(editRefusal == null && pagesAvailable);
@@ -435,7 +444,7 @@ public class AutonomyMenu extends JMenu
 
             if (session.getStore().getExcludedPages().contains(name)) continue;
 
-            edit.add(item(name, () -> ui.editorWindows().openAutonomyEditorOnPage(name)));
+            edit.add(item(name, () -> ui.openAutonomyEditorOnPage(name)));
         }
 
         return edit;
@@ -445,7 +454,7 @@ public class AutonomyMenu extends JMenu
      * Fills the one Manage list, for the Autonomy menu and the Autonomy tab's Manage button.  Each door keeps its own
      * refusal; what acts on the configuration in use is grayed until one is, Delete (OB-319) only with none to delete.
      */
-    static void addManageItems(java.awt.Container into, final TrainControlUI ui, final AutonomyConfigurationsPanel actions,
+    static void addManageItems(java.awt.Container into, final Manage ui, final AutonomyConfigurationsPanel actions,
         final AutonomySession session)
     {
         boolean loaded = ui.getActiveDiagramConfiguration() != null;
@@ -533,17 +542,17 @@ public class AutonomyMenu extends JMenu
      * Removes the whole setup, having asked twice over: the message names the layout and says what
      * survives, and the default answer is no.
      */
-    private static void deleteEverything(TrainControlUI ui, AutonomySession session)
+    private static void deleteEverything(Manage ui, AutonomySession session)
     {
         if (ui.refuseWhileEditorOpen()) return;
 
-        if (ui.refuseWhileARunHoldsTheSetup(ui)) return;
+        if (ui.refuseWhileARunHoldsTheSetup(ui.frame())) return;
 
         int names = session.getStore().getConfigurationNames().size();
 
         // TrainControl's own button text - see the note in AutonomyEditorPanel.  An INDEX comes back,
         // and defaulting to No matters more here than anywhere: this deletes a whole setup.
-        int answer = JOptionPane.showOptionDialog(ui,
+        int answer = JOptionPane.showOptionDialog(ui.frame(),
             I18n.f("autosetup.ui.confirmDeleteSetup", names),
             I18n.t("autosetup.ui.menuDeleteSetup"),
             JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE, null,
@@ -559,7 +568,7 @@ public class AutonomyMenu extends JMenu
         }
         catch (IOException e)
         {
-            JOptionPane.showMessageDialog(ui,
+            JOptionPane.showMessageDialog(ui.frame(),
                 I18n.f("autosetup.ui.errorDeleteSetupFailed", String.valueOf(e.getMessage())));
         }
 
@@ -597,7 +606,7 @@ public class AutonomyMenu extends JMenu
                 // Refused while trains are running: the running layout is built from the configuration as loaded and
                 // nothing here rebuilds it, so ticking a page off mid-run would leave the layout routing trains to
                 // those stations.
-                if (ui.refuseWhileARunHoldsTheSetup(ui, () -> box.setSelected(!box.isSelected()))) return;
+                if (ui.refuseWhileARunHoldsTheSetup(ui.frame(), () -> box.setSelected(!box.isSelected()))) return;
 
                 // Applying this rebuilds the layout, and every configuration load stops everything, including a train
                 // somebody is driving by hand.  isAutonomyBusy above covers a hand dispatch; what is left is a train
@@ -607,7 +616,7 @@ public class AutonomyMenu extends JMenu
                     List<String> moving = ui.locomotivesMoving();
 
                     if (!moving.isEmpty()
-                        && JOptionPane.showOptionDialog(ui,
+                        && JOptionPane.showOptionDialog(ui.frame(),
                             I18n.f("autosetup.ui.confirmExcludeStopsTrains",
                                 String.valueOf(moving.size())),
                             I18n.t("ui.dialogConfirm"), JOptionPane.YES_NO_OPTION,
@@ -625,11 +634,11 @@ public class AutonomyMenu extends JMenu
                 {
                     // The reconciliation the save returns is shown, not dropped: it reports what the save had to let
                     // go.
-                    AutonomyReport.show(ui, session.save());
+                    AutonomyReport.show(ui.frame(), session.save());
                 }
                 catch (IOException io)
                 {
-                    JOptionPane.showMessageDialog(ui, String.valueOf(io.getMessage()));
+                    JOptionPane.showMessageDialog(ui.frame(), String.valueOf(io.getMessage()));
                 }
 
                 ui.autonomyMenuActed();

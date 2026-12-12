@@ -39,10 +39,7 @@ import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.layout.DiagramTrainKeys;
-import org.traincontrol.gui.EditorWindows;
 import org.traincontrol.util.Preference;
-import org.traincontrol.gui.RunGates;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.util.OnMouse;
 import org.traincontrol.gui.widgets.QuickFileChooser;
 import org.traincontrol.gui.widgets.DetailsArea;
@@ -61,31 +58,31 @@ import org.traincontrol.automationui.TileGraph;
 public class AutonomyConfigurationsPanel extends JPanel
 {
     /** What the configurations panel asks of the main window; each member is documented where `TrainControlUI` implements it. */
-    public interface Main
+    public interface Main extends AutonomyMenu.Manage
     {
         void autonomyLoadedFromDiagram(String name, boolean resumed);
-        void autonomySetupDeleted();
         void autonomySetupRenamed(String from, String to);
         void captureRunningLayout();
         boolean carryTheTrainsAcross(Runnable load);
         DiagramTrainKeys diagramLocGestures();
-        EditorWindows editorWindows();
-        String getActiveDiagramConfiguration();
         AutonomySession getAutonomySession();
         String getConfigurationTheResetForgot();
         org.traincontrol.model.ViewListener getModel();
         boolean isAutonomyBusy();
         boolean isSetupNewerThanTheRunningLayout();
         void keepAtomicRoutesOnWhileTheRailwayCouldReleaseTrack();
-        TrainControlUI.SettingsAsBuiltNote noteSettingsAsBuilt();
-        void putSettingsAsBuiltBack(TrainControlUI.SettingsAsBuiltNote noted);
-        boolean refuseWhileARunHoldsTheSetup(Component source);
-        boolean refuseWhileEditorOpen();
+        void noteIfTheSetupWasNotTidied(AutonomyCompanionStore.Reconciliation report);
+        void openAutonomyEditor(TileGraph.TileKey tile);
+        void openAutonomyEditor(TileGraph.TileKey tile, List<TileGraph.TileKey> related);
+        boolean refuseUntilTheTrainsStop(Component source);
         boolean refusedWhileSomethingElseRuns();
         void repaintLayout();
+        RunningLayoutSync runningLayoutSync();
+        void setupNewerThanTheRailway(boolean newer);
         void showAutonomyRunTab();
         void showFileExplorer(File path);
         void showLayoutTab();
+        void whenTheConnectingNoticeIsGone(Runnable then);
     }
     /**
      * The window's current session, asked for every time: the window replaces its own when the layout changes, and a
@@ -105,7 +102,7 @@ public class AutonomyConfigurationsPanel extends JPanel
      * The main window, parent of every dialog raised here: this panel is no longer on screen, and a dialog parented to
      * it would center on the display.
      */
-    private final TrainControlUI ui;
+    private final Main ui;
 
     private final JComboBox<String> configurations = new JComboBox<>();
     private final DefaultListModel<String> roster = new DefaultListModel<>();
@@ -144,7 +141,7 @@ public class AutonomyConfigurationsPanel extends JPanel
 
     private final JLabel status = new JLabel();
 
-    public AutonomyConfigurationsPanel(AutonomySession session, TrainControlUI ui)
+    public AutonomyConfigurationsPanel(AutonomySession session, Main ui)
     {
         // Fallback for session(); every use asks the window for the current one.
         this.initialSession = session;
@@ -345,7 +342,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         JPanel run = row();
 
         // Opens the diagram editor, where a station is right-clicked and given a locomotive.
-        placeLocomotives.addActionListener(e -> ui.editorWindows().openAutonomyEditor(null));
+        placeLocomotives.addActionListener(e -> ui.openAutonomyEditor(null));
         run.add(sized(placeLocomotives));
 
         // The step after placing, its own button so the run tab still has something pointing at it.
@@ -451,7 +448,7 @@ public class AutonomyConfigurationsPanel extends JPanel
             // With the squares it names beside its own, outlined there as the editor's own list outlines them
             if (tile != null)
             {
-                ui.editorWindows().openAutonomyEditor(tile, row < findingRelatedRows.size() ? findingRelatedRows.get(row) : null);
+                ui.openAutonomyEditor(tile, row < findingRelatedRows.size() ? findingRelatedRows.get(row) : null);
             }
         }));
 
@@ -652,7 +649,7 @@ public class AutonomyConfigurationsPanel extends JPanel
     {
         // The same gate the JSON path applies before replacing the layout: confirm, then stop whatever
         // is moving.  Owned by the main window because stopping trains is its business, not a panel's.
-        if (!ui.autonomyLifecycle.prepareAutonomyReload())
+        if (!ui.autonomyLifecycle().prepareAutonomyReload())
         {
             refresh();
             return;
@@ -714,7 +711,7 @@ public class AutonomyConfigurationsPanel extends JPanel
 
                     refresh();
 
-                    if (interactive) JOptionPane.showMessageDialog(ui, why);
+                    if (interactive) JOptionPane.showMessageDialog(ui.frame(), why);
                     else if (ui.getModel() != null) ui.getModel().log(why);
 
                     return;
@@ -729,7 +726,8 @@ public class AutonomyConfigurationsPanel extends JPanel
 
         if (captureRunningState && runningNow != null && runningNow.equals(name))
         {
-            ui.runningLayoutSync.keepThePendingTurnsAcross(() -> loadPrepared(name, interactive, captureRunningState));
+            ui.runningLayoutSync().keepThePendingTurnsAcross(() ->
+                loadPrepared(name, interactive, captureRunningState));
         }
         else
         {
@@ -764,7 +762,7 @@ public class AutonomyConfigurationsPanel extends JPanel
 
         if (folding)
         {
-            Exception failed = ui.runningLayoutSync.captureRunningLayout(true);
+            Exception failed = ui.runningLayoutSync().captureRunningLayout(true);
 
             // capture is a courtesy; failing to capture must not block loading
             if (failed != null && ui.getModel().isDebug()) ui.getModel().log(String.valueOf(failed.getMessage()));
@@ -794,7 +792,7 @@ public class AutonomyConfigurationsPanel extends JPanel
                 // a user meets before their railway will run is not the first impression to make.
                 int blocking = countBlocking();
 
-                JOptionPane.showMessageDialog(ui, blocking == 1
+                JOptionPane.showMessageDialog(ui.frame(), blocking == 1
                     ? I18n.t("autosetup.ui.errorCannotBuildDetailOne")
                     : I18n.f("autosetup.ui.errorCannotBuildDetail", blocking));
             }
@@ -825,7 +823,7 @@ public class AutonomyConfigurationsPanel extends JPanel
             if (folding && ui.isSetupNewerThanTheRunningLayout()) ui.setupNewerThanTheRailway(false);
 
             // ITS SETTINGS AS BUILT, for the folds to tell what the railway changed since
-            ui.runningLayoutSync.noteTheRailwaysSettingsAsBuilt();
+            ui.runningLayoutSync().noteTheRailwaysSettingsAsBuilt();
 
             // THE RULE FOR EVERY PARSE: a setup that turns atomic routes off while track autonomy runs over has no
             // length comes up atomic, with the reason in the log.  This is the only door into `parseAuto` (OB-254).
@@ -840,7 +838,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         }
         catch (RuntimeException e)
         {
-            if (interactive) JOptionPane.showMessageDialog(ui, String.valueOf(e.getMessage()));
+            if (interactive) JOptionPane.showMessageDialog(ui.frame(), String.valueOf(e.getMessage()));
             else if (ui.getModel() != null) ui.getModel().log(String.valueOf(e.getMessage()));
 
             if (ui.getModel().getAutoLayoutIfLoaded() == railway) revert(previous);
@@ -870,9 +868,9 @@ public class AutonomyConfigurationsPanel extends JPanel
         if (ui.refuseWhileEditorOpen()) return;
 
         // NOT WHILE AUTONOMY RUNS: it writes a configuration, and may tick pages out, under the railway
-        if (ui.refuseWhileARunHoldsTheSetup(ui)) return;
+        if (ui.refuseWhileARunHoldsTheSetup(ui.frame())) return;
 
-        String name = (String) JOptionPane.showInputDialog(ui,
+        String name = (String) JOptionPane.showInputDialog(ui.frame(),
             I18n.t("autosetup.ui.promptConfigurationName"),
             I18n.t("autosetup.ui.menuInitialize"),
             JOptionPane.PLAIN_MESSAGE, null, null, suggestedConfigurationName());
@@ -886,7 +884,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         catch (IOException e)
         {
             // Only a name collision is reported as one: initialize() also SAVES, so a full disk is not a name in use.
-            JOptionPane.showMessageDialog(ui,
+            JOptionPane.showMessageDialog(ui.frame(),
                 AutonomyCompanionStore.nameRefused(e, name, String.valueOf(e.getMessage())));
             return;
         }
@@ -899,7 +897,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         {
             save();
 
-            JOptionPane.showMessageDialog(ui, I18n.f("autosetup.ui.infoPagesExcludedForSensors",
+            JOptionPane.showMessageDialog(ui.frame(), I18n.f("autosetup.ui.infoPagesExcludedForSensors",
                 shut.size(), String.join(", ", shut)));
         }
 
@@ -953,7 +951,7 @@ public class AutonomyConfigurationsPanel extends JPanel
     {
         if (file == null || file.getParent() == null) return;
 
-        TrainControlUI.getPrefs().put(TrainControlUI.LAST_USED_FOLDER, file.getParent());
+        Preference.node().put(Preference.LAST_USED_FOLDER.key, file.getParent());
     }
 
     /**
@@ -969,15 +967,15 @@ public class AutonomyConfigurationsPanel extends JPanel
         // NOT WHILE AUTONOMY RUNS, as Delete beside it is refused, and before anything is asked: an import writes the
         // setup's shared half (a station's name among it) into any configuration, and the fold after a declined reload
         // read the running railway through names it had changed.
-        if (ui.refuseWhileARunHoldsTheSetup(ui)) return;
+        if (ui.refuseWhileARunHoldsTheSetup(ui.frame())) return;
 
         JFileChooser chooser = chooser();
 
-        if (chooser.showOpenDialog(ui) != JFileChooser.APPROVE_OPTION) return;
+        if (chooser.showOpenDialog(ui.frame()) != JFileChooser.APPROVE_OPTION) return;
 
         rememberFolder(chooser.getSelectedFile());
 
-        String name = JOptionPane.showInputDialog(ui, I18n.t("autosetup.ui.promptImportName"),
+        String name = JOptionPane.showInputDialog(ui.frame(), I18n.t("autosetup.ui.promptImportName"),
             chooser.getSelectedFile().getName().replaceAll("\\.json$", ""));
 
         if (name == null || name.trim().isEmpty()) return;
@@ -999,7 +997,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         }
         catch (IOException | RuntimeException e)
         {
-            JOptionPane.showMessageDialog(ui,
+            JOptionPane.showMessageDialog(ui.frame(),
                 I18n.f("autosetup.ui.errorImportUnreadable", String.valueOf(e.getMessage())));
 
             refresh();
@@ -1008,7 +1006,7 @@ public class AutonomyConfigurationsPanel extends JPanel
 
         if (format == AutonomySession.ImportFormat.UNKNOWN)
         {
-            JOptionPane.showMessageDialog(ui, I18n.t("autosetup.ui.errorImportUnrecognised"));
+            JOptionPane.showMessageDialog(ui.frame(), I18n.t("autosetup.ui.errorImportUnrecognised"));
             return;
         }
 
@@ -1022,7 +1020,7 @@ public class AutonomyConfigurationsPanel extends JPanel
 
         if (intoTheOneInUse && format != AutonomySession.ImportFormat.LEGACY_GRAPH)
         {
-            JOptionPane.showMessageDialog(ui, I18n.f("autosetup.ui.errorImportIntoConfigurationInUse", inUse,
+            JOptionPane.showMessageDialog(ui.frame(), I18n.f("autosetup.ui.errorImportIntoConfigurationInUse", inUse,
                 I18n.t("autosetup.ui.menuAutonomy") + " > " + I18n.f("autosetup.ui.menuConfigurations", inUse)));
 
             return;
@@ -1036,7 +1034,7 @@ public class AutonomyConfigurationsPanel extends JPanel
                 : intoTheOneInUse ? "autosetup.ui.confirmImportFillsGapsInUse" : "autosetup.ui.confirmImportFillsGaps";
 
             // What counts as not set (a default, a home taken off, an emptied list) is Automation.md's, not the question's.
-            int replace = JOptionPane.showOptionDialog(ui, I18n.f(question, name.trim()),
+            int replace = JOptionPane.showOptionDialog(ui.frame(), I18n.f(question, name.trim()),
                 I18n.t("autosetup.ui.title"), JOptionPane.YES_NO_OPTION,
                 JOptionPane.QUESTION_MESSAGE, null,
                 WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]);
@@ -1065,7 +1063,7 @@ public class AutonomyConfigurationsPanel extends JPanel
 
             if (!notHere.isEmpty())
             {
-                JOptionPane.showMessageDialog(ui,
+                JOptionPane.showMessageDialog(ui.frame(),
                     I18n.f("autosetup.ui.warnImportPagesNotHere", String.join(", ", notHere)),
                     I18n.t("autosetup.ui.titleImportPagesNotHere"), JOptionPane.WARNING_MESSAGE);
             }
@@ -1079,7 +1077,7 @@ public class AutonomyConfigurationsPanel extends JPanel
 
             // Said out loud, so nobody wonders whether their station names came across; a file written before exports
             // carried the track decisions fills nothing, and that is worth knowing too.
-            JOptionPane.showMessageDialog(ui, I18n.f("autosetup.ui.infoImported", filled));
+            JOptionPane.showMessageDialog(ui.frame(), I18n.f("autosetup.ui.infoImported", filled));
 
             showLocomotivesLeftOut(name.trim(), leftOut);
 
@@ -1089,7 +1087,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         {
             // A COLLISION IS NOT AN UNREADABLE FILE: the store reports its refusals as message keys, and the one an
             // import can hit is a name sharing another configuration's file; say that.
-            JOptionPane.showMessageDialog(ui, AutonomyCompanionStore.nameRefused(e, name,
+            JOptionPane.showMessageDialog(ui.frame(), AutonomyCompanionStore.nameRefused(e, name,
                 I18n.f("autosetup.ui.errorImportUnreadable", String.valueOf(e.getMessage()))));
         }
 
@@ -1144,7 +1142,7 @@ public class AutonomyConfigurationsPanel extends JPanel
 
     private void showLocomotivesLeftOutLines(String configuration, List<String> lines)
     {
-        JOptionPane.showMessageDialog(ui,
+        JOptionPane.showMessageDialog(ui.frame(),
             DetailsArea.message(I18n.f("autosetup.ui.locomotivesLeftOut", configuration), lines),
             I18n.t("autosetup.ui.titleLocomotivesLeftOut"), JOptionPane.WARNING_MESSAGE);
     }
@@ -1159,7 +1157,7 @@ public class AutonomyConfigurationsPanel extends JPanel
 
         final List<String> lines = session().leftOutLines(leftOut);
 
-        ui.connectingNotice.whenTheConnectingNoticeIsGone(() -> showLocomotivesLeftOutLines(configuration, lines));
+        ui.whenTheConnectingNoticeIsGone(() -> showLocomotivesLeftOutLines(configuration, lines));
     }
 
     /**
@@ -1189,7 +1187,7 @@ public class AutonomyConfigurationsPanel extends JPanel
 
         if (!shut.isEmpty())
         {
-            JOptionPane.showMessageDialog(ui, I18n.f("autosetup.ui.infoPagesExcludedForSensors",
+            JOptionPane.showMessageDialog(ui.frame(), I18n.f("autosetup.ui.infoPagesExcludedForSensors",
                 shut.size(), String.join(", ", shut)));
         }
 
@@ -1199,7 +1197,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         // undo them; one that cannot be saved leaves the setup newer than the railway, which that fold then skips.
         try
         {
-            ui.runningLayoutSync.saveTheProgramsWritesFirst();
+            ui.runningLayoutSync().saveTheProgramsWritesFirst();
         }
         catch (IOException e)
         {
@@ -1211,7 +1209,7 @@ public class AutonomyConfigurationsPanel extends JPanel
 
         // AND THE RECORD OF HOW THE RAILWAY WAS BUILT WITH IT (OB-343): the fold below updates it, and the setup put
         // back must not keep what the fold took
-        final TrainControlUI.SettingsAsBuiltNote railwaySettings = ui.noteSettingsAsBuilt();
+        final AutonomyLifecycle.SettingsAsBuiltNote railwaySettings = ui.autonomyLifecycle().noteSettingsAsBuilt();
 
         // Somewhere for the import to land, before it starts (OB-106): importLegacy writes the per-point half through
         // setPointProperty, which addresses the ACTIVE configuration.  Into the configuration named at the prompt, not
@@ -1229,7 +1227,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         {
             // A NAME IN USE IS NOT AN UNREADABLE FILE: a configuration file of that name already sits beside
             // the setup, under another name that shares its file.
-            JOptionPane.showMessageDialog(ui, AutonomyCompanionStore.nameRefused(e, name,
+            JOptionPane.showMessageDialog(ui.frame(), AutonomyCompanionStore.nameRefused(e, name,
                 I18n.f("autosetup.ui.errorImportUnreadable", String.valueOf(e.getMessage()))));
 
             return;
@@ -1258,7 +1256,7 @@ public class AutonomyConfigurationsPanel extends JPanel
                 try
                 {
                     session().captureFromLayout(ui.getModel().getAutoLayout().toJSON(), into,
-                        ui.runningLayoutSync.settingsAsBuiltFor(ui.getModel().getAutoLayout()));
+                        ui.runningLayoutSync().settingsAsBuiltFor(ui.getModel().getAutoLayout()));
 
                     captured = true;
                 }
@@ -1406,7 +1404,8 @@ public class AutonomyConfigurationsPanel extends JPanel
             if (!details.isEmpty() && ui.getModel() != null)
                 ui.getModel().log(AutonomySession.listForTheLog(counted, details));
 
-            JOptionPane.showMessageDialog(ui, details.isEmpty() ? counted : DetailsArea.message(counted, details));
+            JOptionPane.showMessageDialog(ui.frame(),
+                details.isEmpty() ? counted : DetailsArea.message(counted, details));
 
             session().logLocomotivesLeftOut(into, leftOut, ui.getModel());
             showLocomotivesLeftOut(into, leftOut);
@@ -1425,10 +1424,10 @@ public class AutonomyConfigurationsPanel extends JPanel
                 session().getStore().restoreSetup(was);
                 session().rebuild();
 
-                ui.putSettingsAsBuiltBack(railwaySettings);
+                ui.autonomyLifecycle().putSettingsAsBuiltBack(railwaySettings);
             }
 
-            JOptionPane.showMessageDialog(ui,
+            JOptionPane.showMessageDialog(ui.frame(),
                 I18n.f("autosetup.ui.errorImportUnreadable", String.valueOf(e.getMessage())));
         }
 
@@ -1444,7 +1443,7 @@ public class AutonomyConfigurationsPanel extends JPanel
 
         // NOT WHILE A RUN HOLDS THE SETUP, as Import is not (MT-601), and before anything is asked: the export folds
         // the running railway into the setup first
-        if (RunGates.refuseUntilTheTrainsStop(ui, ui)) return;
+        if (ui.refuseUntilTheTrainsStop(ui.frame())) return;
 
         String name = selected();
 
@@ -1461,7 +1460,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         JFileChooser chooser = chooser();
         chooser.setSelectedFile(new File(chooser.getCurrentDirectory(), name + ".json"));
 
-        if (chooser.showSaveDialog(ui) != JFileChooser.APPROVE_OPTION) return;
+        if (chooser.showSaveDialog(ui.frame()) != JFileChooser.APPROVE_OPTION) return;
 
         rememberFolder(chooser.getSelectedFile());
 
@@ -1471,7 +1470,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         }
         catch (IOException e)
         {
-            JOptionPane.showMessageDialog(ui, String.valueOf(e.getMessage()));
+            JOptionPane.showMessageDialog(ui.frame(), String.valueOf(e.getMessage()));
         }
     }
 
@@ -1492,7 +1491,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         if (ui.refuseWhileEditorOpen()) return;
 
         // NOT WHILE AUTONOMY RUNS, as Import, Export and Delete are not - before anything is asked
-        if (ui.refuseWhileARunHoldsTheSetup(ui)) return;
+        if (ui.refuseWhileARunHoldsTheSetup(ui.frame())) return;
 
         String from = selected();
 
@@ -1502,7 +1501,7 @@ public class AutonomyConfigurationsPanel extends JPanel
 
         while (true)
         {
-            name = (String) JOptionPane.showInputDialog(ui, I18n.t("autosetup.ui.promptConfigurationName"),
+            name = (String) JOptionPane.showInputDialog(ui.frame(), I18n.t("autosetup.ui.promptConfigurationName"),
                 I18n.t(titleKey), JOptionPane.PLAIN_MESSAGE, null, null, name);
 
             if (name == null || name.trim().isEmpty()) return;
@@ -1514,7 +1513,7 @@ public class AutonomyConfigurationsPanel extends JPanel
                 || !session().getStore().getConfigurationNames().contains(name)) break;
 
             // No is the default; it goes back to the name prompt with the name still typed
-            if (JOptionPane.showOptionDialog(ui, I18n.f("autosetup.ui.confirmReplaceConfiguration", name),
+            if (JOptionPane.showOptionDialog(ui.frame(), I18n.f("autosetup.ui.confirmReplaceConfiguration", name),
                 I18n.t(titleKey), JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE, null,
                 WrappingOptionPaneUI.YES_NO_OPTS, WrappingOptionPaneUI.YES_NO_OPTS[1]) == 0)
             {
@@ -1538,7 +1537,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         catch (IOException e)
         {
             // As in initialize: a collision is a collision, and anything else is reported as itself
-            JOptionPane.showMessageDialog(ui,
+            JOptionPane.showMessageDialog(ui.frame(),
                 AutonomyCompanionStore.nameRefused(e, name, String.valueOf(e.getMessage())));
             return;
         }
@@ -1558,13 +1557,13 @@ public class AutonomyConfigurationsPanel extends JPanel
         if (ui.refuseWhileEditorOpen()) return;
 
         // NOT WHILE AUTONOMY RUNS: it renames the running configuration's file under the railway
-        if (ui.refuseWhileARunHoldsTheSetup(ui)) return;
+        if (ui.refuseWhileARunHoldsTheSetup(ui.frame())) return;
 
         String from = selected();
 
         if (from == null) return;
 
-        String name = JOptionPane.showInputDialog(ui,
+        String name = JOptionPane.showInputDialog(ui.frame(),
             I18n.t("autosetup.ui.promptConfigurationName"), from);
 
         if (name == null || name.trim().isEmpty()) return;
@@ -1580,7 +1579,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         catch (IOException e)
         {
             // The store reports its refusals as message KEYS, translated here rather than shown raw.
-            JOptionPane.showMessageDialog(ui,
+            JOptionPane.showMessageDialog(ui.frame(),
                 AutonomyCompanionStore.nameRefused(e, name, String.valueOf(e.getMessage())));
         }
 
@@ -1594,7 +1593,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         String name = selected();
 
         // Refused while trains are moving, as deleting the whole setup is.
-        if (ui.refuseWhileARunHoldsTheSetup(ui)) return;
+        if (ui.refuseWhileARunHoldsTheSetup(ui.frame())) return;
 
         // WHICH ONE, where there is a choice (OB-319): a setup that cannot be used is refused at its load and never
         // becomes the one in use, so it could not be deleted on its own.  The one in use is offered first.
@@ -1602,7 +1601,8 @@ public class AutonomyConfigurationsPanel extends JPanel
 
         if (names.size() > 1)
         {
-            Object chosen = JOptionPane.showInputDialog(ui, I18n.t("autosetup.ui.promptWhichConfigurationToDelete"),
+            Object chosen = JOptionPane.showInputDialog(ui.frame(),
+                I18n.t("autosetup.ui.promptWhichConfigurationToDelete"),
                 I18n.t("autosetup.ui.titleDeleteConfiguration"), JOptionPane.QUESTION_MESSAGE, null, names.toArray(),
                 names.contains(name) ? name : names.get(0));
 
@@ -1619,7 +1619,7 @@ public class AutonomyConfigurationsPanel extends JPanel
 
         // Named in the question, because the list and the running configuration can differ and deleting
         // is not undoable.
-        if (JOptionPane.showOptionDialog(ui,
+        if (JOptionPane.showOptionDialog(ui.frame(),
             I18n.f("autosetup.ui.confirmDeleteConfiguration", name),
             I18n.t("autosetup.ui.titleDeleteConfiguration"),
             JOptionPane.YES_NO_OPTION, JOptionPane.WARNING_MESSAGE, null,
@@ -1644,7 +1644,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         {
             // Reported as itself, so a real failure (a permission problem, a sync lock, a full disk) does not look like
             // a rule.
-            JOptionPane.showMessageDialog(ui, String.valueOf(e.getMessage()));
+            JOptionPane.showMessageDialog(ui.frame(), String.valueOf(e.getMessage()));
         }
 
         refresh();
@@ -1660,7 +1660,7 @@ public class AutonomyConfigurationsPanel extends JPanel
             AutonomyCompanionStore.Reconciliation report = session().save();
             if (!ui.autonomyLifecycle().run().savingOnTheWayOut)
             {
-                AutonomyReport.show(ui, report);
+                AutonomyReport.show(ui.frame(), report);
                 return;
             }
             ui.noteIfTheSetupWasNotTidied(report);
@@ -1669,7 +1669,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         }
         catch (IOException e)
         {
-            JOptionPane.showMessageDialog(ui, String.valueOf(e.getMessage()));
+            JOptionPane.showMessageDialog(ui.frame(), String.valueOf(e.getMessage()));
         }
     }
 
@@ -1686,14 +1686,14 @@ public class AutonomyConfigurationsPanel extends JPanel
 
             // Say what happened, then show where: a bare path leaves the reader to work out whether it was written or
             // found.
-            JOptionPane.showMessageDialog(ui,
+            JOptionPane.showMessageDialog(ui.frame(),
                 I18n.f("autosetup.ui.infoGraphExported", out.getName()));
 
             ui.showFileExplorer(out.getParentFile());
         }
         catch (IOException e)
         {
-            JOptionPane.showMessageDialog(ui, String.valueOf(e.getMessage()));
+            JOptionPane.showMessageDialog(ui.frame(), String.valueOf(e.getMessage()));
         }
     }
 

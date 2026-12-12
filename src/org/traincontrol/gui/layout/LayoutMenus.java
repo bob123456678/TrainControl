@@ -138,7 +138,7 @@ public final class LayoutMenus
 
         if (goToEditorItem == null)
         {
-            goToEditorItem = AutonomyMenu.goToOpenEditorItem(ui);
+            goToEditorItem = AutonomyMenu.goToOpenEditorItem(ui::showOpenEditor);
 
             ui.layoutMenu().add(goToEditorItem, 0);
 

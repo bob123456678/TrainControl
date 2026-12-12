@@ -37,6 +37,7 @@ import static regression.testTheImportDoorReadsAnOldFile.startAnsweringYes;
 import support.Components;
 import support.Reflect;
 import support.Settle;
+import org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu;
 
 /**
  * No setup edit is made while trains run, at any door (Adam: *"There should be no setup edit possible during a run"*),
@@ -845,7 +846,7 @@ public class testNoSetupEditDuringARun
             // gathers and builds it
             Class<?> menuClass = Class.forName("org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu");
 
-            java.lang.reflect.Method gather = menuClass.getDeclaredMethod("gatherPathOptions", TrainControlUI.class,
+            java.lang.reflect.Method gather = menuClass.getDeclaredMethod("gatherPathOptions", DiagramAutonomyContextMenu.Main.class,
                 org.traincontrol.automation.Point.class);
             final java.lang.reflect.Constructor<?> make = theStationMenusConstructor();
 
@@ -1346,7 +1347,7 @@ public class testNoSetupEditDuringARun
     private static java.lang.reflect.Constructor<?> theStationMenusConstructor() throws Exception
     {
         Class<?> menu = Class.forName("org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu");
-        java.lang.reflect.Constructor<?> make = menu.getDeclaredConstructor(TrainControlUI.class, TileKey.class,
+        java.lang.reflect.Constructor<?> make = menu.getDeclaredConstructor(DiagramAutonomyContextMenu.Main.class, TileKey.class,
             TileKey.class, Class.forName(menu.getName() + "$PathOptions"));
 
         make.setAccessible(true);

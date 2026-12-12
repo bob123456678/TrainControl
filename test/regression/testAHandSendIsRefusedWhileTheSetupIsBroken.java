@@ -10,6 +10,8 @@ import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 import support.Reflect;
 import support.SourceOf;
+import org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu;
+import org.traincontrol.gui.autonomy.ReturnHomeMenuItem;
 
 /**
  * A train is not sent by hand while the setup has errors, any more than autonomy is started (MT-263): the same
@@ -199,7 +201,7 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
 
                         // Handed the sentence, as the menu hands it where Start is grayed.
                         Method add = Class.forName("org.traincontrol.gui.autonomy.ReturnHomeMenuItem").getDeclaredMethod(
-                            "addReturnHomeItem", javax.swing.JComponent.class, TrainControlUI.class, String.class);
+                            "addReturnHomeItem", javax.swing.JComponent.class, ReturnHomeMenuItem.Main.class, String.class);
 
                         add.setAccessible(true);
                         // From the one reading the menu takes, checked against the two rules it stands for.
@@ -418,7 +420,7 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
     public void testTheMenuAsksTheSetupOnceWhereStartIsOffered() throws Exception
     {
         // The menu is built by its constructor; the Return Home item is the whole of ReturnHomeMenuItem's file.
-        String menu = code("private DiagramAutonomyContextMenu(TrainControlUI ui,\n");
+        String menu = code("private DiagramAutonomyContextMenu(Main ui,\n");
         String item = SourceOf.withoutComments(SourceOf.fileDeclaring("final class ReturnHomeMenuItem"));
 
         assertTrue(menu.contains("canStart ? null : ui.whyStartAndAHandSendAreRefused()"), "the right-click menu does"
@@ -590,9 +592,9 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
             final Class<?> menuClass = Class.forName("org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu");
 
             final Method gather = Reflect.method(menuClass,
-                "gatherPathOptions", TrainControlUI.class, org.traincontrol.automation.Point.class);
+                "gatherPathOptions", DiagramAutonomyContextMenu.Main.class, org.traincontrol.automation.Point.class);
 
-            final java.lang.reflect.Constructor<?> make = menuClass.getDeclaredConstructor(TrainControlUI.class,
+            final java.lang.reflect.Constructor<?> make = menuClass.getDeclaredConstructor(DiagramAutonomyContextMenu.Main.class,
                 org.traincontrol.automationui.TileGraph.TileKey.class, org.traincontrol.automationui.TileGraph.TileKey.class,
                 Class.forName("org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu$PathOptions"));
 

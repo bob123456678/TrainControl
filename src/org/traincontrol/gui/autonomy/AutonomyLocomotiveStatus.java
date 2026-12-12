@@ -26,7 +26,6 @@ import javax.swing.JOptionPane;
 import javax.swing.JScrollPane;
 import javax.swing.JTextPane;
 import javax.swing.SwingUtilities;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.model.ViewListener;
@@ -42,15 +41,29 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
     private List<List<Edge>> paths;
     private Layout layout;
     private final ViewListener control;
-    private final TrainControlUI parent;
+    private final Main parent;
+    /** The Auto tab's scroll pane, which takes the wheel the card's own list does not need. */
+    private final JScrollPane autoLocScroll;
+
+    /** What a locomotive's card asks of the main window; each member is documented where the window implements it. */
+    public interface Main
+    {
+        AutonomySession autonomySession();
+        Locomotive getActiveLoc();
+        ViewListener getModel();
+        void mapLocToCurrentButton(String s);
+        void pauseTrainAlone(Locomotive train, boolean paused);
+        void sendATrainByHand(Layout railway, List<Edge> path, Locomotive train);
+    }
     
     /**
      * A card drawn without its routes: the caller runs findPaths off the event thread and hands the answer back through
      * updateState, as the card never searches on the event thread (OB-572).
      */
-    public AutonomyLocomotiveStatus(Locomotive loc, TrainControlUI parent)
+    public AutonomyLocomotiveStatus(Locomotive loc, Main parent, JScrollPane autoLocScroll)
     {
         this.parent = parent;
+        this.autoLocScroll = autoLocScroll;
         this.control = parent.getModel();
         this.layout = this.control.getAutoLayout();
         this.locomotive = loc;
@@ -87,8 +100,8 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
             if (!availablePathScroll.getVerticalScrollBar().isVisible())
             {
                 // Forward event to parent scroll pane
-                parent.getAutoLocScroll().dispatchEvent(SwingUtilities.convertMouseEvent(
-                    availablePathScroll, e, parent.getAutoLocScroll()));
+                autoLocScroll.dispatchEvent(SwingUtilities.convertMouseEvent(
+                    availablePathScroll, e, autoLocScroll));
             }
         });
     }

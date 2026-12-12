@@ -175,7 +175,7 @@ public class testTheRefusalsAreAskedAtTheDoors
             "the Layout menu's saves and rebuilds commit work an editor has not saved"},
         {"    private static PathOptions gatherPathOptions(", "anEditorIsOpenOrOnItsWay()",
             "the right-click menu gathers on a worker, so it can be built between Edit and the editor showing"},
-        {"    private DiagramAutonomyContextMenu(TrainControlUI ui,\n", "anEditorIsOpenOrOnItsWay()",
+        {"    private DiagramAutonomyContextMenu(Main ui,\n", "anEditorIsOpenOrOnItsWay()",
             "anything done from the right-click menu is overwritten by the editor's own copy of the setup"},
 
         // And the rest.

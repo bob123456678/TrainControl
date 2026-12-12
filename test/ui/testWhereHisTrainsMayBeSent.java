@@ -28,6 +28,7 @@ import support.Reflect;
 import support.SourceOf;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import static support.StandingTrain.squareNamed;
+import org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu;
 
 /**
  * Where a train on the frozen copy of Adam's railway may be sent, read where the steps read it: the track diagram's
@@ -219,7 +220,7 @@ public class testWhereHisTrainsMayBeSent
 
         // AND THE SETUP'S TIDY REPORT: the viewer panel is built and never shown, so a report
         // parented on it belonged to the hidden frame too.
-        assertTrue(SourceOf.allCode().contains("AutonomyReport.show(ui, report)"), "the setup's tidy report is not parented on"
+        assertTrue(SourceOf.allCode().contains("AutonomyReport.show(ui.frame(), report)"), "the setup's tidy report is not parented on"
             + " the main window (IND9X-C4, RLU3-C3)");
 
         assertTrue(onAMenu.isEmpty(), "a message on a right-click menu belongs to the menu, which has left its window by"
@@ -834,7 +835,7 @@ public class testWhereHisTrainsMayBeSent
     {
         final Class<?> menuClass = Class.forName("org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu");
 
-        final Method gather = Reflect.method(menuClass, "gatherPathOptions", TrainControlUI.class, Point.class);
+        final Method gather = Reflect.method(menuClass, "gatherPathOptions", DiagramAutonomyContextMenu.Main.class, Point.class);
 
         final Point[] standing = new Point[1];
 

@@ -257,7 +257,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     LocomotiveIconActions.Main, LocomotiveCsvImport.Main, DiagramTrainKeys.Main, RouteListPanel.Main,
     RouteEditorWindow.Main, RouteContextMenu.Main, TimetableTab.Main, RestoreAction.Main, UpdateFlow.Main,
     LogExport.Main, AccessoryCountsExport.Main, WindowSetupHost.Main, AutonomyEditorPanel.Main,
-    TailCrossedPrompt.Main
+    TailCrossedPrompt.Main, AutonomyLocomotiveStatus.Main, CaptionVisibility.Main, CoveredTrackView.Main,
+    StationCaptionText.Main, JsonExportPanel.Main
 {
     // External resources
     public static final String DEMO_LAYOUT_ZIP = "sample_layout.zip";
@@ -633,6 +634,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.returnHomeController = new ReturnHomeController(this,
             new ReturnHomeController.Controls(executeTimetable, returnHomeButton, timetableCapture));
         this.timetableTab = new TimetableTab(this, new TimetableTab.Controls(timetable, timetableCapture));
+        this.autonomySettingsTab = new AutonomySettingsTab(this, new AutonomySettingsTab.Controls(algorithmType,
+            jLabel2, atomicRoutes, autoRouteList, defaultLocSpeed, maxActiveTrains, maxDelay, maxLocInactiveSeconds,
+            maximumLatency, minDelay, preArrivalSpeedReduction, simulate, toggleSpecifiedRoutes,
+            turnOffFunctionsOnArrival, turnOnFunctionsOnDeparture));
         this.routeListPanel = new RouteListPanel(this, new RouteListPanel.Controls(RouteList, RoutePanel, KeyboardTab,
             importRoutesMenuItem), CustomTableRenderer::new);
         this.backupAction = new BackupAction(this, backupDataMenuItem);
@@ -985,24 +990,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // monitor across a `CONFIGURE_SLEEP` per accessory, while this runs on the event thread per captioned square
         // (OB-192).  So this reads the HIDE-list `workOutCaptionVisibility` keeps on a worker; an unknown square shows.
         return this.captionVisibility.shows(station);
-    }
-
-    /**
-     * Every Point standing for a square, occupied or not.  Handed the railway and the setup, not the fields, because
-     * the only caller, `workOutCaptionVisibility`, runs on a worker and they must be the pair its ask captured.
-     */
-    public static List<Point> autonomyPointsForTile(
-        Layout railway,
-        AutonomySession session,
-        TileGraph.TileKey station)
-    {
-        if (station == null || railway == null || session == null)
-        {
-            return new ArrayList<Point>();
-        }
-
-        // `pointsAt` falls back to the square each Point was built for, so a renamed station still finds its Points.
-        return session.getStationIndex().pointsAt(railway, station);
     }
 
     /**
@@ -1827,7 +1814,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public JMenuItem managePagesItem;
 
     /** The autonomy menu, built in code as its items are rebuilt from the configurations on disk at each opening. */
-    public AutonomyMenu autonomyMenu;
+    private AutonomyMenu autonomyMenu;
 
     /**
      * Whether the autonomy menu can be opened (OB-202): a layout is loaded and the connecting notice does not hold the
@@ -1871,7 +1858,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /** The autonomy session's life, and the menu and controls mounted around it. */
-    public final AutonomyLifecycle autonomyLifecycle;
+    private final AutonomyLifecycle autonomyLifecycle;
 
     public AutonomyLifecycle autonomyLifecycle()
     {
@@ -1946,6 +1933,56 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public void openAutonomyEditor(TileGraph.TileKey where)
     {
         editorWindows.openAutonomyEditor(where);
+    }
+
+    public void openAutonomyEditor(TileGraph.TileKey where, List<TileGraph.TileKey> related)
+    {
+        editorWindows.openAutonomyEditor(where, related);
+    }
+
+    public void openAutonomyEditorOnPage(String page)
+    {
+        editorWindows.openAutonomyEditorOnPage(page);
+    }
+
+    public String whyAutonomyEditorCannotOpen()
+    {
+        return editorWindows.whyAutonomyEditorCannotOpen();
+    }
+
+    public void showOpenEditor()
+    {
+        editorWindows.showOpenEditor();
+    }
+
+    public java.awt.Window openLayoutEditorWindow()
+    {
+        return editorWindows.openLayoutEditorWindow();
+    }
+
+    public boolean refuseUntilTheTrainsStop(Component source)
+    {
+        return RunGates.refuseUntilTheTrainsStop(this, source);
+    }
+
+    public boolean mayBeSentByHandNow(Layout railway, Locomotive train)
+    {
+        return RunGates.mayBeSentByHandNow(this, railway, train);
+    }
+
+    public void editRoute(String name)
+    {
+        routeListPanel.editRoute(name);
+    }
+
+    public RunningLayoutSync runningLayoutSync()
+    {
+        return runningLayoutSync;
+    }
+
+    public void whenTheConnectingNoticeIsGone(Runnable then)
+    {
+        connectingNotice.whenTheConnectingNoticeIsGone(then);
     }
 
     /** The monitor driver if one was made, else null; `getDiagramMonitorDriver` makes one. */
@@ -2318,45 +2355,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // diagram was not told about.  On the event thread, where every caller is: the driver hands the monitor a copy
         // of each set, and the monitor reads them on its own thread through volatile fields.
         if (autonomySession() != null) diagramMonitorDriver.trainsOnNoPointChanged(autonomySession());
-    }
-
-    /** How the railway was built and the railway it describes; the old-file import keeps it with its setup snapshot. */
-    public static final class SettingsAsBuiltNote
-    {
-        private final Object railway;
-
-        private final JSONObject settings;
-
-        private SettingsAsBuiltNote(Object railway, JSONObject settings)
-        {
-            this.railway = railway;
-            this.settings = settings;
-        }
-    }
-
-    /**
-     * Notes how the railway was built, for a door that snapshots the setup it may put back (OB-343): a rollback must
-     * restore this record with the setup, or what the railway changed alone would go with it.
-     *
-     * @return the note, or null where this window does not know how the running railway was built
-     */
-    public SettingsAsBuiltNote noteSettingsAsBuilt()
-    {
-        Object railway = this.model == null ? null : this.model.getAutoLayoutIfLoaded();
-
-        JSONObject built = autonomyLifecycle.run().settingsAsBuilt();
-
-        if (railway == null || railway != autonomyLifecycle.run().settingsBuiltFor() || built == null) return null;
-
-        return new SettingsAsBuiltNote(railway, new JSONObject(built.toString()));
-    }
-
-    /** Restores the record from a note (null is ignored), only for the railway the note was taken from. */
-    public void putSettingsAsBuiltBack(SettingsAsBuiltNote noted)
-    {
-        if (noted == null || noted.railway != autonomyLifecycle.run().settingsBuiltFor()) return;
-
-        autonomyLifecycle.run().setSettingsAsBuilt(new JSONObject(noted.settings.toString()));
     }
 
     /**
@@ -3218,7 +3216,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /** The setup and the running railway kept in step: the folds, the rebuild and the settings as built. */
-    public final RunningLayoutSync runningLayoutSync = new RunningLayoutSync(this);
+    private final RunningLayoutSync runningLayoutSync = new RunningLayoutSync(this);
 
     /** The windows this one opens follow its always-on-top, heard from its own property; once closed, it moves none. */
     private void childWindowsFollowAlwaysOnTop(boolean onTop)
@@ -3764,7 +3762,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /** Shows a shortcut table row's keys on a menu item without binding them: the table alone acts on keys. */
-    public static void showShortcut(JMenuItem item, String row)
+    private static void showShortcut(JMenuItem item, String row)
     {
         ControlHints.showShortcut(item, KeyShortcuts.named(row).stroke());
     }
@@ -4842,7 +4840,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.connectingNotice.connectingFailed();
     }
 
-    public final ConnectingNotice connectingNotice = new ConnectingNotice(this);
+    private final ConnectingNotice connectingNotice = new ConnectingNotice(this);
 
     /** FlatLaf's own answer, protected there: are a window's menus drawn in its title bar (never on a Mac)? */
     private static final class TitlePane extends com.formdev.flatlaf.ui.FlatRootPaneUI
@@ -15193,7 +15191,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return this.returnHomeController.awaitSettled(millis);
     }
 
-    public final ReturnHomeController returnHomeController;
+    private final ReturnHomeController returnHomeController;
 
     /**
      * Whether Return Home is on offer right now.  The button is the answer, so the menu and the click handler do not
@@ -17003,84 +17001,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return true;
     }
     
-    /** The Auto tab's settings; the accessors below hand its controls to it. */
-    public final AutonomySettingsTab autonomySettingsTab = new AutonomySettingsTab(this);
+    /** The Auto tab's settings, holding the form's controls. */
+    private final AutonomySettingsTab autonomySettingsTab;
 
-    public javax.swing.JComboBox<String> algorithmType()
-    {
-        return this.algorithmType;
-    }
-
-    public javax.swing.JLabel jLabel2()
-    {
-        return this.jLabel2;
-    }
-
-    public javax.swing.JCheckBox atomicRoutes()
-    {
-        return this.atomicRoutes;
-    }
-
-    public javax.swing.JList<Route> autoRouteList()
-    {
-        return this.autoRouteList;
-    }
-
-    public javax.swing.JSlider defaultLocSpeed()
-    {
-        return this.defaultLocSpeed;
-    }
-
-    public javax.swing.JSlider maxActiveTrains()
-    {
-        return this.maxActiveTrains;
-    }
-
-    public javax.swing.JSlider maxDelay()
-    {
-        return this.maxDelay;
-    }
-
-    public javax.swing.JSlider maxLocInactiveSeconds()
-    {
-        return this.maxLocInactiveSeconds;
-    }
-
-    public javax.swing.JSlider maximumLatency()
-    {
-        return this.maximumLatency;
-    }
-
-    public javax.swing.JSlider minDelay()
-    {
-        return this.minDelay;
-    }
-
-    public javax.swing.JSlider preArrivalSpeedReduction()
-    {
-        return this.preArrivalSpeedReduction;
-    }
-
-    public javax.swing.JCheckBox simulate()
-    {
-        return this.simulate;
-    }
-
-    public javax.swing.JCheckBox toggleSpecifiedRoutes()
-    {
-        return this.toggleSpecifiedRoutes;
-    }
-
-    public javax.swing.JCheckBox turnOffFunctionsOnArrival()
-    {
-        return this.turnOffFunctionsOnArrival;
-    }
-
-    public javax.swing.JCheckBox turnOnFunctionsOnDeparture()
-    {
-        return this.turnOnFunctionsOnDeparture;
-    }
-    
     /**
      * Updates the visibility of certain points and edges
      */
@@ -17396,7 +17319,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
                 for (Locomotive loc : locs)
                 {
-                    AutonomyLocomotiveStatus panel = new AutonomyLocomotiveStatus(loc, this);
+                    AutonomyLocomotiveStatus panel = new AutonomyLocomotiveStatus(loc, this, autoLocScroll);
                     panels.add(panel);
                     this.autoLocPanel.add(panel);
                 }
@@ -17865,7 +17788,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /**
      * Returns the scroll bar for access by the autonomy windows
      */
-    public JScrollPane getAutoLocScroll()
+    private JScrollPane getAutoLocScroll()
     {
         return autoLocScroll;
     }

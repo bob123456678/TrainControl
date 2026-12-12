@@ -17,6 +17,7 @@ import org.testng.Assert;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.autonomyeditor.StationSettingsWindow;
+import org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu;
 
 /**
  * Drives Station Settings and its Train tab as the user does (FR-111): by their controls' names, on the event thread,
@@ -496,12 +497,12 @@ public final class StationDoors
         final Class<?> menuClass = Class.forName("org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu");
 
         final java.lang.reflect.Method gather = menuClass.getDeclaredMethod("gatherPathOptions",
-            org.traincontrol.gui.TrainControlUI.class, org.traincontrol.automation.Point.class);
+            DiagramAutonomyContextMenu.Main.class, org.traincontrol.automation.Point.class);
 
         gather.setAccessible(true);
 
         final java.lang.reflect.Constructor<?> make = menuClass.getDeclaredConstructor(
-            org.traincontrol.gui.TrainControlUI.class, TileKey.class, TileKey.class,
+            DiagramAutonomyContextMenu.Main.class, TileKey.class, TileKey.class,
             Class.forName("org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu$PathOptions"));
 
         make.setAccessible(true);

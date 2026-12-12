@@ -871,7 +871,8 @@ public class testEditorSurfaceRules
     public void testTheFullEditorShortcutAsksTheEditorsOwnRefusals() throws Exception
     {
         // Gone, `SourceOf.declaration` fails: it is the one answer to 'would the editor open'.
-        String predicate = codeOf("    public String whyAutonomyEditorCannotOpen()");
+        String predicate = SourceOf.withoutComments(memberOf("public final class EditorWindows",
+            "    public String whyAutonomyEditorCannotOpen()"));
 
         // The five-argument form, which the others hand on to.  Not found, SourceOf fails rather than this test reading
         // nothing.
@@ -925,7 +926,7 @@ public class testEditorSurfaceRules
 
         // Asking is not enough: the answer has to decide.  The variable is read back rather than matched by a literal
         // name.
-        int assignment = setup.indexOf(" = ui.editorWindows().whyAutonomyEditorCannotOpen()");
+        int assignment = setup.indexOf(" = ui.whyAutonomyEditorCannotOpen()");
         int names = setup.lastIndexOf(" ", assignment - 1);
 
         String answer = setup.substring(names + 1, assignment);

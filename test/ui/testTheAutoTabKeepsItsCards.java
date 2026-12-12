@@ -705,8 +705,9 @@ public class testTheAutoTabKeepsItsCards
             Locomotive train = card.getLocomotive();
 
             AutonomyLocomotiveStatus[] fresh = new AutonomyLocomotiveStatus[1];
+            javax.swing.JScrollPane scroll = (javax.swing.JScrollPane) Reflect.get(TrainControlUI.class, ui, "autoLocScroll");
 
-            SwingUtilities.invokeAndWait(() -> fresh[0] = new AutonomyLocomotiveStatus(train, ui));
+            SwingUtilities.invokeAndWait(() -> fresh[0] = new AutonomyLocomotiveStatus(train, ui, scroll));
 
             List<List<Edge>> found = fresh[0].findPaths();
 
@@ -726,13 +727,14 @@ public class testTheAutoTabKeepsItsCards
         before) throws Exception
     {
         String[] looks = new String[2];
+        javax.swing.JScrollPane scroll = (javax.swing.JScrollPane) Reflect.get(TrainControlUI.class, ui, "autoLocScroll");
 
         SwingUtilities.invokeAndWait(() ->
         {
             before.accept(card);
             card.showOn(railway());
 
-            AutonomyLocomotiveStatus fresh = new AutonomyLocomotiveStatus(card.getLocomotive(), ui);
+            AutonomyLocomotiveStatus fresh = new AutonomyLocomotiveStatus(card.getLocomotive(), ui, scroll);
 
             looks[0] = look(card) + " at " + scroller(card).getViewport().getViewPosition();
             looks[1] = look(fresh) + " at " + scroller(fresh).getViewport().getViewPosition();

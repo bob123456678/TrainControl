@@ -29,7 +29,6 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.layout.LayoutLabel;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layout.DiagramHighlights;
 import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.model.ViewListener;
@@ -45,11 +44,14 @@ import org.traincontrol.util.I18n;
 public class TailCrossedPrompt
 {
     /** What recording a tail asks of the main window, each documented where `TrainControlUI` implements it. */
-    public interface Main
+    public interface Main extends DiagramHighlights.Diagrams
     {
         boolean anEditorIsOpenOrOnItsWay();
+        java.awt.Window dialogParent();
         AutonomySession getAutonomySession();
-        ViewListener getModel();
+        boolean isLayoutEditorOpen();
+        java.awt.Window openLayoutEditorWindow();
+        void pressFromWindow(java.awt.Window from, Runnable handler);
     }
 
     /** Never instantiated. */
@@ -182,7 +184,7 @@ public class TailCrossedPrompt
         if (!wouldAsk(layout, at, arrivedFrom, trainLength)) return Answer.NOT_ASKED;
 
         // WHETHER AN EDITOR IS OPEN AS IT IS ASKED, for the door to know whether one opened in the wait
-        boolean editorWasOpen = parent instanceof TrainControlUI && ((TrainControlUI) parent).editorWindows().isLayoutEditorOpen();
+        boolean editorWasOpen = parent instanceof Main && ((Main) parent).isLayoutEditorOpen();
 
         List<Choice> choices = choicesFor(layout, at, arrivedFrom, trainLength, shown);
 
@@ -197,15 +199,14 @@ public class TailCrossedPrompt
         // In front of the editor where one is showing (MT-575): a door reached from the autonomy editor hands this the
         // main window, and a list hung from it was centered on the window the editor covers.  Not a minimized editor,
         // which hides what it owns: `openLayoutEditorWindow` answers null for it.  Else the window whose door this is.
-        Component over = !(parent instanceof TrainControlUI) ? parent
-            : ((TrainControlUI) parent).editorWindows.openLayoutEditorWindow() != null
-                ? ((TrainControlUI) parent).editorWindows.openLayoutEditorWindow() : ((TrainControlUI) parent).dialogParent();
+        Component over = !(parent instanceof Main) ? parent
+            : ((Main) parent).openLayoutEditorWindow() != null
+                ? ((Main) parent).openLayoutEditorWindow() : ((Main) parent).dialogParent();
 
         Reply reply = pick != null ? pick.ask()
             : reply(over, train, shownName(shown, at), choices, preselectedIndex(choices, recorded));
 
-        boolean editorOpened = !editorWasOpen && parent instanceof TrainControlUI
-            && ((TrainControlUI) parent).editorWindows().isLayoutEditorOpen();
+        boolean editorOpened = !editorWasOpen && parent instanceof Main && ((Main) parent).isLayoutEditorOpen();
 
         return new Answer(reply.answered, reply.answered && reply.choice != null ? reply.choice.getRoad() : null,
             editorOpened);
@@ -719,7 +720,7 @@ public class TailCrossedPrompt
      */
     private static final class DiagramPick
     {
-        private final TrainControlUI ui;
+        private final Main ui;
         private final Map<TileGraph.TileKey, List<Choice>> bySquare;
         private final String train;
         private final String station;
@@ -728,7 +729,7 @@ public class TailCrossedPrompt
         private Consumer<Reply> done;
         private boolean finished;
 
-        private DiagramPick(TrainControlUI ui, Map<TileGraph.TileKey, List<Choice>> bySquare,
+        private DiagramPick(Main ui, Map<TileGraph.TileKey, List<Choice>> bySquare,
             String train, String station)
         {
             this.ui = ui;
@@ -743,13 +744,13 @@ public class TailCrossedPrompt
          */
         static DiagramPick of(Component parent, Point at, List<Choice> choices, String train, String station)
         {
-            if (!(parent instanceof TrainControlUI) || armed != null) return null;
+            if (!(parent instanceof Main) || armed != null) return null;
 
-            TrainControlUI ui = (TrainControlUI) parent;
+            Main ui = (Main) parent;
 
             // Not with an editor open: its squares do not take the click and the small window would sit under the
             // editor, so the list is asked where the operator is working.
-            if (ui.editorWindows().isLayoutEditorOpen()) return null;
+            if (ui.isLayoutEditorOpen()) return null;
 
             AutonomySession session = ui.getAutonomySession();
 
