@@ -4,7 +4,6 @@ import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.atomic.AtomicBoolean;
 import org.traincontrol.automationui.TileGraph;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.util.CoalescedWorker;
 
 /**
@@ -13,7 +12,15 @@ import org.traincontrol.gui.util.CoalescedWorker;
  */
 public final class CaptionVisibility
 {
-    private final TrainControlUI ui;
+    /** What the caption rule asks of the main window; each member is documented where `TrainControlUI` implements it. */
+    public interface Main
+    {
+        org.traincontrol.automationui.AutonomySession autonomySession();
+        org.traincontrol.model.ViewListener getModel();
+        void paintCaptionsFromTheAnswer();
+    }
+
+    private final Main ui;
 
     /** The squares autonomy can NOT choose; null until a pass has answered, read as "show the caption". */
     private volatile Set<TileGraph.TileKey> captionsAutonomyCannotChoose = null;
@@ -24,7 +31,7 @@ public final class CaptionVisibility
     private final AtomicBoolean captionVisibilityInFlight = new AtomicBoolean(false);
     private final ExecutorService CoveredTrackRenderer;
 
-    public CaptionVisibility(TrainControlUI ui, CoveredTrackView coveredTrack)
+    public CaptionVisibility(Main ui, CoveredTrackView coveredTrack)
     {
         this.ui = ui;
         this.CoveredTrackRenderer = coveredTrack.CoveredTrackRenderer;
@@ -98,7 +105,7 @@ public final class CaptionVisibility
                     boolean choosable = false;
 
                     for (org.traincontrol.automation.Point point
-                        : TrainControlUI.autonomyPointsForTile(ask.railway, ask.setup, square))
+                        : autonomyPointsForTile(ask.railway, ask.setup, square))
                     {
                         if (ask.railway.isChoosableByAutonomy(point))
                         {
@@ -127,5 +134,16 @@ public final class CaptionVisibility
         this.captionsAutonomyCannotChoose = cannot;
 
         javax.swing.SwingUtilities.invokeLater(this.ui::paintCaptionsFromTheAnswer);
+    }
+
+    /** Every Point standing for a square, occupied or not, from the railway and setup the pass's ask captured. */
+    private static java.util.List<org.traincontrol.automation.Point> autonomyPointsForTile(
+        org.traincontrol.automation.Layout railway, org.traincontrol.automationui.AutonomySession session,
+        TileGraph.TileKey station)
+    {
+        if (station == null || railway == null || session == null) return new java.util.ArrayList<>();
+
+        // `pointsAt` falls back to the square each Point was built for, so a renamed station still finds its Points.
+        return session.getStationIndex().pointsAt(railway, station);
     }
 }

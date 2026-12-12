@@ -9,7 +9,6 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.I18n;
 
@@ -245,7 +244,7 @@ public final class ManualReversalPrompt
                 // showOptionDialog with the application's own words, not showConfirmDialog, whose buttons follow the
                 // SYSTEM language (`testMessageBundles`).  It returns an INDEX, not YES_OPTION.
                 int chose = JOptionPane.showOptionDialog(
-                    parent instanceof TrainControlUI ? ((TrainControlUI) parent).dialogParent() : parent,
+                    parent instanceof TailCrossedPrompt.Main ? ((TailCrossedPrompt.Main) parent).dialogParent() : parent,
                     I18n.f("autolayout.ui.confirmManualReversal", train.getName(), where.getName()),
                     I18n.t("autolayout.ui.confirmManualReversalTitle"),
                     JOptionPane.YES_NO_OPTION, JOptionPane.QUESTION_MESSAGE, null,

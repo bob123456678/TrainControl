@@ -8,7 +8,6 @@ import java.util.concurrent.atomic.AtomicBoolean;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.util.CoalescedWorker;
 import org.traincontrol.gui.util.SettledQuestion;
 
@@ -19,7 +18,19 @@ import org.traincontrol.gui.util.SettledQuestion;
  */
 public final class CoveredTrackView extends SettledQuestion
 {
-    private final TrainControlUI ui;
+    /** What the covered track asks of the main window; each member is documented where `TrainControlUI` implements it. */
+    public interface Main
+    {
+        AutonomySession getAutonomySession();
+        org.traincontrol.model.ViewListener getModel();
+        boolean isAutonomyLoaded();
+        void repaintTheWashWhereItChanged(Map<TileGraph.TileKey, Set<TileGraph.RouteId>> was,
+            Map<TileGraph.TileKey, Set<TileGraph.RouteId>> now,
+            Map<TileGraph.TileKey, Set<TileGraph.RouteId>> wasBlocked,
+            Map<TileGraph.TileKey, Set<TileGraph.RouteId>> nowBlocked);
+    }
+
+    private final Main ui;
 
     /** The squares a standing train lies across, cached as the diagram asks per square; replaced wholesale, any thread. */
     private volatile Map<TileGraph.TileKey, Set<TileGraph.RouteId>> coveredTrack = Collections.emptyMap();
@@ -36,7 +47,7 @@ public final class CoveredTrackView extends SettledQuestion
     /** Its own thread, since `AutonomyRenderer` sleeps `REPAINT_ROUTE_INTERVAL` before every repaint; the captions share it. */
     final ExecutorService CoveredTrackRenderer = CoalescedWorker.daemon("CoveredTrackRenderer");
 
-    public CoveredTrackView(TrainControlUI ui)
+    public CoveredTrackView(Main ui)
     {
         this.ui = ui;
     }

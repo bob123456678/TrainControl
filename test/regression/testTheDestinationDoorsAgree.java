@@ -31,7 +31,7 @@ public class testTheDestinationDoorsAgree
         // Each door is the method that gathers the destinations it offers, found wherever it is.
         final String[][] doors =
         {
-            {"private static PathOptions gatherPathOptions(TrainControlUI ui, Point current)", "the track diagram menu"},
+            {"private static PathOptions gatherPathOptions(Main ui, Point current)", "the track diagram menu"},
             {"private List<List<Edge>> whatTheOperatorMayChoose(List<List<Edge>> paths)", "the Locomotive commands tab"},
         };
 

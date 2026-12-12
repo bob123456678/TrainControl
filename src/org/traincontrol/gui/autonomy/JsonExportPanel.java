@@ -11,15 +11,23 @@ import java.text.SimpleDateFormat;
 import javax.swing.JFileChooser;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.util.I18n;
+import org.traincontrol.util.Preference;
 
 /**
  * UI for exporting JSON or other state to a file
  */
 public class JsonExportPanel extends javax.swing.JPanel
 {
-    TrainControlUI tcui;
+    /** What the export asks of the main window; each member is documented where `TrainControlUI` implements it. */
+    public interface Main
+    {
+        java.awt.Frame frame();
+        JFileChooser getFileChooser(int type, String extension);
+        org.traincontrol.model.ViewListener getModel();
+    }
+
+    private final Main tcui;
     String prefix;
     String extension;
     private boolean cancelled;
@@ -27,7 +35,7 @@ public class JsonExportPanel extends javax.swing.JPanel
     /**
      * Creates new form JsonExportPanel
      */
-    public JsonExportPanel(String text, TrainControlUI tcui, String prefix, String extension)
+    public JsonExportPanel(String text, Main tcui, String prefix, String extension)
     {
         initComponents();
         this.jsonTextArea.setText(text);
@@ -111,7 +119,7 @@ public class JsonExportPanel extends javax.swing.JPanel
             + "." + extension));
 
         // The constructor saves before the panel is in a window: the chooser then hangs off the main window (OB-522)
-        if (fc.showSaveDialog(isShowing() ? this : this.tcui) != JFileChooser.APPROVE_OPTION) return false;
+        if (fc.showSaveDialog(isShowing() ? this : this.tcui.frame()) != JFileChooser.APPROVE_OPTION) return false;
 
         final File f = fc.getSelectedFile();
         final byte[] json = this.jsonTextArea.getText().getBytes(StandardCharsets.UTF_8);
@@ -147,7 +155,7 @@ public class JsonExportPanel extends javax.swing.JPanel
                     return;
                 }
 
-                TrainControlUI.getPrefs().put(TrainControlUI.LAST_USED_FOLDER, f.getParent());
+                Preference.node().put(Preference.LAST_USED_FOLDER.key, f.getParent());
 
                 // Close the popup
                 Window w = SwingUtilities.getWindowAncestor(jsonSaveAs);

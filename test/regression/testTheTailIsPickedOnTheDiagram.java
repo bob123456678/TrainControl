@@ -1711,9 +1711,9 @@ public class testTheTailIsPickedOnTheDiagram
         final Class<?> menuClass = Class.forName("org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu");
 
         final java.lang.reflect.Method gather =
-            Reflect.method(menuClass, "gatherPathOptions", TrainControlUI.class, Point.class);
+            Reflect.method(menuClass, "gatherPathOptions", org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu.Main.class, Point.class);
 
-        final java.lang.reflect.Constructor<?> make = menuClass.getDeclaredConstructor(TrainControlUI.class,
+        final java.lang.reflect.Constructor<?> make = menuClass.getDeclaredConstructor(org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu.Main.class,
             TileKey.class, TileKey.class, Class.forName("org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu$PathOptions"));
 
         make.setAccessible(true);

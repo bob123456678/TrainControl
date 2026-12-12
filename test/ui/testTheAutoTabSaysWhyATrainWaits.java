@@ -242,8 +242,9 @@ public class testTheAutoTabSaysWhyATrainWaits
             assertFalse(railway().getPossiblePaths(mover, true).isEmpty(), "precondition: the train has nowhere to go");
 
             final AutonomyLocomotiveStatus[] card = new AutonomyLocomotiveStatus[1];
+            final javax.swing.JScrollPane scroll = (javax.swing.JScrollPane) Reflect.get(TrainControlUI.class, ui, "autoLocScroll");
 
-            SwingUtilities.invokeAndWait(() -> card[0] = new AutonomyLocomotiveStatus(mover, ui));
+            SwingUtilities.invokeAndWait(() -> card[0] = new AutonomyLocomotiveStatus(mover, ui, scroll));
 
             assertNotEquals(secondLine(card[0]).getText(), I18n.t("autolayout.ui.noAvailPaths"),
                 "a card waiting for its search says the train has no available paths, and it has some");

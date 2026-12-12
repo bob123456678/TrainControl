@@ -925,7 +925,7 @@ public class testEditorSurfaceRules
 
         // Asking is not enough: the answer has to decide.  The variable is read back rather than matched by a literal
         // name.
-        int assignment = setup.indexOf(" = ui.editorWindows().whyAutonomyEditorCannotOpen()");
+        int assignment = setup.indexOf(" = ui.whyAutonomyEditorCannotOpen()");
         int names = setup.lastIndexOf(" ", assignment - 1);
 
         String answer = setup.substring(names + 1, assignment);

@@ -3,7 +3,7 @@ package org.traincontrol.gui.autonomy;
 import javax.swing.JMenuItem;
 import javax.swing.JComponent;
 import org.traincontrol.automation.HomeStaging;
-import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.util.I18n;
 
@@ -27,6 +27,8 @@ public final class ReturnHomeMenuItem
         boolean isAutonomyBusy();
         boolean isReturnHomeOffered();
         void requestReturnToHome();
+        ReturnHomeController returnHomeController();
+        javax.swing.KeyStroke shortcutKeys(String row);
         String whyReturnHomeIsNotOffered();
     }
 
@@ -38,14 +40,14 @@ public final class ReturnHomeMenuItem
      * built on the event thread, and that call takes the Layout monitor.  `broken` is why the setup refuses a hand send
      * (`whyAHandSendIsRefused`), or null where it does not.
      */
-    static void addReturnHomeItem(JComponent menu, TrainControlUI ui, String broken)
+    static void addReturnHomeItem(JComponent menu, Main ui, String broken)
     {
         boolean offered = broken == null && !ui.isAutonomyBusy() && ui.isReturnHomeOffered();
 
         JMenuItem menuItem = new JMenuItem(I18n.t("autolayout.ui.menuReturnToHome"));
 
         // Shown, though the item does not ask first as the key does (FR-200)
-        TrainControlUI.showShortcut(menuItem, "return locomotives home");
+        ControlHints.showShortcut(menuItem, ui.shortcutKeys("return locomotives home"));
 
         menuItem.addActionListener(event -> ui.requestReturnToHome());
         menuItem.setEnabled(offered);
@@ -54,7 +56,7 @@ public final class ReturnHomeMenuItem
         {
             // WRAPPED, as Start's item beside it is: the setup's sentence runs to two hundred characters.
             menuItem.setToolTipText(broken != null ? TooltipText.wrapped(broken) : ui.isAutonomyBusy()
-                ? ui.returnHomeController.describeStagingOutcome(HomeStaging.Outcome.LOCOMOTIVES_RUNNING, null)
+                ? ui.returnHomeController().describeStagingOutcome(HomeStaging.Outcome.LOCOMOTIVES_RUNNING, null)
                 : ui.whyReturnHomeIsNotOffered());
         }
 

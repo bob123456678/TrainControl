@@ -347,7 +347,7 @@ public class testAStandingTrainIsSentWhileAnotherRuns
         }
 
         java.lang.reflect.Method gather = Reflect.method(Class.forName("org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu"),
-            "gatherPathOptions", TrainControlUI.class, Point.class);
+            "gatherPathOptions", org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu.Main.class, Point.class);
         java.lang.reflect.Method mayTake = Reflect.method(TrainControlUI.class, "whyThisPathCannotBeTaken", Layout.class,
             List.class, Locomotive.class);
 

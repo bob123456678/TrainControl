@@ -13,6 +13,7 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.app.BackupAction;
 import org.traincontrol.gui.app.UpdateFlow;
 import org.traincontrol.gui.autonomy.AutonomyLifecycle;
+import org.traincontrol.gui.autonomy.AutonomySettingsTab;
 import org.traincontrol.gui.autonomy.ReturnHomeController;
 import org.traincontrol.gui.autonomy.TimetableTab;
 import org.traincontrol.gui.locomotive.LocomotiveButtonContextMenu;
@@ -202,12 +203,26 @@ public class testTheFeaturesHoldTheirWindow
         {
             assertEquals(holdsTheWindowsControls(ui, ui.autonomyLifecycle(), AutonomyLifecycle.Controls.class), 12,
                 "the lifecycle holds another number of controls than the twelve it is handed");
-            assertEquals(holdsTheWindowsControls(ui, ui.returnHomeController, ReturnHomeController.Controls.class), 3,
+            assertEquals(holdsTheWindowsControls(ui, ui.returnHomeController(), ReturnHomeController.Controls.class), 3,
                 "Return Home holds another number of controls than the three it is handed");
             assertEquals(holdsTheWindowsControls(ui, ui.timetableTab(), TimetableTab.Controls.class), 2,
                 "the timetable holds another number of controls than the two it is handed");
             assertSame(Reflect.run(ui), ui.autonomyLifecycle().run(), "the run's state is not the lifecycle's");
         });
+    }
+
+    /**
+     * The Auto tab's settings hold the window as their Main and the fifteen controls of the form, each under its own
+     * name: seven are sliders, so two swapped in the window's constructor would still compile.
+     *
+     * MUTATION: swap `maxDelay` and `minDelay` in the window's `AutonomySettingsTab.Controls`.
+     */
+    @Test
+    public void testTheAutoSettingsHoldTheWindowsOwnControls() throws Exception
+    {
+        testTheLogIsStampedAndExports.inAWindow(ui ->
+            assertEquals(holdsTheWindowsControls(ui, ui.autonomySettingsTab(), AutonomySettingsTab.Controls.class), 15,
+                "the Auto tab holds another number of controls than the fifteen it is handed"));
     }
 
     /** How many controls `feature` holds, each the window's of the same name, with the window as its Main. */

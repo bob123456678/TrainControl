@@ -838,7 +838,7 @@ public class testNoSetupEditWhileARouteRuns
             final Object autonomyMenu = autonomyMenu(ui);
 
             final java.lang.reflect.Method deleteEverything = autonomyMenu.getClass()
-                .getDeclaredMethod("deleteEverything", TrainControlUI.class, AutonomySession.class);
+                .getDeclaredMethod("deleteEverything", org.traincontrol.gui.autonomy.AutonomyMenu.Manage.class, AutonomySession.class);
 
             deleteEverything.setAccessible(true);
 
@@ -1277,7 +1277,7 @@ public class testNoSetupEditWhileARouteRuns
             final Object panel = ui.getAutonomyViewerPanel();
             final Object autonomyMenu = autonomyMenu(ui);
             final java.lang.reflect.Method deleteEverything = autonomyMenu.getClass()
-                .getDeclaredMethod("deleteEverything", TrainControlUI.class, AutonomySession.class);
+                .getDeclaredMethod("deleteEverything", org.traincontrol.gui.autonomy.AutonomyMenu.Manage.class, AutonomySession.class);
 
             deleteEverything.setAccessible(true);
 

@@ -7,12 +7,8 @@ import javax.swing.JPopupMenu;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Point;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.EditorWindows;
-import org.traincontrol.gui.RunGates;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layout.LayoutLabel;
-import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
-import org.traincontrol.gui.route.RouteListPanel;
+import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.util.I18n;
 
@@ -23,35 +19,41 @@ import org.traincontrol.util.I18n;
 public final class DiagramAutonomyContextMenu extends JPopupMenu
 {    
     /** What the diagram's autonomy menu asks of the main window; each member is documented where `TrainControlUI` implements it. */
-    public interface Main
+    public interface Main extends ReturnHomeMenuItem.Main
     {
         boolean aRunHoldsTheSetup();
         boolean addAutonomyFacingItems(JPopupMenu menu, org.traincontrol.automationui.TileGraph.TileKey tile);
         boolean anEditorIsOpenOrOnItsWay();
+        AutonomyOverlayToggle autonomyOverlayToggle();
         org.traincontrol.automationui.AutonomySession autonomySession();
         JPopupMenu buildAutonomyTileMenu(org.traincontrol.automationui.TileGraph.TileKey tile);
         boolean canStartAutonomy();
+        org.traincontrol.gui.layout.DiagramTrainKeys diagramLocGestures();
         java.awt.Window dialogParent();
-        EditorWindows editorWindows();
+        void editRoute(String name);
         Locomotive getActiveLoc();
         org.traincontrol.automationui.AutonomySession getAutonomySession();
         org.traincontrol.model.ViewListener getModel();
-        boolean isAutonomyBusy();
         boolean isAutonomyLoaded();
         void itemsPressFromWindow(java.awt.Component menu, java.awt.Window from);
         void jumpToAutonomyLocTab();
-        boolean openLocomotiveSettings(Locomotive l, LocomotiveSettingsWindow.Tab tab, Integer function);
+        boolean mayBeSentByHandNow(org.traincontrol.automation.Layout railway, Locomotive train);
+        void openAutonomyEditor(org.traincontrol.automationui.TileGraph.TileKey where);
+        void openLocomotiveAutonomySettings(Locomotive l);
         void pressIsActive(org.traincontrol.automationui.AutonomySession setup, Locomotive train, boolean active);
         boolean refuseWhileARunHoldsTheSetup(java.awt.Component source);
         void repaintAutoLocList(boolean external);
-        RouteListPanel routeListPanel();
+        void requestStartAutonomy() throws Exception;
+        void requestStopAutonomy() throws Exception;
         void sendATrainByHand(org.traincontrol.automation.Layout railway, List<Edge> path, Locomotive train);
+        void showOpenEditor();
         String squareHeading(org.traincontrol.automationui.TileGraph.TileKey tile);
         JMenuItem stationSettingsItem(org.traincontrol.automationui.TileGraph.TileKey tile);
         StationCaptionText stationCaptions();
         void stationWindowsFollow(org.traincontrol.automationui.TileGraph.TileKey tile);
         JMenuItem trainWindowItem(org.traincontrol.automationui.TileGraph.TileKey tile);
         void updateVisiblePoints();
+        String whyAutonomyEditorCannotOpen();
         String[] whyStartAndAHandSendAreRefused();
     }
     /** Its tooltips wrapped where a line will not hold them, as it is shown (FR-112) - whatever set them. */
@@ -68,7 +70,7 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
     public static final int MAX_PATHS = 12;
 
     /** Kept so the actions built below can reach them when they fire, after the constructor has returned. */
-    private final TrainControlUI ui;
+    private final Main ui;
 
     private final org.traincontrol.automationui.TileGraph.TileKey station;
 
@@ -91,7 +93,7 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
      * @param x where in it
      * @param y where in it
      */
-    public static void showFor(TrainControlUI ui, org.traincontrol.automationui.TileGraph.TileKey station, org.traincontrol.automationui.TileGraph.TileKey here,
+    public static void showFor(Main ui, org.traincontrol.automationui.TileGraph.TileKey station, org.traincontrol.automationui.TileGraph.TileKey here,
         final java.awt.Component at, final int x, final int y)
     {
         // A square's menu only with a setup loaded (OB-307), but a route square's own item always (D434), and only that
@@ -100,7 +102,7 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
             ? ((LayoutLabel) at).getComponent() : null;
         final boolean route = square != null && square.isRoute();
         final boolean routeOnly = (station != null || here != null) && (ui == null || !ui.isAutonomyLoaded()
-            || route && ui.autonomyOverlayToggle != null && !ui.autonomyOverlayToggle.isOverlayShown());
+            || route && ui.autonomyOverlayToggle() != null && !ui.autonomyOverlayToggle().isOverlayShown());
 
         if (routeOnly && (ui == null || !route)) return;
         if (ui != null && !routeOnly) ui.stationWindowsFollow(here != null ? here : station);
@@ -200,7 +202,7 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
      * THREAD (`showFor` arranges that): every call in here is `synchronized` on the `Layout`.  Answers null wherever
      * there is nothing to list.
      */
-    private static PathOptions gatherPathOptions(TrainControlUI ui, Point current)
+    private static PathOptions gatherPathOptions(Main ui, Point current)
     {
         // The constructor's first gates, so a gather never takes the railway's monitor for
         // a menu that will not draw it.
@@ -216,7 +218,7 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
         Locomotive locomotive = current.getCurrentLocomotive();
 
         // Per train, as its Auto tab card: another train sent by hand does not hide this one's (FR-187)
-        if (locomotive == null || !RunGates.mayBeSentByHandNow(ui, running, locomotive)) return null;
+        if (locomotive == null || !ui.mayBeSentByHandNow(running, locomotive)) return null;
 
         List<List<Edge>> paths = withoutGoingNowhere(ui, running.getPossiblePaths(locomotive, true));
 
@@ -281,7 +283,7 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
      * clicked, or null where the click was not on one.  `options` is what `showFor` gathered off the event thread, or
      * null where there is nothing to list.  NOTHING IN THIS CONSTRUCTOR MAY ASK THE RAILWAY ITSELF (see `showFor`).
      */
-    private DiagramAutonomyContextMenu(TrainControlUI ui,
+    private DiagramAutonomyContextMenu(Main ui,
         org.traincontrol.automationui.TileGraph.TileKey station,
         org.traincontrol.automationui.TileGraph.TileKey here,
         PathOptions options)
@@ -301,7 +303,7 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
             menuItem.setEnabled(false);
             add(menuItem);
 
-            add(AutonomyMenu.goToOpenEditorItem(ui));
+            add(AutonomyMenu.goToOpenEditorItem(ui::showOpenEditor));
 
             return;
         }
@@ -356,7 +358,7 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
             menuItem = new JMenuItem(ui.getModel().isSimulation() ? I18n.t("autolayout.ui.menuSimulateAutonomy")
                 : I18n.t("autolayout.ui.menuStartAutonomy"));
 
-            TrainControlUI.showShortcut(menuItem, "start autonomous operation");
+            ControlHints.showShortcut(menuItem, ui.shortcutKeys("start autonomous operation"));
 
             // Grayed when it could not start (OB-050): canStartAutonomy asks the predicate the guard asks.  Asked once:
             // each answer reads the whole setup and railway on the event thread.
@@ -393,7 +395,7 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
         {
             menuItem = new JMenuItem(I18n.t("autolayout.ui.menuStopAutonomyGracefully"));
 
-            TrainControlUI.showShortcut(menuItem, "stop autonomy gracefully");
+            ControlHints.showShortcut(menuItem, ui.shortcutKeys("stop autonomy gracefully"));
             menuItem.addActionListener(event ->
             {
                 try
@@ -413,7 +415,7 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
     }
 
     /** A route square's menu with no setup loaded (D434) or the overlay off: its kind; `showFor` adds its route. */
-    private DiagramAutonomyContextMenu(TrainControlUI ui, org.traincontrol.base.LayoutDiagramComponent square)
+    private DiagramAutonomyContextMenu(Main ui, org.traincontrol.base.LayoutDiagramComponent square)
     {
         this.ui = ui;
         this.station = null;
@@ -433,7 +435,7 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
             : "route.ui.menuEditRoute"));
         edit.setEnabled(route != null);
         if (route == null) edit.setToolTipText(I18n.f("layout.ui.tooltipNoRouteWithId", "" + square.getAddress()));
-        else edit.addActionListener(event -> ui.routeListPanel().editRoute(route.getName()));
+        else edit.addActionListener(event -> ui.editRoute(route.getName()));
         if (getComponentCount() > 0) insert(new JPopupMenu.Separator(), 0);
         insert(edit, 0);
     }
@@ -571,7 +573,7 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
     {
         JMenuItem edit = new JMenuItem(I18n.f("autolayout.ui.menuEditLocomotive", standing.getName()));
 
-        edit.addActionListener(event -> ui.openLocomotiveSettings(standing, LocomotiveSettingsWindow.Tab.AUTONOMY, null));
+        edit.addActionListener(event -> ui.openLocomotiveAutonomySettings(standing));
 
         return edit;
     }
@@ -616,7 +618,7 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
      */
     private JMenuItem openFullEditorItem()
     {
-        String refusal = ui.editorWindows().whyAutonomyEditorCannotOpen();
+        String refusal = ui.whyAutonomyEditorCannotOpen();
 
         JMenuItem openEditor = new JMenuItem(I18n.t("autosetup.ui.menuOpenFullEditor"));
 
@@ -624,7 +626,7 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
         {
             // On the square that was clicked, so the editor comes up on the right page with that tile found and
             // flashing.
-            openEditor.addActionListener(event -> ui.editorWindows().openAutonomyEditor(here));
+            openEditor.addActionListener(event -> ui.openAutonomyEditor(here));
         }
         else
         {
@@ -640,7 +642,7 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
      * not be offered BottomMainB, the copy facing the other way.  Filtered here rather than in the layout, which cannot
      * tell: only the setup knows that two Points built from one square are one place.
      */
-    private static List<List<Edge>> withoutGoingNowhere(TrainControlUI ui, List<List<Edge>> paths)
+    private static List<List<Edge>> withoutGoingNowhere(Main ui, List<List<Edge>> paths)
     {
         org.traincontrol.automationui.AutonomySession session = ui.autonomySession();
 
@@ -666,7 +668,7 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
      * One "-> somewhere" item, dispatching this locomotive along this path; shared by the top-level list and `More
      * Destinations` (FR-058), so the checks and the dispatch cannot fall out of step.
      */
-    private JMenuItem destinationItem(TrainControlUI ui, org.traincontrol.automation.Layout railway, List<Edge> path,
+    private JMenuItem destinationItem(Main ui, org.traincontrol.automation.Layout railway, List<Edge> path,
         Locomotive locomotive)
     {
         JMenuItem item = new JMenuItem("-> " + stationName(path.get(path.size() - 1).getEnd()));

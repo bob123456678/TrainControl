@@ -13,7 +13,6 @@ import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import org.traincontrol.automationui.TileGraph;
-import org.traincontrol.gui.EditorWindows;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.util.OnMouse;
 import org.traincontrol.gui.util.HandPointer;
@@ -31,10 +30,10 @@ public class AutonomyOverlayToggle extends JPanel
     public interface Main
     {
         boolean autonomyHasErrors();
-        EditorWindows editorWindows();
         org.traincontrol.gui.layout.DiagramMonitorDriver getDiagramMonitorDriver();
         org.traincontrol.gui.layout.DiagramTileRegistry getDiagramTileRegistry();
         boolean isGracefulStopPending();
+        void openAutonomyEditor(TileGraph.TileKey where);
         void openAutonomyEditorIfItCan();
         void showStaticAutonomyLayer(boolean show);
         java.util.Set<TileGraph.TileKey> washedSquares();
@@ -131,7 +130,7 @@ public class AutonomyOverlayToggle extends JPanel
         findings.setVisible(false);
         findings.setBorder(BorderFactory.createEmptyBorder(0, 10, 0, 0));
 
-        findings.addMouseListener(OnMouse.clicked(e -> ui.editorWindows().openAutonomyEditor(firstFinding)));
+        findings.addMouseListener(OnMouse.clicked(e -> ui.openAutonomyEditor(firstFinding)));
 
         left.add(findings);
 
@@ -156,7 +155,7 @@ public class AutonomyOverlayToggle extends JPanel
             // as the count beside it does.
             if (fixing)
             {
-                ui.editorWindows().openAutonomyEditor(firstFinding);
+                ui.openAutonomyEditor(firstFinding);
                 return;
             }
 

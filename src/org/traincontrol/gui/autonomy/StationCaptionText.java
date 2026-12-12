@@ -13,7 +13,6 @@ import org.traincontrol.automationui.DiagramColours;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layout.LayoutGrid;
 import org.traincontrol.gui.layout.StationCaption;
 
@@ -23,9 +22,18 @@ import org.traincontrol.gui.layout.StationCaption;
  */
 public final class StationCaptionText
 {
-    private final TrainControlUI ui;
+    /** What the caption text asks of the main window; each member is documented where `TrainControlUI` implements it. */
+    public interface Main
+    {
+        String getActiveDiagramConfiguration();
+        AutonomySession getAutonomySession();
+        java.util.Set<JLabel> getLayoutStations(TileGraph.TileKey station);
+        org.traincontrol.model.ViewListener getModel();
+    }
 
-    public StationCaptionText(TrainControlUI ui)
+    private final Main ui;
+
+    public StationCaptionText(Main ui)
     {
         this.ui = ui;
     }

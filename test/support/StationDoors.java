@@ -496,12 +496,12 @@ public final class StationDoors
         final Class<?> menuClass = Class.forName("org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu");
 
         final java.lang.reflect.Method gather = menuClass.getDeclaredMethod("gatherPathOptions",
-            org.traincontrol.gui.TrainControlUI.class, org.traincontrol.automation.Point.class);
+            org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu.Main.class, org.traincontrol.automation.Point.class);
 
         gather.setAccessible(true);
 
         final java.lang.reflect.Constructor<?> make = menuClass.getDeclaredConstructor(
-            org.traincontrol.gui.TrainControlUI.class, TileKey.class, TileKey.class,
+            org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu.Main.class, TileKey.class, TileKey.class,
             Class.forName("org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu$PathOptions"));
 
         make.setAccessible(true);
