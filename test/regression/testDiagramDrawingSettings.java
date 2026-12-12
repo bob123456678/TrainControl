@@ -187,7 +187,8 @@ public class testDiagramDrawingSettings
     @Test
     public void testTheEditorsArrivalsAreNotCoupledToTheViewersSetting() throws Exception
     {
-        assertTrue(SourceOf.allCode().contains("session.arrivalMarks(tile, directionsView() == VIEW_ARRIVALS)"),
+        assertTrue(SourceOf.allCode().contains(
+            "panel.session.arrivalMarks(tile, panel.directionsView() == AutonomyEditorPanel.VIEW_ARRIVALS)"),
             "the editor no longer asks its own directions control about arrivals, so the mode whose "
             + "whole purpose is showing every side of every station has lost its answer");
 
