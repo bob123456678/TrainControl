@@ -102,8 +102,8 @@ final class StationSettingsForm
     /** The sides the arrival boxes were built for. */
     private List<TilePorts.Side> arriveSides;
     /** The rows the lists per side start at under each heading, the sides they were built for, and their refills. */
-    private volatile int stopSidesAt;
-    private volatile int throughSidesAt;
+    private int stopSidesAt;
+    private int throughSidesAt;
     private List<TilePorts.Side> sideRowsFor;
     private List<java.util.function.BiConsumer<Boolean, Boolean>> sideCells;
     /** The roads, with their sides, the May depart lists were built for. */
