@@ -1,6 +1,7 @@
 package org.traincontrol.gui.layouteditor;
 
 import javax.swing.JOptionPane;
+import org.traincontrol.gui.layout.LayoutGrid;
 import org.traincontrol.util.I18n;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph;
@@ -43,9 +44,9 @@ final class LayoutEditorReshape
         // Each dimension only where the gesture adds to it.  A page's size comes from its largest element coordinate
         // with nothing clamping it (fixture pages parse at 17 x 129), so asking about a dimension the caller is not
         // growing would refuse a column shift on a tall page and a row shift on a wide one.
-        if (rows > 0 && this.editor.layout.getSy() + rows > LayoutEditor.MAX_SIZE) return false;
+        if (rows > 0 && this.editor.layout.getSy() + rows > LayoutGrid.MAX_SIZE) return false;
 
-        if (columns > 0 && this.editor.layout.getSx() + columns > LayoutEditor.MAX_SIZE) return false;
+        if (columns > 0 && this.editor.layout.getSx() + columns > LayoutGrid.MAX_SIZE) return false;
 
         return true;
     }
@@ -218,7 +219,7 @@ final class LayoutEditorReshape
     {
         if (!roomToGrow(1, 1))  // ONE PREDICATE
         {
-            JOptionPane.showMessageDialog(this.editor, I18n.f("layout.ui.errorMaxSizeExceeded", LayoutEditor.MAX_SIZE));
+            JOptionPane.showMessageDialog(this.editor, I18n.f("layout.ui.errorMaxSizeExceeded", LayoutGrid.MAX_SIZE));
 
             return;
         }
@@ -318,7 +319,7 @@ final class LayoutEditorReshape
         {
             JOptionPane.showMessageDialog(
                 this.editor,
-                I18n.f("layout.ui.errorMaxSizeExceeded", LayoutEditor.MAX_SIZE)
+                I18n.f("layout.ui.errorMaxSizeExceeded", LayoutGrid.MAX_SIZE)
             );
             return;
         }

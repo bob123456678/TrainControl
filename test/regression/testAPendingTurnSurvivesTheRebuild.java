@@ -797,9 +797,9 @@ public class testAPendingTurnSurvivesTheRebuild
 
         Object build = new Object();
 
-        first.putClientProperty(TrainControlUI.LAYOUT_STATION_BUILD, build);
-        second.putClientProperty(TrainControlUI.LAYOUT_STATION_BUILD, build);
-        later.putClientProperty(TrainControlUI.LAYOUT_STATION_BUILD, new Object());
+        first.putClientProperty(org.traincontrol.gui.layout.LayoutGrid.LAYOUT_STATION_BUILD, build);
+        second.putClientProperty(org.traincontrol.gui.layout.LayoutGrid.LAYOUT_STATION_BUILD, build);
+        later.putClientProperty(org.traincontrol.gui.layout.LayoutGrid.LAYOUT_STATION_BUILD, new Object());
 
         try
         {
@@ -843,10 +843,10 @@ public class testAPendingTurnSurvivesTheRebuild
         final org.traincontrol.gui.layout.StationCaption onPageA = new org.traincontrol.gui.layout.StationCaption();
         final org.traincontrol.gui.layout.StationCaption onPageB = new org.traincontrol.gui.layout.StationCaption();
 
-        onPageA.putClientProperty(TrainControlUI.LAYOUT_STATION_BUILD, new Object());
-        onPageB.putClientProperty(TrainControlUI.LAYOUT_STATION_BUILD, new Object());
-        onPageA.putClientProperty(TrainControlUI.LAYOUT_STATION_PAGE, "OB-341 page A");
-        onPageB.putClientProperty(TrainControlUI.LAYOUT_STATION_PAGE, "OB-341 page B");
+        onPageA.putClientProperty(org.traincontrol.gui.layout.LayoutGrid.LAYOUT_STATION_BUILD, new Object());
+        onPageB.putClientProperty(org.traincontrol.gui.layout.LayoutGrid.LAYOUT_STATION_BUILD, new Object());
+        onPageA.putClientProperty(org.traincontrol.gui.layout.LayoutGrid.LAYOUT_STATION_PAGE, "OB-341 page A");
+        onPageB.putClientProperty(org.traincontrol.gui.layout.LayoutGrid.LAYOUT_STATION_PAGE, "OB-341 page B");
 
         try
         {
@@ -901,7 +901,7 @@ public class testAPendingTurnSurvivesTheRebuild
 
         for (javax.swing.JLabel real : ui.getLayoutStations(station))
         {
-            assertEquals(real.getClientProperty(TrainControlUI.LAYOUT_STATION_PAGE), station.getPage(),
+            assertEquals(real.getClientProperty(org.traincontrol.gui.layout.LayoutGrid.LAYOUT_STATION_PAGE), station.getPage(),
                 "a caption the grid of " + station.getPage() + " registered does not carry the page it was drawn on");
         }
     }

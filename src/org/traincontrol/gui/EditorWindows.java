@@ -111,11 +111,13 @@ public final class EditorWindows
         if (ui.modifyLocalLayoutMenu() != null) ui.modifyLocalLayoutMenu().setEnabled(live);
 
         // Lit with an editor open too, as it brings that editor forward
-        if (ui.managePagesItem != null)
-        {
-            ui.managePagesItem.setEnabled(layoutCanBeEdited());
+        javax.swing.JMenuItem managePages = ui.layoutMenus() == null ? null : ui.layoutMenus().managePagesItem();
 
-            LayoutMenus.sayWhy(ui.managePagesItem, "ui.main.toolbar.tooltip.modifyLayout", whyLayoutCannotBeEdited());
+        if (managePages != null)
+        {
+            managePages.setEnabled(layoutCanBeEdited());
+
+            LayoutMenus.sayWhy(managePages, "ui.main.toolbar.tooltip.modifyLayout", whyLayoutCannotBeEdited());
         }
 
         // The settings panel's button goes with it: same editor, same guard (OB-057)

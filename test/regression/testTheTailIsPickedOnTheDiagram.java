@@ -576,7 +576,7 @@ public class testTheTailIsPickedOnTheDiagram
 
             final TileKey tile = ui.getAutonomySession().getStationIndex().squareOf(q.tunnel.getName());
 
-            Reflect.set(org.traincontrol.gui.autonomy.DiagramTrainKeys.class, ui.diagramLocGestures, "tailAtTheLanding", "N");
+            Reflect.set(org.traincontrol.gui.autonomy.DiagramTrainKeys.class, ui.diagramLocGestures(), "tailAtTheLanding", "N");
 
             // The paste door is DiagramTrainKeys', which the window holds
             final Object gestures = ((AutonomyLifecycle.Main) ui).diagramLocGestures();
@@ -841,7 +841,7 @@ public class testTheTailIsPickedOnTheDiagram
 
         final TileKey tile = ui.getAutonomySession().getStationIndex().squareOf(q.tunnel.getName());
 
-        Reflect.set(org.traincontrol.gui.autonomy.DiagramTrainKeys.class, ui.diagramLocGestures, "tailAtTheLanding", "N");
+        Reflect.set(org.traincontrol.gui.autonomy.DiagramTrainKeys.class, ui.diagramLocGestures(), "tailAtTheLanding", "N");
 
         // The paste door is DiagramTrainKeys', which the window holds
         final Object gestures = ((AutonomyLifecycle.Main) ui).diagramLocGestures();
@@ -1050,7 +1050,7 @@ public class testTheTailIsPickedOnTheDiagram
             ui.getAutonomySession().setFacing(tile, null);
 
             // A HEADING CHOSEN AT THE LANDING, as the paste door's own question leaves it.
-            facingField().set(ui.diagramLocGestures, org.traincontrol.automationui.TilePorts.Side.S);
+            facingField().set(ui.diagramLocGestures(), org.traincontrol.automationui.TilePorts.Side.S);
 
             pasteAndAnswerLate(train, () ->
             {
@@ -1065,7 +1065,7 @@ public class testTheTailIsPickedOnTheDiagram
         }
         finally
         {
-            facingField().set(ui.diagramLocGestures, null);
+            facingField().set(ui.diagramLocGestures(), null);
 
             clearTunnel("TDU4-C4 facing");
         }
@@ -1668,7 +1668,7 @@ public class testTheTailIsPickedOnTheDiagram
         assertEquals(cut[0], Boolean.TRUE, "Control+X over the train was not taken");
 
         // FACING SOUTH, the way a train that came in from the north faces: what the cut remembered.
-        Reflect.set(org.traincontrol.gui.autonomy.DiagramTrainKeys.class, ui.diagramLocGestures, "cutFacing", org.traincontrol.automationui.TilePorts.Side.S);
+        Reflect.set(org.traincontrol.gui.autonomy.DiagramTrainKeys.class, ui.diagramLocGestures(), "cutFacing", org.traincontrol.automationui.TilePorts.Side.S);
 
         org.traincontrol.gui.autonomy.FacingPrompt.answerForTests(org.traincontrol.automationui.TilePorts.Side.S);
         org.traincontrol.gui.autonomy.ArrivalSidePrompt.answerForTests("N");

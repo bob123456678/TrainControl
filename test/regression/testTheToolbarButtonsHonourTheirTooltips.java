@@ -301,9 +301,7 @@ public class testTheToolbarButtonsHonourTheirTooltips
         try
         {
             // The item shown: the Manage Pages menu behind it is hidden
-            Field field = Reflect.field(TrainControlUI.class, "managePagesItem");
-
-            javax.swing.JMenuItem create = (javax.swing.JMenuItem) field.get(up.ui);
+            javax.swing.JMenuItem create = up.ui.layoutMenus().managePagesItem();
 
             assertTrue(create != null && create.getText().equals(I18n.t("ui.main.toolbar.managePages")),
                 "precondition: the item found is not Manage Pages");

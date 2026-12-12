@@ -11,6 +11,7 @@ import org.traincontrol.base.Route;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.util.ControlHints;
+import org.traincontrol.gui.layout.LayoutGrid;
 import org.traincontrol.util.I18n;
 
 /**
@@ -320,7 +321,7 @@ final class LayoutEditorContextMenu extends JPopupMenu
         boolean canGrow = edit.roomToGrow(1, 1);
         menuItem.setEnabled(canGrow);
         ControlHints.showShortcut(menuItem, LayoutEditor.GROW_KEY);
-        if (!canGrow) menuItem.setToolTipText(I18n.f("layout.ui.errorMaxSizeExceeded", LayoutEditor.MAX_SIZE));
+        if (!canGrow) menuItem.setToolTipText(I18n.f("layout.ui.errorMaxSizeExceeded", LayoutGrid.MAX_SIZE));
         diagramSubmenu.add(menuItem);
 
         menuItem = new JMenuItem(I18n.t("layout.ui.menuDecreaseSize"));

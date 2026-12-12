@@ -461,7 +461,7 @@ public class testPicturesAreSharpOnAScaledScreen
 
         if (org.traincontrol.util.SharpIcon.screenScale(ui) <= 1)
         {
-            assertNull(TrainControlUI.getImageCache().get(url), "the original is kept under its address");
+            assertNull(org.traincontrol.gui.layout.LayoutLabel.imageCache().get(url), "the original is kept under its address");
         }
     }
 

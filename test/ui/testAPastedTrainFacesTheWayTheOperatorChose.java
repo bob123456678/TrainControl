@@ -216,7 +216,7 @@ public class testAPastedTrainFacesTheWayTheOperatorChose
 
             Field cut = Reflect.field(org.traincontrol.gui.autonomy.DiagramTrainKeys.class, "cutLocomotive");
 
-            assertSame(cut.get(ui.diagramLocGestures), train, "the refused paste took the train off the clipboard");
+            assertSame(cut.get(ui.diagramLocGestures()), train, "the refused paste took the train off the clipboard");
         }
         finally
         {
@@ -429,8 +429,8 @@ public class testAPastedTrainFacesTheWayTheOperatorChose
         {
             try
             {
-                cut.set(ui.diagramLocGestures, train);
-                cutFacing.set(ui.diagramLocGestures, null);
+                cut.set(ui.diagramLocGestures(), train);
+                cutFacing.set(ui.diagramLocGestures(), null);
 
                 ui.diagramLocGestures().setHoveredDiagramTile(square.getPage(), square.getX(), square.getY());
 

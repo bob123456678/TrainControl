@@ -14,7 +14,6 @@ import javax.swing.JPanel;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu;
 import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.gui.widgets.PositionAwareJFrame;
 import org.traincontrol.util.I18n;
@@ -25,7 +24,20 @@ import org.traincontrol.util.I18n;
  */
 public class LayoutPopupWindow extends PositionAwareJFrame
 {
-    private final TrainControlUI parent;
+    private final DiagramHost parent;
+
+    /** The page as its file would read, or null where it cannot be written. */
+    public static String textOf(LayoutDiagram page)
+    {
+        try
+        {
+            return page.exportToCS2TextFormat();
+        }
+        catch (Exception e)
+        {
+            return null;
+        }
+    }
     private final int size;
     private LayoutDiagram layout;
     
@@ -34,7 +46,7 @@ public class LayoutPopupWindow extends PositionAwareJFrame
      * @param l reference to the layout
      * @param size size of each tile, in pixels
      */
-    public LayoutPopupWindow(LayoutDiagram l, int size, TrainControlUI ui)
+    public LayoutPopupWindow(LayoutDiagram l, int size, DiagramHost ui)
     {
         // Window positions are saved under the key users already have (FR-241)
         super("LayoutPopupUI");
@@ -77,7 +89,7 @@ public class LayoutPopupWindow extends PositionAwareJFrame
         
         this.grid = grid;
         this.drawnWithAddresses = this.layout.getShowAddress();
-        this.drawnText = TrainControlUI.textOf(this.layout);
+        this.drawnText = textOf(this.layout);
 
         // Half a square at a time on both axes, as the main window's diagram (MT-726, MT-727)
         LayoutGrid.scrollHalfASquareAtATime(this.jScrollPane1, size);
@@ -110,7 +122,7 @@ public class LayoutPopupWindow extends PositionAwareJFrame
     {
         if (this.grid == null || page == null || !page.getName().equals(this.layout.getName())
             || page.getShowAddress() != this.drawnWithAddresses || this.drawnText == null
-            || !this.drawnText.equals(TrainControlUI.textOf(page))
+            || !this.drawnText.equals(textOf(page))
             || !this.grid.captionsAreAsBuilt()) return null;
 
         List<LayoutDiagramComponent> was = this.layout.getAll(), now = page.getAll();
@@ -404,7 +416,7 @@ public class LayoutPopupWindow extends PositionAwareJFrame
         {
             // Same as the main window: the menu carries the setup now, so it is offered whether or not
             // a layout has been built yet
-            DiagramAutonomyContextMenu.showFor(parent, null, null,
+            parent.showTileMenu(null, null,
                 evt.getComponent(), evt.getX(), evt.getY());
         }
     }//GEN-LAST:event_ExtLayoutPanelMouseClicked

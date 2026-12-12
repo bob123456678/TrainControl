@@ -16,6 +16,7 @@ import org.traincontrol.gui.autonomy.AutonomyLifecycle;
 import org.traincontrol.gui.autonomy.AutonomySettingsTab;
 import org.traincontrol.gui.autonomy.ReturnHomeController;
 import org.traincontrol.gui.autonomy.TimetableTab;
+import org.traincontrol.gui.layout.LayoutMenus;
 import org.traincontrol.gui.locomotive.LocomotiveButtonContextMenu;
 import org.traincontrol.gui.locomotive.LocomotiveButtonTransferHandler;
 import org.traincontrol.gui.locomotive.LocomotiveKeyboardPages;
@@ -223,6 +224,20 @@ public class testTheFeaturesHoldTheirWindow
         testTheLogIsStampedAndExports.inAWindow(ui ->
             assertEquals(holdsTheWindowsControls(ui, ui.autonomySettingsTab(), AutonomySettingsTab.Controls.class), 15,
                 "the Auto tab holds another number of controls than the fifteen it is handed"));
+    }
+
+    /**
+     * The Layouts menu holds the window as its Main and the thirteen controls of the form it works on, each under its
+     * own name: eight are menu items, so two swapped in the window's constructor would still compile.
+     *
+     * MUTATION: swap `switchCSLayoutMenuItem` and `downloadCSLayoutMenuItem` in the window's `LayoutMenus.Controls`.
+     */
+    @Test
+    public void testTheLayoutsMenuHoldsTheWindowsOwnControls() throws Exception
+    {
+        testTheLogIsStampedAndExports.inAWindow(ui ->
+            assertEquals(holdsTheWindowsControls(ui, ui.layoutMenus(), LayoutMenus.Controls.class), 13,
+                "the Layouts menu holds another number of controls than the thirteen it is handed"));
     }
 
     /** How many controls `feature` holds, each the window's of the same name, with the window as its Main. */

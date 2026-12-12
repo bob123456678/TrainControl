@@ -383,7 +383,7 @@ public class testTilePicturesArriveTogether
         final Held held = new Held(decoding);
         final Image cached;
 
-        TrainControlUI.getImageCache().remove(key);
+        org.traincontrol.gui.layout.LayoutLabel.imageCache().remove(key);
         Reflect.set(TrainControlUI.class, ui, "TileImageLoader", held);
 
         try
@@ -403,10 +403,10 @@ public class testTilePicturesArriveTogether
 
             Reflect.set(TrainControlUI.class, ui, "TileImageLoader", decoding);
 
-            cached = TrainControlUI.getImageCache().get(key);
+            cached = org.traincontrol.gui.layout.LayoutLabel.imageCache().get(key);
 
             // Not left for the claims after this one
-            if (cached != occupied) TrainControlUI.getImageCache().remove(key);
+            if (cached != occupied) org.traincontrol.gui.layout.LayoutLabel.imageCache().remove(key);
         }
 
         assertSame(cached, occupied, "the occupied sensor's picture, asked for while it was occupied and decoded once it"
@@ -443,7 +443,7 @@ public class testTilePicturesArriveTogether
             }
         };
         final LayoutDiagram page = new LayoutDiagram("changed while built", 2, 2, null, null);
-        final Map<String, Image> cache = TrainControlUI.getImageCache();
+        final Map<String, Image> cache = org.traincontrol.gui.layout.LayoutLabel.imageCache();
 
         // A size no other claim draws; both pictures cached, so the square puts its picture up as it is made
         final int size = 37;

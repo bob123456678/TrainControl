@@ -142,7 +142,7 @@ public class testAClosedWindowAndItsStationLetGo
             final int size = 31;
             final String key = picture.getImageKey(picture.getImageName(size, false), size);
 
-            assertNull(TrainControlUI.getImageCache().get(key), "precondition: the picture is already decoded at " + size);
+            assertNull(org.traincontrol.gui.layout.LayoutLabel.imageCache().get(key), "precondition: the picture is already decoded at " + size);
 
             closeTheWindow(first);
             decode(picture, size, first.ui);
@@ -161,7 +161,7 @@ public class testAClosedWindowAndItsStationLetGo
                 fail("a picture asked of the closed window never reached the next window");
             }
 
-            assertNotNull(TrainControlUI.getImageCache().get(key), "the next window's decode did not cache the picture");
+            assertNotNull(org.traincontrol.gui.layout.LayoutLabel.imageCache().get(key), "the next window's decode did not cache the picture");
         }
         finally
         {

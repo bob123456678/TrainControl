@@ -309,7 +309,7 @@ public class testDiagramExport
      * whether anybody put one on the diagram.  THE RETIRED KEY IS SET TO FALSE THROUGHOUT.
      *
      * MUTATION: removing the `setBorder` from `LayoutGrid`, restoring the retired preference as a second term of
-     * `coordinatesVisible`, dropping the `LayoutEditor.showGrid()` term, or dropping the `master instanceof
+     * `coordinatesVisible`, dropping the `org.traincontrol.gui.layout.LayoutGrid.showGrid()` term, or dropping the `master instanceof
      * LayoutEditor` term (which put a ruler on the running diagram).
      */
     @Test
@@ -576,9 +576,8 @@ public class testDiagramExport
     @Test
     public void testTheScreenshotMenuOffersSmallMediumAndLarge() throws Exception
     {
-        java.lang.reflect.Field itemField = Reflect.field(TrainControlUI.class, "exportDiagramItem");
-
-        final javax.swing.JMenuItem item = (javax.swing.JMenuItem) itemField.get(ui);
+        final javax.swing.JMenuItem item = (javax.swing.JMenuItem) Reflect.get(
+            org.traincontrol.gui.layout.LayoutMenus.class, ui.layoutMenus(), "exportDiagramItem");
 
         assertNotNull(item, "the Layout menu has no picture export item");
 

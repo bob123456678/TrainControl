@@ -8,6 +8,7 @@ import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.base.LayoutDiagram;
+import org.traincontrol.gui.layout.LayoutGrid;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
@@ -59,7 +60,7 @@ public class testTheDiagramCeiling
     public void testATallPageMayStillGrowSideways() throws Exception
     {
         // Taller than the ceiling and far narrower than it.
-        LayoutEditor tall = editorOver(10, LayoutEditor.MAX_SIZE + 5);
+        LayoutEditor tall = editorOver(10, LayoutGrid.MAX_SIZE + 5);
 
         try
         {
@@ -68,7 +69,7 @@ public class testTheDiagramCeiling
                 + "about a page that is too tall");
 
             assertTrue(tall.roomToGrow(0, 1),
-                "a page with " + LayoutEditor.MAX_SIZE + " or more rows refused a COLUMN, which adds "
+                "a page with " + LayoutGrid.MAX_SIZE + " or more rows refused a COLUMN, which adds "
                 + "nothing to its height.  The ceiling was written as one conjunction over both "
                 + "dimensions, so each increment was charged against the other one (X8V-C2)");
         }
@@ -78,7 +79,7 @@ public class testTheDiagramCeiling
         }
 
         // And the mirror, the half a single-dimension fix is most likely to leave out.
-        LayoutEditor wide = editorOver(LayoutEditor.MAX_SIZE + 5, 10);
+        LayoutEditor wide = editorOver(LayoutGrid.MAX_SIZE + 5, 10);
 
         try
         {
@@ -86,7 +87,7 @@ public class testTheDiagramCeiling
                 "precondition: a page past the ceiling must refuse another column");
 
             assertTrue(wide.roomToGrow(1, 0),
-                "a page with " + LayoutEditor.MAX_SIZE + " or more columns refused a ROW (X8V-C2)");
+                "a page with " + LayoutGrid.MAX_SIZE + " or more columns refused a ROW (X8V-C2)");
         }
         finally
         {
@@ -98,7 +99,7 @@ public class testTheDiagramCeiling
     @Test
     public void testAPageAtTheCeilingRefusesToGrow() throws Exception
     {
-        LayoutEditor full = editorOver(LayoutEditor.MAX_SIZE, LayoutEditor.MAX_SIZE);
+        LayoutEditor full = editorOver(LayoutGrid.MAX_SIZE, LayoutGrid.MAX_SIZE);
 
         try
         {
@@ -122,7 +123,7 @@ public class testTheDiagramCeiling
     @Test
     public void testTheShiftGesturesAskTheCeiling() throws Exception
     {
-        LayoutEditor full = editorOver(LayoutEditor.MAX_SIZE, LayoutEditor.MAX_SIZE);
+        LayoutEditor full = editorOver(LayoutGrid.MAX_SIZE, LayoutGrid.MAX_SIZE);
 
         try
         {
@@ -175,7 +176,7 @@ public class testTheDiagramCeiling
     @Test
     public void testAPageAtTheRowCeilingStillGrowsSideways() throws Exception
     {
-        final LayoutDiagram page = new LayoutDiagram("Ceiling sideways", 10, LayoutEditor.MAX_SIZE,
+        final LayoutDiagram page = new LayoutDiagram("Ceiling sideways", 10, LayoutGrid.MAX_SIZE,
             null, null);
 
         final LayoutEditor[] built = new LayoutEditor[1];
@@ -186,7 +187,7 @@ public class testTheDiagramCeiling
 
         try
         {
-            assertEquals(page.getSy(), LayoutEditor.MAX_SIZE, "precondition: the page is at the ceiling "
+            assertEquals(page.getSy(), LayoutGrid.MAX_SIZE, "precondition: the page is at the ceiling "
                 + "in rows");
 
             assertFalse(editor.roomToGrow(1, 1),
@@ -217,7 +218,7 @@ public class testTheDiagramCeiling
             assertEquals(tall[1], tall[0],
                 "and it did not grow in the dimension that was already full");
 
-            assertEquals(tall[1], LayoutEditor.MAX_SIZE,
+            assertEquals(tall[1], LayoutGrid.MAX_SIZE,
                 "the page is no longer at the row ceiling, so the case this test is about was not the "
                 + "one exercised");
         }
@@ -243,7 +244,7 @@ public class testTheDiagramCeiling
     public void testTheCeilingIsAskedAboutTheAmount() throws Exception
     {
         // One row short of the ceiling: room for one more, and not for twenty.
-        LayoutEditor editor = editorOver(10, LayoutEditor.MAX_SIZE - 1);
+        LayoutEditor editor = editorOver(10, LayoutGrid.MAX_SIZE - 1);
 
         try
         {
@@ -255,8 +256,8 @@ public class testTheDiagramCeiling
                 + "addRowsAndColumns asked exactly this, about ONE, and then added twenty (NSV-C3)");
 
             // The same in the other dimension, so this is not passing because rows are special.
-            assertFalse(editor.roomToGrow(0, LayoutEditor.MAX_SIZE),
-                "a page was told it had room for another " + LayoutEditor.MAX_SIZE + " columns");
+            assertFalse(editor.roomToGrow(0, LayoutGrid.MAX_SIZE),
+                "a page was told it had room for another " + LayoutGrid.MAX_SIZE + " columns");
         }
         finally
         {

@@ -169,7 +169,7 @@ public class testDiagramDrawingSettings
     {
         String group = SourceOf.declaration("void buildDiagramDrawingMenu()");
 
-        assertTrue(group.contains("ui.autonomyOverlayToggle != null && ui.autonomyOverlayToggle.isOverlayShown()"),
+        assertTrue(group.contains("ui.showStaticAutonomyLayer(ui.overlayShown())"),
             "the arrows setting refreshes the autonomy layer without asking whether that layer is "
             + "being shown - so switching the arrows on would turn the whole static overlay on with "
             + "them, and with no toggle built yet it would throw");
@@ -217,16 +217,18 @@ public class testDiagramDrawingSettings
             + "diagramShowsRestrictionArrows() rather than calling it, that is the coupling Adam asked to "
             + "avoid, reached by a different door";
 
-        assertEquals(SourceOf.occurrences("DIAGRAM_RESTRICTION_ARROWS"), 2, keyNamed);
+        assertEquals(SourceOf.occurrences("DIAGRAM_RESTRICTION_ARROWS"), 1, keyNamed);
         assertEquals(SourceOf.occurrences("\"DiagramRestrictionArrows\""), 1, keyNamed);
 
-        // Place by place as well: the declaration and the menu's write (the registry entry spells the key).
-        assertEquals(countsIn("DIAGRAM_RESTRICTION_ARROWS", "public static final String DIAGRAM_RESTRICTION_ARROWS",
-            "void buildDiagramDrawingMenu()"), java.util.Arrays.asList(1, 1), keyNamed);
+        // Place by place as well: the window's alias, and the menu's tick and write (the registry entry spells the key).
+        assertEquals(countsIn("DIAGRAM_RESTRICTION_ARROWS", "public static final String DIAGRAM_RESTRICTION_ARROWS"),
+            java.util.Arrays.asList(1), keyNamed);
+        assertEquals(countsIn("Preference.RESTRICTION_ARROWS", "void buildDiagramDrawingMenu()"),
+            java.util.Arrays.asList(2), keyNamed);
 
         // And the entry that reads it: only the accessor, the menu's tick and the session's static annotation, beside
-        // the window's alias of its key.
-        assertEquals(SourceOf.occurrences("Preference.RESTRICTION_ARROWS"), 4, keyNamed);
+        // the window's alias of its key and the menu's write.
+        assertEquals(SourceOf.occurrences("Preference.RESTRICTION_ARROWS"), 5, keyNamed);
         assertEquals(countsIn("Preference.RESTRICTION_ARROWS.flag(", "public TileAnnotation staticAnnotationFor(TileKey tile)"),
             java.util.Arrays.asList(1), keyNamed);
     }

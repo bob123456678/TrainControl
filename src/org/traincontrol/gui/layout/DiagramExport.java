@@ -12,7 +12,6 @@ import javax.imageio.ImageIO;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import org.traincontrol.base.LayoutDiagram;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.util.I18n;
 
 /**
@@ -66,7 +65,7 @@ public final class DiagramExport
      * @return the picture
      */
     public static BufferedImage render(final LayoutDiagram layout, int tileSize,
-        final TrainControlUI ui) throws Exception
+        final DiagramHost ui) throws Exception
     {
         if (SwingUtilities.isEventDispatchThread())
         {
@@ -209,7 +208,7 @@ public final class DiagramExport
      * Bounded, because a decode that never finishes must not hang the export forever - a picture
      * missing a tile is a better outcome than a program that stops responding.
      */
-    private static void awaitTiles(TrainControlUI ui) throws InterruptedException
+    private static void awaitTiles(DiagramHost ui) throws InterruptedException
     {
         if (ui == null) return;
 
@@ -256,7 +255,7 @@ public final class DiagramExport
      * @param destination the file to write
      * @throws java.io.IOException if the file cannot be written, so the caller can say so
      */
-    public static void writePng(LayoutDiagram layout, int tileSize, TrainControlUI ui, File destination)
+    public static void writePng(LayoutDiagram layout, int tileSize, DiagramHost ui, File destination)
         throws Exception
     {
         BufferedImage image = render(layout, tileSize, ui);

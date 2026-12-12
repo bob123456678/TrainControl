@@ -315,7 +315,7 @@ public class testACurvedSensorShowsItsArrowsBesideAParkedTrain
     private static LayoutLabel square(LayoutDiagramComponent c, int size, TrainControlUI window, TileKey at)
         throws Exception
     {
-        TrainControlUI.getImageCache().putIfAbsent(c.getImageKey(size, false), c.getImage(size, false));
+        org.traincontrol.gui.layout.LayoutLabel.imageCache().putIfAbsent(c.getImageKey(size, false), c.getImage(size, false));
 
         LayoutLabel label = new LayoutLabel(c, null, size, window, false);
 

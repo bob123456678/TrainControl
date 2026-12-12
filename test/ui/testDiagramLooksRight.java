@@ -2643,7 +2643,7 @@ public class testDiagramLooksRight
         // `LayoutGrid.newDiagramContainer()`, called by the grid's own constructor, the one place the application
         // builds its diagram (FR-136).
         String gridBuilt = SourceOf.withoutComments(SourceOf.body("public LayoutGrid(LayoutDiagram layout, int size,"
-            + " JPanel parent, Container master, boolean popup, TrainControlUI ui)"));
+            + " JPanel parent, Container master, boolean popup, DiagramHost ui)"));
 
         assertTrue(gridBuilt.contains("newDiagramContainer()"),
             "the diagram is no longer built from newDiagramContainer(), so the third painting pass "
