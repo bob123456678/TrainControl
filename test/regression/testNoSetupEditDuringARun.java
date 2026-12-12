@@ -4088,7 +4088,7 @@ public class testNoSetupEditDuringARun
             // DUPLICATE CURRENT PAGE: the gate asked straight after the door's own work, before its reset
             final java.lang.reflect.Method duplicate = Reflect.method(ui.layoutFileActions().getClass(),
                 "duplicateOrRenameCurrentLayout", String.class, boolean.class, boolean.class, boolean.class,
-                org.traincontrol.gui.layouteditor.LayoutEditor.class);
+                org.traincontrol.gui.layout.DiagramEditing.class);
 
             answers[0] = answeringNamesAndYes(asked, answering, "RSA23 combined");
 
@@ -4157,7 +4157,7 @@ public class testNoSetupEditDuringARun
             SwingUtilities.invokeAndWait(() -> pages.setSelectedItem("1 - Main"));
 
             final java.lang.reflect.Method combine = Reflect.method(ui.layoutFileActions().getClass(), "combineLinkedPages",
-                org.traincontrol.gui.layouteditor.LayoutEditor.class);
+                org.traincontrol.gui.layout.DiagramEditing.class);
 
             SwingUtilities.invokeAndWait(() ->
             {
