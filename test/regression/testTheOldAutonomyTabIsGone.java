@@ -369,7 +369,7 @@ public class testTheOldAutonomyTabIsGone
         // reaches the preferences (`prefs.put`, `getPrefs().put`, the key qualified by its class), less the control
         // station's fallback to the Central Station's layout, which names no folder (FR-136).
         java.util.regex.Pattern write =
-            java.util.regex.Pattern.compile("\\.put\\(\\s*(?:\\w+\\.)*LAYOUT_OVERRIDE_PATH_PREF\\b");
+            java.util.regex.Pattern.compile("\\.put\\(\\s*(?:\\w+\\.)*(?:LAYOUT_OVERRIDE_PATH_PREF\\b|LAYOUT_FOLDER\\.key\\b)");
 
         int writers = 0;
 

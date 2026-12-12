@@ -1660,7 +1660,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         final Object actions = Reflect.get(TrainControlUI.class, ui, "layoutFileActions");
         final java.lang.reflect.Method rename = Reflect.method(actions.getClass(), "duplicateOrRenameCurrentLayout",
             String.class, boolean.class, boolean.class, boolean.class,
-            org.traincontrol.gui.layouteditor.LayoutEditor.class);
+            org.traincontrol.gui.layout.DiagramEditing.class);
         final java.util.concurrent.atomic.AtomicInteger underWay = (java.util.concurrent.atomic.AtomicInteger)
             Reflect.get(TrainControlUI.class, ui, "refreshesUnderWay");
 
@@ -1758,7 +1758,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
 
         final Object actions = Reflect.get(TrainControlUI.class, ui, "layoutFileActions");
         final java.lang.reflect.Method move = Reflect.method(actions.getClass(), "movePage", int.class,
-            org.traincontrol.gui.layouteditor.LayoutEditor.class);
+            org.traincontrol.gui.layout.DiagramEditing.class);
         final AtomicInteger underWay = (AtomicInteger) Reflect.get(TrainControlUI.class, ui, "refreshesUnderWay");
         final List<String> before = new ArrayList<>(model.getLayoutList());
 

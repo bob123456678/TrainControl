@@ -2444,7 +2444,7 @@ public class testNoSetupEditWhileARouteRuns
         {
             Object actions = ui.layoutFileActions();
             Reflect.method(actions.getClass(), "duplicateOrRenameCurrentLayout", String.class, boolean.class,
-                boolean.class, boolean.class, org.traincontrol.gui.layouteditor.LayoutEditor.class)
+                boolean.class, boolean.class, org.traincontrol.gui.layout.DiagramEditing.class)
                 .invoke(actions, name, rename, duplicate, blank, null);
         }
         catch (ReflectiveOperationException failed)
