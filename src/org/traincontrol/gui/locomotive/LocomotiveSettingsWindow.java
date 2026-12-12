@@ -1914,10 +1914,4 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
     {
         return tabs;
     }
-
-    /** Runs {@code r} on the event thread, for the hooks that are told from other threads. */
-    static void later(Runnable r)
-    {
-        SwingUtilities.invokeLater(r);
-    }
 }

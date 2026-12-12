@@ -588,6 +588,7 @@ final class CommandTable extends HandledTable
         return !window.locked && !chosen.isEmpty() && (by < 0 ? chosen.first() > 0 : chosen.last() < rows.size() - 1);
     }
 
+    /** Not "move": Component.move(int, int) exists, and overriding it by accident repositions the window. */
     @Override
     void shiftChosen(int by)
     {
@@ -643,23 +644,6 @@ final class CommandTable extends HandledTable
 
         rows.remove(at);
         fireTableDataChanged();
-    }
-
-    void move(int by)
-    {
-        shift(getSelectedRow(), by);
-    }
-
-    /** Not "move": Component.move(int, int) exists, and overriding it by accident repositions the window. */
-    void shift(int at, int by)
-    {
-        int to = at + by;
-
-        if (at < 0 || at >= rows.size() || to < 0 || to >= rows.size()) return;
-
-        rows.add(to, rows.remove(at));
-        fireTableDataChanged();
-        setRowSelectionInterval(to, to);
     }
 
     /**

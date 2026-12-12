@@ -897,17 +897,6 @@ public final class RouteListPanel
     }
 
     /**
-     * The route `wanted` (already trimmed) names, or null for none and for several; Find Route on a plain list, for
-     * tests.  EXACT MATCHES FIRST: with "Yard" and "Yard Bypass", a substring rule would call a typed "Yard" ambiguous.
-     */
-    public static String routeNamedIn(List<String> names, String wanted)
-    {
-        List<String> matches = routesMatchingIn(names, wanted);
-
-        return matches.size() == 1 ? matches.get(0) : null;
-    }
-
-    /**
      * Rebuilds the route list from the model.
      */
     public void refreshRouteList()

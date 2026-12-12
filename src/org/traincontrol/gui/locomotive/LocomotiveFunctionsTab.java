@@ -1394,10 +1394,4 @@ public final class LocomotiveFunctionsTab extends JPanel
             return row;
         }
     }
-
-    /** For a test: the combo of the icon editor. */
-    JComboBox<Integer> iconCombo()
-    {
-        return iconEditor.combo;
-    }
 }

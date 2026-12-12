@@ -26,7 +26,6 @@ public final class RunGates
         org.traincontrol.automationui.AutonomySession getAutonomySession();
         org.traincontrol.model.ViewListener getModel();
         java.awt.Window stillShowing(java.awt.Window asked);
-        String whyAutonomyStartIsRefused();
     }
     private RunGates()
     {

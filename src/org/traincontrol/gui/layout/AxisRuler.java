@@ -124,19 +124,6 @@ public class AxisRuler implements Border
             column -> firstUsable(columnSources, column),
             row -> firstUsable(rowSources, row));
     }
-    /**
-     * A ruler over cells that really are exactly one tile apart (`size` pixels square).
-     *
-     * For tests, and for any caller that knows its grid has no borders on it.  The real diagram does not use this:
-     * whether a square is a tile wide depends on whether the gray grid is switched on, the assumption that put the
-     * numbers out of alignment.
-     */
-    public static AxisRuler uniform(final int size, int offsetX, int offsetY, int columns, int rows)
-    {
-        return new AxisRuler(offsetX, offsetY, columns, rows,
-            column -> new Rectangle(GUTTER + column * size, GUTTER, size, size),
-            row -> new Rectangle(GUTTER, GUTTER + row * size, size, size));
-    }
 
     @Override
     public Insets getBorderInsets(Component c)

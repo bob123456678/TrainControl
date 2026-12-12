@@ -19,13 +19,21 @@ public class testTheDiagramPrintsItsCoordinates
     private static final int SIZE = 30;
 
     /** The room the ruler reserves at the top and on the left, asked of the ruler's own border insets. */
-    private static final int GUTTER = AxisRuler.uniform(SIZE, 0, 0, 1, 1).getBorderInsets(null).top;
+    private static final int GUTTER = new AxisRuler(0, 0, 1, 1, null, null).getBorderInsets(null).top;
+
+    /** A ruler over cells exactly `size` pixels square and apart, as a grid without the gray grid's borders has. */
+    private static AxisRuler uniform(final int size, int offsetX, int offsetY, int columns, int rows)
+    {
+        return new AxisRuler(offsetX, offsetY, columns, rows,
+            column -> new java.awt.Rectangle(GUTTER + column * size, GUTTER, size, size),
+            row -> new java.awt.Rectangle(GUTTER, GUTTER + row * size, size, size));
+    }
 
     /** The gutter is on the top and the left, and nowhere else: an inset on the wrong side moves the whole diagram. */
     @Test
     public void testTheGutterIsOnTheTopAndTheLeft()
     {
-        java.awt.Insets insets = AxisRuler.uniform(SIZE, 0, 0, 4, 4).getBorderInsets(null);
+        java.awt.Insets insets = uniform(SIZE, 0, 0, 4, 4).getBorderInsets(null);
 
         assertTrue(insets.top > 0, "no room was reserved above the diagram for the column numbers");
         assertTrue(insets.left > 0, "no room was reserved beside the diagram for the row numbers");
@@ -47,8 +55,8 @@ public class testTheDiagramPrintsItsCoordinates
     @Test
     public void testTheNumbersAreTheDiagramsOwn()
     {
-        String zeroBased = paint(AxisRuler.uniform(SIZE, 0, 0, 4, 3));
-        String offset = paint(AxisRuler.uniform(SIZE, 12, 7, 4, 3));
+        String zeroBased = paint(uniform(SIZE, 0, 0, 4, 3));
+        String offset = paint(uniform(SIZE, 12, 7, 4, 3));
 
         assertFalse(zeroBased.equals(offset),
             "a diagram drawn from 12,7 printed the same ruler as one drawn from 0,0 - so the numbers "
@@ -77,14 +85,14 @@ public class testTheDiagramPrintsItsCoordinates
         // THE READER FIRST: `digitsIn` re-renders each candidate with a font it chooses itself, and if that font ever
         // stops matching the ruler's it recognizes NOTHING, which would satisfy "nothing was drawn" by a reader that
         // cannot read.
-        String big = paint(AxisRuler.uniform(30, 100, 100, 6, 6));
+        String big = paint(uniform(30, 100, 100, 6, 6));
 
         assertFalse(digitsIn(big).isEmpty(),
             "the reader found no numbers on a ruler with thirty pixels a square, where they certainly "
             + "fit - so it is not reading, and the assertion below would pass whatever was drawn");
 
         // Four pixels a square: nothing fits, so nothing should be drawn.
-        String tiny = paint(AxisRuler.uniform(4, 100, 100, 6, 6));
+        String tiny = paint(uniform(4, 100, 100, 6, 6));
 
         assertEquals(digitsIn(tiny), java.util.Collections.emptyList(),
             "three-digit numbers were printed into four-pixel squares, so each one overhangs its "
@@ -247,7 +255,7 @@ public class testTheDiagramPrintsItsCoordinates
         container.setOpaque(true);
         container.setBackground(java.awt.Color.WHITE);
 
-        container.setBorder(AxisRuler.uniform(size, 0, 0, columns, columns));
+        container.setBorder(uniform(size, 0, 0, columns, columns));
 
         container.setBounds(0, 0, GUTTER + columns * size, GUTTER + columns * size);
 

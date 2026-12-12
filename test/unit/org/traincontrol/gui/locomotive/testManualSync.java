@@ -436,7 +436,6 @@ public class testManualSync
             });
         }
 
-        @Override
         public void greyWhatARunRefuses()
         {
             this.greyed++;

@@ -41,8 +41,6 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
         void openAutonomyEditor(org.traincontrol.automationui.TileGraph.TileKey where);
         void openLocomotiveAutonomySettings(Locomotive l);
         void pressIsActive(org.traincontrol.automationui.AutonomySession setup, Locomotive train, boolean active);
-        boolean refuseWhileARunHoldsTheSetup(java.awt.Component source);
-        void repaintAutoLocList(boolean external);
         void requestStartAutonomy() throws Exception;
         void requestStopAutonomy() throws Exception;
         void sendATrainByHand(org.traincontrol.automation.Layout railway, List<Edge> path, Locomotive train);
@@ -52,7 +50,6 @@ public final class DiagramAutonomyContextMenu extends JPopupMenu
         StationCaptionText stationCaptions();
         void stationWindowsFollow(org.traincontrol.automationui.TileGraph.TileKey tile);
         JMenuItem trainWindowItem(org.traincontrol.automationui.TileGraph.TileKey tile);
-        void updateVisiblePoints();
         String whyAutonomyEditorCannotOpen();
         String[] whyStartAndAHandSendAreRefused();
     }
