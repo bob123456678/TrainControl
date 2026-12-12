@@ -12,7 +12,6 @@ import javax.swing.Timer;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Route;
 import org.traincontrol.base.LayoutDiagramComponent;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.util.TypedText;
 import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
@@ -20,7 +19,7 @@ import org.traincontrol.util.I18n;
 
 public class LayoutEditorAddressPopup extends javax.swing.JPanel
 {
-    private final TrainControlUI tcui;
+    private final LayoutEditor.Main tcui;
     private final LayoutDiagramComponent lc;
 
     /** The page this square is on, so a link cannot be offered it.  May be null. */
@@ -29,7 +28,7 @@ public class LayoutEditorAddressPopup extends javax.swing.JPanel
     /**
      * Creates new form LayourEditorAddressPopup
      */
-    public LayoutEditorAddressPopup(LayoutDiagramComponent lc, TrainControlUI tcui)
+    public LayoutEditorAddressPopup(LayoutDiagramComponent lc, LayoutEditor.Main tcui)
     {
         this(lc, tcui, null);
     }
@@ -41,7 +40,7 @@ public class LayoutEditorAddressPopup extends javax.swing.JPanel
      * @param tcui the window
      * @param onPage the name of the page this square is on, so a link is not offered it; null to offer every page
      */
-    public LayoutEditorAddressPopup(LayoutDiagramComponent lc, TrainControlUI tcui, String onPage)
+    public LayoutEditorAddressPopup(LayoutDiagramComponent lc, LayoutEditor.Main tcui, String onPage)
     {
         initComponents();
 

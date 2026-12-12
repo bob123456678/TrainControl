@@ -6440,13 +6440,13 @@ public class testStationSettingsWindow
 
         java.util.prefs.Preferences prefs = TrainControlUI.getPrefs();
 
-        String restricted = prefs.get(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, null);
-        String allowed = prefs.get(TrainControlUI.DIAGRAM_ALLOWED_DIRECTIONS, null);
+        String restricted = prefs.get(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, null);
+        String allowed = prefs.get(org.traincontrol.util.Preference.ALLOWED_DIRECTIONS.key, null);
 
         try
         {
-            prefs.putBoolean(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, true);
-            prefs.putBoolean(TrainControlUI.DIAGRAM_ALLOWED_DIRECTIONS, true);
+            prefs.putBoolean(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, true);
+            prefs.putBoolean(org.traincontrol.util.Preference.ALLOWED_DIRECTIONS.key, true);
 
             org.traincontrol.gui.layout.LayoutLabel onTheDiagram = Components.onTheEventThread(() ->
             {
@@ -6482,11 +6482,11 @@ public class testStationSettingsWindow
         }
         finally
         {
-            if (restricted == null) prefs.remove(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS);
-            else prefs.put(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, restricted);
+            if (restricted == null) prefs.remove(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key);
+            else prefs.put(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, restricted);
 
-            if (allowed == null) prefs.remove(TrainControlUI.DIAGRAM_ALLOWED_DIRECTIONS);
-            else prefs.put(TrainControlUI.DIAGRAM_ALLOWED_DIRECTIONS, allowed);
+            if (allowed == null) prefs.remove(org.traincontrol.util.Preference.ALLOWED_DIRECTIONS.key);
+            else prefs.put(org.traincontrol.util.Preference.ALLOWED_DIRECTIONS.key, allowed);
 
             Components.onTheEventThread(() -> { ui.getDiagramTileRegistry().reset(); return null; });
         }
@@ -6542,8 +6542,8 @@ public class testStationSettingsWindow
     {
         java.util.prefs.Preferences prefs = TrainControlUI.getPrefs();
 
-        String restricted = prefs.get(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, null);
-        String allowed = prefs.get(TrainControlUI.DIAGRAM_ALLOWED_DIRECTIONS, null);
+        String restricted = prefs.get(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, null);
+        String allowed = prefs.get(org.traincontrol.util.Preference.ALLOWED_DIRECTIONS.key, null);
 
         restrictAsAFileWould(Components.onTheEventThread(() -> support.AskingWindows.stationNamed(session, "TopMainR1")),
             Direction.TOWARD_A);
@@ -6552,8 +6552,8 @@ public class testStationSettingsWindow
         {
             for (boolean[] options : new boolean[][] {{true, false}, {true, true}, {false, true}, {false, false}})
             {
-                prefs.putBoolean(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, options[0]);
-                prefs.putBoolean(TrainControlUI.DIAGRAM_ALLOWED_DIRECTIONS, options[1]);
+                prefs.putBoolean(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, options[0]);
+                prefs.putBoolean(org.traincontrol.util.Preference.ALLOWED_DIRECTIONS.key, options[1]);
 
                 for (String name : new String[] {"TopMainR1", "TopR1ParkLong", "BottomSecondary"})
                 {
@@ -6575,11 +6575,11 @@ public class testStationSettingsWindow
         }
         finally
         {
-            if (restricted == null) prefs.remove(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS);
-            else prefs.put(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, restricted);
+            if (restricted == null) prefs.remove(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key);
+            else prefs.put(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, restricted);
 
-            if (allowed == null) prefs.remove(TrainControlUI.DIAGRAM_ALLOWED_DIRECTIONS);
-            else prefs.put(TrainControlUI.DIAGRAM_ALLOWED_DIRECTIONS, allowed);
+            if (allowed == null) prefs.remove(org.traincontrol.util.Preference.ALLOWED_DIRECTIONS.key);
+            else prefs.put(org.traincontrol.util.Preference.ALLOWED_DIRECTIONS.key, allowed);
         }
     }
 
@@ -6596,13 +6596,13 @@ public class testStationSettingsWindow
     {
         java.util.prefs.Preferences prefs = TrainControlUI.getPrefs();
 
-        String[] keys = {TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, TrainControlUI.DIAGRAM_ALLOWED_DIRECTIONS};
+        String[] keys = {org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, org.traincontrol.util.Preference.ALLOWED_DIRECTIONS.key};
         String[] kept = {prefs.get(keys[0], null), prefs.get(keys[1], null)};
 
         TileKey square = aStationWhereMayDepart();
 
-        prefs.putBoolean(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, true);
-        prefs.putBoolean(TrainControlUI.DIAGRAM_ALLOWED_DIRECTIONS, true);
+        prefs.putBoolean(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, true);
+        prefs.putBoolean(org.traincontrol.util.Preference.ALLOWED_DIRECTIONS.key, true);
 
         StationSettingsWindow window = StationDoors.open(panel, square);
         StationSettingsWindow second = null;
@@ -6663,15 +6663,15 @@ public class testStationSettingsWindow
     {
         java.util.prefs.Preferences prefs = TrainControlUI.getPrefs();
 
-        String restricted = prefs.get(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, null);
-        String allowed = prefs.get(TrainControlUI.DIAGRAM_ALLOWED_DIRECTIONS, null);
+        String restricted = prefs.get(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, null);
+        String allowed = prefs.get(org.traincontrol.util.Preference.ALLOWED_DIRECTIONS.key, null);
 
         TileKey station = Components.onTheEventThread(() -> support.AskingWindows.stationNamed(session, "TopMainR1"));
 
         restrictAsAFileWould(station, Direction.TOWARD_A);
 
-        prefs.putBoolean(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, false);
-        prefs.putBoolean(TrainControlUI.DIAGRAM_ALLOWED_DIRECTIONS, false);
+        prefs.putBoolean(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, false);
+        prefs.putBoolean(org.traincontrol.util.Preference.ALLOWED_DIRECTIONS.key, false);
 
         StationSettingsWindow window = StationDoors.open(panel, station);
 
@@ -6686,11 +6686,11 @@ public class testStationSettingsWindow
         {
             StationDoors.close(window);
 
-            if (restricted == null) prefs.remove(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS);
-            else prefs.put(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, restricted);
+            if (restricted == null) prefs.remove(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key);
+            else prefs.put(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, restricted);
 
-            if (allowed == null) prefs.remove(TrainControlUI.DIAGRAM_ALLOWED_DIRECTIONS);
-            else prefs.put(TrainControlUI.DIAGRAM_ALLOWED_DIRECTIONS, allowed);
+            if (allowed == null) prefs.remove(org.traincontrol.util.Preference.ALLOWED_DIRECTIONS.key);
+            else prefs.put(org.traincontrol.util.Preference.ALLOWED_DIRECTIONS.key, allowed);
         }
     }
 

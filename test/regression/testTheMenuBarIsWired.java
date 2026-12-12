@@ -57,10 +57,10 @@ public class testTheMenuBarIsWired
     {
         Display.needed("the menu bar is part of the window, and the window needs a display");
 
-        recentWas = prefs().get(TrainControlUI.RECENT_LAYOUTS_PREF, null);
+        recentWas = prefs().get(org.traincontrol.util.Preference.RECENT_LAYOUTS.key, null);
 
         // No other layout recorded: an earlier class in the run may have recorded one, which would be listed.
-        prefs().put(TrainControlUI.RECENT_LAYOUTS_PREF, "");
+        prefs().put(org.traincontrol.util.Preference.RECENT_LAYOUTS.key, "");
 
         // Every Preferences row stored away from its default before the window reads it, so an item that shows its
         // default whatever is stored fails: a checkbox the opposite of its default, a radio group its last row's value.
@@ -95,7 +95,7 @@ public class testTheMenuBarIsWired
         }
         finally
         {
-            putBack(TrainControlUI.RECENT_LAYOUTS_PREF, recentWas);
+            putBack(org.traincontrol.util.Preference.RECENT_LAYOUTS.key, recentWas);
 
             settingsWere.forEach(testTheMenuBarIsWired::putBack);
         }
@@ -753,10 +753,10 @@ public class testTheMenuBarIsWired
             + " preferences>locControl>azertyKeyboard KEYBOARD_LAYOUT 2;"
             + " preferences>trackDiagramPreferences>showAddresses LAYOUT_SHOW_ADDRESSES false;"
             + " preferences>autolayout.ui.tabAutonomy>autolayout.ui.tabAutonomyEnhancedValidation ENHANCED_PATH_VALIDATION true;"
-            + " preferences>autolayout.ui.tabAutonomy>autolayout.ui.menuShowInactiveLabels SHOW_INACTIVE_LABELS_PREF"
-            + " true; preferences>autolayout.ui.tabAutonomy>greyStationLabels STATION_LABELS_GREY true;"
-            + " preferences>autolayout.ui.tabAutonomy>restrictionArrows DIAGRAM_RESTRICTION_ARROWS true;"
-            + " preferences>autolayout.ui.tabAutonomy>allowedDirections DIAGRAM_ALLOWED_DIRECTIONS false;"
+            + " preferences>autolayout.ui.tabAutonomy>autolayout.ui.menuShowInactiveLabels Preference.INACTIVE_LABELS"
+            + " true; preferences>autolayout.ui.tabAutonomy>greyStationLabels Preference.GRAY_STATION_LABELS true;"
+            + " preferences>autolayout.ui.tabAutonomy>restrictionArrows Preference.RESTRICTION_ARROWS true;"
+            + " preferences>autolayout.ui.tabAutonomy>allowedDirections Preference.ALLOWED_DIRECTIONS false;"
             + " preferences>startup>powerOn AUTO_POWER_ON 0; preferences>startup>powerOff AUTO_POWER_ON 1;"
             + " preferences>startup>doNothing AUTO_POWER_ON 2; preferences>startup>loadAutonomy AUTO_LOAD_AUTONOMY true;"
             + " preferences>startup>checkForUpdates CHECK_FOR_UPDATES true");
@@ -797,9 +797,11 @@ public class testTheMenuBarIsWired
         return rows;
     }
 
-    /** A constant of the window or a class above it, by name, private ones included. */
+    /** A constant of the window or a class above it, by name, private ones included; or a `Preference` entry's key. */
     private static Object constant(String name)
     {
+        if (name.startsWith("Preference.")) return Preference.valueOf(name.substring("Preference.".length())).key;
+
         for (Class<?> type = TrainControlUI.class; type != null; type = type.getSuperclass())
         {
             try

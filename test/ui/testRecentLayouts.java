@@ -53,7 +53,7 @@ public class testRecentLayouts
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the main window needs a display");
 
-        recentWas = TrainControlUI.getPrefs().get(TrainControlUI.RECENT_LAYOUTS_PREF, null);
+        recentWas = TrainControlUI.getPrefs().get(org.traincontrol.util.Preference.RECENT_LAYOUTS.key, null);
         lastLocalWas = TrainControlUI.getPrefs().get(TrainControlUI.LAST_LOCAL_LAYOUT_PREF, null);
 
         sandbox = support.LayoutSandbox.open();
@@ -87,7 +87,7 @@ public class testRecentLayouts
         }
         finally
         {
-            putBack(TrainControlUI.RECENT_LAYOUTS_PREF, recentWas);
+            putBack(org.traincontrol.util.Preference.RECENT_LAYOUTS.key, recentWas);
             putBack(TrainControlUI.LAST_LOCAL_LAYOUT_PREF, lastLocalWas);
 
             if (sandbox != null) sandbox.close();
@@ -690,7 +690,7 @@ public class testRecentLayouts
         {
             StringBuilder s = new StringBuilder("in use: " + (window.isRemoteLayout() ? "station" : window.localLayoutPath()));
 
-            for (String key : new String[] {TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, TrainControlUI.RECENT_LAYOUTS_PREF,
+            for (String key : new String[] {TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, org.traincontrol.util.Preference.RECENT_LAYOUTS.key,
                 TrainControlUI.LAST_LOCAL_LAYOUT_PREF}) s.append("\n").append(key).append(": ")
                 .append(TrainControlUI.getPrefs().get(key, null));
 
@@ -1033,12 +1033,12 @@ public class testRecentLayouts
 
     private static void record(String... folders)
     {
-        TrainControlUI.getPrefs().put(TrainControlUI.RECENT_LAYOUTS_PREF, String.join("\n", folders));
+        TrainControlUI.getPrefs().put(org.traincontrol.util.Preference.RECENT_LAYOUTS.key, String.join("\n", folders));
     }
 
     private static List<String> recorded()
     {
-        return Arrays.asList(TrainControlUI.getPrefs().get(TrainControlUI.RECENT_LAYOUTS_PREF, "").split("\n"));
+        return Arrays.asList(TrainControlUI.getPrefs().get(org.traincontrol.util.Preference.RECENT_LAYOUTS.key, "").split("\n"));
     }
 
     private static JMenu recentMenu()

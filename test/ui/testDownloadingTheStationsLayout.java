@@ -62,7 +62,7 @@ public class testDownloadingTheStationsLayout
     {
         support.Display.needed("the door is a menu item of the main window");
 
-        recentWas = TrainControlUI.getPrefs().get(TrainControlUI.RECENT_LAYOUTS_PREF, null);
+        recentWas = TrainControlUI.getPrefs().get(org.traincontrol.util.Preference.RECENT_LAYOUTS.key, null);
         lastLocalWas = TrainControlUI.getPrefs().get(TrainControlUI.LAST_LOCAL_LAYOUT_PREF, null);
         root = Files.createTempDirectory("tc-download-door").toFile();
 
@@ -141,7 +141,7 @@ public class testDownloadingTheStationsLayout
         {
             if (rig != null) rig.close();
 
-            putBack(TrainControlUI.RECENT_LAYOUTS_PREF, recentWas);
+            putBack(org.traincontrol.util.Preference.RECENT_LAYOUTS.key, recentWas);
             putBack(TrainControlUI.LAST_LOCAL_LAYOUT_PREF, lastLocalWas);
 
             Trees.delete(root);

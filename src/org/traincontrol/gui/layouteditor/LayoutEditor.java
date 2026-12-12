@@ -81,6 +81,7 @@ import org.traincontrol.gui.util.OnMouse;
 import org.traincontrol.util.Preference;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.layout.DiagramEditing;
+import org.traincontrol.gui.layout.DiagramHost;
 import org.traincontrol.gui.layout.LayoutGrid;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.TrainControlUI;
@@ -111,7 +112,43 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
 {
     public static enum tool {MOVE, COPY};
 
-    final TrainControlUI parent;
+    /** The window as the track editor sees it: the diagram's host, and what the editor asks of it besides. */
+    public interface Main extends DiagramHost
+    {
+        AutonomySession getAutonomySession();
+        void autonomySetupChanged();
+        void rebuildRunningLayoutFromSetup(Map<String, String[]> standingBefore);
+        void standTheTrainsBack(Map<String, String[]> standing);
+        Map<String, String[]> whereTheTrainsAre();
+        void refreshStaticAutonomyLayer();
+        String getEditedConfiguration();
+        boolean aRunHoldsTheSetup();
+        boolean refuseWhileARunHoldsTheSetup(Component source);
+        void repaintLayout();
+        void layoutEditingCompleteThen(Runnable after);
+        void layoutEditingCompleteFromTheEditor();
+        void addBlankPageFromTheEditor(LayoutEditor editor);
+        void renamePageFromTheEditor(LayoutEditor editor);
+        void duplicatePageFromTheEditor(LayoutEditor editor);
+        void deletePageFromTheEditor(LayoutEditor editor);
+        void combinePagesFromTheEditor(LayoutEditor editor);
+        void sortPagesByName(DiagramEditing from);
+        void movePage(int by, DiagramEditing from);
+        void editRoute(String name);
+        void pressFromWindow(java.awt.Window from, Runnable handler);
+        void openAutonomyEditor(TileGraph.TileKey where);
+        void openAutonomyEditor(TileGraph.TileKey where, List<TileGraph.TileKey> related);
+        void openCarryingTheClick(boolean clicked, String findingFilter, Runnable open);
+        AutonomySession editableAutonomySession();
+        void editorWindowClosed();
+        void autonomyEditorClosed();
+        void autonomyEditorClosedFromTheEditor(Runnable then);
+        void selectLayoutPage(String page);
+        void rememberEditorChoice(boolean autonomy);
+        void setEditLayoutEnabled(boolean enabled);
+    }
+
+    final Main parent;
     private final int size;
     /**
      * The page being edited: not final, as switching pages keeps the window (OB-005); only `arriveAt` assigns it,
@@ -484,11 +521,10 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         }
     }
 
-    /** Where the railway has each train now, by name (`TrainControlUI.whereTheTrainsAre`). */
+    /** Where the railway has each train now, by name (the window's `whereTheTrainsAre`). */
     private Map<String, String[]> railwayNow()
     {
-        return TrainControlUI.whereTheTrainsAre(parent == null || parent.getModel() == null
-            ? null : parent.getModel().getAutoLayoutIfLoaded());
+        return parent == null ? new java.util.LinkedHashMap<>() : parent.whereTheTrainsAre();
     }
 
     /**
@@ -616,14 +652,14 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         super.dispose();
 
         // And Edit asked again
-        if (parent != null) parent.editorWindows().editorWindowClosed();
+        if (parent != null) parent.editorWindowClosed();
     }
 
     /**
      * @param ui a main window
      * @return whether this is that window's editor
      */
-    public boolean isEditorOf(TrainControlUI ui)
+    public boolean isEditorOf(Main ui)
     {
         return this.parent == ui;
     }
@@ -761,7 +797,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
      * @param l reference to the layout
      * @param size size of each tile, in pixels
      */
-    public LayoutEditor(LayoutDiagram l, int size, TrainControlUI ui, int pageIndex)
+    public LayoutEditor(LayoutDiagram l, int size, Main ui, int pageIndex)
     {
         initComponents();
         ApplicationLook.applyWindowIcon(this);
@@ -1005,7 +1041,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         // The palette.
         if (x < 0 || y < 0) return null;
 
-        return this.parent.stationCaptions().autonomyStationNameAt(new TileGraph.TileKey(this.layout.getName(), x, y));
+        return this.parent.autonomyStationNameAt(new TileGraph.TileKey(this.layout.getName(), x, y));
     }
 
     /**
@@ -1689,7 +1725,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             });
 
             // The main window cannot be found from a JFrame, which has no owner.
-            autonomyPanel.setMainWindow(parent);
+            autonomyPanel.setMainWindow((AutonomyEditorPanel.Main) parent);
 
             // The filter box's text stays across a page change (FR-073).
             autonomyPanel.setFindingFilter(findingFilter);
@@ -1737,7 +1773,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
                 @Override
                 public void accept(TileGraph.TileKey tile)
                 {
-                    reopenInAutonomyEditor(() -> parent.editorWindows().openAutonomyEditor(tile));
+                    reopenInAutonomyEditor(() -> parent.openAutonomyEditor(tile));
                 }
             });
 
@@ -1746,7 +1782,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             {
                 if (!settleUnsavedWork()) return;
 
-                reopenInAutonomyEditor(() -> parent.editorWindows().openAutonomyEditor(at, named));
+                reopenInAutonomyEditor(() -> parent.openAutonomyEditor(at, named));
             });
 
             // A link's other end: the same close-and-reopen, but it asks first, as the user chose to leave.
@@ -1990,7 +2026,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         layout.setEdit(false);
 
         // The main window puts back what opening this changed (always-on-top, Edit), which autonomy mode's path skips.
-        parent.editorWindows().autonomyEditorClosedFromTheEditor(null);
+        parent.autonomyEditorClosedFromTheEditor(null);
 
         dispose();
     }
@@ -3052,9 +3088,9 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
      */
     public void setShowGrid(boolean show)
     {
-        if (TrainControlUI.getPrefs() != null)
+        if (Preference.node() != null)
         {
-            TrainControlUI.getPrefs().putBoolean(TrainControlUI.EDITOR_GRID_PREF, show);
+            Preference.node().putBoolean(Preference.EDITOR_GRID.key, show);
         }
 
         // And the box says so, whoever asked (OB-179): Control+K is the other door.
@@ -4007,7 +4043,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
           {
             // Edit is handed back on any failure here, error or exception, as this runs outside openLayoutEditor's
             // catch.
-            parent.editorWindows().autonomyEditorClosed();
+            parent.autonomyEditorClosed();
 
             if (failed instanceof RuntimeException && parent.getModel() != null)
             {
@@ -4031,7 +4067,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         if (tile == null) return;
 
         // The sidebar's question and three answers (OB-046).
-        if (settleUnsavedWork()) reopenInAutonomyEditor(() -> parent.editorWindows().openAutonomyEditor(tile));
+        if (settleUnsavedWork()) reopenInAutonomyEditor(() -> parent.openAutonomyEditor(tile));
     }
 
     /** Closes this window and reopens the autonomy editor by `open`, carrying the clicked square and the filter. */
@@ -4042,8 +4078,8 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         final boolean clicked = squareClicked;
         final String typed = currentFindingFilter();
 
-        parent.editorWindows().autonomyEditorClosedFromTheEditor(
-            () -> parent.editorWindows().openCarryingTheClick(clicked, typed, open));
+        parent.autonomyEditorClosedFromTheEditor(
+            () -> parent.openCarryingTheClick(clicked, typed, open));
 
         dispose();
     }
@@ -4238,7 +4274,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
                 // Posted from a finally, as the other branch is, so a throw cannot leave the latch up.
                 try
                 {
-                    parent.editorWindows().autonomyEditorClosed();
+                    parent.autonomyEditorClosed();
                 }
                 finally
                 {
@@ -4339,7 +4375,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             boolean autonomy = wanted;
 
             // Still editable?  Asked again: it can change while a save dialog is up.
-            AutonomySession session = autonomy ? parent.editorWindows().editableAutonomySession() : null;
+            AutonomySession session = autonomy ? parent.editableAutonomySession() : null;
 
             if (autonomy && session == null)
             {
@@ -4354,7 +4390,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             }
 
             // The main window's idea of the page, which the editor takes from it.
-            parent.editorWindows().selectLayoutPage(page);
+            parent.selectLayoutPage(page);
 
             LayoutDiagram arriving = parent.getModel().getLayout(page);
 
@@ -4407,7 +4443,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             setTitle(titleFor(session != null));
 
             // Remembered only when arrived at as asked: a fallback is no choice.
-            if (autonomy == (session != null)) parent.editorWindows().rememberEditorChoice(session != null);
+            if (autonomy == (session != null)) parent.rememberEditorChoice(session != null);
 
             // The same entry (EDITOR_WINDOW_KEY): the window does not move, and only grows.
             setWindowIndex(EDITOR_WINDOW_KEY);
@@ -4417,7 +4453,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             saveWindowBounds();
 
             // Edit stays shut: both teardowns handed it back as if the editor had closed.
-            parent.editorWindows().setEditLayoutEnabled(false);
+            parent.setEditLayoutEnabled(false);
 
             // The undo point moves with the switch, both halves (`takeTheUndoPoint`): leaveFor settled the previous
             // page, so Cancel here puts back what this page found.
@@ -4447,7 +4483,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     {
         layout.setEdit(false);
 
-        parent.editorWindows().setEditLayoutEnabled(true);
+        parent.setEditLayoutEnabled(true);
 
         // Every door out pairs setEditLayoutEnabled(true) with repaintLayout, which re-decides the Central Station
         // menus.
@@ -4600,7 +4636,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         JMenuItem sort = new JMenuItem(I18n.t("ui.main.toolbar.sortPages"));
 
         sort.setFocusable(false);
-        sort.addActionListener(e -> runPageAction(() -> parent.layoutFileActions().sortPagesByName(this), false));
+        sort.addActionListener(e -> runPageAction(() -> parent.sortPagesByName(this), false));
 
         menu.add(sort);
         menu.addSeparator();
@@ -4729,7 +4765,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         if (parent.refuseWhileARunHoldsTheSetup(this)) return;
 
         // The handlers act on the main window's page, which may be another
-        if (onThisPage) parent.editorWindows().selectLayoutPage(layout.getName());
+        if (onThisPage) parent.selectLayoutPage(layout.getName());
 
         action.run();
     }
@@ -4762,10 +4798,10 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
 
         strip.add(pageIcon(RowIcons.arrow(14, true), RowIcons.arrow(14, true, gray),
             I18n.t(first ? "layout.ui.tooltipPageIsFirst" : "layout.ui.tooltipMovePageUp"), !first,
-            () -> parent.layoutFileActions().movePage(-1, this)));
+            () -> parent.movePage(-1, this)));
         strip.add(pageIcon(RowIcons.arrow(14, false), RowIcons.arrow(14, false, gray),
             I18n.t(last ? "layout.ui.tooltipPageIsLast" : "layout.ui.tooltipMovePageDown"), !last,
-            () -> parent.layoutFileActions().movePage(1, this)));
+            () -> parent.movePage(1, this)));
 
         strip.add(Box.createHorizontalGlue());
 
@@ -4804,7 +4840,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     {
         List<String> pages = parent.getModel() == null ? new ArrayList<String>() : parent.getModel().getLayoutList();
 
-        boolean offersModes = pages.size() > 1 || parent.editorWindows().editableAutonomySession() != null
+        boolean offersModes = pages.size() > 1 || parent.editableAutonomySession() != null
             || isAutonomyMode();
 
         // As wide as its widest control in the font in use, never narrower than SIDEBAR_WIDTH (FR-279: Linux cut Exclude
@@ -4984,7 +5020,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         column.add(trackModeButton);
         column.add(autonomyModeButton);
 
-        if (parent.editorWindows().editableAutonomySession() == null)
+        if (parent.editableAutonomySession() == null)
         {
             autonomyModeButton.setEnabled(false);
             autonomyModeButton.setToolTipText(

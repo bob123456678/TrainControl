@@ -47,7 +47,7 @@ public class testEveryWayBackFromALayoutSwitch
     {
         support.Display.needed("the doors are menu items of the main window");
 
-        recentWas = TrainControlUI.getPrefs().get(TrainControlUI.RECENT_LAYOUTS_PREF, null);
+        recentWas = TrainControlUI.getPrefs().get(org.traincontrol.util.Preference.RECENT_LAYOUTS.key, null);
         lastLocalWas = TrainControlUI.getPrefs().get(TrainControlUI.LAST_LOCAL_LAYOUT_PREF, null);
         root = Files.createTempDirectory("tc-way-back").toFile();
         a = copyOfTheTestLayout(new File(root, "A"));
@@ -59,7 +59,7 @@ public class testEveryWayBackFromALayoutSwitch
         assertTrue(Components.waitFor(() -> !rig.model.getLayoutList().isEmpty(), 30000),
             "precondition: the window did not read the station's pages");
 
-        TrainControlUI.getPrefs().put(TrainControlUI.RECENT_LAYOUTS_PREF, a.getPath() + "\n" + b.getPath());
+        TrainControlUI.getPrefs().put(org.traincontrol.util.Preference.RECENT_LAYOUTS.key, a.getPath() + "\n" + b.getPath());
 
         Components.settle();
     }
@@ -87,7 +87,7 @@ public class testEveryWayBackFromALayoutSwitch
         {
             if (rig != null) rig.close();
 
-            putBack(TrainControlUI.RECENT_LAYOUTS_PREF, recentWas);
+            putBack(org.traincontrol.util.Preference.RECENT_LAYOUTS.key, recentWas);
             putBack(TrainControlUI.LAST_LOCAL_LAYOUT_PREF, lastLocalWas);
 
             Trees.delete(root);
@@ -193,7 +193,7 @@ public class testEveryWayBackFromALayoutSwitch
 
         File gone = new File(root, "gone");
 
-        TrainControlUI.getPrefs().put(TrainControlUI.RECENT_LAYOUTS_PREF,
+        TrainControlUI.getPrefs().put(org.traincontrol.util.Preference.RECENT_LAYOUTS.key,
             a.getPath() + "\n" + gone.getPath() + "\n" + b.getPath());
 
         try (Answering answering = Answering.start(message -> Answering.pressAt(0)))

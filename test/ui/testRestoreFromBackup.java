@@ -93,7 +93,7 @@ public class testRestoreFromBackup
         windowStateWas = bytesIfThere(BackupAction.DATA_FILE_NAME);
         dataKept = true;
         lastLocalWas = TrainControlUI.getPrefs().get(TrainControlUI.LAST_LOCAL_LAYOUT_PREF, null);
-        recentWas = TrainControlUI.getPrefs().get(TrainControlUI.RECENT_LAYOUTS_PREF, null);
+        recentWas = TrainControlUI.getPrefs().get(org.traincontrol.util.Preference.RECENT_LAYOUTS.key, null);
 
         sandbox = support.LayoutSandbox.open();
     }
@@ -111,7 +111,7 @@ public class testRestoreFromBackup
             }
 
             putBack(TrainControlUI.LAST_LOCAL_LAYOUT_PREF, lastLocalWas);
-            putBack(TrainControlUI.RECENT_LAYOUTS_PREF, recentWas);
+            putBack(org.traincontrol.util.Preference.RECENT_LAYOUTS.key, recentWas);
         }
         finally
         {

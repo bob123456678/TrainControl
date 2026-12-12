@@ -311,8 +311,8 @@ public class testAPendingTurnSurvivesTheRebuild
     {
         java.util.prefs.Preferences prefs = TrainControlUI.getPrefs();
 
-        String restrictionsWere = prefs.get(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, null);
-        String allowedWere = prefs.get(TrainControlUI.DIAGRAM_ALLOWED_DIRECTIONS, null);
+        String restrictionsWere = prefs.get(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, null);
+        String allowedWere = prefs.get(org.traincontrol.util.Preference.ALLOWED_DIRECTIONS.key, null);
 
         java.lang.reflect.Field flag = Reflect.field(Layout.class, "running");
 
@@ -330,8 +330,8 @@ public class testAPendingTurnSurvivesTheRebuild
         try
         {
             // WHAT THE DIAGRAM DRAWS WITH BOTH KINDS OF ARROW TURNED OFF, which is what hidden means
-            prefs.putBoolean(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, false);
-            prefs.putBoolean(TrainControlUI.DIAGRAM_ALLOWED_DIRECTIONS, false);
+            prefs.putBoolean(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, false);
+            prefs.putBoolean(org.traincontrol.util.Preference.ALLOWED_DIRECTIONS.key, false);
 
             javax.swing.SwingUtilities.invokeAndWait(() -> ui.refreshStaticAutonomyLayer());
 
@@ -340,8 +340,8 @@ public class testAPendingTurnSurvivesTheRebuild
             int none = arrowPixels();
 
             // BOTH ASKED FOR, so every square in use draws one
-            prefs.putBoolean(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, true);
-            prefs.putBoolean(TrainControlUI.DIAGRAM_ALLOWED_DIRECTIONS, true);
+            prefs.putBoolean(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, true);
+            prefs.putBoolean(org.traincontrol.util.Preference.ALLOWED_DIRECTIONS.key, true);
 
             javax.swing.SwingUtilities.invokeAndWait(() -> ui.refreshStaticAutonomyLayer());
 
@@ -407,11 +407,11 @@ public class testAPendingTurnSurvivesTheRebuild
 
             javax.swing.SwingUtilities.invokeAndWait(() -> graceful.setEnabled(gracefulWas));
 
-            if (restrictionsWere == null) prefs.remove(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS);
-            else prefs.put(TrainControlUI.DIAGRAM_RESTRICTION_ARROWS, restrictionsWere);
+            if (restrictionsWere == null) prefs.remove(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key);
+            else prefs.put(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, restrictionsWere);
 
-            if (allowedWere == null) prefs.remove(TrainControlUI.DIAGRAM_ALLOWED_DIRECTIONS);
-            else prefs.put(TrainControlUI.DIAGRAM_ALLOWED_DIRECTIONS, allowedWere);
+            if (allowedWere == null) prefs.remove(org.traincontrol.util.Preference.ALLOWED_DIRECTIONS.key);
+            else prefs.put(org.traincontrol.util.Preference.ALLOWED_DIRECTIONS.key, allowedWere);
 
             theSpinnersRefresh();
 
@@ -1276,9 +1276,9 @@ public class testAPendingTurnSurvivesTheRebuild
         // is the operator's, put back below
         final java.util.prefs.Preferences prefs = TrainControlUI.getPrefs();
 
-        final String inactiveWere = prefs.get(TrainControlUI.SHOW_INACTIVE_LABELS_PREF, null);
+        final String inactiveWere = prefs.get(org.traincontrol.util.Preference.INACTIVE_LABELS.key, null);
 
-        prefs.putBoolean(TrainControlUI.SHOW_INACTIVE_LABELS_PREF, false);
+        prefs.putBoolean(org.traincontrol.util.Preference.INACTIVE_LABELS.key, false);
 
         captionsSettled();
 
@@ -1315,8 +1315,8 @@ public class testAPendingTurnSurvivesTheRebuild
         }
         finally
         {
-            if (inactiveWere == null) prefs.remove(TrainControlUI.SHOW_INACTIVE_LABELS_PREF);
-            else prefs.put(TrainControlUI.SHOW_INACTIVE_LABELS_PREF, inactiveWere);
+            if (inactiveWere == null) prefs.remove(org.traincontrol.util.Preference.INACTIVE_LABELS.key);
+            else prefs.put(org.traincontrol.util.Preference.INACTIVE_LABELS.key, inactiveWere);
 
             session.setPointName(at, name);
             session.setPageExcluded(String.valueOf(out), false);
