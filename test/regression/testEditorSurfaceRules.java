@@ -1194,7 +1194,8 @@ public class testEditorSurfaceRules
             + " records what it just overwrote or is overwritten by it");
 
         // AND THE THIRD SAVE MOMENT: exit, editor open and editor close all call captureRunningLayout.
-        String closed = codeOf("    public void autonomyEditorClosed()");
+        String closed = SourceOf.withoutComments(memberOf("public final class EditorWindows",
+            "    public void autonomyEditorClosed()"));
 
         assertTrue(closed.contains("captureRunningLayout()"),
             "closing the editor no longer writes the setup file, so where the trains are is lost until"

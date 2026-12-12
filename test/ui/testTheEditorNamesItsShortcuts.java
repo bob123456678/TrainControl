@@ -612,7 +612,7 @@ public class testTheEditorNamesItsShortcuts
         org.traincontrol.base.LayoutDiagramComponent what) throws Exception
     {
         final java.lang.reflect.Constructor<?> make = Class.forName("org.traincontrol.gui.layouteditor.LayoutEditorContextMenu")
-            .getConstructor(LayoutEditor.class, TrainControlUI.class, org.traincontrol.gui.layout.LayoutLabel.class,
+            .getConstructor(LayoutEditor.class, LayoutEditor.Main.class, org.traincontrol.gui.layout.LayoutLabel.class,
                 org.traincontrol.base.LayoutDiagramComponent.class);
 
         make.setAccessible(true);
