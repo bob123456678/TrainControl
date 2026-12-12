@@ -16,6 +16,7 @@ import org.traincontrol.gui.autonomy.AutonomyLifecycle;
 import org.traincontrol.gui.autonomy.AutonomySettingsTab;
 import org.traincontrol.gui.autonomy.ReturnHomeController;
 import org.traincontrol.gui.autonomy.TimetableTab;
+import org.traincontrol.gui.layout.LayoutFileActions;
 import org.traincontrol.gui.layout.LayoutMenus;
 import org.traincontrol.gui.locomotive.LocomotiveButtonContextMenu;
 import org.traincontrol.gui.locomotive.LocomotiveButtonTransferHandler;
@@ -238,6 +239,26 @@ public class testTheFeaturesHoldTheirWindow
         testTheLogIsStampedAndExports.inAWindow(ui ->
             assertEquals(holdsTheWindowsControls(ui, ui.layoutMenus(), LayoutMenus.Controls.class), 13,
                 "the Layouts menu holds another number of controls than the thirteen it is handed"));
+    }
+
+    /**
+     * Create New Layout grays its own menu item while the new layout unpacks: the file actions hold the window as their
+     * Main and the window's Create New Layout item, not another item of the same type.
+     *
+     * MUTATION: hand `LayoutFileActions` the window's `chooseLocalDataFolderMenuItem` instead.
+     */
+    @Test
+    public void testTheLayoutFileActionsHoldCreateNewLayout() throws Exception
+    {
+        testTheLogIsStampedAndExports.inAWindow(ui ->
+        {
+            Object actions = Reflect.get(TrainControlUI.class, ui, "layoutFileActions");
+
+            assertSame(Reflect.get(LayoutFileActions.class, actions, "ui"), ui, "the file actions' Main is not the window");
+            assertSame(Reflect.get(LayoutFileActions.class, actions, "initializeLocalLayoutMenuItem"),
+                Reflect.get(TrainControlUI.class, ui, "initializeLocalLayoutMenuItem"),
+                "Create New Layout grays another item than the window's own while the new layout unpacks");
+        });
     }
 
     /** How many controls `feature` holds, each the window's of the same name, with the window as its Main. */
