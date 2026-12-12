@@ -9,13 +9,10 @@ import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph;
 
-/**
- * The live setup panel the track diagram's right-click borrows its autonomy items from (FR-129): an autonomy editor
- * held without a window, built lazily and rebuilt when the session changes.
- */
+/** The live setup panel the track diagram's right-click borrows its autonomy items from (FR-129). */
 public final class LiveSetupMenus
 {
-    /** What the menus ask of the main window; each member is documented where `TrainControlUI` implements it. */
+    /** What the menus ask of the main window, documented where `TrainControlUI` implements it. */
     public interface Main extends AutonomyEditorPanel.Main
     {
         boolean isLocalLayout();
@@ -36,29 +33,25 @@ public final class LiveSetupMenus
         this.ui = ui;
     }
 
-    /** The panel if one is built, else null; nothing is built here. */
+    /** The panel if one is built, else null. */
     public AutonomyEditorPanel panel()
     {
         return autonomyTileMenus;
     }
 
-    /** Drops the panel, so the next request builds one for the session then current. */
+    /** Drops the panel; the next request builds one. */
     public void forget()
     {
         autonomyTileMenus = null;
         autonomyTileMenusFor = null;
     }
 
-    /**
-     * The panel for editing the live setup outside the editor (FR-129); null with no local setup or while an editor
-     * holds it.
-     */
+    /** The live setup panel (FR-129); null with no local setup or while an editor holds it. */
     AutonomyEditorPanel liveSetupPanel()
     {
         if (!ui.isLocalLayout()) return null;
 
-        // Not while an editor holds the setup (OB-076): its Cancel restores autonomyAsOpened and saves it, silently
-        // reverting an edit made here.  No menu rather than a grayed one: this menu IS the autonomy surface here.
+        // Not while an editor holds the setup: its Cancel would revert an edit made here (OB-076).
         if (ui.isLayoutEditorOpen()) return null;
 
         final AutonomySession session = ui.getAutonomySession();
@@ -69,7 +62,7 @@ public final class LiveSetupMenus
         {
             autonomyTileMenusFor = session;
 
-            // Switched on after the panel exists: its constructor's refresh reports a change and would save the setup.
+            // On after the panel exists: its constructor's refresh would save the setup.
             final boolean[] listening = { false };
 
             autonomyTileMenus = new AutonomyEditorPanel(session, null, () ->
@@ -78,12 +71,11 @@ public final class LiveSetupMenus
 
                 try
                 {
-                    // Logged rather than shown (this fires on every edit), but the refusal has to reach somebody.
+                    // Logged rather than shown: this fires on every edit.
                     ui.noteIfTheSetupWasNotTidied(session.save());
                 }
                 catch (java.io.IOException e)
                 {
-                    // The edit stands in the session either way; only the record of it is at risk
                     ui.getModel().log(e);
                 }
 
@@ -95,22 +87,21 @@ public final class LiveSetupMenus
 
             autonomyTileMenus.setDialogOwner(ui.frame());
 
-            // This panel is never added to anything, so its walk up the window tree finds no main window.
+            // Never added to a window, so it cannot find the main window itself.
             autonomyTileMenus.setMainWindow(ui);
 
-            // The two items that want a second click hand themselves to the editor instead.
+            // Items that want a second click, and a link's other end, open the editor instead.
             autonomyTileMenus.setOnJumpToPage(where -> ui.openAutonomyEditor(where, null));
 
-            // A link's other end: no window is being left here, so nothing to ask; opens the editor on that page.
             autonomyTileMenus.setOnJumpToLink(where -> ui.openAutonomyEditor(where, null));
 
-            // Asked for on every use, not held: loading a configuration replaces the Layout wholesale.
+            // Asked on every use: a load replaces the Layout.
             autonomyTileMenus.setLayoutSource(() -> ui.getModel().getAutoLayoutIfLoaded());
 
             autonomyTileMenus.setLocomotiveNames(() ->
                 ui.getModel() == null ? new ArrayList<String>() : ui.getModel().getLocList());
 
-            // Writing a station name changes the tile art, so rebuild the diagram rather than repaint.
+            // A station name changes the tile art: rebuild, not repaint.
             autonomyTileMenus.setOnDiagramChanged(() -> SwingUtilities.invokeLater(() -> ui.repaintLayout()));
 
             listening[0] = true;
@@ -119,10 +110,7 @@ public final class LiveSetupMenus
         return autonomyTileMenus;
     }
 
-    /**
-     * Adds Change Direction and the other items about the train on a square of the track diagram (FR-181); false when
-     * no train stands there on the railway, as one only the setup records is not on this diagram.
-     */
+    /** Adds the items about the train on a square (FR-181); false when no train stands there on the railway. */
     public boolean addFacingItems(JPopupMenu menu, TileGraph.TileKey tile)
     {
         AutonomySession session = ui.getAutonomySession();
@@ -130,22 +118,20 @@ public final class LiveSetupMenus
 
         if (session == null || shown == null || session.trainOnTheRailway(tile, shown) == null) return false;
 
-        // Through the same door, so the panel exists and is wired to the current session
         if (tileMenu(tile) == null) return false;
 
-        // The session is told where the railway is before it is asked to change anything on it.
         wireTheRailwayIntoTheMenus();
 
         return autonomyTileMenus != null && autonomyTileMenus.addFacingItems(menu, tile);
     }
 
-    /** Whether the track diagram's menu offers Station Settings on this square; no while an editor holds the setup. */
+    /** Whether the diagram's menu offers Station Settings on this square. */
     private boolean offersStationSettings(TileGraph.TileKey tile)
     {
         return tile != null && liveSetupPanel() != null && autonomyTileMenus.offersStationSettings(tile);
     }
 
-    /** Station Settings... for a menu on the track diagram (FR-111), or null with no setup to edit here. */
+    /** Station Settings... for the diagram's menu (FR-111), or null. */
     public JMenuItem stationSettingsItem(TileGraph.TileKey tile)
     {
         if (!offersStationSettings(tile)) return null;
@@ -155,7 +141,7 @@ public final class LiveSetupMenus
         return autonomyTileMenus.stationSettingsItem(tile);
     }
 
-    /** Change Train at Bramley... or Place a Locomotive Here... for a menu on the track diagram, or null. */
+    /** Change Train... or Place a Locomotive Here... for the diagram's menu, or null. */
     public JMenuItem trainWindowItem(TileGraph.TileKey tile)
     {
         if (!offersStationSettings(tile)) return null;
@@ -165,7 +151,7 @@ public final class LiveSetupMenus
         return autonomyTileMenus.trainWindowItem(tile);
     }
 
-    /** The track diagram menu's heading for a square, as the editor's menu heads it. */
+    /** A square's heading, as the editor's menu heads it. */
     public String heading(TileGraph.TileKey tile)
     {
         return liveSetupPanel() == null ? ui.getAutonomySession().describeTile(tile)
@@ -178,10 +164,7 @@ public final class LiveSetupMenus
         if (autonomyTileMenus != null && tile != null) autonomyTileMenus.stationWindowsFollow(tile);
     }
 
-    /**
-     * The session and the panel told where the railway is: a load replaces the session, and a supplier set on the old is
-     * lost.  Asked, not built: each reader takes no railway as nothing to show.
-     */
+    /** The session and the panel told where the railway is: a load replaces the session. */
     private void wireTheRailwayIntoTheMenus()
     {
         if (ui.getAutonomySession() != null) ui.getAutonomySession().setRunningLayoutSource(this::railway);
@@ -194,23 +177,18 @@ public final class LiveSetupMenus
         return ui.getModel() == null ? null : ui.getModel().getAutoLayoutIfLoaded();
     }
 
-    /**
-     * The autonomy setup menu for one square, saved as it goes (no Save or Cancel here); null when there is nothing to
-     * offer.
-     */
+    /** The autonomy setup menu for one square, saved as it goes; null when there is nothing to offer. */
     public JPopupMenu tileMenu(TileGraph.TileKey tile)
     {
         if (tile == null || liveSetupPanel() == null) return null;
 
-        // The panel learns which squares are runs and their leaders only when it refreshes (after its own actions), so
-        // refresh before building: after an editor change, the first right-click otherwise bound every item to the
-        // square itself.
+        // Runs and their leaders are learned only on a refresh, so the menu binds to the square that speaks for a run.
         autonomyTileMenus.refreshRunLeaders();
 
         return autonomyTileMenus.buildTileMenu(tile, null);
     }
 
-    /** Puts every train on its home after the user confirms moving the real ones by hand (FR-129). */
+    /** Puts every train on its home once the user confirms moving the real ones by hand. */
     public void placeEveryTrainAtHome(String confirmKey, java.util.function.Supplier<String> whyNot,
         java.util.function.Consumer<String> said)
     {

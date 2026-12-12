@@ -1277,11 +1277,11 @@ public class testSeveralStationsAtOnce
     @Test(timeOut = 120000)
     public void testSeveralAreReadOnlyWhileARunHoldsTheSetup() throws Exception
     {
-        final java.lang.reflect.Field staging = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "stagingFlowActive");
+        final Reflect.RunField staging = Reflect.runField("stagingFlowActive");
 
         try
         {
-            Components.onTheEventThread(() -> { staging.set(support.Reflect.run(frozen.ui), true); return null; });
+            Components.onTheEventThread(() -> { staging.set(frozen.ui, true); return null; });
 
             StationSettingsWindow window = pick(stations(2));
 
@@ -1300,7 +1300,7 @@ public class testSeveralStationsAtOnce
         }
         finally
         {
-            Components.onTheEventThread(() -> { staging.set(support.Reflect.run(frozen.ui), false); return null; });
+            Components.onTheEventThread(() -> { staging.set(frozen.ui, false); return null; });
         }
     }
 

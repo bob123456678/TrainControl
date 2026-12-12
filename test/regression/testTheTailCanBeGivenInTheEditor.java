@@ -575,7 +575,7 @@ public class testTheTailCanBeGivenInTheEditor
     {
         Fixture f = Fixture.open();
         org.traincontrol.gui.autonomyeditor.StationSettingsWindow window = null;
-        final java.lang.reflect.Field staging = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "stagingFlowActive");
+        final Reflect.RunField staging = Reflect.runField("stagingFlowActive");
 
         try
         {
@@ -583,13 +583,13 @@ public class testTheTailCanBeGivenInTheEditor
             javax.swing.AbstractButton pick = support.StationDoors.part(window, "train.tailPick", javax.swing.AbstractButton.class);
             assertNotNull(pick, "the track diagram's Train tab offers no Pick on the Diagram");
 
-            staging.set(support.Reflect.run(ui), true);
+            staging.set(ui, true);
             List<String> said = support.StationDoors.pressThoughGrayed(pick);
             Components.drain(8);
             assertTrue(said.contains(I18n.t(ControlHints.NO_EDITS_WHILE_RUNNING)),
                 "Pick on the Diagram during a run did not say why: " + said);
             assertFalse(Components.onTheEventThread(() -> ui.editorWindows().isLayoutEditorOpen()), "the editor opened during a run");
-            staging.set(support.Reflect.run(ui), false);
+            staging.set(ui, false);
             final org.traincontrol.gui.autonomyeditor.StationSettingsWindow diagrams = window;
             assertTrue(Components.waitFor(() -> support.StationDoors.live(diagrams, "train.tailPick"), 10000),
                 "Pick on the Diagram stayed gray after the run");
@@ -628,7 +628,7 @@ public class testTheTailCanBeGivenInTheEditor
     {
         Fixture f = Fixture.open();
         org.traincontrol.gui.autonomyeditor.StationSettingsWindow window = null;
-        final java.lang.reflect.Field staging = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "stagingFlowActive");
+        final Reflect.RunField staging = Reflect.runField("stagingFlowActive");
         final String title = I18n.f("autosetup.ui.menuTailCrossedGroup", f.train.getName());
 
         try
@@ -640,7 +640,7 @@ public class testTheTailCanBeGivenInTheEditor
             final JMenuItem pick = find(tail, I18n.t("autosetup.ui.menuPickTailCrossed"));
             assertNotNull(pick, "the track diagram's menu does not offer picking the tail's sensor. Items: " + texts(tail));
 
-            staging.set(support.Reflect.run(ui), true);
+            staging.set(ui, true);
             try (support.Answering answering = support.Answering.start(message -> support.Answering.pressAt(0)))
             {
                 SwingUtilities.invokeAndWait(pick::doClick);
@@ -649,7 +649,7 @@ public class testTheTailCanBeGivenInTheEditor
                     "Pick on the diagram during a run did not say why: " + answering.asked());
             }
             assertFalse(Components.onTheEventThread(() -> ui.editorWindows().isLayoutEditorOpen()), "the editor opened during a run");
-            staging.set(support.Reflect.run(ui), false);
+            staging.set(ui, false);
 
             SwingUtilities.invokeLater(pick::doClick);
             awaitTheTailPickInTheEditor(f);
@@ -690,10 +690,10 @@ public class testTheTailCanBeGivenInTheEditor
         Components.drain(8);
     }
 
-    private void closeAfterTheDiagramPick(java.lang.reflect.Field staging, org.traincontrol.gui.autonomyeditor.StationSettingsWindow window,
+    private void closeAfterTheDiagramPick(Reflect.RunField staging, org.traincontrol.gui.autonomyeditor.StationSettingsWindow window,
         Fixture f) throws Exception
     {
-        staging.set(support.Reflect.run(ui), false);
+        staging.set(ui, false);
         support.AskingWindows.closeEveryDialog();
         support.FrozenEditor.dispose((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
         if (window != null) support.StationDoors.close(window);

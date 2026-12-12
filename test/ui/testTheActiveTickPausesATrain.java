@@ -2955,9 +2955,9 @@ public class testTheActiveTickPausesATrain
 
             assertNotNull(activate, "precondition: Bulk Tools offers no Activate All Trains at rest: " + diagramMenuTexts(mainB));
 
-            java.lang.reflect.Field running = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "stagingFlowActive");
+            Reflect.RunField running = Reflect.runField("stagingFlowActive");
 
-            running.set(support.Reflect.run(ui), true);
+            running.set(ui, true);
 
             try
             {
@@ -2971,7 +2971,7 @@ public class testTheActiveTickPausesATrain
             }
             finally
             {
-                running.set(support.Reflect.run(ui), false);
+                running.set(ui, false);
             }
 
             for (String name : standing)

@@ -99,7 +99,7 @@ public class testDiagramDrawingSettings
             "nothing checks that autonomy is showing and that there is a graph, so the arrows would "
             + "be drawn for a railway with no setup on it");
 
-        int noConfiguration = layer.indexOf("if (activeDiagramConfiguration == null)");
+        int noConfiguration = layer.indexOf("if (getActiveDiagramConfiguration() == null)");
 
         assertTrue(noConfiguration > 0,
             "nothing checks that a configuration is LOADED - the graph exists whenever there is "

@@ -307,9 +307,9 @@ public class testAThrottleReversalIsFollowedFromItsEcho
     @Test
     public void testADirectionCommandWhileReturnHomeRunsChangesNothing() throws Exception
     {
-        final java.lang.reflect.Field staging = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "stagingFlowActive");
+        final Reflect.RunField staging = Reflect.runField("stagingFlowActive");
 
-        ignoredWhile(() -> set(staging, ui, true), () -> set(staging, ui, false), "Return Home runs");
+        ignoredWhile(() -> set(staging, true), () -> set(staging, false), "Return Home runs");
     }
 
     /**
@@ -399,6 +399,18 @@ public class testAThrottleReversalIsFollowedFromItsEcho
 
         model.receiveMessage(new org.traincontrol.marklin.udp.CS2Message(command.getCommand(), command.getHash(), true,
             command.getData()));
+    }
+
+    private static void set(Reflect.RunField field, boolean value)
+    {
+        try
+        {
+            field.setBoolean(ui, value);
+        }
+        catch (IllegalAccessException e)
+        {
+            throw new IllegalStateException(e);
+        }
     }
 
     private static void set(java.lang.reflect.Field field, Object on, boolean value)

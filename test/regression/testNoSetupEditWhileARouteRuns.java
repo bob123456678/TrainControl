@@ -574,7 +574,7 @@ public class testNoSetupEditWhileARouteRuns
 
         final org.traincontrol.gui.layouteditor.LayoutEditor[] editor = new org.traincontrol.gui.layouteditor.LayoutEditor[1];
 
-        final java.lang.reflect.Field staging = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "stagingFlowActive");
+        final Reflect.RunField staging = Reflect.runField("stagingFlowActive");
 
         try
         {
@@ -621,7 +621,7 @@ public class testNoSetupEditWhileARouteRuns
 
                 if (autonomy)
                 {
-                    staging.set(support.Reflect.run(ui), true);
+                    staging.set(ui, true);
 
                     refreshWhatWaits(ui);
                 }
@@ -752,7 +752,7 @@ public class testNoSetupEditWhileARouteRuns
 
                     if (autonomy)
                     {
-                        staging.set(support.Reflect.run(ui), false);
+                        staging.set(ui, false);
 
                         refreshWhatWaits(ui);
                     }
@@ -1303,13 +1303,13 @@ public class testNoSetupEditWhileARouteRuns
             });
 
             // AUTONOMY BUSY without moving a train, as the staging flow is
-            final java.lang.reflect.Field staging = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "stagingFlowActive");
+            final Reflect.RunField staging = Reflect.runField("stagingFlowActive");
 
             answering.start();
 
             for (String run : new String[] {"autonomy", "a route"})
             {
-                if (run.equals("autonomy")) staging.setBoolean(support.Reflect.run(ui), true);
+                if (run.equals("autonomy")) staging.setBoolean(ui, true);
                 else aRouteRuns(ui, true);
 
                 try
@@ -1345,7 +1345,7 @@ public class testNoSetupEditWhileARouteRuns
                 }
                 finally
                 {
-                    if (run.equals("autonomy")) staging.setBoolean(support.Reflect.run(ui), false);
+                    if (run.equals("autonomy")) staging.setBoolean(ui, false);
                     else aRouteRuns(ui, false);
                 }
             }
@@ -1604,9 +1604,9 @@ public class testNoSetupEditWhileARouteRuns
 
             // WHILE AUTONOMY ITSELF IS BUSY the loads keep their offer to stop the trains (declined here, so nothing is
             // replaced), and Export refuses with the wait sentence as it does while a route runs
-            final java.lang.reflect.Field staging = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "stagingFlowActive");
+            final Reflect.RunField staging = Reflect.runField("stagingFlowActive");
 
-            staging.setBoolean(support.Reflect.run(ui), true);
+            staging.setBoolean(ui, true);
 
             try
             {
@@ -1677,7 +1677,7 @@ public class testNoSetupEditWhileARouteRuns
             }
             finally
             {
-                staging.setBoolean(support.Reflect.run(ui), false);
+                staging.setBoolean(ui, false);
             }
 
             // UNLOAD, the Autonomy menu's other way of replacing the railway: refused while a route runs, offered the same
@@ -1705,7 +1705,7 @@ public class testNoSetupEditWhileARouteRuns
                 aRouteRuns(ui, false);
             }
 
-            staging.setBoolean(support.Reflect.run(ui), true);
+            staging.setBoolean(ui, true);
 
             try
             {
@@ -1724,7 +1724,7 @@ public class testNoSetupEditWhileARouteRuns
             }
             finally
             {
-                staging.setBoolean(support.Reflect.run(ui), false);
+                staging.setBoolean(ui, false);
             }
 
             for (Map.Entry<String, Runnable> door : doors.entrySet())

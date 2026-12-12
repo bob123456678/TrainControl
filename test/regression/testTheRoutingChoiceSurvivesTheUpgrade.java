@@ -94,7 +94,7 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
                 org.traincontrol.automation.Layout.PathPreference.LONGEST_LENGTH);
 
             // Busy, without a train moving: isAutonomyBusy() answers true on this flag alone.
-            Reflect.set(org.traincontrol.gui.autonomy.AutonomyRun.class, support.Reflect.run(ui[0]), "stagingFlowActive", true);
+            Reflect.setRun(ui[0], "stagingFlowActive", true);
 
             java.lang.reflect.Field combo = Reflect.field(org.traincontrol.gui.TrainControlUI.class, "algorithmType");
 
@@ -379,10 +379,9 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
                 "precondition: the legacy file must parse, or the tab is off for a reason that has "
                 + "nothing to do with this finding.  " + org.traincontrol.automation.Layout.getLastError());
 
-            java.lang.reflect.Field active =
-                Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "activeDiagramConfiguration");
+            Reflect.RunField active = Reflect.runField("activeDiagramConfiguration");
 
-            assertNull(active.get(support.Reflect.run(ui[0])),
+            assertNull(active.get(ui[0]),
                 "precondition: this test is about a layout with NO diagram configuration active");
 
             javax.swing.SwingUtilities.invokeAndWait(() -> Reflect.call(TrainControlUI.class, ui[0], "refreshAutonomyTabState"));
@@ -404,7 +403,7 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
                 + "finding is about cannot be reached from here and the assertion below proves "
                 + "nothing");
 
-            assertNull(active.get(support.Reflect.run(ui[0])),
+            assertNull(active.get(ui[0]),
                 "building a session set an active diagram configuration, so this is no longer the "
                 + "legacy state");
 
@@ -437,7 +436,7 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
     private static void giveTheWindowThisSession(org.traincontrol.gui.TrainControlUI ui, Object session)
         throws Exception
     {
-        Reflect.set(org.traincontrol.gui.autonomy.AutonomyRun.class, support.Reflect.run(ui), "autonomySession", session);
+        Reflect.setRun(ui, "autonomySession", session);
     }
 
     /** Runs the window's start-up migration of the stored path preference onto `live`. */
@@ -826,7 +825,7 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
 
             settle();
 
-            Reflect.set(org.traincontrol.gui.autonomy.AutonomyRun.class, support.Reflect.run(ui), "stagingFlowActive", true);
+            Reflect.setRun(ui, "stagingFlowActive", true);
 
             // Not invokeAndWait: the refusal is a modal question that holds the event thread until it is closed.
             javax.swing.SwingUtilities.invokeLater(() -> dropdown.setSelectedIndex(inForceAt == 0 ? 1 : 0));
@@ -1021,7 +1020,7 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
 
             final int inForceAt = dropdown.getSelectedIndex();
 
-            Reflect.set(org.traincontrol.gui.autonomy.AutonomyRun.class, support.Reflect.run(ui), "stagingFlowActive", true);
+            Reflect.setRun(ui, "stagingFlowActive", true);
 
             // The selection drifts to B with no event the layout hears.
             javax.swing.SwingUtilities.invokeAndWait(() -> list.setSelectedIndex(atB));

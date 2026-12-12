@@ -37,6 +37,57 @@ public final class Reflect
         return ui.autonomyLifecycle().run();
     }
 
+    /** A field of the window's `AutonomyRun`, by name. */
+    public static Object getRun(org.traincontrol.gui.TrainControlUI ui, String name)
+        throws NoSuchFieldException, IllegalAccessException
+    {
+        return runField(name).get(ui);
+    }
+
+    /** Sets a field of the window's `AutonomyRun`, by name. */
+    public static void setRun(org.traincontrol.gui.TrainControlUI ui, String name, Object value)
+        throws NoSuchFieldException, IllegalAccessException
+    {
+        runField(name).set(ui, value);
+    }
+
+    /** A field of `AutonomyRun`, read and written through the window that holds the run. */
+    public static RunField runField(String name) throws NoSuchFieldException
+    {
+        return new RunField(field(org.traincontrol.gui.autonomy.AutonomyRun.class, name));
+    }
+
+    /** `Field`'s accessors, on the run of the window handed in. */
+    public static final class RunField
+    {
+        private final Field field;
+
+        private RunField(Field field)
+        {
+            this.field = field;
+        }
+
+        public Object get(org.traincontrol.gui.TrainControlUI ui) throws IllegalAccessException
+        {
+            return field.get(run(ui));
+        }
+
+        public boolean getBoolean(org.traincontrol.gui.TrainControlUI ui) throws IllegalAccessException
+        {
+            return field.getBoolean(run(ui));
+        }
+
+        public void set(org.traincontrol.gui.TrainControlUI ui, Object value) throws IllegalAccessException
+        {
+            field.set(run(ui), value);
+        }
+
+        public void setBoolean(org.traincontrol.gui.TrainControlUI ui, boolean value) throws IllegalAccessException
+        {
+            field.setBoolean(run(ui), value);
+        }
+    }
+
     /** The track diagram's live setup panel (`LiveSetupMenus`), or null while none is built. */
     public static org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel liveSetupPanel(
         org.traincontrol.gui.TrainControlUI ui) throws ReflectiveOperationException

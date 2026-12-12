@@ -544,7 +544,7 @@ public class testNoSetupEditDuringARun
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        java.lang.reflect.Field declined = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "setupEditDeclinedDuringRun");
+        Reflect.RunField declined = Reflect.runField("setupEditDeclinedDuringRun");
 
         final Thread[] driving = new Thread[1];
 
@@ -647,7 +647,7 @@ public class testNoSetupEditDuringARun
                 assertTrue(said.contains(I18n.t("ui.main.errorNoEditsWhileRunning")), click[0] + " of the setup"
                     + " menu, clicked during a run, did not say why it did nothing: " + said);
 
-                assertFalse((Boolean) declined.get(support.Reflect.run(ui)), click[0] + " of the setup menu, clicked during a run, left an"
+                assertFalse((Boolean) declined.get(ui), click[0] + " of the setup menu, clicked during a run, left an"
                     + " edit waiting against the running railway");
             }
 
@@ -692,7 +692,7 @@ public class testNoSetupEditDuringARun
 
             if (driving[0] != null) driving[0].interrupt();
 
-            if (ui != null) declined.set(support.Reflect.run(ui), false);
+            if (ui != null) declined.set(ui, false);
         });
     }
 
@@ -1249,7 +1249,7 @@ public class testNoSetupEditDuringARun
         final List<String> asked = Collections.synchronizedList(new ArrayList<>());
         final java.util.concurrent.atomic.AtomicBoolean going = new java.util.concurrent.atomic.AtomicBoolean(true);
 
-        final java.lang.reflect.Field staging = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "stagingFlowActive");
+        final Reflect.RunField staging = Reflect.runField("stagingFlowActive");
 
         onItsOwnWindow("live-snapshot", ui ->
         {
@@ -1269,7 +1269,7 @@ public class testNoSetupEditDuringARun
 
                 try
                 {
-                    staging.set(support.Reflect.run(window), true);
+                    staging.set(window, true);
                 }
                 catch (IllegalAccessException e)
                 {
@@ -1297,7 +1297,7 @@ public class testNoSetupEditDuringARun
         {
             going.set(false);
 
-            if (ui != null) staging.set(support.Reflect.run(ui), false);
+            if (ui != null) staging.set(ui, false);
 
             if (ui != null) closeTheEditor(ui);
         });
@@ -1529,12 +1529,12 @@ public class testNoSetupEditDuringARun
                 });
                 assertTrue(released.await(30, java.util.concurrent.TimeUnit.SECONDS), "precondition: the hold did not end");
                 assertTrue(Settle.until(control(ui, "gracefulStop")::isEnabled, 10000), "precondition: the run did not start");
-                final java.lang.reflect.Field pending = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "startPending");
+                final Reflect.RunField pending = Reflect.runField("startPending");
                 seen[6] = Settle.until(() ->
                 {
                     try
                     {
-                        return !pending.getBoolean(support.Reflect.run(ui));
+                        return !pending.getBoolean(ui);
                     }
                     catch (IllegalAccessException e)
                     {
@@ -2483,9 +2483,9 @@ public class testNoSetupEditDuringARun
             assertTrue(railway.isAutoRunning(), "closing, and then keeping TrainControl open, stopped autonomy - the close"
                 + " changed the trains' state before it asked (RSA-C7)");
 
-            java.lang.reflect.Field graceful = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "gracefulStopRequested");
+            Reflect.RunField graceful = Reflect.runField("gracefulStopRequested");
 
-            assertFalse(graceful.getBoolean(support.Reflect.run(ui[0])), "the close pressed Graceful Stop before it asked (RSA-C7)");
+            assertFalse(graceful.getBoolean(ui[0]), "the close pressed Graceful Stop before it asked (RSA-C7)");
         }
         finally
         {
@@ -3009,7 +3009,7 @@ public class testNoSetupEditDuringARun
             assertTrue(ui.getModel().getPowerState(), "precondition: the power is not on");
 
             // A GRACEFUL STOP PRESSED EARLIER IN THE SESSION
-            Reflect.set(org.traincontrol.gui.autonomy.AutonomyRun.class, support.Reflect.run(ui), "gracefulStopRequested", true);
+            Reflect.setRun(ui, "gracefulStopRequested", true);
 
             // START TIMETABLE, somebody there to be told
             Reflect.call(TrainControlUI.class, null, "setUnattended", false);
@@ -3115,7 +3115,7 @@ public class testNoSetupEditDuringARun
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        java.lang.reflect.Field staging = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "stagingFlowActive");
+        Reflect.RunField staging = Reflect.runField("stagingFlowActive");
 
         onItsOwnWindow("live-snapshot", ui ->
         {
@@ -3123,7 +3123,7 @@ public class testNoSetupEditDuringARun
                 I18n.t("autosetup.ui.menuGlobalSettings")));
 
             // DURING A RUN
-            staging.set(support.Reflect.run(ui), true);
+            staging.set(ui, true);
 
             java.util.Map<String, javax.swing.JMenuItem> running = autonomyMenuItems(ui);
 
@@ -3160,7 +3160,7 @@ public class testNoSetupEditDuringARun
             }
 
             // AT REST
-            staging.set(support.Reflect.run(ui), false);
+            staging.set(ui, false);
 
             java.util.Map<String, javax.swing.JMenuItem> rest = autonomyMenuItems(ui);
 
@@ -3170,7 +3170,7 @@ public class testNoSetupEditDuringARun
             }
         }, ui ->
         {
-            if (ui != null) staging.set(support.Reflect.run(ui), false);
+            if (ui != null) staging.set(ui, false);
         });
     }
 
@@ -3186,7 +3186,7 @@ public class testNoSetupEditDuringARun
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        java.lang.reflect.Field staging = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "stagingFlowActive");
+        Reflect.RunField staging = Reflect.runField("stagingFlowActive");
 
         String[] greyed = {"chooseLocalDataFolderMenuItem", "modifyLocalLayoutMenu",
             "initializeLocalLayoutMenuItem", "switchCSLayoutMenuItem", "downloadCSLayoutMenuItem"};
@@ -3204,7 +3204,7 @@ public class testNoSetupEditDuringARun
                 "precondition: Manage Pages or the folder's item is grey at rest, so greying them shows nothing");
 
             // DURING A RUN
-            staging.set(support.Reflect.run(ui), true);
+            staging.set(ui, true);
 
             java.util.Map<String, Object[]> running = layoutMenuAsOpened(ui, greyed, kept);
 
@@ -3224,7 +3224,7 @@ public class testNoSetupEditDuringARun
             }
 
             // AT REST AGAIN
-            staging.set(support.Reflect.run(ui), false);
+            staging.set(ui, false);
 
             java.util.Map<String, Object[]> after = layoutMenuAsOpened(ui, greyed, kept);
 
@@ -3238,7 +3238,7 @@ public class testNoSetupEditDuringARun
             }
         }, ui ->
         {
-            if (ui != null) staging.set(support.Reflect.run(ui), false);
+            if (ui != null) staging.set(ui, false);
         });
     }
 
@@ -3390,7 +3390,7 @@ public class testNoSetupEditDuringARun
 
         boolean echoWas = org.traincontrol.marklin.MarklinControlStation.DEBUG_SIMULATE_PACKETS;
 
-        java.lang.reflect.Field staging = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "stagingFlowActive");
+        Reflect.RunField staging = Reflect.runField("stagingFlowActive");
 
         final java.util.concurrent.atomic.AtomicBoolean going = new java.util.concurrent.atomic.AtomicBoolean(true);
 
@@ -3408,11 +3408,11 @@ public class testNoSetupEditDuringARun
             assertTrue(ui.getModel().getPowerState(), "precondition: the power is not on");
 
             // A GRACEFUL STOP BEING CARRIED OUT: autonomy busy, the stop asked for
-            staging.set(support.Reflect.run(ui), true);
+            staging.set(ui, true);
 
-            java.lang.reflect.Field graceful = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "gracefulStopRequested");
+            Reflect.RunField graceful = Reflect.runField("gracefulStopRequested");
 
-            graceful.set(support.Reflect.run(ui), true);
+            graceful.set(ui, true);
 
             final List<String> asked = Collections.synchronizedList(new ArrayList<String>());
 
@@ -3446,13 +3446,13 @@ public class testNoSetupEditDuringARun
             assertTrue(asked.contains(busy), "precondition: Start Timetable was not refused while autonomy was busy: "
                 + asked);
 
-            assertTrue((Boolean) graceful.get(support.Reflect.run(ui)), "Start Timetable, refused while the trains finish a Graceful Stop,"
+            assertTrue((Boolean) graceful.get(ui), "Start Timetable, refused while the trains finish a Graceful Stop,"
                 + " forgot the stop (RSA11-C1)");
         }, ui ->
         {
             going.set(false);
 
-            if (ui != null) staging.set(support.Reflect.run(ui), false);
+            if (ui != null) staging.set(ui, false);
 
             org.traincontrol.marklin.MarklinControlStation.DEBUG_SIMULATE_PACKETS = echoWas;
         });
@@ -3470,7 +3470,7 @@ public class testNoSetupEditDuringARun
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        java.lang.reflect.Field staging = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "stagingFlowActive");
+        Reflect.RunField staging = Reflect.runField("stagingFlowActive");
 
         final java.util.concurrent.atomic.AtomicBoolean going = new java.util.concurrent.atomic.AtomicBoolean(true);
 
@@ -3483,7 +3483,7 @@ public class testNoSetupEditDuringARun
             final int was = railway.getMaxActiveTrains();
 
             // AUTONOMY BUSY, as Return Home's planning leaves it, nothing moving
-            staging.set(support.Reflect.run(ui), true);
+            staging.set(ui, true);
 
             final List<String> asked = Collections.synchronizedList(new ArrayList<String>());
 
@@ -3522,7 +3522,7 @@ public class testNoSetupEditDuringARun
         {
             going.set(false);
 
-            if (ui != null) staging.set(support.Reflect.run(ui), false);
+            if (ui != null) staging.set(ui, false);
         });
     }
 
@@ -4022,9 +4022,9 @@ public class testNoSetupEditDuringARun
             assertTrue(ui.getModel().getPowerState(), "precondition: the power is not on");
 
             // A GRACEFUL STOP PRESSED IN AN EARLIER RUN
-            final java.lang.reflect.Field graceful = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "gracefulStopRequested");
+            final Reflect.RunField graceful = Reflect.runField("gracefulStopRequested");
 
-            graceful.set(support.Reflect.run(ui), true);
+            graceful.set(ui, true);
 
             final java.lang.reflect.Method press =
                 Reflect.method(TrainControlUI.class, "startAutonomyActionPerformed", java.awt.event.ActionEvent.class);
@@ -4037,7 +4037,7 @@ public class testNoSetupEditDuringARun
                 {
                     press.invoke(ui, new Object[] {null});
 
-                    after[0] = graceful.getBoolean(support.Reflect.run(ui));
+                    after[0] = graceful.getBoolean(ui);
                 }
                 catch (Exception e)
                 {
@@ -4405,7 +4405,7 @@ public class testNoSetupEditDuringARun
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        java.lang.reflect.Field staging = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "stagingFlowActive");
+        Reflect.RunField staging = Reflect.runField("stagingFlowActive");
 
         final java.util.concurrent.atomic.AtomicBoolean going = new java.util.concurrent.atomic.AtomicBoolean(true);
 
@@ -4430,7 +4430,7 @@ public class testNoSetupEditDuringARun
             }
 
             // AUTONOMY BUSY, as Return Home's planning leaves it, nothing moving
-            staging.set(support.Reflect.run(ui), true);
+            staging.set(ui, true);
 
             refreshWhatWaits(ui);
 
@@ -4501,7 +4501,7 @@ public class testNoSetupEditDuringARun
                 + " have");
 
             // AT REST AGAIN: each given back, with its own tooltip
-            staging.set(support.Reflect.run(ui), false);
+            staging.set(ui, false);
 
             refreshWhatWaits(ui);
 
@@ -4548,14 +4548,14 @@ public class testNoSetupEditDuringARun
 
             // AND GRAYED BY ITS OWNER WHILE AUTONOMY IS BUSY - its own run, Return Home's press: it says why, and
             // at rest gets its own tooltip back and stays its owner's to give back
-            staging.set(support.Reflect.run(ui), true);
+            staging.set(ui, true);
 
             refreshWhatWaits(ui);
 
             assertEquals(timetable.getToolTipText(), wait, "Execute Timetable, greyed by its owner while autonomy is busy, does"
                 + " not say why (RSA27-C3)");
 
-            staging.set(support.Reflect.run(ui), false);
+            staging.set(ui, false);
 
             refreshWhatWaits(ui);
 
@@ -4569,7 +4569,7 @@ public class testNoSetupEditDuringARun
         {
             going.set(false);
 
-            if (ui != null) staging.set(support.Reflect.run(ui), false);
+            if (ui != null) staging.set(ui, false);
         });
     }
 

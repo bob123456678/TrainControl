@@ -1981,7 +1981,7 @@ public class testAutonomySetupInTheApp
 
         withTheEventThreadHeld(() ->
         {
-            Reflect.set(org.traincontrol.gui.autonomy.AutonomyRun.class, support.Reflect.run(ui), "autonomySession", null);
+            Reflect.setRun(ui, "autonomySession", null);
             return null;
         }, new Thread(() -> got.set(model.getAutonomySetup()), "a script"),
             () -> assertNull(ui.autonomySession(), "the script built the window's session off the event thread"));
@@ -1991,7 +1991,7 @@ public class testAutonomySetupInTheApp
         // The window's parts still hold the session dropped above: it goes back
         Components.onTheEventThread(() ->
         {
-            Reflect.set(org.traincontrol.gui.autonomy.AutonomyRun.class, support.Reflect.run(ui), "autonomySession", was);
+            Reflect.setRun(ui, "autonomySession", was);
             return null;
         });
     }

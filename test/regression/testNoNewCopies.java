@@ -71,7 +71,7 @@ public class testNoNewCopies
         "TileAnnotation:3,TileOverlay:1 (86)",
         "TileGraph:1,TilePorts:1 (80)",
         "TileGraph:1,TileSelection:1 (72)",
-        "TrainControlUI:5 (193)", // the form-accessor runs the gui collaborators read through, lately AutonomyLifecycle
+        "TrainControlUI:3 (180)", // the form-accessor runs the gui collaborators read through
         "TrainControlUI:2 (81)",
         "TrainControlUI:3 (107)",
     };

@@ -1343,7 +1343,7 @@ public class testATrainDragsFromStationToStation
 
         org.json.JSONObject asFound = session.snapshotSetup();
 
-        final java.lang.reflect.Field staging = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "stagingFlowActive");
+        final Reflect.RunField staging = Reflect.runField("stagingFlowActive");
 
         try
         {
@@ -1352,7 +1352,7 @@ public class testATrainDragsFromStationToStation
 
             assertNotNull(ghost(), "precondition: the train was not being carried before the run began");
 
-            staging.setBoolean(support.Reflect.run(ui), true);
+            staging.setBoolean(ui, true);
 
             assertTrue(ui.aRunHoldsTheSetup(), "precondition: the staging flag does not hold the setup");
 
@@ -1381,7 +1381,7 @@ public class testATrainDragsFromStationToStation
         }
         finally
         {
-            staging.setBoolean(support.Reflect.run(ui), false);
+            staging.setBoolean(ui, false);
 
             putBack(asFound);
         }

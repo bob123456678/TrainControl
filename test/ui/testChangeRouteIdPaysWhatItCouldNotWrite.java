@@ -285,7 +285,7 @@ public class testChangeRouteIdPaysWhatItCouldNotWrite extends support.ChangeRout
         activate(id);
         Components.onTheEventThread(() ->
         {
-            Reflect.set(org.traincontrol.gui.autonomy.AutonomyRun.class, support.Reflect.run(ui), "autonomySession", null);
+            Reflect.setRun(ui, "autonomySession", null);
             return null;
         });
         renumberedWithTheSetupReadOnly(id, to);
@@ -627,13 +627,13 @@ public class testChangeRouteIdPaysWhatItCouldNotWrite extends support.ChangeRout
             if (held) whileHeld(ui.localLayoutPath(), () -> model.changeRouteId(name, to));
             else Components.onTheEventThread(() ->
             {
-                Reflect.set(org.traincontrol.gui.autonomy.AutonomyRun.class, support.Reflect.run(ui), "autonomySession", null);
+                Reflect.setRun(ui, "autonomySession", null);
                 return model.changeRouteId(name, to);
             });
             askedAsItReads(1, 3000);
             Components.onTheEventThread(() ->
             {
-                Reflect.set(org.traincontrol.gui.autonomy.AutonomyRun.class, support.Reflect.run(ui), "autonomySession", null);
+                Reflect.setRun(ui, "autonomySession", null);
                 return null;
             });
 

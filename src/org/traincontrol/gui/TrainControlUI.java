@@ -1886,12 +1886,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         liveSetupMenus.forget();
     }
 
-    public void placeEveryTrainAtHomeByHand(String confirmKey, java.util.function.Supplier<String> whyNot,
-        Consumer<String> said)
-    {
-        liveSetupMenus.placeEveryTrainAtHome(confirmKey, whyNot, said);
-    }
-
     public AutonomyMenu autonomyMenu()
     {
         return autonomyMenu;
@@ -1914,14 +1908,14 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return autonomyOverlayToggle;
     }
 
-    public AutonomyConfigurationsPanel newAutonomyViewerPanel(AutonomySession session)
-    {
-        return new AutonomyConfigurationsPanel(session, this);
-    }
-
     public AutonomySettingsTab autonomySettingsTab()
     {
         return autonomySettingsTab;
+    }
+
+    public AutonomyConfigurationsPanel newAutonomyViewerPanel(AutonomySession session)
+    {
+        return new AutonomyConfigurationsPanel(session, this);
     }
 
     public CaptionVisibility captionVisibility()
@@ -1929,9 +1923,20 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return captionVisibility;
     }
 
+    public void placeEveryTrainAtHomeByHand(String confirmKey, java.util.function.Supplier<String> whyNot,
+        Consumer<String> said)
+    {
+        liveSetupMenus.placeEveryTrainAtHome(confirmKey, whyNot, said);
+    }
+
     public ReturnHomeController returnHomeController()
     {
         return returnHomeController;
+    }
+
+    public void restoreFromBackup()
+    {
+        new RestoreAction(this).restoreFromBackup();
     }
 
     public LayoutMenus layoutMenus()
@@ -1939,10 +1944,20 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return layoutMenus;
     }
 
+    public void openAutonomyEditor(TileGraph.TileKey where)
+    {
+        editorWindows.openAutonomyEditor(where);
+    }
+
     /** The monitor driver if one was made, else null; `getDiagramMonitorDriver` makes one. */
     public DiagramMonitorDriver diagramMonitorDriver()
     {
         return diagramMonitorDriver;
+    }
+
+    public void findRoute()
+    {
+        routeListPanel.findRoute();
     }
 
     public JMenuItem restoreDataMenuItem()
@@ -1953,21 +1968,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     public void setRestoreDataMenuItem(JMenuItem item)
     {
         restoreDataMenuItem = item;
-    }
-
-    public void restoreFromBackup()
-    {
-        new RestoreAction(this).restoreFromBackup();
-    }
-
-    public void findRoute()
-    {
-        routeListPanel.findRoute();
-    }
-
-    public void openAutonomyEditor(TileGraph.TileKey where)
-    {
-        editorWindows.openAutonomyEditor(where);
     }
 
     public String sayWhyAutonomyEditorCannotOpen(String why)

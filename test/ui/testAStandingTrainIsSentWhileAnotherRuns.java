@@ -455,7 +455,7 @@ public class testAStandingTrainIsSentWhileAnotherRuns
         }
         else
         {
-            Components.onTheEventThread(() -> { Reflect.set(org.traincontrol.gui.autonomy.AutonomyRun.class, support.Reflect.run(ui), "stagingFlowActive", up); return null; });
+            Components.onTheEventThread(() -> { Reflect.setRun(ui, "stagingFlowActive", up); return null; });
         }
     }
 

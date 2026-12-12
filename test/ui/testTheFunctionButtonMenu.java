@@ -1074,7 +1074,7 @@ public class testTheFunctionButtonMenu
     /** The loaded state autonomy is in, as far as the menu and the editor ask: set by the window's own field. */
     private static void setAutonomyLoaded(boolean loaded) throws Exception
     {
-        Reflect.set(org.traincontrol.gui.autonomy.AutonomyRun.class, support.Reflect.run(ui), "activeDiagramConfiguration", loaded ? "fmenu" : null);
+        Reflect.setRun(ui, "activeDiagramConfiguration", loaded ? "fmenu" : null);
 
         assertEquals(ui.isAutonomyLoaded(), loaded, "precondition: the window's autonomy state was not set");
     }

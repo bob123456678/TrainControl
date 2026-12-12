@@ -191,7 +191,7 @@ public class testTheGreyAppearsAtIdleToo
                 return;
             }
 
-            Reflect.set(org.traincontrol.gui.autonomy.AutonomyRun.class, support.Reflect.run(ui), "activeDiagramConfiguration", active);
+            Reflect.setRun(ui, "activeDiagramConfiguration", active);
         }
 
         // NOTHING IS RUNNING, asserted rather than assumed: a run would make every claim below about the old, fenced
@@ -1139,9 +1139,9 @@ public class testTheGreyAppearsAtIdleToo
     {
         assertBuilt();
 
-        Field active = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "activeDiagramConfiguration");
+        Reflect.RunField active = Reflect.runField("activeDiagramConfiguration");
 
-        final Object was = active.get(support.Reflect.run(ui));
+        final Object was = active.get(ui);
 
         assertNotNull(was, "precondition: no setup is loaded, so the claim below cannot tell");
 
@@ -1154,7 +1154,7 @@ public class testTheGreyAppearsAtIdleToo
         try
         {
             // UNLOADED, with the railway object still there - which is what outlives the setup
-            active.set(support.Reflect.run(ui), null);
+            active.set(ui, null);
 
             assertTrue(model.hasAutoLayout(), "precondition: there is no railway object left, so the claim below cannot"
                 + " tell");
@@ -1172,7 +1172,7 @@ public class testTheGreyAppearsAtIdleToo
         }
         finally
         {
-            active.set(support.Reflect.run(ui), was);
+            active.set(ui, was);
 
             support.CoveredMarks.refresh(ui);
         }
@@ -1189,9 +1189,9 @@ public class testTheGreyAppearsAtIdleToo
     {
         assertBuilt();
 
-        Field active = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "activeDiagramConfiguration");
+        Reflect.RunField active = Reflect.runField("activeDiagramConfiguration");
 
-        final Object was = active.get(support.Reflect.run(ui));
+        final Object was = active.get(ui);
 
         assertNotNull(was, "precondition: no setup is loaded, so the claim below cannot tell");
 
@@ -1218,7 +1218,7 @@ public class testTheGreyAppearsAtIdleToo
             assertTrue(opens(showFor, coveredSquare), "precondition: with a setup loaded the square's menu does not"
                 + " open, so the claim below cannot tell");
 
-            active.set(support.Reflect.run(ui), null);
+            active.set(ui, null);
 
             assertFalse(opens(showFor, coveredSquare), "a square's autonomy menu opens with no setup loaded - Adam,"
                 + " OB-307: \"right click menus also only visible if autonomy loaded\"");
@@ -1229,7 +1229,7 @@ public class testTheGreyAppearsAtIdleToo
         }
         finally
         {
-            active.set(support.Reflect.run(ui), was);
+            active.set(ui, was);
 
             SwingUtilities.invokeAndWait(() -> host[0].dispose());
         }
@@ -1246,14 +1246,14 @@ public class testTheGreyAppearsAtIdleToo
     {
         assertBuilt();
 
-        Field active = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "activeDiagramConfiguration");
+        Reflect.RunField active = Reflect.runField("activeDiagramConfiguration");
 
-        final String was = (String) active.get(support.Reflect.run(ui));
+        final String was = (String) active.get(ui);
 
         assertNotNull(was, "precondition: no setup is loaded, so the claim below cannot tell");
 
         // NOTHING LOADED, and the lines asked for once
-        active.set(support.Reflect.run(ui), null);
+        active.set(ui, null);
 
         support.CoveredMarks.refresh(ui);
 

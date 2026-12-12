@@ -1748,14 +1748,14 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testControlGWhileTrainsAreBusyOnlySaysSo() throws Exception
     {
-        java.lang.reflect.Field planning = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "stagingFlowActive");
+        Reflect.RunField planning = Reflect.runField("stagingFlowActive");
 
         java.util.concurrent.atomic.AtomicInteger sending = (java.util.concurrent.atomic.AtomicInteger) Reflect.get(
             Layout.class, model.getAutoLayout(), "locomotiveThreads");
 
         for (String busy : new String[] {"Return Home planning", "a hand send", "a run"})
         {
-            if (busy.startsWith("Return")) planning.set(support.Reflect.run(ui), true);
+            if (busy.startsWith("Return")) planning.set(ui, true);
             else if (busy.startsWith("a hand")) sending.incrementAndGet();
             else startTheRun(() -> press(start(), message -> null));
 
@@ -1779,7 +1779,7 @@ public class testStartingAutonomyFromTheWindow
             }
             finally
             {
-                if (busy.startsWith("Return")) planning.set(support.Reflect.run(ui), false);
+                if (busy.startsWith("Return")) planning.set(ui, false);
                 else if (busy.startsWith("a hand")) sending.decrementAndGet();
             }
         }

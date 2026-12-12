@@ -14,9 +14,7 @@ import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
-import org.traincontrol.base.Accessory.accessoryDecoderType;
 import org.traincontrol.base.LayoutDiagram;
-import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import support.Components;
 
 /**
@@ -167,26 +165,13 @@ public class testLiveSetupMenus
             });
     }
 
-    /** A one-page setup: three sensors on a row, a station on the middle one. */
+    /** A setup of one empty page, in its own folder: the menus only ask whether there is one. */
     private AutonomySession aSession() throws IOException
     {
-        File here = Files.createTempDirectory(folder.toPath(), "setup").toFile();
-        AutonomySession built = new AutonomySession(here);
-        LayoutDiagram page = new LayoutDiagram("main", 7, 3, null, null);
+        AutonomySession built = new AutonomySession(Files.createTempDirectory(folder.toPath(), "setup").toFile());
 
-        for (int x = 1; x <= 5; x++)
-        {
-            componentType type = x % 2 == 1 ? componentType.FEEDBACK : componentType.STRAIGHT;
-            int address = type == componentType.FEEDBACK ? 4 + x : 0;
-
-            page.addComponent(type, x, 1, 0, 0, address, address, accessoryDecoderType.MM2, null);
-        }
-        page.setPageId("1");
-
-        built.open(Arrays.asList(page));
+        built.open(Arrays.asList(new LayoutDiagram("main", 4, 2, null, null)));
         built.initialize("Live");
-        built.setStation(new TileKey("main", 3, 1), true);
-        built.rebuild();
 
         return built;
     }

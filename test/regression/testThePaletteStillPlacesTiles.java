@@ -75,7 +75,7 @@ public class testThePaletteStillPlacesTiles
 
             session.open(Arrays.asList(diagram));
 
-            Reflect.set(org.traincontrol.gui.autonomy.AutonomyRun.class, support.Reflect.run(ui[0]), "autonomySession", session);
+            Reflect.setRun(ui[0], "autonomySession", session);
 
             javax.swing.SwingUtilities.invokeAndWait(() ->
                 editor[0] = new org.traincontrol.gui.layouteditor.LayoutEditor(diagram, 30, ui[0], 0));

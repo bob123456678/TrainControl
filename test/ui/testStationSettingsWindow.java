@@ -467,10 +467,10 @@ public class testStationSettingsWindow
         // The editors here are put away with a bare dispose, which does not give Edit back as closing one does
         javax.swing.SwingUtilities.invokeAndWait(() -> ui.editorWindows().setEditLayoutEnabled(true));
 
-        final java.lang.reflect.Field staging = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "stagingFlowActive");
+        final Reflect.RunField staging = Reflect.runField("stagingFlowActive");
         TileKey square = aStation();
 
-        Components.onTheEventThread(() -> { staging.set(support.Reflect.run(ui), true); return null; });
+        Components.onTheEventThread(() -> { staging.set(ui, true); return null; });
 
         StationSettingsWindow window = null;
 
@@ -498,7 +498,7 @@ public class testStationSettingsWindow
         }
         finally
         {
-            Components.onTheEventThread(() -> { staging.set(support.Reflect.run(ui), false); return null; });
+            Components.onTheEventThread(() -> { staging.set(ui, false); return null; });
             support.AskingWindows.closeEveryDialog();
             support.FrozenEditor.dispose((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
             if (window != null) StationDoors.close(window);
@@ -947,7 +947,7 @@ public class testStationSettingsWindow
     @Test(timeOut = 180000)
     public void testARunBegunInsideTheHandOversBuildLeavesThePencilWorking() throws Exception
     {
-        final java.lang.reflect.Field staging = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "stagingFlowActive");
+        final Reflect.RunField staging = Reflect.runField("stagingFlowActive");
         final StationSettingsWindow window = fromTheDiagramWithNoEditor();
         final AbstractButton pencil = StationDoors.part(window, "station.exitGuardChange", AbstractButton.class);
 
@@ -958,7 +958,7 @@ public class testStationSettingsWindow
                 Components.onTheEventThread(() ->
                 {
                     pencil.doClick();
-                    staging.set(support.Reflect.run(ui), true);
+                    staging.set(ui, true);
                     return null;
                 });
                 assertTrue(answering.awaitAsked(1, 15000), "the refusal said nothing");
@@ -971,7 +971,7 @@ public class testStationSettingsWindow
             }
             Components.onTheEventThread(() ->
             {
-                staging.set(support.Reflect.run(ui), false);
+                staging.set(ui, false);
                 return null;
             });
             Components.settle();
@@ -984,7 +984,7 @@ public class testStationSettingsWindow
         {
             Components.onTheEventThread(() ->
             {
-                staging.set(support.Reflect.run(ui), false);
+                staging.set(ui, false);
                 return null;
             });
             putAwayAHandOver(window);
@@ -1304,7 +1304,7 @@ public class testStationSettingsWindow
 
         LayoutEditor page = frozen.editorOn(parking.getPage());
 
-        final java.lang.reflect.Field staging = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "stagingFlowActive");
+        final Reflect.RunField staging = Reflect.runField("stagingFlowActive");
 
         try
         {
@@ -1337,7 +1337,7 @@ public class testStationSettingsWindow
 
             StationDoors.close(window);
 
-            Components.onTheEventThread(() -> { staging.set(support.Reflect.run(ui), true); return null; });
+            Components.onTheEventThread(() -> { staging.set(ui, true); return null; });
 
             StationSettingsWindow held = StationDoors.open(own, parking);
 
@@ -1359,7 +1359,7 @@ public class testStationSettingsWindow
         }
         finally
         {
-            Components.onTheEventThread(() -> { staging.set(support.Reflect.run(ui), false); return null; });
+            Components.onTheEventThread(() -> { staging.set(ui, false); return null; });
 
             support.FrozenEditor.dispose(page);
         }
@@ -5067,11 +5067,11 @@ public class testStationSettingsWindow
     {
         TileKey square = aStation();
 
-        final java.lang.reflect.Field staging = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "stagingFlowActive");
+        final Reflect.RunField staging = Reflect.runField("stagingFlowActive");
 
         try
         {
-            Components.onTheEventThread(() -> { staging.set(support.Reflect.run(ui), true); return null; });
+            Components.onTheEventThread(() -> { staging.set(ui, true); return null; });
 
             String before = setup();
 
@@ -5093,7 +5093,7 @@ public class testStationSettingsWindow
         }
         finally
         {
-            Components.onTheEventThread(() -> { staging.set(support.Reflect.run(ui), false); return null; });
+            Components.onTheEventThread(() -> { staging.set(ui, false); return null; });
         }
     }
 
@@ -7708,7 +7708,7 @@ public class testStationSettingsWindow
         TileKey[] found = aStationBesideAFollowingSquare();
         org.traincontrol.automationui.TilePorts.Side side = sideBetween(found[0], found[1]);
 
-        final java.lang.reflect.Field staging = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "stagingFlowActive");
+        final Reflect.RunField staging = Reflect.runField("stagingFlowActive");
 
         StationSettingsWindow window = StationDoors.open(panel, found[0]);
         javax.swing.JComponent block = StationDoors.part(window, "station.picture.ways", javax.swing.JComponent.class);
@@ -7719,7 +7719,7 @@ public class testStationSettingsWindow
         {
             String tip = Components.onTheEventThread(() ->
             {
-                staging.set(support.Reflect.run(ui), true);
+                staging.set(ui, true);
 
                 double[] middle = middleOf(window.pictureMarksForTest().get("NEXT." + side + "." + side.opposite()));
 
@@ -7732,7 +7732,7 @@ public class testStationSettingsWindow
         }
         finally
         {
-            Components.onTheEventThread(() -> { staging.set(support.Reflect.run(ui), false); return null; });
+            Components.onTheEventThread(() -> { staging.set(ui, false); return null; });
 
             StationDoors.close(window);
         }
@@ -7755,7 +7755,7 @@ public class testStationSettingsWindow
 
         Components.onTheEventThread(() -> session.setRunDirection(leader, road, Direction.BOTH));
 
-        final java.lang.reflect.Field staging = Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "stagingFlowActive");
+        final Reflect.RunField staging = Reflect.runField("stagingFlowActive");
 
         StationSettingsWindow window = StationDoors.open(panel, found[0]);
         javax.swing.JComponent block = StationDoors.part(window, "station.picture.ways", javax.swing.JComponent.class);
@@ -7770,7 +7770,7 @@ public class testStationSettingsWindow
             // Pressed, released and clicked in the one event-thread turn the run starts in
             Components.onTheEventThread(() ->
             {
-                staging.set(support.Reflect.run(ui), true);
+                staging.set(ui, true);
 
                 double[] middle = middleOf(window.pictureMarksForTest().get("NEXT." + side + "." + side.opposite()));
                 java.awt.Point at = javax.swing.SwingUtilities.convertPoint(block, (int) Math.round(middle[0]),
@@ -7788,7 +7788,7 @@ public class testStationSettingsWindow
         }
         finally
         {
-            Components.onTheEventThread(() -> { staging.set(support.Reflect.run(ui), false); return null; });
+            Components.onTheEventThread(() -> { staging.set(ui, false); return null; });
 
             StationDoors.close(window);
         }
@@ -9955,7 +9955,7 @@ public class testStationSettingsWindow
     {
         try
         {
-            Reflect.field(org.traincontrol.gui.autonomy.AutonomyRun.class, "stagingFlowActive").set(support.Reflect.run(ui), holds);
+            Reflect.runField("stagingFlowActive").set(ui, holds);
         }
         catch (ReflectiveOperationException e)
         {

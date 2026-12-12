@@ -214,25 +214,22 @@ public class testTheFeaturesHoldTheirWindow
     private static int holdsTheWindowsControls(TrainControlUI ui, Object feature, Class<?> type) throws Exception
     {
         Object controls = Reflect.get(feature.getClass(), feature, "controls");
-        int checked = 0;
+        Field[] fields = java.util.Arrays.stream(type.getDeclaredFields()).filter(f -> !f.isSynthetic())
+            .toArray(Field[]::new);
 
         assertSame(Reflect.get(feature.getClass(), feature, "ui"), ui,
             feature.getClass().getSimpleName() + "'s Main is not the window");
 
-        for (Field field : type.getDeclaredFields())
+        for (Field field : fields)
         {
-            if (field.isSynthetic()) continue;
-
             field.setAccessible(true);
 
             Object held = field.get(controls);
 
-            assertNotNull(held, field.getName() + " was handed over as null");
-            assertSame(held, Reflect.get(TrainControlUI.class, ui, field.getName()),
-                type.getName() + "'s " + field.getName() + " is not the window's");
-            checked++;
+            assertTrue(held != null && held == Reflect.get(TrainControlUI.class, ui, field.getName()),
+                type.getName() + "'s " + field.getName() + " is null or not the window's");
         }
 
-        return checked;
+        return fields.length;
     }
 }
