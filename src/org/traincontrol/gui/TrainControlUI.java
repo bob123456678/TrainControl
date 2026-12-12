@@ -17785,6 +17785,14 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         }
     }
     
+    /**
+     * Returns the scroll bar for access by the autonomy windows
+     */
+    private JScrollPane getAutoLocScroll()
+    {
+        return autoLocScroll;
+    }
+    
     // Variables declaration - do not modify//GEN-BEGIN:variables
     private javax.swing.JButton AButton;
     private javax.swing.JTextField ALabel;
