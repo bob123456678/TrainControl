@@ -18,7 +18,7 @@ public final class AutonomyRun
     volatile boolean startPending;
 
     // A setup edit a run declined: the file is newer than the running layout until a rebuild replaces it.
-    boolean setupEditDeclinedDuringRun;
+    volatile boolean setupEditDeclinedDuringRun;
     // While the exit's save folds, so its report is logged rather than shown.
     boolean savingOnTheWayOut;
     // The configuration a reset forgot while its railway is still loaded.

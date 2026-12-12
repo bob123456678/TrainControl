@@ -1689,7 +1689,7 @@ public class testEditorSurfaceRules
             "the sensor-address fallback is written out in the panel as well as in the session, so "
             + "there are two copies of the rule again and only one of them will get the next fix");
 
-        assertTrue(codeOf("String squareHeading(").contains("autonomyTileMenus.menuHeading(tile)")
+        assertTrue(codeOf("public String heading(TileGraph.TileKey tile)").contains("autonomyTileMenus.menuHeading(tile)")
             && codeOf("private void headline()").contains("ui.squareHeading(subject)"),
             "the diagram\u2019s menu names the clicked square some other way, so the heading OB-112 "
             + "asked for can disagree with the one in the editor");
@@ -3542,7 +3542,7 @@ public class testEditorSurfaceRules
     @Test
     public void testTheDiagramMenuRefreshesBeforeItBinds() throws Exception
     {
-        String door = codeOf("public javax.swing.JPopupMenu buildAutonomyTileMenu(");
+        String door = codeOf("public JPopupMenu tileMenu(TileGraph.TileKey tile)");
 
         int refreshes = door.indexOf("autonomyTileMenus.refreshRunLeaders()");
         int builds = door.indexOf("autonomyTileMenus.buildTileMenu(");
