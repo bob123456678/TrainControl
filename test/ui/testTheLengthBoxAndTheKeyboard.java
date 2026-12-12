@@ -69,7 +69,7 @@ public class testTheLengthBoxAndTheKeyboard
      * The length box wears FlatLaf's focus ring while its field has the keyboard, and not while Name has it: FlatLaf
      * rings a spinner only for its own kind of editor.
      *
-     * MUTATION: drop the "JComponent.focusOwner" client property in `StationSettingsWindow.lengthArrows`, and this
+     * MUTATION: drop the "JComponent.focusOwner" client property in `StationSettingsForm.lengthArrows`, and this
      * fails.
      */
     @Test(timeOut = 120000)

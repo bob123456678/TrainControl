@@ -109,7 +109,7 @@ src/org/traincontrol/gui/autonomyeditor/EditorWhy.java	318	9
 src/org/traincontrol/gui/autonomyeditor/StationFlyovers.java	-	2
 src/org/traincontrol/gui/autonomyeditor/StationMatrixPanel.java	-	5
 src/org/traincontrol/gui/autonomyeditor/StationPicture.java	-	5
-src/org/traincontrol/gui/autonomyeditor/StationSettingsWindow.java	-	8
+src/org/traincontrol/gui/autonomyeditor/StationSettingsWindow.java	-	6
 src/org/traincontrol/gui/autonomyeditor/StationWindowBase.java	266	6
 src/org/traincontrol/gui/autonomyeditor/StationWindows.java	285	2
 src/org/traincontrol/gui/autonomyeditor/TrainTab.java	-	1

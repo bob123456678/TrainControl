@@ -1624,7 +1624,7 @@ public class testStationSettingsWindow
     /**
      * One station's tabs run edge to edge, under the banners, while the several-squares view keeps its margin (OB-461).
      *
-     * MUTATION: have `StationSettingsWindow.showForHowMany` leave `StationWindowBase.CONTENT_MARGIN` on `middle` for one
+     * MUTATION: have `StationSettingsForm.showForHowMany` leave `StationWindowBase.CONTENT_MARGIN` on `middle` for one
      * station, and the tabs start `PAD` in from the edge and this fails.
      */
     @Test(timeOut = 120000)
@@ -2027,7 +2027,7 @@ public class testStationSettingsWindow
      * as stored in the window that last showed another station; Enter in the untouched box and closing keep it, and
      * Escape puts it back over what was typed.
      *
-     * MUTATION: have `StationSettingsWindow.keepTyping`, or its Escape, write with `setText` again, and this fails.
+     * MUTATION: have `StationSettingsForm.keepTyping`, or its Escape, write with `setText` again, and this fails.
      */
     @Test(timeOut = 120000)
     public void testALengthTheBoxWouldNotTakeTypedIsShownAndKept() throws Exception
@@ -2148,7 +2148,7 @@ public class testStationSettingsWindow
      * The length box lines up with the Name box above it, as Adam asked for its "correct inset": the same left edge,
      * the same height, and its number as far in from that edge as the name (FR-234, OB-442).
      *
-     * MUTATION: take the left inset off the length field's border in `StationSettingsWindow.lengthArrows`, and this
+     * MUTATION: take the left inset off the length field's border in `StationSettingsForm.lengthArrows`, and this
      * fails.
      */
     @Test(timeOut = 120000)
@@ -3215,7 +3215,7 @@ public class testStationSettingsWindow
     @Test(timeOut = 120000)
     public void testTheWindowOpensAtItsFinalHeightBeforeItsMatrixAnswers() throws Exception
     {
-        assertFalse(support.SourceOf.withoutComments(support.SourceOf.body("private void askTheRailway()"))
+        assertFalse(support.SourceOf.withoutComments(support.SourceOf.body("void askTheRailway()"))
             .matches("(?s).*(TimeUnit|wait[(]|sleep[(]|join[(]).*"),
             "the event thread still waits for the matrix's answer");
 
@@ -7973,7 +7973,7 @@ public class testStationSettingsWindow
      * reads Advanced; a priority or a speed typed, Blacklist pressed, or a square made to stop it from another door each
      * star it as it is set, and each put back clears it.
      *
-     * MUTATION: leave the speed out of `altered` in `StationSettingsWindow.fill`, and this fails.
+     * MUTATION: leave the speed out of `altered` in `StationSettingsForm.fill`, and this fails.
      */
     @Test(timeOut = 180000)
     public void testAdvancedWearsAStarWhileASettingUnderItIsSet() throws Exception
@@ -9198,7 +9198,7 @@ public class testStationSettingsWindow
      * guard signals, Unavailable while none, Allowed trains All with no list.  The X of the line set per side, asking
      * first with No chosen, sets every side back to one list of All, stored exactly as before any list, and unticks.
      *
-     * MUTATION: have an X's door in `buildForm` skip its write, or the line's keep the lists per side, and this fails.
+     * MUTATION: have an X's door in `StationSettingsForm.build` skip its write, or the line's keep the lists per side, and this fails.
      */
     @Test(timeOut = 120000)
     public void testYesResetsEachChoiceToItsDefaultAndHidesItsX() throws Exception
@@ -9339,7 +9339,7 @@ public class testStationSettingsWindow
     /**
      * What an X reset is what Save Changes writes.
      *
-     * MUTATION: have an X's door in `buildForm` skip its write, and this fails.
+     * MUTATION: have an X's door in `StationSettingsForm.build` skip its write, and this fails.
      */
     @Test(timeOut = 120000)
     public void testAResetReachesTheSavedSetup() throws Exception

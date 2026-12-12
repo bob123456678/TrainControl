@@ -181,7 +181,7 @@ public class testAllowedTrainsPerSide
      * differ it asks, hung off the window and starting on No: No keeps the lists and the box; Yes stores one list of All
      * exactly as a square never set has it, and unticks.
      *
-     * MUTATION: have `pressPerSide` untick without asking, or ask whatever the lists, or the line's reset in `buildForm`
+     * MUTATION: have `pressPerSide` untick without asking, or ask whatever the lists, or the line's reset in `StationSettingsForm.build`
      * keep the lists per side, the one list or the box ticked, and this fails.
      */
     @Test(timeOut = 120000)
@@ -332,7 +332,7 @@ public class testAllowedTrainsPerSide
      * On a square never set, the line's X with Yes writes nothing, not even an empty entry for the square, leaves the
      * setup as clean or dirty as it was, and unticks.
      *
-     * MUTATION: have the line's reset in `buildForm` clear the lists per side and set All whatever is set, and this
+     * MUTATION: have the line's reset in `StationSettingsForm.build` clear the lists per side and set All whatever is set, and this
      * fails.
      */
     @Test(timeOut = 120000)

@@ -521,7 +521,7 @@ public class testTheAutonomyEditorsTriageNotes
      * arrive-from box toggles, and a May depart list opens without an error.  The window updates its boxes and lists in
      * place, so none is rebuilt under the pointer.
      *
-     * MUTATION: have `StationSettingsWindow.fillArrivals` rebuild its boxes on every reload, and the box does not toggle;
+     * MUTATION: have `StationSettingsForm.fillArrivals` rebuild its boxes on every reload, and the box does not toggle;
      * have `fillDepart` rebuild its lists on every reload, and the list does not open.
      */
     @Test(timeOut = 180000)
