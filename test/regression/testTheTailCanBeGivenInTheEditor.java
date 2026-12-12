@@ -20,7 +20,7 @@ import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.autonomy.TailCrossedPrompt;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.util.I18n;
+import org.traincontrol.util.I18n;
 import org.traincontrol.gui.util.ControlHints;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Components;
