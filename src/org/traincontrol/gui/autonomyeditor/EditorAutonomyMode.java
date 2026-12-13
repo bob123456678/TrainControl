@@ -158,7 +158,7 @@ final class EditorAutonomyMode
         else
         {
             // Any square clicked (MT-697)
-            host.clickedASquare();
+            editor.carryTheClick();
 
             panel.tileClicked(tile, host.componentAt(tile), e.isShiftDown());
         }

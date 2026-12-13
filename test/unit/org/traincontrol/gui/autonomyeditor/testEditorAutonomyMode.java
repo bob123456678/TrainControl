@@ -147,7 +147,9 @@ public class testEditorAutonomyMode
                 asked.add("open " + args[0] + (args.length > 1 ? " " + args[1] : ""));
             }
 
-            return method.getName().equals("autonomyStationNameAt") ? "Hill Station" : null;
+            if (!method.getName().equals("autonomyStationNameAt")) return null;
+
+            return args[0].equals(square) ? "Hill Station" : "Elsewhere";
         });
 
         LayoutEditor.ModeHost host = fake(LayoutEditor.ModeHost.class, (method, args) ->

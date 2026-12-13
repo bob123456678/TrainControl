@@ -191,7 +191,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
 
     private Consumer<Collection<TileKey>> onShowAboveTheNotice;
     /** @param action scrolls the squares a pick waits for into view above the notice that asks for them */
-    public void setOnShowAboveTheNotice(Consumer<Collection<TileKey>> action)
+    void setOnShowAboveTheNotice(Consumer<Collection<TileKey>> action)
     {
         this.onShowAboveTheNotice = action;
     }
@@ -2442,7 +2442,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
      */
     private Consumer<TileKey> onJumpToLink;
 
-    public void setOnJumpToLink(Consumer<TileKey> action)
+    void setOnJumpToLink(Consumer<TileKey> action)
     {
         this.onJumpToLink = action;
     }
@@ -4003,7 +4003,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     private Runnable onAnnotationsChanged;
 
     /** @param listener what to run when only the arrows need redrawing */
-    public void setOnAnnotationsChanged(Runnable listener)
+    void setOnAnnotationsChanged(Runnable listener)
     {
         this.onAnnotationsChanged = listener;
     }
@@ -4697,7 +4697,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     }
 
     /** @return the height of a findings row: the taller of a notice and a heading, the same for every row */
-    public int getFindingRowHeight()
+    int getFindingRowHeight()
     {
         Component probe = findings.getCellRenderer()
             .getListCellRendererComponent(findings, "Ag", Integer.MAX_VALUE, false, false);
@@ -4712,7 +4712,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     /**
      * Shows that many findings at a time, the list scrolling past them (OB-399).
      */
-    public void setFindingRows(int rows)
+    void setFindingRows(int rows)
     {
         findings.setFixedCellHeight(getFindingRowHeight());
         findings.setVisibleRowCount(rows);

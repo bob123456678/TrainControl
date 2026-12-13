@@ -158,7 +158,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         TileGraph.TileKey squareOf(LayoutLabel label);
         LayoutDiagramComponent componentAt(TileGraph.TileKey tile);
         boolean squareClicked();
-        void clickedASquare();
         void refreshGrid();
         void showAboveTheNotice(Collection<TileGraph.TileKey> tiles);
         void reopenInAutonomyEditor(Runnable open);
@@ -1878,12 +1877,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         public boolean squareClicked()
         {
             return squareClicked;
-        }
-
-        @Override
-        public void clickedASquare()
-        {
-            squareClicked = true;
         }
 
         @Override
