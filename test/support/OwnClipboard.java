@@ -3,10 +3,10 @@ package support;
 import java.awt.datatransfer.Clipboard;
 import java.awt.datatransfer.DataFlavor;
 import java.awt.datatransfer.Transferable;
-import org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel;
+import org.traincontrol.gui.util.SystemClipboard;
 
 /**
- * A clipboard of the test's own in the program's one clipboard door (`AutonomyConfigurationsPanel.copyToClipboard`),
+ * A clipboard of the test's own in the program's one clipboard door (`SystemClipboard.copyToClipboard`),
  * so no run writes the desktop's clipboard and no other program can hold it open.  Every `take` is undone by
  * `giveBack` in an alwaysRun teardown or a finally.
  */
@@ -25,7 +25,7 @@ public final class OwnClipboard
     /** Puts `clipboard` (one that refuses, say) into the door and returns it. */
     public static Clipboard take(Clipboard clipboard) throws ReflectiveOperationException
     {
-        Reflect.setStatic(AutonomyConfigurationsPanel.class, "clipboard", clipboard);
+        Reflect.setStatic(SystemClipboard.class, "clipboard", clipboard);
 
         return clipboard;
     }
@@ -33,7 +33,7 @@ public final class OwnClipboard
     /** Gives the door back the desktop's clipboard, which it fetches again on its next copy. */
     public static void giveBack() throws ReflectiveOperationException
     {
-        Reflect.setStatic(AutonomyConfigurationsPanel.class, "clipboard", null);
+        Reflect.setStatic(SystemClipboard.class, "clipboard", null);
     }
 
     /** The text on `clipboard`, or null when it holds none. */
