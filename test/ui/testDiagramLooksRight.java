@@ -149,6 +149,9 @@ public class testDiagramLooksRight
      * Every pixel the run paints lands on track (OB-026, MT-124, MT-127): an INVARIANT rather than a golden image.
      * Render the page bare and with a real run laid on it, and look only at the pixels that CHANGED to a run color;
      * each must be within `TOLERANCE` of dark ink in the bare image.
+     *
+     * MUTATION: let `DiagramTileRegistry.register` hand a square with no overlay its left neighbor's, and the stray
+     * count fails.
      */
     @Test
     public void testEveryPixelOfARunLandsOnTrack() throws Exception
@@ -369,6 +372,23 @@ public class testDiagramLooksRight
     private java.util.List<org.traincontrol.automationui.TileGraph.TileKey> realRunEndingOnACurve()
         throws Exception
     {
+        // THE START-UP RESUME AND THE CAPTION ANSWER IT ASKS FOR, waited out (OB-608): a claim run on its own reached
+        // them first, and the captions vanished between its two renders, uncovering art counted as stray route ink.
+        assertNotNull(theResumedConfiguration(), "precondition: the start-up resume loaded no configuration");
+
+        java.util.concurrent.ExecutorService captions = (java.util.concurrent.ExecutorService) Reflect.get(
+            org.traincontrol.gui.autonomy.CoveredTrackView.class, Reflect.get(TrainControlUI.class, ui, "coveredTrackView"),
+            "CoveredTrackRenderer");
+
+        for (int round = 0; round < 3; round++)
+        {
+            javax.swing.SwingUtilities.invokeAndWait(() -> { });
+
+            captions.submit(() -> { }).get(30, java.util.concurrent.TimeUnit.SECONDS);
+        }
+
+        javax.swing.SwingUtilities.invokeAndWait(() -> { });
+
         org.traincontrol.automationui.AutonomySession session = ui.getAutonomySession();
 
         if (session == null || session.getStore().getActiveConfiguration() == null)
