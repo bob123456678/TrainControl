@@ -54,5 +54,4 @@ date	commit	class	outcome	first failure
 2026-12-10	a31e366a7	ui.testPagesFollowTheFileOrder	flaky	ui.testPagesFollowTheFileOrder: Total tests run: 12, Failures: 1, Skips: 0 (testSortPagesByNameWritesNameOrderOnce)
 2026-12-12	c1f68ecf4	ui.testEveryLanguageFitsThePopups	flaky	ui.testEveryLanguageFitsThePopups: Total tests run: 8, Failures: 1, Skips: 0 (testTheSyncTableAndItsMessageFitInEveryLanguage)
 2026-12-12	c1f68ecf4	ui.testLeavingWithUnsavedWork	flaky	ui.testLeavingWithUnsavedWork: HUNG - its JVM was still running after 3600 s; threads in C:/Users/adamo/AppData/Local/Temp/claude/c0de5eaf98d88a6b/47b1af23-030b-45c7-b147-c1195fda94d2/scratchpad/w-retire318-scratch/tng-run/ui.testLeavingWithUnsavedWork.jstack.txt; this run's JVMs were ended
-
 2026-12-12	09bba094f	regression.testCancelUndoesAutonomyEdits	flaky	regression.testCancelUndoesAutonomyEdits: ConcurrentModificationException in testACrashRevertKeepsATurnMadeAfterAMove (test-side race: its session writes are off the event thread; on dev too, seen by the p38e validator)
