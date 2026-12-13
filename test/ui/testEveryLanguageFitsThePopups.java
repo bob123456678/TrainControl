@@ -347,6 +347,8 @@ public class testEveryLanguageFitsThePopups
                 found.addAll(refusal("popup-setup-damaged", language, false, I18n.f("autosetup.ui.fixUnreadable",
                     damaged.getPath()), unsaid));
                 assertTrue(damaged.delete(), "the damaged file could not be removed");
+                // The damaged file's record would otherwise ride along into the next refusal
+                forgetLacking();
                 java.nio.file.Files.write(setup.toPath(), new org.json.JSONObject(new String(asSaved, "UTF-8"))
                     .put("version", 999).toString(2).getBytes("UTF-8"));
                 found.addAll(refusal("popup-setup-newer", language, true, I18n.t("autosetup.ui.errorCompanionVersion"),
