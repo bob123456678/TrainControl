@@ -137,6 +137,54 @@ public class testEveryWindowWearsTheIcon
     }
 
     /**
+     * The icon a form sets is found: a resource path read against the wrong class finds nothing, and the window opens
+     * with Java's icon.
+     *
+     * MUTATION: `LayoutEditor.class.getResource("resources/locicon.png")` in LayoutEditor's generated setIconImage line fails this.
+     */
+    @Test
+    public void testEveryIconAFormSetsIsFound() throws Exception
+    {
+        Pattern asked = Pattern.compile("setIconImage\\([^;]*?(\\w+)\\.class\\.getResource\\(\"([^\"]+)\"\\)");
+        int icons = 0;
+        List<String> missing = new ArrayList<>();
+
+        for (File source : javaUnder(new File("src")))
+        {
+            String body = new String(Files.readAllBytes(source.toPath()), StandardCharsets.UTF_8);
+
+            for (Matcher set = asked.matcher(generatedCode(body)); set.find(); icons++)
+            {
+                Class<?> owner = classNamed(set.group(1), body);
+
+                if (owner == null || owner.getResource(set.group(2)) == null) missing.add(source.getName());
+            }
+        }
+
+        // A floor, not a pin: four forms set the icon today.
+        assertTrue(icons >= 3, "only " + icons + " forms set an icon: the pattern has gone stale or this ran from the "
+            + "wrong directory");
+        assertTrue(missing.isEmpty(), "these forms load an icon that is not there, so they open with Java's: " + missing);
+    }
+
+    /** A class a file names by its simple name: in the file's own package, or imported. */
+    private static Class<?> classNamed(String simple, String body)
+    {
+        Matcher imported = Pattern.compile("import\\s+([\\w.]+\\." + simple + ");").matcher(body);
+        Matcher pkg = Pattern.compile("package\\s+([\\w.]+);").matcher(body);
+        String name = imported.find() ? imported.group(1) : (pkg.find() ? pkg.group(1) + "." : "") + simple;
+
+        try
+        {
+            return Class.forName(name, false, testEveryWindowWearsTheIcon.class.getClassLoader());
+        }
+        catch (ClassNotFoundException e)
+        {
+            return null;
+        }
+    }
+
+    /**
      * A dialog built inline is a window too, and is asked about ONE AT A TIME: asked per FILE, one `applyWindowIcon`
      * anywhere in TrainControlUI.java would excuse every window built in it (OB-124).
      *

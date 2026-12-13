@@ -8929,20 +8929,29 @@ public class testStationSettingsWindow
         @SuppressWarnings("unchecked")
         JList<String> list = (JList<String>) Reflect.get(AutonomyEditorPanel.class, panel, "findings");
 
-        Components.onTheEventThread(() ->
+        support.OwnClipboard.take();
+
+        try
         {
-            list.setSelectedIndex(row);
+            Components.onTheEventThread(() ->
+            {
+                list.setSelectedIndex(row);
 
-            java.awt.event.MouseEvent click = new java.awt.event.MouseEvent(list,
-                java.awt.event.MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(), 0, 5, 5, times, false,
-                java.awt.event.MouseEvent.BUTTON1);
+                java.awt.event.MouseEvent click = new java.awt.event.MouseEvent(list,
+                    java.awt.event.MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(), 0, 5, 5, times, false,
+                    java.awt.event.MouseEvent.BUTTON1);
 
-            for (java.awt.event.MouseListener each : list.getMouseListeners()) each.mouseClicked(click);
+                for (java.awt.event.MouseListener each : list.getMouseListeners()) each.mouseClicked(click);
 
-            return null;
-        });
+                return null;
+            });
 
-        Components.settle();
+            Components.settle();
+        }
+        finally
+        {
+            support.OwnClipboard.giveBack();
+        }
     }
 
     private static void assertEveryCellSaysNo(StationSettingsWindow window)

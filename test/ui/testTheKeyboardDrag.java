@@ -1,5 +1,9 @@
 package ui;
 
+import java.awt.datatransfer.Clipboard;
+import java.awt.datatransfer.ClipboardOwner;
+import java.awt.datatransfer.StringSelection;
+import java.awt.datatransfer.Transferable;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.List;
@@ -9,11 +13,15 @@ import org.traincontrol.marklin.MarklinControlStation;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.model.ViewListener;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
+import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
+import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import support.Display;
+import support.OwnClipboard;
 import support.Reflect;
 
 /**
@@ -26,8 +34,8 @@ import support.Reflect;
  * asserted through the public surface on a real window; what they do to the MAPPING is what matters.  A copy remembers
  * its page, so a paste after flipping pages must clear or swap the SOURCE on its own page.
  *
- * These tests DO write to the system clipboard (C26, deliberate): `build` saves the text on it and restores it (a
- * non-text clipboard cannot be restored).  No assertion reads it: the write is pinned in `testEditorSurfaceRules`.
+ * The drag's clipboard write (C26, deliberate) goes to a clipboard of the test's own, through the clipboard's one door
+ * in `AutonomyConfigurationsPanel`, so no other program can hold it open and the desktop's is left alone.
  *
  * @author Adam
  */
@@ -35,7 +43,10 @@ public class testTheKeyboardDrag
 {
     private static MarklinControlStation model;
 
-    private static final String[] TEST_LOCS = { "KD one", "KD two", "KD three" };
+    private static final String[] TEST_LOCS = { "KD one", "KD two", "KD three", "  KD padded  " };
+
+    /** Where the drag copies to, a fresh one for each test. */
+    private Clipboard clipboard;
 
     /** The copy this whole class runs against - see setUpClass. */
     private static support.LayoutSandbox classSandbox;
@@ -60,6 +71,88 @@ public class testTheKeyboardDrag
         {
             if (model != null) model.deleteLoc(name);
         }
+    }
+
+    @BeforeMethod
+    public void useAClipboardOfItsOwn() throws Exception
+    {
+        clipboard = OwnClipboard.take();
+    }
+
+    @AfterMethod(alwaysRun = true)
+    public void giveTheSystemClipboardBack() throws Exception
+    {
+        OwnClipboard.giveBack();
+    }
+
+    /**
+     * A drag, which cuts, puts the locomotive's name on the clipboard exactly as it is, spaces and all (C26).
+     *
+     * MUTATION: in `setCopyTarget`, copy `copyTarget.getName().trim()`, or copy only when not cutting; this fails.
+     */
+    @Test
+    public void testADragPutsTheNameOnTheClipboardAsItIs() throws Exception
+    {
+        TrainControlUI ui = build();
+
+        List<JButton> keys = keysOf(ui);
+        Locomotive padded = loco(TEST_LOCS[3]);
+
+        put(ui, 1, keys.get(0), padded);
+        clipboard.setContents(new StringSelection("nothing copied yet"), null);
+
+        ui.setCopyTarget(keys.get(0), true);
+
+        assertEquals(OwnClipboard.text(clipboard), TEST_LOCS[3],
+            "the clipboard after dragging the locomotive \"" + TEST_LOCS[3] + "\" (C26)");
+    }
+
+    /**
+     * A clipboard another program holds open cannot break a cut halfway, after it emptied the source key: the paste
+     * still lands, and the failed copy is logged to the model.
+     *
+     * MUTATION: in `setCopyTarget`, throw the door's failure instead of logging it, drop the log, or log a new
+     * exception in its place; this fails.
+     */
+    @Test
+    public void testALockedClipboardCannotBreakACut() throws Exception
+    {
+        TrainControlUI ui = build();
+
+        List<JButton> keys = keysOf(ui);
+        Locomotive one = loco("KD one");
+        List<Exception> logged = new ArrayList<>();
+        IllegalStateException held = new IllegalStateException("cannot open system clipboard");
+
+        put(ui, 1, keys.get(0), one);
+        Reflect.set(TrainControlUI.class, ui, "model", logging(logged));
+        OwnClipboard.take(new Clipboard("held by another program")
+        {
+            @Override
+            public synchronized void setContents(Transferable contents, ClipboardOwner owner)
+            {
+                throw held;
+            }
+        });
+
+        try
+        {
+            ui.setCopyTarget(keys.get(0), true);
+        }
+        catch (IllegalStateException locked)
+        {
+            fail("a locked clipboard broke the drag between the cut and the paste, so the cut locomotive is on no"
+                + " key (C26)", locked);
+        }
+
+        assertNull(ui.getButtonLocomotive(keys.get(0)), "precondition: the cut took the locomotive off its key");
+
+        ui.doPaste(keys.get(1), false, false);
+
+        assertSame(ui.getButtonLocomotive(keys.get(1)), one, "the cut locomotive did not land after a locked clipboard");
+
+        assertEquals(logged.size(), 1, "what the model was asked to log about the locked clipboard: " + logged);
+        assertSame(logged.get(0), held, "the locked clipboard was logged as " + logged);
     }
 
     /**
@@ -262,56 +355,29 @@ public class testTheKeyboardDrag
 
         Reflect.set(TrainControlUI.class, built[0], "model", model);
 
-        // WHATEVER WAS ON THE CLIPBOARD, so the battery can be run without losing it; put back by
-        // `giveTheClipboardBack`.
-        priorClipboard = readClipboard();
-
         return built[0];
     }
 
-    /** Whatever text was on the system clipboard before a test ran, or null. */
-    private String priorClipboard;
-
-    /** The clipboard as text, or null when it holds something else or cannot be read. */
-    private String readClipboard()
+    /** The model, collecting every exception it is asked to log. */
+    private static ViewListener logging(List<Exception> logged)
     {
-        try
-        {
-            java.awt.datatransfer.Transferable held = java.awt.Toolkit.getDefaultToolkit()
-                .getSystemClipboard().getContents(null);
-
-            if (held == null
-                || !held.isDataFlavorSupported(java.awt.datatransfer.DataFlavor.stringFlavor))
+        return (ViewListener) java.lang.reflect.Proxy.newProxyInstance(ViewListener.class.getClassLoader(),
+            new Class<?>[] { ViewListener.class }, (proxy, method, args) ->
             {
-                return null;
-            }
+                if ("log".equals(method.getName()) && args != null && args[0] instanceof Exception)
+                {
+                    logged.add((Exception) args[0]);
+                }
 
-            return (String) held.getTransferData(java.awt.datatransfer.DataFlavor.stringFlavor);
-        }
-        catch (Exception cannotRead)
-        {
-            // A locked or non-text clipboard.  Nothing to give back, and nothing worth failing over.
-            return null;
-        }
-    }
-
-    /** Puts back whatever text the clipboard held before the test. */
-    @org.testng.annotations.AfterMethod(alwaysRun = true)
-    public void giveTheClipboardBack()
-    {
-        if (priorClipboard == null) return;
-
-        try
-        {
-            java.awt.datatransfer.StringSelection back =
-                new java.awt.datatransfer.StringSelection(priorClipboard);
-
-            java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().setContents(back, back);
-        }
-        catch (Exception cannotRestore)
-        {
-            // The same lock the code under test now survives.  Reported by not being restored.
-        }
+                try
+                {
+                    return method.invoke(model, args);
+                }
+                catch (java.lang.reflect.InvocationTargetException e)
+                {
+                    throw e.getCause();
+                }
+            });
     }
 
     /**

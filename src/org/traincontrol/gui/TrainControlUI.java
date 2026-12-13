@@ -13,14 +13,12 @@ import java.awt.Frame;
 import java.awt.GridBagConstraints;
 import java.awt.GridBagLayout;
 import java.awt.GridLayout;
-import java.awt.HeadlessException;
 import java.awt.Image;
 import java.awt.Insets;
 import java.awt.KeyboardFocusManager;
 import java.awt.Rectangle;
 import java.awt.Toolkit;
 import java.awt.Window;
-import java.awt.datatransfer.StringSelection;
 import java.awt.event.ActionEvent;
 import java.awt.event.KeyAdapter;
 import java.awt.event.KeyEvent;
@@ -5563,19 +5561,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             copyTarget = copyTargetTemp;
         }
         
-        // Put locomotive name in clipboard
+        // Put locomotive name in clipboard; a locked clipboard is logged and must not break the drag
         if (button != null && copyTarget != null)
         {
-            // A locked clipboard makes setContents throw IllegalStateException; it must not break the drag.
-            try
-            {
-                StringSelection selection = new StringSelection(copyTarget.getName());
-                Toolkit.getDefaultToolkit().getSystemClipboard().setContents(selection, selection);
-            }
-            catch (IllegalStateException | HeadlessException e)
-            {
-                if (this.model != null) this.model.log(e);
-            }
+            RuntimeException notCopied = AutonomyConfigurationsPanel.copyToClipboard(copyTarget.getName());
+
+            if (notCopied != null && this.model != null) this.model.log(notCopied);
         }
     }
     

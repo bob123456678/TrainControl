@@ -52,6 +52,7 @@ import support.Answering;
 import support.Components;
 import support.Keys;
 import support.Mouse;
+import support.OwnClipboard;
 import support.Reflect;
 
 /**
@@ -88,6 +89,8 @@ public class testTheKeyboardPages
     public static void setUpClass() throws Exception
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the keyboard is on a window");
+
+        OwnClipboard.take();
 
         sandbox = support.LayoutSandbox.open();
 
@@ -144,6 +147,8 @@ public class testTheKeyboardPages
         finally
         {
             if (sandbox != null) sandbox.close();
+
+            OwnClipboard.giveBack();
         }
     }
 

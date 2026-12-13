@@ -41,6 +41,7 @@ import support.Answering;
 import support.Components;
 import support.Keys;
 import support.Mouse;
+import support.OwnClipboard;
 import support.Reflect;
 import support.WireRecorder;
 import support.WireRecorder.Sent;
@@ -94,6 +95,8 @@ public class testMappingPagesAndLocomotiveDoors
     public static void setUpClass() throws Exception
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the pages are on a window");
+
+        OwnClipboard.take();
 
         sandbox = support.LayoutSandbox.open();
 
@@ -173,6 +176,8 @@ public class testMappingPagesAndLocomotiveDoors
             else TrainControlUI.getPrefs().put(HoverTooltips.PREF, tipsWere);
 
             if (sandbox != null) sandbox.close();
+
+            OwnClipboard.giveBack();
         }
     }
 

@@ -85,7 +85,6 @@ import org.traincontrol.gui.layout.DiagramEditing;
 import org.traincontrol.gui.layout.DiagramHost;
 import org.traincontrol.gui.layout.LayoutGrid;
 import org.traincontrol.gui.layout.LayoutLabel;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.gui.widgets.ApplicationLook;
@@ -258,14 +257,11 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     public static final int DEFAULT_NEW_SIZE_COLS = 21;
     
     // New tile borders
-    private static final int NEW_COMPONENT_BORDER_WIDTH = 2;
     private static final Color NEW_COMPONENT_BORDER_ACTIVE_COLOR = Color.RED;
     
     // Layout tile borders
-    private static final int COMPONENT_BORDER_WIDTH = 1;
     private static final Color COMPONENT_BORDER_COPIED_COLOR = Color.RED;
     private static final Color COMPONENT_BORDER_HOVERED_COLOR = Color.BLUE;
-    private static final Color COMPONENT_BORDER_DEFAULT_COLOR = Color.LIGHT_GRAY;
 
     /** A highlight's record in `borderState` starts with this, then color, width and whether it reserves room. */
     private static final String HIGHLIGHT_KEY_PREFIX = "hl:";
@@ -828,7 +824,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             
             newLabel.setCursor(HandPointer.cursor());
             
-            newLabel.setBorder(BorderFactory.createLineBorder(COMPONENT_BORDER_DEFAULT_COLOR, NEW_COMPONENT_BORDER_WIDTH));
+            newLabel.setBorder(LayoutGrid.restingBorder(true, false));
             
             return newLabel;
         }
@@ -2784,37 +2780,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     }
     
     /**
-     * A tile's resting border (OB-028): none in autonomy mode, so tiles sit flush; the palette keeps its border in both
-     * modes.
-     */
-    public static Border restingBorder(boolean palette, boolean autonomy)
-    {
-        return restingBorder(palette, autonomy, LayoutGrid.showGrid());
-    }
-
-    /**
-     * What a square's border looks like when nothing is hovering it.
-     * @param palette a tile in the toolbox rather than on the diagram, which keeps its thicker line
-     * @param autonomy the autonomy editor, which draws its grid ON the squares rather than around them
-     * @param grid whether the gray grid is being drawn
-     * @return the border, or null when the grid is off: an empty border's room shows the panel through (MT-127)
-     */
-    public static Border restingBorder(boolean palette, boolean autonomy, boolean grid)
-    {
-        if (palette)
-        {
-            return BorderFactory.createLineBorder(COMPONENT_BORDER_DEFAULT_COLOR,
-                NEW_COMPONENT_BORDER_WIDTH);
-        }
-
-        // Null when the grid is off (MT-127, testEditorSurfaceRules); the hover answers with overlayLine (FR-006).
-        if (!grid) return null;
-
-        // Both editors reserve the room with the grid on (OB-091), so enabling the grid truncates no tile.
-        return BorderFactory.createLineBorder(COMPONENT_BORDER_DEFAULT_COLOR, COMPONENT_BORDER_WIDTH);
-    }
-
-    /**
      * A line drawn ON a component, reserving no space, so the hover outline on a borderless square moves nothing
      * (FR-006); a border may paint outside what it reserves.
      */
@@ -3183,7 +3148,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         // Cleared before the border is put back, so a repaint between finds no half-restored target.
         this.captionDropTarget = null;
 
-        was.setBorder(restingBorder(false, isAutonomyMode()));
+        was.setBorder(LayoutGrid.restingBorder(false, isAutonomyMode()));
 
         // Set directly, so the record is dropped (OB-157).
         forgetBorderState(was);
@@ -3236,10 +3201,10 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
 
             boolean palette = this.getX((LayoutLabel) label) == -1;
 
-            int width = palette ? NEW_COMPONENT_BORDER_WIDTH : COMPONENT_BORDER_WIDTH;
+            int width = palette ? LayoutGrid.NEW_COMPONENT_BORDER_WIDTH : LayoutGrid.COMPONENT_BORDER_WIDTH;
 
             // Sized as the resting border's room, so hovering moves nothing (OB-056).
-            Border resting = restingBorder(palette, isAutonomyMode());
+            Border resting = LayoutGrid.restingBorder(palette, isAutonomyMode());
 
             boolean reservesRoom = resting != null
                 && resting.getBorderInsets(label).left > 0;
@@ -3259,7 +3224,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             final boolean palette = newComponents.equals(panel);
             final boolean autonomy = isAutonomyMode();
             final boolean grid = LayoutGrid.showGrid();
-            final Border resting = restingBorder(palette, autonomy, grid);
+            final Border resting = LayoutGrid.restingBorder(palette, autonomy, grid);
             final String restingKey = "rest:" + palette + ":" + autonomy + ":" + grid;
 
             for (Component component : panel.getComponents())
@@ -5051,7 +5016,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         minusButton = new javax.swing.JButton();
 
         setDefaultCloseOperation(javax.swing.WindowConstants.DO_NOTHING_ON_CLOSE);
-        setIconImage(Toolkit.getDefaultToolkit().getImage(TrainControlUI.class.getResource("resources/locicon.png")));
+        setIconImage(Toolkit.getDefaultToolkit().getImage(LayoutEditor.class.getResource("/org/traincontrol/gui/resources/locicon.png")));
         setMinimumSize(new java.awt.Dimension(750, 650));
         addKeyListener(new java.awt.event.KeyAdapter() {
             public void keyPressed(java.awt.event.KeyEvent evt) {
