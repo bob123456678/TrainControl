@@ -109,7 +109,7 @@ import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
  *
  * @author Adam
  */
-public class AutonomyEditorPanel extends JPanel
+public class AutonomyEditorPanel extends JPanel implements LayoutEditor.AutonomyMode
 {
     /** What the editor and its windows ask of the main window, each documented where `TrainControlUI` implements it. */
     public interface Main extends DiagramHighlights.Diagrams, TailCrossedPrompt.Main
@@ -389,19 +389,6 @@ public class AutonomyEditorPanel extends JPanel
 
     public static final String SHORTCUT_NAME = "Control+S";
 
-    /**
-     * The keys of the square's menu items, which the editor's key handler acts on and the items show: Station
-     * Settings, over a square or for the chosen finding (FR-111, FR-072); the length; a station's name on the square
-     * under the pointer (FR-086).
-     */
-    public static final KeyStroke SETTINGS_KEY = control(KeyEvent.VK_O),
-        LENGTH_KEY = control(KeyEvent.VK_E), STATION_KEY = control(KeyEvent.VK_N);
-
-    private static KeyStroke control(int key)
-    {
-        return KeyStroke.getKeyStroke(key, java.awt.event.InputEvent.CTRL_DOWN_MASK);
-    }
-
     public static final String SHORTCUT_LENGTHS = "Control+G";
 
     /** Names the parked train instead of the station (FR-030); off by default. */
@@ -576,7 +563,7 @@ public class AutonomyEditorPanel extends JPanel
 
         add(tools, BorderLayout.NORTH);
 
-        setColumnWidth(widestText(tools));
+        setColumnWidth(UiStyle.widestText(tools));
 
         // Escape is not bound here (FR-065): it would disarm the tool first and the frame's handler would then close
         // the window.  `LayoutEditor.letGoOfWhateverIsHeld` calls `putToolsDown`.
@@ -633,6 +620,39 @@ public class AutonomyEditorPanel extends JPanel
 
     // The strip across the top: what just happened, not what the setup is
     private AutonomyBanner messageBanner;
+
+    /** @return this panel, for the editor to mount */
+    public JComponent view()
+    {
+        return this;
+    }
+
+    /** @return the notice strip this panel writes to, for the editor to float over its diagram */
+    public JComponent notice()
+    {
+        return messageBanner;
+    }
+
+    /** Floats the notice strip over the editor's diagram (`AutonomyBanner.floatOver`). */
+    public JComponent floatOver(JScrollPane diagram)
+    {
+        return messageBanner.floatOver(diagram);
+    }
+
+    /** Takes the notice strip off the editor's diagram, as the editor leaves this mode. */
+    public void letGoOfTheDiagram()
+    {
+        messageBanner.letGoOfTheDiagram();
+    }
+
+    /**
+     * @param editor a track editor
+     * @return its autonomy tools, or null while it edits the diagram
+     */
+    public static AutonomyEditorPanel of(LayoutEditor editor)
+    {
+        return (AutonomyEditorPanel) editor.autonomyMode();
+    }
 
     /** The same, for mark-up this class builds itself, never user text (say() escapes it). */
     private void sayRich(JLabel label, String html)
@@ -882,35 +902,6 @@ public class AutonomyEditorPanel extends JPanel
     public Dimension getMinimumSize()
     {
         return new Dimension(width, super.getPreferredSize().height);
-    }
-
-    /**
-     * The width the widest heading, check box, radio or button under these needs, shown or hidden, so the column does
-     * not jump when one appears.  A dropdown's phrases and a wrapped sentence take the column's width; they do not set
-     * it.
-     */
-    public static int widestText(Component... roots)
-    {
-        int widest = 0;
-
-        for (Component c : roots)
-        {
-            if (c == null || c instanceof JComboBox) continue;
-
-            String text = c instanceof AbstractButton ? ((AbstractButton) c).getText()
-                : c instanceof JLabel ? ((JLabel) c).getText() : null;
-
-            if (text != null)
-            {
-                if (!text.startsWith("<html>")) widest = Math.max(widest, c.getMinimumSize().width);
-            }
-            else if (c instanceof Container)
-            {
-                widest = Math.max(widest, widestText(((Container) c).getComponents()));
-            }
-        }
-
-        return widest;
     }
 
     /** One control on its own line, flush left and no taller than it needs to be. */

@@ -1,5 +1,6 @@
 package regression;
 
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.util.Preference;
 import java.awt.Component;
 import java.awt.Container;
@@ -2740,12 +2741,12 @@ public class testTheImportDoorReadsAnOldFile
 
             editor = (org.traincontrol.gui.layouteditor.LayoutEditor) open.get(ui);
 
-            if (editor != null && editor.getAutonomyPanel() != null) break;
+            if (editor != null && AutonomyEditorPanel.of(editor) != null) break;
 
             Thread.sleep(100);
         }
 
-        assertTrue(editor != null && editor.getAutonomyPanel() != null, "precondition: the autonomy editor did not open");
+        assertTrue(editor != null && AutonomyEditorPanel.of(editor) != null, "precondition: the autonomy editor did not open");
 
         // The reveal and the outline are posted twice over behind the editor's own build.
         for (int turn = 0; turn < 10; turn++) SwingUtilities.invokeAndWait(() -> { });
@@ -2754,7 +2755,7 @@ public class testTheImportDoorReadsAnOldFile
 
         for (int turn = 0; turn < 10; turn++) SwingUtilities.invokeAndWait(() -> { });
 
-        return editor.getAutonomyPanel();
+        return AutonomyEditorPanel.of(editor);
     }
 
     /** Closes the editor `openTheEditorFor` opened. */

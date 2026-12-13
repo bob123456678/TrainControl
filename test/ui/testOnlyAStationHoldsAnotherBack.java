@@ -98,7 +98,7 @@ public class testOnlyAStationHoldsAnotherBack
         assertFalse(session.getStore().getBlockingPoints(station).contains(plain),
             "precondition: the plain sensor is already stored against the station, which is the exception");
 
-        AutonomyEditorPanel panel = editor.getAutonomyPanel();
+        AutonomyEditorPanel panel = AutonomyEditorPanel.of(editor);
 
         assertNull(panel.whyNotABlockerForTest(station, otherStation),
             "precondition: a click on another station is refused, so the rule refuses everything and the"

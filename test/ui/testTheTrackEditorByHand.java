@@ -1,5 +1,6 @@
 package ui;
 
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.util.Preference;
 import java.awt.Frame;
 import java.awt.event.InputEvent;
@@ -1660,7 +1661,7 @@ public class testTheTrackEditorByHand
         {
             LayoutEditor editor = theAutonomyEditorTheEditButtonOpens();
 
-            JCheckBox lengths = editor.getAutonomyPanel().getShowLengths();
+            JCheckBox lengths = AutonomyEditorPanel.of(editor).getShowLengths();
 
             boolean shown = lengths.isSelected();
 
@@ -1682,7 +1683,7 @@ public class testTheTrackEditorByHand
      * Switching the editor between Track Diagram and Autonomy Setup a few times leaves no listener behind on the
      * diagram's viewport.
      *
-     * MUTATION: drop the `autonomyBanner.letGoOfTheDiagram()` call in LayoutEditor.setAutonomyMode and the count grows
+     * MUTATION: drop the `leaving.letGoOfTheDiagram()` call in LayoutEditor.setAutonomyMode and the count grows
      * with each round trip.
      */
     @Test
@@ -1710,7 +1711,7 @@ public class testTheTrackEditorByHand
 
                     Components.press(Components.withText(editor, I18n.t("layout.ui.sidebarAutonomy")));
 
-                    assertTrue(Components.waitFor(() -> editor.isAutonomyMode() && editor.getAutonomyPanel() != null, 30000),
+                    assertTrue(Components.waitFor(() -> editor.isAutonomyMode() && AutonomyEditorPanel.of(editor) != null, 30000),
                         "the Autonomy Setup tab did not switch");
 
                     Components.settle();
@@ -2114,7 +2115,7 @@ public class testTheTrackEditorByHand
         Components.press(editButton());
 
         assertTrue(Components.waitFor(() -> editorOpen() != null && editorOpen().isAutonomyMode()
-            && editorOpen().getAutonomyPanel() != null, 30000), "the Edit button opened no autonomy editor");
+            && AutonomyEditorPanel.of(editorOpen()) != null, 30000), "the Edit button opened no autonomy editor");
 
         Components.settle();
 

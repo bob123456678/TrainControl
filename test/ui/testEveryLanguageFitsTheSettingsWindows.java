@@ -1,5 +1,6 @@
 package ui;
 
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
@@ -150,7 +151,7 @@ public class testEveryLanguageFitsTheSettingsWindows
                     return null;
                 });
 
-                StationSettingsWindow window = StationDoors.open(Components.onTheEventThread(editor::getAutonomyPanel),
+                StationSettingsWindow window = StationDoors.open(Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor)),
                     station);
 
                 List<String> found = LanguageFit.measureNow(LEDGER, "station-settings", language, window, 20);
@@ -231,7 +232,7 @@ public class testEveryLanguageFitsTheSettingsWindows
 
             try
             {
-                StationSettingsWindow window = StationDoors.open(Components.onTheEventThread(editor::getAutonomyPanel),
+                StationSettingsWindow window = StationDoors.open(Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor)),
                     aStationWithATrain());
                 List<String> said = new ArrayList<>();
 

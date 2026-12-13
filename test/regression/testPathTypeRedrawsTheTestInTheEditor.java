@@ -90,7 +90,7 @@ public class testPathTypeRedrawsTheTestInTheEditor
 
             Components.drain(8);
 
-            final AutonomyEditorPanel panel = built[0].getAutonomyPanel();
+            final AutonomyEditorPanel panel = AutonomyEditorPanel.of(built[0]);
 
             // ARMED AS A PERSON ARMS IT, and the squares clicked through the door the grid uses.
             final javax.swing.AbstractButton test = (javax.swing.AbstractButton) field(panel, "testButton");
@@ -168,7 +168,7 @@ public class testPathTypeRedrawsTheTestInTheEditor
 
             Components.drain(8);
 
-            final AutonomyEditorPanel panel = built[0].getAutonomyPanel();
+            final AutonomyEditorPanel panel = AutonomyEditorPanel.of(built[0]);
             final javax.swing.AbstractButton test = (javax.swing.AbstractButton) field(panel, "testButton");
 
             assertNull(mark(panel, to), "precondition: a station is marked before Test a Path is pressed");
@@ -253,7 +253,7 @@ public class testPathTypeRedrawsTheTestInTheEditor
 
             if (train != null) train.setTrainLength(0);
 
-            final AutonomyEditorPanel panel = built[0].getAutonomyPanel();
+            final AutonomyEditorPanel panel = AutonomyEditorPanel.of(built[0]);
             final javax.swing.AbstractButton why = (javax.swing.AbstractButton) field(panel, "whyButton");
 
             SwingUtilities.invokeAndWait(why::doClick);
@@ -390,7 +390,7 @@ public class testPathTypeRedrawsTheTestInTheEditor
 
             Components.drain(8);
 
-            final AutonomyEditorPanel panel = built[0].getAutonomyPanel();
+            final AutonomyEditorPanel panel = AutonomyEditorPanel.of(built[0]);
             final javax.swing.AbstractButton why = (javax.swing.AbstractButton) field(panel, "whyButton");
 
             org.traincontrol.automation.Layout layout = model.getAutoLayout();
@@ -943,7 +943,7 @@ public class testPathTypeRedrawsTheTestInTheEditor
 
             Components.drain(8);
 
-            final AutonomyEditorPanel panel = built[0].getAutonomyPanel();
+            final AutonomyEditorPanel panel = AutonomyEditorPanel.of(built[0]);
             final javax.swing.AbstractButton why = (javax.swing.AbstractButton) field(panel, "whyButton");
 
             SwingUtilities.invokeAndWait(() ->

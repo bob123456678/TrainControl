@@ -2634,6 +2634,30 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         editorWindows.openAutonomyEditor(station, null, then);
     }
 
+    /** The track editor's autonomy tools for a page, with their notice strip; the window is their main window. */
+    @Override
+    public LayoutEditor.AutonomyMode autonomyModeFor(AutonomySession session, String page, Runnable onChanged)
+    {
+        AutonomyEditorPanel tools = new AutonomyEditorPanel(session, page, onChanged);
+
+        tools.setMainWindow(this);
+        tools.setBanner(new org.traincontrol.gui.autonomy.AutonomyBanner());
+
+        return tools;
+    }
+
+    @Override
+    public boolean rememberedTextLabels()
+    {
+        return AutonomyEditorPanel.rememberedTextLabels();
+    }
+
+    @Override
+    public JCheckBox newExcludePage()
+    {
+        return AutonomyEditorPanel.newExcludePage();
+    }
+
     /** Whether the track editor is open. */
     public boolean isLayoutEditorOpen()
     {

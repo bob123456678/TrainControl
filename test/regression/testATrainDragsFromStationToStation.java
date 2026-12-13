@@ -464,7 +464,7 @@ public class testATrainDragsFromStationToStation
 
         org.json.JSONObject asFound = session.snapshotSetup();
 
-        final Object panel = editor.getAutonomyPanel();
+        final Object panel = AutonomyEditorPanel.of(editor);
 
         final java.lang.reflect.Field tool = panel.getClass().getDeclaredField("tool");
         final java.lang.reflect.Field tail = panel.getClass().getDeclaredField("tailFor");
@@ -492,7 +492,7 @@ public class testATrainDragsFromStationToStation
 
             assertUnchanged(asFound, "a train was dragged with a tail pick waiting");
 
-            assertEquals(editor.getAutonomyPanel().tailPickFor(), f.from, "the pending tail pick no longer points at its square");
+            assertEquals(AutonomyEditorPanel.of(editor).tailPickFor(), f.from, "the pending tail pick no longer points at its square");
 
             // A right-click that ends a guard pick, and a drag queued in the same turn: its window is still on its way back
             Point there = pointOn(f.toLabel, f.fromLabel), middle = center(f.trackLabel);
@@ -551,14 +551,14 @@ public class testATrainDragsFromStationToStation
 
         org.json.JSONObject asFound = session.snapshotSetup();
 
-        boolean dirty = editor.getAutonomyPanel().isDirty();
+        boolean dirty = AutonomyEditorPanel.of(editor).isDirty();
         Object consume = javax.swing.UIManager.get("PopupMenu.consumeEventOnClose");
 
         try
         {
             aClosingClickChangesNothing(f, asFound, "with no tool");
 
-            assertEquals(editor.getAutonomyPanel().isDirty(), dirty, "the click that closed the menu left a change to save");
+            assertEquals(AutonomyEditorPanel.of(editor).isDirty(), dirty, "the click that closed the menu left a change to save");
 
             Mouse.click(arrowSquare());
             Components.drain(8);
@@ -596,7 +596,7 @@ public class testATrainDragsFromStationToStation
 
         org.json.JSONObject asFound = session.snapshotSetup();
 
-        final Object panel = editor.getAutonomyPanel();
+        final Object panel = AutonomyEditorPanel.of(editor);
         final java.lang.reflect.Field tool = panel.getClass().getDeclaredField("tool");
 
         tool.setAccessible(true);
@@ -613,7 +613,7 @@ public class testATrainDragsFromStationToStation
 
             aClosingClickChangesNothing(f, asFound, "after a tail pick");
 
-            assertNull(editor.getAutonomyPanel().tailPickFor(), "the right-click did not end the tail pick");
+            assertNull(AutonomyEditorPanel.of(editor).tailPickFor(), "the right-click did not end the tail pick");
         }
         finally
         {
@@ -715,7 +715,7 @@ public class testATrainDragsFromStationToStation
                     LayoutLabel label = drawnLabel(grid, tile);
 
                     if (label != null && !session.getStore().isStation(tile) && session.getLocomotiveNameAt(tile) == null
-                        && editor.getAutonomyPanel().clickChangesDirections(tile))
+                        && AutonomyEditorPanel.of(editor).clickChangesDirections(tile))
                     {
                         return label;
                     }
@@ -753,7 +753,7 @@ public class testATrainDragsFromStationToStation
 
         org.json.JSONObject asFound = session.snapshotSetup();
 
-        final AutonomyEditorPanel panel = editor.getAutonomyPanel();
+        final AutonomyEditorPanel panel = AutonomyEditorPanel.of(editor);
         // A captioned square away from a train, and a square its name may be dropped on
         TileKey[] found = onTheEventThreadValue(() ->
         {
@@ -1014,8 +1014,8 @@ public class testATrainDragsFromStationToStation
             liftAndCarry(f);
 
             assertEquals(markOf(f.toLabel), new Color(0, 150, 0), "a station that takes the train is not marked green (canDropTrain "
-                + editor.getAutonomyPanel().canDropTrain(f.from, f.to) + ", run holds the setup "
-                + editor.getAutonomyPanel().setupIsHeldByARun() + ")");
+                + AutonomyEditorPanel.of(editor).canDropTrain(f.from, f.to) + ", run holds the setup "
+                + AutonomyEditorPanel.of(editor).setupIsHeldByARun() + ")");
 
             assertNotNull(ghost(), "nothing follows the pointer while the train is carried");
 
@@ -1574,7 +1574,7 @@ public class testATrainDragsFromStationToStation
             // A square changed since the railway was built: its copies have other names now
             session.setPointProperty(f.to, AutonomyBuilder.CAN_REVERSE, true);
 
-            assertFalse(editor.getAutonomyPanel().canDropTrain(f.from, f.to), "a square the railway has not been rebuilt for is offered");
+            assertFalse(AutonomyEditorPanel.of(editor).canDropTrain(f.from, f.to), "a square the railway has not been rebuilt for is offered");
 
             org.json.JSONObject changed = session.snapshotSetup();
 
@@ -1588,14 +1588,14 @@ public class testATrainDragsFromStationToStation
             // A train the roster does not know
             session.setPointProperty(f.from, "loc", settings("No Such Train", 5, false, 40));
 
-            assertFalse(editor.getAutonomyPanel().canDropTrain(f.from, f.to), "a train the roster lacks is offered");
+            assertFalse(AutonomyEditorPanel.of(editor).canDropTrain(f.from, f.to), "a train the roster lacks is offered");
 
             putBack(asFound);
 
             // A page autonomy ignores
             session.setPageExcluded(PAGE, true);
 
-            assertFalse(editor.getAutonomyPanel().canDropTrain(f.from, f.to), "a square on an ignored page is offered");
+            assertFalse(AutonomyEditorPanel.of(editor).canDropTrain(f.from, f.to), "a square on an ignored page is offered");
 
             assertEquals(session.getLocomotiveNameAt(f.from), train, "precondition");
         }
@@ -1631,7 +1631,7 @@ public class testATrainDragsFromStationToStation
 
             Fixture again = fixture(false);
 
-            boolean green = editor.getAutonomyPanel().canDropTrain(again.from, again.to);
+            boolean green = AutonomyEditorPanel.of(editor).canDropTrain(again.from, again.to);
 
             assertTrue(green, "the mark is not green on a station trains may turn at");
 
@@ -1855,7 +1855,7 @@ public class testATrainDragsFromStationToStation
     /** Puts a train on a square through the editor's train window, as the user picks it from the list. */
     private static void placeFromTheList(String train, TileKey square) throws Exception
     {
-        support.StationDoors.placeFromTheList(editor.getAutonomyPanel(), square, train);
+        support.StationDoors.placeFromTheList(AutonomyEditorPanel.of(editor), square, train);
 
         Components.drain(8);
     }
@@ -1881,7 +1881,7 @@ public class testATrainDragsFromStationToStation
 
             session.setStation(sensor, true);
 
-            assertFalse(editor.getAutonomyPanel().canDropTrain(f.from, sensor),
+            assertFalse(AutonomyEditorPanel.of(editor).canDropTrain(f.from, sensor),
                 "a square made a station, not yet a destination on the railway, is offered");
         }
         finally
@@ -1948,7 +1948,7 @@ public class testATrainDragsFromStationToStation
 
                 fixture(false);
 
-                assertTrue(editor.getAutonomyPanel().canDropTrain(where, to), "precondition: " + to + " does not take the drag");
+                assertTrue(AutonomyEditorPanel.of(editor).canDropTrain(where, to), "precondition: " + to + " does not take the drag");
 
                 dragTrain(where, to);
 
@@ -1985,7 +1985,7 @@ public class testATrainDragsFromStationToStation
         session.setPointProperty(where, "loc", settings(train, 5, false, 40));
 
         // A placement door's redraw, which writing the setup directly skips: without it the train is not drawn
-        final Object panel = editor.getAutonomyPanel();
+        final Object panel = AutonomyEditorPanel.of(editor);
         final java.lang.reflect.Method placed = Reflect.method(panel.getClass(), "placementChanged", java.util.Collection.class);
 
         onTheEventThread(() -> placed.invoke(panel, java.util.Collections.singletonList(train)));
@@ -2135,7 +2135,7 @@ public class testATrainDragsFromStationToStation
      */
     private static void showTheTrains() throws Exception
     {
-        final Object panel = editor.getAutonomyPanel();
+        final Object panel = AutonomyEditorPanel.of(editor);
 
         final java.lang.reflect.Field box = Reflect.field(panel.getClass(), "showTrains");
 
@@ -2145,7 +2145,7 @@ public class testATrainDragsFromStationToStation
             {
                 ((javax.swing.JCheckBox) box.get(panel)).setSelected(true);
 
-                editor.getAutonomyPanel().refresh();
+                AutonomyEditorPanel.of(editor).refresh();
             }
             catch (Exception failed)
             {
@@ -2199,7 +2199,7 @@ public class testATrainDragsFromStationToStation
                 }
             }
 
-            out.append("showing trains ").append(editor.getAutonomyPanel().isShowingTrains()).append(", points ").append(session.getReducer().getPoints().size()).append(", placed ").append(placed)
+            out.append("showing trains ").append(AutonomyEditorPanel.of(editor).isShowingTrains()).append(", points ").append(session.getReducer().getPoints().size()).append(", placed ").append(placed)
                 .append(", labelled ").append(labelled).append(", train drawn at the middle ").append(drawn)
                 .append(", stations ").append(stations).append(" (empty ").append(emptyStations)
                 .append("), drawn squares ").append(tracks);

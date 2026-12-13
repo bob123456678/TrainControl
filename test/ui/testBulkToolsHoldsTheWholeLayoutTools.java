@@ -81,7 +81,7 @@ public class testBulkToolsHoldsTheWholeLayoutTools
 
         SwingUtilities.invokeAndWait(() ->
         {
-            javax.swing.JMenu bulk = editor.getAutonomyPanel().buildBulkMenuForTest();
+            javax.swing.JMenu bulk = AutonomyEditorPanel.of(editor).buildBulkMenuForTest();
 
             for (int i = 0; i < bulk.getItemCount(); i++)
             {
@@ -117,7 +117,7 @@ public class testBulkToolsHoldsTheWholeLayoutTools
         {
             List<String> group = new ArrayList<>();
 
-            for (java.awt.Component part : editor.getAutonomyPanel().buildBulkMenuForTest().getMenuComponents())
+            for (java.awt.Component part : AutonomyEditorPanel.of(editor).buildBulkMenuForTest().getMenuComponents())
             {
                 if (part instanceof javax.swing.JPopupMenu.Separator)
                 {
@@ -168,7 +168,7 @@ public class testBulkToolsHoldsTheWholeLayoutTools
 
         SwingUtilities.invokeAndWait(() ->
         {
-            AutonomyEditorPanel panel = editor.getAutonomyPanel();
+            AutonomyEditorPanel panel = AutonomyEditorPanel.of(editor);
 
             parents[0] = parentOf(panel, "oneWayButton");
             parents[1] = parentOf(panel, "nameAll");
@@ -213,7 +213,7 @@ public class testBulkToolsHoldsTheWholeLayoutTools
 
             square[0] = empty.toString();
 
-            javax.swing.JPopupMenu menu = editor.getAutonomyPanel().buildTileMenu(empty, null);
+            javax.swing.JPopupMenu menu = AutonomyEditorPanel.of(editor).buildTileMenu(empty, null);
 
             if (menu == null) return;
 

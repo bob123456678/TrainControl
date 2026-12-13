@@ -69,7 +69,7 @@ public class testSignalsAreGrayInTheAutonomyEditor
         throws Exception
     {
         LayoutEditor editor = frozen.editorOn(PAGE);
-        AutonomyEditorPanel panel = Components.onTheEventThread(editor::getAutonomyPanel);
+        AutonomyEditorPanel panel = Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor));
 
         try
         {
@@ -107,7 +107,7 @@ public class testSignalsAreGrayInTheAutonomyEditor
     public void testThePickPromptSitsAtTheDiagramsBottom() throws Exception
     {
         LayoutEditor editor = frozen.editorOn(PAGE);
-        AutonomyEditorPanel panel = Components.onTheEventThread(editor::getAutonomyPanel);
+        AutonomyEditorPanel panel = Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor));
 
         try
         {
@@ -164,7 +164,7 @@ public class testSignalsAreGrayInTheAutonomyEditor
     public void testANoticeAfterAPickIsNotHiddenByTheWindows() throws Exception
     {
         LayoutEditor editor = frozen.editorOn(PAGE);
-        AutonomyEditorPanel panel = Components.onTheEventThread(editor::getAutonomyPanel);
+        AutonomyEditorPanel panel = Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor));
 
         try
         {
@@ -245,7 +245,7 @@ public class testSignalsAreGrayInTheAutonomyEditor
     public void testAPickableSignalIsInColorWhilePicking() throws Exception
     {
         LayoutEditor editor = frozen.editorOn(PAGE);
-        AutonomyEditorPanel panel = Components.onTheEventThread(editor::getAutonomyPanel);
+        AutonomyEditorPanel panel = Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor));
 
         try
         {
@@ -667,7 +667,7 @@ public class testSignalsAreGrayInTheAutonomyEditor
     /** The autonomy editor's Grayed-out Icons box, by its words. */
     private static javax.swing.JCheckBox grayedOutIcons(LayoutEditor editor)
     {
-        javax.swing.JCheckBox box = Components.onTheEventThread(() -> editor.getAutonomyPanel().getShowIgnored());
+        javax.swing.JCheckBox box = Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor).getShowIgnored());
 
         assertEquals(Components.onTheEventThread(box::getText), "Grayed-out Icons",
             "the box is not Grayed-out Icons");

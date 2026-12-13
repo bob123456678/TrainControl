@@ -1,5 +1,6 @@
 package ui;
 
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import java.awt.Component;
 import java.util.ArrayList;
 import java.util.List;
@@ -367,7 +368,7 @@ public class testChangeDirectionIsOneClick
             support.Components.settle();
         }
 
-        return support.Components.onTheEventThread(() -> editor.getAutonomyPanel().buildTileMenu(square, null));
+        return support.Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor).buildTileMenu(square, null));
     }
 
     /** The item on the menu itself, not in a submenu, that says this; fails naming what the menu does say. */

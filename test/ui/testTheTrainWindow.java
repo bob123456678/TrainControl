@@ -96,7 +96,7 @@ public class testTheTrainWindow
     {
         editor = support.FrozenEditor.editorOn(model, ui, session, PAGE);
 
-        return Components.onTheEventThread(() -> editor.getAutonomyPanel());
+        return Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor));
     }
 
     private static TileKey aSquareWithATrain()

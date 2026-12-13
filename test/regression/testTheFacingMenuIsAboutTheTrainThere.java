@@ -173,7 +173,7 @@ public class testTheFacingMenuIsAboutTheTrainThere
 
             Components.drain(8);
 
-            final AutonomyEditorPanel panel = editor[0].getAutonomyPanel();
+            final AutonomyEditorPanel panel = AutonomyEditorPanel.of(editor[0]);
             final TileKey target = square;
             final javax.swing.JPopupMenu[] menu = new javax.swing.JPopupMenu[1];
 
@@ -297,7 +297,7 @@ public class testTheFacingMenuIsAboutTheTrainThere
 
             Components.drain(8);
 
-            final AutonomyEditorPanel panel = editor[0].getAutonomyPanel();
+            final AutonomyEditorPanel panel = AutonomyEditorPanel.of(editor[0]);
             final TileKey target = square;
             final javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
 

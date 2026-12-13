@@ -214,7 +214,7 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
 
             openTheEditor(editor, page);
 
-            final AutonomyEditorPanel panel = editor[0].getAutonomyPanel();
+            final AutonomyEditorPanel panel = AutonomyEditorPanel.of(editor[0]);
             final javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
 
             SwingUtilities.invokeAndWait(() -> panel.addFacingItems(menu, PLATFORM));
@@ -273,7 +273,7 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
             SwingUtilities.invokeAndWait(() ->
             {
                 caption[0] = ui.stationCaptions().autonomyCaptionTextAt(tunnel);
-                editor[0].getAutonomyPanel().addFacingItems(menu, tunnel);
+                AutonomyEditorPanel.of(editor[0]).addFacingItems(menu, tunnel);
             });
 
             assertTrue(menu.getComponentCount() > 0, "precondition: no Change Direction for the train placed at Tunnel");
@@ -369,7 +369,7 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
 
             final javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
 
-            SwingUtilities.invokeAndWait(() -> editor[0].getAutonomyPanel().addFacingItems(menu, PLATFORM));
+            SwingUtilities.invokeAndWait(() -> AutonomyEditorPanel.of(editor[0]).addFacingItems(menu, PLATFORM));
 
             assertTrue(menu.getComponentCount() > 0, "precondition: no Change Direction for the train on TunnelLeftPark");
 
@@ -466,7 +466,7 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
 
             final javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
 
-            SwingUtilities.invokeAndWait(() -> editor[0].getAutonomyPanel().addFacingItems(menu, square));
+            SwingUtilities.invokeAndWait(() -> AutonomyEditorPanel.of(editor[0]).addFacingItems(menu, square));
 
             String said = menu.getComponentCount() == 0 ? null : ((javax.swing.JMenuItem) menu.getComponent(0)).getText();
 

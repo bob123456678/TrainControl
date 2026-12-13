@@ -468,7 +468,7 @@ public class testControlNAsksTheMenusQuestion
 
             javax.swing.JMenuItem inTheEditor = nameItem(editor.buildTileMenu(empty, null));
 
-            assertTrue(inTheEditor != null && AutonomyEditorPanel.STATION_KEY.equals(inTheEditor.getAccelerator()),
+            assertTrue(inTheEditor != null && org.traincontrol.gui.layouteditor.LayoutEditor.STATION_KEY.equals(inTheEditor.getAccelerator()),
                 "precondition: the editor's menu does not show Control+N on " + empty);
 
             // The main window's: the same menu, menu-only.

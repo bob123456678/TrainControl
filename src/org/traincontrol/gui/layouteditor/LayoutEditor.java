@@ -39,6 +39,8 @@ import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.locks.ReentrantLock;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
+import java.util.function.BiConsumer;
 import java.util.stream.Collectors;
 import javax.swing.BorderFactory;
 import javax.swing.JComboBox;
@@ -79,13 +81,11 @@ import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.gui.util.MenuClosingClick;
 import org.traincontrol.gui.util.OnMouse;
 import org.traincontrol.util.Preference;
-import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.layout.DiagramEditing;
 import org.traincontrol.gui.layout.DiagramHost;
 import org.traincontrol.gui.layout.LayoutGrid;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.autonomy.AutonomyBanner;
 import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.gui.widgets.ApplicationLook;
@@ -96,6 +96,7 @@ import org.traincontrol.util.I18n;
 import org.traincontrol.util.SharpIcon;
 import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.TileAnnotation;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.base.TileSelection;
@@ -144,6 +145,84 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         void selectLayoutPage(String page);
         void rememberEditorChoice(boolean autonomy);
         void setEditLayoutEnabled(boolean enabled);
+        AutonomyMode autonomyModeFor(AutonomySession session, String page, Runnable onChanged);
+        boolean rememberedTextLabels();
+        JCheckBox newExcludePage();
+    }
+
+    /**
+     * The autonomy tools as the editor mounts and asks them, each documented where `AutonomyEditorPanel` implements it;
+     * `Main.autonomyModeFor` builds them, with the notice strip they write to.
+     */
+    public interface AutonomyMode
+    {
+        JComponent view();
+        boolean isVisible();
+        JComponent notice();
+        JComponent floatOver(JScrollPane diagram);
+        void letGoOfTheDiagram();
+        boolean isDirty();
+        String discardEdits();
+        boolean save();
+        void setupPutBack();
+        JCheckBox getShowLengths();
+        JCheckBox getShowUnmeasured();
+        JCheckBox getShowTrains();
+        JCheckBox getShowTextLabels();
+        JCheckBox getShowIgnored();
+        JCheckBox getExcludePage();
+        JComboBox<String> getCaptionChoice();
+        JComboBox<String> getShowDirections();
+        JComponent getFindingsBox();
+        JLabel getBanner();
+        void setColumnWidth(int width);
+        int getFindingRowHeight();
+        void setFindingRows(int rows);
+        String getFindingFilter();
+        void setFindingFilter(String text);
+        void setRunningLayoutSource(Supplier<org.traincontrol.automation.Layout> source);
+        void setLayoutSource(Supplier<org.traincontrol.automation.Layout> source);
+        void setOnDiagramChanged(Runnable onDiagramChanged);
+        void setOnAnnotationsChanged(Runnable listener);
+        void setOnShowAboveTheNotice(Consumer<Collection<TileGraph.TileKey>> action);
+        void setOnReveal(Consumer<TileGraph.TileKey> onReveal);
+        void setOnJumpToPage(Consumer<TileGraph.TileKey> action);
+        void setOnJumpToNotice(BiConsumer<TileGraph.TileKey, List<TileGraph.TileKey>> action);
+        void setOnJumpToLink(Consumer<TileGraph.TileKey> action);
+        void setLocomotiveNames(Supplier<List<String>> locomotiveNames);
+        void applyRememberedCaptionMode();
+        void cycleCaptionMode();
+        void textLabelsChanged(boolean shown);
+        void refresh();
+        TileAnnotation annotationFor(TileGraph.TileKey tile);
+        boolean clickChangesDirections(TileGraph.TileKey tile);
+        void tileClicked(TileGraph.TileKey tile, LayoutDiagramComponent component, boolean addToSelection);
+        void tileRightClicked(TileGraph.TileKey tile, LayoutDiagramComponent component, Component invoker, int x, int y);
+        boolean isShowingTrains();
+        boolean isShowingParkedTrains();
+        boolean isShowingHomeLocomotives();
+        boolean isDrawingCaptions();
+        boolean pickOrReturnInProgress();
+        TileGraph.TileKey tailPickFor();
+        boolean canDropCaption(TileGraph.TileKey from, TileGraph.TileKey to, LayoutDiagramComponent onTarget);
+        boolean moveCaption(TileGraph.TileKey from, TileGraph.TileKey to, LayoutDiagramComponent onTarget);
+        boolean takesATrainForItsStation();
+        String locomotiveAt(TileGraph.TileKey tile);
+        boolean isAToolArmed();
+        boolean setupIsHeldByARun();
+        boolean canDropTrain(TileGraph.TileKey from, TileGraph.TileKey to);
+        boolean dropTrain(TileGraph.TileKey from, TileGraph.TileKey to);
+        boolean putToolsDown();
+        void goToNotice(TileGraph.TileKey at, List<TileGraph.TileKey> related);
+        Map<TileGraph.TileKey, String> namedPoints();
+        void promptHomeFor(TileGraph.TileKey tile);
+        void promptNameFor(TileGraph.TileKey tile);
+        void promptLengthFor(TileGraph.TileKey tile);
+        void promptMaxTrainLengthFor(TileGraph.TileKey tile);
+        void showStationNameFor(TileGraph.TileKey tile);
+        java.awt.Window openStationSettings(TileGraph.TileKey tile);
+        java.awt.Window openStationSettingsForTheFinding();
+        void placeOrRemoveByKey(TileGraph.TileKey tile, boolean place);
     }
 
     final Main parent;
@@ -573,6 +652,8 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         this.ExtLayoutPanel.setLayout(new FlowLayout(FlowLayout.CENTER, DIAGRAM_GAP, DIAGRAM_GAP));
         this.parent = ui;
         this.undoPoint = new EditorUndoPoint(ui, this::rememberAutonomy);
+        this.pageSettingsRulers = new JComponent[] {heading(I18n.t("autosetup.ui.labelPageSettings")),
+            ui.newExcludePage()};
         this.size = size;
         this.layout = l;
 
@@ -1378,12 +1459,13 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
      * The autonomy tools, mounted in place of the palette in newComponents, whose layout is already hand-set; not
      * ExtLayoutPanel, which LayoutGrid re-lays out on every redraw.
      */
-    private AutonomyEditorPanel autonomyPanel;
+    private AutonomyMode autonomyPanel;
 
     // The diagram with the findings beneath, once fitted; kept so a second call does not stack a copy.
     private JPanel autonomyFindings;
 
-    private AutonomyBanner autonomyBanner;
+    /** The notice strip floating over the diagram, the tools' own (`AutonomyMode.notice`). */
+    private JComponent autonomyBanner;
 
     // The column holding Addresses and the lengths toggle in autonomy mode
     private JPanel autonomyVisibility;
@@ -1406,17 +1488,19 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
 
         if (session == null)
         {
+            AutonomyMode leaving = autonomyPanel;
+
             if (autonomyPanel != null)
             {
                 findingFilter = autonomyPanel.getFindingFilter();
 
-                this.newComponents.remove(autonomyPanel);
+                this.newComponents.remove(autonomyPanel.view());
                 autonomyPanel = null;
 
                 buildPalette();
             }
 
-            if (autonomyBanner != null) autonomyBanner.letGoOfTheDiagram();
+            if (autonomyBanner != null) leaving.letGoOfTheDiagram();
 
             autonomyBanner = null;
 
@@ -1450,16 +1534,13 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             takeTheSetupsTextLabels(this.layout);
 
             // The panel needs the running layout for Why Not Moving?, a question the setup cannot answer.
-            autonomyPanel = new AutonomyEditorPanel(session, layout.getName(), () ->
+            autonomyPanel = parent.autonomyModeFor(session, layout.getName(), () ->
             {
                 refreshAutonomyAnnotations();
 
                 // The main window draws the same setup and must be told of each edit.
                 parent.refreshStaticAutonomyLayer();
             });
-
-            // The main window cannot be found from a JFrame, which has no owner.
-            autonomyPanel.setMainWindow((AutonomyEditorPanel.Main) parent);
 
             // The filter box's text stays across a page change (FR-073).
             autonomyPanel.setFindingFilter(findingFilter);
@@ -1541,11 +1622,9 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
 
             this.newComponents.removeAll();
             this.newComponents.setLayout(new BorderLayout());
-            this.newComponents.add(autonomyPanel, BorderLayout.CENTER);
+            this.newComponents.add(autonomyPanel.view(), BorderLayout.CENTER);
 
-            autonomyBanner = new AutonomyBanner();
-
-            autonomyPanel.setBanner(autonomyBanner);
+            autonomyBanner = autonomyPanel.notice();
 
             // The column heading is the window's, and "New Components" would be wrong here; set first, as the column's
             // width is measured from it.
@@ -1612,7 +1691,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
 
                 // The column ends where its widest text ends (MT-825), the window's and the panel's alike; the boxes
                 // take that width, preferred too, as the column takes its children's preferred width.
-                int column = AutonomyEditorPanel.widestText(autonomyPanel, visibility, this.jLabel1,
+                int column = UiStyle.widestText(autonomyPanel.view(), visibility, this.jLabel1,
                     this.toggleVisibility, this.showGridCheckbox, this.saveButton, this.cancelButton);
 
                 autonomyPanel.setColumnWidth(column);
@@ -1666,7 +1745,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
                 }
 
                 // The notices float over the diagram, which keeps its size (OB-366)
-                stack.add(autonomyBanner.floatOver(this.jScrollPane1), BorderLayout.CENTER);
+                stack.add(autonomyPanel.floatOver(this.jScrollPane1), BorderLayout.CENTER);
 
                 // Its height below the diagram, for as long as it shows
                 autonomyBanner.addComponentListener(new ComponentAdapter()
@@ -1886,7 +1965,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     }
 
     /** @return the autonomy tools, or null when the editor is editing the diagram */
-    public AutonomyEditorPanel getAutonomyPanel()
+    public AutonomyMode autonomyMode()
     {
         return autonomyPanel;
     }
@@ -3309,7 +3388,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
      */
     private void takeTheSetupsTextLabels(LayoutDiagram diagram)
     {
-        diagram.setEditHideText(!AutonomyEditorPanel.rememberedTextLabels());
+        diagram.setEditHideText(!parent.rememberedTextLabels());
 
         this.showTextCheckbox.setSelected(!diagram.getEditHideText());
     }
@@ -4413,6 +4492,14 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
 
     private JMenuItem findPointItem;
 
+    /**
+     * The keys of the autonomy editor's square menu items, which the key handler acts on and the items show: Station
+     * Settings, over a square or for the chosen finding (FR-111, FR-072); the length; a station's name on the square
+     * under the pointer (FR-086).
+     */
+    public static final KeyStroke SETTINGS_KEY = control(KeyEvent.VK_O),
+        LENGTH_KEY = control(KeyEvent.VK_E), STATION_KEY = control(KeyEvent.VK_N);
+
     /** Find a Point's key (FR-055): what the key handler acts on and what the Tools item shows. */
     public static final KeyStroke FIND_A_POINT_KEY = KeyStroke.getKeyStroke(KeyEvent.VK_F, InputEvent.CTRL_DOWN_MASK);
     private Component findPointSeparator;
@@ -4908,8 +4995,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     }
 
     /** Page Settings' heading and Exclude Page box, never shown: the sidebar's width counts them in both modes. */
-    private final JComponent[] pageSettingsRulers = {heading(I18n.t("autosetup.ui.labelPageSettings")),
-        AutonomyEditorPanel.newExcludePage()};
+    private final JComponent[] pageSettingsRulers;
     /** The panel the form built, which the sidebar wraps. */
     private Container formPane;
 
@@ -5207,7 +5293,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
 
             // Control+E measures the square under the pointer (FR-066); the main window's key chain filters Control
             // (OB-197, `regression.testNoTwoShortcutsShareAKey`).
-            if (is(evt, AutonomyEditorPanel.LENGTH_KEY))
+            if (is(evt, LENGTH_KEY))
             {
                 onTheHoveredSquare(over -> autonomyPanel.promptLengthFor(over));
 
@@ -5215,7 +5301,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             }
 
             // Control+N shows a station's name on the square under the pointer (FR-086, MT-397).
-            if (is(evt, AutonomyEditorPanel.STATION_KEY))
+            if (is(evt, STATION_KEY))
             {
                 onTheHoveredSquare(over -> autonomyPanel.showStationNameFor(over));
 
@@ -5224,7 +5310,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
 
             // Control+O opens Station Settings on the square under the pointer (FR-111), or, with the pointer off the
             // diagram, on the finding chosen in the list (FR-072).
-            if (is(evt, AutonomyEditorPanel.SETTINGS_KEY))
+            if (is(evt, SETTINGS_KEY))
             {
                 org.traincontrol.automationui.TileGraph.TileKey over = hoveredSquare();
 

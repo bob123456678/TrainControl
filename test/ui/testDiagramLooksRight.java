@@ -1,5 +1,6 @@
 package ui;
 
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import support.ProgramConstants;
 import java.awt.image.BufferedImage;
 import java.io.File;
@@ -1141,7 +1142,7 @@ public class testDiagramLooksRight
         {
             settleTheEditor();
 
-            choice[0] = editor[0].getAutonomyPanel().getCaptionChoice();
+            choice[0] = AutonomyEditorPanel.of(editor[0]).getCaptionChoice();
 
             was = choice[0].getSelectedIndex();
 
@@ -1327,7 +1328,7 @@ public class testDiagramLooksRight
                 editor[0].pack();
                 editor[0].validate();
 
-                org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel = editor[0].getAutonomyPanel();
+                org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel = AutonomyEditorPanel.of(editor[0]);
 
                 widths[0] = panel.getCaptionChoice().getWidth();
                 widths[1] = panel.getShowDirections().getWidth();
@@ -1522,7 +1523,7 @@ public class testDiagramLooksRight
                 editor[0].validate();
 
                 java.awt.Container pane = editor[0].getContentPane();
-                org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel = editor[0].getAutonomyPanel();
+                org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel = AutonomyEditorPanel.of(editor[0]);
 
                 column.put("Station Labels", inPane(panel.getCaptionChoice(), pane));
                 column.put("Track Directions", inPane(panel.getShowDirections(), pane));

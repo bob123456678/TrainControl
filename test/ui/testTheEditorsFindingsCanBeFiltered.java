@@ -246,7 +246,7 @@ public class testTheEditorsFindingsCanBeFiltered
         try
         {
             final List<String> events = new ArrayList<>();
-            AutonomyEditorPanel panel = editor.getAutonomyPanel();
+            AutonomyEditorPanel panel = AutonomyEditorPanel.of(editor);
 
             panel.setOnReveal(tile -> events.add("reveal " + tile));
             panel.setOnJumpToPage(tile -> events.add("page " + tile));
@@ -289,7 +289,7 @@ public class testTheEditorsFindingsCanBeFiltered
         try
         {
             final List<Object> reached = new ArrayList<>();
-            AutonomyEditorPanel panel = editor.getAutonomyPanel();
+            AutonomyEditorPanel panel = AutonomyEditorPanel.of(editor);
 
             panel.setOnReveal(tile -> reached.add(tile));
             panel.setOnJumpToPage(tile -> reached.add(tile));
@@ -358,7 +358,7 @@ public class testTheEditorsFindingsCanBeFiltered
 
         try
         {
-            final AutonomyEditorPanel panel = editor.getAutonomyPanel();
+            final AutonomyEditorPanel panel = AutonomyEditorPanel.of(editor);
             List<String> all = rows(editor);
             String banner = panel.getBanner().getText();
 
@@ -408,7 +408,7 @@ public class testTheEditorsFindingsCanBeFiltered
             Components.settle();
 
             assertTrue(editor.isDisplayable(), "precondition: the page change closed the window");
-            assertEquals(editor.getAutonomyPanel().getFindingFilter(), word, "the box after a page change in place");
+            assertEquals(AutonomyEditorPanel.of(editor).getFindingFilter(), word, "the box after a page change in place");
 
             List<String> narrowed = rows(editor);
 
@@ -424,10 +424,10 @@ public class testTheEditorsFindingsCanBeFiltered
 
                 opened.add(to);
 
-                if (!word.equals(to.getAutonomyPanel().getFindingFilter()))
+                if (!word.equals(AutonomyEditorPanel.of(to).getFindingFilter()))
                 {
                     wrong.append(" the box after the ").append(door).append("'s door is \"")
-                        .append(to.getAutonomyPanel().getFindingFilter()).append("\";");
+                        .append(AutonomyEditorPanel.of(to).getFindingFilter()).append("\";");
 
                     // So the next door is asked on its own
                     type(to, word);
@@ -641,7 +641,7 @@ public class testTheEditorsFindingsCanBeFiltered
 
     private static javax.swing.JList<?> list(LayoutEditor editor)
     {
-        return (javax.swing.JList<?>) editor.getAutonomyPanel().getFindingsPanel().getViewport().getView();
+        return (javax.swing.JList<?>) AutonomyEditorPanel.of(editor).getFindingsPanel().getViewport().getView();
     }
 
     private static List<String> rows(LayoutEditor editor) throws Exception
@@ -751,7 +751,7 @@ public class testTheEditorsFindingsCanBeFiltered
 
     private static javax.swing.JTextField box(LayoutEditor editor)
     {
-        return support.Components.inside(editor.getAutonomyPanel().getFindingsBox(), javax.swing.JTextField.class);
+        return support.Components.inside(AutonomyEditorPanel.of(editor).getFindingsBox(), javax.swing.JTextField.class);
     }
 
     private static javax.swing.JButton theCross(LayoutEditor editor)
@@ -811,7 +811,7 @@ public class testTheEditorsFindingsCanBeFiltered
     /** The listener a panel holds for one of the editor's own reopenings, by its field's name. */
     private static Object doorOf(LayoutEditor from, String field) throws Exception
     {
-        return Reflect.get(AutonomyEditorPanel.class, from.getAutonomyPanel(), field);
+        return Reflect.get(AutonomyEditorPanel.class, AutonomyEditorPanel.of(from), field);
     }
 
     @SuppressWarnings("unchecked")
@@ -880,7 +880,7 @@ public class testTheEditorsFindingsCanBeFiltered
                 throw new IllegalStateException(e);
             }
 
-            return now[0] != null && now[0].isDisplayable() && now[0].isAutonomyMode() && now[0].getAutonomyPanel() != null;
+            return now[0] != null && now[0].isDisplayable() && now[0].isAutonomyMode() && AutonomyEditorPanel.of(now[0]) != null;
         }, 20000);
 
         assertTrue(came, "precondition: no autonomy editor was opened");

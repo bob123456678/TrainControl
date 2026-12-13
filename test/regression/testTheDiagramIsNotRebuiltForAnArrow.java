@@ -1,5 +1,6 @@
 package regression;
 
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
@@ -98,7 +99,7 @@ public class testTheDiagramIsNotRebuiltForAnArrow
         // THE PRODUCTION DOOR: what LayoutEditor.receiveClickEvent calls when a square is left-clicked in autonomy
         // mode, with no tool selected.
         javax.swing.SwingUtilities.invokeAndWait(() ->
-            editor.getAutonomyPanel().tileClicked(track, page.getComponent(track.getX(),
+            AutonomyEditorPanel.of(editor).tileClicked(track, page.getComponent(track.getX(),
                 track.getY()), false));
 
         settle();
@@ -187,7 +188,7 @@ public class testTheDiagramIsNotRebuiltForAnArrow
         final boolean[] moved = new boolean[1];
 
         javax.swing.SwingUtilities.invokeAndWait(() ->
-            moved[0] = editor.getAutonomyPanel().moveCaption(moveFrom, moveTo,
+            moved[0] = AutonomyEditorPanel.of(editor).moveCaption(moveFrom, moveTo,
                 page.getComponent(moveTo.getX(), moveTo.getY())));
 
         assertTrue(moved[0], "the caption would not move, so this control tested nothing");

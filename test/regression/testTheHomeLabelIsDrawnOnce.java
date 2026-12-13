@@ -1,5 +1,6 @@
 package regression;
 
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.List;
@@ -211,7 +212,7 @@ public class testTheHomeLabelIsDrawnOnce
             built[0].render();
             built[0].setAutonomyMode(session);
             captionWas = captions(built[0], org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.CAPTIONS_HOMES);
-            built[0].getAutonomyPanel().getShowHomeLocomotives().setSelected(true);
+            AutonomyEditorPanel.of(built[0]).getShowHomeLocomotives().setSelected(true);
         });
 
         editor = built[0];
@@ -498,7 +499,7 @@ public class testTheHomeLabelIsDrawnOnce
      */
     private static int captions(LayoutEditor on, int mode)
     {
-        javax.swing.JComboBox<String> choice = on.getAutonomyPanel().getCaptionChoice();
+        javax.swing.JComboBox<String> choice = AutonomyEditorPanel.of(on).getCaptionChoice();
         int was = choice.getSelectedIndex();
         choice.setSelectedIndex(mode);
         return was;

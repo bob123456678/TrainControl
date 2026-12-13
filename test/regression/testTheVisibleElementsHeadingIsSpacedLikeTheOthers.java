@@ -1,5 +1,6 @@
 package regression;
 
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import java.awt.Component;
 import java.awt.Container;
 import java.awt.Point;
@@ -581,7 +582,7 @@ public class testTheVisibleElementsHeadingIsSpacedLikeTheOthers
         {
             settle(editor);
 
-            final javax.swing.JScrollPane scroll = editor.getAutonomyPanel().getFindingsPanel();
+            final javax.swing.JScrollPane scroll = AutonomyEditorPanel.of(editor).getFindingsPanel();
             final javax.swing.JList<?> list = (javax.swing.JList<?>) scroll.getViewport().getView();
 
             assertTrue(list.getModel().getSize() > 7, "precondition: the sandbox's setup has " + list.getModel().getSize()
@@ -1168,7 +1169,7 @@ public class testTheVisibleElementsHeadingIsSpacedLikeTheOthers
                     LayoutEditor editor = built;
 
                     // The words are the railway's and the language's; the window is asked about the longest there could be
-                    if (autonomy) editor.getAutonomyPanel().getBanner().setText(A_STATUS_LONGER_THAN_ANY_LANGUAGES);
+                    if (autonomy) AutonomyEditorPanel.of(editor).getBanner().setText(A_STATUS_LONGER_THAN_ANY_LANGUAGES);
 
                     java.awt.GraphicsConfiguration screen = editor.getGraphicsConfiguration();
 

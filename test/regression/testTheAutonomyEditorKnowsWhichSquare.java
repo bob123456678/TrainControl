@@ -1,5 +1,6 @@
 package regression;
 
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import java.util.Arrays;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
@@ -384,7 +385,7 @@ public class testTheAutonomyEditorKnowsWhichSquare
 
             for (int i = 0; i < 4; i++) javax.swing.SwingUtilities.invokeAndWait(() -> { });
 
-            assertEquals(open.editor.getAutonomyPanel().getTool(), org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.Tool.TEST,
+            assertEquals(AutonomyEditorPanel.of(open.editor).getTool(), org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.Tool.TEST,
                 "precondition: pressing Test did not arm it");
 
             assertFalse(showsHand(again), "with Test armed a click tests a path, and the"
@@ -472,6 +473,6 @@ public class testTheAutonomyEditorKnowsWhichSquare
     /** A private field of the editor's autonomy panel, by name. */
     private static Object panelField(org.traincontrol.gui.layouteditor.LayoutEditor of, String name) throws Exception
     {
-        return Reflect.get(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, of.getAutonomyPanel(), name);
+        return Reflect.get(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, AutonomyEditorPanel.of(of), name);
     }
 }

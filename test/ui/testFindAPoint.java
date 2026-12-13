@@ -177,7 +177,7 @@ public class testFindAPoint
         String renamed = "Qx Renamed Siding";
 
         // The editor's own setup, which it copied as it opened
-        AutonomySession editing = (AutonomySession) Reflect.get(AutonomyEditorPanel.class, editor.getAutonomyPanel(),
+        AutonomySession editing = (AutonomySession) Reflect.get(AutonomyEditorPanel.class, AutonomyEditorPanel.of(editor),
             "session");
 
         try
@@ -219,7 +219,7 @@ public class testFindAPoint
     {
         LayoutEditor editor = anAutonomyEditor(PAGE);
 
-        AutonomySession editing = (AutonomySession) Reflect.get(AutonomyEditorPanel.class, editor.getAutonomyPanel(),
+        AutonomySession editing = (AutonomySession) Reflect.get(AutonomyEditorPanel.class, AutonomyEditorPanel.of(editor),
             "session");
 
         TileKey[] tiles = {twinThere, here, there, twinHere};
@@ -363,7 +363,7 @@ public class testFindAPoint
         {
             renameTwinHere(editor);
 
-            final AutonomyEditorPanel panel = editor.getAutonomyPanel();
+            final AutonomyEditorPanel panel = AutonomyEditorPanel.of(editor);
 
             final JList<?> findings = oneFindingAbout(panel, null);
 
@@ -564,7 +564,7 @@ public class testFindAPoint
 
         try
         {
-            final AutonomyEditorPanel panel = editor.getAutonomyPanel();
+            final AutonomyEditorPanel panel = AutonomyEditorPanel.of(editor);
 
             // A finding row naming the other page's point and a neighbor, in the list the user clicks
             JList<?> findings = oneFindingAbout(panel, java.util.Arrays.asList(twinThere));
@@ -574,8 +574,8 @@ public class testFindAPoint
             LayoutEditor opened = editorAfterTheSwitch(OTHER_PAGE, there);
 
             assertFalse(editor.isDisplayable(), "the editor on the first page is still there");
-            assertTrue(opened.getAutonomyPanel().isOutlined(there), "the finding's point is not outlined after the switch");
-            assertTrue(opened.getAutonomyPanel().isOutlined(twinThere), "the finding's other square is not outlined");
+            assertTrue(AutonomyEditorPanel.of(opened).isOutlined(there), "the finding's point is not outlined after the switch");
+            assertTrue(AutonomyEditorPanel.of(opened).isOutlined(twinThere), "the finding's other square is not outlined");
             assertTrue(isFlashing(opened, there), "the finding's point is not flashing after the switch");
         }
         finally
@@ -657,7 +657,7 @@ public class testFindAPoint
     private static LayoutEditor editorAfterTheSwitch(String page, TileKey outlined) throws Exception
     {
         assertTrue(support.Components.waitFor(() -> editorReady(page)
-            && support.EditorsOpen.editorOn(page).getAutonomyPanel().isOutlined(outlined), 15000),
+            && AutonomyEditorPanel.of(support.EditorsOpen.editorOn(page)).isOutlined(outlined), 15000),
             "no editor opened on " + page + " with the square outlined: " + support.EditorsOpen.titles());
 
         return support.EditorsOpen.editorOn(page);
@@ -862,7 +862,7 @@ public class testFindAPoint
     /** What the user chose is drawn outlined and flashing in the window that shows its page, and the prompt is gone. */
     private static void assertHighlighted(LayoutEditor shown, TileKey tile, JDialog prompt) throws Exception
     {
-        assertTrue(shown.getAutonomyPanel().isOutlined(tile), "the chosen point is not outlined");
+        assertTrue(AutonomyEditorPanel.of(shown).isOutlined(tile), "the chosen point is not outlined");
         assertTrue(isFlashing(shown, tile), "the chosen point is not flashing");
         assertFalse(prompt.isShowing(), "the prompt is still up");
     }

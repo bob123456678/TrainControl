@@ -1,5 +1,6 @@
 package regression;
 
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
@@ -68,7 +69,7 @@ public class testTheBulkClearSaysWhatCancelDoes
         final String[] said = new String[1];
 
         SwingUtilities.invokeAndWait(
-            () -> said[0] = editor.getAutonomyPanel().clearLocomotivesWarning());
+            () -> said[0] = AutonomyEditorPanel.of(editor).clearLocomotivesWarning());
 
         warning = said[0];
     }
@@ -149,7 +150,7 @@ public class testTheBulkClearSaysWhatCancelDoes
             SwingUtilities.invokeAndWait(() ->
             {
                 javax.swing.JOptionPane pane = new javax.swing.JOptionPane(
-                    editor.getAutonomyPanel().clearLocomotivesWarning(), javax.swing.JOptionPane.WARNING_MESSAGE);
+                    AutonomyEditorPanel.of(editor).clearLocomotivesWarning(), javax.swing.JOptionPane.WARNING_MESSAGE);
                 look[0] = pane.getUI().getClass().getName();
                 for (javax.swing.JLabel line : support.Components.all(pane, javax.swing.JLabel.class,
                     l -> "OptionPane.label".equals(l.getName()))) lines.add(line.getText().replace('\u00A0', ' '));
@@ -199,7 +200,7 @@ public class testTheBulkClearSaysWhatCancelDoes
         final java.util.List<String> tips = new java.util.ArrayList<>();
 
         SwingUtilities.invokeAndWait(() -> collect(
-            editor.getAutonomyPanel().buildBulkMenuForTest(), tips));
+            AutonomyEditorPanel.of(editor).buildBulkMenuForTest(), tips));
 
         assertFalse(tips.isEmpty(),
             "the Bulk Tools menu has no items with tooltips at all, so there is nothing to compare -"
@@ -256,7 +257,7 @@ public class testTheBulkClearSaysWhatCancelDoes
         final java.util.List<String> tips = new java.util.ArrayList<>();
 
         SwingUtilities.invokeAndWait(() -> collect(
-            editor.getAutonomyPanel().buildBulkMenuForTest(), tips));
+            AutonomyEditorPanel.of(editor).buildBulkMenuForTest(), tips));
 
         assertFalse(tips.isEmpty(), "the Bulk Tools menu has no items with tooltips at all");
 
@@ -338,7 +339,7 @@ public class testTheBulkClearSaysWhatCancelDoes
 
         SwingUtilities.invokeAndWait(() ->
         {
-            javax.swing.JMenu bulk = editor.getAutonomyPanel().buildBulkMenuForTest();
+            javax.swing.JMenu bulk = AutonomyEditorPanel.of(editor).buildBulkMenuForTest();
 
             for (int at = 0; at < bulk.getItemCount(); at++)
             {

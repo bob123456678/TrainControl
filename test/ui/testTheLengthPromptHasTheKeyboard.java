@@ -1,5 +1,6 @@
 package ui;
 
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JOptionPane;
@@ -210,7 +211,7 @@ public class testTheLengthPromptHasTheKeyboard
 
         SwingUtilities.invokeAndWait(() ->
         {
-            editor.getAutonomyPanel().tileRightClicked(track[0], null, editor.getContentPane(), 40, 40);
+            AutonomyEditorPanel.of(editor).tileRightClicked(track[0], null, editor.getContentPane(), 40, 40);
 
             javax.swing.JPopupMenu shown = null;
 
@@ -297,7 +298,7 @@ public class testTheLengthPromptHasTheKeyboard
 
             itsName[0] = session.getStore().getPointName(sensor[0]);
             session.setPointName(sensor[0], "");
-            editor.getAutonomyPanel().refresh();
+            AutonomyEditorPanel.of(editor).refresh();
         });
 
         assertNotNull(sensor[0], "precondition: " + PAGE + " has no sensor to name");
@@ -338,7 +339,7 @@ public class testTheLengthPromptHasTheKeyboard
             SwingUtilities.invokeAndWait(() ->
             {
                 session.setPointName(sensor[0], itsName[0] == null ? "" : itsName[0]);
-                editor.getAutonomyPanel().refresh();
+                AutonomyEditorPanel.of(editor).refresh();
             });
         }
     }
@@ -380,7 +381,7 @@ public class testTheLengthPromptHasTheKeyboard
 
             itsName[0] = session.getStore().getPointName(sensor[0]);
             session.setPointName(sensor[0], "");
-            editor.getAutonomyPanel().refresh();
+            AutonomyEditorPanel.of(editor).refresh();
 
             // Every square the walk can ask about, any of which may come first
             for (org.traincontrol.automationui.GraphReducer.ReducedPoint point : session.getReducer().getPoints().values())
@@ -456,7 +457,7 @@ public class testTheLengthPromptHasTheKeyboard
                 for (org.traincontrol.automationui.TileGraph.TileKey tile : unnamed) session.setPointName(tile, "");
 
                 session.setPointName(sensor[0], itsName[0] == null ? "" : itsName[0]);
-                editor.getAutonomyPanel().refresh();
+                AutonomyEditorPanel.of(editor).refresh();
             });
         }
     }
@@ -480,7 +481,7 @@ public class testTheLengthPromptHasTheKeyboard
             SwingUtilities.invokeAndWait(() ->
             {
                 session.setPointName(before.keySet().iterator().next(), "");
-                editor.getAutonomyPanel().refresh();
+                AutonomyEditorPanel.of(editor).refresh();
             });
 
             SwingUtilities.invokeLater(bulkItem("autosetup.ui.btnNameEverything")::doClick);
@@ -513,7 +514,7 @@ public class testTheLengthPromptHasTheKeyboard
         try (support.Answering answering = support.Answering.start(
             message -> prompt.equals(message) ? support.Answering.type("OB578 \"Typed\" Name") : null))
         {
-            SwingUtilities.invokeLater(() -> editor.getAutonomyPanel().promptNameFor(sensor));
+            SwingUtilities.invokeLater(() -> AutonomyEditorPanel.of(editor).promptNameFor(sensor));
 
             assertTrue(answering.awaitAsked(2, 10000), "Set Name asked, then said nothing: " + answering.asked());
 
@@ -556,7 +557,7 @@ public class testTheLengthPromptHasTheKeyboard
             SwingUtilities.invokeAndWait(() ->
             {
                 for (TileKey tile : blanked.subList(0, 3)) session.setPointName(tile, "");
-                editor.getAutonomyPanel().refresh();
+                AutonomyEditorPanel.of(editor).refresh();
             });
             support.Components.settle();
             at.addHandler(tap);
@@ -627,7 +628,7 @@ public class testTheLengthPromptHasTheKeyboard
                 }
             }
 
-            editor.getAutonomyPanel().refresh();
+            AutonomyEditorPanel.of(editor).refresh();
         });
     }
 
@@ -679,7 +680,7 @@ public class testTheLengthPromptHasTheKeyboard
             SwingUtilities.invokeAndWait(() ->
             {
                 session.restoreSetup(was);
-                editor.getAutonomyPanel().refresh();
+                AutonomyEditorPanel.of(editor).refresh();
             });
         }
     }
@@ -780,7 +781,7 @@ public class testTheLengthPromptHasTheKeyboard
 
         SwingUtilities.invokeAndWait(() ->
         {
-            javax.swing.JMenu bulk = editor.getAutonomyPanel().buildBulkMenuForTest();
+            javax.swing.JMenu bulk = AutonomyEditorPanel.of(editor).buildBulkMenuForTest();
 
             for (int i = 0; i < bulk.getItemCount(); i++)
             {

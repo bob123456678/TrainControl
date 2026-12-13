@@ -1,8 +1,12 @@
 package org.traincontrol.gui.util;
 
 import java.awt.Color;
+import java.awt.Component;
+import java.awt.Container;
 import java.awt.Font;
 import java.util.function.Function;
+import javax.swing.AbstractButton;
+import javax.swing.JComboBox;
 import java.util.function.IntFunction;
 import java.util.function.Supplier;
 import javax.swing.AbstractSpinnerModel;
@@ -115,5 +119,34 @@ public final class UiStyle
                 fireStateChanged();
             }
         });
+    }
+
+    /**
+     * The width the widest heading, check box, radio or button under these needs, shown or hidden, so the column does
+     * not jump when one appears.  A dropdown's phrases and a wrapped sentence take the column's width; they do not set
+     * it.
+     */
+    public static int widestText(Component... roots)
+    {
+        int widest = 0;
+
+        for (Component c : roots)
+        {
+            if (c == null || c instanceof JComboBox) continue;
+
+            String text = c instanceof AbstractButton ? ((AbstractButton) c).getText()
+                : c instanceof JLabel ? ((JLabel) c).getText() : null;
+
+            if (text != null)
+            {
+                if (!text.startsWith("<html>")) widest = Math.max(widest, c.getMinimumSize().width);
+            }
+            else if (c instanceof Container)
+            {
+                widest = Math.max(widest, widestText(((Container) c).getComponents()));
+            }
+        }
+
+        return widest;
     }
 }

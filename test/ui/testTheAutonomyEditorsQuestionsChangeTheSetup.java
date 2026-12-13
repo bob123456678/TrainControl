@@ -1328,7 +1328,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
 
     private AutonomyEditorPanel panel()
     {
-        return editor.getAutonomyPanel();
+        return AutonomyEditorPanel.of(editor);
     }
 
     /** An item of Bulk Tools as the editor builds it. */

@@ -42,19 +42,20 @@ public class testEditorUndoPoint
     @BeforeMethod
     public void setUp() throws IOException
     {
-        folder = Files.createTempDirectory("tc-undo-point").toFile();
         asked.clear();
         flipped.clear();
+        folder = Files.createTempDirectory("tc-undo-point").toFile();
         session = aSession();
         point = new EditorUndoPoint(fakeWindow(), s -> asked.add("remember"));
     }
 
+    /** The setup's folder, deepest first so each folder is empty when its turn comes. */
     @AfterMethod(alwaysRun = true)
     public void tearDown() throws IOException
     {
-        try (Stream<Path> files = Files.walk(folder.toPath()))
+        try (Stream<Path> deepestFirst = Files.walk(folder.toPath()).sorted(Comparator.reverseOrder()))
         {
-            files.sorted(Comparator.reverseOrder()).map(Path::toFile).forEach(File::delete);
+            deepestFirst.forEach(each -> each.toFile().delete());
         }
     }
 

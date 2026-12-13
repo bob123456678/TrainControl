@@ -486,8 +486,8 @@ public class testARememberedNoneOpensWithTheCaptionsOff
             // the answer is one turn of the queue behind the press.
             javax.swing.SwingUtilities.invokeAndWait(() ->
             {
-                out.add(built[0].getAutonomyPanel().getCaptionMode());
-                boxes.add(built[0].getAutonomyPanel().getShowTextLabels().isSelected());
+                out.add(AutonomyEditorPanel.of(built[0]).getCaptionMode());
+                boxes.add(AutonomyEditorPanel.of(built[0]).getShowTextLabels().isSelected());
                 hidden.add(page.getEditHideText());
             });
         }
@@ -517,7 +517,7 @@ public class testARememberedNoneOpensWithTheCaptionsOff
         settle();
 
         final Clicked out = new Clicked();
-        final AutonomyEditorPanel panel = built[0].getAutonomyPanel();
+        final AutonomyEditorPanel panel = AutonomyEditorPanel.of(built[0]);
 
         out.modeBefore = panel.getCaptionMode();
         out.hiddenBefore = page.getEditHideText();
@@ -591,7 +591,7 @@ public class testARememberedNoneOpensWithTheCaptionsOff
         {
             collect(built[0].getContentPane(), drawn, own, movable);
 
-            AutonomyEditorPanel panel = built[0].getAutonomyPanel();
+            AutonomyEditorPanel panel = AutonomyEditorPanel.of(built[0]);
 
             opening.mode = panel.getCaptionMode();
             opening.items = panel.getCaptionChoice().getItemCount();

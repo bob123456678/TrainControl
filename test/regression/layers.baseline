@@ -3,8 +3,5 @@
 gui.layout.LayoutLabel -> gui.layouteditor.LayoutEditor
 gui.layout.LayoutPopupWindow -> gui.TrainControlUI
 gui.layouteditor.LayoutEditor -> gui.TrainControlUI
-gui.layouteditor.LayoutEditor -> gui.autonomy.AutonomyBanner
-gui.layouteditor.LayoutEditor -> gui.autonomyeditor.AutonomyEditorPanel
-gui.layouteditor.LayoutEditorTrainDrag -> gui.autonomyeditor.AutonomyEditorPanel
 pin windowNamedOutsideGui 2
 allowed marklin.MarklinControlStation -> gui.Startup   (start-up builds the window an API program asks for: D447 design A)

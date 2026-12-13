@@ -575,7 +575,7 @@ public class testNoSelfRecursiveWrappers
 
     /**
      * What a file reaches into an AutonomyEditorPanel for: each `session`, `promptName(` or `applyLength(` taken from
-     * an expression of that type (a declared name, a `getAutonomyPanel()` or `liveSetupPanel()` call, or a cast).
+     * an expression of that type (a declared name, an `AutonomyEditorPanel.of(..)`, `autonomyMode()` or `liveSetupPanel()` call, or a cast).
      *
      * @param code a file's text without comments
      * @return one entry per hit, "member: the text around it"
@@ -583,7 +583,7 @@ public class testNoSelfRecursiveWrappers
     private static List<String> reachesIntoThePanel(String code)
     {
         StringBuilder expressions = new StringBuilder(
-            "getAutonomyPanel\\s*\\(\\s*\\)|liveSetupPanel\\s*\\(\\s*\\)|\\(\\s*AutonomyEditorPanel\\s*\\)\\s*\\w+\\s*\\)"
+            "AutonomyEditorPanel\\s*\\.\\s*of\\s*\\([^()]*\\)|autonomyMode\\s*\\(\\s*\\)|liveSetupPanel\\s*\\(\\s*\\)|\\(\\s*AutonomyEditorPanel\\s*\\)\\s*\\w+\\s*\\)"
             + "|\\bwindow\\s*\\.\\s*editor\\b");
 
         for (String name : panelNames(code)) expressions.append("|(?<!\\w)").append(java.util.regex.Pattern.quote(name));
@@ -602,13 +602,13 @@ public class testNoSelfRecursiveWrappers
         return hits;
     }
 
-    /** The names a file declares with the type AutonomyEditorPanel: a field, a parameter or a local. */
+    /** Names a file declares as AutonomyEditorPanel or `LayoutEditor.AutonomyMode`: a field, a parameter or a local. */
     private static java.util.Set<String> panelNames(String code)
     {
         java.util.Set<String> names = new java.util.LinkedHashSet<>();
 
         java.util.regex.Matcher declared = java.util.regex.Pattern.compile(
-            "\\bAutonomyEditorPanel\\s+(\\w+)\\s*[;=,)]").matcher(code);
+            "\\b(?:AutonomyEditorPanel|AutonomyMode)\\s+(\\w+)\\s*[;=,)]").matcher(code);
 
         while (declared.find()) names.add(declared.group(1));
 

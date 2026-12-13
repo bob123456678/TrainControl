@@ -685,7 +685,7 @@ public class testTheTailCanBeGivenInTheEditor
         assertTrue(Components.waitFor(() -> Components.onTheEventThread(() ->
         {
             LayoutEditor opened = (LayoutEditor) open.get(ui);
-            return opened != null && f.tile.equals(opened.getAutonomyPanel().tailPickFor());
+            return opened != null && f.tile.equals(AutonomyEditorPanel.of(opened).tailPickFor());
         }), 15000), "no tail pick waits in an editor");
         Components.drain(8);
     }
@@ -771,7 +771,7 @@ public class testTheTailCanBeGivenInTheEditor
     private static void assertThePickEndsOnTheTrainTab() throws Exception
     {
         final LayoutEditor opened = (LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor");
-        SwingUtilities.invokeAndWait(() -> opened.getAutonomyPanel().putToolsDown());
+        SwingUtilities.invokeAndWait(() -> AutonomyEditorPanel.of(opened).putToolsDown());
         Components.drain(8);
         java.awt.Window back = support.StationDoors.showing(org.traincontrol.gui.autonomyeditor.StationSettingsWindow.class);
         assertNotNull(back, "the editor's Station Settings did not come back when the pick ended");
@@ -1060,7 +1060,7 @@ public class testTheTailCanBeGivenInTheEditor
         {
             this.asFound = asFound;
             this.editor = editor;
-            this.panel = editor.getAutonomyPanel();
+            this.panel = AutonomyEditorPanel.of(editor);
             this.tile = tile;
             this.train = train;
             this.lengthWas = lengthWas;

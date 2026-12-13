@@ -13,7 +13,6 @@ import javax.swing.Icon;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.gui.layout.LayoutGrid;
 import org.traincontrol.gui.layout.LayoutLabel;
-import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import javax.swing.SwingUtilities;
 
 /**
@@ -58,7 +57,7 @@ final class LayoutEditorTrainDrag
         // A new press: the click a carry ended without is not coming (a caption's press passes no `beginDrag`).
         editor.ignoreTheClickOf(null);
 
-        AutonomyEditorPanel panel = editor.getAutonomyPanel();
+        LayoutEditor.AutonomyMode panel = editor.autonomyMode();
 
         // A tool waiting for a click takes a click on a train, and a press on one starts no drag
         if (panel == null || panel.isAToolArmed() || panel.setupIsHeldByARun() || editor.grid == null) return false;
@@ -105,7 +104,7 @@ final class LayoutEditorTrainDrag
 
         TileKey to = tileOf(over);
 
-        boolean allowed = editor.getAutonomyPanel().canDropTrain(from, to);
+        boolean allowed = editor.autonomyMode().canDropTrain(from, to);
 
         // The square it came from is not a target: letting go there changes nothing.
         editor.showCaptionDropTarget(to == null || to.equals(from) ? null : over, allowed);
@@ -130,7 +129,7 @@ final class LayoutEditorTrainDrag
 
         TileKey to = tileOf(over);
 
-        if (to != null) editor.getAutonomyPanel().dropTrain(source, to);
+        if (to != null) editor.autonomyMode().dropTrain(source, to);
     }
 
     /**

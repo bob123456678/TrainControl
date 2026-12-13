@@ -1172,7 +1172,7 @@ public class testSeveralStationsAtOnce
 
         editor = frozen.editorOn(far.getPage());
 
-        panel = Components.onTheEventThread(() -> editor.getAutonomyPanel());
+        panel = Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor));
 
         List<TileKey> picks = Arrays.asList(far, two.get(0), two.get(1));
 
@@ -1313,7 +1313,7 @@ public class testSeveralStationsAtOnce
     {
         editor = frozen.editorOn(PAGE);
 
-        panel = Components.onTheEventThread(() -> editor.getAutonomyPanel());
+        panel = Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor));
     }
 
     /** Two plain stations picked together, differing on each of these numbers (1 and 2). */

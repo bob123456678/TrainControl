@@ -57,7 +57,7 @@ public class testTheAutonomyEditorsTriageNotes
         frozen.putBack();
 
         editor = frozen.editorOn(PAGE);
-        panel = Components.onTheEventThread(() -> editor.getAutonomyPanel());
+        panel = Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor));
 
         Components.onTheEventThread(() -> { editor.setBounds(60, 40, 1500, 900); return null; });
     }
@@ -700,7 +700,7 @@ public class testTheAutonomyEditorsTriageNotes
             if (route.equals("editor closes"))
             {
                 editor = frozen.editorOn(PAGE);
-                panel = Components.onTheEventThread(() -> editor.getAutonomyPanel());
+                panel = Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor));
             }
 
             TileKey signal = aSignal();

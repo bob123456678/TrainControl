@@ -6,6 +6,7 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.gui.autonomy.AutonomyLifecycle;
 import org.traincontrol.gui.layout.LayoutMenus;
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.util.I18n;
@@ -79,7 +80,7 @@ public final class EditorWindows
 
     /** As above, then hands {@code then} the editor's autonomy tools once the square is drawn; refused, nothing runs. */
     public void openAutonomyEditor(final TileGraph.TileKey tile, final List<TileGraph.TileKey> related,
-        final Consumer<org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel> then)
+        final Consumer<AutonomyEditorPanel> then)
     {
         openLayoutEditor(tile == null ? null : tile.getPage(), Boolean.TRUE, tile, false, related, then);
     }
@@ -231,7 +232,7 @@ public final class EditorWindows
     private void openLayoutEditor(String page, Boolean autonomy,
         final TileGraph.TileKey reveal, boolean remember,
         final List<TileGraph.TileKey> outline,
-        final Consumer<org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel> then)
+        final Consumer<AutonomyEditorPanel> then)
     {
         if (!ui.isLocalLayout())
         {
@@ -361,13 +362,13 @@ public final class EditorWindows
                         {
                             editor.reveal(reveal);
                             // Outline what the finding names beside it (OB-352), if any
-                            if (outline != null && editor.getAutonomyPanel() != null)
+                            if (outline != null && AutonomyEditorPanel.of(editor) != null)
                             {
-                                editor.getAutonomyPanel().outlineTheNotice(reveal, outline);
+                                AutonomyEditorPanel.of(editor).outlineTheNotice(reveal, outline);
                             }
                             // Not into an editor closed before this ran
                             if (then != null && editor.isDisplayable() && ui.openEditor == editor
-                                && editor.getAutonomyPanel() != null) then.accept(editor.getAutonomyPanel());
+                                && AutonomyEditorPanel.of(editor) != null) then.accept(AutonomyEditorPanel.of(editor));
                         }));
                 }
             }

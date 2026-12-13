@@ -1,5 +1,6 @@
 package ui;
 
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -240,7 +241,7 @@ public class testEveryLanguageFitsThePopups
 
             try
             {
-                Object panel = Components.onTheEventThread(editor::getAutonomyPanel);
+                Object panel = Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor));
                 List<String> asked = new ArrayList<>();
 
                 found.addAll(popup("popup-editor-open", language, m -> null, null,
