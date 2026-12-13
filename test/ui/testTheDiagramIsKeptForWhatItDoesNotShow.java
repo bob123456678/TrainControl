@@ -1832,8 +1832,8 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
      * cleared, or its functions are reset in Locomotive Settings, a route edit the station does not carry leaves the
      * square shown the model's, and a click on it runs the route as it is now.
      *
-     * MUTATION: in `TrainControlUI.syncAfterAnEdit`, leave out the follow of pages read again, and the square runs the
-     * route as it was.
+     * MUTATION: in `TrainControlUI.clearLocIcon`, call `syncAfterAnEdit` in place of `syncAndFollow`, and the square
+     * runs the route as it was.
      */
     @Test(timeOut = 300000)
     public void testAnOwedSyncIsFollowedWhicheverLocomotiveDoorOwedIt() throws Exception
@@ -1899,10 +1899,10 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     }
 
     /**
-     * A route door whose own sync read the pages again draws the diagram once: the sync's follow drew it from the pages
-     * read again, so the door's redraw after it does not draw it a second time.
+     * A route door whose own sync read the pages again draws the diagram once: the sync does not follow, so only the
+     * door's redraw after it draws it.
      *
-     * MUTATION: in `TrainControlUI.redrawRouteSquaresOrRebuild`, rebuild whatever the sync's follow drew, and the diagram
+     * MUTATION: in `TrainControlUI.syncAfterAnEdit`, follow pages read again as `syncAndFollow` does, and the diagram
      * is drawn twice.
      */
     @Test(timeOut = 180000)
@@ -1956,8 +1956,8 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
      * Another door's owed sync, followed on its own thread between a route door's look at the page and its write, does
      * not spare the route door its redraw: the square shown lights with the route as it is now, and a click runs it.
      *
-     * MUTATION: in `TrainControlUI`, make `followedTo` one field shared by every thread, and the other thread's follow
-     * skips the route door's redraw, leaving the square out of the edited route.
+     * MUTATION: in `TrainControlUI.redrawRouteSquaresOrRebuild`, leave out `repaintLayout()` where the pages were read
+     * again, and the square is left out of the edited route.
      */
     @Test(timeOut = 240000)
     public void testARouteDoorAfterAnotherDoorsFollowStillRunsTheRouteAsItIsNow() throws Exception
@@ -1974,7 +1974,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
             final org.traincontrol.base.LayoutDiagram before = ui.shownDiagram();
 
             // Locomotive Settings' function reset runs its owed sync on its own thread, which reads the pages again
-            Thread other = new Thread(ui::syncAfterAnEdit);
+            Thread other = new Thread(ui::syncAndFollow);
             other.start();
             other.join(60000);
             assertTrue(model.getLayout(PAGE) != page, "precondition: the sync did not read the pages again");
@@ -2001,6 +2001,57 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         }
         finally
         {
+            final Route now = model.getRoute(name);
+            if (now != null) model.editRoute(name, name, commands, now.getS88(), now.getTriggerType(), now.isEnabled(),
+                now.getConditions());
+            rebuildThePage();
+        }
+    }
+
+    /**
+     * The follow after Clear Local Locomotive Icon's sync, on the event thread, does not spare a later redraw from an
+     * older page: a route written in between still holds the square shown, so it lights when run.
+     *
+     * MUTATION: in `TrainControlUI.redrawRouteSquaresOrRebuild`, leave out `repaintLayout()` where the pages were read
+     * again, and the square is left out of the edited route.
+     */
+    @Test(timeOut = 240000)
+    public void testAFollowAfterClearingALocomotivesPictureDoesNotSpareALaterRedraw() throws Exception
+    {
+        final LayoutDiagramComponent square = aRouteSquareWhere(route -> route.getRoute().size() > 1 && !route.isLocked());
+        final String name = square.getRoute().getName();
+        final List<org.traincontrol.base.RouteCommand> commands = new ArrayList<>(square.getRoute().getRoute());
+        final Object page = model.getLayout(PAGE);
+        final Locomotive loc = model.getLocomotives().get(0);
+        final String icon = loc.getLocalImageURL();
+
+        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.syncFailedCloseButton"))))
+        {
+            rebuildThePage();
+            final org.traincontrol.base.LayoutDiagram before = ui.shownDiagram();
+
+            // Clear Local Locomotive Icon: its owed sync and its follow run on the event thread
+            ui.clearLocIcon(loc);
+            assertTrue(Components.waitFor(() -> model.getLayout(PAGE) != page, 60000), "precondition: the sync did not"
+                + " read the pages again");
+            Components.settle();
+            Settle.theDiagram(ui);
+
+            // Then a route write and a redraw from an older `before` on the event thread, as syncLocomotiveFrom does
+            final Route now = model.getRoute(name);
+            assertTrue(model.editRoute(name, name, new ArrayList<>(commands.subList(0, commands.size() - 1)),
+                now.getS88(), now.getTriggerType(), now.isEnabled(), now.getConditions()), "precondition: not edited");
+            SwingUtilities.invokeAndWait(() -> ui.redrawRouteSquaresOrRebuild(before));
+            Components.settle();
+            Settle.theDiagram(ui);
+
+            final LayoutLabel label = labelOf(squareNow(square));
+            assertTrue(tilesOf(model.getRoute(name)).contains(label), "the route as it is now does not hold the"
+                + " square shown (it would not light when run)");
+        }
+        finally
+        {
+            loc.setLocalImageURL(icon);
             final Route now = model.getRoute(name);
             if (now != null) model.editRoute(name, name, commands, now.getS88(), now.getTriggerType(), now.isEnabled(),
                 now.getConditions());

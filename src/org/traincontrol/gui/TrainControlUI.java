@@ -6234,19 +6234,19 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     {
         // Owed before the question, so an editor closing in between still finds it
         syncOwed.set(true);
-        final LayoutDiagram before = shownDiagram();
-        int synced = runTheOwedSync();
-        // Whichever door owed it, the diagram, its cache and the page windows follow pages it read again
-        if (before != shownDiagram())
-        {
-            redrawRouteSquaresOrRebuild(before);
-            this.followedTo.set(shownDiagram());
-        }
-        return synced;
+
+        return runTheOwedSync();
     }
 
-    /** The page this thread's owed-sync follow rebuilt the diagram from, so the door that owed it does not rebuild it. */
-    private final ThreadLocal<LayoutDiagram> followedTo = new ThreadLocal<>();
+    /** syncAfterAnEdit for a door that draws nothing after: the diagram, its cache and page windows follow a re-read. */
+    public void syncAndFollow()
+    {
+        final LayoutDiagram before = shownDiagram();
+        syncAfterAnEdit();
+        if (before == shownDiagram()) return;
+        if (SwingUtilities.isEventDispatchThread()) redrawRouteSquaresOrRebuild(before);
+        else SwingUtilities.invokeLater(() -> redrawRouteSquaresOrRebuild(before));
+    }
 
     /**
      * The owed sync, run now unless an editor is open or on its way; SYNC_OWED when it stays owed, another took it, or
@@ -17031,7 +17031,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
             if (Util.isLocIconFile(superseded)) this.locIconActions.deleteLocIconFile(superseded);
 
-            this.syncAfterAnEdit();
+            this.syncAndFollow();
             this.repaintLoc(true, null);
             this.repaintMappings(Collections.singletonList(l), true);
             this.selector.refreshLocSelectorList();
@@ -18610,9 +18610,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         if (before == null || before != shownDiagram())
         {
             followIfReadAgain(before);
-            LayoutDiagram followed = this.followedTo.get();
-            this.followedTo.remove();
-            if (followed == null || followed != shownDiagram()) repaintLayout();
+
+            repaintLayout();
+
             return;
         }
 

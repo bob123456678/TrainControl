@@ -119,7 +119,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
         void repaintAutoLocList(boolean external);
         void repaintLoc(boolean force, List<Locomotive> updatedLocs);
         void pressIsActive(org.traincontrol.automationui.AutonomySession setup, Locomotive train, boolean active);
-        int syncAfterAnEdit();
+        void syncAndFollow();
         void syncLocomotiveFrom(Locomotive l, java.awt.Component asked, Runnable after);
         void applyTrainLength(Locomotive l, int units);
         boolean isAlwaysOnTop();
@@ -839,7 +839,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
 
             main.repaintLoc(true, null);
 
-            if (reset) new Thread(() -> main.syncAfterAnEdit()).start();
+            if (reset) new Thread(main::syncAndFollow).start();
         }
 
         if (notesTab.panel.isDirty()) notesTab.panel.apply(loc);

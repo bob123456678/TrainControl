@@ -821,8 +821,8 @@ public class testDownloadingTheStationsLayout
      * it: after a locomotive's picture is cleared, or its functions are reset in Locomotive Settings, every square on the
      * diagram and in a page window is one of the pages read again.
      *
-     * MUTATION: in `TrainControlUI.syncAfterAnEdit`, leave out the follow of pages read again, and the diagram keeps the
-     * squares of the pages read before.
+     * MUTATION: in `TrainControlUI.clearLocIcon`, call `syncAfterAnEdit` in place of `syncAndFollow`, and the diagram
+     * keeps the squares of the pages read before.
      */
     @Test(timeOut = 240000)
     public void testAnOwedSyncOnTheStationsLayoutIsFollowedWhicheverLocomotiveDoorOwedIt() throws Exception

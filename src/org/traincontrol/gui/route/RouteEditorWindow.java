@@ -94,7 +94,7 @@ public class RouteEditorWindow extends JFrame
     {
         org.traincontrol.model.ViewListener getModel();
         void repaintLayout();
-        int syncAfterAnEdit();
+        void syncAndFollow();
         DiagramHighlights diagramHighlights();
         RouteListPanel routeListPanel();
         java.awt.Frame frame();
@@ -2917,7 +2917,7 @@ public class RouteEditorWindow extends JFrame
             boolean couldCollide = saved == null
                 || !org.traincontrol.marklin.MarklinControlStation.isLocalRouteId(saved.getId());
 
-            if (originalName.isEmpty() && couldCollide && anyRouteCameFromTheStation()) parent.syncAfterAnEdit();
+            if (originalName.isEmpty() && couldCollide && anyRouteCameFromTheStation()) parent.syncAndFollow();
 
             dispose();
         }

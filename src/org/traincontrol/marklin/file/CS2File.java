@@ -2670,8 +2670,8 @@ public final class CS2File
                 catch (Exception | Error worse)
                 {
                     // The placeholder is a courtesy: failing to build one must not cost the rest of the layout.
-                    logMessage(I18n.f("layout.warningPageCouldNotBeRead", name, String.valueOf(worse)),
-                        null, true);
+                    logMessage(I18n.f(overPagesInUse ? "layout.warningPageNotReadPagesKept"
+                        : "layout.warningPageCouldNotBeRead", name, String.valueOf(worse)), null, true);
                 }
                 if (overPagesInUse) break;
             }
