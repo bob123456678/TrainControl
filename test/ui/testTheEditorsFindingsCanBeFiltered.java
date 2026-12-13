@@ -1,5 +1,8 @@
 package ui;
 
+import java.awt.datatransfer.Clipboard;
+import java.awt.datatransfer.DataFlavor;
+import java.awt.datatransfer.StringSelection;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -11,12 +14,15 @@ import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
 import org.testng.SkipException;
 import org.testng.annotations.AfterClass;
+import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
+import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.marklin.MarklinControlStation;
@@ -41,6 +47,9 @@ public class testTheEditorsFindingsCanBeFiltered
 
     private static final String PAGE = "1 - Main";
     private static final String OTHER_PAGE = "2 - Bottom";
+
+    /** Where a click on a notice copies to, a fresh one for each test. */
+    private Clipboard clipboard;
 
     @BeforeClass
     public static void setUpClass() throws Exception
@@ -73,6 +82,20 @@ public class testTheEditorsFindingsCanBeFiltered
         {
             held.close();
         }
+    }
+
+    @BeforeMethod
+    public void useAClipboardOfItsOwn() throws Exception
+    {
+        clipboard = new Clipboard("the test's own");
+
+        Reflect.setStatic(AutonomyConfigurationsPanel.class, "clipboard", clipboard);
+    }
+
+    @AfterMethod(alwaysRun = true)
+    public void giveTheSystemClipboardBack() throws Exception
+    {
+        Reflect.setStatic(AutonomyConfigurationsPanel.class, "clipboard", null);
     }
 
     // ---- claims
@@ -241,7 +264,6 @@ public class testTheEditorsFindingsCanBeFiltered
     public void testTypingNeverSelectsNorCopiesNorJumps() throws Exception
     {
         LayoutEditor editor = anEditor();
-        String was = clipboard();
 
         try
         {
@@ -254,7 +276,7 @@ public class testTheEditorsFindingsCanBeFiltered
 
             String sentinel = "FR-073 sentinel " + System.nanoTime();
 
-            boolean held = setClipboard(sentinel);
+            clipboard.setContents(new StringSelection(sentinel), null);
 
             List<String> all = rows(editor);
             String word = aWord(all, false);
@@ -263,28 +285,27 @@ public class testTheEditorsFindingsCanBeFiltered
 
             assertEquals(list(editor).getSelectedIndex(), -1, "the row selected after typing");
 
-            if (held) assertEquals(clipboard(), sentinel, "the clipboard after typing");
+            assertEquals(clipboard.getData(DataFlavor.stringFlavor), sentinel, "the clipboard after typing");
             assertTrue(events.isEmpty(), "what happened while typing: " + events);
             assertTrue(findings(rows(editor)).size() > 0, "precondition: nothing was left to select");
         }
         finally
         {
-            setClipboard(was);
-
             close(editor);
         }
     }
 
     /**
-     * A click on a filtered row reaches that row's finding, the one the same row reaches unfiltered.
+     * A click on a filtered row reaches that row's finding, the one the same row reaches unfiltered, and copies that
+     * row's text (MT-767).
      *
-     * MUTATION: in `section`, skip `findingTiles.add(...)` for the rows after the first; this fails.
+     * MUTATION: in `section`, skip `findingTiles.add(...)` for the rows after the first; this fails.  So does dropping
+     * the copy from `AutonomyEditorPanel`'s selection listener.
      */
     @Test
     public void testAClickOnAFilteredRowReachesItsFinding() throws Exception
     {
         LayoutEditor editor = anEditor();
-        String was = clipboard();
 
         try
         {
@@ -330,6 +351,9 @@ public class testTheEditorsFindingsCanBeFiltered
                 assertEquals(reached, java.util.Collections.singletonList(expected.get(row)),
                     "the square the filtered row \"" + row + "\" reached");
 
+                assertEquals(clipboard.getData(DataFlavor.stringFlavor), row.trim(),
+                    "what a click on the filtered row \"" + row + "\" copied (MT-767)");
+
                 clicked++;
 
                 SwingUtilities.invokeAndWait(() -> list(editor).clearSelection());
@@ -339,8 +363,6 @@ public class testTheEditorsFindingsCanBeFiltered
         }
         finally
         {
-            setClipboard(was);
-
             close(editor);
         }
     }
@@ -773,39 +795,6 @@ public class testTheEditorsFindingsCanBeFiltered
     private static void click(LayoutEditor editor, int row) throws Exception
     {
         SwingUtilities.invokeAndWait(() -> list(editor).setSelectedIndex(row));
-    }
-
-    private static String clipboard()
-    {
-        try
-        {
-            return (String) java.awt.Toolkit.getDefaultToolkit().getSystemClipboard()
-                .getData(java.awt.datatransfer.DataFlavor.stringFlavor);
-        }
-        catch (Exception e)
-        {
-            return "";
-        }
-    }
-
-    /** Best effort: another program may hold the clipboard; whether it took is the answer. */
-    private static boolean setClipboard(String text)
-    {
-        java.awt.datatransfer.StringSelection s = new java.awt.datatransfer.StringSelection(text == null ? "" : text);
-
-        return support.Components.waitFor(() ->
-        {
-            try
-            {
-                java.awt.Toolkit.getDefaultToolkit().getSystemClipboard().setContents(s, s);
-
-                return true;
-            }
-            catch (IllegalStateException busy)
-            {
-                return false;
-            }
-        }, 500);
     }
 
     /** The listener a panel holds for one of the editor's own reopenings, by its field's name. */

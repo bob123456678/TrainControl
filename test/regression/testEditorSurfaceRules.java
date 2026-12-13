@@ -1522,15 +1522,16 @@ public class testEditorSurfaceRules
             + " before and they did not agree; the point of the fix was that there is one (RGD-C5)");
     }
     /**
-     * The system clipboard has two doors, the notice copy and the drag; the clipboard tests swap the first for a
-     * clipboard of their own, so a third door (an export that copies, say) would go unseen by them.
+     * The system clipboard has one door, `AutonomyConfigurationsPanel.copyToClipboard`, for the notices and the drag;
+     * the clipboard tests swap it for a clipboard of their own, so a second door (an export that copies, say) would go
+     * unseen by them.
      *
      * MUTATION: call `getSystemClipboard()` in any other production class and this fails.
      */
     @Test
-    public void testTheSystemClipboardHasTwoDoors()
+    public void testTheSystemClipboardHasOneDoor()
     {
-        assertEquals(SourceOf.occurrences("getSystemClipboard()"), 2, "a new door to the system clipboard");
+        assertEquals(SourceOf.occurrences("getSystemClipboard()"), 1, "a new door to the system clipboard");
     }
 
     /**
@@ -1539,25 +1540,26 @@ public class testEditorSurfaceRules
      * matters because `setContents` throws `IllegalStateException` while another application holds the clipboard,
      * which would leave the mouse handler between a cut and the paste, deleting a mapping.
      *
-     * MUTATION: removing the try fails the second assertion; removing the write fails the first.
+     * The drag writes through the clipboard's one door, whose catch returns the failure for the drag to log.
+     *
+     * MUTATION: removing the door's try fails the second assertion; removing the drag's write fails the first.
      */
     @Test
     public void testTheDragPutsTheNameOnTheClipboardSafely() throws Exception
     {
-        String drag = codeOf("public void setCopyTarget(JButton button, boolean cut)");
-
-        int wrote = drag.indexOf("getSystemClipboard()");
-
-        assertTrue(wrote >= 0,
+        assertTrue(codeOf("public void setCopyTarget(JButton button, boolean cut)")
+            .contains("AutonomyConfigurationsPanel.copyToClipboard(copyTarget.getName())"),
             "starting a drag no longer puts the locomotive name on the system clipboard. That is"
             + " deliberate - Adam, 2026-09-07: \"c26 is deliberate, that is the dragging"
             + " functionality you implemented on the keyboard\" - so removing it is a regression,"
             + " not a tidy-up");
 
         // THE CATCH IS AFTER THE WRITE, and names what it tolerates: any unrelated try earlier would satisfy "a try".
-        int caught = drag.indexOf("catch (IllegalStateException", wrote);
+        String door = codeOf("public static RuntimeException copyToClipboard(String text)");
+        int wrote = door.indexOf("setContents(");
+        int caught = door.indexOf("catch (IllegalStateException", wrote);
 
-        assertTrue(caught > wrote,
+        assertTrue(wrote >= 0 && caught > wrote,
             "the clipboard write is not wrapped in a catch for the clipboard being unavailable. It"
             + " throws whenever another application is holding it, and it runs AFTER a cut has emptied"
             + " the source key - so a transient lock on somebody else's clipboard deletes a mapping"
