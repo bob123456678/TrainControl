@@ -216,6 +216,7 @@ import org.traincontrol.gui.widgets.TurningArc;
 import org.traincontrol.gui.widgets.TabIcons;
 import org.traincontrol.gui.util.CoalescedWorker;
 import org.traincontrol.gui.util.RouteConflict;
+import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.gui.util.SystemClipboard;
 import org.traincontrol.model.View;
 import org.traincontrol.model.ViewListener;
@@ -16081,10 +16082,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** This window, where the one a door was pressed from has closed or gone to the taskbar, hiding what it owns. */
     public java.awt.Window stillShowing(java.awt.Window asked)
     {
-        final boolean showing = asked != null && asked.isShowing()
-            && (!(asked instanceof java.awt.Frame) || (((java.awt.Frame) asked).getExtendedState() & java.awt.Frame.ICONIFIED) == 0);
-
-        return showing ? asked : this;
+        return (java.awt.Window) Dialogs.owner(asked, this);
     }
 
     /**

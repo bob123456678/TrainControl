@@ -25,6 +25,7 @@ import org.traincontrol.base.Accessory;
 import org.traincontrol.base.DeviceTile;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.automationui.TileOverlay;
+import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.gui.util.MenuClosingClick;
 import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.gui.util.RouteConflict;
@@ -389,19 +390,16 @@ public final class LayoutLabel extends JLabel implements DeviceTile
                                             I18n.t("ui.cancel")
                                         };
 
-                                        int choice = JOptionPane.showOptionDialog(
-                                            tcUI.stillShowing(asked),
+                                        int choice = Dialogs.option(
+                                            asked, tcUI.frame(),
                                             I18n.t("layout.ui.confirmAccessorySwitchPowerOff"),
                                             I18n.t("layout.ui.dialogPleaseConfirm"),
                                             JOptionPane.YES_NO_CANCEL_OPTION,
                                             JOptionPane.QUESTION_MESSAGE,
-                                            null,
                                             options,
                                             options[0]
                                         );
-
-                                        // Anything but the two yeses is a no: Escape or the close box answers
-                                        // CLOSED_OPTION (-1), and closing a confirmation must not throw the accessory.
+                                        // Anything but the two yeses is a no: closing the question must not throw the accessory.
                                         switch (choice)
                                         {
                                             case 0: // Power on, then proceed
@@ -422,7 +420,6 @@ public final class LayoutLabel extends JLabel implements DeviceTile
                                     if (tcUI.getModel().hasAutoLayout() && tcUI.getModel().isAutonomyRunning())
                                     {
                                         Collection<Accessory> activeAccs = tcUI.getModel().getAutoLayout().getActiveAccs();
-                                        
                                         // The protecting-signal half: a platform's protecting signal is usually driven
                                         // by occupancy, so a route setting it green is refused and a click must be too.
                                         // Asked of the layout so this and MarklinRoute.heldReason cannot drift; only
@@ -442,21 +439,18 @@ public final class LayoutLabel extends JLabel implements DeviceTile
                                                 I18n.t("ui.cancel")
                                             };
 
-                                            int choice = JOptionPane.showOptionDialog(
-                                                tcUI.stillShowing(asked),
+                                            int choice = Dialogs.option(
+                                                asked, tcUI.frame(),
                                                 protecting
                                                     ? I18n.t("layout.ui.confirmAccessoryProtecting")
                                                     : I18n.t("layout.ui.confirmAccessoryActiveRoute"),
                                                 I18n.t("layout.ui.dialogPleaseConfirm"),
                                                 JOptionPane.YES_NO_CANCEL_OPTION,
                                                 JOptionPane.QUESTION_MESSAGE,
-                                                null,
                                                 options,
                                                 options[0]
                                             );
-                                            
-                                            // As above, and more so: the accessory is part of a route running right
-                                            // now.  Escape must not throw the turnout under that train.
+                                            // As above: Escape must not throw a turnout under a running route.
                                             switch (choice)
                                             {
                                                 case 0: // ok
