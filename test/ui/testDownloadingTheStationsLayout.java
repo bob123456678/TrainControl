@@ -860,6 +860,49 @@ public class testDownloadingTheStationsLayout
     }
 
     /**
+     * On the station's layout a Sync says how many pages the station added, removed or renamed, never that everything
+     * matches, and says no pages for a station whose pages are as they were.
+     *
+     * MUTATION: in `ManualSync.pressedSync`, leave `answered[6]` at nought, and the dropped pages go unsaid; or count the
+     * pages by object rather than by ID and name, and the unchanged pages are said to have changed.
+     */
+    @Test(timeOut = 240000)
+    public void testASyncOnTheStationsLayoutSaysWhenItsPagesChanged() throws Exception
+    {
+        final String unchanged = I18n.t("ui.infoSyncPages").replace("{0}", "");
+
+        assertTrue(rig.model.getLayoutList().containsAll(java.util.Arrays.asList("Startpackung", "Something")),
+            "precondition: the station's pages are not as in its index: " + rig.model.getLayoutList());
+
+        try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
+        {
+            SwingUtilities.invokeLater(() -> ui.doSync(ui));
+            assertTrue(answering.awaitAsked(1, 60000), "the Sync said nothing");
+            Components.settle();
+
+            assertFalse(answering.asked().get(0).contains(unchanged), "pages read again as they were are said to have"
+                + " changed: " + answering.asked().get(0));
+
+            // Startpackung and Something dropped
+            servedIndex = "[gleisbild]\nversion\n .major=1\ngroesse\n .width=28\nseite\n .id=2\n .name=Main\nseite\n"
+                + " .id=4\n .name=Main Layout\n";
+            SwingUtilities.invokeLater(() -> ui.doSync(ui));
+            assertTrue(answering.awaitAsked(2, 60000), "the second Sync said nothing");
+            Components.settle();
+
+            String said = answering.asked().get(1);
+
+            assertEquals(rig.model.getLayoutList().size(), 2, "precondition: the Sync did not drop the two pages");
+            assertTrue(said.contains(I18n.f("ui.infoSyncPages", 2)), "the Sync did not say two pages changed: " + said);
+            assertFalse(said.contains(I18n.t("ui.infoSyncNothingDiffers")), "the Sync said everything matches: " + said);
+        }
+        finally
+        {
+            servedIndex = null;
+        }
+    }
+
+    /**
      * A Sync that removes or adds a page before the one shown leaves the Track Diagram tab on that page, found by name as
      * a page window finds its own.
      *

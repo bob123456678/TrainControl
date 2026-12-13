@@ -475,6 +475,9 @@ Tab icons provided by Freepik.
             - Fixed a bug where the first locomotive was already chosen, so `OK` used it, when you opened `Another Locomotive...` in the `Train` list on the `Train Placement` tab of `Station Settings`.
             - Fixed a bug where the buttons and words were cut off when you made a window for choosing locomotives small in `Station Settings`.
             - Fixed a bug where the chosen locomotive scrolled out of sight when you cleared `Find` in a window for choosing a locomotive in `Station Settings`.
+            - Fixed a bug where the home locomotive was out of sight, far down the list, when you opened `Another Locomotive...` for `Home locomotive` in `Station Settings`.
+            - Fixed a bug where `OK` stayed lit while `Find` showed no locomotive in a window for choosing a locomotive in `Station Settings`.
+            - Fixed a bug where an empty gray band, not more locomotives, filled the window when you made a window for choosing locomotives larger in `Station Settings`.
             - Fixed a bug where the pencil and red X of `Exit guard signal` and `Entry guard signal` did not line up when their signal numbers had different lengths in `Station Settings`.
             - Fixed a bug where tips, messages and log lines about home locomotives, among them the question for choosing one, named `Return Home` differently from its button, in English as well as when you used TrainControl in another language.
         - Automation API
@@ -484,7 +487,8 @@ Tab icons provided by Freepik.
         - Central Station
             - Fixed a bug where the search for the Central Station could not be canceled when you pressed `Auto-Detect` at start-up.
             - Fixed a bug where the track diagram kept outdated switch addresses and protocols when you used `Sync Database w/ Central Station` on the Central Station's layout.
-            - Fixed a bug where there was no busy sign, and no message when the picture could not be read, when you cropped a locomotive's Central Station picture in `Locomotive Settings`.
+            - Fixed a bug where the message said everything matched when you used `Sync Database w/ Central Station` after pages were added, removed or renamed on the Central Station or in the layout folder.
+            - Fixed a bug where there was no busy sign, and no error message saying what to do when the picture could not be read, when you cropped a locomotive's Central Station picture in `Locomotive Settings`.
             - Fixed a bug where a failed sync showed no message when TrainControl synced on its own after you changed a route or a locomotive.
         - Locomotive Control
             - Fixed a bug where a function button showed the previous locomotive's icon when you changed locomotives before its icons had loaded in the main window.

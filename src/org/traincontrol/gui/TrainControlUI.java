@@ -5707,7 +5707,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         new Thread(() ->
         {
             // A pressed Sync is the main Sync asking about this locomotive's row alone (FR-249), off the event thread
-            int[] answered = new int[6];
+            int[] answered = new int[7];
             int pressed = asked != null ? new ManualSync(this).asking(l).pressedSync(asked, answered) : 0;
             SwingUtilities.invokeLater(() -> {
                 int synced = asked != null ? pressed : this.syncWithCS2();
@@ -13625,7 +13625,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 // re-enabling pass below.  Reported as -1, the failure code this method already tells the user about;
                 // the log has the reason.
                 Integer syncResult;
-                final int[] answered = new int[6];
+                final int[] answered = new int[7];
                 try
                 {
                     syncResult = c == null ? this.runTheOwedSync() : new ManualSync(this).pressedSync(c, answered);
