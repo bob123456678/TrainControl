@@ -29,12 +29,14 @@ import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel;
 import org.traincontrol.gui.autonomy.JsonExportPanel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.util.I18n;
 import static regression.testTheImportDoorReadsAnOldFile.openTheWindow;
 import support.Components;
 import support.Reflect;
+import support.SourceOf;
 
 /**
  * The Autonomy and Routes menus after the menu review: every item that moved, was renamed or is new reaches the door
@@ -803,38 +805,29 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
 
     /**
      * Export Routes opens its Save window: a save writes the routes' JSON to the file, a cancel ends the export with no
-     * panel, and neither copies anything to the system clipboard.
+     * panel, and neither copies anything to the clipboard.  The program's copies go to a clipboard of the test's own
+     * (the desktop's is shared with every program, which may hold it open for as long as it likes), and the export's
+     * code names no clipboard, so a copy that goes around that one shows too.
      *
-     * MUTATION: in `TrainControlUI.showExport`, copy the export to the clipboard once the panel closes, or in
-     * `JsonExportPanel.save`, write nothing, and this fails.
+     * MUTATION: in `TrainControlUI.showExport`, copy the export with `AutonomyConfigurationsPanel.copyNoticeToClipboard`
+     * (or to the system clipboard) once the panel closes, or in `JsonExportPanel.save`, write nothing, and this fails.
      */
     @Test
     public void testExportRoutesSavesTheJsonAndLeavesTheClipboardAlone() throws Exception
     {
+        assertFalse(SourceOf.withoutComments(SourceOf.body("private void showExport(")).contains("Clipboard")
+            || SourceOf.withoutComments(SourceOf.fileDeclaring("public class JsonExportPanel")).contains("Clipboard"),
+            "the export's code uses a clipboard: Export Routes must not copy the routes' JSON");
+
         onItsOwnWindow(ui ->
         {
-            final java.awt.datatransfer.Clipboard clipboard = java.awt.Toolkit.getDefaultToolkit().getSystemClipboard();
-            final java.awt.datatransfer.Transferable[] before = {null};
+            final java.awt.datatransfer.Clipboard clipboard = new java.awt.datatransfer.Clipboard("the test's own");
             final JMenuItem door = (JMenuItem) Reflect.get(TrainControlUI.class, ui, "exportRoutesMenuItem");
             final String json = ui.getModel().exportRoutes();
             final java.io.File folder = java.nio.file.Files.createTempDirectory("tc-export-routes").toFile();
             final java.io.File into = new java.io.File(folder, "routes.json");
 
-            // A known text first, so a copy shows; the clipboard is shared with every program, so a busy one is asked
-            // again, and only the routes' JSON counts as a copy.
-            assertTrue(Components.waitFor(() ->
-            {
-                try
-                {
-                    before[0] = clipboard.getContents(null);
-                    clipboard.setContents(new java.awt.datatransfer.StringSelection("FR-262 marker"), null);
-                    return true;
-                }
-                catch (IllegalStateException busy)
-                {
-                    return false;
-                }
-            }, 10000), "precondition: the system clipboard cannot be opened");
+            Reflect.setStatic(AutonomyConfigurationsPanel.class, "clipboard", clipboard);
 
             try (Doors doors = new Doors())
             {
@@ -860,44 +853,16 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
                 assertFalse(Components.waitFor(() -> doors.seen.size() > asked + 1 || aWindowShows(JsonExportPanel.class),
                     1000), "a panel followed Cancel: " + doors.seen);
 
-                final Object[] now = {null};
+                final java.awt.datatransfer.Transferable now = clipboard.getContents(null);
 
-                assertTrue(Components.waitFor(() ->
-                {
-                    try
-                    {
-                        now[0] = clipboard.getData(java.awt.datatransfer.DataFlavor.stringFlavor);
-                        return true;
-                    }
-                    catch (IllegalStateException busy)
-                    {
-                        return false;
-                    }
-                    catch (Exception notText)
-                    {
-                        return true;
-                    }
-                }, 10000), "the system clipboard cannot be read back");
-
-                assertFalse(json.equals(now[0]), "Export Routes copied the routes' JSON to the clipboard");
+                assertFalse(now != null && json.equals(now.getTransferData(java.awt.datatransfer.DataFlavor.stringFlavor)),
+                    "Export Routes copied the routes' JSON to the clipboard");
             }
             finally
             {
+                Reflect.setStatic(AutonomyConfigurationsPanel.class, "clipboard", null);
                 into.delete();
                 folder.delete();
-
-                if (before[0] != null) Components.waitFor(() ->
-                {
-                    try
-                    {
-                        clipboard.setContents(before[0], null);
-                        return true;
-                    }
-                    catch (IllegalStateException busy)
-                    {
-                        return false;
-                    }
-                }, 5000);
             }
         });
     }

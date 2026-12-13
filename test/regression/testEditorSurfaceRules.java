@@ -1522,6 +1522,18 @@ public class testEditorSurfaceRules
             + " before and they did not agree; the point of the fix was that there is one (RGD-C5)");
     }
     /**
+     * The system clipboard has two doors, the notice copy and the drag; the clipboard tests swap the first for a
+     * clipboard of their own, so a third door (an export that copies, say) would go unseen by them.
+     *
+     * MUTATION: call `getSystemClipboard()` in any other production class and this fails.
+     */
+    @Test
+    public void testTheSystemClipboardHasTwoDoors()
+    {
+        assertEquals(SourceOf.occurrences("getSystemClipboard()"), 2, "a new door to the system clipboard");
+    }
+
+    /**
      * Dragging a locomotive puts its name on the clipboard, and cannot fail because of it.  The write is deliberate
      * (Adam: **"c26 is deliberate, that is the dragging functionality you implemented on the keyboard."**); the guard
      * matters because `setContents` throws `IllegalStateException` while another application holds the clipboard,

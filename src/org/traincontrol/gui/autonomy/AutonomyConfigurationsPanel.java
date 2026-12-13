@@ -10,6 +10,7 @@ import java.awt.Font;
 import java.awt.GridBagConstraints;
 import java.awt.GridLayout;
 import java.awt.Toolkit;
+import java.awt.datatransfer.Clipboard;
 import java.awt.datatransfer.StringSelection;
 import java.io.File;
 import java.io.IOException;
@@ -1891,6 +1892,9 @@ public class AutonomyConfigurationsPanel extends JPanel
         }
     }
 
+    /** Where copies go: the system clipboard, or a test's own, which no other program can hold open. */
+    private static volatile Clipboard clipboard;
+
     /**
      * Puts a clicked notice on the clipboard as the list shows it, unindented, for both lists of notices (MT-767); a
      * busy or missing clipboard is silently skipped.
@@ -1907,7 +1911,9 @@ public class AutonomyConfigurationsPanel extends JPanel
         {
             StringSelection selection = new StringSelection(plain);
 
-            Toolkit.getDefaultToolkit().getSystemClipboard().setContents(selection, selection);
+            if (clipboard == null) clipboard = Toolkit.getDefaultToolkit().getSystemClipboard();
+
+            clipboard.setContents(selection, selection);
         }
         catch (IllegalStateException | java.awt.HeadlessException | SecurityException e)
         {
