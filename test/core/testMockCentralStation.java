@@ -86,6 +86,12 @@ public class testMockCentralStation
     /** How many layout pages the mock was asked for. */
     private static final AtomicInteger pageRequests = new AtomicInteger();
 
+    /** Page requests past this count are not found, as from a station failing part way through its pages. */
+    private static volatile int pagesAnswered = Integer.MAX_VALUE;
+
+    /** A page path suffix served as the page a station emptied: its header and nothing on it. */
+    private static volatile String emptiedPage;
+
     /** Syncs read the diagrams from a copy of the fixture, as from a user's own folder, unless a test points them here. */
     private static support.LayoutSandbox sandbox;
 
@@ -159,6 +165,11 @@ public class testMockCentralStation
         if (forcedBody != null)
         {
             body = forcedBody.getBytes("UTF-8");
+        }
+        else if (emptiedPage != null && exchange.getRequestURI().getPath().endsWith(emptiedPage))
+        {
+            pageRequests.incrementAndGet();
+            body = "[gleisbildseite]\nversion\n .major=1\n".getBytes("UTF-8");
         }
         else if (exchange.getRequestURI().getPath().endsWith("/geraet.vrs"))
         {
@@ -263,7 +274,7 @@ public class testMockCentralStation
 
         if (pages >= 0)
         {
-            pageRequests.incrementAndGet();
+            if (pageRequests.incrementAndGet() > pagesAnswered) return null;
 
             return new File("test/test_layout/config/gleisbilder", path.substring(pages + "/gleisbilder/".length()));
         }
@@ -1174,6 +1185,129 @@ public class testMockCentralStation
         {
             damagedPath = null;
             slow = false;
+        }
+    }
+
+    /**
+     * On the station's own layout, an answer that is not a layout is a read that failed, as one cut short is: the pages
+     * in use are kept and the sync says it was partial (D478).  A page the station emptied keeps its header and comes
+     * through empty.
+     *
+     * MUTATION: in `CS2File.parseLayout`, skip `requireTheHeader`, and the page of rubbish replaces the page in use.
+     */
+    @Test
+    public void testAnAnswerThatIsNotALayoutKeepsThePagesInUse() throws Exception
+    {
+        java.util.prefs.Preferences prefs = org.traincontrol.gui.TrainControlUI.getPrefs();
+        String folder = prefs.get(org.traincontrol.gui.TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, "");
+        String was = TestStationAddress.get();
+        String page = "/gleisbilder/2 - Bottom.cs2";
+
+        try
+        {
+            prefs.remove(org.traincontrol.gui.TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF);
+            TestStationAddress.set(address);
+            model.clearLayouts();
+            assertTrue(model.syncWithCS2() >= 0, "precondition: the first sync failed: " + model.getLastSyncError());
+            assertFalse(model.getLayout("2 - Bottom").getAll().isEmpty(), "precondition: the page has squares");
+
+            for (String[] broken : new String[][] {{"garbled", "/gleisbild.cs2"}, {"garbled", page},
+                {"cut short", "/gleisbild.cs2"}, {"cut short", page}})
+            {
+                List<String> pages = new java.util.ArrayList<>(model.getLayoutList());
+                org.traincontrol.base.LayoutDiagram inUse = model.getLayout("2 - Bottom");
+
+                if ("garbled".equals(broken[0])) garbledPath = broken[1];
+                else
+                {
+                    damagedPath = broken[1];
+                    cutShort = true;
+                }
+
+                try
+                {
+                    model.syncWithCS2();
+                }
+                finally
+                {
+                    garbledPath = null;
+                    damagedPath = null;
+                }
+
+                String answer = broken[1] + " " + broken[0];
+                assertTrue(model.wasLastSyncPartial(), "the sync did not say it was partial after " + answer);
+                assertEquals(model.getLayoutList(), pages, "the pages in use were not kept after " + answer);
+                assertSame(model.getLayout("2 - Bottom"), inUse, "the page in use was replaced after " + answer);
+            }
+
+            emptiedPage = page;
+            model.syncWithCS2();
+
+            assertFalse(model.wasLastSyncPartial(), "a page the station emptied was taken for a read that failed");
+            assertTrue(model.getLayout("2 - Bottom").getAll().isEmpty(), "the page the station emptied kept its squares");
+            assertFalse(model.getLayout("1 - Main").getAll().isEmpty(), "the other pages did not come through");
+        }
+        finally
+        {
+            emptiedPage = null;
+            TestStationAddress.set(was);
+            prefs.put(org.traincontrol.gui.TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, folder);
+            model.refreshLayouts();
+        }
+    }
+
+    /**
+     * On the station's own layout one page that fails keeps every page in use, so the read stops there: a station
+     * failing from its second page on is not asked for the rest, each of which can cost the full read timeout.  The log
+     * says the pages in use were kept, not that the page is shown blank.
+     *
+     * MUTATION: in `CS2File.parseLayout`, drop the `break` after a page that failed, and every page is asked; or log
+     * `layout.warningPageCouldNotBeRead` there too, and the log says the page is shown blank.
+     */
+    @Test
+    public void testAReadOverPagesInUseStopsAtThePageThatFails() throws Exception
+    {
+        java.util.prefs.Preferences prefs = org.traincontrol.gui.TrainControlUI.getPrefs();
+        String folder = prefs.get(org.traincontrol.gui.TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, "");
+        String was = TestStationAddress.get();
+        List<String> logged = java.util.Collections.synchronizedList(new LinkedList<>());
+        java.util.logging.Handler tap = support.LogTap.messagesInto(logged);
+        java.util.logging.Logger station = java.util.logging.Logger.getLogger(
+            org.traincontrol.marklin.MarklinControlStation.class.getName());
+
+        try
+        {
+            prefs.remove(org.traincontrol.gui.TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF);
+            TestStationAddress.set(address);
+            model.clearLayouts();
+            assertTrue(model.syncWithCS2() >= 0, "precondition: the first sync failed: " + model.getLastSyncError());
+            List<String> pages = new java.util.ArrayList<>(model.getLayoutList());
+            assertTrue(pages.size() > 3, "precondition: the station has a few pages: " + pages);
+            station.addHandler(tap);
+
+            int before = pageRequests.get();
+            pagesAnswered = before + 1;
+            model.syncWithCS2();
+
+            assertTrue(pageRequests.get() - before <= 2, "the sync asked for " + (pageRequests.get() - before - 2)
+                + " more pages after the first that failed");
+            assertTrue(model.wasLastSyncPartial(), "the sync did not say it was partial");
+            assertEquals(model.getLayoutList(), pages, "the pages in use were not kept");
+
+            String kept = org.traincontrol.util.I18n.t("layout.warningPageNotReadPagesKept").replaceAll(".*\\{1\\}", "");
+            String blank = org.traincontrol.util.I18n.t("layout.warningPageCouldNotBeRead").replaceAll(".*\\{1\\}", "");
+            assertTrue(logged.stream().anyMatch(line -> line.endsWith(kept)), "the log does not say the pages in use"
+                + " were kept: " + logged);
+            assertFalse(logged.stream().anyMatch(line -> line.endsWith(blank)), "the log says a page is shown blank: "
+                + logged);
+        }
+        finally
+        {
+            station.removeHandler(tap);
+            pagesAnswered = Integer.MAX_VALUE;
+            TestStationAddress.set(was);
+            prefs.put(org.traincontrol.gui.TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, folder);
+            model.refreshLayouts();
         }
     }
 

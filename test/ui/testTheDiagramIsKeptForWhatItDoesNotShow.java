@@ -1827,6 +1827,236 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         return found;
     }
 
+    /**
+     * A door's own sync that reads the pages again is followed whichever door owed it: after a locomotive's picture is
+     * cleared, or its functions are reset in Locomotive Settings, a route edit the station does not carry leaves the
+     * square shown the model's, and a click on it runs the route as it is now.
+     *
+     * MUTATION: in `TrainControlUI.clearLocIcon`, call `syncAfterAnEdit` in place of `syncAndFollow`, and the square
+     * runs the route as it was.
+     */
+    @Test(timeOut = 300000)
+    public void testAnOwedSyncIsFollowedWhicheverLocomotiveDoorOwedIt() throws Exception
+    {
+        final LayoutDiagramComponent square = aRouteSquareWhere(route -> route.getRoute().size() > 1 && !route.isLocked());
+        final String name = square.getRoute().getName();
+        final List<org.traincontrol.base.RouteCommand> commands = new ArrayList<>(square.getRoute().getRoute());
+        final Locomotive loc = model.getLocomotives().get(0);
+        final int whole = commandsOnAClick(labelOf(square));
+
+        try
+        {
+            for (String door : new String[] {"clearing a locomotive's picture", "resetting its functions"})
+            {
+                final Object page = model.getLayout(PAGE);
+
+                if (door.startsWith("clearing")) ui.clearLocIcon(loc);
+                else support.SettingsWindow.resetTheFunctions(ui, loc);
+
+                try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.syncFailedCloseButton"))))
+                {
+                    assertTrue(Components.waitFor(() -> model.getLayout(PAGE) != page, 30000), "precondition: the sync"
+                        + " after " + door + " did not read the pages again");
+                    Components.settle();
+                    Settle.theDiagram(ui);
+                }
+
+                shortenAndRedrawFrom(ui.shownDiagram(), name, commands);
+
+                final LayoutDiagramComponent shown = squareNow(square);
+                assertTrue(model.getLayout(PAGE).getAll().stream().anyMatch(c -> c == shown), "after " + door + " and a"
+                    + " route edit, the square shown is not the model's");
+                assertSame(shown.getRoute(), model.getRoute(name), "after " + door + " and a route edit, the square"
+                    + " shown is not on the route as it is now");
+                final int clicked = commandsOnAClick(labelOf(shown));
+                rebuildThePage();
+                final int edited = commandsOnAClick(labelOf(squareNow(square)));
+                assertNotEquals(edited, whole, "precondition: the edit to " + name + " did not change what it sends");
+                assertEquals(clicked, edited, "after " + door + " and a route edit, a click on " + name + " did not run"
+                    + " the route as it is now");
+
+                restoreTheRoute(name, commands);
+                rebuildThePage();
+            }
+        }
+        finally
+        {
+            restoreTheRoute(name, commands);
+            support.SettingsWindow.closeIfOpen();
+            rebuildThePage();
+        }
+    }
+
+    /**
+     * A route door whose own sync read the pages again draws the diagram once: the sync does not follow, so only the
+     * door's redraw after it draws it.
+     *
+     * MUTATION: in `TrainControlUI.syncAfterAnEdit`, follow pages read again as `syncAndFollow` does, and the diagram
+     * is drawn twice.
+     */
+    @Test(timeOut = 180000)
+    public void testARouteDoorWhoseSyncReadThePagesAgainDrawsTheDiagramOnce() throws Exception
+    {
+        final JPanel inner = (JPanel) WindowField.of(ui, "InnerLayoutPanel");
+        final AtomicInteger drawn = new AtomicInteger();
+        final java.awt.event.ContainerListener counting = new java.awt.event.ContainerAdapter()
+        {
+            @Override
+            public void componentAdded(java.awt.event.ContainerEvent e)
+            {
+                drawn.incrementAndGet();
+            }
+        };
+        final Object page = model.getLayout(PAGE);
+
+        SwingUtilities.invokeAndWait(() -> inner.addContainerListener(counting));
+
+        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.syncFailedCloseButton"))))
+        {
+            rebuildThePage();
+            final int once = drawn.getAndSet(0);
+
+            // What a route door does off the event thread: its sync, then its redraw from the page shown before
+            Thread door = new Thread(() ->
+            {
+                org.traincontrol.base.LayoutDiagram before = ui.shownDiagram();
+                ui.syncAfterAnEdit();
+                ui.redrawRouteSquaresOrRebuild(before);
+            });
+            door.start();
+            door.join(60000);
+
+            assertTrue(model.getLayout(PAGE) != page, "precondition: the sync did not read the pages again");
+            Components.settle();
+            Settle.theDiagram(ui);
+            Components.settle();
+
+            assertTrue(once > 0, "precondition: drawing the page added nothing to the diagram");
+            assertEquals(drawn.get(), once, "the route door drew the diagram again after its sync's follow drew it");
+        }
+        finally
+        {
+            SwingUtilities.invokeAndWait(() -> inner.removeContainerListener(counting));
+            rebuildThePage();
+        }
+    }
+
+    /**
+     * Another door's owed sync, followed on its own thread between a route door's look at the page and its write, does
+     * not spare the route door its redraw: the square shown lights with the route as it is now, and a click runs it.
+     *
+     * MUTATION: in `TrainControlUI.redrawRouteSquaresOrRebuild`, leave out `repaintLayout()` where the pages were read
+     * again, and the square is left out of the edited route.
+     */
+    @Test(timeOut = 240000)
+    public void testARouteDoorAfterAnotherDoorsFollowStillRunsTheRouteAsItIsNow() throws Exception
+    {
+        final LayoutDiagramComponent square = aRouteSquareWhere(route -> route.getRoute().size() > 1 && !route.isLocked());
+        final String name = square.getRoute().getName();
+        final List<org.traincontrol.base.RouteCommand> commands = new ArrayList<>(square.getRoute().getRoute());
+        final Object page = model.getLayout(PAGE);
+
+        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.syncFailedCloseButton"))))
+        {
+            rebuildThePage();
+            final int whole = commandsOnAClick(labelOf(squareNow(square)));
+            final org.traincontrol.base.LayoutDiagram before = ui.shownDiagram();
+
+            // Locomotive Settings' function reset runs its owed sync on its own thread, which reads the pages again
+            Thread other = new Thread(ui::syncAndFollow);
+            other.start();
+            other.join(60000);
+            assertTrue(model.getLayout(PAGE) != page, "precondition: the sync did not read the pages again");
+            Components.settle();
+            Settle.theDiagram(ui);
+
+            // Then the route door writes a route the station does not carry and redraws from its `before`
+            shortenAndRedrawFrom(before, name, commands);
+
+            final LayoutLabel label = labelOf(squareNow(square));
+            assertTrue(tilesOf(model.getRoute(name)).contains(label), "the route as it is now does not hold the square"
+                + " shown (it would not light when run)");
+
+            final int clicked = commandsOnAClick(label);
+            rebuildThePage();
+            final int edited = commandsOnAClick(labelOf(squareNow(square)));
+            assertNotEquals(edited, whole, "precondition: the edit did not change what the route sends");
+            assertEquals(clicked, edited, "a click on " + name + " ran the route as it was before the edit");
+        }
+        finally
+        {
+            restoreTheRoute(name, commands);
+            rebuildThePage();
+        }
+    }
+
+    /**
+     * The follow after Clear Local Locomotive Icon's sync, on the event thread, does not spare a later redraw from an
+     * older page: a route written in between still holds the square shown, so it lights when run.
+     *
+     * MUTATION: in `TrainControlUI.redrawRouteSquaresOrRebuild`, leave out `repaintLayout()` where the pages were read
+     * again, and the square is left out of the edited route.
+     */
+    @Test(timeOut = 240000)
+    public void testAFollowAfterClearingALocomotivesPictureDoesNotSpareALaterRedraw() throws Exception
+    {
+        final LayoutDiagramComponent square = aRouteSquareWhere(route -> route.getRoute().size() > 1 && !route.isLocked());
+        final String name = square.getRoute().getName();
+        final List<org.traincontrol.base.RouteCommand> commands = new ArrayList<>(square.getRoute().getRoute());
+        final Object page = model.getLayout(PAGE);
+        final Locomotive loc = model.getLocomotives().get(0);
+        final String icon = loc.getLocalImageURL();
+
+        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.syncFailedCloseButton"))))
+        {
+            rebuildThePage();
+            final org.traincontrol.base.LayoutDiagram before = ui.shownDiagram();
+
+            // Clear Local Locomotive Icon: its owed sync and its follow run on the event thread
+            ui.clearLocIcon(loc);
+            assertTrue(Components.waitFor(() -> model.getLayout(PAGE) != page, 60000), "precondition: the sync did not"
+                + " read the pages again");
+            // Its follow comes after the sync, whose spinner lets the event thread run meanwhile
+            final AtomicBoolean syncing = (AtomicBoolean) Reflect.get(TrainControlUI.class, ui, "syncInFlight");
+            assertTrue(Components.waitFor(() -> !syncing.get(), 60000), "precondition: the sync did not end");
+            Components.settle();
+            Settle.theDiagram(ui);
+
+            // Then a route write and a redraw from an older `before` on the event thread, as syncLocomotiveFrom does
+            shortenAndRedrawFrom(before, name, commands);
+
+            final LayoutLabel label = labelOf(squareNow(square));
+            assertTrue(tilesOf(model.getRoute(name)).contains(label), "the route as it is now does not hold the"
+                + " square shown (it would not light when run)");
+        }
+        finally
+        {
+            loc.setLocalImageURL(icon);
+            restoreTheRoute(name, commands);
+            rebuildThePage();
+        }
+    }
+
+    /** Route `name` without its last command, a write the station does not carry, then a redraw from `before`. */
+    private static void shortenAndRedrawFrom(org.traincontrol.base.LayoutDiagram before, String name,
+        List<org.traincontrol.base.RouteCommand> commands) throws Exception
+    {
+        final Route now = model.getRoute(name);
+        assertTrue(model.editRoute(name, name, new ArrayList<>(commands.subList(0, commands.size() - 1)), now.getS88(),
+            now.getTriggerType(), now.isEnabled(), now.getConditions()), "precondition: " + name + " was not edited");
+        SwingUtilities.invokeAndWait(() -> ui.redrawRouteSquaresOrRebuild(before));
+        Components.settle();
+        Settle.theDiagram(ui);
+    }
+
+    /** Route `name` with `commands` again, if it is still there. */
+    private static void restoreTheRoute(String name, List<org.traincontrol.base.RouteCommand> commands)
+    {
+        final Route now = model.getRoute(name);
+        if (now != null) model.editRoute(name, name, commands, now.getS88(), now.getTriggerType(), now.isEnabled(),
+            now.getConditions());
+    }
+
     /** How many accessory commands a click on a square sends, the power question answered Proceed. */
     private static int commandsOnAClick(LayoutLabel square) throws Exception
     {

@@ -84,6 +84,18 @@ public final class SettingsWindow
         return opened;
     }
 
+    /** Customizes a function, then resets every function through the window's Reset, answered Yes, and saves. */
+    public static void resetTheFunctions(TrainControlUI ui, Locomotive loc) throws Exception
+    {
+        loc.setFunctionType(3, 9, Locomotive.FUNCTION_TOGGLE);
+
+        if (!open(ui, loc, LocomotiveSettingsWindow.Tab.FUNCTIONS, null)) throw new AssertionError("Settings did not open");
+
+        awaited();
+        resetAll(I18n.t("ui.yes"));
+        press(save());
+    }
+
     /** Closes the window as Cancel does, if it is open. */
     public static void closeIfOpen()
     {

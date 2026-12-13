@@ -804,10 +804,18 @@ public class MarklinControlStation implements ViewListener, ModelListener
         
         // Fetch and parse FIRST, then swap, so layoutDB is empty only for a loop over parsed objects, not for the HTTP
         // requests of every page.  Each failure here comes before anything is cleared.
-        List<LayoutDiagram> parsed = parser.parseLayout(parser.layoutAccessories());
+        // The station's pages read again over pages in use (OB-595): a page that would not read keeps them all, logged
+        // by the parser, and the prune below is left to the first read, so a sensor only an event showed is still asked
+        final boolean readAgain = parser.isFromStation() && !this.layoutDB.getItemNames().isEmpty();
+        List<LayoutDiagram> parsed = parser.parseLayout(parser.layoutAccessories(), readAgain);
 
         // The page counts are asked once, here, of the same parser, and carried.
         final int couldNotBeRead = parser.getPagesThatCouldNotBeRead();
+        if (couldNotBeRead > 0 && readAgain)
+        {
+            this.lastSyncPartial = true;
+            return;
+        }
 
         // Nothing read is still a failure, thrown BEFORE clearLayouts so the diagram on screen survives:
         // syncLayoutsFromConfiguredSource keeps the layout in use, or with none reads the Central Station's.
@@ -815,16 +823,6 @@ public class MarklinControlStation implements ViewListener, ModelListener
         {
             throw new PlainFailure(I18n.f("layout.errorNoPageCouldBeRead",
                 Math.max(couldNotBeRead, parser.getPagesTheIndexNamed())));
-        }
-
-        // The station's pages read again over pages in use (OB-595): a page that would not read keeps them all, logged
-        // by the parser, and the prune below is left to the first read, so a sensor only an event showed is still asked
-        final boolean readAgain = parser.isFromStation() && !this.layoutDB.getItemNames().isEmpty();
-
-        if (couldNotBeRead > 0 && readAgain)
-        {
-            this.lastSyncPartial = true;
-            return;
         }
 
         this.clearLayouts();

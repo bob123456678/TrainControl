@@ -2585,6 +2585,15 @@ public final class CS2File
 
     public List<LayoutDiagram> parseLayout(List<MarklinAccessory> accDB) throws Exception
     {
+        return parseLayout(accDB, false);
+    }
+
+    /**
+     * As parseLayout(accDB).  `overPagesInUse`: the station read again over pages in use, which one failed page keeps
+     * (D478): an index naming no page or a page without its header fails, and the read stops at the first page that fails.
+     */
+    public List<LayoutDiagram> parseLayout(List<MarklinAccessory> accDB, boolean overPagesInUse) throws Exception
+    {
         this.pagesThatCouldNotBeRead = 0;
 
         this.pagesTheIndexNamed = 0;
@@ -2596,7 +2605,8 @@ public final class CS2File
         for (Map<String, String> page : index) names.add(page.get("name"));
 
         this.pagesTheIndexNamed = names.size();
-        
+        if (overPagesInUse && names.isEmpty()) throw new UnreadableAnswerException("the layout index names no page");
+
         List<LayoutDiagram> out = new ArrayList<>();
         
         // by position, not by looking the name up: two pages may share a name, and a lookup would give
@@ -2628,16 +2638,17 @@ public final class CS2File
                     );            
                 }
             
-                out.add(parsePage(name, url, index.get(pageIndex).get("id"), parseFile(fetchURL(url)), accDB,
-                    twoProtocols));
+                BufferedReader page = fetchURL(url);
+                if (overPagesInUse) requireTheHeader(page, "[gleisbildseite]");
+                out.add(parsePage(name, url, index.get(pageIndex).get("id"), parseFile(page), accDB, twoProtocols));
             }
             catch (Exception | Error bad)
             {
                 // Counted and logged, so a caller that prunes or reverts knows it is not looking at the whole railway.
                 this.pagesThatCouldNotBeRead++;
 
-                logMessage(I18n.f("layout.warningPageCouldNotBeRead", name, String.valueOf(bad)),
-                    null, false);
+                logMessage(I18n.f(overPagesInUse ? "layout.warningPageNotReadPagesKept"
+                    : "layout.warningPageCouldNotBeRead", name, String.valueOf(bad)), null, false);
 
                 // The page keeps its place in the name-sorted list (a link tile holds a position in it) as a blank page with a
                 // label saying it could not be loaded, carrying the page's id so its autonomy setup stays attached.
@@ -2659,15 +2670,28 @@ public final class CS2File
                 catch (Exception | Error worse)
                 {
                     // The placeholder is a courtesy: failing to build one must not cost the rest of the layout.
-                    logMessage(I18n.f("layout.warningPageCouldNotBeRead", name, String.valueOf(worse)),
-                        null, true);
+                    logMessage(I18n.f(overPagesInUse ? "layout.warningPageNotReadPagesKept"
+                        : "layout.warningPageCouldNotBeRead", name, String.valueOf(worse)), null, true);
                 }
+                if (overPagesInUse) break;
             }
         }
 
         if (this.trackPlanFailure != null) throw this.trackPlanFailure;
 
         return out;
+    }
+
+    /** Fails an answer whose first line is not `header`: rubbish or an empty body, where an emptied page keeps it. */
+    private static void requireTheHeader(BufferedReader in, String header) throws java.io.IOException
+    {
+        // Room for a header after a few blank lines; an answer that reads past it before one has none
+        in.mark(8192);
+        String first = in.readLine();
+        while (first != null && first.trim().isEmpty()) first = in.readLine();
+        in.reset();
+        if (first == null || !first.replace("\uFEFF", "").trim().equalsIgnoreCase(header))
+            throw new UnreadableAnswerException("the answer does not begin with " + header);
     }
 
     /**

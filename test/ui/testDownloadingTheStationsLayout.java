@@ -817,11 +817,55 @@ public class testDownloadingTheStationsLayout
     }
 
     /**
+     * On the station's layout a door's own sync, which reads the station's pages again, is followed whichever door owed
+     * it: after a locomotive's picture is cleared, or its functions are reset in Locomotive Settings, every square on the
+     * diagram and in a page window is one of the pages read again.
+     *
+     * MUTATION: in `TrainControlUI.clearLocIcon`, call `syncAfterAnEdit` in place of `syncAndFollow`, and the diagram
+     * keeps the squares of the pages read before.
+     */
+    @Test(timeOut = 240000)
+    public void testAnOwedSyncOnTheStationsLayoutIsFollowedWhicheverLocomotiveDoorOwedIt() throws Exception
+    {
+        showThePage("Main Layout");
+        final org.traincontrol.gui.layout.LayoutPopupWindow window = support.AskingWindows.openThePage(ui);
+        final org.traincontrol.base.Locomotive loc = rig.model.getLocomotives().get(0);
+
+        try
+        {
+            for (String door : new String[] {"clearing a locomotive's picture", "resetting its functions"})
+            {
+                final Object page = rig.model.getLayout("Main Layout");
+
+                if (door.startsWith("clearing")) ui.clearLocIcon(loc);
+                else support.SettingsWindow.resetTheFunctions(ui, loc);
+
+                assertTrue(Components.waitFor(() -> rig.model.getLayout("Main Layout") != page, 30000), "precondition:"
+                    + " the sync after " + door + " did not read the station's pages again");
+
+                for (java.awt.Container drawn : new java.awt.Container[] {null, window})
+                {
+                    Components.waitFor(() -> notTheModels(drawn).startsWith("0 of "), 20000);
+                    String count = notTheModels(drawn);
+                    assertTrue(count.startsWith("0 of ") && !count.equals("0 of 0"), "after " + door + ", squares "
+                        + (drawn == null ? "on the diagram" : "in the page window") + " not on the page read again: " + count);
+                }
+            }
+        }
+        finally
+        {
+            support.SettingsWindow.closeIfOpen();
+            SwingUtilities.invokeAndWait(window::dispose);
+        }
+    }
+
+    /**
      * On the station's layout a Sync says how many pages the station added, removed or renamed, never that everything
      * matches, and says no pages for a station whose pages are as they were.
      *
      * MUTATION: in `ManualSync.pressedSync`, leave `answered[6]` at nought, and the dropped pages go unsaid; or count the
-     * pages by object rather than by ID and name, and the unchanged pages are said to have changed.
+     * pages by object rather than by ID and name, and the unchanged pages are said to have changed; or in
+     * `ManualSync.changed` count only the pages that went, and the renamed and added pages go unsaid.
      */
     @Test(timeOut = 240000)
     public void testASyncOnTheStationsLayoutSaysWhenItsPagesChanged() throws Exception
@@ -852,11 +896,100 @@ public class testDownloadingTheStationsLayout
             assertEquals(rig.model.getLayoutList().size(), 2, "precondition: the Sync did not drop the two pages");
             assertTrue(said.contains(I18n.f("ui.infoSyncPages", 2)), "the Sync did not say two pages changed: " + said);
             assertFalse(said.contains(I18n.t("ui.infoSyncNothingDiffers")), "the Sync said everything matches: " + said);
+
+            // The two pages' names swapped: two renamed; then the whole index: two added and the two renamed back
+            servedIndex = "[gleisbild]\nversion\n .major=1\ngroesse\n .width=28\nseite\n .id=2\n .name=Main Layout\n"
+                + "seite\n .id=4\n .name=Main\n";
+            int asked = 2;
+            for (int pages : new int[] {2, 4})
+            {
+                SwingUtilities.invokeLater(() -> ui.doSync(ui));
+                assertTrue(answering.awaitAsked(++asked, 60000), "Sync " + asked + " said nothing");
+                Components.settle();
+                servedIndex = null;
+
+                said = answering.asked().get(asked - 1);
+                assertTrue(said.contains(I18n.f("ui.infoSyncPages", pages)), "Sync " + asked + " did not say " + pages
+                    + " pages changed: " + said);
+            }
         }
         finally
         {
             servedIndex = null;
         }
+    }
+
+    /**
+     * A Sync that removes or adds a page before the one shown leaves the Track Diagram tab on that page, found by name as
+     * a page window finds its own.
+     *
+     * MUTATION: in `TrainControlUI.followThePagesReadAgain`, select the page list's old index again, and the tab moves
+     * to the page that took its place.
+     */
+    @Test(timeOut = 240000)
+    public void testASyncKeepsThePageShownWhenAPageBeforeItComesOrGoes() throws Exception
+    {
+        showThePage("Something");
+        final String index = new String(StandInStation.file("test/cs3_v261/config/gleisbild.cs2"), StandardCharsets.UTF_8)
+            .replace("\r", "");
+        final String without = index.replace("seite\n .id=1\n .name=Startpackung\n", "");
+
+        assertTrue(!without.equals(index) && index.indexOf("Startpackung") < index.indexOf("Something"), "precondition:"
+            + " the index has no page Startpackung before Something");
+
+        for (String served : new String[] {without, null})
+        {
+            servedIndex = served;
+
+            try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
+            {
+                SwingUtilities.invokeLater(() -> ui.doSync(ui));
+                assertTrue(answering.awaitAsked(1, 60000), "the Sync said nothing");
+                Components.settle();
+            }
+            finally
+            {
+                servedIndex = null;
+            }
+
+            assertEquals(rig.model.getLayoutList().contains("Startpackung"), served == null, "precondition: the Sync did"
+                + " not read the page list again: " + rig.model.getLayoutList());
+            assertEquals(Components.onTheEventThread(() -> String.valueOf(((javax.swing.JComboBox<?>)
+                support.WindowField.of(ui, "LayoutList")).getSelectedItem())), "Something", "the Track Diagram tab left"
+                + " the page shown when a page before it " + (served == null ? "came back" : "went"));
+        }
+    }
+
+    /** Shows a page in the Track Diagram tab and waits for it to be drawn. */
+    private void showThePage(String name) throws Exception
+    {
+        Components.select((javax.swing.JComboBox<?>) support.WindowField.of(ui, "LayoutList"), name);
+        support.Settle.theDiagram(ui);
+    }
+
+    /** How many squares drawn in `in` (null: the main diagram) are not on the model's page of that name, "n of all". */
+    private String notTheModels(java.awt.Container in)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            java.awt.Container drawn = in;
+            String page = in instanceof org.traincontrol.gui.layout.LayoutPopupWindow
+                ? ((org.traincontrol.gui.layout.LayoutPopupWindow) in).getLayoutTitle()
+                : String.valueOf(((javax.swing.JComboBox<?>) support.WindowField.of(ui, "LayoutList")).getSelectedItem());
+
+            if (drawn == null)
+            {
+                javax.swing.JPanel inner = (javax.swing.JPanel) support.WindowField.of(ui, "InnerLayoutPanel");
+                drawn = inner.getComponentCount() == 0 ? inner : (java.awt.Container) inner.getComponent(0);
+            }
+
+            java.util.Set<Object> own = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+            own.addAll(rig.model.getLayout(page).getAll());
+            List<org.traincontrol.gui.layout.LayoutLabel> squares = Components.all(drawn,
+                org.traincontrol.gui.layout.LayoutLabel.class, l -> l.getComponent() != null);
+
+            return squares.stream().filter(l -> !own.contains(l.getComponent())).count() + " of " + squares.size();
+        });
     }
 
     /**
