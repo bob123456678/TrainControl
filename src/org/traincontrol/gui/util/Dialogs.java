@@ -19,7 +19,6 @@ public final class Dialogs
         Window window = asked == null || asked instanceof Window ? (Window) asked
             : SwingUtilities.getWindowAncestor(asked);
         boolean minimized = window instanceof Frame && (((Frame) window).getExtendedState() & Frame.ICONIFIED) != 0;
-
         return asked != null && asked.isShowing() && !minimized ? asked : main;
     }
 

@@ -399,7 +399,6 @@ public final class LayoutLabel extends JLabel implements DeviceTile
                                             options,
                                             options[0]
                                         );
-
                                         // Anything but the two yeses is a no: Escape or the close box answers
                                         // CLOSED_OPTION (-1), and closing a confirmation must not throw the accessory.
                                         switch (choice)
@@ -422,7 +421,6 @@ public final class LayoutLabel extends JLabel implements DeviceTile
                                     if (tcUI.getModel().hasAutoLayout() && tcUI.getModel().isAutonomyRunning())
                                     {
                                         Collection<Accessory> activeAccs = tcUI.getModel().getAutoLayout().getActiveAccs();
-                                        
                                         // The protecting-signal half: a platform's protecting signal is usually driven
                                         // by occupancy, so a route setting it green is refused and a click must be too.
                                         // Asked of the layout so this and MarklinRoute.heldReason cannot drift; only
@@ -453,7 +451,6 @@ public final class LayoutLabel extends JLabel implements DeviceTile
                                                 options,
                                                 options[0]
                                             );
-                                            
                                             // As above, and more so: the accessory is part of a route running right
                                             // now.  Escape must not throw the turnout under that train.
                                             switch (choice)
