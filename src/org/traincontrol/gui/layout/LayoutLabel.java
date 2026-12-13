@@ -264,7 +264,7 @@ public final class LayoutLabel extends JLabel implements DeviceTile
                 }
             });
 
-            // The gray grid is put here first; the editor's restingBorder puts it back after a hover.  Both ask the
+            // The gray grid is put here first; LayoutGrid.restingBorder puts it back after a hover.  Both ask the
             // same rule, so the toggle reaches both (FR-006).  Off, tiles sit flush as in the viewer.
             this.setBorder(LayoutGrid.restingBorder(false,
                 parent instanceof DiagramEditing && ((DiagramEditing) parent).isAutonomyMode(),

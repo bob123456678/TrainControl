@@ -140,7 +140,7 @@ public class testEveryWindowWearsTheIcon
      * The icon a form sets is found: a resource path read against the wrong class finds nothing, and the window opens
      * with Java's icon.
      *
-     * MUTATION: `LayoutEditor.class.getResource("resources/locicon.png")` in LayoutEditor's form code fails this.
+     * MUTATION: `LayoutEditor.class.getResource("resources/locicon.png")` in LayoutEditor's generated setIconImage line fails this.
      */
     @Test
     public void testEveryIconAFormSetsIsFound() throws Exception
