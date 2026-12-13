@@ -25,6 +25,7 @@ import org.traincontrol.base.Accessory;
 import org.traincontrol.base.DeviceTile;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.automationui.TileOverlay;
+import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.gui.util.MenuClosingClick;
 import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.gui.util.RouteConflict;
@@ -389,13 +390,12 @@ public final class LayoutLabel extends JLabel implements DeviceTile
                                             I18n.t("ui.cancel")
                                         };
 
-                                        int choice = JOptionPane.showOptionDialog(
-                                            tcUI.stillShowing(asked),
+                                        int choice = Dialogs.option(
+                                            asked, tcUI.frame(),
                                             I18n.t("layout.ui.confirmAccessorySwitchPowerOff"),
                                             I18n.t("layout.ui.dialogPleaseConfirm"),
                                             JOptionPane.YES_NO_CANCEL_OPTION,
                                             JOptionPane.QUESTION_MESSAGE,
-                                            null,
                                             options,
                                             options[0]
                                         );
@@ -442,15 +442,14 @@ public final class LayoutLabel extends JLabel implements DeviceTile
                                                 I18n.t("ui.cancel")
                                             };
 
-                                            int choice = JOptionPane.showOptionDialog(
-                                                tcUI.stillShowing(asked),
+                                            int choice = Dialogs.option(
+                                                asked, tcUI.frame(),
                                                 protecting
                                                     ? I18n.t("layout.ui.confirmAccessoryProtecting")
                                                     : I18n.t("layout.ui.confirmAccessoryActiveRoute"),
                                                 I18n.t("layout.ui.dialogPleaseConfirm"),
                                                 JOptionPane.YES_NO_CANCEL_OPTION,
                                                 JOptionPane.QUESTION_MESSAGE,
-                                                null,
                                                 options,
                                                 options[0]
                                             );

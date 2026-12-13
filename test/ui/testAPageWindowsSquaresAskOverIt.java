@@ -189,7 +189,7 @@ public class testAPageWindowsSquaresAskOverIt
     /**
      * The power question hangs off the page's window, says what it always has, and Cancel throws nothing.
      *
-     * MUTATION: `tcUI` for `tcUI.stillShowing(asked)` at the power question in `LayoutLabel`, and it hangs off the main
+     * MUTATION: `tcUI.frame()` for `asked` at the power question in `LayoutLabel`, and it hangs off the main
      * window.
      */
     @Test
@@ -208,7 +208,7 @@ public class testAPageWindowsSquaresAskOverIt
     /**
      * Proceed, answered over the page's window, throws the turnout and leaves the power off.
      *
-     * MUTATION: `tcUI` for `tcUI.stillShowing(asked)` at the power question in `LayoutLabel`, and it hangs off the main
+     * MUTATION: `tcUI.frame()` for `asked` at the power question in `LayoutLabel`, and it hangs off the main
      * window.
      */
     @Test
@@ -242,7 +242,7 @@ public class testAPageWindowsSquaresAskOverIt
     /**
      * The original symptom: with the main window minimized the question still shows, over the page's window.
      *
-     * MUTATION: `tcUI` for `tcUI.stillShowing(asked)` at the power question in `LayoutLabel`, and it is hidden with the
+     * MUTATION: `tcUI.frame()` for `asked` at the power question in `LayoutLabel`, and it is hidden with the
      * main window.
      */
     @Test
@@ -258,7 +258,7 @@ public class testAPageWindowsSquaresAskOverIt
     /**
      * Page windows follow the main window's always-on-top, and so does the question over one.
      *
-     * MUTATION: `tcUI` for `tcUI.stillShowing(asked)` at the power question in `LayoutLabel`, and it hangs off the main
+     * MUTATION: `tcUI.frame()` for `asked` at the power question in `LayoutLabel`, and it hangs off the main
      * window.
      */
     @Test
@@ -302,7 +302,7 @@ public class testAPageWindowsSquaresAskOverIt
      * A page window that closes under its open question takes it away: nothing is stranded, nothing thrown, and it
      * counts as Cancel.
      *
-     * MUTATION: `tcUI` for `tcUI.stillShowing(asked)` at the power question in `LayoutLabel`, and the question outlives
+     * MUTATION: `tcUI.frame()` for `asked` at the power question in `LayoutLabel`, and the question outlives
      * the window, over the main window.
      */
     @Test
@@ -340,8 +340,8 @@ public class testAPageWindowsSquaresAskOverIt
     /**
      * A page that has closed by the time the question is put gives way to the main window, never a hidden owner.
      *
-     * MUTATION: `asked` for `tcUI.stillShowing(asked)` at the power question in `LayoutLabel`, and the question hangs
-     * off a window that is not there.
+     * MUTATION: return `asked` whether or not it shows from `Dialogs.owner`, and the question hangs off a window that
+     * is not there.
      */
     @Test
     public void testAPageGoneBeforeTheQuestionGivesWayToTheMainWindow() throws Exception
@@ -370,7 +370,7 @@ public class testAPageWindowsSquaresAskOverIt
     /**
      * Nor a page in the taskbar, which would hide what it owns.
      *
-     * MUTATION: drop the `ICONIFIED` half of `TrainControlUI.stillShowing`, and the question hangs off the minimized page.
+     * MUTATION: drop `&& !minimized` from `Dialogs.owner`, and the question hangs off the minimized page.
      */
     @Test
     public void testAMinimizedPageGivesWayToTheMainWindow() throws Exception
@@ -433,7 +433,7 @@ public class testAPageWindowsSquaresAskOverIt
     /**
      * The question about a protecting signal hangs off the page's window, and Cancel leaves it red.
      *
-     * MUTATION: `tcUI` for `tcUI.stillShowing(asked)` at the protection question in `LayoutLabel`, and it hangs off the
+     * MUTATION: `tcUI.frame()` for `asked` at the protection question in `LayoutLabel`, and it hangs off the
      * main window.
      */
     @Test
@@ -451,7 +451,7 @@ public class testAPageWindowsSquaresAskOverIt
     /**
      * And OK over it sets the signal green.
      *
-     * MUTATION: `tcUI` for `tcUI.stillShowing(asked)` at the protection question in `LayoutLabel`, and it hangs off the
+     * MUTATION: `tcUI.frame()` for `asked` at the protection question in `LayoutLabel`, and it hangs off the
      * main window.
      */
     @Test
