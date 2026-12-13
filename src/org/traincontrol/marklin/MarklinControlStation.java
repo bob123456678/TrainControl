@@ -2872,9 +2872,15 @@ public class MarklinControlStation implements ViewListener, ModelListener
 
         if (highest < Integer.MAX_VALUE) return Math.max(ROUTE_STARTING_ID, highest + 1);
 
+        return lowestFreeLocalRouteId(this.routeDB::hasId);
+    }
+
+    /** The lowest route id from ROUTE_STARTING_ID up that is not taken. */
+    private static int lowestFreeLocalRouteId(java.util.function.IntPredicate taken)
+    {
         int id = ROUTE_STARTING_ID;
 
-        while (this.routeDB.hasId(id)) id++;
+        while (taken.test(id)) id++;
 
         return id;
     }
@@ -5185,6 +5191,18 @@ public class MarklinControlStation implements ViewListener, ModelListener
         // don't."
         java.util.Set<String> savedArmed = armAsSaved
             ? new java.util.HashSet<>(routesSavedArmed(json)) : java.util.Collections.<String>emptySet();
+
+        // -2147483648 reads as 2147483647 (OB-605): beside a route of that number it takes a free one, not a refusal
+        JSONArray read = new JSONObject(json).getJSONArray("routes");
+
+        for (int i = 0; i < routes.size(); i++)
+        {
+            MarklinRoute route = routes.get(i);
+
+            if (read.getJSONObject(i).getLong("id") == Integer.MIN_VALUE
+                && routes.stream().anyMatch(other -> other != route && other.getId() == Integer.MAX_VALUE))
+                route.setId(lowestFreeLocalRouteId(id -> routes.stream().anyMatch(other -> other.getId() == id)));
+        }
 
         // A FILE THAT NAMES ONE ROUTE TWICE IS REFUSED WHOLE, before anything is deleted (OB-253): `newRoute` turns
         // away the second of two sharing an id or a trimmed name, so such a file would lose that route after the others

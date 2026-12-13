@@ -318,6 +318,54 @@ public class testAStopRouteStandsAlone
     }
 
     /**
+     * The export of a model that met OB-605 holds both 2147483647 and the -2147483648 made after it, which reads as
+     * 2147483647: it imports whole, the latter on a free number of the user's own, and the next new route takes another.
+     *
+     * MUTATION: drop importRoutes' renumbering of -2147483648 and the file is refused as numbering a route twice.
+     */
+    @Test
+    public void testAnExportHoldingBothEndsOfTheRangeImportsWhole() throws Exception
+    {
+        List<RouteCommand> plain = new ArrayList<>();
+
+        plain.add(RouteCommand.RouteCommandAccessory(39, Accessory.accessoryDecoderType.MM2, true));
+
+        JSONArray routes = new JSONArray();
+
+        for (Object[] each : new Object[][] {{"SA one thousand", 1000}, {"SA highest", Integer.MAX_VALUE},
+            {"SA wrapped", Integer.MIN_VALUE}})
+        {
+            routes.put(new MarklinRoute(model, (String) each[0], 1, plain, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED,
+                false, null).toJSON().put("id", (int) each[1]));
+        }
+
+        model.importRoutes(new JSONObject().put("routes", routes).toString(), false);
+
+        assertEquals(model.getRoute("SA one thousand").getId(), 1000, "the import renumbered route 1000");
+        assertEquals(model.getRoute("SA highest").getId(), Integer.MAX_VALUE, "the import renumbered route 2147483647");
+
+        int wrapped = model.getRoute("SA wrapped").getId();
+
+        assertTrue(MarklinControlStation.isLocalRouteId(wrapped) && wrapped != 1000 && wrapped != Integer.MAX_VALUE,
+            "a route numbered -2147483648 beside one numbered 2147483647 was imported as number " + wrapped);
+
+        try
+        {
+            assertTrue(model.newRoute("SA made after", plain, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false,
+                null), "precondition: a route of one switch could not be created");
+
+            int made = model.getRoute("SA made after").getId();
+
+            assertTrue(MarklinControlStation.isLocalRouteId(made) && made != 1000 && made != Integer.MAX_VALUE
+                && made != wrapped, "a route made by hand after the import was numbered " + made);
+        }
+        finally
+        {
+            if (model.getRoute("SA made after") != null) model.deleteRoute("SA made after");
+        }
+    }
+
+    /**
      * A route that reaches a split route by two paths - the longer listed first - still counts as cutting the power:
      * the walk must remember the path walked, not every route asked, or Cancel at the human doors called off the cut.
      *
