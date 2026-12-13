@@ -369,6 +369,23 @@ public class testDiagramLooksRight
     private java.util.List<org.traincontrol.automationui.TileGraph.TileKey> realRunEndingOnACurve()
         throws Exception
     {
+        // THE START-UP RESUME AND THE CAPTION ANSWER IT ASKS FOR, waited out (OB-608): a claim run on its own reached
+        // them first, and the captions vanished between its two renders, uncovering art counted as stray route ink.
+        assertNotNull(theResumedConfiguration(), "precondition: the start-up resume loaded no configuration");
+
+        java.util.concurrent.ExecutorService captions = (java.util.concurrent.ExecutorService) Reflect.get(
+            org.traincontrol.gui.autonomy.CoveredTrackView.class, Reflect.get(TrainControlUI.class, ui, "coveredTrackView"),
+            "CoveredTrackRenderer");
+
+        for (int round = 0; round < 3; round++)
+        {
+            javax.swing.SwingUtilities.invokeAndWait(() -> { });
+
+            captions.submit(() -> { }).get(30, java.util.concurrent.TimeUnit.SECONDS);
+        }
+
+        javax.swing.SwingUtilities.invokeAndWait(() -> { });
+
         org.traincontrol.automationui.AutonomySession session = ui.getAutonomySession();
 
         if (session == null || session.getStore().getActiveConfiguration() == null)
