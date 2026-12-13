@@ -2647,8 +2647,8 @@ public final class CS2File
                 // Counted and logged, so a caller that prunes or reverts knows it is not looking at the whole railway.
                 this.pagesThatCouldNotBeRead++;
 
-                logMessage(I18n.f("layout.warningPageCouldNotBeRead", name, String.valueOf(bad)),
-                    null, false);
+                logMessage(I18n.f(overPagesInUse ? "layout.warningPageNotReadPagesKept"
+                    : "layout.warningPageCouldNotBeRead", name, String.valueOf(bad)), null, false);
 
                 // The page keeps its place in the name-sorted list (a link tile holds a position in it) as a blank page with a
                 // label saying it could not be loaded, carrying the page's id so its autonomy setup stays attached.

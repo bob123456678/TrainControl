@@ -864,7 +864,8 @@ public class testDownloadingTheStationsLayout
      * matches, and says no pages for a station whose pages are as they were.
      *
      * MUTATION: in `ManualSync.pressedSync`, leave `answered[6]` at nought, and the dropped pages go unsaid; or count the
-     * pages by object rather than by ID and name, and the unchanged pages are said to have changed.
+     * pages by object rather than by ID and name, and the unchanged pages are said to have changed; or in
+     * `ManualSync.changed` count only the pages that went, and the renamed and added pages go unsaid.
      */
     @Test(timeOut = 240000)
     public void testASyncOnTheStationsLayoutSaysWhenItsPagesChanged() throws Exception
@@ -895,6 +896,22 @@ public class testDownloadingTheStationsLayout
             assertEquals(rig.model.getLayoutList().size(), 2, "precondition: the Sync did not drop the two pages");
             assertTrue(said.contains(I18n.f("ui.infoSyncPages", 2)), "the Sync did not say two pages changed: " + said);
             assertFalse(said.contains(I18n.t("ui.infoSyncNothingDiffers")), "the Sync said everything matches: " + said);
+
+            // The two pages' names swapped: two renamed; then the whole index: two added and the two renamed back
+            servedIndex = "[gleisbild]\nversion\n .major=1\ngroesse\n .width=28\nseite\n .id=2\n .name=Main Layout\n"
+                + "seite\n .id=4\n .name=Main\n";
+            int asked = 2;
+            for (int pages : new int[] {2, 4})
+            {
+                SwingUtilities.invokeLater(() -> ui.doSync(ui));
+                assertTrue(answering.awaitAsked(++asked, 60000), "Sync " + asked + " said nothing");
+                Components.settle();
+                servedIndex = null;
+
+                said = answering.asked().get(asked - 1);
+                assertTrue(said.contains(I18n.f("ui.infoSyncPages", pages)), "Sync " + asked + " did not say " + pages
+                    + " pages changed: " + said);
+            }
         }
         finally
         {

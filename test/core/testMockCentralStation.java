@@ -1258,9 +1258,11 @@ public class testMockCentralStation
 
     /**
      * On the station's own layout one page that fails keeps every page in use, so the read stops there: a station
-     * failing from its second page on is not asked for the rest, each of which can cost the full read timeout.
+     * failing from its second page on is not asked for the rest, each of which can cost the full read timeout.  The log
+     * says the pages in use were kept, not that the page is shown blank.
      *
-     * MUTATION: in `CS2File.parseLayout`, drop the `break` after a page that failed, and every page is asked.
+     * MUTATION: in `CS2File.parseLayout`, drop the `break` after a page that failed, and every page is asked; or log
+     * `layout.warningPageCouldNotBeRead` there too, and the log says the page is shown blank.
      */
     @Test
     public void testAReadOverPagesInUseStopsAtThePageThatFails() throws Exception
@@ -1268,6 +1270,10 @@ public class testMockCentralStation
         java.util.prefs.Preferences prefs = org.traincontrol.gui.TrainControlUI.getPrefs();
         String folder = prefs.get(org.traincontrol.gui.TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, "");
         String was = TestStationAddress.get();
+        List<String> logged = java.util.Collections.synchronizedList(new LinkedList<>());
+        java.util.logging.Handler tap = support.LogTap.messagesInto(logged);
+        java.util.logging.Logger station = java.util.logging.Logger.getLogger(
+            org.traincontrol.marklin.MarklinControlStation.class.getName());
 
         try
         {
@@ -1277,6 +1283,7 @@ public class testMockCentralStation
             assertTrue(model.syncWithCS2() >= 0, "precondition: the first sync failed: " + model.getLastSyncError());
             List<String> pages = new java.util.ArrayList<>(model.getLayoutList());
             assertTrue(pages.size() > 3, "precondition: the station has a few pages: " + pages);
+            station.addHandler(tap);
 
             int before = pageRequests.get();
             pagesAnswered = before + 1;
@@ -1286,9 +1293,17 @@ public class testMockCentralStation
                 + " more pages after the first that failed");
             assertTrue(model.wasLastSyncPartial(), "the sync did not say it was partial");
             assertEquals(model.getLayoutList(), pages, "the pages in use were not kept");
+
+            String kept = org.traincontrol.util.I18n.t("layout.warningPageNotReadPagesKept").replaceAll(".*\\{1\\}", "");
+            String blank = org.traincontrol.util.I18n.t("layout.warningPageCouldNotBeRead").replaceAll(".*\\{1\\}", "");
+            assertTrue(logged.stream().anyMatch(line -> line.endsWith(kept)), "the log does not say the pages in use"
+                + " were kept: " + logged);
+            assertFalse(logged.stream().anyMatch(line -> line.endsWith(blank)), "the log says a page is shown blank: "
+                + logged);
         }
         finally
         {
+            station.removeHandler(tap);
             pagesAnswered = Integer.MAX_VALUE;
             TestStationAddress.set(was);
             prefs.put(org.traincontrol.gui.TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, folder);

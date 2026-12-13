@@ -6240,13 +6240,13 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         if (before != shownDiagram())
         {
             redrawRouteSquaresOrRebuild(before);
-            this.followedTo = shownDiagram();
+            this.followedTo.set(shownDiagram());
         }
         return synced;
     }
 
-    /** The page an owed sync's follow rebuilt the diagram from, so the door that owed it does not rebuild it again. */
-    private volatile LayoutDiagram followedTo;
+    /** The page this thread's owed-sync follow rebuilt the diagram from, so the door that owed it does not rebuild it. */
+    private final ThreadLocal<LayoutDiagram> followedTo = new ThreadLocal<>();
 
     /**
      * The owed sync, run now unless an editor is open or on its way; SYNC_OWED when it stays owed, another took it, or
@@ -18610,7 +18610,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         if (before == null || before != shownDiagram())
         {
             followIfReadAgain(before);
-            if (this.followedTo == null || this.followedTo != shownDiagram()) repaintLayout();
+            LayoutDiagram followed = this.followedTo.get();
+            this.followedTo.remove();
+            if (followed == null || followed != shownDiagram()) repaintLayout();
             return;
         }
 

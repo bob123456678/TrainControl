@@ -97,7 +97,7 @@ public final class ManualSync
         if (routes > 0) added.add(I18n.f(routes == 1 ? "ui.infoSyncRouteAdded" : "ui.infoSyncRoutesAdded", routes));
         String[] kinds = {"ui.infoSyncRenamed", "ui.infoSyncMoved", "ui.infoSyncKept", "ui.infoSyncIgnored",
             "ui.infoSyncWaiting", "ui.infoSyncByHand", folder == null ? "ui.infoSyncPages" : "ui.infoSyncPagesInFolder"};
-        for (int i = 0; i < answers.length; i++) if (answers[i] > 0) said.add(I18n.f(kinds[i], answers[i], folder));
+        for (int i = 0; i < answers.length; i++) if (answers[i] > 0) said.add(I18n.f(kinds[i], answers[i]));
         if (!partial && folderUnread == null && added.isEmpty() && said.isEmpty())
             return I18n.t("ui.infoSyncNothingDiffers");
         List<String> parts = new ArrayList<>(Arrays.asList(I18n.t("ui.infoSyncComplete")));

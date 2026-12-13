@@ -1952,6 +1952,62 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         }
     }
 
+    /**
+     * Another door's owed sync, followed on its own thread between a route door's look at the page and its write, does
+     * not spare the route door its redraw: the square shown lights with the route as it is now, and a click runs it.
+     *
+     * MUTATION: in `TrainControlUI`, make `followedTo` one field shared by every thread, and the other thread's follow
+     * skips the route door's redraw, leaving the square out of the edited route.
+     */
+    @Test(timeOut = 240000)
+    public void testARouteDoorAfterAnotherDoorsFollowStillRunsTheRouteAsItIsNow() throws Exception
+    {
+        final LayoutDiagramComponent square = aRouteSquareWhere(route -> route.getRoute().size() > 1 && !route.isLocked());
+        final String name = square.getRoute().getName();
+        final List<org.traincontrol.base.RouteCommand> commands = new ArrayList<>(square.getRoute().getRoute());
+        final Object page = model.getLayout(PAGE);
+
+        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.syncFailedCloseButton"))))
+        {
+            rebuildThePage();
+            final int whole = commandsOnAClick(labelOf(squareNow(square)));
+            final org.traincontrol.base.LayoutDiagram before = ui.shownDiagram();
+
+            // Locomotive Settings' function reset runs its owed sync on its own thread, which reads the pages again
+            Thread other = new Thread(ui::syncAfterAnEdit);
+            other.start();
+            other.join(60000);
+            assertTrue(model.getLayout(PAGE) != page, "precondition: the sync did not read the pages again");
+            Components.settle();
+            Settle.theDiagram(ui);
+
+            // Then the route door writes a route the station does not carry and redraws from its `before`
+            final Route now = model.getRoute(name);
+            assertTrue(model.editRoute(name, name, new ArrayList<>(commands.subList(0, commands.size() - 1)),
+                now.getS88(), now.getTriggerType(), now.isEnabled(), now.getConditions()), "precondition: not edited");
+            SwingUtilities.invokeAndWait(() -> ui.redrawRouteSquaresOrRebuild(before));
+            Components.settle();
+            Settle.theDiagram(ui);
+
+            final LayoutLabel label = labelOf(squareNow(square));
+            assertTrue(tilesOf(model.getRoute(name)).contains(label), "the route as it is now does not hold the square"
+                + " shown (it would not light when run)");
+
+            final int clicked = commandsOnAClick(label);
+            rebuildThePage();
+            final int edited = commandsOnAClick(labelOf(squareNow(square)));
+            assertNotEquals(edited, whole, "precondition: the edit did not change what the route sends");
+            assertEquals(clicked, edited, "a click on " + name + " ran the route as it was before the edit");
+        }
+        finally
+        {
+            final Route now = model.getRoute(name);
+            if (now != null) model.editRoute(name, name, commands, now.getS88(), now.getTriggerType(), now.isEnabled(),
+                now.getConditions());
+            rebuildThePage();
+        }
+    }
+
     /** How many accessory commands a click on a square sends, the power question answered Proceed. */
     private static int commandsOnAClick(LayoutLabel square) throws Exception
     {

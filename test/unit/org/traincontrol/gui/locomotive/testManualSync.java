@@ -347,11 +347,11 @@ public class testManualSync
         // A layout folder that would not read is said, by name, and never that everything matches
         assertEquals(ManualSync.syncSummary(0, 0, false, "F", "F"), done + "\n\n"
             + I18n.f("layout.ui.errorFolderUnreadLayoutKept", "F"));
-        // Pages added, removed or renamed are said, on the station or in the folder by name, never that all matches
+        // Pages added, removed or renamed are said, on the station or in the folder (no path), never that all matches
         assertEquals(ManualSync.syncSummary(0, 0, false, null, null, 0, 0, 0, 0, 0, 0, 2), done + "\n\n"
             + I18n.f("ui.infoSyncPages", 2));
         assertEquals(ManualSync.syncSummary(0, 0, false, null, "F", 0, 1, 0, 0, 0, 0, 1), done + "\n\n"
-            + I18n.f("ui.infoSyncMoved", 1) + "\n" + I18n.f("ui.infoSyncPagesInFolder", 1, "F"));
+            + I18n.f("ui.infoSyncMoved", 1) + "\n" + I18n.f("ui.infoSyncPagesInFolder", 1));
     }
 
     /** A row for l: the station's name and address, each null where they agree; a by-hand row when both differ. */
