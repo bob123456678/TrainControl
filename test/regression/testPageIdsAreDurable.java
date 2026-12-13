@@ -128,10 +128,10 @@ public class testPageIdsAreDurable
         assertTrue(now.get("Charlie") > 0 && now.get("Charlie") != Integer.MAX_VALUE,
             "a new page after one numbered 2147483647 did not get a free id of its own: " + now);
 
-        Map<String, Integer> apart = LayoutDiagram.dedupeIds(map("Bravo", Integer.MAX_VALUE, "Delta", Integer.MAX_VALUE),
-            new java.util.TreeMap<>(), 0);
+        Map<String, Integer> apart = LayoutDiagram.dedupeIds(map("Alpha", 1, "Bravo", Integer.MAX_VALUE,
+            "Delta", Integer.MAX_VALUE), new java.util.TreeMap<>(), 0);
 
-        assertTrue(apart.get("Delta") >= 0 && apart.get("Delta") != Integer.MAX_VALUE,
+        assertTrue(apart.get("Delta") >= 0 && apart.get("Delta") != 1 && apart.get("Delta") != Integer.MAX_VALUE,
             "a page sharing 2147483647 was told apart with no free id of its own: " + apart);
     }
 
