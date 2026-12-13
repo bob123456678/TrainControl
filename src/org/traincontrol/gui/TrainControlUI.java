@@ -217,6 +217,7 @@ import org.traincontrol.gui.widgets.TabIcons;
 import org.traincontrol.gui.util.CoalescedWorker;
 import org.traincontrol.gui.util.RouteConflict;
 import org.traincontrol.gui.util.Dialogs;
+import org.traincontrol.gui.util.SystemClipboard;
 import org.traincontrol.model.View;
 import org.traincontrol.model.ViewListener;
 import org.json.JSONObject;
@@ -5561,7 +5562,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // Put locomotive name in clipboard; a locked clipboard is logged and must not break the drag
         if (button != null && copyTarget != null)
         {
-            RuntimeException notCopied = AutonomyConfigurationsPanel.copyToClipboard(copyTarget.getName());
+            RuntimeException notCopied = SystemClipboard.copyToClipboard(copyTarget.getName());
 
             if (notCopied != null && this.model != null) this.model.log(notCopied);
         }
