@@ -26,19 +26,17 @@ final class EditorAutonomyMode
 
     final AutonomyEditorPanel panel;
     private final LayoutEditor.Main parent;
-    private final LayoutEditor editor;
     private final LayoutEditor.ModeHost host;
 
-    <W extends AutonomyEditorPanel.Main & LayoutEditor.Main> EditorAutonomyMode(W window, LayoutEditor editor,
-        LayoutEditor.ModeHost host, AutonomySession session, String page, String findingFilter)
+    <W extends AutonomyEditorPanel.Main & LayoutEditor.Main> EditorAutonomyMode(W window, LayoutEditor.ModeHost host,
+        AutonomySession session, String page, String findingFilter)
     {
         this.parent = window;
-        this.editor = editor;
         this.host = host;
 
         panel = new AutonomyEditorPanel(session, page, () ->
         {
-            editor.refreshAutonomyAnnotations();
+            host.refreshAutonomyAnnotations();
 
             // The main window draws the same setup and must be told of each edit.
             parent.refreshStaticAutonomyLayer();
@@ -64,11 +62,11 @@ final class EditorAutonomyMode
         {
             host.refreshGrid();
 
-            SwingUtilities.invokeLater(() -> editor.refreshAutonomyAnnotations());
+            SwingUtilities.invokeLater(() -> host.refreshAutonomyAnnotations());
         });
 
         // And the light door (OB-185): only the arrows re-set, no flashing rebuild.
-        panel.setOnAnnotationsChanged(() -> editor.refreshAutonomyAnnotations());
+        panel.setOnAnnotationsChanged(() -> host.refreshAutonomyAnnotations());
         panel.setOnShowAboveTheNotice(host::showAboveTheNotice);
         panel.setOnReveal(new Consumer<
             TileGraph.TileKey>()
@@ -76,7 +74,7 @@ final class EditorAutonomyMode
             @Override
             public void accept(TileGraph.TileKey tile)
             {
-                editor.reveal(tile);
+                host.reveal(tile);
             }
         });
 
@@ -106,7 +104,7 @@ final class EditorAutonomyMode
             @Override
             public void accept(TileGraph.TileKey tile)
             {
-                editor.jumpToSquare(tile);
+                host.jumpToSquare(tile);
             }
         });
 
@@ -169,7 +167,7 @@ final class EditorAutonomyMode
     void receiveClick(MouseEvent e, LayoutLabel label)
     {
         // A train clicked is its station (OB-354)
-        LayoutLabel train = SwingUtilities.isRightMouseButton(e) ? null : editor.trainClicked(e);
+        LayoutLabel train = SwingUtilities.isRightMouseButton(e) ? null : host.trainClicked(e);
 
         TileGraph.TileKey tile = host.squareOf(train != null ? train : label);
 
@@ -196,7 +194,7 @@ final class EditorAutonomyMode
      */
     void sizeTheFindings()
     {
-        Container content = editor.getContentPane();
+        Container content = host.content();
 
         int tall = content.getMinimumSize().height
             + (FINDINGS_ROWS_TALL - FINDINGS_ROWS_SHORT) * panel.getFindingRowHeight();
