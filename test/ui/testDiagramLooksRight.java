@@ -149,6 +149,9 @@ public class testDiagramLooksRight
      * Every pixel the run paints lands on track (OB-026, MT-124, MT-127): an INVARIANT rather than a golden image.
      * Render the page bare and with a real run laid on it, and look only at the pixels that CHANGED to a run color;
      * each must be within `TOLERANCE` of dark ink in the bare image.
+     *
+     * MUTATION: let `DiagramTileRegistry.register` hand a square with no overlay its left neighbor's, and the stray
+     * count fails.
      */
     @Test
     public void testEveryPixelOfARunLandsOnTrack() throws Exception
