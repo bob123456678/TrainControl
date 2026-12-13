@@ -219,6 +219,59 @@ public class testAStopRouteStandsAlone
     }
 
     /**
+     * A routes file can number a route 2147483647, the largest int: the stop route its split makes and the next route
+     * made by hand still take free numbers of the user's own, not one past it, which wraps to a station's (OB-605).
+     *
+     * MUTATION: number either new route one past the highest, as before OB-605, and this fails.
+     */
+    @Test
+    public void testTheLargestRouteNumberLeavesNewRoutesTheUsersOwn() throws Exception
+    {
+        List<RouteCommand> plain = new ArrayList<>();
+
+        plain.add(RouteCommand.RouteCommandAccessory(39, Accessory.accessoryDecoderType.MM2, true));
+
+        JSONObject file = hisRoutesFile();
+
+        JSONObject his = hisRouteIn(file);
+
+        his.put("id", Integer.MAX_VALUE);
+
+        file.put("routes", new JSONArray().put(his).put(new MarklinRoute(model, "SA one thousand", 1000, plain, 0,
+            MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null).toJSON()));
+
+        model.importRoutes(file.toString(), false);
+
+        assertEquals(model.getRoute(HIS).getId(), Integer.MAX_VALUE, "precondition: the import renumbered " + HIS);
+        assertEquals(model.getRoute("SA one thousand").getId(), 1000, "precondition: the import renumbered route 1000");
+
+        MarklinRoute alone = model.getRoute(I18n.f("route.stopRouteSplitName", HIS));
+
+        assertNotNull(alone, HIS + ", numbered 2147483647, was not split: its stop route found no free number");
+
+        assertTrue(MarklinControlStation.isLocalRouteId(alone.getId()) && alone.getId() != 1000
+            && alone.getId() != Integer.MAX_VALUE, "the split numbered its stop route " + alone.getId());
+
+        try
+        {
+            assertTrue(model.newRoute("SA made after", plain, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false,
+                null), "precondition: a route of one switch could not be created");
+
+            int made = model.getRoute("SA made after").getId();
+
+            assertTrue(MarklinControlStation.isLocalRouteId(made), "a route made by hand after one numbered 2147483647"
+                + " was numbered " + made + ", among the numbers a Central Station sync replaces its own routes by");
+
+            assertTrue(made != 1000 && made != Integer.MAX_VALUE && made != alone.getId(), "a route made by hand took"
+                + " number " + made + ", already in use");
+        }
+        finally
+        {
+            if (model.getRoute("SA made after") != null) model.deleteRoute("SA made after");
+        }
+    }
+
+    /**
      * A route that reaches a split route by two paths - the longer listed first - still counts as cutting the power:
      * the walk must remember the path walked, not every route asked, or Cancel at the human doors called off the cut.
      *

@@ -2864,6 +2864,22 @@ public class MarklinControlStation implements ViewListener, ModelListener
     }
 
     /**
+     * One past the highest route id, at least ROUTE_STARTING_ID; when that would overflow, the lowest free id from it.
+     */
+    private int nextLocalRouteId()
+    {
+        int highest = Collections.max(this.routeDB.getItemIds());
+
+        if (highest < Integer.MAX_VALUE) return Math.max(ROUTE_STARTING_ID, highest + 1);
+
+        int id = ROUTE_STARTING_ID;
+
+        while (this.routeDB.hasId(id)) id++;
+
+        return id;
+    }
+
+    /**
      * Returns a route
      */
     @Override
@@ -2951,12 +2967,8 @@ public class MarklinControlStation implements ViewListener, ModelListener
             return false;
         }
 
-        int newId = ROUTE_STARTING_ID;
-        if (this.routeDB.hasId(newId))
-        {
-            newId = Collections.max(this.routeDB.getItemIds()) + 1;
-        }
-        
+        int newId = this.routeDB.hasId(ROUTE_STARTING_ID) ? this.nextLocalRouteId() : ROUTE_STARTING_ID;
+
         name = name.trim();
         
         if (!this.routeDB.hasName(name))
@@ -5329,7 +5341,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
 
             // NUMBERED AS A ROUTE MADE IN THE EDITOR IS, from 1000 up: below that are the
             // Central Station's own routes, which its sync replaces by number
-            int stopId = Math.max(ROUTE_STARTING_ID, Collections.max(this.routeDB.getItemIds()) + 1);
+            int stopId = this.nextLocalRouteId();
 
             if (!this.newRoute(stopName, stopId, stopOnly, 0, r.getTriggerType(), false, null))
             {
