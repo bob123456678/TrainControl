@@ -2191,14 +2191,16 @@ public class testEditorSurfaceRules
         String hover = codeOf("public void receiveMoveEvent(");
 
         // Through what the square says, which since FR-112 is the name and the click's line together
-        String says = codeOf("private void showWhatAClickDoes(");
+        String says = SourceOf.withoutComments(memberOf("final class EditorAutonomyMode", "void showWhatAClickDoes("));
 
         assertTrue(hover.contains("showWhatAClickDoes(label)") && says.contains("stationNameOn(label)")
             && says.contains("setToolTipText("),
             "the autonomy editor no longer names the square under the pointer, so a station with no "
             + "label on the diagram is anonymous in the one window whose job is arranging stations");
 
-        String lookup = codeOf("private String stationNameOn(");
+        // With the square it asks of the editor, which leaves the palette out
+        String lookup = codeOf("private String stationNameOn(") + SourceOf.withoutComments(
+            memberOf("public class LayoutEditor extends PositionAwareJFrame", "public TileGraph.TileKey squareOf("));
 
         assertTrue(lookup.contains("autonomyStationNameAt("),
             "the name comes from somewhere other than the autonomy session - a caption drawn nearby "

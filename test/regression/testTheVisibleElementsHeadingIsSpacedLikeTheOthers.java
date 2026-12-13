@@ -571,7 +571,8 @@ public class testTheVisibleElementsHeadingIsSpacedLikeTheOthers
      * smaller screens, resizing itself").  The list scrolls past its rows either way.
      *
      * MUTATION: pin the list at one height (`list.setPreferredSize(new java.awt.Dimension(100, 190))` in
-     * `LayoutEditor.setAutonomyMode`, no `sizeTheFindings`), or make `FINDINGS_ROWS_SHORT` 7, and this fails.
+     * `LayoutEditor.setAutonomyMode`, no `sizeTheFindings`), or make `EditorAutonomyMode.FINDINGS_ROWS_SHORT` 7, and this
+     * fails.
      */
     @Test
     public void testTheFindingsShowSevenRowsWhenTallAndFiveWhenShort() throws Exception

@@ -191,7 +191,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
 
     private Consumer<Collection<TileKey>> onShowAboveTheNotice;
     /** @param action scrolls the squares a pick waits for into view above the notice that asks for them */
-    public void setOnShowAboveTheNotice(Consumer<Collection<TileKey>> action)
+    void setOnShowAboveTheNotice(Consumer<Collection<TileKey>> action)
     {
         this.onShowAboveTheNotice = action;
     }
@@ -652,6 +652,39 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     public static AutonomyEditorPanel of(LayoutEditor editor)
     {
         return (AutonomyEditorPanel) editor.autonomyMode();
+    }
+
+    /** A track editor's autonomy tools, wired to it (`EditorAutonomyMode`), with the notice strip they write to. */
+    public static <W extends Main & LayoutEditor.Main> LayoutEditor.AutonomyMode forEditor(W window,
+        LayoutEditor editor, LayoutEditor.ModeHost host, AutonomySession session, String page,
+        String findingFilter)
+    {
+        EditorAutonomyMode mode = new EditorAutonomyMode(window, editor, host, session, page, findingFilter);
+
+        mode.panel.editorMode = mode;
+
+        return mode.panel;
+    }
+
+    /** Its track editor's side, for tools built by `forEditor`. */
+    private EditorAutonomyMode editorMode;
+
+    /** LayoutEditor's door to `EditorAutonomyMode.showWhatAClickDoes`. */
+    public void showWhatAClickDoes(LayoutLabel label)
+    {
+        editorMode.showWhatAClickDoes(label);
+    }
+
+    /** LayoutEditor's door to `EditorAutonomyMode.receiveClick`. */
+    public void receiveClick(java.awt.event.MouseEvent e, LayoutLabel label)
+    {
+        editorMode.receiveClick(e, label);
+    }
+
+    /** LayoutEditor's door to `EditorAutonomyMode.sizeTheFindings`. */
+    public void sizeTheFindings()
+    {
+        editorMode.sizeTheFindings();
     }
 
     /** The same, for mark-up this class builds itself, never user text (say() escapes it). */
@@ -2409,7 +2442,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
      */
     private Consumer<TileKey> onJumpToLink;
 
-    public void setOnJumpToLink(Consumer<TileKey> action)
+    void setOnJumpToLink(Consumer<TileKey> action)
     {
         this.onJumpToLink = action;
     }
@@ -3970,7 +4003,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     private Runnable onAnnotationsChanged;
 
     /** @param listener what to run when only the arrows need redrawing */
-    public void setOnAnnotationsChanged(Runnable listener)
+    void setOnAnnotationsChanged(Runnable listener)
     {
         this.onAnnotationsChanged = listener;
     }
@@ -4664,7 +4697,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     }
 
     /** @return the height of a findings row: the taller of a notice and a heading, the same for every row */
-    public int getFindingRowHeight()
+    int getFindingRowHeight()
     {
         Component probe = findings.getCellRenderer()
             .getListCellRendererComponent(findings, "Ag", Integer.MAX_VALUE, false, false);
@@ -4679,7 +4712,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     /**
      * Shows that many findings at a time, the list scrolling past them (OB-399).
      */
-    public void setFindingRows(int rows)
+    void setFindingRows(int rows)
     {
         findings.setFixedCellHeight(getFindingRowHeight());
         findings.setVisibleRowCount(rows);

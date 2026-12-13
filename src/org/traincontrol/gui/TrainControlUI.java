@@ -137,7 +137,6 @@ import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.accessory.AccessoryCountsExport;
 import org.traincontrol.gui.accessory.AccessoryKeyboard;
 import org.traincontrol.gui.app.LogExport;
-import org.traincontrol.gui.autonomy.AutonomyBanner;
 import org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel;
 import org.traincontrol.gui.autonomy.AutonomyLifecycle;
 import org.traincontrol.gui.autonomy.AutonomyMenu;
@@ -2635,14 +2634,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     /** The track editor's autonomy tools for a page, with their notice strip; the window is their main window. */
     @Override
-    public LayoutEditor.AutonomyMode autonomyModeFor(AutonomySession session, String page, Runnable onChanged)
+    public LayoutEditor.AutonomyMode autonomyModeFor(LayoutEditor editor, LayoutEditor.ModeHost host,
+        AutonomySession session, String page, String findingFilter)
     {
-        AutonomyEditorPanel tools = new AutonomyEditorPanel(session, page, onChanged);
-
-        tools.setMainWindow(this);
-        tools.setBanner(new AutonomyBanner());
-
-        return tools;
+        return AutonomyEditorPanel.forEditor(this, editor, host, session, page, findingFilter);
     }
 
     @Override
