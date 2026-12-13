@@ -6243,7 +6243,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     {
         final LayoutDiagram before = shownDiagram();
         syncAfterAnEdit();
-        if (before == null && shownDiagram() == null) return;
+        // With no page shown, pages read fill the page box as Sync's do (OB-536)
+        if (before == null && this.model.getLayoutList().isEmpty()) return;
         if (SwingUtilities.isEventDispatchThread()) redrawRouteSquaresOrRebuild(before);
         else SwingUtilities.invokeLater(() -> redrawRouteSquaresOrRebuild(before));
     }

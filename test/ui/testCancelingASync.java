@@ -718,6 +718,39 @@ public class testCancelingASync
         }
     }
 
+    /**
+     * After a failed switch left no page, a door's own sync that reads the station's pages lists them and draws the
+     * first, as a pressed Sync does (OB-536).
+     *
+     * MUTATION: in TrainControlUI.syncAndFollow, return when no page is shown after the sync either, and the page list
+     * stays empty.
+     */
+    @Test
+    public void testADoorsSyncAfterAFailedSwitchShowsTheStationsPages() throws Exception
+    {
+        try (StationRig rig = onAFolderWithAPageWindow())
+        {
+            TrainControlUI ui = (TrainControlUI) rig.model.getGUI();
+
+            try (Answering answering = failTheSwitch(rig, ui))
+            {
+                ui.clearLocIcon(rig.model.getLocomotives().get(0));
+                assertTrue(Components.waitFor(() -> !rig.model.getLayoutList().isEmpty(), 30000),
+                    "precondition: the door's sync did not read the station's pages");
+                final String full = " listed " + rig.model.getLayoutList() + " windows [] tab true";
+                Components.waitFor(() -> inUse(rig, ui).endsWith(full), 10000);
+                support.Settle.theDiagram(ui);
+
+                assertTrue(inUse(rig, ui).endsWith(full), "the door's sync did not list the station's pages with the"
+                    + " tab on: " + inUse(rig, ui));
+            }
+            finally
+            {
+                closeTheWindows(ui);
+            }
+        }
+    }
+
     /** Every tile under `c`. */
     private static List<org.traincontrol.gui.layout.LayoutLabel> labelsIn(java.awt.Container c)
     {
@@ -886,7 +919,7 @@ public class testCancelingASync
     }
 
     /** The layout in use as the window shows it: tab shown, folder, pages, page list, page windows, diagram tab. */
-    private static String inUse(StationRig rig, TrainControlUI ui) throws Exception
+    private static String inUse(StationRig rig, TrainControlUI ui)
     {
         return Components.onTheEventThread(() ->
         {
@@ -1006,11 +1039,30 @@ public class testCancelingASync
      */
     private static String failTheSwitchThenSync(StationRig rig, TrainControlUI ui, boolean pressSync) throws Exception
     {
+        try (Answering answering = failTheSwitch(rig, ui))
+        {
+            if (pressSync) sync(ui, answering);
+            else
+            {
+                assertTrue(rig.model.syncWithCS2() >= 0, "precondition: the station's sync failed");
+                ui.repaintLayout();
+                Components.settle();
+            }
+            assertFalse(rig.model.getLayoutList().isEmpty(), "precondition: the Sync read the station's pages");
+
+            return inUse(rig, ui);
+        }
+    }
+
+    /** Fails a switch to the station's layout and closes its Retry popup; the answering goes on until closed. */
+    private static Answering failTheSwitch(StationRig rig, TrainControlUI ui) throws Exception
+    {
         final String retry = I18n.f("ui.syncFailedRetry", "\u0000").split("\u0000")[0];
         final String close = I18n.t("ui.syncFailedCloseButton");
+        Answering answering = Answering.start(message -> message.startsWith(retry) ? Answering.press(close)
+            : Answering.pressAt(0));
 
-        try (Answering answering = Answering.start(message -> message.startsWith(retry) ? Answering.press(close)
-            : Answering.pressAt(0)))
+        try
         {
             rig.model.debug(true);
             ((java.util.concurrent.atomic.AtomicInteger) Reflect.get(MarklinControlStation.class, rig.model,
@@ -1024,16 +1076,12 @@ public class testCancelingASync
             assertTrue(inUse(rig, ui).endsWith(" listed [] windows [] tab false"), "precondition: the failed switch "
                 + "left no page: " + inUse(rig, ui));
 
-            if (pressSync) sync(ui, answering);
-            else
-            {
-                assertTrue(rig.model.syncWithCS2() >= 0, "precondition: the station's sync failed");
-                ui.repaintLayout();
-                Components.settle();
-            }
-            assertFalse(rig.model.getLayoutList().isEmpty(), "precondition: the Sync read the station's pages");
-
-            return inUse(rig, ui);
+            return answering;
+        }
+        catch (Exception | Error e)
+        {
+            answering.close();
+            throw e;
         }
     }
 }

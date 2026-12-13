@@ -1330,10 +1330,11 @@ public class testMessageBundles
     }
 
     /**
-     * Every sentence that names Return Home names it as its button says it, in every language (OB-602), whatever the
-     * case.
+     * Every sentence that names Return Home names it as its button says it, in every language (OB-602), capitals and
+     * all: a lowercase common noun ("le retour") is not the button.
      *
-     * MUTATION: put back "Nachhauseschicken" in the German autosetup.ui.promptHomeFor, and this fails.
+     * MUTATION: put back "Nachhauseschicken" in the German autosetup.ui.promptHomeFor, or "le retour" in the French
+     * autolayout.ui.confirmCannotBeHomeHere, and this fails.
      */
     @Test
     public void testEverySentenceNamesReturnHomeAsItsButton() throws Exception
@@ -1349,11 +1350,11 @@ public class testMessageBundles
         for (File bundle : bundles())
         {
             java.util.Properties values = valuesOf(bundle);
-            String button = values.getProperty("ui.main.returnHome").toLowerCase(java.util.Locale.ROOT);
+            String button = values.getProperty("ui.main.returnHome");
             for (String key : keys)
             {
                 String text = values.getProperty(key);
-                if (text == null || !text.toLowerCase(java.util.Locale.ROOT).contains(button))
+                if (text == null || !text.contains(button))
                 {
                     wrong.add(bundle.getName() + " " + key + " does not name \"" + button + "\": " + text);
                 }
