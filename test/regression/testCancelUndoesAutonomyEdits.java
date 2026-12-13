@@ -1056,6 +1056,45 @@ public class testCancelUndoesAutonomyEdits
         SwingUtilities.invokeAndWait(() -> ((AutonomyLifecycle.Main) ui).captureRunningLayout());
     }
 
+    /**
+     * Cancel in the TRACK editor puts the setup back as it was when the window opened, whatever wrote it since (a
+     * delete there, or the main window): no autonomy mode is ever built, so the undo point the window took on opening
+     * is all Cancel has.
+     *
+     * MUTATION: take the undo point where the autonomy mode is built instead of in `LayoutEditor`'s constructor, or
+     * skip `restoreSetup` in `EditorUndoPoint.undoAutonomyEdits`, and this fails.
+     */
+    // Last: the track editor's exit re-reads the pages, and the page and session the other claims hold go stale.
+    @Test(priority = 1)
+    public void testCancelInTheTrackEditorPutsTheSetupBackAsOpened() throws Exception
+    {
+        org.json.JSONObject asFound = session.snapshotSetup();
+        final TileKey square = aSquareWithOneRoute();
+        final int asOpened = session.getStore().getTileLength(square);
+        final LayoutEditor[] built = new LayoutEditor[1];
+        try
+        {
+            SwingUtilities.invokeAndWait(() ->
+            {
+                built[0] = new LayoutEditor(page, 30, ui, 0);
+                built[0].render();
+            });
+            Components.drain(8);
+            assertFalse(built[0].isAutonomyMode(), "precondition: the editor opened in autonomy mode");
+
+            // The diagram is left alone, so Cancel asks nothing and the page stays as the other claims find it.
+            session.getStore().setTileLength(square, asOpened + 7);
+            cancel(built[0]);
+            assertEquals(session.getStore().getTileLength(square), asOpened,
+                "Cancel in the track editor left the setup as it was changed since the window opened on it");
+        }
+        finally
+        {
+            if (built[0] != null) dispose(built[0]);
+            session.restoreSetup(asFound);
+        }
+    }
+
     // ---------------------------------------------------------------- the fixture
 
     /** A fresh autonomy editor on the frozen railway's first page. */
