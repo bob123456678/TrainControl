@@ -1,5 +1,6 @@
 package ui;
 
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import javax.swing.AbstractButton;
 import javax.swing.JSpinner;
 import javax.swing.JTextField;
@@ -47,7 +48,7 @@ public class testTheLengthBoxAndTheKeyboard
                 && !session.isTurnAround(each) && session.getStore().getPointName(each) != null)
             .findFirst().orElseThrow(() -> new AssertionError("precondition: no plain named station")));
 
-        window = StationDoors.open(Components.onTheEventThread(editor::getAutonomyPanel), station);
+        window = StationDoors.open(Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor)), station);
     }
 
     @AfterClass(alwaysRun = true)
@@ -202,7 +203,7 @@ public class testTheLengthBoxAndTheKeyboard
     @Test(timeOut = 120000)
     public void testTheMaximumPromptTakesDigitsOnly() throws Exception
     {
-        org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel = Components.onTheEventThread(editor::getAutonomyPanel);
+        org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel = Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor));
         Object was = frozen.session.getPointProperty(station, "maxTrainLength");
 
         for (String[] typed : new String[][] { { "-5", null }, { "abc", null }, { "37", "37" }, { "Any", "null" } })
@@ -235,7 +236,7 @@ public class testTheLengthBoxAndTheKeyboard
     @Test(timeOut = 120000)
     public void testTheMaximumPromptStartsOnTheStoredLength() throws Exception
     {
-        org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel = Components.onTheEventThread(editor::getAutonomyPanel);
+        org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel = Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor));
         Object was = frozen.session.getPointProperty(station, "maxTrainLength");
         String[] shown = new String[1];
 

@@ -173,7 +173,7 @@ final class EditorTileMenus
             // the square being in it (FR-111), which a key opens too.
             JMenuItem settings = settingsItem(target);
 
-            if (!editor.menuOnly) ControlHints.showShortcut(settings, AutonomyEditorPanel.SETTINGS_KEY);
+            if (!editor.menuOnly) ControlHints.showShortcut(settings, LayoutEditor.SETTINGS_KEY);
 
             menu.add(settings);
 
@@ -388,7 +388,7 @@ final class EditorTileMenus
                 () -> editor.applyLength(editor.squareTheLengthWouldGoOn(tile)));
 
             // OB-214: the item shows Control+E, where Control+E does it
-            if (!editor.menuOnly) ControlHints.showShortcut(lengthItem, AutonomyEditorPanel.LENGTH_KEY);
+            if (!editor.menuOnly) ControlHints.showShortcut(lengthItem, LayoutEditor.LENGTH_KEY);
 
             menu.add(lengthItem);
         }
@@ -596,7 +596,7 @@ final class EditorTileMenus
 
             // Its key (FR-086) in the editor only: the main window builds this menu with `setMenuOnly`, where Control+N
             // is the notes key.
-            if (!editor.menuOnly) ControlHints.showShortcut(name, AutonomyEditorPanel.STATION_KEY);
+            if (!editor.menuOnly) ControlHints.showShortcut(name, LayoutEditor.STATION_KEY);
 
             // The only place on this menu that says a caption is a live readout of another square, not a name plate
             name.setToolTipText(!inTheDrawnArea && !showsItself ? TooltipText.wrapped(I18n.t("autosetup.ui.captionOutsideTheDrawnArea"))

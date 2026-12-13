@@ -62,7 +62,7 @@ public class testTheAutonomyEditorWearsTheStandard
 
         try
         {
-            AutonomyEditorPanel panel = Components.onTheEventThread(() -> editor.getAutonomyPanel());
+            AutonomyEditorPanel panel = Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor));
             Class<?> kind = null;
 
             for (Class<?> inner : AutonomyEditorPanel.class.getDeclaredClasses())

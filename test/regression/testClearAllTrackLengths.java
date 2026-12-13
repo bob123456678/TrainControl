@@ -1,5 +1,6 @@
 package regression;
 
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.SwingUtilities;
@@ -221,7 +222,7 @@ public class testClearAllTrackLengths
 
         SwingUtilities.invokeAndWait(() ->
         {
-            javax.swing.JMenu bulk = editor.getAutonomyPanel().buildBulkMenuForTest();
+            javax.swing.JMenu bulk = AutonomyEditorPanel.of(editor).buildBulkMenuForTest();
 
             for (int i = 0; i < bulk.getItemCount(); i++)
             {

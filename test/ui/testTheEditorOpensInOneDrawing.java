@@ -1,5 +1,6 @@
 package ui;
 
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import java.awt.Component;
 import java.awt.Rectangle;
 import java.awt.event.ContainerAdapter;
@@ -107,7 +108,7 @@ public class testTheEditorOpensInOneDrawing
 
             editor[0] = opened(page, true, built);
 
-            assertTrue(Components.onTheEventThread(() -> editor[0].getAutonomyPanel().getShowLengths().isSelected()),
+            assertTrue(Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor[0]).getShowLengths().isSelected()),
                 "precondition: Show Lengths is not on");
             assertFalse(Components.onTheEventThread(() -> diagram.getShowAddress()), "precondition: the addresses"
                 + " stayed on beside the lengths");

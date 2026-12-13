@@ -1,5 +1,6 @@
 package ui;
 
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -72,7 +73,7 @@ public class testTheAutonomyEditorsBulkDoors
 
             int count = shut.size();
 
-            Object panel = editor.getAutonomyPanel();
+            Object panel = AutonomyEditorPanel.of(editor);
             Class<?> type = org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class;
 
             @SuppressWarnings("unchecked")
@@ -627,7 +628,7 @@ public class testTheAutonomyEditorsBulkDoors
 
     private static AbstractButton editorBulkItem(int count, boolean mustBeOn) throws Exception
     {
-        JMenu bulk = Components.onTheEventThread(() -> editor.getAutonomyPanel().buildBulkMenuForTest());
+        JMenu bulk = Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor).buildBulkMenuForTest());
 
         AbstractButton item = Components.withText(bulk, I18n.f("autolayout.ui.menuAllowEveryPath", count));
 
@@ -657,7 +658,7 @@ public class testTheAutonomyEditorsBulkDoors
     /** An item of a square's right-click menu in the editor. */
     private static AbstractButton tileItem(final TileKey square, String text) throws Exception
     {
-        javax.swing.JPopupMenu menu = Components.onTheEventThread(() -> editor.getAutonomyPanel().buildTileMenu(square, null));
+        javax.swing.JPopupMenu menu = Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor).buildTileMenu(square, null));
 
         assertNotNull(menu, "precondition: " + square + " has no menu");
 

@@ -163,7 +163,7 @@ public class testAllowedTrainsPerSide
             assertEquals(session.getTrainList(approach, Side.E, true), Collections.singletonList(MX), "the east's list");
         });
 
-        StationSettingsWindow other = StationDoors.open(Components.onTheEventThread(editor::getAutonomyPanel),
+        StationSettingsWindow other = StationDoors.open(Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor)),
             support.AskingWindows.stationNamed(session, "MainPlatform"));
 
         assertFalse(StationDoors.on(other, "station.whichPerSide"), "ticked for Approach, the next station opened ticked");
@@ -213,7 +213,7 @@ public class testAllowedTrainsPerSide
 
         String differ = setup();
         java.lang.reflect.Method named = support.Reflect.method(AutonomyEditorPanel.class, "describeTile", TileKey.class);
-        AutonomyEditorPanel panel = Components.onTheEventThread(editor::getAutonomyPanel);
+        AutonomyEditorPanel panel = Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor));
         String asks = I18n.f("autosetup.ui.stationWhichOneList", Components.onTheEventThread(() -> named.invoke(panel, approach)),
             I18n.t("autosetup.ui.stationWhichAll"));
         Answering.Question asked = testStationSettingsWindow.resetAnswered(window, "station.whichPerSide", I18n.t("ui.no"));
@@ -368,7 +368,7 @@ public class testAllowedTrainsPerSide
 
         assertTrue(end != null, "precondition: no station on " + PAGE + " is reached from one side only");
 
-        StationSettingsWindow window = StationDoors.open(Components.onTheEventThread(editor::getAutonomyPanel), end);
+        StationSettingsWindow window = StationDoors.open(Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor)), end);
 
         Components.onTheEventThread(() -> { window.openAdvancedForTest(); return null; });
         StationDoors.current(window);
@@ -845,7 +845,7 @@ public class testAllowedTrainsPerSide
     /** Read again as a press would, so only the redo can change it, then the editor's redo. */
     private void redone(StationSettingsWindow window) throws Exception
     {
-        assertTrue(StationDoors.open(Components.onTheEventThread(editor::getAutonomyPanel), approach) == window
+        assertTrue(StationDoors.open(Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor)), approach) == window
             && StationDoors.on(window, "station.whichPerSide"), "precondition: the undo did not tick the box");
 
         Components.onTheEventThread(() -> { editor.redo(); return null; });
@@ -912,7 +912,7 @@ public class testAllowedTrainsPerSide
 
     private StationSettingsWindow opened() throws Exception
     {
-        AutonomyEditorPanel panel = Components.onTheEventThread(editor::getAutonomyPanel);
+        AutonomyEditorPanel panel = Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor));
         StationSettingsWindow window = StationDoors.open(panel, approach);
 
         Components.onTheEventThread(() -> { window.openAdvancedForTest(); return null; });

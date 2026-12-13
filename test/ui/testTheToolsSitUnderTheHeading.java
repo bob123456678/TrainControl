@@ -96,7 +96,7 @@ public class testTheToolsSitUnderTheHeading
         SwingUtilities.invokeAndWait(() ->
         {
             autonomy[0] = formGap(editor);
-            autonomy[1] = below(editor, testButton(editor.getAutonomyPanel()));
+            autonomy[1] = below(editor, testButton(AutonomyEditorPanel.of(editor)));
         });
 
         System.out.println("Heading gaps: form " + autonomy[0] + " px, Test a Path " + autonomy[1]
@@ -136,7 +136,7 @@ public class testTheToolsSitUnderTheHeading
 
         SwingUtilities.invokeAndWait(() ->
         {
-            Component box = autonomyEditor.getAutonomyPanel().getExcludePage();
+            Component box = AutonomyEditorPanel.of(autonomyEditor).getExcludePage();
             Component sidebar = field(autonomyEditor, LayoutEditor.class, "sidebar");
             Component modeButton = field(autonomyEditor, LayoutEditor.class, "autonomyModeButton");
 
@@ -393,7 +393,7 @@ public class testTheToolsSitUnderTheHeading
         {
             javax.swing.JComponent sidebar = field(on, LayoutEditor.class, "sidebar");
             Component list = field(on, LayoutEditor.class, "pageList");
-            Component box = on.getAutonomyPanel().getExcludePage();
+            Component box = AutonomyEditorPanel.of(on).getExcludePage();
 
             int rows = list.getPreferredSize().height;
 

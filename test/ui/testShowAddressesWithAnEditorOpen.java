@@ -1,5 +1,6 @@
 package ui;
 
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.util.Preference;
 import java.awt.Frame;
 import java.awt.event.InputEvent;
@@ -200,9 +201,9 @@ public class testShowAddressesWithAnEditorOpen
 
         final LayoutEditor editor = theEditorTheEditButtonOpens(true);
 
-        if (!Components.onTheEventThread(() -> editor.getAutonomyPanel().getShowLengths().isSelected()))
+        if (!Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor).getShowLengths().isSelected()))
         {
-            Components.press(editor.getAutonomyPanel().getShowLengths());
+            Components.press(AutonomyEditorPanel.of(editor).getShowLengths());
             Components.settle();
         }
 
@@ -244,7 +245,7 @@ public class testShowAddressesWithAnEditorOpen
         assertTrue(Components.waitFor(() -> editButton().isEnabled(), 30000), "the Edit button never came back");
         Components.press(editButton());
         assertTrue(Components.waitFor(() -> editorOpen() != null && (autonomy
-            ? editorOpen().isAutonomyMode() && editorOpen().getAutonomyPanel() != null
+            ? editorOpen().isAutonomyMode() && AutonomyEditorPanel.of(editorOpen()) != null
             : Components.find(editorOpen(), LayoutLabel.class, l -> l.getComponent() != null) != null), 30000),
             "the Edit button opened no editor");
         Components.settle();

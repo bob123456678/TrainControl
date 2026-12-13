@@ -1,5 +1,6 @@
 package regression;
 
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import java.awt.Component;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -983,7 +984,7 @@ public class testNoSetupEditWhileARouteRuns
 
             Components.drain(6);
 
-            final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel = editor[0].getAutonomyPanel();
+            final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel = AutonomyEditorPanel.of(editor[0]);
 
             assertNotNull(panel, "precondition: the editor did not open in autonomy mode");
 

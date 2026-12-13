@@ -1,5 +1,6 @@
 package regression;
 
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import java.awt.Component;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -4361,7 +4362,7 @@ public class testNoSetupEditDuringARun
 
                 final org.traincontrol.gui.layouteditor.LayoutEditor editor = (org.traincontrol.gui.layouteditor.LayoutEditor) open.get(ui);
 
-                assertTrue(editor != null && editor.isDisplayable() && editor.getAutonomyPanel() != null,
+                assertTrue(editor != null && editor.isDisplayable() && AutonomyEditorPanel.of(editor) != null,
                     "precondition: the autonomy editor did not open");
 
                 final java.lang.reflect.Method press =

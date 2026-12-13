@@ -101,7 +101,7 @@ public class testStationSettingsWindow
 
         editor = frozen.editorOn(PAGE);
 
-        panel = Components.onTheEventThread(() -> editor.getAutonomyPanel());
+        panel = Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor));
     }
 
     /** Save closed the editor: an editor on what it wrote, as the next one opened reads. */
@@ -109,7 +109,7 @@ public class testStationSettingsWindow
     {
         editor = support.FrozenEditor.editorOn(model, ui, saved, PAGE);
 
-        panel = Components.onTheEventThread(() -> editor.getAutonomyPanel());
+        panel = Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor));
     }
 
     @AfterMethod(alwaysRun = true)
@@ -404,7 +404,7 @@ public class testStationSettingsWindow
                     && settings.getOwner() instanceof LayoutEditor, "the guard window is not over the editor's Station Settings");
 
                 LayoutEditor opened = (LayoutEditor) settings.getOwner();
-                AutonomyEditorPanel own = Components.onTheEventThread(() -> opened.getAutonomyPanel());
+                AutonomyEditorPanel own = Components.onTheEventThread(() -> AutonomyEditorPanel.of(opened));
 
                 Components.press(Components.withText(guard, I18n.t(entry ? "autosetup.ui.optionSignalsDone"
                     : "autosetup.ui.optionClickSignal")));
@@ -548,7 +548,7 @@ public class testStationSettingsWindow
         Components.waitFor(() -> (waiting[0] = Components.onTheEventThread(() ->
         {
             LayoutEditor opened = (LayoutEditor) open.get(ui);
-            return opened != null && Narrowed.awaitsAPick(opened.getAutonomyPanel()) ? opened.getAutonomyPanel() : null;
+            return opened != null && Narrowed.awaitsAPick(AutonomyEditorPanel.of(opened)) ? AutonomyEditorPanel.of(opened) : null;
         })) != null, 15000);
         return waiting[0];
     }
@@ -867,7 +867,7 @@ public class testStationSettingsWindow
             Components.settle();
             assertFalse(Components.onTheEventThread(() -> window.isDisplayable()), "the track diagram's Station Settings stayed open");
 
-            AutonomyEditorPanel own = Components.onTheEventThread(() -> ((LayoutEditor) open.get(ui)).getAutonomyPanel());
+            AutonomyEditorPanel own = Components.onTheEventThread(() -> AutonomyEditorPanel.of(((LayoutEditor) open.get(ui))));
             if (own != null) StationDoors.open(own, square);
             List<java.awt.Window> showing = Components.onTheEventThread(() ->
             {
@@ -1308,7 +1308,7 @@ public class testStationSettingsWindow
 
         try
         {
-            AutonomyEditorPanel own = Components.onTheEventThread(() -> page.getAutonomyPanel());
+            AutonomyEditorPanel own = Components.onTheEventThread(() -> AutonomyEditorPanel.of(page));
 
             StationSettingsWindow window = StationDoors.open(own, parking);
 
@@ -5270,7 +5270,7 @@ public class testStationSettingsWindow
                 support.FrozenEditor.dispose(editor);
 
                 editor = frozen.editorOn(page);
-                panel = Components.onTheEventThread(() -> editor.getAutonomyPanel());
+                panel = Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor));
             }
 
             for (TileKey square : stationsOn(page))
@@ -5439,7 +5439,7 @@ public class testStationSettingsWindow
      * The editor's Cancel undoes what May depart set, as it undoes every other edit: the pick goes only into the setup
      * Cancel puts back.
      *
-     * MUTATION: have `LayoutEditor.discardAutonomyWork` skip `restoreSetup`, and this fails.
+     * MUTATION: have `EditorUndoPoint.discardAutonomyWork` skip `restoreSetup`, and this fails.
      */
     @Test(timeOut = 120000)
     public void testCancelUndoesMayDepart() throws Exception
@@ -5899,7 +5899,7 @@ public class testStationSettingsWindow
 
         try
         {
-            AutonomyEditorPanel lower = Components.onTheEventThread(() -> bottom.getAutonomyPanel());
+            AutonomyEditorPanel lower = Components.onTheEventThread(() -> AutonomyEditorPanel.of(bottom));
 
             List<TileKey> noWayIn = Components.onTheEventThread(() ->
             {
@@ -5971,7 +5971,7 @@ public class testStationSettingsWindow
 
         try
         {
-            AutonomyEditorPanel lower = Components.onTheEventThread(() -> bottom.getAutonomyPanel());
+            AutonomyEditorPanel lower = Components.onTheEventThread(() -> AutonomyEditorPanel.of(bottom));
             TileKey square = Components.onTheEventThread(() -> session.getGraph().getTiles().keySet().stream()
                 .filter(each -> "2 - Bottom".equals(each.getPage()) && lower.offersStationSettings(each)
                     && session.arrivalSides(each).isEmpty()).findFirst().orElse(null));
@@ -7029,7 +7029,7 @@ public class testStationSettingsWindow
 
             try
             {
-                AutonomyEditorPanel onPanel = Components.onTheEventThread(() -> on.getAutonomyPanel());
+                AutonomyEditorPanel onPanel = Components.onTheEventThread(() -> AutonomyEditorPanel.of(on));
 
                 for (TileKey square : stations)
                 {
@@ -8542,7 +8542,7 @@ public class testStationSettingsWindow
         {
             LayoutEditor on = PAGE.equals(page) ? editor : frozen.editorOn(page);
 
-            AutonomyEditorPanel onPanel = Components.onTheEventThread(() -> on.getAutonomyPanel());
+            AutonomyEditorPanel onPanel = Components.onTheEventThread(() -> AutonomyEditorPanel.of(on));
 
             try
             {

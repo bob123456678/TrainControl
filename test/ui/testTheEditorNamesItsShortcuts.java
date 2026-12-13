@@ -96,7 +96,7 @@ public class testTheEditorNamesItsShortcuts
         {
             controlsTakingTheKeyboard(editor, taking, asked);
 
-            list[0] = editor.getAutonomyPanel().getFindingsPanel().getViewport().getView();
+            list[0] = AutonomyEditorPanel.of(editor).getFindingsPanel().getViewport().getView();
         });
 
         assertTrue(asked.contains(list[0]), "precondition: the findings list is not among the controls asked, so this asks"
@@ -2707,7 +2707,7 @@ public class testTheEditorNamesItsShortcuts
 
             @SuppressWarnings("unchecked")
             final java.util.function.Consumer<TileKey> toPage =
-                (java.util.function.Consumer<TileKey>) field.get(from.getAutonomyPanel());
+                (java.util.function.Consumer<TileKey>) field.get(AutonomyEditorPanel.of(from));
 
             opening = () -> toPage.accept(tile);
         }
@@ -2717,7 +2717,7 @@ public class testTheEditorNamesItsShortcuts
 
             @SuppressWarnings("unchecked")
             final java.util.function.BiConsumer<TileKey, List<TileKey>> toNotice =
-                (java.util.function.BiConsumer<TileKey, List<TileKey>>) field.get(from.getAutonomyPanel());
+                (java.util.function.BiConsumer<TileKey, List<TileKey>>) field.get(AutonomyEditorPanel.of(from));
 
             opening = () -> toNotice.accept(tile, new ArrayList<TileKey>());
         }
@@ -3432,7 +3432,7 @@ public class testTheEditorNamesItsShortcuts
     {
         final TileKey station = aStationOnThePage();
 
-        final AutonomyEditorPanel panel = editor.getAutonomyPanel();
+        final AutonomyEditorPanel panel = AutonomyEditorPanel.of(editor);
 
         final java.lang.reflect.Method pressed =
             Reflect.method(LayoutEditor.class, "formKeyPressed", java.awt.event.KeyEvent.class);
@@ -3490,7 +3490,7 @@ public class testTheEditorNamesItsShortcuts
 
         SwingUtilities.invokeAndWait(() ->
         {
-            javax.swing.JPopupMenu menu = editor.getAutonomyPanel().buildTileMenu(station,
+            javax.swing.JPopupMenu menu = AutonomyEditorPanel.of(editor).buildTileMenu(station,
                 page.getComponent(station.getX(), station.getY()));
 
             collect(menu.getSubElements(), items);
@@ -3502,7 +3502,7 @@ public class testTheEditorNamesItsShortcuts
 
         assertNotNull(length, "precondition: " + station + " offers no Segment Length item");
 
-        assertEquals(length.getAccelerator(), AutonomyEditorPanel.LENGTH_KEY,
+        assertEquals(length.getAccelerator(), LayoutEditor.LENGTH_KEY,
             "Segment Length does not show Control+E. Adam, OB-214: \"Set Segment Length needs a tooltip"
             + " that says Control+E\"");
 
@@ -3510,11 +3510,11 @@ public class testTheEditorNamesItsShortcuts
 
         assertNotNull(settings, "precondition: " + station + " offers no Station Settings item");
 
-        assertEquals(settings.getAccelerator(), AutonomyEditorPanel.SETTINGS_KEY,
+        assertEquals(settings.getAccelerator(), LayoutEditor.SETTINGS_KEY,
             "Station Settings does not show Control+O, the key that opens it");
 
         org.traincontrol.gui.autonomyeditor.StationSettingsWindow window =
-            support.StationDoors.open(editor.getAutonomyPanel(), station);
+            support.StationDoors.open(AutonomyEditorPanel.of(editor), station);
 
         assertEquals(support.StationDoors.part(window, "station.name", javax.swing.JTextField.class).getToolTipText(),
             AutonomyEditorPanel.SHORTCUT_NAME, "the Name field does not say Control+S, the key that names the square under"
@@ -3543,7 +3543,7 @@ public class testTheEditorNamesItsShortcuts
 
         assertNotNull(showHere, "precondition: " + station + " offers no Show a Station Name Here item");
 
-        assertEquals(showHere.getAccelerator(), AutonomyEditorPanel.STATION_KEY,
+        assertEquals(showHere.getAccelerator(), LayoutEditor.STATION_KEY,
             "Show a Station Name Here does not show Control+N");
 
         assertNotNull(showHere.getToolTipText(), "Show a Station Name Here lost the sentence that says what a caption is");
@@ -3557,7 +3557,7 @@ public class testTheEditorNamesItsShortcuts
     {
         java.lang.reflect.Field field = Reflect.field(AutonomyEditorPanel.class, "showLengths");
 
-        final javax.swing.JCheckBox toggle = (javax.swing.JCheckBox) field.get(editor.getAutonomyPanel());
+        final javax.swing.JCheckBox toggle = (javax.swing.JCheckBox) field.get(AutonomyEditorPanel.of(editor));
 
         final String[] tip = new String[1];
 

@@ -514,7 +514,7 @@ public class testATimetableEntryKeepsItsSquaresThroughRenames
 
     private static AutonomyEditorPanel panel()
     {
-        return ((LayoutEditor) open).getAutonomyPanel();
+        return AutonomyEditorPanel.of(((LayoutEditor) open));
     }
 
     /** A rename through the editor's Name item, whose dialog is answered, and the rebuild it asks for. */

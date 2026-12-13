@@ -1,5 +1,6 @@
 package regression;
 
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import java.awt.Window;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -302,7 +303,7 @@ public class testCancelUndoesAutonomyEdits
 
         try
         {
-            final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel = editor.getAutonomyPanel();
+            final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel = AutonomyEditorPanel.of(editor);
 
             // Picked out with a shift-click, and the length typed
             SwingUtilities.invokeAndWait(() ->
@@ -1040,7 +1041,7 @@ public class testCancelUndoesAutonomyEdits
         {
             try
             {
-                clear.invoke(Reflect.get(editor.getAutonomyPanel().getClass(), editor.getAutonomyPanel(), "bulk"));
+                clear.invoke(Reflect.get(AutonomyEditorPanel.of(editor).getClass(), AutonomyEditorPanel.of(editor), "bulk"));
             }
             catch (Exception failed)
             {
@@ -1144,7 +1145,7 @@ public class testCancelUndoesAutonomyEdits
         {
             try
             {
-                cycle.invoke(Reflect.get(editor.getAutonomyPanel().getClass(), editor.getAutonomyPanel(), "clicks"), square);
+                cycle.invoke(Reflect.get(AutonomyEditorPanel.of(editor).getClass(), AutonomyEditorPanel.of(editor), "clicks"), square);
             }
             catch (Exception failed)
             {

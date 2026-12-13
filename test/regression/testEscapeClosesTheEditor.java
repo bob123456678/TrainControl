@@ -1,5 +1,6 @@
 package regression;
 
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import java.awt.event.KeyEvent;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
@@ -131,12 +132,12 @@ public class testEscapeClosesTheEditor
         {
             arm(editor);
 
-            assertEquals(String.valueOf(editor.getAutonomyPanel().getTool()), "TEST",
+            assertEquals(String.valueOf(AutonomyEditorPanel.of(editor).getTool()), "TEST",
                 "the tool was not armed, so nothing below tests anything");
 
             escape(editor);
 
-            assertEquals(String.valueOf(editor.getAutonomyPanel().getTool()), "NONE",
+            assertEquals(String.valueOf(AutonomyEditorPanel.of(editor).getTool()), "NONE",
                 "Escape did not put the armed tool down (B5).  The next click on the diagram would be"
                 + " swallowed by the gesture, and a click that falls through to `cycle()` changes a"
                 + " square");
@@ -236,13 +237,13 @@ public class testEscapeClosesTheEditor
      */
     private static void arm(final LayoutEditor editor) throws Exception
     {
-        java.lang.reflect.Field button = editor.getAutonomyPanel().getClass()
+        java.lang.reflect.Field button = AutonomyEditorPanel.of(editor).getClass()
             .getDeclaredField("testButton");
 
         button.setAccessible(true);
 
         final javax.swing.JToggleButton arming =
-            (javax.swing.JToggleButton) button.get(editor.getAutonomyPanel());
+            (javax.swing.JToggleButton) button.get(AutonomyEditorPanel.of(editor));
 
         assertNotNull(arming, "there is no Test a path button to arm");
 

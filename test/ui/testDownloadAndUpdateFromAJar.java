@@ -1,5 +1,6 @@
 package ui;
 
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.util.Preference;
 import com.sun.net.httpserver.HttpServer;
 import java.io.ByteArrayOutputStream;
@@ -710,7 +711,7 @@ public class testDownloadAndUpdateFromAJar
 
             SwingUtilities.invokeAndWait(() ->
             {
-                for (java.awt.Component each : editing.getAutonomyPanel().buildTileMenu(square[0], null).getComponents())
+                for (java.awt.Component each : AutonomyEditorPanel.of(editing).buildTileMenu(square[0], null).getComponents())
                 {
                     if (each instanceof javax.swing.JMenuItem && remove.equals(((javax.swing.JMenuItem) each).getText()))
                     {
