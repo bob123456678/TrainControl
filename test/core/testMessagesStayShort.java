@@ -32,7 +32,7 @@ import org.testng.annotations.Test;
  * <li>tooltip 15: the key's text is set by `setToolTipText(`.</li>
  * <li>banner 20: an editor banner, said through `say(` or `waitFor(`.</li>
  * <li>exception 25: the text of a `new ...Exception(` or `...Error(`, which can reach a popup.</li>
- * <li>popup 30: inside a `JOptionPane.show...` call, a confirmation included.</li>
+ * <li>popup 30: inside a `JOptionPane.show...` or `Dialogs.` call, a confirmation included.</li>
  * <li>finding 30: a constant of AutonomyChecks, TileGraph or GraphReducer (a setup-check finding).</li>
  * <li>why 30: a line of the Why Not report, from LayoutExplanations or the `autolayout.why.` family.</li>
  * <li>menu 8: a menu item's or a window's name.</li>
@@ -462,6 +462,7 @@ public class testMessagesStayShort
         if (name.equals("say") || name.equals("waitFor")) return Kind.BANNER;
         if (callee.startsWith("new ") && (name.endsWith("Exception") || name.endsWith("Error"))) return Kind.EXCEPTION;
         if (callee.endsWith("JOptionPane." + name) && name.startsWith("show")) return Kind.POPUP;
+        if (callee.matches("(.*\\.)?Dialogs\\.\\w+")) return Kind.POPUP;
         if (MENU.matcher(callee).matches() || name.equals("setTitle")) return Kind.MENU;
         if (name.equals("log") || name.equals("logf")) return Kind.LOG;
 
