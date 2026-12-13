@@ -801,10 +801,12 @@ public class testLocIconCrop
 
     /**
      * Fetching the Central Station's picture shows the busy sign, a second press while it waits fetches nothing more,
-     * and a failure is said in front of the window rather than only in the log (OB-597).
+     * and a failure is said in front of the window rather than only in the log, as an error in words with its remedy,
+     * the URL left to the log (OB-597).
      *
      * MUTATION: drop the `fetchingAPicture` check, or never clear `fetchingAPicture`, fetch on a thread of its own again,
-     * or only log the failure or say it over another window, and this fails.
+     * or only log the failure or say it over another window, or say it as a plain message naming the URL, and this
+     * fails.
      */
     @Test
     public void testFetchingACentralStationPictureShowsTheBusySignOnce() throws Exception
@@ -899,14 +901,20 @@ public class testLocIconCrop
             // THE FAILURE, said in front of the window
             letGo.countDown();
 
-            final String title = javax.swing.UIManager.getString("OptionPane.messageDialogTitle", ui.getLocale());
+            final String title = org.traincontrol.util.I18n.t("loc.ui.cropTitle");
             final javax.swing.JDialog said = awaitADialogTitled(title, 20000);
 
-            assertNotNull(said, "a picture the Central Station did not send is only logged; the user is not told"
-                + " (OB-597)");
+            assertNotNull(said, "a picture the Central Station did not send is only logged, or said under no title of"
+                + " its own; the user is not told (OB-597)");
 
-            assertTrue(String.valueOf(Components.inside(said.getContentPane(), javax.swing.JOptionPane.class)
-                .getMessage()).contains(url), "the message does not name the picture that could not be read");
+            final javax.swing.JOptionPane message = Components.inside(said.getContentPane(),
+                javax.swing.JOptionPane.class);
+
+            assertEquals(message.getMessageType(), javax.swing.JOptionPane.ERROR_MESSAGE, "the failure is not said as"
+                + " an error");
+
+            assertEquals(message.getMessage(), org.traincontrol.util.I18n.t("loc.ui.errorStationPictureUnread"),
+                "the message is not the worded one with its remedy (a URL belongs in the log)");
 
             assertSame(said.getOwner(), window, "the failure is not said in front of the settings window that asked");
 

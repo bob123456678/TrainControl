@@ -2632,6 +2632,110 @@ public class testStationSettingsWindow
     }
 
     /**
+     * Home's picker opens with a home far down the list in sight, not at the list's top with no row chosen in view.
+     *
+     * MUTATION: drop `showChosen()` from `LocomotivePicker.ask`'s `windowOpened`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testHomesPickerOpensWithAFarHomeInSight() throws Exception
+    {
+        TileKey square = aStation();
+
+        try
+        {
+            String[] home = new String[1];
+            javax.swing.JDialog picker = withAFarHome(square, home);
+            AbstractButton row = row(picker, home[0], "opening on a far home");
+            assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> ((JComponent) row.getParent())
+                .getVisibleRect().contains(row.getBounds())), 5000), "the picker opened with the home " + home[0]
+                + " out of sight");
+            Components.press(Components.onTheEventThread(() -> Components.named(picker, "home.cancel", AbstractButton.class)));
+        }
+        finally
+        {
+            noHomeAndClosed(square);
+        }
+    }
+
+    /**
+     * OK is gray while Find shows no row, the home included, as OK would then answer nothing; it lights again once
+     * Find shows the home.
+     *
+     * MUTATION: drop `chosenShown()` from `LocomotivePicker.showTicks`'s `ok.setEnabled`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testHomesPickerGraysOkWhileFindShowsNoRow() throws Exception
+    {
+        TileKey square = aStation();
+
+        try
+        {
+            javax.swing.JDialog picker = withAFarHome(square, new String[1]);
+            AbstractButton ok = Components.onTheEventThread(() -> Components.named(picker, "home.ok", AbstractButton.class));
+            JTextField find = Components.onTheEventThread(() -> Components.named(picker, "home.find", JTextField.class));
+            assertTrue(Components.onTheEventThread(ok::isEnabled), "precondition: OK is gray on the home");
+            Components.onTheEventThread(() -> { find.setText("zzzq"); return null; });
+            assertTrue(rowsOf(picker).isEmpty(), "precondition: Find matching nothing shows rows");
+            assertFalse(Components.onTheEventThread(ok::isEnabled), "OK is lit while Find shows no row");
+            Components.onTheEventThread(() -> { find.setText(""); return null; });
+            assertTrue(Components.onTheEventThread(ok::isEnabled), "OK stayed gray once Find showed the home again");
+            Components.press(Components.onTheEventThread(() -> Components.named(picker, "home.cancel", AbstractButton.class)));
+        }
+        finally
+        {
+            noHomeAndClosed(square);
+        }
+    }
+
+    /**
+     * Home's picker made larger gives the list most of the extra height, rather than a gray band over OK and Cancel.
+     *
+     * MUTATION: cap the scroll pane's height in `LocomotivePicker.fill` again, or let the other parts in `laidOut` grow,
+     * and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testHomesPickerListGrowsWithTheWindow() throws Exception
+    {
+        TileKey square = aStation();
+
+        try
+        {
+            javax.swing.JDialog picker = withAFarHome(square, new String[1]);
+            int[] tall = Components.onTheEventThread(() ->
+            {
+                javax.swing.JScrollPane scroll = Components.inside(picker.getContentPane(), javax.swing.JScrollPane.class);
+                int window = picker.getHeight(), list = scroll.getHeight();
+                picker.setSize(900, 800);
+                picker.validate();
+                return new int[] {window, list, picker.getHeight(), scroll.getHeight()};
+            });
+            assertTrue(tall[2] - tall[0] > 100, "precondition: the picker did not grow: " + Arrays.toString(tall));
+            assertTrue(tall[3] - tall[1] >= (tall[2] - tall[0]) * 3 / 4, "the list took " + (tall[3] - tall[1])
+                + " px of the " + (tall[2] - tall[0]) + " px the window grew");
+            Components.press(Components.onTheEventThread(() -> Components.named(picker, "home.cancel", AbstractButton.class)));
+        }
+        finally
+        {
+            noHomeAndClosed(square);
+        }
+    }
+
+    /** Home's picker over the square, its home set to a train two thirds down the list (into `home`), past the first rows. */
+    private javax.swing.JDialog withAFarHome(TileKey square, String[] home) throws Exception
+    {
+        javax.swing.JDialog first = anotherForHome(square);
+        List<String> rows = rowsOf(first);
+        Components.press(Components.onTheEventThread(() -> Components.named(first, "home.cancel", AbstractButton.class)));
+        assertTrue(Components.waitFor(() -> !first.isShowing(), 10000), "Cancel left the picker open");
+        int at = rows.size() * 2 / 3;
+        while (rows.get(at).startsWith("# ")) at++;
+        assertTrue(at > 20, "precondition: the list has too few rows to scroll: " + rows.size());
+        home[0] = rows.get(at);
+        Components.onTheEventThread(() -> { session.setPointProperty(square, "home", home[0]); return null; });
+        return anotherForHome(square);
+    }
+
+    /**
      * Information For's Another... list (FR-325) holds the same least size: asked smaller, its words, Find, both
      * buttons and about three rows stay whole (OB-600).
      *

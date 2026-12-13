@@ -15,6 +15,7 @@ import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
+import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.RenameProposals;
 import org.traincontrol.gui.locomotive.SyncDifferencesWindow.Answer;
@@ -51,6 +52,8 @@ public final class ManualSync
         LocomotiveActions locomotiveActions();
         LocomotiveSettingsWindow locomotiveSettings();
         java.awt.Frame frame();
+        /** The layout's folder, or null for the Central Station's layout. */
+        String localLayoutPath();
     }
 
     private final Main ui;
@@ -74,7 +77,7 @@ public final class ManualSync
         String folder = model.getLayoutFolderUnread();
         boolean partial = model.wasLastSyncPartial();
         String text = syncSummary(synced - model.getLastSyncRoutes(), model.getLastSyncRoutes(), partial, folder,
-            answers);
+            ui.localLayoutPath(), answers);
         SwingUtilities.invokeLater(() -> ui.sayAfterRenames(c, text, java.util.Collections.emptyList(),
             I18n.t("sync.ui.title"),
             partial || folder != null ? JOptionPane.WARNING_MESSAGE : JOptionPane.INFORMATION_MESSAGE));
@@ -82,18 +85,19 @@ public final class ManualSync
 
     /**
      * A sync's closing message: the locomotives and routes it added, then of the table's answers (renamed, re-addressed,
-     * kept, ignored, waiting) those not zero, the partial read's sentence and the unread layout folder's; with none of
-     * these, that all matches.
+     * kept, ignored, waiting, by hand) and the pages changed in `folder` (null: on the station) those not zero, the
+     * partial read's sentence and the unread layout folder's; with none of these, that all matches.
      */
-    public static String syncSummary(int locomotives, int routes, boolean partial, String folderUnread, int... answers)
+    public static String syncSummary(int locomotives, int routes, boolean partial, String folderUnread, String folder,
+        int... answers)
     {
         List<String> added = new ArrayList<>(), said = new ArrayList<>();
         if (locomotives > 0) added.add(I18n.f(locomotives == 1 ? "ui.infoSyncLocomotiveAdded"
             : "ui.infoSyncLocomotivesAdded", locomotives));
         if (routes > 0) added.add(I18n.f(routes == 1 ? "ui.infoSyncRouteAdded" : "ui.infoSyncRoutesAdded", routes));
         String[] kinds = {"ui.infoSyncRenamed", "ui.infoSyncMoved", "ui.infoSyncKept", "ui.infoSyncIgnored",
-            "ui.infoSyncWaiting", "ui.infoSyncByHand"};
-        for (int i = 0; i < answers.length; i++) if (answers[i] > 0) said.add(I18n.f(kinds[i], answers[i]));
+            "ui.infoSyncWaiting", "ui.infoSyncByHand", folder == null ? "ui.infoSyncPages" : "ui.infoSyncPagesInFolder"};
+        for (int i = 0; i < answers.length; i++) if (answers[i] > 0) said.add(I18n.f(kinds[i], answers[i], folder));
         if (!partial && folderUnread == null && added.isEmpty() && said.isEmpty())
             return I18n.t("ui.infoSyncNothingDiffers");
         List<String> parts = new ArrayList<>(Arrays.asList(I18n.t("ui.infoSyncComplete")));
@@ -145,8 +149,10 @@ public final class ManualSync
                     model.logf("loc.syncCanceled");
                     return MarklinControlStation.SYNC_REFUSED;
                 }
+                Map<String, String> pages = pages();
                 int synced = ui.refuseALinkOrSyncWhileEditorOpen(null) ? MarklinControlStation.SYNC_REFUSED
                     : ui.syncHolding();
+                if (synced >= 0) answered[6] = changed(pages, pages());
                 final LocomotiveSettingsWindow open = ui.locomotiveSettings();
                 if (open != null) SwingUtilities.invokeLater(open::followTheSync);
                 if (n.length == 0 || synced < 0) return synced;
@@ -161,6 +167,26 @@ public final class ManualSync
                 for (RenameProposals.Row r : taken) r.loco.setTakenStationAddress(null);
             }
         });
+    }
+
+    /** The layout's page names by page ID (by name where it has none). */
+    private Map<String, String> pages()
+    {
+        Map<String, String> out = new HashMap<>();
+        for (String name : model.getLayoutList())
+        {
+            LayoutDiagram page = model.getLayout(name);
+            out.put(page != null && page.getPageId() != null ? page.getPageId() : name, name);
+        }
+        return out;
+    }
+
+    /** The pages added, removed or renamed from `before` to `after`. */
+    private static int changed(Map<String, String> before, Map<String, String> after)
+    {
+        Set<String> ids = new HashSet<>(before.keySet());
+        ids.addAll(after.keySet());
+        return (int) ids.stream().filter(id -> !Objects.equals(before.get(id), after.get(id))).count();
     }
 
     /**

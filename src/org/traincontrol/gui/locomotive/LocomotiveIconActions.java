@@ -742,7 +742,8 @@ public final class LocomotiveIconActions
                 if (kept[0] == null)
                 {
                     this.ui.getModel().logf("ui.errorFailedToLoadImage", String.valueOf(url));
-                    JOptionPane.showMessageDialog(parent, I18n.f("ui.errorFailedToLoadImage", String.valueOf(url)));
+                    JOptionPane.showMessageDialog(parent, I18n.t("loc.ui.errorStationPictureUnread"),
+                        I18n.t("loc.ui.cropTitle"), JOptionPane.ERROR_MESSAGE);
 
                     return;
                 }
