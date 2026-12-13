@@ -109,6 +109,37 @@ public class testPageIdsAreDurable
     }
 
     /**
+     * An index can number a page 2147483647, the largest int: a new page, and a page told apart from one sharing that
+     * number, still take a free id of their own, not one past it, which wraps to a negative number (OB-605).
+     *
+     * MUTATION: number a page one past the highest in either place, as before OB-605, and this fails.
+     */
+    @Test(timeOut = 60000)
+    public void testTheLargestPageIdLeavesNewPagesAFreeId() throws IOException
+    {
+        Files.write(new File(layout, "config/gleisbild.cs2").toPath(), ("[gleisbild]\nversion\n .major=1\ngroesse\n"
+            + "seite\n .id=0\n .name=Alpha\nseite\n .id=1\n .name=Echo\nseite\n .id=2147483647\n .name=Bravo\n")
+            .getBytes(StandardCharsets.UTF_8));
+
+        write("Alpha", "Bravo", "Echo", "Charlie", "Delta");
+
+        Map<String, Integer> now = ids();
+        List<Integer> live = Arrays.asList(0, 1, Integer.MAX_VALUE);
+
+        assertEquals(now.get("Bravo"), Integer.valueOf(Integer.MAX_VALUE), "precondition: a surviving page moved");
+        assertTrue(now.get("Charlie") > 0 && now.get("Delta") > 0 && !live.contains(now.get("Charlie"))
+            && !live.contains(now.get("Delta")) && !now.get("Charlie").equals(now.get("Delta")),
+            "a new page after one numbered 2147483647 did not get a free id of its own: " + now);
+
+        Map<String, Integer> apart = LayoutDiagram.dedupeIds(map("Alpha", 0, "Echo", 1, "Bravo", Integer.MAX_VALUE,
+            "Delta", Integer.MAX_VALUE, "Foxtrot", Integer.MAX_VALUE), new java.util.TreeMap<>(), 0);
+
+        assertTrue(apart.get("Delta") >= 0 && apart.get("Foxtrot") >= 0 && !live.contains(apart.get("Delta"))
+            && !live.contains(apart.get("Foxtrot")) && !apart.get("Delta").equals(apart.get("Foxtrot")),
+            "a page sharing 2147483647 was told apart with no free id of its own: " + apart);
+    }
+
+    /**
      * A page that reuses a retired id inherits nothing from the page that had it.
      *
      * The index alone cannot prevent the reuse, so the safety is `deletePage` forgetting the settings.  If it stops

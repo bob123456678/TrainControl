@@ -219,6 +219,153 @@ public class testAStopRouteStandsAlone
     }
 
     /**
+     * A routes file can number a route 2147483647, the largest int: the stop route its split makes and the next route
+     * made by hand still take free numbers of the user's own, not one past it, which wraps to a station's (OB-605).
+     *
+     * MUTATION: number either new route one past the highest, as before OB-605, and this fails.
+     */
+    @Test
+    public void testTheLargestRouteNumberLeavesNewRoutesTheUsersOwn() throws Exception
+    {
+        List<RouteCommand> plain = new ArrayList<>();
+
+        plain.add(RouteCommand.RouteCommandAccessory(39, Accessory.accessoryDecoderType.MM2, true));
+
+        JSONObject file = hisRoutesFile();
+
+        JSONObject his = hisRouteIn(file);
+
+        his.put("id", Integer.MAX_VALUE);
+
+        file.put("routes", new JSONArray().put(his).put(new MarklinRoute(model, "SA one thousand", 1000, plain, 0,
+            MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null).toJSON()));
+
+        model.importRoutes(file.toString(), false);
+
+        assertEquals(model.getRoute(HIS).getId(), Integer.MAX_VALUE, "precondition: the import renumbered " + HIS);
+        assertEquals(model.getRoute("SA one thousand").getId(), 1000, "precondition: the import renumbered route 1000");
+
+        MarklinRoute alone = model.getRoute(I18n.f("route.stopRouteSplitName", HIS));
+
+        assertNotNull(alone, HIS + ", numbered 2147483647, was not split: its stop route found no free number");
+
+        assertTrue(MarklinControlStation.isLocalRouteId(alone.getId()) && alone.getId() != 1000
+            && alone.getId() != Integer.MAX_VALUE, "the split numbered its stop route " + alone.getId());
+
+        try
+        {
+            assertTrue(model.newRoute("SA made after", plain, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false,
+                null), "precondition: a route of one switch could not be created");
+
+            int made = model.getRoute("SA made after").getId();
+
+            assertTrue(MarklinControlStation.isLocalRouteId(made), "a route made by hand after one numbered 2147483647"
+                + " was numbered " + made + ", among the numbers a Central Station sync replaces its own routes by");
+
+            assertTrue(made != 1000 && made != Integer.MAX_VALUE && made != alone.getId(), "a route made by hand took"
+                + " number " + made + ", already in use");
+        }
+        finally
+        {
+            if (model.getRoute("SA made after") != null) model.deleteRoute("SA made after");
+        }
+    }
+
+    /**
+     * A routes file can number a route, or its sensor, -2147483648, whose absolute value is no int: the route still
+     * arrives as one of the user's own, with a sensor, and the next route made by hand takes a free number (OB-605).
+     *
+     * MUTATION: read the file's id as `Math.abs(getInt("id"))`, as before, and this fails.
+     */
+    @Test
+    public void testTheMostNegativeRouteNumberArrivesAsTheUsersOwn() throws Exception
+    {
+        List<RouteCommand> plain = new ArrayList<>();
+
+        plain.add(RouteCommand.RouteCommandAccessory(39, Accessory.accessoryDecoderType.MM2, true));
+
+        JSONObject lowest = new MarklinRoute(model, "SA lowest", 1, plain, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED,
+            false, null).toJSON().put("id", Integer.MIN_VALUE).put("s88", Integer.MIN_VALUE).put("auto", true);
+
+        String file = new JSONObject().put("routes", new JSONArray().put(lowest).put(new MarklinRoute(model,
+            "SA one thousand", 1000, plain, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null).toJSON()))
+            .toString();
+
+        model.importRoutes(file, false);
+
+        MarklinRoute imported = model.getRoute("SA lowest");
+
+        assertTrue(MarklinControlStation.isLocalRouteId(imported.getId()), "a route numbered -2147483648 was imported as"
+            + " number " + imported.getId() + ", among the numbers a Central Station sync replaces its own routes by");
+
+        assertTrue(imported.hasS88() && model.routesSavedArmed(file).contains("SA lowest"), "a route on sensor"
+            + " -2147483648 was imported on sensor " + imported.getS88() + ", or Import does not offer to arm it");
+
+        try
+        {
+            assertTrue(model.newRoute("SA made after", plain, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false,
+                null), "precondition: a route of one switch could not be created");
+
+            int made = model.getRoute("SA made after").getId();
+
+            assertTrue(MarklinControlStation.isLocalRouteId(made) && made != 1000 && made != imported.getId(), "a route"
+                + " made by hand after one numbered -2147483648 was numbered " + made);
+        }
+        finally
+        {
+            if (model.getRoute("SA made after") != null) model.deleteRoute("SA made after");
+        }
+    }
+
+    /**
+     * The export of a model that met OB-605 holds both 2147483647 and the -2147483648 made after it, which reads as
+     * 2147483647: it imports whole, the latter on a free number of the user's own, and the next new route takes another.
+     *
+     * MUTATION: drop importRoutes' renumbering of -2147483648 and the file is refused as numbering a route twice.
+     */
+    @Test
+    public void testAnExportHoldingBothEndsOfTheRangeImportsWhole() throws Exception
+    {
+        List<RouteCommand> plain = new ArrayList<>();
+
+        plain.add(RouteCommand.RouteCommandAccessory(39, Accessory.accessoryDecoderType.MM2, true));
+
+        JSONArray routes = new JSONArray();
+
+        for (Object[] each : new Object[][] {{"SA one thousand", 1000}, {"SA highest", Integer.MAX_VALUE},
+            {"SA wrapped", Integer.MIN_VALUE}})
+        {
+            routes.put(new MarklinRoute(model, (String) each[0], 1, plain, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED,
+                false, null).toJSON().put("id", (int) each[1]));
+        }
+
+        model.importRoutes(new JSONObject().put("routes", routes).toString(), false);
+
+        assertEquals(model.getRoute("SA one thousand").getId(), 1000, "the import renumbered route 1000");
+        assertEquals(model.getRoute("SA highest").getId(), Integer.MAX_VALUE, "the import renumbered route 2147483647");
+
+        int wrapped = model.getRoute("SA wrapped").getId();
+
+        assertTrue(MarklinControlStation.isLocalRouteId(wrapped) && wrapped != 1000 && wrapped != Integer.MAX_VALUE,
+            "a route numbered -2147483648 beside one numbered 2147483647 was imported as number " + wrapped);
+
+        try
+        {
+            assertTrue(model.newRoute("SA made after", plain, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false,
+                null), "precondition: a route of one switch could not be created");
+
+            int made = model.getRoute("SA made after").getId();
+
+            assertTrue(MarklinControlStation.isLocalRouteId(made) && made != 1000 && made != Integer.MAX_VALUE
+                && made != wrapped, "a route made by hand after the import was numbered " + made);
+        }
+        finally
+        {
+            if (model.getRoute("SA made after") != null) model.deleteRoute("SA made after");
+        }
+    }
+
+    /**
      * A route that reaches a split route by two paths - the longer listed first - still counts as cutting the power:
      * the walk must remember the path walked, not every route asked, or Cancel at the human doors called off the cut.
      *

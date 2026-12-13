@@ -2864,6 +2864,28 @@ public class MarklinControlStation implements ViewListener, ModelListener
     }
 
     /**
+     * One past the highest route id, at least ROUTE_STARTING_ID; when that would overflow, the lowest free id from it.
+     */
+    private int nextLocalRouteId()
+    {
+        int highest = Collections.max(this.routeDB.getItemIds());
+
+        if (highest < Integer.MAX_VALUE) return Math.max(ROUTE_STARTING_ID, highest + 1);
+
+        return lowestFreeLocalRouteId(this.routeDB::hasId);
+    }
+
+    /** The lowest route id from ROUTE_STARTING_ID up that is not taken. */
+    private static int lowestFreeLocalRouteId(java.util.function.IntPredicate taken)
+    {
+        int id = ROUTE_STARTING_ID;
+
+        while (taken.test(id)) id++;
+
+        return id;
+    }
+
+    /**
      * Returns a route
      */
     @Override
@@ -2951,12 +2973,8 @@ public class MarklinControlStation implements ViewListener, ModelListener
             return false;
         }
 
-        int newId = ROUTE_STARTING_ID;
-        if (this.routeDB.hasId(newId))
-        {
-            newId = Collections.max(this.routeDB.getItemIds()) + 1;
-        }
-        
+        int newId = this.routeDB.hasId(ROUTE_STARTING_ID) ? this.nextLocalRouteId() : ROUTE_STARTING_ID;
+
         name = name.trim();
         
         if (!this.routeDB.hasName(name))
@@ -5137,9 +5155,9 @@ public class MarklinControlStation implements ViewListener, ModelListener
             {
                 org.json.JSONObject route = routes.optJSONObject(i);
 
-                // `hasS88` of the route the import builds: its s88 is the absolute value of the file's
+                // `hasS88` of the route the import builds, whose s88 fromJSON reads the same way
                 if (route != null && route.optBoolean("auto", false) && !route.optString("name", "").isEmpty()
-                    && Math.abs(route.optInt("s88", 0)) > 0)
+                    && MarklinRoute.magnitude(route.optLong("s88", 0)) > 0)
                 {
                     out.add(route.optString("name"));
                 }
@@ -5173,6 +5191,18 @@ public class MarklinControlStation implements ViewListener, ModelListener
         // don't."
         java.util.Set<String> savedArmed = armAsSaved
             ? new java.util.HashSet<>(routesSavedArmed(json)) : java.util.Collections.<String>emptySet();
+
+        // -2147483648 reads as 2147483647 (OB-605): beside a route of that number it takes a free one, not a refusal
+        JSONArray read = new JSONObject(json).getJSONArray("routes");
+
+        for (int i = 0; i < routes.size(); i++)
+        {
+            MarklinRoute route = routes.get(i);
+
+            if (read.getJSONObject(i).getLong("id") == Integer.MIN_VALUE
+                && routes.stream().anyMatch(other -> other != route && other.getId() == Integer.MAX_VALUE))
+                route.setId(lowestFreeLocalRouteId(id -> routes.stream().anyMatch(other -> other.getId() == id)));
+        }
 
         // A FILE THAT NAMES ONE ROUTE TWICE IS REFUSED WHOLE, before anything is deleted (OB-253): `newRoute` turns
         // away the second of two sharing an id or a trimmed name, so such a file would lose that route after the others
@@ -5329,7 +5359,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
 
             // NUMBERED AS A ROUTE MADE IN THE EDITOR IS, from 1000 up: below that are the
             // Central Station's own routes, which its sync replaces by number
-            int stopId = Math.max(ROUTE_STARTING_ID, Collections.max(this.routeDB.getItemIds()) + 1);
+            int stopId = this.nextLocalRouteId();
 
             if (!this.newRoute(stopName, stopId, stopOnly, 0, r.getTriggerType(), false, null))
             {

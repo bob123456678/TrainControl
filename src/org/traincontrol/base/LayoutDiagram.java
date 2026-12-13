@@ -164,9 +164,9 @@ public class LayoutDiagram
             if (each.getValue() != null) sharing.computeIfAbsent(each.getValue(), k -> new ArrayList<>()).add(each.getKey());
         }
 
-        int next = floor + 1;
+        long next = floor + 1L;
 
-        for (Integer used : sharing.keySet()) if (used >= next) next = used + 1;
+        for (Integer used : sharing.keySet()) if (used >= next) next = used + 1L;
 
         Map<String, Integer> out = new LinkedHashMap<>(nameToId);
 
@@ -182,11 +182,23 @@ public class LayoutDiagram
 
             for (String name : names)
             {
-                if (!name.equals(keeper)) out.put(name, next++);
+                if (!name.equals(keeper)) out.put(name, freePageId(next++, out::containsValue));
             }
         }
 
         return out;
+    }
+
+    /** `next` as an id; past the int range, the lowest id from 0 that is not `used` (OB-605). */
+    private static int freePageId(long next, java.util.function.Predicate<Integer> used)
+    {
+        if (next <= Integer.MAX_VALUE) return (int) next;
+
+        int id = 0;
+
+        while (used.test(id)) id++;
+
+        return id;
     }
 
     /**
@@ -1638,16 +1650,19 @@ public class LayoutDiagram
         // Pages sharing an id are told apart by the rule, not by where the caller's list puts them.
         existing = dedupeIds(existing, readSetupPageNames(path), floor);
 
-        int next = floor + 1;
+        long next = floor + 1L;
 
         for (Integer taken : existing.values())
         {
-            if (taken != null && taken >= next) next = taken + 1;
+            if (taken != null && taken >= next) next = taken + 1L;
         }
 
         // Every id issued in THIS write, so two pages cannot leave holding one: the LATER page gets a number of its
         // own.
         Set<Integer> issued = new java.util.LinkedHashSet<>();
+
+        Map<String, Integer> pageIds = existing;
+        java.util.function.Predicate<Integer> used = taken -> pageIds.containsValue(taken) || issued.contains(taken);
 
         for (String layout : layoutList)
         {
@@ -1661,9 +1676,9 @@ public class LayoutDiagram
                 }
             }
 
-            if (id == null) id = next++;
+            if (id == null) id = freePageId(next++, used);
 
-            while (!issued.add(id)) id = next++;
+            while (!issued.add(id)) id = freePageId(next++, used);
 
             contents.append("seite\n");
 

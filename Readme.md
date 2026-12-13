@@ -493,6 +493,8 @@ Tab icons provided by Freepik.
         - Locomotive Control
             - Fixed a bug where a function button showed the previous locomotive's icon when you changed locomotives before its icons had loaded in the main window.
             - Fixed a bug where a locomotive picture on a key kept the old letter's shadow when you changed the keyboard layout in the main window.
+        - Routes
+            - Fixed a bug where a route could get a negative ID after you imported a file with a very large or very negative route ID using `Import Routes` in the `Routes` menu.
         - Track Diagram
             - Fixed a bug where clicking a route on the track diagram could run it as it was before you changed it, when you had used `Clear Local Locomotive Icon` or reset a locomotive's functions in `Locomotive Settings` just before.
             - Fixed a bug where the track diagram jumped to another page when you used `Sync Database w/ Central Station` after a page before it was added or removed.

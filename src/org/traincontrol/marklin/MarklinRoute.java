@@ -1053,8 +1053,8 @@ public class MarklinRoute extends Route
     public static MarklinRoute fromJSON(JSONObject jsonObject, MarklinControlStation network)
     {
         String name = jsonObject.getString("name");
-        int id = Math.abs(jsonObject.getInt("id"));
-        int s88 = Math.abs(jsonObject.optInt("s88", 0));
+        int id = magnitude(jsonObject.getLong("id"));
+        int s88 = magnitude(jsonObject.optLong("s88", 0));
         boolean enabled = jsonObject.getBoolean("auto");
 
         // Defaults to CLEAR_THEN_OCCUPIED, the same default the simple constructor documents.  This was
@@ -1086,6 +1086,12 @@ public class MarklinRoute extends Route
         }
 
         return new MarklinRoute(network, name, id, routeCommands, s88, triggerType, enabled, conditionExpression);
+    }
+
+    /** A route file's id or sensor as fromJSON reads it: its absolute value, capped to the int range (OB-605). */
+    static int magnitude(long number)
+    {
+        return (int) Math.min(Math.abs(number), Integer.MAX_VALUE);
     }
     
     /**
