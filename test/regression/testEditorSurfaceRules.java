@@ -3726,6 +3726,29 @@ public class testEditorSurfaceRules
     }
 
     /**
+     * A message dialog opens through `gui.util.Dialogs`, which puts it over the window the operator works in (OB-452):
+     * the old `JOptionPane.show` calls are pinned and only go down.  Lower the pin when a file moves to the helper.
+     *
+     * MUTATION: add one `JOptionPane.showMessageDialog` anywhere in src outside `Dialogs` and this fails.
+     */
+    @Test
+    public void testNewMessageDialogsGoThroughTheHelper()
+    {
+        final int pin = 315;
+        int old = 0;
+
+        for (java.util.Map.Entry<String, String> each : SourceOf.code().entrySet())
+        {
+            if (each.getKey().endsWith("/gui/util/Dialogs.java")) continue;
+
+            old += each.getValue().split("JOptionPane\\.show", -1).length - 1;
+        }
+
+        assertTrue(old <= pin, old + " JOptionPane.show calls outside gui.util.Dialogs, over the pin of " + pin
+            + ": open a new dialog with Dialogs, which hangs it off the window the operator works in");
+    }
+
+    /**
      * The text from an opening parenthesis to the one that closes it, both included, counted rather than
      * pattern-matched.
      */
