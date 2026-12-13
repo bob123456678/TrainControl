@@ -12,6 +12,7 @@ import java.awt.RenderingHints;
 import java.awt.Shape;
 import java.awt.Stroke;
 import java.awt.geom.AffineTransform;
+import java.awt.geom.Area;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
@@ -1072,25 +1073,33 @@ public class TileAnnotation
     public static void paintArrival(Graphics2D g, Path2D head, boolean allowed, int span)
     {
         Stroke was = g.getStroke();
+        float barred = (float) Math.max(2.0, span / 14.0);
 
         if (allowed)
         {
+            float edge = Math.max(1.2f, span / 22f);
+
             head.closePath();
 
-            g.setStroke(new BasicStroke(Math.max(1.2f, span / 22f), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
+            // The edge reaches as far out as the barred chevron's stroke (OB-607); filled, so no stroke is snapped.
+            Area outer = new Area(new BasicStroke(barred, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
+                .createStrokedShape(head));
+            outer.add(new Area(head));
 
-            g.setColor(ARRIVAL);
-            g.fill(head);
+            Area inner = new Area(head);
+            inner.subtract(new Area(new BasicStroke(2 * edge - barred).createStrokedShape(head)));
 
             g.setColor(ARRIVAL_EDGE);
-            g.draw(head);
+            g.fill(outer);
+
+            g.setColor(ARRIVAL);
+            g.fill(inner);
         }
         else
         {
             // THE CHEVRON ALONE, ITS ARMS SCALED WITH THE SQUARE, IN GRAY (OB-326): strokes through a hollow one read as a triangle.
             g.setColor(ARRIVAL_BARRED);
-            g.setStroke(new BasicStroke((float) Math.max(2.0, span / 14.0), BasicStroke.CAP_ROUND,
-                BasicStroke.JOIN_ROUND));
+            g.setStroke(new BasicStroke(barred, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
             g.draw(head);
         }
 

@@ -3555,4 +3555,107 @@ public class testAutonomyDiagramMonitor
 
         return on;
     }
+
+    /**
+     * A side trains may arrive by is marked as large as one they may not (OB-607): the yellow triangle reaches as far
+     * as the gray chevron's stroke, on a diagram square and in the station picture, at every size and at 150%.  Strokes
+     * are left unsnapped (`STROKE_PURE`), so the renderer's rounding of the gray stroke is not what is measured.
+     *
+     * MUTATION: in `TileAnnotation.paintArrival`, fill and edge the bare triangle again and this fails.
+     */
+    @Test
+    public void testAnAllowedArrivalIsAsLargeAsABarredOne()
+    {
+        for (double scale : new double[] {1, 1.5})
+        {
+            for (int size = 20; size <= 60; size += 4)
+            {
+                final int span = size;
+
+                for (Side side : Side.values())
+                {
+                    double[][] marks = new double[2][];
+
+                    for (int i = 0; i < 2; i++)
+                    {
+                        TileAnnotation square = new TileAnnotation(null, -1, false, null, false, false, false, null, false,
+                            Arrays.asList(new TileAnnotation.Arrival(side, i == 0)));
+
+                        marks[i] = extent(scale, span, g -> square.paint(g, span, span));
+                    }
+
+                    assertSameSize(marks, "on a " + size + "-pixel square at " + scale + "x, side " + side);
+
+                    double[] heading = {side == Side.W ? 1 : side == Side.E ? -1 : 0,
+                        side == Side.N ? 1 : side == Side.S ? -1 : 0};
+
+                    for (int i = 0; i < 2; i++)
+                    {
+                        boolean allowed = i == 0;
+
+                        marks[i] = extent(scale, span, g -> TileAnnotation.paintArrival(g,
+                            TileAnnotation.arrivalShape(span / 2.0, span / 2.0, heading, span), allowed, span));
+                    }
+
+                    assertSameSize(marks, "in the station picture at " + size + " at " + scale + "x, from " + side);
+                }
+            }
+        }
+    }
+
+    /** Allowed (first) and barred arrival marks' widths and heights agree within a pixel. */
+    private static void assertSameSize(double[][] marks, String where)
+    {
+        assertTrue(marks[1][0] > 0, "precondition: no barred arrival mark drawn " + where);
+
+        assertTrue(Math.abs(marks[0][0] - marks[1][0]) <= 1 && Math.abs(marks[0][1] - marks[1][1]) <= 1,
+            String.format("the allowed arrival is %.1f x %.1f pixels and the barred one %.1f x %.1f %s - Adam: \"can we"
+            + " make the yellow (incoming trains allowed) arrow be the same size as the gray one?\"", marks[0][0],
+            marks[0][1], marks[1][0], marks[1][1], where));
+    }
+
+    /**
+     * How wide and high a painting on a clear square is, to a fraction of a pixel: each column's (row's) most covered
+     * pixel counts its coverage.
+     */
+    private static double[] extent(double scale, int size, java.util.function.Consumer<java.awt.Graphics2D> painting)
+    {
+        int side = (int) Math.ceil(size * scale);
+
+        java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(side, side,
+            java.awt.image.BufferedImage.TYPE_INT_ARGB);
+
+        java.awt.Graphics2D g = image.createGraphics();
+
+        try
+        {
+            g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setRenderingHint(java.awt.RenderingHints.KEY_STROKE_CONTROL, java.awt.RenderingHints.VALUE_STROKE_PURE);
+            g.scale(scale, scale);
+
+            painting.accept(g);
+        }
+        finally
+        {
+            g.dispose();
+        }
+
+        double[] extent = new double[2];
+
+        for (int a = 0; a < side; a++)
+        {
+            int column = 0, row = 0;
+
+            for (int b = 0; b < side; b++)
+            {
+                column = Math.max(column, image.getRGB(a, b) >>> 24);
+                row = Math.max(row, image.getRGB(b, a) >>> 24);
+            }
+
+            extent[0] += column / 255.0;
+            extent[1] += row / 255.0;
+        }
+
+        return extent;
+    }
 }
