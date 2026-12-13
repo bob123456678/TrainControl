@@ -35,7 +35,7 @@ public class testEveryDialogHasARealParent
     };
 
     private static final Pattern CALL = Pattern.compile("(JOptionPane\\s*\\.\\s*show\\w*|\\.\\s*show(?:Save|Open)?Dialog"
-        + "|\\.\\s*createDialog|new\\s+(?:javax\\.swing\\.)?JDialog)\\s*\\(");
+        + "|\\.\\s*createDialog|new\\s+(?:javax\\.swing\\.)?JDialog|\\bDialogs\\s*\\.\\s*\\w+)\\s*\\(");
 
     private static final Pattern METHOD = Pattern.compile("\\b(\\w+)\\s*\\(([^()]*)\\)\\s*(?:throws\\s+[\\w.,\\s]+)?\\{");
 
@@ -45,7 +45,8 @@ public class testEveryDialogHasARealParent
         "return", "new");
 
     /**
-     * No dialog call passes null or a freshly made component as its parent, nor builds a `JDialog` with no owner.
+     * No dialog call passes null or a freshly made component as its parent (a `Dialogs` call as its `main`), nor
+     * builds a `JDialog` with no owner.
      *
      * MUTATION: pass null as `LocomotiveCsvImport`'s chooser parent and this names its line.
      */
@@ -92,11 +93,13 @@ public class testEveryDialogHasARealParent
 
         assertEquals(withoutAParent("A.java", "void a() { " + pane + "showMessageDialog(null, \"x\"); new " + dialog + "); }"
             + " void b() { fc.showSaveDialog(new JPanel()); " + pane + "showConfirmDialog(frame, \"y\"); }"
-            + " void c() { pane.createDialog(title(1, 2)); pane.createDialog(frame, \"t\"); }").size(), 4);
+            + " void c() { pane.createDialog(title(1, 2)); pane.createDialog(frame, \"t\"); }"
+            + " void d() { Dialogs.option(asked, null, \"m\"); Dialogs.message(null, frame, \"m\"); }").size(), 5);
 
         assertEquals(overItself("P.java", "class P extends JPanel { P(Frame owner) { init(); new " + dialog + "owner, \"t\");"
             + " button.addActionListener(e -> " + pane + "showMessageDialog(this, \"later\")); }"
-            + " void init() { if (fc.showSaveDialog(this) != 0) return; } }").size(), 1);
+            + " void init() { if (fc.showSaveDialog(this) != 0) return; Dialogs.option(owner, this, 1); } }").size(),
+            2);
     }
 
     private static List<String> withoutAParent(String path, String source)
@@ -107,7 +110,8 @@ public class testEveryDialogHasARealParent
 
         while (call.find())
         {
-            String parent = firstArgument(code, call.end()).replaceFirst("^\\(\\s*[\\w.]+\\s*\\)\\s*", "");
+            List<String> named = parents(code, call);
+            String parent = named.get(named.size() - 1).replaceFirst("^\\(\\s*[\\w.]+\\s*\\)\\s*", "");
             boolean noOwner = call.group(1).startsWith("new") ? parent.isEmpty() || parent.equals("null")
                 : parent.equals("null") || parent.startsWith("new ")
                 || call.group(1).matches(".*(createDialog|showInputDialog)") && alone(code, call.end());
@@ -168,12 +172,13 @@ public class testEveryDialogHasARealParent
 
                 while (call.find())
                 {
-                    String parent = firstArgument(code, call.end());
+                    for (String parent : parents(code, call))
+                    {
+                        if (later(code, reached.get(i)[0], call.start()) || !parent.matches("this(\\.\\w+)?|\\w+")
+                            || parent.equals("null") || own.contains(parent)) continue;
 
-                    if (later(code, reached.get(i)[0], call.start()) || !parent.matches("this(\\.\\w+)?|\\w+")
-                        || parent.equals("null") || own.contains(parent)) continue;
-
-                    found.add(where(path, source, call.start()) + " (" + via.get(i) + ")");
+                        found.add(where(path, source, call.start()) + " (" + via.get(i) + ")");
+                    }
                 }
             }
         }
@@ -262,6 +267,16 @@ public class testEveryDialogHasARealParent
     private static String firstArgument(String code, int from)
     {
         return code.substring(from, argumentEnd(code, from)).trim();
+    }
+
+    /** The arguments that name the call's window: a `Dialogs` call's `asked` and `main` (OB-452), any other's first. */
+    private static List<String> parents(String code, Matcher call)
+    {
+        int end = argumentEnd(code, call.end());
+
+        return !call.group(1).startsWith("Dialogs") || end == code.length() || code.charAt(end) != ','
+            ? Arrays.asList(firstArgument(code, call.end()))
+            : Arrays.asList(firstArgument(code, call.end()), firstArgument(code, end + 1));
     }
 
     /** Whether the call opening here has one argument, which `createDialog` and `showInputDialog` take as no parent. */
