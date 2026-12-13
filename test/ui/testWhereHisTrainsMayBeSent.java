@@ -4,6 +4,8 @@ import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
@@ -198,8 +200,10 @@ public class testWhereHisTrainsMayBeSent
 
             for (int i = 0; i < lines.length; i++)
             {
-                // A message, or the setup's tidy report, which is one
+                // A message, through Dialogs too (OB-452), or the setup's tidy report, which is one
+                Matcher helper = Pattern.compile("\\bDialogs\\.\\w+\\s*\\(").matcher(lines[i]);
                 String shows = lines[i].contains("JOptionPane.show") ? "JOptionPane.show"
+                    : helper.find() ? helper.group()
                     : lines[i].contains("AutonomyReport.show(") ? "AutonomyReport.show(" : null;
 
                 if (shows == null) continue;
@@ -210,9 +214,14 @@ public class testWhereHisTrainsMayBeSent
                 String call = lines[i].substring(lines[i].indexOf(shows))
                     + (i + 1 < lines.length ? " " + lines[i + 1].trim() : "");
 
-                String owner = call.substring(call.indexOf('(') + 1).trim();
+                // A Dialogs call names it twice, `asked` and `main`
+                String[] owner = call.substring(call.indexOf('(') + 1).trim().split("\\s*,\\s*", 3);
 
-                if (owner.startsWith("this,") || owner.startsWith("this ,")) onAMenu.add(path + ":" + (i + 1));
+                if (owner[0].equals("this")
+                    || shows.startsWith("Dialogs") && owner.length > 1 && owner[1].equals("this"))
+                {
+                    onAMenu.add(path + ":" + (i + 1));
+                }
             }
         }
 
