@@ -399,8 +399,7 @@ public final class LayoutLabel extends JLabel implements DeviceTile
                                             options,
                                             options[0]
                                         );
-                                        // Anything but the two yeses is a no: Escape or the close box answers
-                                        // CLOSED_OPTION (-1), and closing a confirmation must not throw the accessory.
+                                        // Anything but the two yeses is a no: closing the question must not throw the accessory.
                                         switch (choice)
                                         {
                                             case 0: // Power on, then proceed
@@ -451,8 +450,7 @@ public final class LayoutLabel extends JLabel implements DeviceTile
                                                 options,
                                                 options[0]
                                             );
-                                            // As above, and more so: the accessory is part of a route running right
-                                            // now.  Escape must not throw the turnout under that train.
+                                            // As above: Escape must not throw a turnout under a running route.
                                             switch (choice)
                                             {
                                                 case 0: // ok
