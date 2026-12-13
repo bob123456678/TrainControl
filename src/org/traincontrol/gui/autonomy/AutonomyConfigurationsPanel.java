@@ -1892,7 +1892,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         }
     }
 
-    /** Where copies go: the system clipboard while null; a test sets its own, which no other program can hold. */
+    /** Where copies go: the system clipboard, or a test's own, which no other program can hold open. */
     private static volatile Clipboard clipboard;
 
     /**
@@ -1911,8 +1911,9 @@ public class AutonomyConfigurationsPanel extends JPanel
         {
             StringSelection selection = new StringSelection(plain);
 
-            (clipboard != null ? clipboard : Toolkit.getDefaultToolkit().getSystemClipboard()).setContents(selection,
-                selection);
+            if (clipboard == null) clipboard = Toolkit.getDefaultToolkit().getSystemClipboard();
+
+            clipboard.setContents(selection, selection);
         }
         catch (IllegalStateException | java.awt.HeadlessException | SecurityException e)
         {
