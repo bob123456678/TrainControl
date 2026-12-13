@@ -1523,8 +1523,8 @@ public class testEditorSurfaceRules
             + " before and they did not agree; the point of the fix was that there is one (RGD-C5)");
     }
     /**
-     * The system clipboard has one door, `AutonomyConfigurationsPanel.copyToClipboard`, for the notices and the drag;
-     * the clipboard tests swap it for a clipboard of their own, so a second door (an export that copies, say) would go
+     * The system clipboard has one door, `gui.util.SystemClipboard.copyToClipboard`, for the notices and the drag; the
+     * clipboard tests swap it for a clipboard of their own, so a second door (an export that copies, say) would go
      * unseen by them.
      *
      * MUTATION: call `getSystemClipboard()` in any other production class and this fails.
@@ -1533,6 +1533,8 @@ public class testEditorSurfaceRules
     public void testTheSystemClipboardHasOneDoor()
     {
         assertEquals(SourceOf.occurrences("getSystemClipboard()"), 1, "a new door to the system clipboard");
+        assertTrue(codeOf("public final class SystemClipboard").contains("getSystemClipboard()"),
+            "the one door to the system clipboard is no longer gui.util.SystemClipboard");
     }
 
     /**
@@ -1549,7 +1551,7 @@ public class testEditorSurfaceRules
     public void testTheDragPutsTheNameOnTheClipboardSafely() throws Exception
     {
         assertTrue(codeOf("public void setCopyTarget(JButton button, boolean cut)")
-            .contains("AutonomyConfigurationsPanel.copyToClipboard(copyTarget.getName())"),
+            .contains("SystemClipboard.copyToClipboard(copyTarget.getName())"),
             "starting a drag no longer puts the locomotive name on the system clipboard. That is"
             + " deliberate - Adam, 2026-09-07: \"c26 is deliberate, that is the dragging"
             + " functionality you implemented on the keyboard\" - so removing it is a regression,"
