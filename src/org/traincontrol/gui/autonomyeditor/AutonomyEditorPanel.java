@@ -658,7 +658,32 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     public static <W extends Main & LayoutEditor.Main> LayoutEditor.AutonomyMode forEditor(W window,
         LayoutEditor editor, LayoutEditor.ModeHost host, AutonomySession session, String page, String findingFilter)
     {
-        return new EditorAutonomyMode(window, editor, host, session, page, findingFilter).panel;
+        EditorAutonomyMode mode = new EditorAutonomyMode(window, editor, host, session, page, findingFilter);
+
+        mode.panel.editorMode = mode;
+
+        return mode.panel;
+    }
+
+    /** Its track editor's side, for tools built by `forEditor`. */
+    private EditorAutonomyMode editorMode;
+
+    /** LayoutEditor's door to `EditorAutonomyMode.showWhatAClickDoes`. */
+    public void showWhatAClickDoes(LayoutLabel label)
+    {
+        editorMode.showWhatAClickDoes(label);
+    }
+
+    /** LayoutEditor's door to `EditorAutonomyMode.receiveClick`. */
+    public void receiveClick(java.awt.event.MouseEvent e, LayoutLabel label)
+    {
+        editorMode.receiveClick(e, label);
+    }
+
+    /** LayoutEditor's door to `EditorAutonomyMode.sizeTheFindings`. */
+    public void sizeTheFindings()
+    {
+        editorMode.sizeTheFindings();
     }
 
     /** The same, for mark-up this class builds itself, never user text (say() escapes it). */

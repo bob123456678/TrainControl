@@ -148,9 +148,13 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         JCheckBox newExcludePage();
     }
 
-    /** The editor as its autonomy mode sees it: what the mode's wiring asks of it besides its public members. */
+    /** The editor as its autonomy mode sees it: what the mode's wiring, clicks and hover ask besides public members. */
     public interface ModeHost
     {
+        TileGraph.TileKey squareOf(LayoutLabel label);
+        LayoutDiagramComponent componentAt(TileGraph.TileKey tile);
+        boolean squareClicked();
+        void clickedASquare();
         void refreshGrid();
         void showAboveTheNotice(Collection<TileGraph.TileKey> tiles);
         void reopenInAutonomyEditor(Runnable open);
@@ -183,8 +187,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         JComponent getFindingsBox();
         JLabel getBanner();
         void setColumnWidth(int width);
-        int getFindingRowHeight();
-        void setFindingRows(int rows);
+        void sizeTheFindings();
         String getFindingFilter();
         void setFindingFilter(String text);
         void applyRememberedCaptionMode();
@@ -192,9 +195,8 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         void textLabelsChanged(boolean shown);
         void refresh();
         TileAnnotation annotationFor(TileGraph.TileKey tile);
-        boolean clickChangesDirections(TileGraph.TileKey tile);
-        void tileClicked(TileGraph.TileKey tile, LayoutDiagramComponent component, boolean addToSelection);
-        void tileRightClicked(TileGraph.TileKey tile, LayoutDiagramComponent component, Component invoker, int x, int y);
+        void showWhatAClickDoes(LayoutLabel label);
+        void receiveClick(MouseEvent e, LayoutLabel label);
         boolean isShowingTrains();
         boolean isShowingParkedTrains();
         boolean isShowingHomeLocomotives();
@@ -635,7 +637,10 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             @Override
             public void componentResized(ComponentEvent e)
             {
-                SwingUtilities.invokeLater(() -> sizeTheFindings());
+                SwingUtilities.invokeLater(() ->
+                {
+                    if (autonomyPanel != null) autonomyPanel.sizeTheFindings();
+                });
             }
         });
 
@@ -834,54 +839,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     }
     
     /**
-     * The station on a square, from the session, for the autonomy editor's tooltip; null for no tooltip.
-     * @param label the square under the pointer
-     * @return the station's name, or null
-     */
-    private String stationNameOn(LayoutLabel label)
-    {
-        if (label == null || this.parent == null || this.layout == null) return null;
-
-        int x = getX(label);
-        int y = getY(label);
-
-        // The palette.
-        if (x < 0 || y < 0) return null;
-
-        return this.parent.autonomyStationNameAt(new TileGraph.TileKey(this.layout.getName(), x, y));
-    }
-
-    /**
-     * What the square under the pointer says in autonomy mode: its station, and a hand with one short line where a
-     * click changes directions, by the panel's own rule (FR-112).
-     * @param label the square under the pointer
-     */
-    private void showWhatAClickDoes(LayoutLabel label)
-    {
-        String name = stationNameOn(label);
-
-        int x = getX(label);
-        int y = getY(label);
-
-        boolean turns = autonomyPanel != null && x >= 0 && y >= 0 && autonomyPanel.clickChangesDirections(
-            new TileGraph.TileKey(this.layout.getName(), x, y));
-
-        label.setCursor(turns ? HandPointer.cursor() : null);
-
-        // The line only until a square has been clicked (MT-697); the hand stays
-        String says = turns && !squareClicked ? I18n.t("autosetup.ui.tooltipClickToChangeDirections") : null;
-
-        label.setToolTipText(name == null ? says : says == null ? name
-            : "<html>" + escaped(name) + "<br>" + escaped(says) + "</html>");
-    }
-
-    /** Text as HTML shows it literally. */
-    private static String escaped(String text)
-    {
-        return text.replace("&", "&amp;").replace("<", "&lt;").replace(">", "&gt;");
-    }
-
-    /**
      * The square under the pointer in autonomy mode, or null (OB-198), for Control+H, S and E.  A stale label from a
      * page left behind is forgotten, not merely refused.
      * @return the square, or null when the pointer is over none this window can answer about
@@ -929,7 +886,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
 
             // The square's name and the click hand (FR-112); set outside the invokeLater, as a tooltip is read when the
             // pointer settles.
-            showWhatAClickDoes(label);
+            autonomyPanel.showWhatAClickDoes(label);
 
             SwingUtilities.invokeLater(() ->
             {
@@ -1528,6 +1485,14 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             // Wired to this window by the mode itself
             autonomyPanel = parent.autonomyModeFor(this, new ModeSide(), session, layout.getName(), findingFilter);
 
+            // The session asks the railway too, as the panel does.
+            if (session != null)
+            {
+                session.setRunningLayoutSource(
+                    () -> parent == null || parent.getModel() == null
+                        ? null : parent.getModel().getAutoLayoutIfLoaded());
+            }
+
             this.newComponents.removeAll();
             this.newComponents.setLayout(new BorderLayout());
             this.newComponents.add(autonomyPanel.view(), BorderLayout.CENTER);
@@ -1691,7 +1656,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
 
                 autonomyFindings = stack;
 
-                sizeTheFindings();
+                autonomyPanel.sizeTheFindings();
             }
 
             // Said in the title; posted, as render()'s own invokeLater would overwrite it.
@@ -1869,7 +1834,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         }
 
         // And the square under the pointer asked again (FR-112): an armed tool changes what a click does.
-        if (active && hoveredSquare() != null) showWhatAClickDoes(autonomyHover);
+        if (active && hoveredSquare() != null) autonomyPanel.showWhatAClickDoes(autonomyHover);
     }
 
     /** @return the autonomy tools, or null when the editor is editing the diagram */
@@ -1881,6 +1846,36 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     /** This window as its autonomy mode sees it. */
     private final class ModeSide implements ModeHost
     {
+        /** The square a grid label stands for, or null for the palette's. */
+        @Override
+        public TileGraph.TileKey squareOf(LayoutLabel label)
+        {
+            if (layout == null) return null;
+
+            int x = getX(label);
+            int y = getY(label);
+
+            return x < 0 || y < 0 ? null : new TileGraph.TileKey(layout.getName(), x, y);
+        }
+
+        @Override
+        public LayoutDiagramComponent componentAt(TileGraph.TileKey tile)
+        {
+            return layout.getComponent(tile.getX(), tile.getY());
+        }
+
+        @Override
+        public boolean squareClicked()
+        {
+            return squareClicked;
+        }
+
+        @Override
+        public void clickedASquare()
+        {
+            squareClicked = true;
+        }
+
         @Override
         public void refreshGrid()
         {
@@ -2057,30 +2052,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         // In autonomy mode a click configures the track; LayoutLabel already routes it here.
         if (isAutonomyMode())
         {
-            // A train clicked is its station (OB-354)
-            LayoutLabel train = SwingUtilities.isRightMouseButton(e) ? null : trainClicked(e);
-
-            int x = getX(train != null ? train : label);
-            int y = getY(train != null ? train : label);
-
-            if (x >= 0 && y >= 0)
-            {
-                TileGraph.TileKey tile = new TileGraph.TileKey(layout.getName(), x, y);
-
-                // Right-click opens the menu and must not run the tool too.
-                if (SwingUtilities.isRightMouseButton(e))
-                {
-                    autonomyPanel.tileRightClicked(tile, layout.getComponent(x, y),
-                        label, e.getX(), e.getY());
-                }
-                else
-                {
-                    // Any square clicked (MT-697)
-                    squareClicked = true;
-
-                    autonomyPanel.tileClicked(tile, layout.getComponent(x, y), e.isShiftDown());
-                }
-            }
+            autonomyPanel.receiveClick(e, label);
 
             return;
         }
@@ -3634,26 +3606,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     private int heightForTheColumn()
     {
         return getContentPane().getMinimumSize().height + getHeight() - getContentPane().getHeight();
-    }
-
-    /** The findings list's rows where the window has room, and where it is short (OB-399). */
-    private static final int FINDINGS_ROWS_TALL = 7;
-    private static final int FINDINGS_ROWS_SHORT = 5;
-
-    /**
-     * Shows the findings at 7 rows, or 5 when the content is under its minimum height plus the two rows' worth: the
-     * diagram never has less room at 7 rows than at the smallest window with 5.  Asked again at every resize.
-     */
-    private void sizeTheFindings()
-    {
-        if (autonomyPanel == null) return;
-
-        Container content = getContentPane();
-
-        int tall = content.getMinimumSize().height
-            + (FINDINGS_ROWS_TALL - FINDINGS_ROWS_SHORT) * autonomyPanel.getFindingRowHeight();
-
-        autonomyPanel.setFindingRows(content.getHeight() >= tall ? FINDINGS_ROWS_TALL : FINDINGS_ROWS_SHORT);
     }
 
     /**
