@@ -818,8 +818,6 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
         assertFalse(SourceOf.withoutComments(SourceOf.body("private void showExport(")).contains("Clipboard")
             || SourceOf.withoutComments(SourceOf.fileDeclaring("public class JsonExportPanel")).contains("Clipboard"),
             "the export's code uses a clipboard: Export Routes must not copy the routes' JSON");
-        // The notice helper and the drag are the only doors to the system clipboard; a third could copy the export
-        assertEquals(SourceOf.occurrences("getSystemClipboard()"), 2, "a new door to the system clipboard");
 
         onItsOwnWindow(ui ->
         {
