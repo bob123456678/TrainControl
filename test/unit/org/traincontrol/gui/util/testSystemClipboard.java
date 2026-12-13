@@ -2,11 +2,12 @@ package org.traincontrol.gui.util;
 
 import java.awt.datatransfer.Clipboard;
 import java.awt.datatransfer.ClipboardOwner;
+import java.awt.datatransfer.DataFlavor;
 import java.awt.datatransfer.Transferable;
+import java.lang.reflect.Field;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.Test;
-import support.OwnClipboard;
 
 /**
  * `SystemClipboard` on its own, with a clipboard of the test's own in the door so the desktop's is never written.  Its
@@ -14,10 +15,20 @@ import support.OwnClipboard;
  */
 public class testSystemClipboard
 {
+    /** Puts `clipboard` in the door, as support.OwnClipboard does for the window tests; null gives the desktop's back. */
+    private static Clipboard own(Clipboard clipboard) throws ReflectiveOperationException
+    {
+        Field field = SystemClipboard.class.getDeclaredField("clipboard");
+        field.setAccessible(true);
+        field.set(null, clipboard);
+
+        return clipboard;
+    }
+
     @AfterMethod(alwaysRun = true)
     public void giveBack() throws ReflectiveOperationException
     {
-        OwnClipboard.giveBack();
+        own(null);
     }
 
     /**
@@ -28,10 +39,10 @@ public class testSystemClipboard
     @Test
     public void testACopyLandsAsGiven() throws Exception
     {
-        Clipboard own = OwnClipboard.take();
+        Clipboard own = own(new Clipboard("the test's own"));
 
         assertNull(SystemClipboard.copyToClipboard("  BR 86 "), "a copy to a free clipboard reported a failure");
-        assertEquals(OwnClipboard.text(own), "  BR 86 ", "the copy did not land as given");
+        assertEquals(own.getData(DataFlavor.stringFlavor), "  BR 86 ", "the copy did not land as given");
     }
 
     /**
@@ -45,7 +56,7 @@ public class testSystemClipboard
     {
         final IllegalStateException busy = new IllegalStateException("held by another program");
 
-        OwnClipboard.take(new Clipboard("busy")
+        own(new Clipboard("busy")
         {
             @Override
             public synchronized void setContents(Transferable contents, ClipboardOwner owner)
