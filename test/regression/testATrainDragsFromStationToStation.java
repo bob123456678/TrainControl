@@ -1392,7 +1392,7 @@ public class testATrainDragsFromStationToStation
      * they were in the setup, the file and the railway, with their facing and tail (FR-160): the railway alone lost the
      * displaced train, and a rebuild let the railway's places win over the restored setup.
      *
-     * MUTATION: passing null from `LayoutEditor.discardAutonomyWork` to the rebuild loses the displaced train from all
+     * MUTATION: passing null from `EditorUndoPoint.discardAutonomyWork` to the rebuild loses the displaced train from all
      * three stores.
      */
     @Test(timeOut = 400000)
@@ -1441,7 +1441,7 @@ public class testATrainDragsFromStationToStation
      * that square, then Cancel, leaves X and Z where the railway had them, so neither square reads free under a standing
      * train (OB-416).
      *
-     * MUTATION: picture nothing in `LayoutEditor.pictureTheRailway`, and X goes back onto the square while Z leaves the
+     * MUTATION: picture nothing in `EditorUndoPoint.pictureTheRailway`, and X goes back onto the square while Z leaves the
      * railway.
      */
     @Test(timeOut = 400000)
@@ -1667,7 +1667,7 @@ public class testATrainDragsFromStationToStation
      * (FR-160): the dragged train goes back whatever the target held, a chain of drops leaves no train lost, and a
      * dragged train the railway moved on afterwards goes back too.
      *
-     * MUTATION: picture only the trains on an occupied square in `LayoutEditor.pictureTheRailway`, and the empty drags
+     * MUTATION: picture only the trains on an occupied square in `EditorUndoPoint.pictureTheRailway`, and the empty drags
      * stay moved.
      */
     @Test(timeOut = 400000)
@@ -1799,7 +1799,7 @@ public class testATrainDragsFromStationToStation
      * setup, the file and the railway (MT-914): placed on an empty station then a drag, or a drag then a placement on
      * the square the drag left.
      *
-     * MUTATION: leave out of `LayoutEditor.railwayAsPictured` the trains the picture lacks, and the placed train stays in
+     * MUTATION: leave out of `EditorUndoPoint.railwayAsPictured` the trains the picture lacks, and the placed train stays in
      * both orders and this fails.
      */
     @Test(timeOut = 400000)

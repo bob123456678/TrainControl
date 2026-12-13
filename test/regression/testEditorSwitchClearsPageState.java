@@ -76,7 +76,7 @@ public class testEditorSwitchClearsPageState
      * a string nothing produces.
      */
     @Test
-    public void testTheNamedFieldsExist() throws NoSuchFieldException
+    public void testTheNamedFieldsExist() throws Exception
     {
         for (String[] each : MUST_BE_CLEARED)
         {
@@ -85,7 +85,7 @@ public class testEditorSwitchClearsPageState
             assertNotNull(f, each[0]);
         }
 
-        assertNotNull(LayoutEditor.class.getDeclaredField("autonomyAsOpened"));
+        assertNotNull(Class.forName("org.traincontrol.gui.layouteditor.EditorUndoPoint").getDeclaredField("autonomyAsOpened"));
 
         // And the one that had to stop being final for any of this to be possible
         Field page = LayoutEditor.class.getDeclaredField("layout");

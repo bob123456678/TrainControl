@@ -94,12 +94,10 @@ import org.traincontrol.gui.widgets.RowIcons;
 import org.traincontrol.gui.layout.StationCaption;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.SharpIcon;
-import org.json.JSONObject;
 import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.automationui.TilePorts;
-import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.TileSelection;
 import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
@@ -390,35 +388,14 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     /** Undo and redo (FR-136). */
     final LayoutEditorUndo undoOps = new LayoutEditorUndo(this);
 
-    /** The setup as this window opened, for Cancel; null with no session, cleared once the edits are kept. */
-    private JSONObject autonomyAsOpened;
-
-    /**
-     * Where each train stood on the railway when this window opened or last saved, by locomotive so a rename keeps it;
-     * Cancel and Discard stand them back so.
-     */
-    private final Map<Locomotive, String[]> railwayAsOpened = new java.util.IdentityHashMap<>();
-
-    /** The session's `turnsSoFar` as the picture was taken: a discard keeps the turns made since. */
-    private Map<Object, Integer> turnsAsOpened;
-
-    /** The facing choices where each train stood as the picture was taken: the build a discard restores. */
-    private Map<TileGraph.TileKey, List<TilePorts.Side>> choicesAsOpened = java.util.Collections.emptyMap();
-
-    /** Each pictured place turned round, by that build (`turnedRound`). */
-    private final Map<Locomotive, String[]> turnedAsOpened = new java.util.IdentityHashMap<>();
-
-    /** How many trains the discard question names before "and N more". */
-    private static final int TRAINS_NAMED = 5;
+    /** The setup and the trains as this window opened or last saved, which Cancel and Discard put back. */
+    private final EditorUndoPoint undoPoint;
 
     /**
      * Whether the last `settleUnsavedWork` ended in Discard; its true answer also means nothing to settle, and undoing
      * on that would rewind work autonomy did since.
      */
     private boolean settledByDiscarding;
-
-    /** The session the disk undo note was written through, so dispose can give it back. */
-    private AutonomySession autonomySessionForTheNote;
 
     /**
      * Follows a route's new id into the snapshots Cancel and Ctrl+Z put back (OB-577).
@@ -427,7 +404,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
      */
     public void routeRenumbered(int from, int to)
     {
-        AutonomyCompanionStore.renumberRouteInSetup(this.autonomyAsOpened, from, to);
+        undoPoint.routeRenumbered(from, to);
         try
         {
             List<List<LayoutDiagramComponent>> steps = new ArrayList<>(this.previousLayoutComponents);
@@ -448,7 +425,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
      */
     public void autonomyLocomotiveRenamed(String from, String to)
     {
-        AutonomyCompanionStore.repairLocomotiveInSetup(this.autonomyAsOpened, from, to);
+        undoPoint.locomotiveRenamed(from, to);
 
         // And every undo snapshot, as restoring one writes and saves the page's point properties.
         for (Map<String, Object> was : this.previousCaptions)
@@ -468,7 +445,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
      */
     public void autonomyRecordUpdated(String locomotive, String key, Object value)
     {
-        AutonomyCompanionStore.updateRecordInSetup(this.autonomyAsOpened, locomotive, key, value);
+        undoPoint.recordUpdated(locomotive, key, value);
 
         List<Map<String, Object>> held = new ArrayList<>(this.previousCaptions);
 
@@ -478,153 +455,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         {
             AutonomyCompanionStore.updateRecordInPageSnapshot(was, locomotive, key, value);
         }
-    }
-
-    /**
-     * Takes the undo point, in memory (for Cancel) and on disk (OB-108, for a restart after the process dies with an
-     * editor open), always together: a page or mode switch moves both.
-     * @param live the session to snapshot, or null when there is none
-     */
-    private void takeTheUndoPoint(AutonomySession live)
-    {
-        this.autonomyAsOpened = live == null ? null : live.snapshotSetup();
-
-        this.autonomySessionForTheNote = live;
-
-        // A note that cannot be renewed is stale, so it goes; said only when it could neither go nor be made harmless
-        if (live != null && !live.beginEditSession() && live.getStore().hasUnfinishedEditNote()
-            && live.getStore().forgetTheNote() == AutonomyCompanionStore.Note.STALE)
-        {
-            parent.getModel().logf(java.util.logging.Level.WARNING, "autosetup.log.noteRenewalFailed");
-        }
-
-        pictureTheRailway(live);
-    }
-
-    /** Takes `railwayAsOpened` and `turnsAsOpened` again. */
-    private void pictureTheRailway(AutonomySession live)
-    {
-        this.turnsAsOpened = live == null ? null : live.turnsSoFar();
-
-        this.choicesAsOpened = live == null ? java.util.Collections.emptyMap() : live.choicesWhereTrainsStand();
-
-        this.railwayAsOpened.clear();
-        this.turnedAsOpened.clear();
-
-        for (Map.Entry<String, String[]> each : railwayNow().entrySet())
-        {
-            Locomotive loc = parent.getModel().getLocByName(each.getKey());
-
-            if (loc != null) this.railwayAsOpened.put(loc, each.getValue());
-
-            if (loc != null && live != null) this.turnedAsOpened.put(loc, turnedRound(each.getValue(), live));
-        }
-    }
-
-    /** Where the railway has each train now, by name (the window's `whereTheTrainsAre`). */
-    private Map<String, String[]> railwayNow()
-    {
-        return parent == null ? new java.util.LinkedHashMap<>() : parent.whereTheTrainsAre();
-    }
-
-    /**
-     * The picture by each train's name now, a deleted one left out, and null for a train the railway has now and had
-     * not then.  With `keepingTheTurns`, a train turned since faces the other way there, by the build as pictured.
-     */
-    private Map<String, String[]> railwayAsPictured(boolean keepingTheTurns)
-    {
-        Map<String, String[]> back = new java.util.TreeMap<>();
-        Set<String> turned = keepingTheTurns ? trainsTurnedSince(parent.getAutonomySession())
-            : java.util.Collections.<String>emptySet();
-
-        for (String now : railwayNow().keySet()) back.put(now, null);
-
-        for (Map.Entry<Locomotive, String[]> each : this.railwayAsOpened.entrySet())
-        {
-            String name = each.getKey().getName();
-
-            if (parent.getModel().getLocByName(name) != each.getKey()) continue;
-
-            back.put(name, turned.contains(name) ? this.turnedAsOpened.getOrDefault(each.getKey(), each.getValue())
-                : each.getValue());
-        }
-
-        return back;
-    }
-
-    /** The trains turned an odd number of times since the picture, by name (`AutonomySession.turnedSince`). */
-    private Set<String> trainsTurnedSince(AutonomySession autonomy)
-    {
-        return autonomy == null ? java.util.Collections.<String>emptySet() : autonomy.turnedSince(this.turnsAsOpened);
-    }
-
-    /** A pictured place on the copy of its square facing the other way, or as pictured where the square has none. */
-    private String[] turnedRound(String[] was, AutonomySession autonomy)
-    {
-        TilePorts.Side facing = null;
-
-        for (TilePorts.Side side : TilePorts.Side.values()) if (side.name().equals(was[4])) facing = side;
-
-        TileGraph.TileKey square = was[3] == null ? null : AutonomyCompanionStore.parseTileKey(was[3]);
-        TilePorts.Side other = autonomy.theOtherFacing(square, facing);
-        Point copy = other == null ? null
-            : autonomy.copyFacing(square, other, parent.getModel().getAutoLayoutIfLoaded());
-
-        if (copy == null) return was;
-
-        String[] turned = was.clone();
-
-        turned[0] = copy.getName();
-        turned[4] = other.name();
-
-        return turned;
-    }
-
-    /** The setup as this window opened it, each train turned since turned there too, by the build as pictured. */
-    private JSONObject asOpenedKeepingTheTurns(AutonomySession autonomy)
-    {
-        return autonomy.withTheseTrainsTurned(this.autonomyAsOpened, trainsTurnedSince(autonomy), this.choicesAsOpened);
-    }
-
-    /** The question, with a sentence naming the trains a discard moves; word for word where there are none. */
-    private String withTheTrainsMovingBack(String question)
-    {
-        Map<String, String[]> now = railwayNow();
-        List<String> moving = new ArrayList<>();
-
-        for (Map.Entry<String, String[]> was : railwayAsPictured(true).entrySet())
-        {
-            // Not a train deleted meanwhile, which only stands on the railway until the rebuild
-            if (parent.getModel().getLocByName(was.getKey()) != null
-                && !java.util.Objects.equals(placeOf(was.getValue()), placeOf(now.get(was.getKey()))))
-            {
-                moving.add(was.getKey());
-            }
-        }
-
-        if (moving.isEmpty()) return question;
-
-        String names = WrappingOptionPaneUI.names(moving.subList(0, Math.min(TRAINS_NAMED, moving.size())));
-
-        if (moving.size() > TRAINS_NAMED)
-        {
-            names = I18n.f("autolayout.ui.routeNamesAndMore", names, moving.size() - TRAINS_NAMED);
-        }
-
-        return question + "\n\n" + I18n.f("autosetup.ui.trainsGoBackOnDiscard", names);
-    }
-
-    /** A place `whereTheTrainsAre` read, by squares rather than Point names, which a station's rename changes. */
-    private static List<Object> placeOf(String[] at)
-    {
-        if (at == null) return null;
-
-        Set<String> road = new java.util.TreeSet<>();
-        JSONObject squares = at[5] == null ? new JSONObject() : new JSONObject(at[5]);
-
-        for (String point : squares.keySet()) road.add(String.valueOf(squares.get(point)));
-
-        return java.util.Arrays.asList(at[3] == null ? at[0] : at[3], at[4], at[1], road);
     }
 
     /**
@@ -638,16 +468,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
 
         Toolkit.getDefaultToolkit().removeAWTEventListener(this.pointerWatch);
 
-        if (this.autonomySessionForTheNote != null)
-        {
-            // Said when it fails (a sync client can win the delete); the note left is harmless.
-            if (!this.autonomySessionForTheNote.endEditSession() && parent.getModel() != null)
-            {
-                parent.getModel().logf(java.util.logging.Level.WARNING, "autosetup.log.editSessionNotCleared");
-            }
-
-            this.autonomySessionForTheNote = null;
-        }
+        this.undoPoint.giveTheNoteBack();
 
         super.dispose();
 
@@ -665,93 +486,22 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     }
 
     /**
-     * Whether the setup changed since this window opened, which closing must ask (MT-406): the per-gesture rebuild
-     * saves and clears the session's flag, so the opening snapshot is compared too.
+     * Whether closing must ask about autonomy work (MT-406): the panel's own edits, or a setup changed since the undo
+     * point.
      * @return true when there is something Cancel would throw away
      */
     private boolean hasUnsavedAutonomyWork()
     {
-        if (autonomyPanel.isDirty()) return true;
-
-        AutonomySession autonomy = parent.getAutonomySession();
-
-        return this.autonomyAsOpened != null && autonomy != null
-            && (autonomy.aGestureOvertookTheRailwaysPause()
-                || !asOpenedKeepingTheTurns(autonomy).similar(autonomy.snapshotSetup()));
+        return autonomyPanel.isDirty() || undoPoint.setupChangedSince();
     }
 
     /**
-     * Throws away this window's autonomy edits, putting the opening setup back in memory and on disk (MT-406), and
-     * every train back where `railwayAsOpened` has it, keeping its turns.
+     * Throws away this window's autonomy edits (MT-406), back to the undo point, or by the panel where there is none.
      * @return null when it worked, or the reason it did not
      */
     private String discardAutonomyWork()
     {
-        AutonomySession autonomy = parent.getAutonomySession();
-
-        String failed;
-
-        // By the names now, read before the setup is restored
-        Map<String, String[]> standingBefore = railwayAsPictured(false);
-        Set<String> turned = trainsTurnedSince(autonomy);
-
-        if (this.autonomyAsOpened == null || autonomy == null) failed = autonomyPanel.discardEdits();
-        else if (!autonomy.restoreSetup(this.autonomyAsOpened)) failed = I18n.t("autosetup.log.restoreFailedAfterCancel");
-        else failed = null;
-
-        // The railway follows at once, before the window goes, or a fold would write the discarded edit back.  Declines
-        // while autonomy runs.
-        if (failed == null && autonomy != null)
-        {
-            Object before = parent.getModel().getAutoLayoutIfLoaded();
-
-            parent.rebuildRunningLayoutFromSetup(standingBefore);
-
-            org.traincontrol.automation.Layout rebuilt = parent.getModel().getAutoLayoutIfLoaded();
-
-            turnAgain(autonomy, turned, rebuilt != before ? rebuilt : null);
-        }
-
-        return failed;
-    }
-
-    /**
-     * Puts the setup back as the window opened it, with the page re-read beside it; each train turned since is turned
-     * by the build as pictured and stood so on the railway, whose facing the reset's fold writes over the setup's.
-     */
-    private void undoAutonomyEdits()
-    {
-        if (this.autonomyAsOpened == null) return;
-
-        AutonomySession autonomy = parent.getAutonomySession();
-        Map<String, String[]> standing = railwayAsPictured(true);
-
-        if (autonomy != null && !autonomy.restoreSetup(asOpenedKeepingTheTurns(autonomy)) && parent.getModel() != null)
-        {
-            parent.getModel().logf(java.util.logging.Level.SEVERE, "autosetup.log.restoreFailedAfterCancel");
-        }
-        else if (autonomy != null)
-        {
-            parent.standTheTrainsBack(standing);
-        }
-
-        this.autonomyAsOpened = null;
-    }
-
-    /**
-     * Turns each train turned since the picture where the restored setup (and the railway if given) now has it, and
-     * saves.
-     */
-    private void turnAgain(AutonomySession autonomy, Set<String> trains,
-        org.traincontrol.automation.Layout railway)
-    {
-        if (trains.isEmpty()) return;
-
-        for (String train : trains) autonomy.flipFacing(train, railway);
-
-        rememberAutonomy(autonomy);
-
-        parent.autonomySetupChanged();
+        return undoPoint.discardAutonomyWork(() -> autonomyPanel.discardEdits());
     }
 
     void rememberAutonomy(AutonomySession autonomy)
@@ -822,6 +572,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         // Centered, with gaps this class sizes the panel by (OB-172), so the left edge can be scrolled to.
         this.ExtLayoutPanel.setLayout(new FlowLayout(FlowLayout.CENTER, DIAGRAM_GAP, DIAGRAM_GAP));
         this.parent = ui;
+        this.undoPoint = new EditorUndoPoint(ui, this::rememberAutonomy);
         this.size = size;
         this.layout = l;
 
@@ -832,7 +583,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             // this snapshot.
             AutonomySession opened = ui == null ? null : ui.getAutonomySession();
 
-            takeTheUndoPoint(opened);
+            undoPoint.takeTheUndoPoint(opened);
         
             // Mirror address preference
             this.showAddressCheckbox.setSelected(l.getShowAddress());
@@ -4081,7 +3832,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
 
             int result = JOptionPane.showOptionDialog(
                 this,
-                withTheTrainsMovingBack(I18n.t("autosetup.ui.confirmExitWithoutSaving")),
+                undoPoint.withTheTrainsMovingBack(I18n.t("autosetup.ui.confirmExitWithoutSaving")),
                 I18n.t("layout.ui.dialogExitConfirmation"),
                 JOptionPane.YES_NO_OPTION,
                 JOptionPane.PLAIN_MESSAGE,
@@ -4149,7 +3900,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
      */
     public void completeExitDiscard()
     {
-        if (this.settledByDiscarding && !isAutonomyMode()) undoAutonomyEdits();
+        if (this.settledByDiscarding && !isAutonomyMode()) undoPoint.undoAutonomyEdits();
     }
 
     /**
@@ -4183,7 +3934,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
 
             int answer = JOptionPane.showOptionDialog(
                 this,
-                isAutonomyMode() ? withTheTrainsMovingBack(I18n.t(question)) : I18n.t(question),
+                isAutonomyMode() ? undoPoint.withTheTrainsMovingBack(I18n.t(question)) : I18n.t(question),
                 I18n.t("layout.ui.dialogSwitchConfirmation"),
                 JOptionPane.YES_NO_CANCEL_OPTION,
                 JOptionPane.QUESTION_MESSAGE,
@@ -4269,7 +4020,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         }
 
         // Both halves of the edit, or neither
-        undoAutonomyEdits();
+        undoPoint.undoAutonomyEdits();
 
         changingPage = true;
 
@@ -4440,7 +4191,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
 
             // The undo point moves with the switch, both halves (`takeTheUndoPoint`): leaveFor settled the previous
             // page, so Cancel here puts back what this page found.
-            takeTheUndoPoint(parent.getAutonomySession());
+            undoPoint.takeTheUndoPoint(parent.getAutonomySession());
 
             syncSidebar();
 
@@ -4492,7 +4243,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             {
                 if (!autonomyPanel.save()) return false;
 
-                takeTheUndoPoint(parent.getAutonomySession());
+                undoPoint.takeTheUndoPoint(parent.getAutonomySession());
 
                 return true;
             }
@@ -4500,7 +4251,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             layout.saveChanges(null, false);
 
             // Dropped, so undoAutonomyEdits cannot put back what was just saved.
-            this.autonomyAsOpened = null;
+            this.undoPoint.forget();
 
             // And the undo history, for the same reason
             this.previousLayoutComponents.clear();
@@ -4597,7 +4348,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         }
         
         // Both halves of the edit, or neither: the pages are re-read, and this undoes the setup.
-        undoAutonomyEdits();
+        undoPoint.undoAutonomyEdits();
 
         // Counted before the editor closes
         parent.layoutEditingCompleteFromTheEditor();
@@ -5654,7 +5405,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             layout.saveChanges(null, false);
 
             // Dropped: the snapshot exists only for Cancel.
-            this.autonomyAsOpened = null;
+            this.undoPoint.forget();
 
             // Counted before the editor closes
             parent.layoutEditingCompleteFromTheEditor();

@@ -1502,7 +1502,7 @@ public class testTheActiveTickPausesATrain
      * A card's pause a rebuild has shown, then the editor's Is Active tick of that train, with the setup then as the
      * editor opened it: Cancel keeps the pause.  The rebuild comes from another train's tick, ticked back.
      *
-     * MUTATION: leave `aGestureOvertookTheRailwaysPause` out of `hasUnsavedAutonomyWork`, and this fails.
+     * MUTATION: leave `aGestureOvertookTheRailwaysPause` out of `EditorUndoPoint.setupChangedSince`, and this fails.
      */
     @Test(timeOut = 180000)
     public void testTheEditorsCancelKeepsACardsPauseOverATickThatLeavesTheSetupAsOpened() throws Exception

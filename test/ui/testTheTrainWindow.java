@@ -3608,7 +3608,7 @@ public class testTheTrainWindow
      * Cancel after placing over another train brings the station back as it was, as after a drop onto a train: the
      * displaced train is back in the setup and on the railway, and the placed one is off both (OB-416).
      *
-     * MUTATION: pass null for `railwayAsPictured()` in `LayoutEditor.discardAutonomyWork`, and the placed train stays on
+     * MUTATION: pass null for `railwayAsPictured()` in `EditorUndoPoint.discardAutonomyWork`, and the placed train stays on
      * the railway and this fails.
      */
     @Test(timeOut = 180000)
@@ -3652,7 +3652,7 @@ public class testTheTrainWindow
      * then Cancel, stands Z where the railway had it, not on its old setup square, which would leave the square reading
      * free under a standing train; X stays where the run left it (OB-416).
      *
-     * MUTATION: pass no `railwayAsPictured()` from `LayoutEditor.discardAutonomyWork` to the rebuild, and Z goes back
+     * MUTATION: pass no `railwayAsPictured()` from `EditorUndoPoint.discardAutonomyWork` to the rebuild, and Z goes back
      * to its old setup square.
      */
     @Test(timeOut = 240000)
@@ -3665,7 +3665,7 @@ public class testTheTrainWindow
      * The same where the railway moves the trains with the editor open, which no real door can (D114): Cancel stands
      * every train back where the railway had it when the editor opened, before the simulated run.
      *
-     * MUTATION: call `pictureTheRailway()` at the top of `LayoutEditor.discardAutonomyWork`, and X stays where the
+     * MUTATION: call `pictureTheRailway()` at the top of `EditorUndoPoint.discardAutonomyWork`, and X stays where the
      * simulated run left it.
      */
     @Test(timeOut = 240000)
@@ -3693,7 +3693,7 @@ public class testTheTrainWindow
     /**
      * The same through None on the editor's Train tab, which lifts Z: Cancel stands it where the railway had it (OB-416).
      *
-     * MUTATION: pass no `railwayAsPictured()` from `LayoutEditor.discardAutonomyWork` to the rebuild, and Z goes back
+     * MUTATION: pass no `railwayAsPictured()` from `EditorUndoPoint.discardAutonomyWork` to the rebuild, and Z goes back
      * to its old setup square.
      */
     @Test(timeOut = 240000)
@@ -3717,7 +3717,7 @@ public class testTheTrainWindow
      * A train the editor's Place moved, which the railway then moved on to a third station, goes back at Cancel where it
      * stood when the editor opened.  No real door moves a train while the editor is open (D114), so this simulates it.
      *
-     * MUTATION: call `pictureTheRailway()` at the top of `LayoutEditor.discardAutonomyWork`, and the train stays on the
+     * MUTATION: call `pictureTheRailway()` at the top of `EditorUndoPoint.discardAutonomyWork`, and the train stays on the
      * third station.
      */
     @Test(timeOut = 240000)
@@ -3768,7 +3768,7 @@ public class testTheTrainWindow
      * The same through Clear All Locomotives: Cancel stands each lifted train where the railway had it, not on its old
      * setup square (OB-416).
      *
-     * MUTATION: pass no `railwayAsPictured()` from `LayoutEditor.discardAutonomyWork` to the rebuild, and Z goes back
+     * MUTATION: pass no `railwayAsPictured()` from `EditorUndoPoint.discardAutonomyWork` to the rebuild, and Z goes back
      * to its old setup square.
      */
     @Test(timeOut = 240000)
@@ -3787,7 +3787,7 @@ public class testTheTrainWindow
      * Place All Trains at Their Homes, then Cancel, stands every train back where the railway had it: the homed ones
      * too, which the door's rebuild stood on their homes (OB-416).
      *
-     * MUTATION: pass null for `railwayAsPictured()` in `LayoutEditor.discardAutonomyWork`, and the homed trains stay on
+     * MUTATION: pass null for `railwayAsPictured()` in `EditorUndoPoint.discardAutonomyWork`, and the homed trains stay on
      * their homes.
      */
     @Test(timeOut = 240000)
@@ -3972,7 +3972,7 @@ public class testTheTrainWindow
      * there with the editor's Facing door and reversed it on its decoder, all with the editor open: the trains go back
      * in the model alone, and no train's direction is changed.  The turns are even, so the way out only rebuilds.
      *
-     * MUTATION: in `LayoutEditor.discardAutonomyWork`, `switchDirection()` each train it puts back after the rebuild, and
+     * MUTATION: in `EditorUndoPoint.discardAutonomyWork`, `switchDirection()` each train it puts back after the rebuild, and
      * Cancel sends a direction command.
      */
     @Test(timeOut = 400000)
@@ -4094,7 +4094,7 @@ public class testTheTrainWindow
      * The editor's Came In By door sets the side on the railway as well as in the setup; Cancel puts both back (D114).
      * The snapshot has no station a standing train could have come into from two sides, so a plain sensor is made one.
      *
-     * MUTATION: pass null for `railwayAsPictured()` in `LayoutEditor.discardAutonomyWork`, and the new side stays.
+     * MUTATION: pass null for `railwayAsPictured()` in `EditorUndoPoint.discardAutonomyWork`, and the new side stays.
      */
     @Test(timeOut = 240000)
     public void testCancelAfterAnArrivalSideChangePutsItBack() throws Exception
@@ -4249,7 +4249,7 @@ public class testTheTrainWindow
      * A train placed in the editor and then deleted is left out of Cancel, even where a new locomotive takes its name
      * meanwhile: every other train stands back where it stood, and nothing is written or stood under that name (D114).
      *
-     * MUTATION: drop the `getLocByName(name) == each.getKey()` test from `LayoutEditor.railwayAsPictured`, and the new
+     * MUTATION: drop the `getLocByName(name) == each.getKey()` test from `EditorUndoPoint.railwayAsPictured`, and the new
      * locomotive is stood where the deleted one stood when the editor opened.
      */
     @Test(timeOut = 240000)
@@ -4853,7 +4853,7 @@ public class testTheTrainWindow
      * Cancel undoes a train placed on an empty station from the train window's list, as it undoes a drag (MT-914): the
      * station and the train stand as when the editor opened, in the setup and on the railway.
      *
-     * MUTATION: leave out of `LayoutEditor.railwayAsPictured` the trains the picture lacks, and the train stays on the
+     * MUTATION: leave out of `EditorUndoPoint.railwayAsPictured` the trains the picture lacks, and the train stays on the
      * station and this fails.
      */
     @Test(timeOut = 180000)
@@ -4898,7 +4898,7 @@ public class testTheTrainWindow
      * A train placed on an empty station through the editor's Place <selected> is back on its own station after Cancel
      * (MT-914), come in by the same side with its tail along the same road, in the setup and on the railway.
      *
-     * MUTATION: pass null for `railwayAsPictured()` in `LayoutEditor.discardAutonomyWork`, and the train stays on the
+     * MUTATION: pass null for `railwayAsPictured()` in `EditorUndoPoint.discardAutonomyWork`, and the train stays on the
      * empty station and this fails.
      */
     @Test(timeOut = 240000)

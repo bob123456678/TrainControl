@@ -5439,7 +5439,7 @@ public class testStationSettingsWindow
      * The editor's Cancel undoes what May depart set, as it undoes every other edit: the pick goes only into the setup
      * Cancel puts back.
      *
-     * MUTATION: have `LayoutEditor.discardAutonomyWork` skip `restoreSetup`, and this fails.
+     * MUTATION: have `EditorUndoPoint.discardAutonomyWork` skip `restoreSetup`, and this fails.
      */
     @Test(timeOut = 120000)
     public void testCancelUndoesMayDepart() throws Exception

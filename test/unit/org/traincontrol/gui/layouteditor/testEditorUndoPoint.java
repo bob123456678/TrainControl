@@ -1,0 +1,192 @@
+package org.traincontrol.gui.layouteditor;
+
+import java.io.File;
+import java.io.IOException;
+import java.lang.reflect.Proxy;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.stream.Stream;
+import static org.testng.Assert.*;
+import org.json.JSONObject;
+import org.testng.annotations.AfterMethod;
+import org.testng.annotations.BeforeMethod;
+import org.testng.annotations.Test;
+import org.traincontrol.automation.Layout;
+import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.base.LayoutDiagram;
+import org.traincontrol.model.ViewListener;
+
+/**
+ * `EditorUndoPoint` on a fake window and a one-page setup: what Cancel and Discard put back.  Its integration claims
+ * are MT-406's in `regression.testCancelUndoesAutonomyEdits`, `regression.testEditorSwitchClearsPageState` and the
+ * discard claims of `ui.testTheTrainWindow`.
+ */
+public class testEditorUndoPoint
+{
+    private File folder;
+    private AutonomySession session;
+    private EditorUndoPoint point;
+
+    /** What the fake window and the save were asked, in order. */
+    private final List<String> asked = new ArrayList<>();
+
+    /** The trains the session was asked to turn. */
+    private final List<String> flipped = new ArrayList<>();
+
+    @BeforeMethod
+    public void setUp() throws IOException
+    {
+        folder = Files.createTempDirectory("tc-undo-point").toFile();
+        asked.clear();
+        flipped.clear();
+        session = aSession();
+        point = new EditorUndoPoint(fakeWindow(), s -> asked.add("remember"));
+    }
+
+    @AfterMethod(alwaysRun = true)
+    public void tearDown() throws IOException
+    {
+        try (Stream<Path> files = Files.walk(folder.toPath()))
+        {
+            files.sorted(Comparator.reverseOrder()).map(Path::toFile).forEach(File::delete);
+        }
+    }
+
+    /**
+     * Taken, the point holds the setup as it was and writes the disk note; Cancel puts the setup back; the window's
+     * close gives the note back.
+     *
+     * MUTATION: in `takeTheUndoPoint`, take no snapshot (`autonomyAsOpened = null`), and this fails.
+     */
+    @Test
+    public void testTheUndoPointIsTakenAndGivenBack()
+    {
+        JSONObject opened = session.snapshotSetup();
+
+        point.takeTheUndoPoint(session);
+
+        assertTrue(session.getStore().hasUnfinishedEditNote(), "taking the point wrote no disk note for a restart");
+
+        session.setPageExcluded("main", true);
+
+        assertTrue(point.setupChangedSince(), "an edit since the point was not seen, so closing would not ask");
+
+        point.undoAutonomyEdits();
+
+        assertTrue(session.snapshotSetup().similar(opened), "Cancel did not put the setup back as the point took it");
+        assertTrue(asked.contains("standTheTrainsBack"), "Cancel did not stand the trains back: " + asked);
+        assertFalse(point.setupChangedSince(), "the point is still held after Cancel used it");
+
+        point.giveTheNoteBack();
+
+        assertFalse(session.getStore().hasUnfinishedEditNote(), "the note stayed after the window closed, and would "
+            + "revert saved work at the next start");
+    }
+
+    /**
+     * Discard puts the opening setup back and has the railway rebuilt from it; with no point, the panel's own discard
+     * answers.
+     *
+     * MUTATION: in `discardAutonomyWork`, skip `restoreSetup` (`failed = null` on both branches), and this fails.
+     */
+    @Test
+    public void testADiscardPutsTheOpeningSetupBack()
+    {
+        JSONObject opened = session.snapshotSetup();
+
+        point.takeTheUndoPoint(session);
+
+        session.setPageExcluded("main", true);
+
+        assertNull(point.discardAutonomyWork(() -> "the panel's"), "the discard failed");
+        assertTrue(session.snapshotSetup().similar(opened), "Discard did not put the opening setup back");
+        assertTrue(asked.contains("rebuildRunningLayoutFromSetup"), "the railway was not rebuilt from the setup put "
+            + "back: " + asked);
+
+        point.takeTheUndoPoint(null);
+
+        assertEquals(point.discardAutonomyWork(() -> "the panel's"), "the panel's",
+            "with no point taken, the panel's own discard did not answer");
+    }
+
+    /**
+     * A train turned an odd number of times since the point is turned again on Discard, and the setup saved; one
+     * turned twice faces as it did and is left alone.
+     *
+     * MUTATION: in `discardAutonomyWork`, drop the `turnAgain` call, and this fails.
+     */
+    @Test
+    public void testATrainTurnedSinceIsTurnedAgain()
+    {
+        point.takeTheUndoPoint(session);
+
+        session.turned("BR 218");
+        session.turned("BR 01");
+        session.turned("BR 01");
+
+        assertNull(point.discardAutonomyWork(() -> "the panel's"), "the discard failed");
+        assertEquals(flipped, Arrays.asList("BR 218"), "the trains turned again are not the one turned since");
+        assertTrue(asked.contains("remember") && asked.contains("autonomySetupChanged"),
+            "the turn put back was not saved and told: " + asked);
+    }
+
+    /** A window answering only what the point asks; every other question gets its type's zero. */
+    private LayoutEditor.Main fakeWindow()
+    {
+        ViewListener model = (ViewListener) Proxy.newProxyInstance(getClass().getClassLoader(),
+            new Class<?>[] {ViewListener.class}, (proxy, method, args) -> zero(method.getReturnType()));
+
+        return (LayoutEditor.Main) Proxy.newProxyInstance(getClass().getClassLoader(),
+            new Class<?>[] {LayoutEditor.Main.class}, (proxy, method, args) ->
+            {
+                switch (method.getName())
+                {
+                    case "getModel": return model;
+                    case "getAutonomySession": return session;
+                    case "whereTheTrainsAre": return new LinkedHashMap<String, String[]>();
+                    case "hashCode": return System.identityHashCode(proxy);
+                    case "equals": return proxy == args[0];
+                    case "toString": return "fake window";
+                    default: break;
+                }
+
+                asked.add(method.getName());
+
+                return zero(method.getReturnType());
+            });
+    }
+
+    private static Object zero(Class<?> type)
+    {
+        if (type == boolean.class) return false;
+        if (type == int.class) return 0;
+        if (type == long.class) return 0L;
+        return null;
+    }
+
+    /** A setup of one empty page, in its own folder, that counts the trains it is asked to turn. */
+    private AutonomySession aSession() throws IOException
+    {
+        AutonomySession built = new AutonomySession(Files.createTempDirectory(folder.toPath(), "setup").toFile())
+        {
+            @Override
+            public TileKey flipFacing(String locomotive, Layout running)
+            {
+                flipped.add(locomotive);
+
+                return super.flipFacing(locomotive, running);
+            }
+        };
+
+        built.open(Arrays.asList(new LayoutDiagram("main", 4, 2, null, null)));
+        built.initialize("Undo");
+
+        return built;
+    }
+}

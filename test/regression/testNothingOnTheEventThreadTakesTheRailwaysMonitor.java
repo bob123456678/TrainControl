@@ -185,9 +185,9 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
         ALLOWED.put("RunningLayoutSync.java#putTheTrainsBack",
             "ON THE EVENT THREAD: a setup rebuild puts every placement back into the layout it has just"
             + " built, and that layout is not the one anything else holds yet; the track editor's discard puts"
-            + " them back on the running railway, listed at LayoutEditor.java#undoAutonomyEdits");
+            + " them back on the running railway, listed at EditorUndoPoint.java#undoAutonomyEdits");
 
-        ALLOWED.put("LayoutEditor.java#undoAutonomyEdits",
+        ALLOWED.put("EditorUndoPoint.java#undoAutonomyEdits",
             "ON THE EVENT THREAD: Cancel or a discard in the open track editor stands the trains back on the running"
             + " railway.  No run, hand send or staging flow can hold the monitor while an editor is open; a search"
             + " worker may, so the window can wait for one search, and none of those workers waits on the event"
@@ -205,7 +205,7 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
             "OFF THE EVENT THREAD: a script's thread, reading the railway for AutonomySetup's fold before a global is"
             + " read or written (FR-327); only the result goes to the event thread.  On it: the rebuild, listed at"
             + " RunningLayoutSync.java#rebuildRunningLayoutFromSetup, and a script there only while autonomy is not"
-            + " busy, so the window can wait for one search, as at LayoutEditor.java#undoAutonomyEdits");
+            + " busy, so the window can wait for one search, as at EditorUndoPoint.java#undoAutonomyEdits");
 
         ALLOWED.put("WindowSetupHost.java#foldTheRailway",
             "OFF THE EVENT THREAD: the caller of the fold listed at TrainControlUI.java#settingsAtRest; its early"
