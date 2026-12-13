@@ -10,13 +10,11 @@
 # toFront, postEvent, getSystemClipboard and java.awt.Robot (none uses Robot).  A new class that uses any of them
 # belongs here (`regression.testEveryTestIsInTheBattery` checks).  One class per line; the text after # says why.
 
-core.testClickingANoticeCopiesItsText        # reads the system clipboard back after a copy
 regression.testTheKeyMapReachesTheWholeWindow  # posts key events, which go to whichever component has the focus
 regression.testTheWindowTakesTheKeyboard     # asks which component has the keyboard focus
 ui.testTheKeyboardDrag                       # reads the system clipboard back after a drag
 ui.testTheLengthPromptHasTheKeyboard         # brings its window to the front and asks for the keyboard focus, for all three walks
 ui.testTheEditorsFindingsCanBeFiltered       # reads and sets the system clipboard, and asks whether a box can take the keyboard
 ui.testTheLengthBoxAndTheKeyboard           # brings Station Settings to the front and asks which field has the keyboard
-regression.testTheAutonomyAndRoutesMenusKeepTheirWiring  # sets and reads back the system clipboard (Export Routes must not copy)
 ui.testBuildingARouteByHand                  # asks whether a capture left the keyboard in the route's name field
 ui.testTheLocomotiveSettingsFunctions          # gives the tab strip the keyboard focus and waits for a press to give it to the table (OB-561)
