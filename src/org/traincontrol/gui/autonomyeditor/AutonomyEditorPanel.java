@@ -654,6 +654,13 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         return (AutonomyEditorPanel) editor.autonomyMode();
     }
 
+    /** A track editor's autonomy tools, wired to it (`EditorAutonomyMode`), with the notice strip they write to. */
+    public static <W extends Main & LayoutEditor.Main> LayoutEditor.AutonomyMode forEditor(W window,
+        LayoutEditor editor, LayoutEditor.ModeHost host, AutonomySession session, String page, String findingFilter)
+    {
+        return new EditorAutonomyMode(window, editor, host, session, page, findingFilter).panel;
+    }
+
     /** The same, for mark-up this class builds itself, never user text (say() escapes it). */
     private void sayRich(JLabel label, String html)
     {

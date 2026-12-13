@@ -38,9 +38,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ConcurrentLinkedDeque;
 import java.util.concurrent.locks.ReentrantLock;
-import java.util.function.BiConsumer;
 import java.util.function.Consumer;
-import java.util.function.Supplier;
 import java.util.stream.Collectors;
 import javax.swing.BorderFactory;
 import javax.swing.JComboBox;
@@ -144,9 +142,19 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         void selectLayoutPage(String page);
         void rememberEditorChoice(boolean autonomy);
         void setEditLayoutEnabled(boolean enabled);
-        AutonomyMode autonomyModeFor(AutonomySession session, String page, Runnable onChanged);
+        AutonomyMode autonomyModeFor(LayoutEditor editor, ModeHost host, AutonomySession session, String page,
+            String findingFilter);
         boolean rememberedTextLabels();
         JCheckBox newExcludePage();
+    }
+
+    /** The editor as its autonomy mode sees it: what the mode's wiring asks of it besides its public members. */
+    public interface ModeHost
+    {
+        void refreshGrid();
+        void showAboveTheNotice(Collection<TileGraph.TileKey> tiles);
+        void reopenInAutonomyEditor(Runnable open);
+        boolean settleUnsavedWork();
     }
 
     /**
@@ -179,16 +187,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         void setFindingRows(int rows);
         String getFindingFilter();
         void setFindingFilter(String text);
-        void setRunningLayoutSource(Supplier<org.traincontrol.automation.Layout> source);
-        void setLayoutSource(Supplier<org.traincontrol.automation.Layout> source);
-        void setOnDiagramChanged(Runnable onDiagramChanged);
-        void setOnAnnotationsChanged(Runnable listener);
-        void setOnShowAboveTheNotice(Consumer<Collection<TileGraph.TileKey>> action);
-        void setOnReveal(Consumer<TileGraph.TileKey> onReveal);
-        void setOnJumpToPage(Consumer<TileGraph.TileKey> action);
-        void setOnJumpToNotice(BiConsumer<TileGraph.TileKey, List<TileGraph.TileKey>> action);
-        void setOnJumpToLink(Consumer<TileGraph.TileKey> action);
-        void setLocomotiveNames(Supplier<List<String>> locomotiveNames);
         void applyRememberedCaptionMode();
         void cycleCaptionMode();
         void textLabelsChanged(boolean shown);
@@ -1527,92 +1525,8 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             // Before render()'s queued drawing
             takeTheSetupsTextLabels(this.layout);
 
-            // The panel needs the running layout for Why Not Moving?, a question the setup cannot answer.
-            autonomyPanel = parent.autonomyModeFor(session, layout.getName(), () ->
-            {
-                refreshAutonomyAnnotations();
-
-                // The main window draws the same setup and must be told of each edit.
-                parent.refreshStaticAutonomyLayer();
-            });
-
-            // The filter box's text stays across a page change (FR-073).
-            autonomyPanel.setFindingFilter(findingFilter);
-
-            // Where the railway is, so the arrived-from menu and `setFacingAndMove` work here as on the track diagram.
-            autonomyPanel.setRunningLayoutSource(
-                () -> parent == null || parent.getModel() == null
-                    ? null : parent.getModel().getAutoLayoutIfLoaded());
-
-            if (session != null)
-            {
-                session.setRunningLayoutSource(
-                    () -> parent == null || parent.getModel() == null
-                        ? null : parent.getModel().getAutoLayoutIfLoaded());
-            }
-
-            // Asked on every use: a load replaces the Layout wholesale.
-            autonomyPanel.setLayoutSource(() -> parent.getModel().getAutoLayoutIfLoaded());
-
-            // A caption is tile art, so the grid is rebuilt, the annotations laid back on top.
-            autonomyPanel.setOnDiagramChanged(() ->
-            {
-                refreshGrid();
-
-                SwingUtilities.invokeLater(() -> refreshAutonomyAnnotations());
-            });
-
-            // And the light door (OB-185): only the arrows re-set, no flashing rebuild.
-            autonomyPanel.setOnAnnotationsChanged(() -> refreshAutonomyAnnotations());
-            autonomyPanel.setOnShowAboveTheNotice(this::showAboveTheNotice);
-            autonomyPanel.setOnReveal(new Consumer<
-                TileGraph.TileKey>()
-            {
-                @Override
-                public void accept(TileGraph.TileKey tile)
-                {
-                    reveal(tile);
-                }
-            });
-
-            // A finding on another page: close and reopen there; every edit is already in the shared session.
-            autonomyPanel.setOnJumpToPage(new Consumer<
-                TileGraph.TileKey>()
-            {
-                @Override
-                public void accept(TileGraph.TileKey tile)
-                {
-                    reopenInAutonomyEditor(() -> parent.openAutonomyEditor(tile));
-                }
-            });
-
-            // And the finding's other squares, outlined there as here; it asks first, as a link does
-            autonomyPanel.setOnJumpToNotice((at, named) ->
-            {
-                if (!settleUnsavedWork()) return;
-
-                reopenInAutonomyEditor(() -> parent.openAutonomyEditor(at, named));
-            });
-
-            // A link's other end: the same close-and-reopen, but it asks first, as the user chose to leave.
-            autonomyPanel.setOnJumpToLink(new Consumer<
-                TileGraph.TileKey>()
-            {
-                @Override
-                public void accept(TileGraph.TileKey tile)
-                {
-                    jumpToSquare(tile);
-                }
-            });
-
-            autonomyPanel.setLocomotiveNames(new java.util.function.Supplier<List<String>>()
-            {
-                @Override
-                public List<String> get()
-                {
-                    return parent.getModel() == null ? new ArrayList<String>() : parent.getModel().getLocList();
-                }
-            });
+            // Wired to this window by the mode itself
+            autonomyPanel = parent.autonomyModeFor(this, new ModeSide(), session, layout.getName(), findingFilter);
 
             this.newComponents.removeAll();
             this.newComponents.setLayout(new BorderLayout());
@@ -1962,6 +1876,34 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     public AutonomyMode autonomyMode()
     {
         return autonomyPanel;
+    }
+
+    /** This window as its autonomy mode sees it. */
+    private final class ModeSide implements ModeHost
+    {
+        @Override
+        public void refreshGrid()
+        {
+            LayoutEditor.this.refreshGrid();
+        }
+
+        @Override
+        public void showAboveTheNotice(Collection<TileGraph.TileKey> tiles)
+        {
+            LayoutEditor.this.showAboveTheNotice(tiles);
+        }
+
+        @Override
+        public void reopenInAutonomyEditor(Runnable open)
+        {
+            LayoutEditor.this.reopenInAutonomyEditor(open);
+        }
+
+        @Override
+        public boolean settleUnsavedWork()
+        {
+            return LayoutEditor.this.settleUnsavedWork();
+        }
     }
 
     /** This editor, as the parent of the dialogs the diagram's actions ask over it. */
