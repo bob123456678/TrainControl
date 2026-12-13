@@ -1,7 +1,6 @@
 package ui;
 
 import java.awt.datatransfer.Clipboard;
-import java.awt.datatransfer.DataFlavor;
 import java.awt.datatransfer.StringSelection;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -20,12 +19,12 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Components;
+import support.OwnClipboard;
 import support.Reflect;
 
 /**
@@ -47,7 +46,7 @@ public class testTheEditorsFindingsCanBeFiltered
     private static final String OTHER_PAGE = "2 - Bottom";
 
     /** Where a click on a notice copies to, through the clipboard's one door: no other program can hold it open. */
-    private static final Clipboard clipboard = new Clipboard("the test's own");
+    private static Clipboard clipboard;
 
     @BeforeClass
     public static void setUpClass() throws Exception
@@ -55,7 +54,7 @@ public class testTheEditorsFindingsCanBeFiltered
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the autonomy editor needs a display");
 
         sandbox = held.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
-        Reflect.setStatic(AutonomyConfigurationsPanel.class, "clipboard", clipboard);
+        clipboard = OwnClipboard.take();
 
         model = support.TestStation.simulatedInDebug();
 
@@ -79,7 +78,7 @@ public class testTheEditorsFindingsCanBeFiltered
         }
         finally
         {
-            Reflect.setStatic(AutonomyConfigurationsPanel.class, "clipboard", null);
+            OwnClipboard.giveBack();
             held.close();
         }
     }
@@ -271,7 +270,7 @@ public class testTheEditorsFindingsCanBeFiltered
 
             assertEquals(list(editor).getSelectedIndex(), -1, "the row selected after typing");
 
-            assertEquals(clipboard.getData(DataFlavor.stringFlavor), sentinel, "the clipboard after typing");
+            assertEquals(OwnClipboard.text(clipboard), sentinel, "the clipboard after typing");
             assertTrue(events.isEmpty(), "what happened while typing: " + events);
             assertTrue(findings(rows(editor)).size() > 0, "precondition: nothing was left to select");
         }
@@ -337,7 +336,7 @@ public class testTheEditorsFindingsCanBeFiltered
                 assertEquals(reached, java.util.Collections.singletonList(expected.get(row)),
                     "the square the filtered row \"" + row + "\" reached");
 
-                assertEquals(clipboard.getData(DataFlavor.stringFlavor), row.trim(),
+                assertEquals(OwnClipboard.text(clipboard), row.trim(),
                     "what a click on the filtered row \"" + row + "\" copied (MT-767)");
 
                 clicked++;

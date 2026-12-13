@@ -1,13 +1,12 @@
 package core;
 
 import java.awt.datatransfer.Clipboard;
-import java.awt.datatransfer.DataFlavor;
 import java.awt.datatransfer.StringSelection;
 import java.util.Arrays;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.TileGraph.TileKey;
-import org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel;
+import support.OwnClipboard;
 import support.Reflect;
 
 /**
@@ -54,9 +53,7 @@ public class testClickingANoticeCopiesItsText extends AutonomySessionFixture
 
         assertNotNull(expected, "precondition: the editor's list has no guard notice");
 
-        final Clipboard clipboard = new Clipboard("the test's own");
-
-        Reflect.setStatic(AutonomyConfigurationsPanel.class, "clipboard", clipboard);
+        final Clipboard clipboard = OwnClipboard.take();
 
         try
         {
@@ -64,7 +61,7 @@ public class testClickingANoticeCopiesItsText extends AutonomySessionFixture
             javax.swing.SwingUtilities.invokeAndWait(list::clearSelection);
             clickTheGuardNotice(panel);
 
-            String copied = (String) clipboard.getData(DataFlavor.stringFlavor);
+            String copied = OwnClipboard.text(clipboard);
 
             assertEquals(copied, expected, "a click on a notice did not copy its text to the clipboard (MT-767)");
 
@@ -89,12 +86,12 @@ public class testClickingANoticeCopiesItsText extends AutonomySessionFixture
             javax.swing.SwingUtilities.invokeAndWait(() -> list.setSelectedIndex(row));
             javax.swing.SwingUtilities.invokeAndWait(() -> { });
 
-            assertEquals(clipboard.getData(DataFlavor.stringFlavor), "left alone",
+            assertEquals(OwnClipboard.text(clipboard), "left alone",
                 "a click on the heading " + list.getModel().getElementAt(row) + " was copied over the clipboard");
         }
         finally
         {
-            Reflect.setStatic(AutonomyConfigurationsPanel.class, "clipboard", null);
+            OwnClipboard.giveBack();
         }
     }
 }

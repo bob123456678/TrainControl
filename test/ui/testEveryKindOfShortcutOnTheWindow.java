@@ -28,6 +28,7 @@ import org.traincontrol.marklin.MarklinLocomotive;
 import support.Answering;
 import support.Components;
 import support.Keys;
+import support.OwnClipboard;
 import support.Reflect;
 
 /**
@@ -60,6 +61,8 @@ public class testEveryKindOfShortcutOnTheWindow
     public static void setUpClass() throws Exception
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("a keyboard needs a window");
+
+        OwnClipboard.take();
 
         sandbox = support.LayoutSandbox.open();
 
@@ -96,6 +99,8 @@ public class testEveryKindOfShortcutOnTheWindow
         finally
         {
             if (sandbox != null) sandbox.close();
+
+            OwnClipboard.giveBack();
         }
     }
 

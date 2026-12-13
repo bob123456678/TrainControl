@@ -2,7 +2,6 @@ package ui;
 
 import java.awt.datatransfer.Clipboard;
 import java.awt.datatransfer.ClipboardOwner;
-import java.awt.datatransfer.DataFlavor;
 import java.awt.datatransfer.StringSelection;
 import java.awt.datatransfer.Transferable;
 import java.util.ArrayList;
@@ -14,7 +13,6 @@ import org.traincontrol.marklin.MarklinControlStation;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel;
 import org.traincontrol.model.ViewListener;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
@@ -23,6 +21,7 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import support.Display;
+import support.OwnClipboard;
 import support.Reflect;
 
 /**
@@ -77,21 +76,19 @@ public class testTheKeyboardDrag
     @BeforeMethod
     public void useAClipboardOfItsOwn() throws Exception
     {
-        clipboard = new Clipboard("the test's own");
-
-        Reflect.setStatic(AutonomyConfigurationsPanel.class, "clipboard", clipboard);
+        clipboard = OwnClipboard.take();
     }
 
     @AfterMethod(alwaysRun = true)
     public void giveTheSystemClipboardBack() throws Exception
     {
-        Reflect.setStatic(AutonomyConfigurationsPanel.class, "clipboard", null);
+        OwnClipboard.giveBack();
     }
 
     /**
-     * A drag puts the locomotive's name on the clipboard exactly as it is, spaces and all (C26).
+     * A drag, which cuts, puts the locomotive's name on the clipboard exactly as it is, spaces and all (C26).
      *
-     * MUTATION: in `setCopyTarget`, copy `copyTarget.getName().trim()`; this fails.
+     * MUTATION: in `setCopyTarget`, copy `copyTarget.getName().trim()`, or copy only when not cutting; this fails.
      */
     @Test
     public void testADragPutsTheNameOnTheClipboardAsItIs() throws Exception
@@ -104,9 +101,9 @@ public class testTheKeyboardDrag
         put(ui, 1, keys.get(0), padded);
         clipboard.setContents(new StringSelection("nothing copied yet"), null);
 
-        ui.setCopyTarget(keys.get(0), false);
+        ui.setCopyTarget(keys.get(0), true);
 
-        assertEquals(clipboard.getData(DataFlavor.stringFlavor), TEST_LOCS[3],
+        assertEquals(OwnClipboard.text(clipboard), TEST_LOCS[3],
             "the clipboard after dragging the locomotive \"" + TEST_LOCS[3] + "\" (C26)");
     }
 
@@ -114,7 +111,8 @@ public class testTheKeyboardDrag
      * A clipboard another program holds open cannot break a cut halfway, after it emptied the source key: the paste
      * still lands, and the failed copy is logged to the model.
      *
-     * MUTATION: in `setCopyTarget`, throw the door's failure instead of logging it, or drop the log; this fails.
+     * MUTATION: in `setCopyTarget`, throw the door's failure instead of logging it, drop the log, or log a new
+     * exception in its place; this fails.
      */
     @Test
     public void testALockedClipboardCannotBreakACut() throws Exception
@@ -124,15 +122,16 @@ public class testTheKeyboardDrag
         List<JButton> keys = keysOf(ui);
         Locomotive one = loco("KD one");
         List<Exception> logged = new ArrayList<>();
+        IllegalStateException held = new IllegalStateException("cannot open system clipboard");
 
         put(ui, 1, keys.get(0), one);
         Reflect.set(TrainControlUI.class, ui, "model", logging(logged));
-        Reflect.setStatic(AutonomyConfigurationsPanel.class, "clipboard", new Clipboard("held by another program")
+        OwnClipboard.take(new Clipboard("held by another program")
         {
             @Override
             public synchronized void setContents(Transferable contents, ClipboardOwner owner)
             {
-                throw new IllegalStateException("cannot open system clipboard");
+                throw held;
             }
         });
 
@@ -153,7 +152,7 @@ public class testTheKeyboardDrag
         assertSame(ui.getButtonLocomotive(keys.get(1)), one, "the cut locomotive did not land after a locked clipboard");
 
         assertEquals(logged.size(), 1, "what the model was asked to log about the locked clipboard: " + logged);
-        assertTrue(logged.get(0) instanceof IllegalStateException, "the locked clipboard was logged as " + logged);
+        assertSame(logged.get(0), held, "the locked clipboard was logged as " + logged);
     }
 
     /**

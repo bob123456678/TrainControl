@@ -43,6 +43,7 @@ import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
 import support.Mouse;
+import support.OwnClipboard;
 import support.SettingsWindow;
 
 /**
@@ -69,6 +70,8 @@ public class testTheLocomotiveSettingsFunctions
     @BeforeClass
     public static void setUpClass() throws Exception
     {
+        OwnClipboard.take();
+
         fixture = support.SettingsFixture.open();
 
         model = fixture.model;
@@ -90,6 +93,8 @@ public class testTheLocomotiveSettingsFunctions
         finally
         {
             if (fixture != null) fixture.closeSandbox();
+
+            OwnClipboard.giveBack();
         }
     }
 

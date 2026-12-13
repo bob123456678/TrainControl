@@ -38,6 +38,7 @@ import org.traincontrol.util.I18n;
 import support.Answering;
 import support.AskingWindows;
 import support.Components;
+import support.OwnClipboard;
 import support.Reflect;
 import support.Scenario;
 import support.SettingsWindow;
@@ -1902,13 +1903,22 @@ public class testTheSyncAsksAboutRenamedLocomotives
         {
             JButton key = onAKey(ui, heldHere(rig));
 
-            SwingUtilities.invokeAndWait(() -> ui.setCopyTarget(key, false));
+            OwnClipboard.take();
 
-            assertTrue(ui.hasCopyTarget(), "precondition: the key was not picked up");
+            try
+            {
+                SwingUtilities.invokeAndWait(() -> ui.setCopyTarget(key, false));
 
-            appliedRename(rig, ui);
+                assertTrue(ui.hasCopyTarget(), "precondition: the key was not picked up");
 
-            assertFalse(ui.hasCopyTarget(), "the key is still picked up after its locomotive was renamed");
+                appliedRename(rig, ui);
+
+                assertFalse(ui.hasCopyTarget(), "the key is still picked up after its locomotive was renamed");
+            }
+            finally
+            {
+                OwnClipboard.giveBack();
+            }
         });
     }
 
