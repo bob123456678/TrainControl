@@ -656,9 +656,10 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
 
     /** A track editor's autonomy tools, wired to it (`EditorAutonomyMode`), with the notice strip they write to. */
     public static <W extends Main & LayoutEditor.Main> LayoutEditor.AutonomyMode forEditor(W window,
-        LayoutEditor.ModeHost host, AutonomySession session, String page, String findingFilter)
+        LayoutEditor editor, LayoutEditor.ModeHost host, AutonomySession session, String page,
+        String findingFilter)
     {
-        EditorAutonomyMode mode = new EditorAutonomyMode(window, host, session, page, findingFilter);
+        EditorAutonomyMode mode = new EditorAutonomyMode(window, editor, host, session, page, findingFilter);
 
         mode.panel.editorMode = mode;
 

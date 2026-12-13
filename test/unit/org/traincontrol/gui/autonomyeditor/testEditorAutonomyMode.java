@@ -176,7 +176,8 @@ public class testEditorAutonomyMode
             }
         });
 
-        return Components.onTheEventThread(() -> new EditorAutonomyMode(window, host, session, "main", filter));
+        // No editor: a window cannot be built here, and none of these claims reaches its public members.
+        return Components.onTheEventThread(() -> new EditorAutonomyMode(window, null, host, session, "main", filter));
     }
 
     /** What a fake answers: the handler's answer, or false or zero where the method returns a primitive. */

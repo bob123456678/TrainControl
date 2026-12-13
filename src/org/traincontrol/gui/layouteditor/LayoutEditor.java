@@ -142,19 +142,19 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         void selectLayoutPage(String page);
         void rememberEditorChoice(boolean autonomy);
         void setEditLayoutEnabled(boolean enabled);
-        AutonomyMode autonomyModeFor(ModeHost host, AutonomySession session, String page, String findingFilter);
+        AutonomyMode autonomyModeFor(LayoutEditor editor, ModeHost host, AutonomySession session, String page,
+            String findingFilter);
         boolean rememberedTextLabels();
         JCheckBox newExcludePage();
     }
 
-    /** The editor as its autonomy mode sees it: what the mode's wiring, clicks, hover and findings sizing ask of it. */
+    /**
+     * The editor as its autonomy mode sees it, besides its public members: what the mode's wiring, clicks and hover
+     * ask, and the annotations its tools ask for while they are built.
+     */
     public interface ModeHost
     {
-        Container content();
         void refreshAutonomyAnnotations();
-        void reveal(TileGraph.TileKey tile);
-        void jumpToSquare(TileGraph.TileKey tile);
-        LayoutLabel trainClicked(MouseEvent e);
         TileGraph.TileKey squareOf(LayoutLabel label);
         LayoutDiagramComponent componentAt(TileGraph.TileKey tile);
         boolean squareClicked();
@@ -1487,7 +1487,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             takeTheSetupsTextLabels(this.layout);
 
             // Wired to this window by the mode itself
-            autonomyPanel = parent.autonomyModeFor(new ModeSide(), session, layout.getName(), findingFilter);
+            autonomyPanel = parent.autonomyModeFor(this, new ModeSide(), session, layout.getName(), findingFilter);
 
             // The session asks the railway too, as the panel does.
             if (session != null)
@@ -1851,33 +1851,9 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     private final class ModeSide implements ModeHost
     {
         @Override
-        public Container content()
-        {
-            return getContentPane();
-        }
-
-        @Override
         public void refreshAutonomyAnnotations()
         {
             LayoutEditor.this.refreshAutonomyAnnotations();
-        }
-
-        @Override
-        public void reveal(TileGraph.TileKey tile)
-        {
-            LayoutEditor.this.reveal(tile);
-        }
-
-        @Override
-        public void jumpToSquare(TileGraph.TileKey tile)
-        {
-            LayoutEditor.this.jumpToSquare(tile);
-        }
-
-        @Override
-        public LayoutLabel trainClicked(MouseEvent e)
-        {
-            return LayoutEditor.this.trainClicked(e);
         }
 
         /** The square a grid label stands for, or null for the palette's. */

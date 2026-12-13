@@ -26,12 +26,15 @@ final class EditorAutonomyMode
 
     final AutonomyEditorPanel panel;
     private final LayoutEditor.Main parent;
+    private final LayoutEditor editor;
     private final LayoutEditor.ModeHost host;
 
-    <W extends AutonomyEditorPanel.Main & LayoutEditor.Main> EditorAutonomyMode(W window, LayoutEditor.ModeHost host,
-        AutonomySession session, String page, String findingFilter)
+    <W extends AutonomyEditorPanel.Main & LayoutEditor.Main> EditorAutonomyMode(W window,
+        LayoutEditor editor, LayoutEditor.ModeHost host, AutonomySession session, String page,
+        String findingFilter)
     {
         this.parent = window;
+        this.editor = editor;
         this.host = host;
 
         panel = new AutonomyEditorPanel(session, page, () ->
@@ -74,7 +77,7 @@ final class EditorAutonomyMode
             @Override
             public void accept(TileGraph.TileKey tile)
             {
-                host.reveal(tile);
+                editor.reveal(tile);
             }
         });
 
@@ -104,7 +107,7 @@ final class EditorAutonomyMode
             @Override
             public void accept(TileGraph.TileKey tile)
             {
-                host.jumpToSquare(tile);
+                editor.jumpToSquare(tile);
             }
         });
 
@@ -167,7 +170,7 @@ final class EditorAutonomyMode
     void receiveClick(MouseEvent e, LayoutLabel label)
     {
         // A train clicked is its station (OB-354)
-        LayoutLabel train = SwingUtilities.isRightMouseButton(e) ? null : host.trainClicked(e);
+        LayoutLabel train = SwingUtilities.isRightMouseButton(e) ? null : editor.trainClicked(e);
 
         TileGraph.TileKey tile = host.squareOf(train != null ? train : label);
 
@@ -194,7 +197,7 @@ final class EditorAutonomyMode
      */
     void sizeTheFindings()
     {
-        Container content = host.content();
+        Container content = editor.getContentPane();
 
         int tall = content.getMinimumSize().height
             + (FINDINGS_ROWS_TALL - FINDINGS_ROWS_SHORT) * panel.getFindingRowHeight();

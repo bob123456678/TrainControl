@@ -2634,10 +2634,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     /** The track editor's autonomy tools for a page, with their notice strip; the window is their main window. */
     @Override
-    public LayoutEditor.AutonomyMode autonomyModeFor(LayoutEditor.ModeHost host, AutonomySession session, String page,
-        String findingFilter)
+    public LayoutEditor.AutonomyMode autonomyModeFor(LayoutEditor editor, LayoutEditor.ModeHost host,
+        AutonomySession session, String page, String findingFilter)
     {
-        return AutonomyEditorPanel.forEditor(this, host, session, page, findingFilter);
+        return AutonomyEditorPanel.forEditor(this, editor, host, session, page, findingFilter);
     }
 
     @Override
