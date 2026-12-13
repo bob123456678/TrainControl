@@ -25,7 +25,6 @@ import org.traincontrol.base.Accessory;
 import org.traincontrol.base.DeviceTile;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.automationui.TileOverlay;
-import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.util.MenuClosingClick;
 import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.gui.util.RouteConflict;
@@ -265,9 +264,9 @@ public final class LayoutLabel extends JLabel implements DeviceTile
                 }
             });
 
-            // The gray grid is put here first; the editor's restingBorder puts it back after a hover.  Both ask the
+            // The gray grid is put here first; LayoutGrid.restingBorder puts it back after a hover.  Both ask the
             // same rule, so the toggle reaches both (FR-006).  Off, tiles sit flush as in the viewer.
-            this.setBorder(LayoutEditor.restingBorder(false,
+            this.setBorder(LayoutGrid.restingBorder(false,
                 parent instanceof DiagramEditing && ((DiagramEditing) parent).isAutonomyMode(),
                 gridLines != null ? gridLines : LayoutGrid.showGrid()));
         }

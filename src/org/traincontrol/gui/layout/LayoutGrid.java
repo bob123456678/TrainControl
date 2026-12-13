@@ -13,8 +13,10 @@ import java.awt.event.MouseEvent;
 import java.awt.event.MouseListener;
 import java.util.ArrayList;
 import java.util.List;
+import javax.swing.BorderFactory;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
+import javax.swing.border.Border;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
@@ -47,6 +49,10 @@ public class LayoutGrid
     /** The pill under a home locomotive away from its home (MT-261): dark, so the name turns white; translucent. */
     public static final Color AWAY_FROM_HOME_FILL = new Color(60, 60, 60, LAYOUT_STATION_OPACITY);
 
+    public static final int NEW_COMPONENT_BORDER_WIDTH = 2;
+    public static final int COMPONENT_BORDER_WIDTH = 1;
+    private static final Color COMPONENT_BORDER_DEFAULT_COLOR = Color.LIGHT_GRAY;
+
     /** Whether the column and row numbers are drawn: exactly when the grid is (OB-179). */
     public static boolean coordinatesVisible()
     {
@@ -58,6 +64,22 @@ public class LayoutGrid
     {
         return org.traincontrol.util.Preference.node() == null
             || org.traincontrol.util.Preference.EDITOR_GRID.flag();
+    }
+
+    public static Border restingBorder(boolean palette, boolean autonomy)
+    {
+        return restingBorder(palette, autonomy, showGrid());
+    }
+
+    /** A tile's border at rest (OB-028); null with the grid off, as an empty border shows the panel (MT-127). */
+    public static Border restingBorder(boolean palette, boolean autonomy, boolean grid)
+    {
+        if (palette) return BorderFactory.createLineBorder(COMPONENT_BORDER_DEFAULT_COLOR, NEW_COMPONENT_BORDER_WIDTH);
+
+        if (!grid) return null;
+
+        // Both editors reserve the room with the grid on (OB-091), so enabling the grid truncates no tile.
+        return BorderFactory.createLineBorder(COMPONENT_BORDER_DEFAULT_COLOR, COMPONENT_BORDER_WIDTH);
     }
 
     public static final int MAX_SIZE = 60;

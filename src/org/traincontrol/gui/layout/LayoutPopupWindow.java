@@ -13,7 +13,6 @@ import java.util.Objects;
 import javax.swing.JPanel;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.gui.widgets.PositionAwareJFrame;
 import org.traincontrol.util.I18n;
@@ -359,7 +358,7 @@ public class LayoutPopupWindow extends PositionAwareJFrame
         jScrollPane1 = new javax.swing.JScrollPane();
         ExtLayoutPanel = new javax.swing.JPanel();
 
-        setIconImage(Toolkit.getDefaultToolkit().getImage(TrainControlUI.class.getResource("resources/locicon.png")));
+        setIconImage(Toolkit.getDefaultToolkit().getImage(LayoutPopupWindow.class.getResource("/org/traincontrol/gui/resources/locicon.png")));
         setMinimumSize(new java.awt.Dimension(150, 150));
         addKeyListener(new java.awt.event.KeyAdapter() {
             public void keyPressed(java.awt.event.KeyEvent evt) {
