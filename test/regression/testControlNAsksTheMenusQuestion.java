@@ -14,6 +14,7 @@ import org.traincontrol.base.Accessory.accessoryDecoderType;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
+import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.util.I18n;
 import support.MenuPage;
 import static support.MenuPage.itemNames;
@@ -468,7 +469,7 @@ public class testControlNAsksTheMenusQuestion
 
             javax.swing.JMenuItem inTheEditor = nameItem(editor.buildTileMenu(empty, null));
 
-            assertTrue(inTheEditor != null && org.traincontrol.gui.layouteditor.LayoutEditor.STATION_KEY.equals(inTheEditor.getAccelerator()),
+            assertTrue(inTheEditor != null && LayoutEditor.STATION_KEY.equals(inTheEditor.getAccelerator()),
                 "precondition: the editor's menu does not show Control+N on " + empty);
 
             // The main window's: the same menu, menu-only.

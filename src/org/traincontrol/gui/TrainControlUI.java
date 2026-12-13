@@ -137,6 +137,7 @@ import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.accessory.AccessoryCountsExport;
 import org.traincontrol.gui.accessory.AccessoryKeyboard;
 import org.traincontrol.gui.app.LogExport;
+import org.traincontrol.gui.autonomy.AutonomyBanner;
 import org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel;
 import org.traincontrol.gui.autonomy.AutonomyLifecycle;
 import org.traincontrol.gui.autonomy.AutonomyMenu;
@@ -2639,7 +2640,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         AutonomyEditorPanel tools = new AutonomyEditorPanel(session, page, onChanged);
 
         tools.setMainWindow(this);
-        tools.setBanner(new org.traincontrol.gui.autonomy.AutonomyBanner());
+        tools.setBanner(new AutonomyBanner());
 
         return tools;
     }
