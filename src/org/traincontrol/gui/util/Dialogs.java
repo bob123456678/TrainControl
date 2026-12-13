@@ -6,7 +6,10 @@ import java.awt.Window;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 
-/** The one door for message dialogs; old ones move here when their file is next changed (OB-452). */
+/**
+ * The one door for message dialogs (OB-452); a new shape joins the dialog scans named at
+ * testEditorSurfaceRules.testNewMessageDialogsGoThroughTheHelper.
+ */
 public final class Dialogs
 {
     private Dialogs()
