@@ -19,6 +19,7 @@ import org.traincontrol.automationui.TileGraph.Direction;
 import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import support.Diagrams;
+import support.OwnClipboard;
 import support.Reflect;
 
 /**
@@ -34,16 +35,26 @@ abstract class AutonomySessionFixture
     AutonomySession session;
 
     @BeforeMethod
-    public void setUp() throws IOException
+    public void setUp() throws Exception
     {
+        // A click on a notice copies its text: never onto the desktop's clipboard
+        OwnClipboard.take();
+
         layout = Files.createTempDirectory("tc-autonomy-session").toFile();
         session = new AutonomySession(layout);
     }
 
-    @AfterMethod
-    public void tearDown()
+    @AfterMethod(alwaysRun = true)
+    public void tearDown() throws Exception
     {
-        delete(layout);
+        try
+        {
+            delete(layout);
+        }
+        finally
+        {
+            OwnClipboard.giveBack();
+        }
     }
 
     /** The pages the last `twoPagesWithATimetable` made. */
