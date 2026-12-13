@@ -57,6 +57,9 @@ public class testDownloadingTheStationsLayout
     /** While set, the page index the station serves in place of its own. */
     private volatile String servedIndex;
 
+    /** While set, the routes the station serves in place of its own. */
+    private volatile String servedRoutes;
+
     @BeforeMethod
     public void openOnTheStation() throws Exception
     {
@@ -71,7 +74,9 @@ public class testDownloadingTheStationsLayout
         rig = new StationRig(root, (path, n) ->
         {
             CountDownLatch held = pagesHeld, device = deviceHeld;
-            String index = servedIndex;
+            String index = servedIndex, routes = servedRoutes;
+
+            if (routes != null && "/app/api/automatics".equals(path)) return routes.getBytes(StandardCharsets.UTF_8);
 
             if (device != null && "/config/geraet.vrs".equals(path))
             {
@@ -954,9 +959,126 @@ public class testDownloadingTheStationsLayout
 
             assertEquals(rig.model.getLayoutList().contains("Startpackung"), served == null, "precondition: the Sync did"
                 + " not read the page list again: " + rig.model.getLayoutList());
-            assertEquals(Components.onTheEventThread(() -> String.valueOf(((javax.swing.JComboBox<?>)
-                support.WindowField.of(ui, "LayoutList")).getSelectedItem())), "Something", "the Track Diagram tab left"
+            assertEquals(shownTab(), "Something", "the Track Diagram tab left"
                 + " the page shown when a page before it " + (served == null ? "came back" : "went"));
+        }
+    }
+
+    /**
+     * A sync that renames the page shown while a page before it goes leaves the Track Diagram tab on that page, found by
+     * its page ID, whether Sync was pressed or a door's own sync read the pages.
+     *
+     * MUTATION: in `TrainControlUI.whereThePageIsNow`, leave out the lookup by page ID, and the tab moves to the page
+     * that took the old one's place.
+     */
+    @Test(timeOut = 240000)
+    public void testASyncFollowsThePageShownRenamedByItsPageId() throws Exception
+    {
+        final String renamed = "[gleisbild]\nversion\n .major=1\ngroesse\n .width=28\nseite\n .id=3\n .name=Startpackung\n"
+            + "seite\n .id=2\n .name=Main\nseite\n .id=4\n .name=Main Layout\n";
+        int asked = 0;
+
+        try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
+        {
+            for (String door : new String[] {"Sync", "clearing a locomotive's picture"})
+            {
+                showThePage("Something");
+                servedIndex = renamed;
+
+                if (door.equals("Sync")) SwingUtilities.invokeLater(() -> ui.doSync(ui));
+                else ui.clearLocIcon(rig.model.getLocomotives().get(0));
+
+                if (door.equals("Sync")) assertTrue(answering.awaitAsked(++asked, 60000), "the Sync said nothing");
+                assertTrue(Components.waitFor(() -> !rig.model.getLayoutList().contains("Something"), 60000),
+                    "precondition: the sync after " + door + " did not read the page list again");
+                Components.waitFor(() -> "Startpackung".equals(shownTab()), 15000);
+                assertEquals(shownTab(), "Startpackung", "after " + door + ", the Track Diagram tab did not follow the"
+                    + " page shown, renamed, by its page ID");
+
+                // Every page back, for the next door
+                servedIndex = null;
+                SwingUtilities.invokeLater(() -> ui.doSync(ui));
+                assertTrue(answering.awaitAsked(++asked, 60000), "the Sync putting the pages back said nothing");
+                Components.settle();
+            }
+        }
+        finally
+        {
+            servedIndex = null;
+        }
+    }
+
+    /**
+     * A door's own sync that keeps the pages, as the layout folder will not read, still binds the squares shown to a
+     * route the station changed, so the square lights while the route runs.
+     *
+     * MUTATION: in `TrainControlUI.syncAndFollow`, return when the page shown is still the one shown before, and the
+     * square is left off the changed route's tiles.
+     */
+    @Test(timeOut = 240000)
+    public void testADoorsSyncThatKeepsThePagesBindsTheSquaresToARouteChangedOnTheStation() throws Exception
+    {
+        final File local = new File(root, "local");
+        Trees.copyForTheRun(new File("test/test_layout"), local);
+        openTheFolder(local);
+        showThePage("2 - Bottom");
+
+        final org.json.JSONArray routes = new org.json.JSONArray(new String(StandInStation.cs3("260", null).apply(
+            "/app/api/automatics", 0), StandardCharsets.UTF_8));
+        final java.util.Map<Integer, org.json.JSONArray> items = new java.util.HashMap<>();
+        for (int i = 0; i < routes.length(); i++)
+            items.put(routes.getJSONObject(i).getInt("id"), routes.getJSONObject(i).getJSONArray("items"));
+
+        final org.traincontrol.gui.layout.LayoutLabel square = Components.onTheEventThread(() -> Components.find(
+            (java.awt.Container) support.WindowField.of(ui, "InnerLayoutPanel"),
+            org.traincontrol.gui.layout.LayoutLabel.class, l -> l.getComponent() != null && l.getComponent().isRoute()
+            && l.getComponent().getRoute() instanceof org.traincontrol.marklin.MarklinRoute
+            && ((org.traincontrol.marklin.MarklinRoute) l.getComponent().getRoute()).isLocked()
+            && items.containsKey(l.getComponent().getRoute().getId())
+            && !l.getComponent().getRoute().getRoute().isEmpty()));
+        assertTrue(square != null, "precondition: no square on 2 - Bottom shows a route the station carries");
+
+        final String name = square.getComponent().getRoute().getName();
+        final Object route = rig.model.getRoute(name);
+        final Object page = rig.model.getLayout("2 - Bottom");
+        // Every switch the other way
+        for (Object item : items.get(square.getComponent().getRoute().getId()))
+        {
+            if (((org.json.JSONObject) item).remove("stellung") == null) ((org.json.JSONObject) item).put("stellung", "1");
+        }
+        servedRoutes = routes.toString();
+
+        try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
+        {
+            assertTrue(local.renameTo(new File(root, "away")), "precondition: the folder could not be taken away");
+            ui.clearLocIcon(rig.model.getLocomotives().get(0));
+
+            assertTrue(Components.waitFor(() -> rig.model.getRoute(name) != route, 60000), "precondition: the sync did"
+                + " not take the route the station changed");
+            Components.settle();
+            assertTrue(rig.model.getLayout("2 - Bottom") == page, "precondition: the sync read the pages again");
+
+            Components.waitFor(() -> lights(name, square), 15000);
+            assertTrue(lights(name, square), "the square shown is not on the tiles of " + name + " as the"
+                + " station changed it");
+        }
+        finally
+        {
+            servedRoutes = null;
+        }
+    }
+
+    /** Whether route `name` lights `square` as it runs. */
+    private boolean lights(String name, Object square)
+    {
+        try
+        {
+            return ((java.util.Set<?>) Reflect.get(org.traincontrol.marklin.MarklinRoute.class,
+                rig.model.getRoute(name), "tiles")).contains(square);
+        }
+        catch (ReflectiveOperationException e)
+        {
+            throw new IllegalStateException(e);
         }
     }
 
@@ -965,6 +1087,13 @@ public class testDownloadingTheStationsLayout
     {
         Components.select((javax.swing.JComboBox<?>) support.WindowField.of(ui, "LayoutList"), name);
         support.Settle.theDiagram(ui);
+    }
+
+    /** The page the Track Diagram tab shows. */
+    private String shownTab()
+    {
+        return Components.onTheEventThread(() -> String.valueOf(((javax.swing.JComboBox<?>)
+            support.WindowField.of(ui, "LayoutList")).getSelectedItem()));
     }
 
     /** How many squares drawn in `in` (null: the main diagram) are not on the model's page of that name, "n of all". */

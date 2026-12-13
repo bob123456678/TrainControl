@@ -475,7 +475,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where the first locomotive was already chosen, so `OK` used it, when you opened `Another Locomotive...` in the `Train` list on the `Train Placement` tab of `Station Settings`.
             - Fixed a bug where the buttons and words were cut off when you made a window for choosing locomotives small in `Station Settings`.
             - Fixed a bug where the chosen locomotive scrolled out of sight when you cleared `Find` in a window for choosing a locomotive in `Station Settings`.
-            - Fixed a bug where the home locomotive was out of sight, far down the list, when you opened `Another Locomotive...` for `Home locomotive` in `Station Settings`.
+            - Fixed a bug where the home locomotive was out of sight, far down the list, when you chose a station's home locomotive in the autonomy editor.
             - Fixed a bug where `OK` stayed lit while `Find` showed no locomotive in a window for choosing a locomotive in `Station Settings`.
             - Fixed a bug where an empty gray band, not more locomotives, filled the window when you made a window for choosing locomotives larger in `Station Settings`.
             - Fixed a bug where the pencil and red X of `Exit guard signal` and `Entry guard signal` did not line up when their signal numbers had different lengths in `Station Settings`.

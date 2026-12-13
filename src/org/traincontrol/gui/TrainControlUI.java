@@ -6238,12 +6238,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return runTheOwedSync();
     }
 
-    /** syncAfterAnEdit for a door that draws nothing after: the diagram, its cache and page windows follow a re-read. */
+    /** syncAfterAnEdit for a door that draws nothing after: views follow a re-read, else rebind their route squares. */
     public void syncAndFollow()
     {
         final LayoutDiagram before = shownDiagram();
         syncAfterAnEdit();
-        if (before == shownDiagram()) return;
+        if (before == null && shownDiagram() == null) return;
         if (SwingUtilities.isEventDispatchThread()) redrawRouteSquaresOrRebuild(before);
         else SwingUtilities.invokeLater(() -> redrawRouteSquaresOrRebuild(before));
     }
