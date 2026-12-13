@@ -14,9 +14,7 @@ import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
 import org.testng.SkipException;
 import org.testng.annotations.AfterClass;
-import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
-import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
@@ -48,8 +46,8 @@ public class testTheEditorsFindingsCanBeFiltered
     private static final String PAGE = "1 - Main";
     private static final String OTHER_PAGE = "2 - Bottom";
 
-    /** Where a click on a notice copies to, a fresh one for each test. */
-    private Clipboard clipboard;
+    /** Where a click on a notice copies to, through the clipboard's one door: no other program can hold it open. */
+    private static final Clipboard clipboard = new Clipboard("the test's own");
 
     @BeforeClass
     public static void setUpClass() throws Exception
@@ -57,6 +55,7 @@ public class testTheEditorsFindingsCanBeFiltered
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the autonomy editor needs a display");
 
         sandbox = held.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
+        Reflect.setStatic(AutonomyConfigurationsPanel.class, "clipboard", clipboard);
 
         model = support.TestStation.simulatedInDebug();
 
@@ -80,22 +79,9 @@ public class testTheEditorsFindingsCanBeFiltered
         }
         finally
         {
+            Reflect.setStatic(AutonomyConfigurationsPanel.class, "clipboard", null);
             held.close();
         }
-    }
-
-    @BeforeMethod
-    public void useAClipboardOfItsOwn() throws Exception
-    {
-        clipboard = new Clipboard("the test's own");
-
-        Reflect.setStatic(AutonomyConfigurationsPanel.class, "clipboard", clipboard);
-    }
-
-    @AfterMethod(alwaysRun = true)
-    public void giveTheSystemClipboardBack() throws Exception
-    {
-        Reflect.setStatic(AutonomyConfigurationsPanel.class, "clipboard", null);
     }
 
     // ---- claims
