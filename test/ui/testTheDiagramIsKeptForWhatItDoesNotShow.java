@@ -2016,6 +2016,9 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
             ui.clearLocIcon(loc);
             assertTrue(Components.waitFor(() -> model.getLayout(PAGE) != page, 60000), "precondition: the sync did not"
                 + " read the pages again");
+            // Its follow comes after the sync, whose spinner lets the event thread run meanwhile
+            final AtomicBoolean syncing = (AtomicBoolean) Reflect.get(TrainControlUI.class, ui, "syncInFlight");
+            assertTrue(Components.waitFor(() -> !syncing.get(), 60000), "precondition: the sync did not end");
             Components.settle();
             Settle.theDiagram(ui);
 
