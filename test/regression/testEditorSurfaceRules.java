@@ -2814,7 +2814,7 @@ public class testEditorSurfaceRules
         String[] needles =
         {
             "showOpenDialog(", "showSaveDialog(", "showInputDialog(",
-            "showMessageDialog(", "showConfirmDialog(", "showOptionDialog("
+            "showMessageDialog(", "showConfirmDialog(", "showOptionDialog(", "Dialogs.option("
         };
 
         // Where a member begins; not a Java parser: the shape caught is `new Thread(() -> { ... showSomethingDialog(
@@ -3725,6 +3725,33 @@ public class testEditorSurfaceRules
                 + " so a press followed quickly by picking another locomotive stops and turns that one instead"
                 + " (GST-C2): " + worker);
         }
+    }
+
+    /**
+     * A message dialog opens through `gui.util.Dialogs`, which puts it over the window the operator works in (OB-452):
+     * the old `JOptionPane.show` and `new JOptionPane(` calls are pinned and only go down.  Lower the pin when a file
+     * moves to the helper.  A new shape in Dialogs must also reach the scans that read dialog calls:
+     * testEveryDialogHasARealParent, testNoDialogIsShownOffTheEventThread, testMessagesStayShort,
+     * testWhereHisTrainsMayBeSent, and testMessageBundles.testConfirmationsUseTranslatedButtons for a confirm shape.
+     *
+     * MUTATION: add one `JOptionPane.showMessageDialog` anywhere in src outside `Dialogs` and this fails.
+     */
+    @Test
+    public void testNewMessageDialogsGoThroughTheHelper()
+    {
+        final int pin = 324;
+        int old = 0;
+
+        for (java.util.Map.Entry<String, String> each : SourceOf.code().entrySet())
+        {
+            if (each.getKey().endsWith("/gui/util/Dialogs.java")) continue;
+
+            old += each.getValue().split("JOptionPane\\.show|new\\s+(?:javax\\.swing\\.)?JOptionPane\\s*\\(", -1).length
+                - 1;
+        }
+
+        assertTrue(old <= pin, old + " JOptionPane.show and new JOptionPane calls outside gui.util.Dialogs, over the pin"
+            + " of " + pin + ": open a new dialog with Dialogs, which hangs it off the window the operator works in");
     }
 
     /**
