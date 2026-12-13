@@ -8,6 +8,7 @@ import java.util.Arrays;
 import java.util.List;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
+import org.traincontrol.gui.layout.LayoutGrid;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import support.Reflect;
 import support.SourceOf;
@@ -337,15 +338,15 @@ public class testEditorSurfaceRules
         // The grid state is passed, never left to the machine (OB-091): the two-argument form asks the live
         // `showGrid()` preference.  Both states are checked.
         javax.swing.border.Border editing =
-            org.traincontrol.gui.layouteditor.LayoutEditor.restingBorder(false, false, true);
+            LayoutGrid.restingBorder(false, false, true);
 
         javax.swing.border.Border autonomy =
-            org.traincontrol.gui.layouteditor.LayoutEditor.restingBorder(false, true, true);
+            LayoutGrid.restingBorder(false, true, true);
 
         javax.swing.border.Border palette =
-            org.traincontrol.gui.layouteditor.LayoutEditor.restingBorder(true, true, true);
+            LayoutGrid.restingBorder(true, true, true);
 
-        assertNull(org.traincontrol.gui.layouteditor.LayoutEditor.restingBorder(false, false, false),
+        assertNull(LayoutGrid.restingBorder(false, false, false),
             "with the grid off the layout editor must rest in no border at all (MT-127)");
 
         assertTrue(editing instanceof javax.swing.border.LineBorder,
@@ -359,7 +360,7 @@ public class testEditorSurfaceRules
             "the two editors reserve different room for the same grid, so a tile is a pixel narrower "
             + "in one of them (OB-091)");
 
-        assertNull(org.traincontrol.gui.layouteditor.LayoutEditor.restingBorder(false, true, false),
+        assertNull(LayoutGrid.restingBorder(false, true, false),
             "with the grid off the autonomy editor must rest in no border either - that is MT-127, "
             + "and it is about this state rather than the one above");
 
@@ -672,10 +673,10 @@ public class testEditorSurfaceRules
     {
         javax.swing.JLabel square = new javax.swing.JLabel();
 
-        assertNotNull(LayoutEditor.restingBorder(false, false, true),
+        assertNotNull(LayoutGrid.restingBorder(false, false, true),
             "the grid is not drawn at all with the toggle on");
 
-        assertNull(LayoutEditor.restingBorder(false, false, false),
+        assertNull(LayoutGrid.restingBorder(false, false, false),
             "with the grid off a square must rest in NO border. An empty border of the same width was "
             + "tried and is wrong: it still takes up room, and the room shows the panel behind it - a "
             + "white grid where the grey one used to be, which is MT-127 and which the autonomy "
@@ -685,17 +686,17 @@ public class testEditorSurfaceRules
         // though there were no line and then paint one over the tile art.  MT-127 (grid OFF) is pinned above.  Adam:
         // "make the behavior of the autonomy editor match so that there are no tile truncations."
         assertEquals(
-            LayoutEditor.restingBorder(false, true, true).getBorderInsets(square).left,
-            LayoutEditor.restingBorder(false, false, true).getBorderInsets(square).left,
+            LayoutGrid.restingBorder(false, true, true).getBorderInsets(square).left,
+            LayoutGrid.restingBorder(false, false, true).getBorderInsets(square).left,
             "the two editors reserve different amounts of room for the same grid, so a tile is a "
             + "pixel narrower in one of them and its art is truncated by the line drawn over it "
             + "(OB-091)");
 
-        assertNull(LayoutEditor.restingBorder(false, true, false),
+        assertNull(LayoutGrid.restingBorder(false, true, false),
             "with the grid OFF the autonomy editor must still rest in no border at all - that is what "
             + "MT-127 is about, and it is the state the assertion above used to be applied to");
 
-        assertTrue(LayoutEditor.restingBorder(false, false, true).getBorderInsets(square).left > 0,
+        assertTrue(LayoutGrid.restingBorder(false, false, true).getBorderInsets(square).left > 0,
             "the grid border takes up no room, so nothing above tests anything");
     }
 
@@ -716,7 +717,7 @@ public class testEditorSurfaceRules
 
         java.awt.Color wornWhenHovered = (java.awt.Color) hoveredColour.get(null);
 
-        java.lang.reflect.Field restingColour = Reflect.field(LayoutEditor.class, "COMPONENT_BORDER_DEFAULT_COLOR");
+        java.lang.reflect.Field restingColour = Reflect.field(LayoutGrid.class, "COMPONENT_BORDER_DEFAULT_COLOR");
 
         java.awt.Color wornAtRest = (java.awt.Color) restingColour.get(null);
 
