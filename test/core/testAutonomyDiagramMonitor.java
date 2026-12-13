@@ -3594,7 +3594,8 @@ public class testAutonomyDiagramMonitor
                         boolean allowed = i == 0;
 
                         marks[i] = extent(scale, span, g -> TileAnnotation.paintArrival(g,
-                            TileAnnotation.arrivalShape(span / 2.0, span / 2.0, heading, span), allowed, span));
+                            TileAnnotation.arrivalShape(span / 2.0, span / 2.0, heading,
+                                new double[] {-heading[1], heading[0]}, span), allowed, span));
                     }
 
                     assertSameSize(marks, "in the station picture at " + size + " at " + scale + "x, from " + side);

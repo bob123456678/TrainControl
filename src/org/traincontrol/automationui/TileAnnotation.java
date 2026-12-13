@@ -16,6 +16,7 @@ import java.awt.geom.Area;
 import java.awt.geom.Ellipse2D;
 import java.awt.geom.Line2D;
 import java.awt.geom.Path2D;
+import java.awt.geom.PathIterator;
 import java.awt.geom.Rectangle2D;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -1061,11 +1062,12 @@ public class TileAnnotation
 
     /**
      * The arrival chevron's shape for a square of this size, its base at the given point, pointing along `heading` (a
-     * unit vector), for a picture that draws one off the diagram's place (FR-111).
+     * unit vector), its first corner toward `aside`, away from the track, for a picture that draws one off the
+     * diagram's place (FR-111).
      */
-    public static Path2D arrivalShape(double baseX, double baseY, double[] heading, int span)
+    public static Path2D arrivalShape(double baseX, double baseY, double[] heading, double[] aside, int span)
     {
-        return head(baseX, baseY, heading[0], heading[1], -heading[1], heading[0], Math.max(2.5, span / 7.0),
+        return head(baseX, baseY, heading[0], heading[1], aside[0], aside[1], Math.max(2.5, span / 7.0),
             Math.max(3.0, span / 5.0));
     }
 
@@ -1079,15 +1081,29 @@ public class TileAnnotation
         {
             float edge = Math.max(1.2f, span / 22f);
 
+            double[][] corner = new double[3][6];
+            PathIterator it = head.getPathIterator(null);
+
+            for (int i = 0; i < 3 && !it.isDone(); it.next()) it.currentSegment(corner[i++]);
+
+            double grow = (barred - edge) / 2;
+            double ax = corner[0][0] - corner[2][0], ay = corner[0][1] - corner[2][1];
+            double ix = corner[1][0] - (corner[0][0] + corner[2][0]) / 2;
+            double iy = corner[1][1] - (corner[0][1] + corner[2][1]) / 2;
+            double across = grow / Math.hypot(ax, ay), in = grow / Math.hypot(ix, iy);
+
             head.closePath();
 
-            // The edge reaches as far out as the barred chevron's stroke (OB-607); filled, so no stroke is snapped.
-            Area outer = new Area(new BasicStroke(barred, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
-                .createStrokedShape(head));
-            outer.add(new Area(head));
+            // Barred size (OB-607), filled; moved by the growth inward and toward its first corner, off the track.
+            Shape at = AffineTransform.getTranslateInstance(ax * across + ix * in, ay * across + iy * in)
+                .createTransformedShape(head);
 
-            Area inner = new Area(head);
-            inner.subtract(new Area(new BasicStroke(2 * edge - barred).createStrokedShape(head)));
+            Area outer = new Area(new BasicStroke(barred, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
+                .createStrokedShape(at));
+            outer.add(new Area(at));
+
+            Area inner = new Area(at);
+            inner.subtract(new Area(new BasicStroke(2 * edge - barred).createStrokedShape(at)));
 
             g.setColor(ARRIVAL_EDGE);
             g.fill(outer);

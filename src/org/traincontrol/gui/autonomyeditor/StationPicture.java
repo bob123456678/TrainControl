@@ -425,18 +425,12 @@ final class StationPicture extends JPanel
         double inX = Math.signum(at.getCenterX() - edge[0]);
         double inY = Math.signum(at.getCenterY() - edge[1]);
 
-        if (!bent)
-        {
-            return TileAnnotation.arrivalShape(edge[0] + inX * EDGE + (inX != 0 ? 0 : ALONGSIDE),
-                edge[1] + inY * EDGE + (inX != 0 ? ALONGSIDE : 0), new double[] {inX, inY}, CHEVRON);
-        }
+        double[] aside = !bent ? new double[] {inX != 0 ? 0 : 1, inX != 0 ? 1 : 0} : new double[]
+            {inY != 0 ? -Math.signum(toward[0] - edge[0]) : 0, inX != 0 ? -Math.signum(toward[1] - edge[1]) : 0};
+        double apart = bent ? BESIDE : ALONGSIDE;
 
-        // Along the edge, away from where the curve goes
-        double lateral = inY != 0 ? -Math.signum(toward[0] - edge[0]) : 0;
-        double longways = inX != 0 ? -Math.signum(toward[1] - edge[1]) : 0;
-
-        return TileAnnotation.arrivalShape(edge[0] + inX * EDGE + lateral * BESIDE, edge[1] + inY * EDGE + longways * BESIDE,
-            new double[] {inX, inY}, CHEVRON);
+        return TileAnnotation.arrivalShape(edge[0] + inX * EDGE + aside[0] * apart, edge[1] + inY * EDGE + aside[1] * apart,
+            new double[] {inX, inY}, aside, CHEVRON);
     }
 
     /** A next square's arrows at each side of its track that meets the station, where the diagram draws them. */
