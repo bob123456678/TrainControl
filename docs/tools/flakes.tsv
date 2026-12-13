@@ -58,3 +58,5 @@ date	commit	class	outcome	first failure
 2026-12-13	a1a7a98a3	regression.testAPendingTurnSurvivesTheRebuild	flaky	regression.testAPendingTurnSurvivesTheRebuild: Total tests run: 16, Failures: 1, Skips: 0 (testAPopUpKeepsItsSizeAndPlaceWhenACaptionChanges)
 2026-12-13	a1a7a98a3	regression.testARouteDoesNotThrowSwitchesUnderATrain	flaky	regression.testARouteDoesNotThrowSwitchesUnderATrain: Total tests run: 17, Failures: 1, Skips: 0 (testASignalMayBeSetREDOverAnOccupiedPlatform)
 2026-12-13	a1a7a98a3	org.traincontrol.gui.app.testLogPanel	flaky	org.traincontrol.gui.app.testLogPanel: Total tests run: 24, Failures: 1, Skips: 0 (testAKeystrokeAtTheCapIsQuick)
+2026-12-13	317a9a3d2	ui.testEveryLanguageFitsThePopups	flaky	ui.testEveryLanguageFitsThePopups: Total tests run: 8, Failures: 1, Skips: 0 (testThePopupsFitInEveryLanguage)
+2026-12-13	317a9a3d2	ui.testStartingAutonomyFromTheWindow	flaky	ui.testStartingAutonomyFromTheWindow: Total tests run: 55, Failures: 1, Skips: 0 (testForceEndDuringAGracefulStopEndsTheRun)
