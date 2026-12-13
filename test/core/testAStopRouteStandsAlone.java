@@ -272,6 +272,52 @@ public class testAStopRouteStandsAlone
     }
 
     /**
+     * A routes file can number a route, or its sensor, -2147483648, whose absolute value is no int: the route still
+     * arrives as one of the user's own, with a sensor, and the next route made by hand takes a free number (OB-605).
+     *
+     * MUTATION: read the file's id as `Math.abs(getInt("id"))`, as before, and this fails.
+     */
+    @Test
+    public void testTheMostNegativeRouteNumberArrivesAsTheUsersOwn() throws Exception
+    {
+        List<RouteCommand> plain = new ArrayList<>();
+
+        plain.add(RouteCommand.RouteCommandAccessory(39, Accessory.accessoryDecoderType.MM2, true));
+
+        JSONObject lowest = new MarklinRoute(model, "SA lowest", 1, plain, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED,
+            false, null).toJSON().put("id", Integer.MIN_VALUE).put("s88", Integer.MIN_VALUE).put("auto", true);
+
+        String file = new JSONObject().put("routes", new JSONArray().put(lowest).put(new MarklinRoute(model,
+            "SA one thousand", 1000, plain, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null).toJSON()))
+            .toString();
+
+        model.importRoutes(file, false);
+
+        MarklinRoute imported = model.getRoute("SA lowest");
+
+        assertTrue(MarklinControlStation.isLocalRouteId(imported.getId()), "a route numbered -2147483648 was imported as"
+            + " number " + imported.getId() + ", among the numbers a Central Station sync replaces its own routes by");
+
+        assertTrue(imported.hasS88() && model.routesSavedArmed(file).contains("SA lowest"), "a route on sensor"
+            + " -2147483648 was imported on sensor " + imported.getS88() + ", or Import does not offer to arm it");
+
+        try
+        {
+            assertTrue(model.newRoute("SA made after", plain, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false,
+                null), "precondition: a route of one switch could not be created");
+
+            int made = model.getRoute("SA made after").getId();
+
+            assertTrue(MarklinControlStation.isLocalRouteId(made) && made != 1000 && made != imported.getId(), "a route"
+                + " made by hand after one numbered -2147483648 was numbered " + made);
+        }
+        finally
+        {
+            if (model.getRoute("SA made after") != null) model.deleteRoute("SA made after");
+        }
+    }
+
+    /**
      * A route that reaches a split route by two paths - the longer listed first - still counts as cutting the power:
      * the walk must remember the path walked, not every route asked, or Cancel at the human doors called off the cut.
      *

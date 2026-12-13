@@ -5149,9 +5149,9 @@ public class MarklinControlStation implements ViewListener, ModelListener
             {
                 org.json.JSONObject route = routes.optJSONObject(i);
 
-                // `hasS88` of the route the import builds: its s88 is the absolute value of the file's
+                // `hasS88` of the route the import builds, whose s88 fromJSON reads the same way
                 if (route != null && route.optBoolean("auto", false) && !route.optString("name", "").isEmpty()
-                    && Math.abs(route.optInt("s88", 0)) > 0)
+                    && MarklinRoute.magnitude(route.optLong("s88", 0)) > 0)
                 {
                     out.add(route.optString("name"));
                 }
