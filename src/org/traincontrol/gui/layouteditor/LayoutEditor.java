@@ -647,9 +647,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         // Centered, with gaps this class sizes the panel by (OB-172), so the left edge can be scrolled to.
         this.ExtLayoutPanel.setLayout(new FlowLayout(FlowLayout.CENTER, DIAGRAM_GAP, DIAGRAM_GAP));
         this.parent = ui;
-        this.undoPoint = new EditorUndoPoint(ui, this::rememberAutonomy);
-        this.pageSettingsRulers = new JComponent[] {heading(I18n.t("autosetup.ui.labelPageSettings")),
-            ui.newExcludePage()};
+        this.undoPoint = new EditorUndoPoint(ui, session -> rememberAutonomy(session));
         this.size = size;
         this.layout = l;
 
@@ -4625,6 +4623,9 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     private void mountSidebar()
     {
         List<String> pages = parent.getModel() == null ? new ArrayList<String>() : parent.getModel().getLayoutList();
+        if (pageSettingsRulers == null)
+            pageSettingsRulers = new JComponent[] {heading(I18n.t("autosetup.ui.labelPageSettings")),
+                parent.newExcludePage()};
 
         boolean offersModes = pages.size() > 1 || parent.editableAutonomySession() != null
             || isAutonomyMode();
@@ -4960,7 +4961,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     }
 
     /** Page Settings' heading and Exclude Page box, never shown: the sidebar's width counts them in both modes. */
-    private final JComponent[] pageSettingsRulers;
+    private JComponent[] pageSettingsRulers;
     /** The panel the form built, which the sidebar wraps. */
     private Container formPane;
 

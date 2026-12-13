@@ -84,8 +84,6 @@ AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.autonomyeditor.AutonomyE
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	setMenuOnly	menuOnly	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	waitFor	answering	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.autonomyeditor.StationSettingsWindow	lockTheWidth	controlWidth	1
-AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.autonomyeditor.StationSettingsWindow	lockTheWidth	formWidth	1
-AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.autonomyeditor.StationSettingsWindow	showAdvanced	advancedOpen	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.layout.LayoutLabel	markSpacer	spacer	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.layout.LayoutLabel	setAutonomySquare	squareX	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.gui.layout.LayoutLabel	setAutonomySquare	squareY	1
@@ -258,11 +256,12 @@ EI_EXPOSE_REP	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	getBanner	
 EI_EXPOSE_REP	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	getExcludePage	excludePage	1
 EI_EXPOSE_REP	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	getFindingsBox	findingsBox	1
 EI_EXPOSE_REP	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	getFindingsPanel	findingsPanel	1
+EI_EXPOSE_REP	org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel	notice	messageBanner	1
 EI_EXPOSE_REP	org.traincontrol.gui.autonomyeditor.LiveSetupMenus	panel	autonomyTileMenus	1
 EI_EXPOSE_REP	org.traincontrol.gui.layout.LayoutGrid	getContainer	container	1
 EI_EXPOSE_REP	org.traincontrol.gui.layout.LayoutLabel	getComponent	component	1
 EI_EXPOSE_REP	org.traincontrol.gui.layout.LayoutMenus	managePagesItem	managePagesItem	1
-EI_EXPOSE_REP	org.traincontrol.gui.layouteditor.LayoutEditor	getAutonomyPanel	autonomyPanel	1
+EI_EXPOSE_REP	org.traincontrol.gui.layouteditor.LayoutEditor	autonomyMode	autonomyPanel	1
 EI_EXPOSE_REP	org.traincontrol.gui.layouteditor.LayoutEditor	getMarklinLayout	layout	1
 EI_EXPOSE_REP	org.traincontrol.gui.layouteditor.LayoutEditor	getSelection	selection	1
 EI_EXPOSE_REP	org.traincontrol.gui.layouteditor.LayoutEditorAddressPopup	getGreenButton	greenButton	1
@@ -696,9 +695,6 @@ SE_BAD_FIELD	org.traincontrol.gui.layout.LayoutLabel		component	1
 SE_BAD_FIELD	org.traincontrol.gui.layout.LayoutLabel		square	1
 SE_BAD_FIELD	org.traincontrol.gui.layout.LayoutPopupWindow		grid	1
 SE_BAD_FIELD	org.traincontrol.gui.layout.LayoutPopupWindow		layout	1
-SE_BAD_FIELD	org.traincontrol.gui.layouteditor.LayoutEditor		autonomyAsOpened	1
-SE_BAD_FIELD	org.traincontrol.gui.layouteditor.LayoutEditor		autonomySessionForTheNote	1
-SE_BAD_FIELD	org.traincontrol.gui.layouteditor.LayoutEditor		choicesAsOpened	1
 SE_BAD_FIELD	org.traincontrol.gui.layouteditor.LayoutEditor		clipboardCutHadTiles	1
 SE_BAD_FIELD	org.traincontrol.gui.layouteditor.LayoutEditor		clipboardCutSquares	1
 SE_BAD_FIELD	org.traincontrol.gui.layouteditor.LayoutEditor		clipboardOrigins	1
@@ -716,6 +712,7 @@ SE_BAD_FIELD	org.traincontrol.gui.layouteditor.LayoutEditor		selection	1
 SE_BAD_FIELD	org.traincontrol.gui.layouteditor.LayoutEditor		selectionOps	1
 SE_BAD_FIELD	org.traincontrol.gui.layouteditor.LayoutEditor		trainDrag	1
 SE_BAD_FIELD	org.traincontrol.gui.layouteditor.LayoutEditor		undoOps	1
+SE_BAD_FIELD	org.traincontrol.gui.layouteditor.LayoutEditor		undoPoint	1
 SE_BAD_FIELD	org.traincontrol.gui.layouteditor.LayoutEditorAddressPopup		lc	1
 SE_BAD_FIELD	org.traincontrol.gui.locomotive.CurrentKeyRow		content	1
 SE_BAD_FIELD	org.traincontrol.gui.locomotive.LocomotiveFunctionsTab		copiedFrom	1
