@@ -14,13 +14,10 @@ import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.util.I18n;
 
-/**
- * The track editor's autonomy mode: the tools wired to their editor, and what a click, the pointer and a resize do
- * there.  The editor mounts the tools and asks them through `LayoutEditor.AutonomyMode`.
- */
+/** The track editor's autonomy mode: its tools wired to the editor, and what a click, the pointer and a resize do. */
 final class EditorAutonomyMode
 {
-    /** The findings list's rows where the window has room, and where it is short (OB-399). */
+    /** The findings' rows, with room and short of it (OB-399). */
     private static final int FINDINGS_ROWS_TALL = 7;
     private static final int FINDINGS_ROWS_SHORT = 5;
 
@@ -71,15 +68,7 @@ final class EditorAutonomyMode
         // And the light door (OB-185): only the arrows re-set, no flashing rebuild.
         panel.setOnAnnotationsChanged(() -> host.refreshAutonomyAnnotations());
         panel.setOnShowAboveTheNotice(host::showAboveTheNotice);
-        panel.setOnReveal(new Consumer<
-            TileGraph.TileKey>()
-        {
-            @Override
-            public void accept(TileGraph.TileKey tile)
-            {
-                editor.reveal(tile);
-            }
-        });
+        panel.setOnReveal(tile -> editor.reveal(tile));
 
         // A finding on another page: close and reopen there; every edit is already in the shared session.
         panel.setOnJumpToPage(new Consumer<
@@ -101,15 +90,7 @@ final class EditorAutonomyMode
         });
 
         // A link's other end: the same close-and-reopen, but it asks first, as the user chose to leave.
-        panel.setOnJumpToLink(new Consumer<
-            TileGraph.TileKey>()
-        {
-            @Override
-            public void accept(TileGraph.TileKey tile)
-            {
-                editor.jumpToSquare(tile);
-            }
-        });
+        panel.setOnJumpToLink(tile -> editor.jumpToSquare(tile));
 
         panel.setLocomotiveNames(new java.util.function.Supplier<List<String>>()
         {
@@ -121,11 +102,7 @@ final class EditorAutonomyMode
         });
     }
 
-    /**
-     * The station on a square, from the session, for the autonomy editor's tooltip; null for no tooltip.
-     * @param label the square under the pointer
-     * @return the station's name, or null
-     */
+    /** The station on the square under the pointer, from the session, for its tooltip; null for none. */
     private String stationNameOn(LayoutLabel label)
     {
         if (label == null || this.parent == null) return null;
@@ -138,11 +115,7 @@ final class EditorAutonomyMode
         return this.parent.autonomyStationNameAt(square);
     }
 
-    /**
-     * What the square under the pointer says in autonomy mode: its station, and a hand with one short line where a
-     * click changes directions, by the panel's own rule (FR-112).
-     * @param label the square under the pointer
-     */
+    /** What the square under the pointer says: its station, and a hand and a line where a click turns it (FR-112). */
     void showWhatAClickDoes(LayoutLabel label)
     {
         String name = stationNameOn(label);
@@ -191,10 +164,7 @@ final class EditorAutonomyMode
         }
     }
 
-    /**
-     * Shows the findings at 7 rows, or 5 when the content is under its minimum height plus the two rows' worth: the
-     * diagram never has less room at 7 rows than at the smallest window with 5.  Asked again at every resize.
-     */
+    /** The findings at 7 rows, or 5 where the content is short of its minimum height plus two rows (every resize). */
     void sizeTheFindings()
     {
         Container content = editor.getContentPane();

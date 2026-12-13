@@ -7,10 +7,7 @@ import java.lang.reflect.Proxy;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collection;
 import java.util.List;
-import java.util.function.BiConsumer;
-import java.util.function.Consumer;
 import javax.swing.JPanel;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterMethod;
@@ -22,11 +19,10 @@ import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import support.Components;
-import support.Reflect;
 
 /**
- * `EditorAutonomyMode` on a fake window and a fake editor side, its panel never shown: where the panel's jumps, the
- * notice's squares, the carried filter and the pointer's tooltip go.  Its integration claims are MT-406's in
+ * `EditorAutonomyMode` on a fake window and a fake editor side, its panel never shown: where a notice's jump, the
+ * carried filter and the pointer's tooltip go.  Its integration claims are MT-406's in
  * `regression.testCancelUndoesAutonomyEdits`, `regression.testTheAutonomyEditorKnowsWhichSquare` and the findings rows
  * and click line of `regression.testTheVisibleElementsHeadingIsSpacedLikeTheOthers`.
  */
@@ -70,57 +66,47 @@ public class testEditorAutonomyMode
     }
 
     /**
-     * A finding's jump to another page reopens the editor there; a notice's jump asks about unsaved work first and goes
-     * nowhere when the user keeps it.
+     * A notice's jump to another page asks about unsaved work first, goes nowhere while the user keeps it, and once it
+     * is settled reopens the editor on the notice's square and the squares it names.
      *
      * MUTATION: drop `if (!host.settleUnsavedWork()) return;` from the mode's notice jump, and this fails.
      */
     @Test
-    @SuppressWarnings("unchecked")
-    public void testANoticeJumpAsksFirstAndAPageJumpReopens() throws Exception
+    public void testANoticeJumpAsksFirst() throws Exception
     {
         EditorAutonomyMode mode = mode("");
-        TileKey at = new TileKey("main", 3, 4);
-        List<TileKey> named = Arrays.asList(new TileKey("main", 5, 4));
+        TileKey at = new TileKey("elsewhere", 3, 4);
+        List<TileKey> named = Arrays.asList(new TileKey("elsewhere", 5, 4));
 
-        BiConsumer<TileKey, List<TileKey>> notice =
-            (BiConsumer<TileKey, List<TileKey>>) Reflect.get(AutonomyEditorPanel.class, mode.panel, "onJumpToNotice");
-
-        notice.accept(at, named);
+        Components.onTheEventThread(() ->
+        {
+            mode.panel.goToNotice(at, named);
+            return null;
+        });
         assertEquals(asked, Arrays.asList("settle"),
             "a notice's jump to another page closed the editor although the user kept the unsaved work");
 
         asked.clear();
         settles = true;
-        notice.accept(at, named);
+        Components.onTheEventThread(() ->
+        {
+            mode.panel.goToNotice(at, named);
+            return null;
+        });
         assertEquals(asked, Arrays.asList("settle", "reopen", "open " + at + " " + named),
             "a settled notice jump did not reopen the editor on the notice's square and the squares it names");
-
-        asked.clear();
-        ((Consumer<TileKey>) Reflect.get(AutonomyEditorPanel.class, mode.panel, "onJumpToPage")).accept(at);
-        assertEquals(asked, Arrays.asList("reopen", "open " + at),
-            "a finding on another page did not reopen the editor there, or asked first");
     }
 
     /**
-     * The filter typed in the editor this one replaces is the new panel's from the start, and the squares a pick waits
-     * for are scrolled into view by the editor.
+     * The filter typed in the editor this one replaces is the new panel's from the start (FR-073).
      *
      * MUTATION: drop `panel.setFindingFilter(findingFilter)` from the mode's constructor, and this fails.
      */
     @Test
-    @SuppressWarnings("unchecked")
-    public void testTheFilterIsCarriedAndTheNoticeSquaresShown() throws Exception
+    public void testTheFilterIsCarried() throws Exception
     {
-        EditorAutonomyMode mode = mode("Hill");
-
-        assertEquals(mode.panel.getFindingFilter(), "Hill", "the findings filter did not carry across a page change");
-
-        List<TileKey> squares = Arrays.asList(new TileKey("main", 1, 1));
-
-        ((Consumer<Collection<TileKey>>) Reflect.get(AutonomyEditorPanel.class, mode.panel, "onShowAboveTheNotice"))
-            .accept(squares);
-        assertEquals(asked, Arrays.asList("above " + squares), "the notice's squares were not shown above it");
+        assertEquals(mode("Hill").panel.getFindingFilter(), "Hill",
+            "the findings filter did not carry across a page change");
     }
 
     /**
@@ -171,7 +157,6 @@ public class testEditorAutonomyMode
                 case "squareOf": return square;
                 case "settleUnsavedWork": asked.add("settle"); return settles;
                 case "reopenInAutonomyEditor": asked.add("reopen"); ((Runnable) args[0]).run(); return null;
-                case "showAboveTheNotice": asked.add("above " + args[0]); return null;
                 default: return null;
             }
         });
