@@ -1861,14 +1861,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
                     Settle.theDiagram(ui);
                 }
 
-                final org.traincontrol.base.LayoutDiagram before = ui.shownDiagram();
-                final Route now = model.getRoute(name);
-                assertTrue(model.editRoute(name, name, new ArrayList<>(commands.subList(0, commands.size() - 1)),
-                    now.getS88(), now.getTriggerType(), now.isEnabled(), now.getConditions()), "precondition: " + name
-                    + " was not edited");
-                SwingUtilities.invokeAndWait(() -> ui.redrawRouteSquaresOrRebuild(before));
-                Components.settle();
-                Settle.theDiagram(ui);
+                shortenAndRedrawFrom(ui.shownDiagram(), name, commands);
 
                 final LayoutDiagramComponent shown = squareNow(square);
                 assertTrue(model.getLayout(PAGE).getAll().stream().anyMatch(c -> c == shown), "after " + door + " and a"
@@ -1882,17 +1875,13 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
                 assertEquals(clicked, edited, "after " + door + " and a route edit, a click on " + name + " did not run"
                     + " the route as it is now");
 
-                final Route edit = model.getRoute(name);
-                model.editRoute(name, name, commands, edit.getS88(), edit.getTriggerType(), edit.isEnabled(),
-                    edit.getConditions());
+                restoreTheRoute(name, commands);
                 rebuildThePage();
             }
         }
         finally
         {
-            final Route now = model.getRoute(name);
-            if (now != null) model.editRoute(name, name, commands, now.getS88(), now.getTriggerType(), now.isEnabled(),
-                now.getConditions());
+            restoreTheRoute(name, commands);
             support.SettingsWindow.closeIfOpen();
             rebuildThePage();
         }
@@ -1982,12 +1971,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
             Settle.theDiagram(ui);
 
             // Then the route door writes a route the station does not carry and redraws from its `before`
-            final Route now = model.getRoute(name);
-            assertTrue(model.editRoute(name, name, new ArrayList<>(commands.subList(0, commands.size() - 1)),
-                now.getS88(), now.getTriggerType(), now.isEnabled(), now.getConditions()), "precondition: not edited");
-            SwingUtilities.invokeAndWait(() -> ui.redrawRouteSquaresOrRebuild(before));
-            Components.settle();
-            Settle.theDiagram(ui);
+            shortenAndRedrawFrom(before, name, commands);
 
             final LayoutLabel label = labelOf(squareNow(square));
             assertTrue(tilesOf(model.getRoute(name)).contains(label), "the route as it is now does not hold the square"
@@ -2001,9 +1985,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         }
         finally
         {
-            final Route now = model.getRoute(name);
-            if (now != null) model.editRoute(name, name, commands, now.getS88(), now.getTriggerType(), now.isEnabled(),
-                now.getConditions());
+            restoreTheRoute(name, commands);
             rebuildThePage();
         }
     }
@@ -2038,12 +2020,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
             Settle.theDiagram(ui);
 
             // Then a route write and a redraw from an older `before` on the event thread, as syncLocomotiveFrom does
-            final Route now = model.getRoute(name);
-            assertTrue(model.editRoute(name, name, new ArrayList<>(commands.subList(0, commands.size() - 1)),
-                now.getS88(), now.getTriggerType(), now.isEnabled(), now.getConditions()), "precondition: not edited");
-            SwingUtilities.invokeAndWait(() -> ui.redrawRouteSquaresOrRebuild(before));
-            Components.settle();
-            Settle.theDiagram(ui);
+            shortenAndRedrawFrom(before, name, commands);
 
             final LayoutLabel label = labelOf(squareNow(square));
             assertTrue(tilesOf(model.getRoute(name)).contains(label), "the route as it is now does not hold the"
@@ -2052,11 +2029,29 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         finally
         {
             loc.setLocalImageURL(icon);
-            final Route now = model.getRoute(name);
-            if (now != null) model.editRoute(name, name, commands, now.getS88(), now.getTriggerType(), now.isEnabled(),
-                now.getConditions());
+            restoreTheRoute(name, commands);
             rebuildThePage();
         }
+    }
+
+    /** Route `name` without its last command, a write the station does not carry, then a redraw from `before`. */
+    private static void shortenAndRedrawFrom(org.traincontrol.base.LayoutDiagram before, String name,
+        List<org.traincontrol.base.RouteCommand> commands) throws Exception
+    {
+        final Route now = model.getRoute(name);
+        assertTrue(model.editRoute(name, name, new ArrayList<>(commands.subList(0, commands.size() - 1)), now.getS88(),
+            now.getTriggerType(), now.isEnabled(), now.getConditions()), "precondition: " + name + " was not edited");
+        SwingUtilities.invokeAndWait(() -> ui.redrawRouteSquaresOrRebuild(before));
+        Components.settle();
+        Settle.theDiagram(ui);
+    }
+
+    /** Route `name` with `commands` again, if it is still there. */
+    private static void restoreTheRoute(String name, List<org.traincontrol.base.RouteCommand> commands)
+    {
+        final Route now = model.getRoute(name);
+        if (now != null) model.editRoute(name, name, commands, now.getS88(), now.getTriggerType(), now.isEnabled(),
+            now.getConditions());
     }
 
     /** How many accessory commands a click on a square sends, the power question answered Proceed. */
