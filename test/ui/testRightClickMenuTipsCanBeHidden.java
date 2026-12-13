@@ -28,6 +28,7 @@ import support.AskingWindows;
 import support.Components;
 import support.EditorsOpen;
 import support.Mouse;
+import support.OwnClipboard;
 import support.Reflect;
 
 /**
@@ -52,6 +53,8 @@ public class testRightClickMenuTipsCanBeHidden
     @BeforeClass
     public static void setUpClass() throws Exception
     {
+        OwnClipboard.take();
+
         railway = AskingWindows.openRailway("live-snapshot", null);
 
         ui = railway.ui;
@@ -85,6 +88,8 @@ public class testRightClickMenuTipsCanBeHidden
         finally
         {
             if (railway != null) railway.sandbox.close();
+
+            OwnClipboard.giveBack();
         }
     }
 

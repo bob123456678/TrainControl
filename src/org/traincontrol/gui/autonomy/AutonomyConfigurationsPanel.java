@@ -1905,19 +1905,25 @@ public class AutonomyConfigurationsPanel extends JPanel
 
         String plain = shown.trim();
 
-        if (plain.isEmpty()) return;
+        if (!plain.isEmpty()) copyToClipboard(plain);
+    }
 
+    /** The one door to the clipboard: puts text on it as is; returns null, or why a busy or missing one took none. */
+    public static RuntimeException copyToClipboard(String text)
+    {
         try
         {
-            StringSelection selection = new StringSelection(plain);
+            StringSelection selection = new StringSelection(text);
 
             if (clipboard == null) clipboard = Toolkit.getDefaultToolkit().getSystemClipboard();
 
             clipboard.setContents(selection, selection);
+
+            return null;
         }
         catch (IllegalStateException | java.awt.HeadlessException | SecurityException e)
         {
-            // Not copied; the click still works
+            return e;
         }
     }
 

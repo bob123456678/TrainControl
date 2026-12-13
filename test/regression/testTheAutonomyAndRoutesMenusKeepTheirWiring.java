@@ -29,7 +29,6 @@ import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel;
 import org.traincontrol.gui.autonomy.JsonExportPanel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.util.I18n;
@@ -821,13 +820,12 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
 
         onItsOwnWindow(ui ->
         {
-            final java.awt.datatransfer.Clipboard clipboard = new java.awt.datatransfer.Clipboard("the test's own");
             final JMenuItem door = (JMenuItem) Reflect.get(TrainControlUI.class, ui, "exportRoutesMenuItem");
             final String json = ui.getModel().exportRoutes();
             final java.io.File folder = java.nio.file.Files.createTempDirectory("tc-export-routes").toFile();
             final java.io.File into = new java.io.File(folder, "routes.json");
 
-            Reflect.setStatic(AutonomyConfigurationsPanel.class, "clipboard", clipboard);
+            final java.awt.datatransfer.Clipboard clipboard = support.OwnClipboard.take();
 
             try (Doors doors = new Doors())
             {
@@ -853,14 +851,12 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
                 assertFalse(Components.waitFor(() -> doors.seen.size() > asked + 1 || aWindowShows(JsonExportPanel.class),
                     1000), "a panel followed Cancel: " + doors.seen);
 
-                final java.awt.datatransfer.Transferable now = clipboard.getContents(null);
-
-                assertFalse(now != null && json.equals(now.getTransferData(java.awt.datatransfer.DataFlavor.stringFlavor)),
+                assertFalse(json.equals(support.OwnClipboard.text(clipboard)),
                     "Export Routes copied the routes' JSON to the clipboard");
             }
             finally
             {
-                Reflect.setStatic(AutonomyConfigurationsPanel.class, "clipboard", null);
+                support.OwnClipboard.giveBack();
                 into.delete();
                 folder.delete();
             }

@@ -60,6 +60,8 @@ public class testFindAPoint
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the autonomy editor needs a display");
 
+        support.OwnClipboard.take();
+
         held.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
 
         model = support.TestStation.simulatedInDebug();
@@ -105,6 +107,8 @@ public class testFindAPoint
         finally
         {
             held.close();
+
+            support.OwnClipboard.giveBack();
         }
     }
 
