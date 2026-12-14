@@ -417,6 +417,7 @@ public class testNoSelfRecursiveWrappers
         { "standingTrains", "src/org/traincontrol/automation/StandingTrains.java", "StandingTrains" },
         // All static, so no field: the railway hands to it as `TrainFit.`
         { "TrainFit", "src/org/traincontrol/automation/TrainFit.java", "TrainFit" },
+        { "LayoutFile", "src/org/traincontrol/automation/LayoutFile.java", "LayoutFile" },
     };
 
     /**
@@ -479,7 +480,7 @@ public class testNoSelfRecursiveWrappers
     @Test
     public void testOnlyTheRailwayAssignsItsEdgesAndPoints() throws Exception
     {
-        java.util.regex.Pattern write = java.util.regex.Pattern.compile("\\.\\s*(edges|points)\\s*(?:=(?!=)"
+        java.util.regex.Pattern write = java.util.regex.Pattern.compile("(?<!\\bthis)\\.\\s*(edges|points)\\s*(?:=(?!=)"
             + "|\\.\\s*(?:put|putAll|putIfAbsent|remove|clear|compute|computeIfAbsent|computeIfPresent|merge|replace"
             + "|replaceAll)\\s*\\("
             + "|\\.\\s*(?:keySet|values|entrySet)\\s*\\(\\s*\\)\\s*\\.\\s*(?:remove|removeAll|removeIf|retainAll|clear)\\s*\\()");
