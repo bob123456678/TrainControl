@@ -9224,7 +9224,7 @@ public class AutonomySession
             false, isCurveSquare(tile), false, null,
             // Restricted only: open both ways is the default and nearly every square
             arrows,
-            // Ingress arrows follow the same switch; `false` means only where something is restricted.
+            // Ingress arrows follow the same switch, and show only where something is barred (D488 A).
             arrivals ? arrivalMarks(tile)
                 : new ArrayList<TileAnnotation.Arrival>());
     }
