@@ -576,6 +576,7 @@ public final class StandingTrains
         }
     }
 
+    /** The tail a train would leave standing at the end of this road, its side the road's last rail (OB-228). */
     void tailAlong(Point standing, Locomotive loc, List<Edge> road, Map<Edge, Locomotive> covered,
         Map<String, Locomotive> places)
     {
