@@ -486,6 +486,12 @@ public class testNoSelfRecursiveWrappers
         { "routeSearch", "src/org/traincontrol/automation/RouteSearch.java", "RouteSearch" },
     };
 
+    /** Journeys' helpers: TrainFit, handed to as `owner.fit().` and, static, as `TrainFit.`; it calls back as `journeys().`. */
+    private static final String[][] JOURNEY_HELPERS = {
+        { "owner.fit()", "src/org/traincontrol/automation/TrainFit.java", "TrainFit" },
+        { "TrainFit", "src/org/traincontrol/automation/TrainFit.java", "TrainFit" },
+    };
+
     /**
      * The railway's delegators and the helpers they hand to do not call each other for ever (FR-136): a delegator
      * calling its own name, a helper calling back into the delegator that leads to it, and the helpers' own overload
@@ -533,6 +539,15 @@ public class testNoSelfRecursiveWrappers
             }
 
             assertTrue(handOffs > 0, each[2] + " declares no methods, so this checks nothing");
+        }
+
+        List<String> journeys = Files.readAllLines(
+            new File("src/org/traincontrol/automation/Journeys.java").toPath(), StandardCharsets.UTF_8);
+
+        for (String[] each : JOURNEY_HELPERS)
+        {
+            assertNoLoopBetween(journeys, Files.readAllLines(new File(each[1]).toPath(), StandardCharsets.UTF_8),
+                each[0], each[2], "Journeys", "journeys().");
         }
     }
 

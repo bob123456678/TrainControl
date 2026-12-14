@@ -108,7 +108,7 @@ declined turn. Declining leaves the train exactly as it drove in: at the *plain*
 ending on a turning copy no copy of whose square faces on from the way the train came (the end of a line marked "may",
 which the build makes one turning copy, or a may-turn square one of whose ways in has no way on) has no copy to
 re-stand a kept train on; kept, it would face back out with its decoder driving it forward into the end of the line.
-So `Layout.turnsOnArrival` turns it first of all, the hand doors do not ask (`ManualReversalPrompt.destinationAskedAbout`),
+So `Journeys.turnsOnArrival` turns it first of all, the hand doors do not ask (`ManualReversalPrompt.destinationAskedAbout`),
 and a train that cannot reverse is not offered such a copy by hand (MT-367's rule, asked of the copy's ways in). The
 setup check's NOTICE, *"every train turns around anyway"*, says what happens.
 

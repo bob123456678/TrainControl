@@ -79,7 +79,7 @@ but not yet set off, because two trains once crossed the seconds-wide gap betwee
 together.
 
 - **A hand dispatch is exempt.** A train sent by hand is marked as a hand send for its journey
-  (`Layout.executePathByHand`), so the cap neither counts nor refuses it, and the right-click menu's reasons ask the
+  (`Journeys.executePathByHand`), so the cap neither counts nor refuses it, and the right-click menu's reasons ask the
   same way. The cap is a preference about how much railway the operator wants moving at once, not a fact about what
   the track will hold; the anti-collision guarantees are the edge locks and the length rules of §5, which every tier
   obeys.

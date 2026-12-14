@@ -134,7 +134,7 @@ commands one of them itself its own setting stands.
 **The entry guard**, *Entry Guard Signal...* (FR-096; Adam: *"a signal that turns red after arrival at the
 final designation.  Same UI to set it as the current linked signal exit guard, and multiple selections are
 possible"*). Its signals are thrown RED when a train ARRIVES at the station as the end of its journey, in every tier,
-because every run records its arrival in one place (`Layout.executePath`). A train that only passes throws nothing.
+because every run records its arrival in one place (`Journeys.executePath`). A train that only passes throws nothing.
 **Nothing turns it green**: *"The next route sets it green, so that is out of scope."* So it is a command on an event,
 not an aspect, and nothing is remembered or undone.
 
