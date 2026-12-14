@@ -760,12 +760,12 @@ public final class AutonomySetup
     /** Forgets every track length on every page; @return how many squares had one */
     public int clearEveryTrackLength()
     {
-        return answer(AutonomySession::clearEveryTileLength);
+        return answer(s -> s.lengths().clearEveryTileLength());
     }
     /** Takes the maximum train length off every station; @return how many had one */
     public int clearEveryMaxTrainLength()
     {
-        return answer(AutonomySession::clearEveryMaxTrainLength);
+        return answer(s -> s.lengths().clearEveryMaxTrainLength());
     }
     /** Takes the home locomotive off every station; @return how many had one */
     public int clearEveryHome()
@@ -796,9 +796,9 @@ public final class AutonomySetup
     {
         private final PieceKind kind;
         private final String page;
-        private final AutonomySession.Stretch stretch;
+        private final SetupLengths.Stretch stretch;
         private final List<String> squares = new ArrayList<>();
-        private Piece(PieceKind kind, String page, AutonomySession.Stretch stretch, Collection<TileKey> tiles)
+        private Piece(PieceKind kind, String page, SetupLengths.Stretch stretch, Collection<TileKey> tiles)
         {
             this.kind = kind;
             this.page = page;
@@ -834,9 +834,9 @@ public final class AutonomySetup
         {
             refuse(length < 0 || length > 999 ? I18n.t("autosetup.api.errorLengthOutOfRange") : null);
             return answer(s -> kind == PieceKind.TRACK
-                ? s.needsALength(stretch) && s.assignStretchLength(stretch, length)
-                : s.assignSwitchLength(kind == PieceKind.SWITCHES ? s.switchesNeedingALengthOn(page)
-                    : s.sharedSquaresNeedingALengthOn(page), length));
+                ? s.lengths().needsALength(stretch) && s.lengths().assignStretchLength(stretch, length)
+                : s.lengths().assignSwitchLength(kind == PieceKind.SWITCHES ? s.lengths().switchesNeedingALengthOn(page)
+                    : s.lengths().sharedSquaresNeedingALengthOn(page), length));
         }
     }
     /** @return Mass Assign Lengths' steps on a page, in order: each piece of track with no length, switches, crossings */
@@ -846,10 +846,10 @@ public final class AutonomySetup
         {
             String on = page(s, page);
             List<Piece> pieces = new ArrayList<>();
-            for (AutonomySession.Stretch piece : s.stretchesNeedingALengthOn(on))
+            for (SetupLengths.Stretch piece : s.lengths().stretchesNeedingALengthOn(on))
                 pieces.add(new Piece(PieceKind.TRACK, on, piece, piece.getTiles()));
-            Set<TileKey> switches = s.switchesNeedingALengthOn(on);
-            Set<TileKey> crossings = s.sharedSquaresNeedingALengthOn(on);
+            Set<TileKey> switches = s.lengths().switchesNeedingALengthOn(on);
+            Set<TileKey> crossings = s.lengths().sharedSquaresNeedingALengthOn(on);
             if (!switches.isEmpty()) pieces.add(new Piece(PieceKind.SWITCHES, on, null, switches));
             if (!crossings.isEmpty()) pieces.add(new Piece(PieceKind.CROSSINGS, on, null, crossings));
             return pieces;

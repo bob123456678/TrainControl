@@ -88,7 +88,7 @@ public class testATailPastASwitchIsAskedAbout
         // THE DISTANCES THESE CLAIMS ARE ABOUT, SET HERE (FR-136): his measurements on the two rails into
         // BottomSecondary from the east and the two into Tunnel from the north, nothing answered 0.  The railway's own
         // RampDown rail is 6 since, no longer the four-against-five every claim below turns on.
-        session.setTileLengths(DISTANCES);
+        session.lengths().setTileLengths(DISTANCES);
 
         model.parseAuto(session.buildConfiguration());
 

@@ -88,12 +88,12 @@ public class testAStationsSizeIsAnAllowance
         session.open(support.LayoutSandbox.wiredPages(model));
 
         // NOT HIS: TopMainR1 and TopMainR1Pre, which he left unmeasured, so the walk has a second edge to reach.
-        session.setTileLength(TWO_HOPS, 2);
-        session.setTileLength(BEYOND_TWO_HOPS, 1);
+        session.lengths().setTileLength(TWO_HOPS, 2);
+        session.lengths().setTileLength(BEYOND_TWO_HOPS, 1);
 
         // NOR THESE: TopMainR0Park and the square behind it, unmeasured on his railway.
-        session.setTileLength(TWO_COPIES, 1);
-        session.setTileLength(BEHIND_TWO_COPIES, 2);
+        session.lengths().setTileLength(TWO_COPIES, 1);
+        session.lengths().setTileLength(BEHIND_TWO_COPIES, 2);
 
         session.rebuild();
 

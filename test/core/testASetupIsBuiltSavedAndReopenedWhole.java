@@ -495,7 +495,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
 
         session.setPointName(sensor, "Platform 1");
         session.setStation(sensor, true);
-        session.setTileLength(new TileKey("main", 2, 1), 7);
+        session.lengths().setTileLength(new TileKey("main", 2, 1), 7);
         session.save();
 
         AutonomySession reopened = new AutonomySession(layout);

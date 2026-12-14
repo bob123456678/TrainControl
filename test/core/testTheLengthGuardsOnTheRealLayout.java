@@ -134,7 +134,7 @@ public class testTheLengthGuardsOnTheRealLayout
         // first, so a nine-unit train would be refused BottomMainPost, which holds 3, before any track was looked at,
         // and every claim below would be a claim about the number typed on the station.  This class is about the TRACK:
         // the lengths it sets are the only thing that may decide.
-        session.clearEveryMaxTrainLength();
+        session.lengths().clearEveryMaxTrainLength();
 
         edgesAtOpen = session.getReducer().getEdges().size();
 
@@ -381,9 +381,9 @@ public class testTheLengthGuardsOnTheRealLayout
     {
         measureEverythingAs(0);
 
-        session.setTileLength(new TileKey(MAIN, 19, 12), units);
-        session.setTileLength(new TileKey(MAIN, 14, 13), units);
-        session.setTileLength(TWENTY_TWO_SEVEN, units);
+        session.lengths().setTileLength(new TileKey(MAIN, 19, 12), units);
+        session.lengths().setTileLength(new TileKey(MAIN, 14, 13), units);
+        session.lengths().setTileLength(TWENTY_TWO_SEVEN, units);
     }
 
     /**
@@ -722,8 +722,8 @@ public class testTheLengthGuardsOnTheRealLayout
         measureEverythingAs(0);
 
         // The two he named, and nothing else.
-        session.setTileLength(new TileKey(MAIN, 19, 12), 1);
-        session.setTileLength(new TileKey(MAIN, 22, 7), 1);
+        session.lengths().setTileLength(new TileKey(MAIN, 19, 12), 1);
+        session.lengths().setTileLength(new TileKey(MAIN, 22, 7), 1);
 
         // AND THEY ARE ON TRACK THE GUARD COUNTS.  Two named tiles are a measurement only while they lie on a stretch
         // the room walk reaches, else both halves of a boundary read as refusals.  Asked of the walk, not the geometry:
@@ -920,7 +920,7 @@ public class testTheLengthGuardsOnTheRealLayout
         measureEverythingAs(0);
 
         // One unit of platform road, so a four-unit train is three units past the switch.
-        session.setTileLength(new TileKey(MAIN, 19, 13), 1);
+        session.lengths().setTileLength(new TileKey(MAIN, 19, 13), 1);
 
         Layout built = rebuild();
 
@@ -1014,7 +1014,7 @@ public class testTheLengthGuardsOnTheRealLayout
             }
         }
 
-        for (TileKey tile : everyTile) session.setTileLength(tile, units);
+        for (TileKey tile : everyTile) session.lengths().setTileLength(tile, units);
     }
 
     /**

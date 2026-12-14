@@ -69,7 +69,7 @@ public class testACurvedPlatformRecordsASideTheBuildUses
 
         for (int[] square : SQUARES)
         {
-            scenario.getSession().setTileLength(scenario.tile(square[0], square[1]), 1);
+            scenario.getSession().lengths().setTileLength(scenario.tile(square[0], square[1]), 1);
         }
 
         scenario.getModel().newMM2Locomotive(LOC, ADDRESS);

@@ -73,7 +73,7 @@ public class testClearAllTrackLengths
     {
         try
         {
-            if (session != null) session.clearEveryTileLength();
+            if (session != null) session.lengths().clearEveryTileLength();
         }
         finally
         {
@@ -94,11 +94,11 @@ public class testClearAllTrackLengths
             + " that only emptied the page in front of it would pass. The fixture has to span pages"
             + " for the claim to be about all of them");
 
-        assertEquals(session.tilesWithALength().size(), measured.size(),
+        assertEquals(session.lengths().tilesWithALength().size(), measured.size(),
             "the session does not report the " + measured.size() + " squares this test measured, so"
             + " the count below would be about some other set");
 
-        int cleared = session.clearEveryTileLength();
+        int cleared = session.lengths().clearEveryTileLength();
 
         assertEquals(cleared, measured.size(),
             "the clear reported " + cleared + " squares where " + measured.size() + " were measured");
@@ -114,9 +114,9 @@ public class testClearAllTrackLengths
             "these squares still have a length after Clear All Track Lengths: " + left
             + ". Adam asked for it to clear them \"across all pages\"");
 
-        assertTrue(session.tilesWithALength().isEmpty(),
+        assertTrue(session.lengths().tilesWithALength().isEmpty(),
             "the session still reports measured squares after the clear: "
-            + session.tilesWithALength());
+            + session.lengths().tilesWithALength());
     }
 
     /**
@@ -125,7 +125,7 @@ public class testClearAllTrackLengths
     @Test
     public void testItIsGreyedWhenThereIsNothingToClear() throws Exception
     {
-        session.clearEveryTileLength();
+        session.lengths().clearEveryTileLength();
 
         javax.swing.JMenuItem item = theItem();
 
@@ -173,7 +173,7 @@ public class testClearAllTrackLengths
     /** Measures three squares, on more than one page where the railway has more than one. */
     private static List<TileKey> measureAcrossPages()
     {
-        session.clearEveryTileLength();
+        session.lengths().clearEveryTileLength();
 
         List<TileKey> squares = new ArrayList<>();
 
@@ -194,7 +194,7 @@ public class testClearAllTrackLengths
             if (squares.size() >= 3 && pages.size() > 1) break;
         }
 
-        for (TileKey tile : squares) session.setTileLength(tile, 4);
+        for (TileKey tile : squares) session.lengths().setTileLength(tile, 4);
 
         return squares;
     }

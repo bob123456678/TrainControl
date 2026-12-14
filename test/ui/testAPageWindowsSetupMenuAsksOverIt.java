@@ -578,11 +578,11 @@ public class testAPageWindowsSetupMenuAsksOverIt
     {
         assertBulk("autolayout.ui.menuAllowEveryPath", () -> session.routesNotOpenBothWays().size());
 
-        assertBulk("autolayout.ui.menuClearAllTrackLengths", () -> session.tilesWithALength().size());
+        assertBulk("autolayout.ui.menuClearAllTrackLengths", () -> session.lengths().tilesWithALength().size());
 
         session.setPointProperty(station, "maxTrainLength", 3);
 
-        assertBulk("autolayout.ui.menuClearAllMaxTrainLengths", () -> session.tilesWithAMaxTrainLength().size());
+        assertBulk("autolayout.ui.menuClearAllMaxTrainLengths", () -> session.lengths().tilesWithAMaxTrainLength().size());
     }
 
     /**
@@ -607,7 +607,7 @@ public class testAPageWindowsSetupMenuAsksOverIt
     @Test(priority = 3)
     public void testHomeEveryTrainAsksOverTheWindow() throws Exception
     {
-        assertNoKeeps("autolayout.ui.menuHomeEveryTrainWhereItStands", session.trainsWhereTheyStand().size(),
+        assertNoKeeps("autolayout.ui.menuHomeEveryTrainWhereItStands", session.lengths().trainsWhereTheyStand().size(),
             () -> new ArrayList<>(session.homesToPlace().entrySet()));
     }
 

@@ -156,7 +156,7 @@ public class testTheShadingFollowsTheTrain
 
                 // AND NO STATION'S SIZE: the round trip was refused by BottomInner's maximum, a rule about the number
                 // typed.
-                session.clearEveryMaxTrainLength();
+                session.lengths().clearEveryMaxTrainLength();
             }
         });
 

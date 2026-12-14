@@ -709,12 +709,12 @@ public class testWhereHisTrainsMayBeSent
             {
                 for (java.util.Map.Entry<TileKey, Integer> square : was.entrySet())
                 {
-                    if (square.getValue() > 0) session.setTileLength(square.getKey(), square.getValue());
+                    if (square.getValue() > 0) session.lengths().setTileLength(square.getKey(), square.getValue());
                     else if (wasAnswered.contains(square.getKey()))
                     {
-                        session.answerTileLengthsZero(java.util.Arrays.asList(square.getKey()));
+                        session.lengths().answerTileLengthsZero(java.util.Arrays.asList(square.getKey()));
                     }
-                    else session.setTileLength(square.getKey(), 0);
+                    else session.lengths().setTileLength(square.getKey(), 0);
                 }
 
                 ui.rebuildRunningLayoutFromSetup();

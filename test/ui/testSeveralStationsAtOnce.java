@@ -1434,7 +1434,7 @@ public class testSeveralStationsAtOnce
     {
         return Components.onTheEventThread(() ->
         {
-            Set<String> trains = new LinkedHashSet<>(session.trainsWhereTheyStand().values());
+            Set<String> trains = new LinkedHashSet<>(session.lengths().trainsWhereTheyStand().values());
 
             assertFalse(trains.isEmpty(), "precondition: no train stands in the setup");
 

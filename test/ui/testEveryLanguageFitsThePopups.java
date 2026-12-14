@@ -610,7 +610,7 @@ public class testEveryLanguageFitsThePopups
 
         TileKey train = squareWhere(true);
         TileKey empty = squareWhere(false);
-        org.traincontrol.base.Locomotive loc = railway.model.getLocByName(railway.session.trainsWhereTheyStand().get(train));
+        org.traincontrol.base.Locomotive loc = railway.model.getLocByName(railway.session.lengths().trainsWhereTheyStand().get(train));
         javax.swing.JButton key = SettingsWindow.showOnKeyA(railway.ui, loc);
         int ceiling = Components.onTheEventThread(() -> LanguageFit.menuCeiling(railway.ui));
 
@@ -802,7 +802,7 @@ public class testEveryLanguageFitsThePopups
 
             String standing = railway.session.getLocomotiveNameAt(each);
 
-            if (withATrain ? standing != null && standing.equals(railway.session.trainsWhereTheyStand().get(each))
+            if (withATrain ? standing != null && standing.equals(railway.session.lengths().trainsWhereTheyStand().get(each))
                 : standing == null) return each;
         }
 

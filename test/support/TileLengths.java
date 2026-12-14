@@ -44,6 +44,6 @@ public final class TileLengths
 
         everyTile.addAll(onTheEdges(session));
 
-        for (TileKey tile : everyTile) session.setTileLength(tile, units);
+        for (TileKey tile : everyTile) session.lengths().setTileLength(tile, units);
     }
 }

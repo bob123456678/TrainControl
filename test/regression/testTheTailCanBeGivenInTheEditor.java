@@ -1089,7 +1089,7 @@ public class testTheTailCanBeGivenInTheEditor
             {
                 for (TileKey square : new ArrayList<>(session.getGraph().getTiles().keySet()))
                 {
-                    session.setTileLength(square, 1);
+                    session.lengths().setTileLength(square, 1);
                 }
 
                 ui.rebuildRunningLayoutFromSetup();

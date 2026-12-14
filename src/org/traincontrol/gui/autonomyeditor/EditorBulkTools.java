@@ -15,6 +15,7 @@ import java.util.function.Supplier;
 import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
+import org.traincontrol.automationui.SetupLengths;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.util.I18n;
@@ -37,6 +38,7 @@ final class EditorBulkTools
     /** The setup-wide actions (MT-257), for the tile menu and an ignored square's menu; each grays on its own count. */
     JMenu bulkTools()
     {
+        SetupLengths lengths = panel.session == null ? null : panel.session.lengths();
         JMenu bulk = new JMenu(I18n.t("autosetup.ui.menuBulkTools"));
 
         JMenuItem oneWayRun = null;
@@ -76,11 +78,11 @@ final class EditorBulkTools
             }
 
             // Mass Assign Lengths, grayed on the walk's own count
-            int piecesToMeasure = panel.session == null ? 0 : panel.session.stretchesNeedingALengthOn(panel.page).size();
-            int switchesToMeasure = panel.session == null ? 0 : panel.session.switchesNeedingALengthOn(panel.page).size();
+            int piecesToMeasure = lengths == null ? 0 : lengths.stretchesNeedingALengthOn(panel.page).size();
+            int switchesToMeasure = lengths == null ? 0 : lengths.switchesNeedingALengthOn(panel.page).size();
 
             // And the squares two roads share
-            int crossingsToMeasure = panel.session == null ? 0 : panel.session.sharedSquaresNeedingALengthOn(panel.page).size();
+            int crossingsToMeasure = lengths == null ? 0 : lengths.sharedSquaresNeedingALengthOn(panel.page).size();
 
             boolean leftOut = panel.session != null && panel.session.getStore().getExcludedPages().contains(panel.page);
 
@@ -97,7 +99,7 @@ final class EditorBulkTools
                     : I18n.t("autosetup.ui.infoNothingToMeasure")));
 
             // Mass Assign Station Max Train Lengths, grayed on the walk's own count
-            int stationsToLimit = panel.session == null ? 0 : panel.session.stationsWithoutAMaximumOn(panel.page).size();
+            int stationsToLimit = lengths == null ? 0 : lengths.stationsWithoutAMaximumOn(panel.page).size();
 
             massAssignMaximum =
                 panel.item(I18n.t("autosetup.ui.menuMassAssignMaxTrainLengths"),
@@ -140,13 +142,13 @@ final class EditorBulkTools
             () -> I18n.t("autosetup.ui.tipClearAllHomeLocomotives"), "autosetup.ui.infoNoHomesToClear");
 
         // Clear All Track Lengths (FR-069)
-        int measured = panel.session == null ? 0 : panel.session.tilesWithALength().size();
+        int measured = lengths == null ? 0 : lengths.tilesWithALength().size();
 
         JMenuItem clearLengths = bulkItem("autolayout.ui.menuClearAllTrackLengths", measured,
             () -> clearAllTileLengths(), () -> bulkClearCounted("autosetup.ui.tipClearAllTrackLengths", measured),
             "autosetup.ui.infoNoTrackLengthsToClear");
 
-        int limited = panel.session == null ? 0 : panel.session.tilesWithAMaxTrainLength().size();
+        int limited = lengths == null ? 0 : lengths.tilesWithAMaxTrainLength().size();
 
         JMenuItem clearMaxima = bulkItem("autolayout.ui.menuClearAllMaxTrainLengths", limited,
             () -> clearAllMaxTrainLengths(), () -> bulkClearCounted("autosetup.ui.tipClearAllMaxTrainLengths", limited),
@@ -159,7 +161,7 @@ final class EditorBulkTools
             () -> bulkClearCounted("autosetup.ui.tipAllowEveryPath", oneWay), "autosetup.ui.infoNothingOneWay");
 
         // Home Every Train Where It Stands (FR-075), counted off `trainsWhereTheyStand`, as the door is.
-        int standing = panel.session == null ? 0 : panel.session.trainsWhereTheyStand().size();
+        int standing = lengths == null ? 0 : lengths.trainsWhereTheyStand().size();
 
         JMenuItem homeHere = bulkItem("autolayout.ui.menuHomeEveryTrainWhereItStands", standing,
             () -> homeEveryPlacedTrain(), () -> I18n.f("autosetup.ui.tipHomeEveryTrainWhereItStands", standing),
@@ -246,7 +248,7 @@ final class EditorBulkTools
 
         if (panel.session != null)
         {
-            for (String name : panel.session.trainsWhereTheyStand().values())
+            for (String name : panel.session.lengths().trainsWhereTheyStand().values())
             {
                 if (name != null && !name.trim().isEmpty()) names.add(name);
             }
@@ -367,7 +369,7 @@ final class EditorBulkTools
     private void homeEveryPlacedTrain()
     {
         // Counted off the set the door walks, excluded pages skipped
-        List<TileKey> placed = new ArrayList<>(panel.session.trainsWhereTheyStand().keySet());
+        List<TileKey> placed = new ArrayList<>(panel.session.lengths().trainsWhereTheyStand().keySet());
 
         if (!confirmedBulk(placed.size(), "autosetup.ui.infoNoLocomotivesToHome",
             count -> I18n.f("autolayout.ui.confirmHomeEveryTrainWhereItStands", count),
@@ -420,7 +422,7 @@ final class EditorBulkTools
 
         int homeless = 0;
 
-        for (String standing : new LinkedHashSet<>(panel.session.trainsWhereTheyStand().values()))
+        for (String standing : new LinkedHashSet<>(panel.session.lengths().trainsWhereTheyStand().values()))
         {
             if (standing != null && !homed.contains(standing)) homeless++;
         }
@@ -494,13 +496,13 @@ final class EditorBulkTools
     /** Forgets every length on every page after asking (FR-069); Cancel brings them back in the editor only. */
     private void clearAllTileLengths()
     {
-        List<TileKey> measured = panel.session.tilesWithALength();
+        List<TileKey> measured = panel.session.lengths().tilesWithALength();
 
         if (!confirmedBulk(measured.size(), "autosetup.ui.infoNoTrackLengthsToClear",
             count -> bulkClearCounted("autolayout.ui.confirmClearAllTrackLengths", count),
             "autolayout.ui.menuClearAllTrackLengths")) return;
 
-        squaresChangedInBulk(panel.session.clearEveryTileLength(), "autosetup.ui.infoTrackLengthsCleared");
+        squaresChangedInBulk(panel.session.lengths().clearEveryTileLength(), "autosetup.ui.infoTrackLengthsCleared");
 
         // The room rule asks the running layout.
         panel.setupChanged();
@@ -517,13 +519,13 @@ final class EditorBulkTools
     /** Takes the maximum train length off every station, after asking. */
     private void clearAllMaxTrainLengths()
     {
-        List<TileKey> limited = panel.session.tilesWithAMaxTrainLength();
+        List<TileKey> limited = panel.session.lengths().tilesWithAMaxTrainLength();
 
         if (!confirmedBulk(limited.size(), "autosetup.ui.infoNoMaxTrainLengthsToClear",
             count -> bulkClearCounted("autolayout.ui.confirmClearAllMaxTrainLengths", count),
             "autolayout.ui.menuClearAllMaxTrainLengths")) return;
 
-        int cleared = panel.session.clearEveryMaxTrainLength();
+        int cleared = panel.session.lengths().clearEveryMaxTrainLength();
 
         panel.say(panel.hint, I18n.f("autosetup.ui.infoMaxTrainLengthsCleared", cleared));
 

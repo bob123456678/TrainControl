@@ -102,6 +102,9 @@ public class testNoSelfRecursiveWrappers
             "AutonomySession", "owner." },
         { "sessionRuns", "src/org/traincontrol/automationui/SessionRuns.java", "SessionRuns", SESSION,
             "AutonomySession", "owner." },
+        // The session's parts are reached through their accessor (FR-343), so the accessor's call stands for the field
+        { "lengths()", "src/org/traincontrol/automationui/SetupLengths.java", "SetupLengths", SESSION,
+            "AutonomySession", "owner." },
         { "selectionOps", "src/org/traincontrol/gui/layouteditor/LayoutEditorSelection.java", "LayoutEditorSelection", EDITOR,
             "LayoutEditor", "editor." },
         { "reshapeOps", "src/org/traincontrol/gui/layouteditor/LayoutEditorReshape.java", "LayoutEditorReshape", EDITOR,

@@ -53,15 +53,15 @@ public class testAPassingTrainMayStandAcrossThePoints
         assertNotNull(other, "could not create the other train");
 
         // ADAM'S MEASUREMENTS, and nothing else.
-        for (TileKey tile : new java.util.ArrayList<>(scenario.getSession().tilesWithALength()))
+        for (TileKey tile : new java.util.ArrayList<>(scenario.getSession().lengths().tilesWithALength()))
         {
-            scenario.getSession().setTileLength(tile, 0);
+            scenario.getSession().lengths().setTileLength(tile, 0);
         }
 
-        scenario.getSession().setTileLength(scenario.tile("1 - Main", 7, 9), 1);
-        scenario.getSession().setTileLength(scenario.tile("1 - Main", 10, 10), 2);
-        scenario.getSession().setTileLength(scenario.tile("1 - Main", 13, 12), 1);
-        scenario.getSession().setTileLength(scenario.tile("1 - Main", 19, 12), 1);
+        scenario.getSession().lengths().setTileLength(scenario.tile("1 - Main", 7, 9), 1);
+        scenario.getSession().lengths().setTileLength(scenario.tile("1 - Main", 10, 10), 2);
+        scenario.getSession().lengths().setTileLength(scenario.tile("1 - Main", 13, 12), 1);
+        scenario.getSession().lengths().setTileLength(scenario.tile("1 - Main", 19, 12), 1);
     }
 
     @AfterMethod(alwaysRun = true)

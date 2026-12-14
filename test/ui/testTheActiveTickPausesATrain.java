@@ -1317,7 +1317,7 @@ public class testTheActiveTickPausesATrain
 
             final Locomotive card = model.getLocByName(CARD_TRAIN);
 
-            final List<String> standing = new ArrayList<>(new java.util.TreeSet<>(session.trainsWhereTheyStand().values()));
+            final List<String> standing = new ArrayList<>(new java.util.TreeSet<>(session.lengths().trainsWhereTheyStand().values()));
 
             editor = openTheEditor();
 
@@ -1415,7 +1415,7 @@ public class testTheActiveTickPausesATrain
     /** The trains standing, by name. */
     private static List<String> theTrainsStanding()
     {
-        return new ArrayList<>(new java.util.TreeSet<>(session.trainsWhereTheyStand().values()));
+        return new ArrayList<>(new java.util.TreeSet<>(session.lengths().trainsWhereTheyStand().values()));
     }
 
     /** The Is Active tick of the card's train, on the editor's right-click on its own square, and the rebuild it asks for. */
@@ -2069,7 +2069,7 @@ public class testTheActiveTickPausesATrain
 
             final Locomotive away = model.getLocByName(NOWHERE);
 
-            final List<String> standing = new ArrayList<>(new java.util.TreeSet<>(session.trainsWhereTheyStand().values()));
+            final List<String> standing = new ArrayList<>(new java.util.TreeSet<>(session.lengths().trainsWhereTheyStand().values()));
 
             assertFalse(standing.contains(NOWHERE), "precondition: " + NOWHERE + " stands on the layout: " + standing);
 
@@ -2116,7 +2116,7 @@ public class testTheActiveTickPausesATrain
 
             final Locomotive away = model.getLocByName(NOWHERE);
 
-            final List<String> standing = new ArrayList<>(new java.util.TreeSet<>(session.trainsWhereTheyStand().values()));
+            final List<String> standing = new ArrayList<>(new java.util.TreeSet<>(session.lengths().trainsWhereTheyStand().values()));
 
             // PAUSED THROUGH THE DOOR, as a configuration loaded with it paused leaves it: the train and the setup together
             SwingUtilities.invokeAndWait(() -> ui.pressIsActive(session, away, false));
@@ -2716,7 +2716,7 @@ public class testTheActiveTickPausesATrain
 
             Components.drain(1);
 
-            final List<String> standing = new ArrayList<>(new java.util.TreeSet<>(session.trainsWhereTheyStand().values()));
+            final List<String> standing = new ArrayList<>(new java.util.TreeSet<>(session.lengths().trainsWhereTheyStand().values()));
 
             assertTrue(standing.containsAll(mine()), "precondition: not every train stands on the layout: " + standing);
 
@@ -2829,7 +2829,7 @@ public class testTheActiveTickPausesATrain
             assertNotNull(waiting, "precondition: this data has no " + UNPLACED_GOING);
             assertNull(model.getLocByName(GHOST), "precondition: this data has a train called " + GHOST);
 
-            final List<String> standing = new ArrayList<>(new java.util.TreeSet<>(session.trainsWhereTheyStand().values()));
+            final List<String> standing = new ArrayList<>(new java.util.TreeSet<>(session.lengths().trainsWhereTheyStand().values()));
 
             assertFalse(standing.contains(UNPLACED_PAUSED) || standing.contains(UNPLACED_GOING), "precondition: a train that"
                 + " should stand on no square stands on the layout: " + standing);
@@ -2944,7 +2944,7 @@ public class testTheActiveTickPausesATrain
 
             Components.drain(1);
 
-            final List<String> standing = new ArrayList<>(new java.util.TreeSet<>(session.trainsWhereTheyStand().values()));
+            final List<String> standing = new ArrayList<>(new java.util.TreeSet<>(session.lengths().trainsWhereTheyStand().values()));
 
             javax.swing.JMenuItem deactivate = diagramMenuItem(mainB,
                 I18n.f("autosetup.ui.menuDeactivateAllTrains", standing.size() - 1));
@@ -3017,7 +3017,7 @@ public class testTheActiveTickPausesATrain
             assertTrue(session.trainsOnNoPoint().containsKey(mainA), "precondition: " + stray + ", placed on BottomMainA facing"
                 + " north, is not a train on no Point: " + session.trainsOnNoPoint());
 
-            final List<String> standing = new ArrayList<>(new java.util.TreeSet<>(session.trainsWhereTheyStand().values()));
+            final List<String> standing = new ArrayList<>(new java.util.TreeSet<>(session.lengths().trainsWhereTheyStand().values()));
 
             assertTrue(standing.contains(stray), "precondition: " + stray + " does not stand on the layout: " + standing);
 

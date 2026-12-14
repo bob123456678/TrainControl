@@ -447,9 +447,9 @@ public class testEveryLanguageFitsTheSettingsWindows
     /** A station on the page with the setup's own train standing on it. */
     private static TileKey aStationWithATrain()
     {
-        return railway.session.trainsWhereTheyStand().keySet().stream()
+        return railway.session.lengths().trainsWhereTheyStand().keySet().stream()
             .filter(square -> PAGE.equals(square.getPage()) && railway.session.getStore().isStation(square)
-                && railway.session.trainsWhereTheyStand().get(square).equals(railway.session.getLocomotiveNameAt(square)))
+                && railway.session.lengths().trainsWhereTheyStand().get(square).equals(railway.session.getLocomotiveNameAt(square)))
             .findFirst().orElseThrow(() -> new AssertionError("precondition: no train stands on a station of " + PAGE));
     }
 }

@@ -54,7 +54,7 @@ public class testEditorBulkTools
         assertEquals(none.getToolTipText(), TooltipText.wrapped(I18n.t("autosetup.ui.infoNoTrackLengthsToClear")),
             "the grayed Clear All Track Lengths does not say there is nothing to clear");
 
-        session.setTileLength(new TileKey("main", 3, 1), 4);
+        session.lengths().setTileLength(new TileKey("main", 3, 1), 4);
 
         JMenuItem one = item(bulkMenu("main"), I18n.f("autolayout.ui.menuClearAllTrackLengths", 1));
 

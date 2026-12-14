@@ -12,6 +12,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JPanel;
 import javax.swing.JTextField;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.SetupLengths;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.gui.util.TooltipText;
@@ -37,12 +38,13 @@ final class EditorMassAssign
      */
     void massAssignLengths()
     {
+        SetupLengths lengths = editor.session.lengths();
         // A NEW ROUND OPENS AFRESH; within it, each prompt opens where the last was left (MT-454).
         editor.walkPromptAt = null;
 
-        List<AutonomySession.Stretch> pieces = editor.session.stretchesNeedingALengthOn(editor.page);
-        Set<TileKey> switches = editor.session.switchesNeedingALengthOn(editor.page);
-        Set<TileKey> crossings = editor.session.sharedSquaresNeedingALengthOn(editor.page);
+        List<SetupLengths.Stretch> pieces = lengths.stretchesNeedingALengthOn(editor.page);
+        Set<TileKey> switches = lengths.switchesNeedingALengthOn(editor.page);
+        Set<TileKey> crossings = lengths.sharedSquaresNeedingALengthOn(editor.page);
 
         if (pieces.isEmpty() && switches.isEmpty() && crossings.isEmpty())
         {
@@ -56,10 +58,10 @@ final class EditorMassAssign
 
         for (int i = 0; i < pieces.size() && !stopped; i++)
         {
-            AutonomySession.Stretch piece = pieces.get(i);
+            SetupLengths.Stretch piece = pieces.get(i);
 
             // Asked again, not trusted from the list made before the walk began, or it prompts about nothing.
-            if (!editor.session.needsALength(piece)) continue;
+            if (!lengths.needsALength(piece)) continue;
 
             editor.outlineAndReveal(piece.getTiles());
 
@@ -70,19 +72,19 @@ final class EditorMassAssign
 
             // 0 IS AN ANSWER (OB-274).  Skip, and a blank box, leave the piece as it was.
             if (whole == null) stopped = true;
-            else if (whole >= 0 && editor.session.assignStretchLength(piece, whole)) wroteAny = true;
+            else if (whole >= 0 && lengths.assignStretchLength(piece, whole)) wroteAny = true;
         }
 
         if (!stopped)
         {
-            switches = editor.session.switchesNeedingALengthOn(editor.page);
+            switches = lengths.switchesNeedingALengthOn(editor.page);
 
             if (!switches.isEmpty())
             {
                 Integer turnout = askOneLengthFor(switches, "autosetup.ui.promptMassAssignSwitches");
 
                 // 0 answers the switches as well (OB-274): two switches back to back are adjacent tracks.
-                if (turnout != null && turnout >= 0 && editor.session.assignSwitchLength(switches, turnout)) wroteAny = true;
+                if (turnout != null && turnout >= 0 && lengths.assignSwitchLength(switches, turnout)) wroteAny = true;
 
                 if (turnout == null) stopped = true;
             }
@@ -91,13 +93,13 @@ final class EditorMassAssign
         // AND THE SQUARES TWO ROADS SHARE: their own step, as a crossing need not measure like a turnout.
         if (!stopped)
         {
-            crossings = editor.session.sharedSquaresNeedingALengthOn(editor.page);
+            crossings = lengths.sharedSquaresNeedingALengthOn(editor.page);
 
             if (!crossings.isEmpty())
             {
                 Integer across = askOneLengthFor(crossings, "autosetup.ui.promptMassAssignCrossings");
 
-                if (across != null && across >= 0 && editor.session.assignSwitchLength(crossings, across)) wroteAny = true;
+                if (across != null && across >= 0 && lengths.assignSwitchLength(crossings, across)) wroteAny = true;
             }
         }
 
@@ -125,7 +127,7 @@ final class EditorMassAssign
         // A NEW ROUND OPENS AFRESH, as the other two walks.
         editor.walkPromptAt = null;
 
-        List<TileKey> stations = editor.session.stationsWithoutAMaximumOn(editor.page);
+        List<TileKey> stations = editor.session.lengths().stationsWithoutAMaximumOn(editor.page);
 
         if (stations.isEmpty())
         {
@@ -141,7 +143,7 @@ final class EditorMassAssign
             TileKey station = stations.get(i);
 
             // Asked again, as Mass Assign Lengths asks: a list made before the walk began is not trusted.
-            if (!editor.session.stationsWithoutAMaximumOn(editor.page).contains(station)) continue;
+            if (!editor.session.lengths().stationsWithoutAMaximumOn(editor.page).contains(station)) continue;
 
             editor.outlineAndReveal(Collections.singleton(station));
 
@@ -150,7 +152,7 @@ final class EditorMassAssign
 
             Integer maximum = askForWholeLength(question, AutonomyEditorPanel.MAXIMA_TITLE);
 
-            while (maximum != null && maximum >= 0 && !editor.session.assignMaxTrainLength(station, maximum))
+            while (maximum != null && maximum >= 0 && !editor.session.lengths().assignMaxTrainLength(station, maximum))
             {
                 JOptionPane.showMessageDialog(editor.owner(), I18n.t("autosetup.ui.errorMaxTrainLengthZero"));
 
@@ -288,7 +290,7 @@ final class EditorMassAssign
         }
 
         // A CROSSING HAS NO NAME EITHER: it is named by where it is, as a switch is.
-        if (editor.session.sharedSquaresALengthRuleReads().contains(tile))
+        if (editor.session.lengths().sharedSquaresALengthRuleReads().contains(tile))
         {
             return I18n.f("autosetup.ui.crossingAtSquare", tile.getX() + "," + tile.getY());
         }

@@ -111,7 +111,7 @@ public class testALegacyImportMatchesTheFileItCameFrom
 
         lengthsBefore = new LinkedHashMap<>();
 
-        for (TileKey measured : session.tilesWithALength())
+        for (TileKey measured : session.lengths().tilesWithALength())
         {
             lengthsBefore.put(measured, session.getStore().getTileLength(measured));
         }
@@ -269,7 +269,7 @@ public class testALegacyImportMatchesTheFileItCameFrom
 
         Map<TileKey, Integer> after = new LinkedHashMap<>();
 
-        for (TileKey measured : session.tilesWithALength())
+        for (TileKey measured : session.lengths().tilesWithALength())
         {
             after.put(measured, session.getStore().getTileLength(measured));
         }

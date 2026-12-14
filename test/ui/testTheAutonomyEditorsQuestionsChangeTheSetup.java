@@ -103,7 +103,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     @Test
     public void testHomeAllTrainsWhereTheyStandYesHomesEachOnItsSquare() throws Exception
     {
-        Map<TileKey, String> standing = session.trainsWhereTheyStand();
+        Map<TileKey, String> standing = session.lengths().trainsWhereTheyStand();
 
         assertFalse(standing.isEmpty(), "precondition: no train stands on the frozen railway");
 
@@ -138,7 +138,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     {
         Map<TileKey, String> homes = homesIn(session);
 
-        Map<TileKey, String> standing = session.trainsWhereTheyStand();
+        Map<TileKey, String> standing = session.lengths().trainsWhereTheyStand();
 
         assertFalse(standingAsHomes(standing).equals(homes), "precondition: every train already stands at its"
             + " home, so a No and a Yes would leave the same homes");
@@ -1435,7 +1435,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     {
         int count = 0;
 
-        for (String standing : new LinkedHashSet<>(session.trainsWhereTheyStand().values()))
+        for (String standing : new LinkedHashSet<>(session.lengths().trainsWhereTheyStand().values()))
         {
             if (standing != null && !homes.containsValue(standing)) count++;
         }
