@@ -343,16 +343,27 @@ public class AutonomySession
     private Map<TileKey, String> broughtToTheirArrows = new LinkedHashMap<>();
     private List<String> offTheContact = new ArrayList<>();
 
-    /** A sentence per station with arrivals barred on its double curve's road without the contact, ignored (OB-609). */
+    /**
+     * A sentence per double-curve station with track only on its road without the contact, no longer a stop, or with
+     * arrivals barred or trains listed by a side of that road, ignored (OB-609).
+     */
     private List<String> arrivalsOffTheContact()
     {
         List<String> out = new ArrayList<>();
-        barredArrivals().forEach((square, sides) ->
+        graph.getTiles().forEach((square, component) ->
         {
-            if (sides.stream().anyMatch(side -> TilePorts.passesTheSensor(graph.getTiles().get(square), side)))
+            Predicate<Side> off = side -> TilePorts.passesTheSensor(component, side);
+            Object rows = getPointProperty(square, Point.TRAINS_BY_SIDE);
+            boolean listed = rows instanceof JSONObject
+                && Arrays.stream(Side.values()).anyMatch(side -> off.test(side) && ((JSONObject) rows).has(side.name()));
+            Set<Side> track = Arrays.stream(Side.values()).filter(side -> graph.landing(square, side) != null)
+                .collect(Collectors.toSet());
+            String key = !track.isEmpty() && track.stream().allMatch(off) ? "autosetup.log.stationOffTheContact"
+                : listed || store.getBarredArrivals(square).stream().anyMatch(off) ? "autosetup.log.arrivalOffTheContact"
+                : null;
+            if (key != null && store.isStation(square))
             {
-                out.add(I18n.f("autosetup.log.arrivalOffTheContact", describeTile(square),
-                    square.getX() + "," + square.getY(), square.getPage()));
+                out.add(I18n.f(key, describeTile(square), square.getX() + "," + square.getY(), square.getPage()));
             }
         });
         return out;
@@ -548,6 +559,18 @@ public class AutonomySession
 
             if (live.size() != entry.getValue().size()) store.setBarredArrivals(entry.getKey(), live);
         }
+
+        // And trains listed by a side of a double curve's road without the contact (OB-609)
+        graph.getTiles().forEach((square, component) ->
+        {
+            Object grid = getPointProperty(square, Point.TRAINS_BY_SIDE);
+            if (!(grid instanceof JSONObject)) return;
+            JSONObject rows = new JSONObject(grid.toString());
+            for (Side side : Side.values()) if (TilePorts.passesTheSensor(component, side)) rows.remove(side.name());
+            if (rows.length() == ((JSONObject) grid).length()) return;
+            if (rows.length() == 0) setPointProperty(square, Point.TRAINS_BY_SIDE, null);
+            else storeGrid(square, rows);
+        });
     }
 
     private List<String> migrationFailures = new ArrayList<>();
