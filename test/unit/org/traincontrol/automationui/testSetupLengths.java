@@ -116,6 +116,8 @@ public class testSetupLengths
 
         session.save();
 
+        assertFalse(session.isDirty(), "precondition: the session is still edited after a save");
+
         TileGraph before = session.getGraph();
 
         assertTrue(session.lengths().assignStretchLength(piece, 0), "a piece adding up to nothing refused a 0");

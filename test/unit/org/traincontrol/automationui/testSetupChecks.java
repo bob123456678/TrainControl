@@ -25,6 +25,12 @@ public class testSetupChecks
     @BeforeMethod
     public void setUp() throws Exception
     {
+        session = aSession();
+    }
+
+    /** The page above, with each extra square along its top row. */
+    private static AutonomySession aSession(componentType... extras) throws Exception
+    {
         LayoutDiagram page = new LayoutDiagram("only", 8, 5, null, null);
 
         // x, y and the sensor's two addresses (0: plain track)
@@ -34,16 +40,23 @@ public class testSetupChecks
                 at[3], accessoryDecoderType.MM2, null);
         }
 
+        for (int i = 0; i < extras.length; i++)
+        {
+            page.addComponent(extras[i], 2 * i, 0, 0, 0, 0, 0, accessoryDecoderType.MM2, null);
+        }
+
         page.setPageId("2");
 
         File folder = Files.createTempDirectory("fr343c").toFile();
         folder.deleteOnExit();
 
-        session = new AutonomySession(folder);
-        session.open(Collections.singletonList(page));
-        session.initialize("Checks");
-        session.setStation(new TileKey("only", 4, 2), true);
-        session.rebuild();
+        AutonomySession opened = new AutonomySession(folder);
+        opened.open(Collections.singletonList(page));
+        opened.initialize("Checks");
+        opened.setStation(new TileKey("only", 4, 2), true);
+        opened.rebuild();
+
+        return opened;
     }
 
     /**
@@ -113,5 +126,32 @@ public class testSetupChecks
         assertTrue(session.checks().reachesNoStation(new TileKey("only", 6, 4)), "the loose square reaches a station");
         assertFalse(session.checks().reachesNoStation(new TileKey("only", 3, 2)), "the line to the station reaches none");
         assertFalse(session.checks().reachesNoStation(null), "no square reaches no station");
+    }
+
+    /**
+     * The blocking problems are the graph's blocking ones only: scissors refuse the build, a turntable only warns.
+     *
+     * MUTATION: have `hasBlockingProblems` answer false, or `blockingProblemCount` count the warnings, and this fails.
+     */
+    @Test
+    public void testOnlyTheBlockingProblemsAreCounted() throws Exception
+    {
+        assertFalse(session.checks().hasBlockingProblems(), "a page with nothing refused has a blocking problem");
+        assertEquals(session.checks().blockingProblemCount(), 0, "a page with nothing refused counts a blocking problem");
+
+        AutonomySession refused = aSession(componentType.CUSTOM_SCISSORS, componentType.CUSTOM_SCISSORS,
+            componentType.TURNTABLE);
+        int blocking = 0, warnings = 0;
+
+        for (TileGraph.Problem problem : refused.getGraph().getProblems())
+        {
+            if (problem.isBlocking()) blocking++;
+            else warnings++;
+        }
+
+        assertTrue(blocking > 0 && warnings > 0 && blocking != warnings,
+            "precondition: " + blocking + " blocking problems and " + warnings + " warnings");
+        assertTrue(refused.checks().hasBlockingProblems(), "scissors do not refuse the build");
+        assertEquals(refused.checks().blockingProblemCount(), blocking, "the count is not the blocking problems");
     }
 }
