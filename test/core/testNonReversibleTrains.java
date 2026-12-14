@@ -771,7 +771,7 @@ public class testNonReversibleTrains
         // Only safe because `df584d0b` moved the question to departure - while the policy could put a
         // modal dialog up from inside the run, asking before stopping was the whole problem.
         assertTrue(flat.contains(
-            "if (isCurrentLayout() && shouldReverseAt(current, path.get(path.size() - 1).getEnd(), "
+            "if (owner.isCurrentLayout() && shouldReverseAt(current, path.get(path.size() - 1).getEnd(), "
             + "loc, reversals)) { loc.setSpeed(0).waitForSpeedBelow(1);"),
             "the stop and the gate are two expressions again, so a train can be turned somewhere it "
             + "was not stopped, or stopped somewhere it will not be turned (CONF-A2, REG6-B4)");
@@ -802,9 +802,9 @@ public class testNonReversibleTrains
         //
         // Written through `drive`, which leaves a stop ordered since dispatch standing; its wait for the speed gives up
         // on a stop or a retirement.
-        assertTrue(flat.contains("if (drive(loc, resume, stopsAtDispatch)) {")
-            && flat.contains("loc.waitForSpeedAtOrAbove(resume, () -> this.stopsOrdered.get() != stopsAtDispatch"
-            + " || !this.isCurrentLayout());"),
+        assertTrue(flat.contains("if (owner.drive(loc, resume, stopsAtDispatch)) {")
+            && flat.contains("loc.waitForSpeedAtOrAbove(resume, () -> owner.stopsOrdered.get() != stopsAtDispatch"
+            + " || !owner.isCurrentLayout());"),
             "the reversal stop gives the point speed multiplier back when it accelerates again "
             + "(REG6-B3)");
 

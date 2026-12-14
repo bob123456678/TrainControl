@@ -345,7 +345,7 @@ public class testATrainCoversTheTrackBehindIt
         String flat = SourceOf.declaration("private boolean executePathInternal(").replaceAll("\\s+", " ");
 
         assertTrue(flat.contains(
-            "arrived.setArrivedFrom(standingTrains.entrySideOf(path.get(path.size() - 1), arrived));"),
+            "arrived.setArrivedFrom(owner.standingTrains().entrySideOf(path.get(path.size() - 1), arrived));"),
             "the arrival no longer records which way the train came in, so nothing knows where any"
             + " tail lies until somebody sets it by hand");
 

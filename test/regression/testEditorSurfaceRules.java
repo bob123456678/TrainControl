@@ -1034,7 +1034,7 @@ public class testEditorSurfaceRules
             + " the tail walk are each working it out again - which is the state that blocked no track"
             + " on any curve (OB-182)");
 
-        assertTrue(layout.contains("arrived.setArrivedFrom(standingTrains.entrySideOf(path.get(path.size() - 1), arrived));"),
+        assertTrue(layout.contains("arrived.setArrivedFrom(owner.standingTrains().entrySideOf(path.get(path.size() - 1), arrived));"),
             "the arrival no longer writes the shared answer, so what it stores and what the walk looks"
             + " for can differ again");
 
