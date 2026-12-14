@@ -229,13 +229,13 @@ final class EditorTileMenus
         // Headed, because there are four kinds of thing in here once a square has several arms
         editor.title(connections, I18n.t("autosetup.ui.menuDepartHeading"));
 
-        Map<RouteId, TilePorts.Route> routes = editor.session.getRoutes(target);
+        Map<RouteId, TilePorts.Route> routes = editor.session.directions().getRoutes(target);
 
         // A link has no direction of its own, by decision: the track either side governs which way trains may run.  Its
         // one route is a stub (the same side twice), so offering the four answers would be a setting that silently does
         // nothing.  Pinned by testALinkIsNotOfferedADirection (see TileGraph.PORTAL_ROUTE); one-way cross-page running
         // needs the jump itself to carry a direction (backlog).
-        if (editor.session.canCarryDirection(target))
+        if (editor.session.directions().canCarryDirection(target))
         {
             boolean many = routes.size() > 1;
 
@@ -335,7 +335,7 @@ final class EditorTileMenus
                 !editor.session.getStore().isPortalDisabled(target),
                 on ->
                 {
-                    editor.session.setPortalDisabled(target, !on);
+                    editor.session.directions().setPortalDisabled(target, !on);
 
                     // A shut link is a missing edge in the running graph, so the railway has to be told.  This
                     // writer is not inside a door, which is why it pushes no undo point.

@@ -1329,7 +1329,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
         built.put("timetable", aTimetableOf(new String[] {"East", "Beta (westbound)"}));
 
         // THAT COPY GONE, and the name now the curved station's, facing north there
-        session.setDirection(new TileKey("main", 4, 3), new org.traincontrol.automationui.TileGraph.RouteId(0, 0),
+        session.directions().setDirection(new TileKey("main", 4, 3), new org.traincontrol.automationui.TileGraph.RouteId(0, 0),
             org.traincontrol.automationui.TileGraph.Direction.TOWARD_A);
         session.setPointName(doubleCurve, "Bravo");
         session.setPointName(curve, "Beta");

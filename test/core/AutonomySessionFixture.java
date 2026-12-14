@@ -176,8 +176,8 @@ abstract class AutonomySessionFixture
     /** The track either side of the middle station made one-way away from it, so nothing arrives there. */
     void oneWayAwayFromTheMiddle()
     {
-        session.setDirection(new TileKey("main", 2, 1), new RouteId(0, 0), Direction.TOWARD_B);
-        session.setDirection(new TileKey("main", 4, 1), new RouteId(0, 0), Direction.TOWARD_A);
+        session.directions().setDirection(new TileKey("main", 2, 1), new RouteId(0, 0), Direction.TOWARD_B);
+        session.directions().setDirection(new TileKey("main", 4, 1), new RouteId(0, 0), Direction.TOWARD_A);
         session.rebuild();
     }
 

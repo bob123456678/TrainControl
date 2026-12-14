@@ -583,7 +583,7 @@ public class testNoSetupEditDuringARun
 
             for (TileKey tile : session.getGraph().getTiles().keySet())
             {
-                if (branches != null || !"1 - Main".equals(tile.getPage()) || session.getRoutes(tile).size() < 2) continue;
+                if (branches != null || !"1 - Main".equals(tile.getPage()) || session.directions().getRoutes(tile).size() < 2) continue;
 
                 final TileKey candidate = tile;
 
@@ -733,7 +733,7 @@ public class testNoSetupEditDuringARun
 
         StringBuilder out = new StringBuilder(String.valueOf(points == null ? null : points.opt(square.toString())));
 
-        for (org.traincontrol.automationui.TileGraph.RouteId route : session.getRoutes(square).keySet())
+        for (org.traincontrol.automationui.TileGraph.RouteId route : session.directions().getRoutes(square).keySet())
         {
             out.append(' ').append(route).append('=').append(session.getGraph().getDirection(square, route));
         }
@@ -2623,9 +2623,9 @@ public class testNoSetupEditDuringARun
 
         SwingUtilities.invokeAndWait(() ->
         {
-            session.setPortalDisabled(link, true);
+            session.directions().setPortalDisabled(link, true);
 
-            off[0] = session.isDisabledLink(link);
+            off[0] = session.directions().isDisabledLink(link);
         });
 
         assertTrue(off[0], "precondition: the link to " + page + " could not be switched off");

@@ -493,7 +493,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
 
         // The left-hand neighbor reaches the station, and nothing leaves toward it
         session.setStation(onMain(1, 1), true);
-        assertTrue(session.setOneWayRun(onMain(1, 1), station) > 0, "precondition: the line could not be made one way");
+        assertTrue(session.directions().setOneWayRun(onMain(1, 1), station) > 0, "precondition: the line could not be made one way");
         session.rebuild();
         session.guards().setProtectingSignals(station, Arrays.asList(onMain(2, 1)));
 
@@ -540,7 +540,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         session.setStation(from, true);
         session.setStation(to, true);
 
-        assertTrue(session.setOneWayRun(from, to) > 0, "precondition: the line could not be made one way");
+        assertTrue(session.directions().setOneWayRun(from, to) > 0, "precondition: the line could not be made one way");
 
         session.rebuild();
     }

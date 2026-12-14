@@ -141,8 +141,8 @@ final class EditorClicks
             }
 
             int changed = answer == 0
-                ? panel.session.setOneWayRun(from, tile)
-                : panel.session.setOneWayRun(tile, from);
+                ? panel.session.directions().setOneWayRun(from, tile)
+                : panel.session.directions().setOneWayRun(tile, from);
 
             panel.say(panel.hint, changed < 0 ? I18n.t("autosetup.ui.oneWayNoPath")
                 : I18n.f("autosetup.ui.oneWayDone", changed));
@@ -288,7 +288,7 @@ final class EditorClicks
         // An s88 square's click opens Station Settings (OB-472); nor a link, nor stationless track (OB-353)
         if (panel.session.isSensorSquare(target) || isALink(target) || panel.session.checks().reachesNoStation(target)) return false;
 
-        Map<RouteId, TilePorts.Route> routes = panel.session.getRoutes(target);
+        Map<RouteId, TilePorts.Route> routes = panel.session.directions().getRoutes(target);
 
         if (routes.isEmpty()) return false;
 
@@ -296,9 +296,9 @@ final class EditorClicks
         if (routes.size() > 1) return true;
 
         // One track: one way lands only on a run with track between its ends (`cycle`)
-        Direction next = after(panel.session.directionAsDrawn(target, routes.keySet().iterator().next()));
+        Direction next = after(panel.session.directions().directionAsDrawn(target, routes.keySet().iterator().next()));
 
-        return next == Direction.BOTH || next == Direction.NONE || panel.session.canRunOneWay(target);
+        return next == Direction.BOTH || next == Direction.NONE || panel.session.directions().canRunOneWay(target);
     }
 
     /** Whether a click here only opens Station Settings, a read, which a run does not stop (OB-472). */
@@ -341,7 +341,7 @@ final class EditorClicks
             return;
         }
 
-        Map<RouteId, TilePorts.Route> routes = panel.session.getRoutes(target);
+        Map<RouteId, TilePorts.Route> routes = panel.session.directions().getRoutes(target);
 
         if (routes.isEmpty()) return;
 
@@ -362,9 +362,9 @@ final class EditorClicks
 
         TilePorts.Route route = only.getValue();
 
-        Direction next = after(panel.session.directionAsDrawn(target, only.getKey()));
+        Direction next = after(panel.session.directions().directionAsDrawn(target, only.getKey()));
 
-        int changed = panel.session.setRunDirection(target, only.getKey(), next);
+        int changed = panel.session.directions().setRunDirection(target, only.getKey(), next);
 
         // The tile changed can be the head of a long run, so it is flashed too.
         if (!target.equals(tile) && panel.onReveal != null) panel.onReveal.accept(target);
@@ -424,7 +424,7 @@ final class EditorClicks
 
         TilePorts.Side toe = graph.sideTowardNeighbour(leader, follower);
 
-        Map<RouteId, TilePorts.Route> routes = panel.session.getRoutes(leader);
+        Map<RouteId, TilePorts.Route> routes = panel.session.directions().getRoutes(leader);
 
         List<RouteId> tracks = new ArrayList<>(routes.keySet());
 
@@ -464,7 +464,7 @@ final class EditorClicks
         wanted.put(tracks.get(0), next[0]);
         wanted.put(tracks.get(1), next[1]);
 
-        panel.session.setDirections(leader, wanted);
+        panel.session.directions().setDirections(leader, wanted);
 
         String[] said = new String[4];
 
@@ -520,7 +520,7 @@ final class EditorClicks
             wanted.put(entry.getKey(), answerFor(entry.getValue(), sides, mask));
         }
 
-        panel.session.setDirections(target, wanted);
+        panel.session.directions().setDirections(target, wanted);
 
         // The arrows, not the diagram (MT-334).
         panel.annotationsChanged();
@@ -529,7 +529,7 @@ final class EditorClicks
     /** Opens or shuts one arm of a square, leaving the others as they are. */
     void setArm(TileKey target, TilePorts.Side arm, boolean open)
     {
-        Map<RouteId, TilePorts.Route> routes = panel.session.getRoutes(target);
+        Map<RouteId, TilePorts.Route> routes = panel.session.directions().getRoutes(target);
 
         List<TilePorts.Side> sides = armsOf(routes);
 

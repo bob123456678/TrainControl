@@ -485,7 +485,7 @@ public class testATrainMustStopAndCannotPassThrough
 
         Direction onlyWest = directionThatClosesTheWayOn();
 
-        session.setDirection(approach, THE_ROAD, onlyWest);
+        session.directions().setDirection(approach, THE_ROAD, onlyWest);
 
         Layout railway = trainAtWestEnd(build());
 
@@ -511,7 +511,7 @@ public class testATrainMustStopAndCannotPassThrough
     {
         for (Direction candidate : Arrays.asList(Direction.TOWARD_A, Direction.TOWARD_B))
         {
-            session.setDirection(approach, THE_ROAD, candidate);
+            session.directions().setDirection(approach, THE_ROAD, candidate);
 
             model.parseAuto(session.buildConfiguration());
 

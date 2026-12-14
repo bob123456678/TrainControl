@@ -453,7 +453,7 @@ public final class SetupLengths
             // Not a route tile: it takes no length (OB-273).
             if (entry.getValue() > 1 && !isSwitchSquare(entry.getKey())
                 && !takesNoLength(entry.getKey())
-                && owner.getRoutes(entry.getKey()).size() > 1)
+                && owner.directions().getRoutes(entry.getKey()).size() > 1)
             {
                 out.add(entry.getKey());
             }

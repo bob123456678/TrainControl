@@ -245,7 +245,7 @@ public class testTwoYsMakeACrossing
         Route road = session.getGraph().getRoutes(upper).get(fromTheWest);
 
         // ONTO THE OTHER SQUARE: the north-west to south-east track, that way only
-        session.setDirection(upper, fromTheWest, road.getA() == Side.S ? Direction.TOWARD_A : Direction.TOWARD_B);
+        session.directions().setDirection(upper, fromTheWest, road.getA() == Side.S ? Direction.TOWARD_A : Direction.TOWARD_B);
 
         RouteId toTheEast = roadTouching(lower, Side.E);
         Route lowerRoad = session.getGraph().getRoutes(lower).get(toTheEast);
@@ -257,7 +257,7 @@ public class testTwoYsMakeACrossing
             + " the crossing, with the other track both ways");
 
         // AND THE OTHER TRACK CLOSED FROM THE OTHER SQUARE
-        session.setDirection(lower, roadTouching(lower, Side.W), Direction.NONE);
+        session.directions().setDirection(lower, roadTouching(lower, Side.W), Direction.NONE);
 
         assertEquals(session.getGraph().getDirection(upper, roadTouching(upper, Side.E)), Direction.NONE, "a track"
             + " closed on one square is open on the other");
@@ -292,13 +292,13 @@ public class testTwoYsMakeACrossing
         Set<String> bothTracksBothWays = setOf("4,5>6,6", "6,6>4,5", "6,5>4,6", "4,6>6,5");
 
         // THROUGH A DOOR, ONE WAY: both squares, and it stays so over a rebuild
-        session.setDirection(upper, fromTheWest, toTheToe);
+        session.directions().setDirection(upper, fromTheWest, toTheToe);
         session.rebuild();
 
         assertEquals(edges(), setOf("4,5>6,6", "6,5>4,6", "4,6>6,5"), "a track set one way through a door does not run"
             + " one way after a rebuild");
 
-        session.setDirection(upper, fromTheWest, Direction.BOTH);
+        session.directions().setDirection(upper, fromTheWest, Direction.BOTH);
         session.rebuild();
 
         assertEquals(edges(), bothTracksBothWays, "precondition: the crossing does not carry both tracks both ways");
@@ -386,17 +386,17 @@ public class testTwoYsMakeACrossing
     {
         open(verticalPair(), "OB-320 allow");
 
-        assertTrue(session.routesNotOpenBothWays().isEmpty(), "a crossing nobody has touched counts as shut: "
-            + session.routesNotOpenBothWays());
+        assertTrue(session.directions().routesNotOpenBothWays().isEmpty(), "a crossing nobody has touched counts as shut: "
+            + session.directions().routesNotOpenBothWays());
 
         for (RouteId road : session.getGraph().getRoutes(key(5, 5)).keySet())
         {
-            session.setDirection(key(5, 5), road, Direction.NONE);
+            session.directions().setDirection(key(5, 5), road, Direction.NONE);
         }
 
         assertEquals(edges(), setOf(), "precondition: the closed crossing is still run");
 
-        assertEquals(session.allowEveryPath(), 2, "Allow Every Path does not open both squares of the crossing");
+        assertEquals(session.directions().allowEveryPath(), 2, "Allow Every Path does not open both squares of the crossing");
 
         assertEquals(edges(), setOf("4,5>6,6", "6,6>4,5", "6,5>4,6", "4,6>6,5"), "Allow Every Path does not open the"
             + " crossing's two tracks both ways");
@@ -463,10 +463,10 @@ public class testTwoYsMakeACrossing
     {
         open(verticalPair(), "OB-320 one-way tool");
 
-        assertEquals(session.setOneWayRun(key(4, 5), key(4, 6)), -1, "the One-Way tool found track from 4,5 to 4,6 - the"
+        assertEquals(session.directions().setOneWayRun(key(4, 5), key(4, 6)), -1, "the One-Way tool found track from 4,5 to 4,6 - the"
             + " reverse curve between two legs of the crossing, which no train can run (OB-320)");
 
-        assertTrue(session.setOneWayRun(key(4, 5), key(6, 6)) > 0, "the One-Way tool found no track from 4,5 across the"
+        assertTrue(session.directions().setOneWayRun(key(4, 5), key(6, 6)) > 0, "the One-Way tool found no track from 4,5 across the"
             + " crossing to 6,6 (OB-320)");
 
         assertEquals(edges(), setOf("4,5>6,6", "6,5>4,6", "4,6>6,5"), "the One-Way tool did not make the crossing's"
@@ -719,7 +719,7 @@ public class testTwoYsMakeACrossing
                 // the toe is the side facing the other square: the upper's south, the lower's north
                 boolean toeSouth = square.equals(upper);
 
-                org.traincontrol.automationui.TileAnnotation diagram = session.staticAnnotationFor(square, true, true)
+                org.traincontrol.automationui.TileAnnotation diagram = session.directions().staticAnnotationFor(square, true, true)
                     .withAllowedDirections();
 
                 org.traincontrol.automationui.TileAnnotation[] editor = new org.traincontrol.automationui.TileAnnotation[1];
@@ -760,7 +760,7 @@ public class testTwoYsMakeACrossing
 
         open(alone, "OB-322 alone");
 
-        java.awt.image.BufferedImage single = paintedOnBlack(session.staticAnnotationFor(upper, true, true)
+        java.awt.image.BufferedImage single = paintedOnBlack(session.directions().staticAnnotationFor(upper, true, true)
             .withAllowedDirections());
 
         assertTrue(colouredIn(single, 10, 20, 22, 30) > 0, "a permanent Y on its own lost the arrow at its toe");

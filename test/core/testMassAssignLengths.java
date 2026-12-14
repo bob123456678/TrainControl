@@ -14,6 +14,7 @@ import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.GraphReducer;
+import org.traincontrol.automationui.SetupDirections;
 import org.traincontrol.automationui.SetupLengths;
 import org.traincontrol.automationui.TileAnnotation;
 import org.traincontrol.automationui.TileGraph.TileKey;
@@ -1473,7 +1474,7 @@ public class testMassAssignLengths
     {
         openARouteTileCrossroads();
 
-        assertTrue(session.getRoutes(key(2, 2)).size() > 1,
+        assertTrue(session.directions().getRoutes(key(2, 2)).size() > 1,
             "precondition: the route tile conducts one road, not two, so it is not the crossing shape at all");
 
         assertFalse(session.lengths().sharedSquaresALengthRuleReads().contains(key(2, 2)),
@@ -2552,7 +2553,7 @@ public class testMassAssignLengths
         session.initialize("Lengths");
         session.rebuild();
 
-        assertTrue(session.getRoutes(key(3, 2)).size() > 1,
+        assertTrue(session.directions().getRoutes(key(3, 2)).size() > 1,
             "precondition: this square does not carry two roads, so it cannot show what the second half of the rule"
             + " is for");
 
@@ -2707,14 +2708,14 @@ public class testMassAssignLengths
     {
         final Set<Object> graphs = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
 
-        // Every re-derivation ends by asking for the run leaders, so the graphs seen there count them.
+        // Every re-derivation ends by asking its directions for the run leaders, so the graphs seen there count them.
         session = new AutonomySession(folder)
         {
             @Override
-            public java.util.Map<TileKey, TileKey> runLeaders()
+            public SetupDirections directions()
             {
                 graphs.add(getGraph());
-                return super.runLeaders();
+                return super.directions();
             }
         };
 
@@ -2732,9 +2733,13 @@ public class testMassAssignLengths
 
         assertEquals(panel.getSelection().size(), 2, "precondition: the two squares were not picked out");
 
+        Object before = session.getGraph();
+
         graphs.clear();
 
         javax.swing.SwingUtilities.invokeAndWait(() -> panel.applyLengthAnswer(key(3, 1), 5));
+
+        graphs.remove(before);
 
         for (TileKey square : picked)
         {

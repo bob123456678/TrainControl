@@ -130,7 +130,7 @@ public class testFacingFollowsTheTrack
 
             // The premise the hand-written answer was derived from.  Asserted so that a layout or
             // reduction change says which square's track moved, rather than reading as a facing bug
-            assertEquals(describe(session.getRoutes(tile)), line[1],
+            assertEquals(describe(session.directions().getRoutes(tile)), line[1],
                 name + " no longer carries the track the expected facing was worked out from");
 
             // Every line, not the first one that disagrees: one wrong square is a square, five wrong squares is a rule.
@@ -188,7 +188,7 @@ public class testFacingFollowsTheTrack
 
             if (offered.isEmpty()) continue;
 
-            Map<RouteId, Route> routes = session.getRoutes(tile);
+            Map<RouteId, Route> routes = session.directions().getRoutes(tile);
 
             if (routes.isEmpty()) continue;
 

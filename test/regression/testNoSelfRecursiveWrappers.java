@@ -100,8 +100,6 @@ public class testNoSelfRecursiveWrappers
             "ui." },
         { "sessionImport", "src/org/traincontrol/automationui/SessionImport.java", "SessionImport", SESSION,
             "AutonomySession", "owner." },
-        { "sessionRuns", "src/org/traincontrol/automationui/SessionRuns.java", "SessionRuns", SESSION,
-            "AutonomySession", "owner." },
         { "k", "src/org/traincontrol/automationui/StoreCollections.java", "StoreCollections",
             "src/org/traincontrol/automationui/AutonomyCompanionStore.java", "AutonomyCompanionStore", "owner." },
         { "pageIndex", "src/org/traincontrol/automationui/PageIndex.java", "PageIndex",
@@ -151,6 +149,7 @@ public class testNoSelfRecursiveWrappers
         { "checks()", "SetupChecks" },
         { "guards()", "SetupGuards" },
         { "covered()", "CoveredSquares" },
+        { "directions()", "SetupDirections" },
     };
 
     /**
@@ -158,7 +157,7 @@ public class testNoSelfRecursiveWrappers
      * compiler accepts.  Methods are told apart by name AND number of arguments.
      *
      * MUTATION: in BackupAction, make `writeTheBackup` call `this.ui.backupData()`, and this fails; so does any other
-     * delegator calling its own name instead of its collaborator's (SessionRuns' `runs()`, LayoutEditorUndo's `undo()`,
+     * delegator calling its own name instead of its collaborator's (SessionImport's `importBundle()`, LayoutEditorUndo's `undo()`,
      * EditorTileMenus' `addFacingItems`, ...).
      */
     @Test
@@ -495,10 +494,20 @@ public class testNoSelfRecursiveWrappers
     @Test
     public void testASessionDelegatorDoesNotCallItself() throws Exception
     {
-        List<String> lines = java.util.Arrays.asList(
-            support.SourceOf.declaration("public class AutonomySession\n").split("\n"));
+        List<String> lines = new ArrayList<>(java.util.Arrays.asList(
+            support.SourceOf.declaration("public class AutonomySession\n").split("\n")));
 
-        String[] collaborators = {"sessionImport.", "SessionImport.", "sessionRuns."};
+        // And the parts' (FR-343): an overload handing to another of its name, caught calling itself (not a pair's loop)
+        for (String[] part : SESSION_PARTS)
+        {
+            lines.addAll(java.util.Arrays.asList(
+                support.SourceOf.declaration("public final class " + part[1] + "\n").split("\n")));
+        }
+
+        List<String> collaborators = new ArrayList<>(java.util.Arrays.asList("sessionImport.", "SessionImport.", ""));
+
+        // A part (FR-343) took the bodies the session handed away: a one-statement call into one is a hand-off too
+        for (String[] part : SESSION_PARTS) collaborators.add(part[0] + ".");
 
         int checked = 0;
 
@@ -525,11 +534,16 @@ public class testNoSelfRecursiveWrappers
 
             for (String collaborator : collaborators)
             {
-                if (statement.contains(collaborator + name + "(")) checked++;
+                // The bare collaborator: an overload handing to another of its name, called with no receiver
+                if (collaborator.isEmpty() ? !statement.replaceFirst("^return\\s+", "").startsWith(name + "(")
+                    : !statement.contains(collaborator + (collaborator.endsWith("().") ? "" : name + "("))) continue;
+
+                checked++;
+                break;
             }
         }
 
-        assertTrue(checked >= 8, "only " + checked + " of the session's delegators were found, so this checked almost"
+        assertTrue(checked >= 17, "only " + checked + " of the session's delegators were found, so this checked almost"
             + " nothing - the shape it looks for has probably changed");
     }
 

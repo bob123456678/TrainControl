@@ -412,7 +412,7 @@ public class testAnImportedFacingGuessCanStart
             // all, and so is nobody's to keep: left out.
             for (Map.Entry<DirectionKey, Direction> each : theirs.entrySet())
             {
-                session.setDirection(each.getKey().square(), each.getKey().getRouteId(), each.getValue());
+                session.directions().setDirection(each.getKey().square(), each.getKey().getRouteId(), each.getValue());
             }
 
             theirs.keySet().removeIf(key -> session.getStore().getTileDirection(key.square(), key.getRouteId()) == null);
@@ -455,7 +455,7 @@ public class testAnImportedFacingGuessCanStart
                 {
                     Direction asDrawn = baseline.getGraph().getDirection(tile, id);
 
-                    baseline.setDirection(tile, id, asDrawn == Direction.TOWARD_A ? Direction.TOWARD_B : Direction.TOWARD_A);
+                    baseline.directions().setDirection(tile, id, asDrawn == Direction.TOWARD_A ? Direction.TOWARD_B : Direction.TOWARD_A);
 
                     if (baseline.getStore().getTileDirection(tile, id) != null) break tuning;
                 }

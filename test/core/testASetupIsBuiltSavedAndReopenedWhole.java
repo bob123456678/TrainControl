@@ -276,9 +276,9 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
 
         // close the middle tile in one direction
         TileKey middle = onMain(2, 1);
-        RouteId route = session.getRoutes(middle).keySet().iterator().next();
+        RouteId route = session.directions().getRoutes(middle).keySet().iterator().next();
 
-        session.setDirection(middle, route, Direction.TOWARD_A);
+        session.directions().setDirection(middle, route, Direction.TOWARD_A);
 
         int forward = edgesBetween(11, 12);
         int backward = edgesBetween(12, 11);
@@ -296,15 +296,15 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
         session.open(Arrays.asList(runOfTrack()));
 
         TileKey middle = onMain(2, 1);
-        RouteId route = session.getRoutes(middle).keySet().iterator().next();
+        RouteId route = session.directions().getRoutes(middle).keySet().iterator().next();
 
         // THE SQUARE'S RUN, as a click sets it: a square of a run takes its run's direction (OB-361)
-        TileKey leader = session.runLeaders().get(middle);
+        TileKey leader = session.directions().runLeaders().get(middle);
 
-        session.setRunDirection(leader, route, Direction.TOWARD_A);
+        session.directions().setRunDirection(leader, route, Direction.TOWARD_A);
         assertNotNull(session.getStore().getTileDirection(middle, route));
 
-        session.setRunDirection(leader, route, Direction.BOTH);
+        session.directions().setRunDirection(leader, route, Direction.BOTH);
         assertNull(session.getStore().getTileDirection(middle, route),
             "back at the default, so nothing should be stored");
     }
@@ -324,7 +324,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
         Set<TileKey> selection = new LinkedHashSet<>(Arrays.asList(
             new TileKey("main", 2, 1), new TileKey("main", 3, 1)));
 
-        session.setDirection(selection, Direction.NONE);
+        session.directions().setDirection(selection, Direction.NONE);
 
         assertEquals(edgesBetween(11, 12), 0, "a closed run should carry nothing");
         assertEquals(edgesBetween(12, 11), 0);
@@ -332,7 +332,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
         // Connectivity is satisfied by closing just one tile, so ask the store whether EVERY tile recorded the edit.
         for (TileKey tile : selection)
         {
-            RouteId route = session.getRoutes(tile).keySet().iterator().next();
+            RouteId route = session.directions().getRoutes(tile).keySet().iterator().next();
 
             assertEquals(session.getStore().getTileDirection(tile, route), Direction.NONE,
                 "bulk edit skipped " + tile + " - a forty-tile selection would leave most of it untouched");

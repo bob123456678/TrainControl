@@ -338,7 +338,7 @@ public class testStandingRulesAnswerAsTheDoorsDo
 
                             if (bar != null) session.setBarredArrivals(approach, java.util.Collections.singleton(bar));
 
-                            session.setRunDirection(approach, THE_ROAD, way);
+                            session.directions().setRunDirection(approach, THE_ROAD, way);
 
                             Layout railway = scenario.build();
 

@@ -261,14 +261,14 @@ final class StationPicture extends JPanel
             boolean shut = session.getGraph().runsPointingOppositeWays().values().stream()
                 .anyMatch(run -> run.getTiles().contains(beside));
 
-            for (TileAnnotation.Mark road : session.directionMarks(beside))
+            for (TileAnnotation.Mark road : session.directions().directionMarks(beside))
             {
                 kept.add(shut ? new TileAnnotation.Mark(road.getA(), road.getB(), Direction.NONE) : road);
             }
 
-            if (!kept.isEmpty() && !session.isDisabledLink(beside))
+            if (!kept.isEmpty() && !session.directions().isDisabledLink(beside))
             {
-                nextMarks.put(side, new TileAnnotation(kept, -1, false, null, false, session.isCurveSquare(beside), false, null,
+                nextMarks.put(side, new TileAnnotation(kept, -1, false, null, false, session.directions().isCurveSquare(beside), false, null,
                     true).withAllowedDirections());
             }
         }
@@ -279,7 +279,7 @@ final class StationPicture extends JPanel
     /** The station's square with every arrow, whatever the diagram's settings (MT-1106); the ways in are ours. */
     private void drawStation()
     {
-        TileAnnotation diagram = session.staticAnnotations(Collections.singleton(showing), true, true).get(showing);
+        TileAnnotation diagram = session.directions().staticAnnotations(Collections.singleton(showing), true, true).get(showing);
         drawn = diagram == null ? null : diagram.withoutArrivals().withSmallerIcon(diagram.isCurved() ? 1f : ICON);
         square.setAutonomyAnnotation(drawn);
     }
@@ -299,11 +299,11 @@ final class StationPicture extends JPanel
 
         if (session.getGraph() == null || !session.getGraph().getTiles().containsKey(beside)) return false;
 
-        for (TilePorts.Route road : session.getRoutes(tile).values())
+        for (TilePorts.Route road : session.directions().getRoutes(tile).values())
         {
             if (road.getA() != side && road.getB() != side) continue;
 
-            for (TilePorts.Route theirs : session.getRoutes(beside).values())
+            for (TilePorts.Route theirs : session.directions().getRoutes(beside).values())
             {
                 if (theirs.getA() == side.opposite() || theirs.getB() == side.opposite()) return true;
             }
@@ -390,7 +390,7 @@ final class StationPicture extends JPanel
         // None on a square that is no station (OB-441)
         boolean wayIn = false;
 
-        for (TileAnnotation.Arrival arrival : session.arrivalMarks(showing)) wayIn |= arrival.getSide() == side;
+        for (TileAnnotation.Arrival arrival : session.directions().arrivalMarks(showing)) wayIn |= arrival.getSide() == side;
 
         if (!wayIn) return;
 
@@ -403,7 +403,7 @@ final class StationPicture extends JPanel
     {
         Side other = null;
 
-        for (TilePorts.Route road : session.getRoutes(showing).values())
+        for (TilePorts.Route road : session.directions().getRoutes(showing).values())
         {
             if (road.getA() == side) other = road.getB();
             else if (road.getB() == side) other = road.getA();

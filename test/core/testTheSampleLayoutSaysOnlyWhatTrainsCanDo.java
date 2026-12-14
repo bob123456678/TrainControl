@@ -189,7 +189,7 @@ public class testTheSampleLayoutSaysOnlyWhatTrainsCanDo
         panel.refresh();
 
         java.util.Map<TileKey, TileAnnotation> diagram =
-            session.staticAnnotations(session.getGraph().getTiles().keySet(), true, false);
+            session.directions().staticAnnotations(session.getGraph().getTiles().keySet(), true, false);
 
         List<String> differ = new ArrayList<>();
 
@@ -246,7 +246,7 @@ public class testTheSampleLayoutSaysOnlyWhatTrainsCanDo
         assertEquals(first.getStore().getTileDirection(square(10, 3), new RouteId(0, 0)), Direction.TOWARD_A, "10,3 is"
             + " not stored one way, toward the north, as the rest of its run is");
 
-        for (TileKey square : first.runs().get(square(10, 3)).getTiles())
+        for (TileKey square : first.directions().runs().get(square(10, 3)).getTiles())
         {
             assertNotNull(first.getStore().getTileDirection(square, new RouteId(0, 0)), square + " of the run is not"
                 + " stored one way");
@@ -286,15 +286,15 @@ public class testTheSampleLayoutSaysOnlyWhatTrainsCanDo
 
         for (TileKey arrow : new ArrayList<>(fresh.getGraph().getTiles().keySet()))
         {
-            if (fresh.directionMarks(arrow).isEmpty() || fresh.followsItsRun(arrow)) continue;
+            if (fresh.directions().directionMarks(arrow).isEmpty() || fresh.directions().followsItsRun(arrow)) continue;
 
             // An s88 square's click opens Station Settings and changes no arrow (OB-472)
             if (fresh.isSensorSquare(arrow)) continue;
 
-            TileKey leader = fresh.runLeaders().get(arrow);
+            TileKey leader = fresh.directions().runLeaders().get(arrow);
 
             java.util.Set<TileKey> itself = leader == null ? Collections.singleton(arrow)
-                : new java.util.HashSet<>(fresh.runs().get(leader).getTiles());
+                : new java.util.HashSet<>(fresh.directions().runs().get(leader).getTiles());
 
             java.util.Map<TileKey, String> before = everyArrow(fresh, panel[0]);
 
@@ -349,15 +349,15 @@ public class testTheSampleLayoutSaysOnlyWhatTrainsCanDo
 
         fresh.takeSquaresBroughtToTheirArrows();
 
-        assertTrue(fresh.setOneWayRun(square(10, 3), square(5, 1)) > 0, "precondition: no track from 10,3 to 5,1");
+        assertTrue(fresh.directions().setOneWayRun(square(10, 3), square(5, 1)) > 0, "precondition: no track from 10,3 to 5,1");
 
         for (TileKey clicked : new TileKey[] {square(10, 3), square(5, 1)})
         {
-            TileKey leader = fresh.runLeaders().get(clicked);
+            TileKey leader = fresh.directions().runLeaders().get(clicked);
 
             assertNotNull(leader, "precondition: " + clicked + " is no plain track");
 
-            for (TileKey square : fresh.runs().get(leader).getTiles())
+            for (TileKey square : fresh.directions().runs().get(leader).getTiles())
             {
                 assertNotNull(fresh.getStore().getTileDirection(square, new RouteId(0, 0)), square + ", on the run of "
                     + clicked + " clicked with the One-Way tool, was left both ways");
@@ -399,7 +399,7 @@ public class testTheSampleLayoutSaysOnlyWhatTrainsCanDo
     {
         java.util.Map<TileKey, String> out = new java.util.LinkedHashMap<>();
 
-        java.util.Map<TileKey, TileAnnotation> diagram = on.staticAnnotations(on.getGraph().getTiles().keySet(), true, true);
+        java.util.Map<TileKey, TileAnnotation> diagram = on.directions().staticAnnotations(on.getGraph().getTiles().keySet(), true, true);
 
         for (TileKey square : on.getGraph().getTiles().keySet())
         {

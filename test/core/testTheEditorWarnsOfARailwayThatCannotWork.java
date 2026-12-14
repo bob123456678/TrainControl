@@ -164,7 +164,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         TileKey sensor = onMain(1, 1);
 
-        session.getStore().setTileDirection(sensor, session.getRoutes(sensor).keySet().iterator().next(),
+        session.getStore().setTileDirection(sensor, session.directions().getRoutes(sensor).keySet().iterator().next(),
             Direction.TOWARD_A);
         session.rebuild();
 
@@ -321,7 +321,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
         session.rebuild();
 
         // ONE WAY EAST EITHER SIDE OF IT: no copy of Beta faces west
-        session.setDirection(new LinkedHashSet<>(Arrays.asList(new TileKey("main", 2, 1), new TileKey("main", 4, 1))),
+        session.directions().setDirection(new LinkedHashSet<>(Arrays.asList(new TileKey("main", 2, 1), new TileKey("main", 4, 1))),
             Direction.TOWARD_A);
 
         assertEquals(session.getStore().getTileDirection(new TileKey("main", 2, 1), new RouteId(0, 0)), Direction.TOWARD_A,
@@ -356,14 +356,14 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
         session.setFacing(beta, org.traincontrol.automationui.TilePorts.Side.W);
         session.rebuild();
 
-        session.setRunDirection(west, new RouteId(0, 0), Direction.TOWARD_A);
+        session.directions().setRunDirection(west, new RouteId(0, 0), Direction.TOWARD_A);
 
         assertTrue(findingAt(org.traincontrol.automationui.AutonomyChecks.TRAIN_FACES_TRACK_TOWARDS_IT,
             org.traincontrol.automationui.AutonomyChecks.Severity.WARNING, beta), "a placed train facing track that runs"
             + " only towards it is not a warning: " + session.checks().check());
 
         // CLOSED INSTEAD: nothing arrives by that side
-        session.setRunDirection(west, new RouteId(0, 0), Direction.NONE);
+        session.directions().setRunDirection(west, new RouteId(0, 0), Direction.NONE);
 
         assertFalse(findingAt(org.traincontrol.automationui.AutonomyChecks.TRAIN_FACES_TRACK_TOWARDS_IT,
             org.traincontrol.automationui.AutonomyChecks.Severity.WARNING, beta), "track closed ahead of a train was"
@@ -387,7 +387,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
         TileKey beta = onMain(3, 1);
 
         // EAST OF BETA, ONE WAY TOWARDS IT: a train arriving from the west cannot go on, one from the east can
-        session.setDirection(new TileKey("main", 4, 1), new RouteId(0, 0), Direction.TOWARD_B);
+        session.directions().setDirection(new TileKey("main", 4, 1), new RouteId(0, 0), Direction.TOWARD_B);
         session.rebuild();
 
         org.traincontrol.automationui.AutonomyChecks.Finding trapped = null;
@@ -429,7 +429,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         TileKey beta = onMain(3, 1);
 
-        session.setDirection(new TileKey("main", 4, 1), new RouteId(0, 0), Direction.TOWARD_B);
+        session.directions().setDirection(new TileKey("main", 4, 1), new RouteId(0, 0), Direction.TOWARD_B);
         session.rebuild();
 
         org.traincontrol.automationui.AutonomyChecks.Finding before = trappedAt(beta);
@@ -469,8 +469,8 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
         TileKey east = onMain(4, 1);
 
         // ONE WAY TOWARDS BETA FROM BOTH SIDES: trapped from the east and the west, and closing both would leave no way in
-        session.setDirection(west, new RouteId(0, 0), Direction.TOWARD_A);
-        session.setDirection(east, new RouteId(0, 0), Direction.TOWARD_B);
+        session.directions().setDirection(west, new RouteId(0, 0), Direction.TOWARD_A);
+        session.directions().setDirection(east, new RouteId(0, 0), Direction.TOWARD_B);
         session.rebuild();
 
         org.traincontrol.automationui.AutonomyChecks.Finding both = trappedAt(beta);
@@ -510,7 +510,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         // A PLAIN POINT, trapped from the west, where trains from 1,1 arrive: nothing is sent there, so nothing is said
         session.setBarredArrivals(beta, new LinkedHashSet<Side>());
-        session.setDirection(west, new RouteId(0, 0), Direction.BOTH);
+        session.directions().setDirection(west, new RouteId(0, 0), Direction.BOTH);
         session.setStation(beta, false);
         session.rebuild();
 
@@ -534,7 +534,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         TileKey beta = onMain(3, 1);
 
-        session.setDirection(new TileKey("main", 4, 1), new RouteId(0, 0), Direction.TOWARD_B);
+        session.directions().setDirection(new TileKey("main", 4, 1), new RouteId(0, 0), Direction.TOWARD_B);
         session.rebuild();
 
         assertNotNull(trappedAt(beta), "precondition: a train arriving at 3,1 from the west is not reported trapped: "
@@ -832,13 +832,13 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
             far.add(new TileKey("main", x, 1));
         }
 
-        session.setDirection(far, Direction.TOWARD_A);
+        session.directions().setDirection(far, Direction.TOWARD_A);
         session.rebuild();
 
         String outA = String.valueOf(session.checks().destinationCopiesWithNoWayOut());
         String inA = String.valueOf(session.checks().destinationCopiesWithNoWayIn());
 
-        session.setDirection(far, Direction.TOWARD_B);
+        session.directions().setDirection(far, Direction.TOWARD_B);
         session.rebuild();
 
         String outB = String.valueOf(session.checks().destinationCopiesWithNoWayOut());
@@ -861,7 +861,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         // THE TRAPPING DIRECTION, PUT BACK FIRST: `subjectsOf` asks `check()` about the CURRENT state, which is
         // whatever the last `setDirection` set, and which of the two traps the arrival is the tile's business.
-        session.setDirection(far, outA.contains("Middle") ? Direction.TOWARD_A : Direction.TOWARD_B);
+        session.directions().setDirection(far, outA.contains("Middle") ? Direction.TOWARD_A : Direction.TOWARD_B);
         session.rebuild();
 
         assertFalse(subjectsOf(org.traincontrol.automationui.AutonomyChecks.COPY_NO_WAY_OUT).isEmpty(),
@@ -1145,7 +1145,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
             + "one-way below proves nothing");
 
         // Trains may run only eastward over the second half.
-        assertTrue(session.setOneWayRun(middle, east) > 0,
+        assertTrue(session.directions().setOneWayRun(middle, east) > 0,
             "precondition: the run east could not be made one-way, so the shape this test is about "
             + "was never built");
 
@@ -1195,7 +1195,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         // Trains may run only EASTWARD over the western half, so the middle square can be arrived at
         // from the west but not departed to it.
-        assertTrue(session.setOneWayRun(west, middle) > 0,
+        assertTrue(session.directions().setOneWayRun(west, middle) > 0,
             "precondition: the western run could not be made one-way");
 
         session.rebuild();
@@ -1358,7 +1358,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
         assertFalse(strandedNames().contains("Middle"),
             "precondition: with track both ways Middle already reaches no station: " + strandedNames());
 
-        assertTrue(session.setOneWayRun(middle, west) > 0, "precondition: the run west of Middle could not be made one-way");
+        assertTrue(session.directions().setOneWayRun(middle, west) > 0, "precondition: the run west of Middle could not be made one-way");
         session.rebuild();
 
         assertEquals(session.arrivalSides(middle), Arrays.asList(Side.E),
@@ -1629,7 +1629,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
         session.setBarredArrivals(station,
             new java.util.LinkedHashSet<>(session.arrivalSides(station)));
 
-        assertTrue(session.shutStations().containsKey(station),
+        assertTrue(session.directions().shutStations().containsKey(station),
             "a station no train can reach is not being noticed");
 
         boolean reported = false;

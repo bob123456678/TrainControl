@@ -1078,10 +1078,10 @@ public final class StationSettingsWindow extends StationWindowBase
     {
         final TileKey square = mark.square;
         String name = editor.describeTile(square);
-        Map<RouteId, TilePorts.Route> routes = editor.session.getRoutes(square);
+        Map<RouteId, TilePorts.Route> routes = editor.session.directions().getRoutes(square);
         List<TilePorts.Side> arms = EditorClicks.armsOf(routes);
         int at = arms.indexOf(mark.side);
-        if (!editor.session.canCarryDirection(square) || at < 0) return said(null, I18n.f("autosetup.ui.stationPicNextCannot", name));
+        if (!editor.session.directions().canCarryDirection(square) || at < 0) return said(null, I18n.f("autosetup.ui.stationPicNextCannot", name));
 
         // As the picture shows it: a run pointing opposite ways is drawn closed, whatever the square stores
         final boolean open = mark.open;

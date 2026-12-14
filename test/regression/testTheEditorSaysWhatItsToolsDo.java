@@ -1340,7 +1340,7 @@ public class testTheEditorSaysWhatItsToolsDo
             + railway.getStore().isStation(tile) + standing + railway.isInTheDrawnArea(tile)
             + (caption == null ? "-" : String.valueOf(caption.equals(tile)))
             + (railway.getStore().getPortalPartner(tile) != null) + "|"
-            + (live ? railway.canCarryDirection(tile) + "," + railway.getRoutes(tile).size() + ","
+            + (live ? railway.directions().canCarryDirection(tile) + "," + railway.directions().getRoutes(tile).size() + ","
                 + railway.getGraph().sharesAnArm(tile) : "") + "|"
             + (standing ? String.valueOf(railway.facingChoices(tile).size()) : "");
     }
