@@ -22,9 +22,7 @@ import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.util.I18n;
 
-/**
- * A session's imports: a legacy autonomy.json, an exported bundle, and telling the two apart (FR-136).
- */
+/** A session's imports: a legacy autonomy.json, an exported bundle, and telling the two apart (FR-136). */
 public final class SessionImport
 {
     private final AutonomySession owner;
