@@ -70,7 +70,7 @@ public final class UpdateFlow
     /**
      * Fetches the latest release info from github
      * @param repo "username/repo_name"
-     * @throws java.io.IOException
+     * @throws java.io.IOException 
      */
     public static JSONObject getLatestReleaseInfo(String repo) throws IOException, Exception
     {
