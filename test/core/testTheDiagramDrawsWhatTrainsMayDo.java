@@ -1249,6 +1249,123 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
     }
 
     /**
+     * Trains listed by a side of a double-curve station's other curve (FR-260), as an older version saved them: the load
+     * says so once, and the next save drops them (OB-609).
+     *
+     * MUTATION: leave the lists out of `AutonomySession.arrivalsOffTheContact`, or keep their rows in
+     * `forgetArrivalsThatNoLongerExist`, and this fails.
+     */
+    @Test
+    public void testTrainsListedOnADoubleCurvesOtherCurveAreSaidOnceAndDroppedOnSave() throws Exception
+    {
+        LayoutDiagram page = doubleCurveCrossroads(0);
+
+        session.open(Arrays.asList(page));
+        session.initialize("listed");
+
+        TileKey curve = onMain(2, 2);
+
+        session.setStation(curve, true);
+        session.setWhichTrains(curve, Side.W, false, AutonomySession.WhichTrains.WHITELIST, Arrays.asList("Somebody"));
+
+        assertTrue(session.hasTrainsBySide(curve), "precondition: the station has no trains listed by side");
+
+        session.getStore().save();
+
+        AutonomySession reopened = new AutonomySession(layout);
+
+        reopened.open(Arrays.asList(page));
+
+        List<String> said = reopened.takeSquaresBroughtToTheirArrows();
+
+        assertEquals(java.util.Collections.frequency(said, org.traincontrol.util.I18n.f("autosetup.log.arrivalOffTheContact",
+            reopened.describeTile(curve), "2,2", "main")), 1, "the load does not say once that the trains listed by the"
+            + " curve without the contact are ignored: " + said);
+        assertTrue(reopened.takeSquaresBroughtToTheirArrows().isEmpty(), "the load says it twice");
+
+        reopened.save();
+
+        assertFalse(reopened.hasTrainsBySide(curve), "the save keeps the trains listed by the curve without the contact: "
+            + reopened.getPointProperty(curve, org.traincontrol.automation.Point.TRAINS_BY_SIDE));
+    }
+
+    /**
+     * And a train at it leaves only by that curve (OB-609): no edge starts from the double curve by its other one, in
+     * every orientation.
+     *
+     * MUTATION: in `GraphReducer.walkEdges`, start from the double curve by either arc again, and this fails.
+     */
+    @Test
+    public void testADoubleCurveStationIsLeftByItsContactCurveOnly() throws Exception
+    {
+        for (int orientation = 0; orientation < 4; orientation++)
+        {
+            session = new AutonomySession(layout);
+
+            LayoutDiagram page = doubleCurveCrossroads(orientation);
+
+            session.open(Arrays.asList(page));
+            session.initialize("leaves " + orientation);
+
+            TileKey curve = aStationAmongTurningStations();
+
+            Set<Side> contact = contactRoadOnTheArt(page.getComponent(2, 2), orientation), left = new LinkedHashSet<>();
+
+            for (org.traincontrol.automationui.GraphReducer.ReducedEdge edge : session.getReducer().getEdges())
+            {
+                if (curve.equals(edge.getStart())) left.add(edge.getExitSide());
+            }
+
+            assertEquals(left, contact, "a double-curve station turned " + orientation + " is left by other sides than its"
+                + " curve with the contact");
+        }
+    }
+
+    /**
+     * A double curve with track only on its curve without the contact is no stop (OB-609): no Point but an isolated
+     * sensor, and a station there is said at load to be one no longer.
+     *
+     * MUTATION: in `GraphReducer.hasAnyConnection`, count track by either arc again, or drop the sentence for it in
+     * `AutonomySession.arrivalsOffTheContact`, and this fails.
+     */
+    @Test
+    public void testADoubleCurveWithTrackOnItsOtherCurveOnlyIsNoStop() throws Exception
+    {
+        LayoutDiagram page = new LayoutDiagram("main", 6, 6, null, null);
+
+        Diagrams.put(page, componentType.FEEDBACK, 2, 1, 1, 21, 21);
+        Diagrams.feedback(page, 1, 2, 22, 22);
+        page.addComponent(componentType.FEEDBACK_DOUBLE_CURVE, 2, 2, 0, 0, 25, 25, accessoryDecoderType.MM2, null);
+        page.setPageId("1");
+
+        Set<Side> contact = contactRoadOnTheArt(page.getComponent(2, 2), 0);
+
+        assertFalse(contact.contains(Side.N) || contact.contains(Side.W), "precondition: the track is on the contact's"
+            + " curve " + contact);
+
+        session.open(Arrays.asList(page));
+        session.initialize("other curve only");
+
+        TileKey curve = onMain(2, 2);
+
+        // As an older version saved it, a station
+        session.getStore().setStation(curve, true);
+        session.getStore().save();
+
+        AutonomySession reopened = new AutonomySession(layout);
+
+        reopened.open(Arrays.asList(page));
+
+        assertFalse(reopened.getReducer().getPoints().containsKey(curve), "the double curve is still a Point");
+        assertEquals(reopened.getReducer().getIsolatedFeedbackTiles(), 1, "the double curve is not an isolated sensor");
+
+        List<String> said = reopened.takeSquaresBroughtToTheirArrows();
+
+        assertTrue(said.contains(org.traincontrol.util.I18n.f("autosetup.log.stationOffTheContact",
+            reopened.describeTile(curve), "2,2", "main")), "the load does not say the station is no longer a stop: " + said);
+    }
+
+    /**
      * A station on a double-curve sensor is drawn on the curve that carries the contact (MT-712), read off the art (the
      * white inside the contact's ring), so the claim cannot agree with a wrong rule about which road that is.
      *
