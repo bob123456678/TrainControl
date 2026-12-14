@@ -1906,20 +1906,15 @@ public class AutonomyCompanionStore
         return filled;
     }
 
-    /**
-     * One incoming shared field in this layout's page ids, only the PIECES naming a page not here taken out, read by
-     * its shape in `HELD_FIELDS` (a station named "2" is not a page id): keyed fields drop an entry with a foreign KEY;
-     * square and page lists translate each member, dropping a foreign one.  A square on a page the file's record does
-     * not name stays.
-     *
-     * @param theirIdToMine their id to mine, null for a page not here; null to translate nothing
-     */
+    /** One incoming shared field in this layout's page ids, only the pieces naming a page not here taken out. */
     private static Object intoThisLayoutsPages(String field, Object value, Map<String, String> theirIdToMine)
     {
+        // Read by its shape in `HELD_FIELDS` (a station named "2" is not a page id); a null map translates nothing
         Held shape = theirIdToMine == null ? null : HELD_FIELDS.get(field);
 
         if (shape == null) return value;
 
+        // Lists translate each member, dropping a foreign one; keyed fields drop an entry with a foreign KEY
         if (shape == Held.SQUARE_LIST || shape == Held.PAGE_LIST)
         {
             if (!(value instanceof JSONArray)) return value;
