@@ -104,6 +104,8 @@ public class testNoSelfRecursiveWrappers
             "AutonomySession", "owner." },
         { "k", "src/org/traincontrol/automationui/StoreCollections.java", "StoreCollections",
             "src/org/traincontrol/automationui/AutonomyCompanionStore.java", "AutonomyCompanionStore", "owner." },
+        { "pageIndex", "src/org/traincontrol/automationui/PageIndex.java", "PageIndex",
+            "src/org/traincontrol/automationui/AutonomyCompanionStore.java", "AutonomyCompanionStore", "owner." },
         { "selectionOps", "src/org/traincontrol/gui/layouteditor/LayoutEditorSelection.java", "LayoutEditorSelection", EDITOR,
             "LayoutEditor", "editor." },
         { "reshapeOps", "src/org/traincontrol/gui/layouteditor/LayoutEditorReshape.java", "LayoutEditorReshape", EDITOR,

@@ -1026,7 +1026,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
 
         // Its entries are in memory under RAW ID keys, since pageOf has no name to resolve id 2 to; that is why they
         // look like squares that do not exist, and exactly the state in which they must not be deleted.
-        assertFalse(partial.getStore().pagesNotLoaded(
+        assertFalse(partial.getStore().pages().pagesNotLoaded(
                 java.util.Collections.singletonList("main")).isEmpty(),
             "the store cannot tell that a page it knows about is missing, so the guard below has "
             + "nothing to act on and this test proves nothing");

@@ -31,7 +31,7 @@ public class LayoutPageEdit
     {
         try
         {
-            return session == null ? 0 : session.getStore().highestPageIdSeen();
+            return session == null ? 0 : session.getStore().pages().highestPageIdSeen();
         }
         catch (RuntimeException e)
         {

@@ -57,14 +57,14 @@ public class testAnImportKeepsOnlyThisLayoutsPages
 
         AutonomyCompanionStore store = new AutonomyCompanionStore(mine);
 
-        store.setPageIds(pages("Page 1", "0"));
+        store.pages().setPageIds(pages("Page 1", "0"));
 
         store.setPointName(new TileKey("Page 1", 5, 5), "Already Mine");
 
         store.importBundle("Theirs", bundle);
 
         // THE QUESTION EVERY SAVE ASKS.
-        List<String> missing = store.pagesNotLoaded(Collections.singletonList("Page 1"));
+        List<String> missing = store.pages().pagesNotLoaded(Collections.singletonList("Page 1"));
 
         assertFalse(missing.contains("2 - Bottom"),
             "after importing an export of a two-page railway into a one-page layout, the store reports"
@@ -113,13 +113,13 @@ public class testAnImportKeepsOnlyThisLayoutsPages
         // ... and opened again with "Away" not loaded, which is what an unhydrated page looks like.
         AutonomyCompanionStore store = opened(pages("Page 1", "0"));
 
-        assertTrue(store.pagesNotLoaded(Collections.singletonList("Page 1")).contains("Away"),
+        assertTrue(store.pages().pagesNotLoaded(Collections.singletonList("Page 1")).contains("Away"),
             "precondition: the layout's own unloaded page is not recorded as missing before the import,"
             + " so there is no protection here for the import to take away");
 
         store.importBundle("Theirs", anExportOfTwoPages());
 
-        List<String> missing = store.pagesNotLoaded(Collections.singletonList("Page 1"));
+        List<String> missing = store.pages().pagesNotLoaded(Collections.singletonList("Page 1"));
 
         assertTrue(missing.contains("Away"),
             "an import dropped a page this layout already had and simply could not load - " + missing
@@ -147,7 +147,7 @@ public class testAnImportKeepsOnlyThisLayoutsPages
 
         theirPages.put("Main", "2");
 
-        source.setPageIds(theirPages);
+        source.pages().setPageIds(theirPages);
         source.setPointName(new TileKey("Yard", 5, 5), "Yard Platform");
         source.setPointName(new TileKey("Main", 1, 1), "Came Across");
         source.createConfiguration("Theirs", null);
@@ -158,7 +158,7 @@ public class testAnImportKeepsOnlyThisLayoutsPages
 
         AutonomyCompanionStore store = new AutonomyCompanionStore(mine);
 
-        store.setPageIds(pages("Main", "1"));
+        store.pages().setPageIds(pages("Main", "1"));
 
         store.importBundle("Theirs", bundle);
 
@@ -182,7 +182,7 @@ public class testAnImportKeepsOnlyThisLayoutsPages
 
         AutonomyCompanionStore store = new AutonomyCompanionStore(mine);
 
-        store.setPageIds(pages("Main", "1"));
+        store.pages().setPageIds(pages("Main", "1"));
 
         store.importBundle("Theirs", bundle);
 
@@ -215,7 +215,7 @@ public class testAnImportKeepsOnlyThisLayoutsPages
             "the unloaded page Away's own station name was read onto Main, because their Main carries Away's"
             + " id and the page record merged by id (TDR-A1)");
 
-        assertTrue(store.pagesNotLoaded(Collections.singletonList("Main")).contains("Away"),
+        assertTrue(store.pages().pagesNotLoaded(Collections.singletonList("Main")).contains("Away"),
             "Away, a page this layout has and cannot load right now, stopped being reported as not loaded -"
             + " the protection for a OneDrive page still downloading is gone (TDR-A1)");
 
@@ -241,7 +241,7 @@ public class testAnImportKeepsOnlyThisLayoutsPages
 
         AutonomyCompanionStore source = new AutonomyCompanionStore(theirs);
 
-        source.setPageIds(pages("Away", "1"));
+        source.pages().setPageIds(pages("Away", "1"));
         source.setPointName(new TileKey("Away", 5, 5), "Their Away");
         source.createConfiguration("Theirs", null);
 
@@ -274,7 +274,7 @@ public class testAnImportKeepsOnlyThisLayoutsPages
 
         theirPages.put("Yard", "3");
 
-        source.setPageIds(theirPages);
+        source.pages().setPageIds(theirPages);
         source.setPointName(new TileKey("Main", 1, 1), "2");
         source.setBlockingPoints(new TileKey("Main", 1, 1),
             Arrays.asList(new TileKey("Main", 2, 2), new TileKey("Yard", 3, 3)));
@@ -282,7 +282,7 @@ public class testAnImportKeepsOnlyThisLayoutsPages
 
         AutonomyCompanionStore store = new AutonomyCompanionStore(mine);
 
-        store.setPageIds(pages("Main", "4"));
+        store.pages().setPageIds(pages("Main", "4"));
 
         store.importBundle("Theirs", source.exportBundle("Theirs"));
 
@@ -339,7 +339,7 @@ public class testAnImportKeepsOnlyThisLayoutsPages
 
         AutonomyCompanionStore store = new AutonomyCompanionStore(mine);
 
-        store.setPageIds(pages("Main", "1"));
+        store.pages().setPageIds(pages("Main", "1"));
 
         store.importBundle("Theirs", bundle);
 
@@ -366,7 +366,7 @@ public class testAnImportKeepsOnlyThisLayoutsPages
 
         two.put("2 - Bottom", "1");
 
-        source.setPageIds(two);
+        source.pages().setPageIds(two);
         source.setPointName(new TileKey("Page 1", 1, 1), "Came Across");
         source.setPointName(new TileKey("2 - Bottom", 2, 2), "Somewhere Else");
 
@@ -393,7 +393,7 @@ public class testAnImportKeepsOnlyThisLayoutsPages
 
         both.put("Away", "7");
 
-        before.setPageIds(both);
+        before.pages().setPageIds(both);
         before.setPointName(square, name);
 
         if (awayHolds) before.setPointName(new TileKey("Away", 3, 3), "Waiting To Download");
@@ -408,7 +408,7 @@ public class testAnImportKeepsOnlyThisLayoutsPages
     {
         AutonomyCompanionStore store = new AutonomyCompanionStore(mine);
 
-        store.setPageIds(pages);
+        store.pages().setPageIds(pages);
         store.load();
 
         return store;
@@ -419,7 +419,7 @@ public class testAnImportKeepsOnlyThisLayoutsPages
     {
         AutonomyCompanionStore source = new AutonomyCompanionStore(theirs);
 
-        source.setPageIds(pages("Main", "7"));
+        source.pages().setPageIds(pages("Main", "7"));
         source.setPointName(new TileKey("Main", 4, 4), name);
         source.createConfiguration("Theirs", null);
 

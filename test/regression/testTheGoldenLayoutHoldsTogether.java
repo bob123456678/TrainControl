@@ -90,7 +90,7 @@ public class testTheGoldenLayoutHoldsTogether
 
         store = new AutonomyCompanionStore(working);
 
-        store.setPageIds(pageIds());
+        store.pages().setPageIds(pageIds());
         store.load();
     }
 
@@ -253,7 +253,7 @@ public class testTheGoldenLayoutHoldsTogether
 
         // Asked of the store's own detection (`pageIdConflicts`, populated at load) rather than recomputed, which would
         // be a second opinion about the same question.
-        Map<String, String> conflicts = store.getPageIdConflicts();
+        Map<String, String> conflicts = store.pages().getPageIdConflicts();
 
         assertTrue(conflicts.isEmpty(),
             "the autonomy setup and the layout index disagree about which page is which.  Every "
