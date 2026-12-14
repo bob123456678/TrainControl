@@ -305,7 +305,7 @@ public final class PathLocks
             try
             {
             // Stood on the path's start by the claim's holder.
-            if (stood != null) owner.moveToCopy(stood, path.get(0).getStart(), loc);
+            if (stood != null) owner.journeys().moveToCopy(stood, path.get(0).getStart(), loc);
 
             for (Edge e : path)
             {
@@ -541,7 +541,7 @@ public final class PathLocks
 
             // Provably at its start, even on a path looping back through it.  Re-reserved, not placed, so a train on
             // several points is not swept down to this one.
-            owner.standBack(path.get(0).getStart(), stood, loc);
+            owner.journeys().standBack(path.get(0).getStart(), stood, loc);
         }
 
         String accList = String.join(", ", misconfigured);

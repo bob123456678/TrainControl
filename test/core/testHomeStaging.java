@@ -5557,7 +5557,7 @@ public class testHomeStaging
 
         turns.put(LOC_A, "HS A");
 
-        assertEquals(layout.turnedOnArrivalAt(LOC_A), "HS A", "precondition: the record was not written");
+        assertEquals(layout.journeys().turnedOnArrivalAt(LOC_A), "HS A", "precondition: the record was not written");
 
         // THROUGH THE DOOR THE OPERATOR USES: `renameLoc` is what has to remember the record, and pinning
         // `locRenamed` alone left the call site as the only thing that could be wrong.
@@ -5566,8 +5566,8 @@ public class testHomeStaging
         // PUT BACK WHATEVER HAPPENS: the locomotive database is shared with every other class in this suite.
         try
         {
-            assertNull(layout.turnedOnArrivalAt(LOC_A), "the record still answers under the old name");
-            assertEquals(layout.turnedOnArrivalAt("HS renamed"), "HS A",
+            assertNull(layout.journeys().turnedOnArrivalAt(LOC_A), "the record still answers under the old name");
+            assertEquals(layout.journeys().turnedOnArrivalAt("HS renamed"), "HS A",
                 "the turn was lost by the rename, so the train keeps the facing it drove in with");
         }
         finally
@@ -5578,7 +5578,7 @@ public class testHomeStaging
 
         layout.locDeleted(loc(LOC_A));
 
-        assertNull(layout.turnedOnArrivalAt(LOC_A),
+        assertNull(layout.journeys().turnedOnArrivalAt(LOC_A),
             "the record survives the locomotive, so a later one given the same name inherits a turn it never made");
     }
 

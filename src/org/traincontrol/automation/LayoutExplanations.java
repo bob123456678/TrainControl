@@ -45,7 +45,7 @@ public final class LayoutExplanations
     /** Why a train may neither carry on out of the copy it stands on nor turn on its square (FR-260), or null. */
     private String whyItCannotGoOnNorTurn(Point at, Locomotive loc)
     {
-        return owner.turningCopyBarring(at, loc) == null || owner.setsOffFrom(at, loc) != at ? null
+        return owner.journeys().turningCopyBarring(at, loc) == null || owner.journeys().setsOffFrom(at, loc) != at ? null
             : I18n.f("autolayout.why.startMayNotRunThroughNorTurn", Layout.placeNameOf(at));
     }
 
@@ -60,7 +60,7 @@ public final class LayoutExplanations
 
         if (refused != null) return refused;
 
-        return whyItReachesNoStation(owner.setsOffFrom(owner.getLocomotiveLocation(loc), loc));
+        return whyItReachesNoStation(owner.journeys().setsOffFrom(owner.getLocomotiveLocation(loc), loc));
     }
 
     /**
@@ -90,14 +90,14 @@ public final class LayoutExplanations
         if (refused != null)
         {
             // Switched off, or no station: autonomy starts no train that way
-            if (!owner.isABarredCopyOfAStation(refused))
+            if (!owner.journeys().isABarredCopyOfAStation(refused))
             {
                 return I18n.f("autolayout.why.startReachesNoStationOtherWayRefused", Layout.placeNameOf(at));
             }
 
             // BARRED WHERE EVERY TRAIN TURNS: the reason said, and not "open that side": opened there, a terminus
             // reached two ways is the error that refuses the whole setup.
-            if (owner.turnsEveryTrainAt(refused))
+            if (owner.journeys().turnsEveryTrainAt(refused))
             {
                 return I18n.f("autolayout.why.startReachesNoStationOtherWayBarredMustTurn", Layout.placeNameOf(at));
             }
@@ -132,11 +132,11 @@ public final class LayoutExplanations
     {
         // FACING THE WAY TRAINS MAY NOT ARRIVE, AT A STATION: named as the square, with what to do - turn it round, or
         // open that side.
-        if (owner.isABarredCopyOfAStation(at))
+        if (owner.journeys().isABarredCopyOfAStation(at))
         {
             // NOT "OPEN THAT SIDE" WHERE EVERY TRAIN TURNS: a terminus reached from two
             // sides is the terminus error, whose own remedy is to close one.
-            if (owner.turnsEveryTrainAt(at)) return I18n.f("autolayout.why.startFacingBarredMustTurn", Layout.placeNameOf(at));
+            if (owner.journeys().turnsEveryTrainAt(at)) return I18n.f("autolayout.why.startFacingBarredMustTurn", Layout.placeNameOf(at));
 
             return I18n.f("autolayout.why.startFacingBarred", Layout.placeNameOf(at), I18n.t("autosetup.ui.menuArrivalsGroup"));
         }
@@ -171,7 +171,7 @@ public final class LayoutExplanations
     {
         return (end.isTerminus() || end.isReversing())
             && end.isAutoDestination()
-            && (!hasAWayThrough(end) || owner.noCopyFacesOnFromAnyWayIn(end));
+            && (!hasAWayThrough(end) || owner.journeys().noCopyFacesOnFromAnyWayIn(end));
     }
 
     /**
@@ -393,7 +393,7 @@ public final class LayoutExplanations
 
         if (loc == null) return out;
 
-        Point start = owner.setsOffFrom(owner.getLocomotiveLocation(loc), loc);
+        Point start = owner.journeys().setsOffFrom(owner.getLocomotiveLocation(loc), loc);
 
         if (start == null) return out;
 

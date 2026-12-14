@@ -638,7 +638,7 @@ public final class SetupDump
             points.add(String.join(" ", "point", canonical(p.toJSON()), "terminus=" + p.isTerminus(),
                 "reversing=" + p.isReversing(), "active=" + p.isActive(), "auto=" + p.isAutoDestination(),
                 "block=" + p.getBlock(), "sendable=" + railway.isSendableDestination(p),
-                "stationSquare=" + railway.isAStationSquare(p), "reach=" + railway.standingTrains().canReachAnyDestination(p)));
+                "stationSquare=" + railway.journeys().isAStationSquare(p), "reach=" + railway.standingTrains().canReachAnyDestination(p)));
         }
 
         lines.addAll(points);
@@ -834,7 +834,7 @@ public final class SetupDump
                 List<Edge> picked = i % 2 == 0 ? null : railway.pickPath(loc);
 
                 boolean arrived = picked != null ? railway.executePath(picked, loc, 50, null)
-                    : railway.executePathByHand(offers.get(chosen), loc, 50, Layout.ALWAYS_REVERSE, -1);
+                    : railway.journeys().executePathByHand(offers.get(chosen), loc, 50, Layout.ALWAYS_REVERSE, -1);
 
                 if (picked != null) chosen = namesOf(picked);
 

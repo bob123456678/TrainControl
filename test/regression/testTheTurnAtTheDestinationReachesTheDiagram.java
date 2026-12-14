@@ -244,23 +244,23 @@ public class testTheTurnAtTheDestinationReachesTheDiagram
     @Test
     public void testATurnThatCouldNotBeWrittenIsNotForgotten() throws Exception
     {
-        Map<String, String> owed = layout.takeReversalsOnArrival();
+        Map<String, String> owed = layout.journeys().takeReversalsOnArrival();
 
         try
         {
-            layout.restoreReversalsOnArrival(java.util.Collections.singletonMap(
+            layout.journeys().restoreReversalsOnArrival(java.util.Collections.singletonMap(
                 "OB190 nobody", "OB190 no such point"));
 
             drain();
 
-            assertTrue(layout.takeReversalsOnArrival().containsKey("OB190 nobody"),
+            assertTrue(layout.journeys().takeReversalsOnArrival().containsKey("OB190 nobody"),
                 "a turn the drain could not write was forgotten anyway, so the railway's own record"
                 + " of a reversal it performed on purpose is destroyed by the first refresh that"
                 + " cannot apply it - and being gone, no later refresh can heal it either (REV9-A1)");
         }
         finally
         {
-            layout.restoreReversalsOnArrival(owed);
+            layout.journeys().restoreReversalsOnArrival(owed);
         }
     }
 
@@ -285,7 +285,7 @@ public class testTheTurnAtTheDestinationReachesTheDiagram
 
         drain();
 
-        assertTrue(layout.takeReversalsOnArrival().isEmpty(),
+        assertTrue(layout.journeys().takeReversalsOnArrival().isEmpty(),
             "the railway still owes a turn at a square the operator has just taken the train off, so"
             + " the next refresh writes the old arrival's side over their placement (REV9-A1)");
     }
@@ -314,7 +314,7 @@ public class testTheTurnAtTheDestinationReachesTheDiagram
 
             // THE PLAIN COPY OF A SQUARE TRAINS MAY TURN AT.  `mayReverseAt` asks about the PLACE
             // rather than the copy, which is the only way to recognize one from the runtime.
-            if (!layout.mayReverseAt(plain)) { count(why, "no turning sibling"); continue; }
+            if (!layout.journeys().mayReverseAt(plain)) { count(why, "no turning sibling"); continue; }
 
             TileKey square = session.getStationIndex().squareOf(plain.getName());
 
@@ -403,7 +403,7 @@ public class testTheTurnAtTheDestinationReachesTheDiagram
             @Override
             public Boolean call() throws Exception
             {
-                return layout.executePath(turn.path, turn.train, 30, null, TURN_IT_ROUND);
+                return layout.journeys().executePath(turn.path, turn.train, 30, null, TURN_IT_ROUND);
             }
         });
 

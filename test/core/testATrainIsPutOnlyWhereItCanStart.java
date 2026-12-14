@@ -480,7 +480,7 @@ public class testATrainIsPutOnlyWhereItCanStart
 
         // AND THE BARRED ONE IS NOT CALLED BARRED: a train facing south can arrive at BottomMainPost, so
         // telling one stood on that copy to turn around would be false.
-        assertFalse(rebuilt.isABarredCopyOfAStation(rebuilt.getPoint(barred.getName())), "BottomMainPost's south-facing"
+        assertFalse(rebuilt.journeys().isABarredCopyOfAStation(rebuilt.getPoint(barred.getName())), "BottomMainPost's south-facing"
             + " copy trains may not arrive at counts as barred, though its turning twin faces south and is a station -"
             + " a train stood there would be told to turn around (AUT4-B1)");
     }
@@ -642,7 +642,7 @@ public class testATrainIsPutOnlyWhereItCanStart
 
             Point standing = standingOn(running);
 
-            assertTrue(standing != null && running.isABarredCopyOfAStation(standing), "precondition: turned around at"
+            assertTrue(standing != null && running.journeys().isABarredCopyOfAStation(standing), "precondition: turned around at"
                 + " BottomMainA, the train does not stand on the copy trains may not arrive at: " + standing);
 
             String said = running.explainCannotStart(model.getLocByName(PROBE));

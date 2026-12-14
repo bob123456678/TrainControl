@@ -414,7 +414,7 @@ public final class RouteSearch
             }
 
             // Excluded points cannot be traversed, nor left onward from (see HomeStaging.canEnter)
-            if (owner.barsPassing(e.getStart(), loc))
+            if (owner.journeys().barsPassing(e.getStart(), loc))
             {
                 return refuse(loc, path, logFailures, I18n.f("autolayout.errorIntermediatePointExcluded",
                     Layout.placeNameOf(e.getStart())));
@@ -834,7 +834,7 @@ public final class RouteSearch
             {
                 if (loc.equals(start.getCurrentLocomotive()))
                 {
-                    final Point from = owner.setsOffFrom(start, loc);
+                    final Point from = owner.journeys().setsOffFrom(start, loc);
                     // The same block rule as above - a copy of an occupied square is occupied.
                     routesFrom(from, goingHome, end -> end.getBlockLocomotive() == null,
                         path -> this.isPathClear(path, loc, false, false, goingHome, new OnePass(loc)), path ->

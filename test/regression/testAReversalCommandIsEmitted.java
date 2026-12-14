@@ -182,7 +182,7 @@ public class testAReversalCommandIsEmitted
         try
         {
             Future<Boolean> leg = watchdog.submit(
-                () -> layout.executePath(path, driver, 20, null, answered));
+                () -> layout.journeys().executePath(path, driver, 20, null, answered));
 
             assertTrue(leg.get(30, TimeUnit.SECONDS),
                 which + " reported failure rather than completing, so nothing below was exercised");

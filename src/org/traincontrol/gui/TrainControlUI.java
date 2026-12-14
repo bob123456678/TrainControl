@@ -3119,7 +3119,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         {
             try
             {
-                if (!railway.executePathByHand(path, train, train.getPreferredSpeed(), answered, stopsAtClick))
+                if (!railway.journeys().executePathByHand(path, train, train.getPreferredSpeed(), answered, stopsAtClick))
                 {
                     SwingUtilities.invokeLater(() ->
                         JOptionPane.showMessageDialog(stillShowing(asked), I18n.t("autolayout.ui.autoFailedCheckLog")));
@@ -3443,7 +3443,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
             if (copy == null) return false;
 
-            if (copy.isDestination() || shown.isABarredCopyOfAStation(copy)) takes = true;
+            if (copy.isDestination() || shown.journeys().isABarredCopyOfAStation(copy)) takes = true;
         }
 
         return takes;

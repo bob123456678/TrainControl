@@ -17,6 +17,7 @@ import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
+import org.traincontrol.automation.Journeys;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.PathLocks;
 import org.traincontrol.base.Locomotive;
@@ -2095,7 +2096,7 @@ public class testATrainIsDispatchedOnce
 
             // SENT, carrying the count it was chosen with, on a thread of its own as a door sends it, so a journey that
             // does set off waits on its sensor there
-            final java.lang.reflect.Method execute = Layout.class.getMethod("executePath", List.class, Locomotive.class,
+            final java.lang.reflect.Method execute = Journeys.class.getMethod("executePath", List.class, Locomotive.class,
                 int.class, org.traincontrol.automation.TimetablePath.class, Layout.ReversalPolicy.class, int.class);
 
             final Object[] sent = new Object[1];
@@ -2104,7 +2105,7 @@ public class testATrainIsDispatchedOnce
             {
                 try
                 {
-                    sent[0] = execute.invoke(rail, through(rail, "CHA", "CHB"), q, 30, null, Layout.ALWAYS_REVERSE,
+                    sent[0] = execute.invoke(rail.journeys(), through(rail, "CHA", "CHB"), q, 30, null, Layout.ALWAYS_REVERSE,
                         chosen);
                 }
                 catch (ReflectiveOperationException e)
@@ -2543,7 +2544,7 @@ public class testATrainIsDispatchedOnce
     private static void refusedForTheConnection(Layout rail, Locomotive train, List<Edge> path, List<String> said,
         String what) throws Exception
     {
-        Future<Boolean> sent = dispatcher.submit(() -> rail.executePathByHand(path, train, 30, null, -1));
+        Future<Boolean> sent = dispatcher.submit(() -> rail.journeys().executePathByHand(path, train, 30, null, -1));
         Boolean answer;
 
         try

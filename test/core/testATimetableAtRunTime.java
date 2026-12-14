@@ -425,7 +425,7 @@ public class testATimetableAtRunTime
      * next entry runs, and the run ends itself as finished.  The deletion is exact: a hook on the milestones map makes
      * it from another thread, as a program would, the moment the journey records its start.
      *
-     * MUTATION: drop the stamp where `Layout.executePathInternal` finds its claim taken by a deletion and this fails:
+     * MUTATION: drop the stamp where `Journeys.executePathInternal` finds its claim taken by a deletion and this fails:
      * the next entry waits forever for the deleted train's entry to start.
      */
     @Test(timeOut = 150000)
@@ -468,7 +468,7 @@ public class testATimetableAtRunTime
      * The same deletion under autonomy (OB-581, every send): autonomy goes on for the others, the deleted train never
      * sets off, and a Graceful Stop ends the run with nothing kept for it.
      *
-     * MUTATION: skip the deleted train's quiet end in `Layout.executePathInternal` for all but timetable entries
+     * MUTATION: skip the deleted train's quiet end in `Journeys.executePathInternal` for all but timetable entries
      * (`... == null && ttp != null`) and this fails: the deleted train sets off.
      */
     @Test(timeOut = 150000)
@@ -508,7 +508,7 @@ public class testATimetableAtRunTime
      * A program deletes a train while its route is locked and a Stop overtakes the journey (OB-589): the route is given
      * back unrun, and the deleted train is not stood back on its square.  Raced, so tried ten times.
      *
-     * MUTATION: drop the `takingPath` check in `Layout.standBack` and this fails: the deleted train stands at
+     * MUTATION: drop the `takingPath` check in `Journeys.standBack` and this fails: the deleted train stands at
      * BranchPlatform again.
      */
     @Test(timeOut = 240000)

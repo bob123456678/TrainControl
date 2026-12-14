@@ -1455,7 +1455,7 @@ public class testTheImportDoorReadsAnOldFile
 
             owed.put("RLV9-C1 nobody", "RLV9-C1 nowhere");
 
-            before.restoreReversalsOnArrival(owed);
+            before.journeys().restoreReversalsOnArrival(owed);
 
             String[] read = TrainControlUI.whereTheTrainsAre(before).get(train);
 
@@ -1485,7 +1485,7 @@ public class testTheImportDoorReadsAnOldFile
 
             assertFalse(ui.getModel().isAutonomyRunning(), "autonomy still reads busy after the reload");
 
-            assertEquals(ui.getModel().getAutoLayout().turnedOnArrivalAt("RLV9-C1 nobody"), "RLV9-C1 nowhere", "a turn"
+            assertEquals(ui.getModel().getAutoLayout().journeys().turnedOnArrivalAt("RLV9-C1 nobody"), "RLV9-C1 nowhere", "a turn"
                 + " the railway owed when the reload was confirmed with " + train + " under way is gone - dropped with the"
                 + " railway the reload replaced (RLV9-C1)");
 
@@ -1681,7 +1681,7 @@ public class testTheImportDoorReadsAnOldFile
      * Asked straight after the refusal: his railway is not simulated here, so no sensor ends the stopped journey.
      *
      * MUTATION: drop `endTheStoppedJourneys` from `AutonomyConfigurationsPanel.load`, and every door fails; or drop
-     * `if (!ended)` or `if (ended) return true;` in `Layout.executePath`, and the stop is logged as a failure.
+     * `if (!ended)` or `if (ended) return true;` in `Journeys.executePath`, and the stop is logged as a failure.
      */
     @Test(dataProvider = "loadsRefusedAfterTheYes")
     public void testALoadRefusedAfterTheYesEndsTheRunItStopped(String door, boolean editWaits, boolean another)
@@ -2423,11 +2423,11 @@ public class testTheImportDoorReadsAnOldFile
 
             owed.put(turned, at.getName());
 
-            railway.restoreReversalsOnArrival(owed);
+            railway.journeys().restoreReversalsOnArrival(owed);
 
             SwingUtilities.invokeAndWait(() -> ui[0].diagramLocGestures().reconcileFacingWhenIdle());
 
-            assertEquals(railway.turnedOnArrivalAt(turned), at.getName(), "precondition: the turn was written while "
+            assertEquals(railway.journeys().turnedOnArrivalAt(turned), at.getName(), "precondition: the turn was written while "
                 + dispatched[0] + " was under way");
 
             if (unload)
@@ -3270,7 +3270,7 @@ public class testTheImportDoorReadsAnOldFile
 
             owed.put(train.getName(), at.getName());
 
-            railway.restoreReversalsOnArrival(owed);
+            railway.journeys().restoreReversalsOnArrival(owed);
 
             driving[0] = new Thread(() -> railway.executePath(route, train, 30, null), "dispatched by the claim");
 

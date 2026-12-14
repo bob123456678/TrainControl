@@ -209,6 +209,7 @@ EI_EXPOSE_REP	org.traincontrol.automation.Layout	getActivateRouteIDs	activateRou
 EI_EXPOSE_REP	org.traincontrol.automation.Layout	getActiveLocomotives	activeLocomotives	1
 EI_EXPOSE_REP	org.traincontrol.automation.Layout	getLocomotivesToRun	locomotivesToRun	1
 EI_EXPOSE_REP	org.traincontrol.automation.Layout	getTimetable	timetable	1
+EI_EXPOSE_REP	org.traincontrol.automation.Layout	journeys	journeys	1
 EI_EXPOSE_REP	org.traincontrol.automation.Layout	locks	pathLocks	1
 EI_EXPOSE_REP	org.traincontrol.automation.Layout	standingTrains	standingTrains	1
 EI_EXPOSE_REP	org.traincontrol.automation.Layout$Destinations	getBarred	barred	1
@@ -453,8 +454,8 @@ IS2_INCONSISTENT_SYNC	org.traincontrol.base.Locomotive		lastStartTime	1
 IS2_INCONSISTENT_SYNC	org.traincontrol.base.Locomotive		powerState	1
 IS2_INCONSISTENT_SYNC	org.traincontrol.marklin.MarklinControlStation		numMessagesProcessed	1
 IS2_INCONSISTENT_SYNC	org.traincontrol.marklin.MarklinLocomotive		UID	1
-JLM_JSR166_UTILCONCURRENT_MONITORENTER	org.traincontrol.automation.Layout	executePath	activeLocomotives	2
-JLM_JSR166_UTILCONCURRENT_MONITORENTER	org.traincontrol.automation.Layout	executePathInternal	activeLocomotives	6
+JLM_JSR166_UTILCONCURRENT_MONITORENTER	org.traincontrol.automation.Journeys	executePath	activeLocomotives	2
+JLM_JSR166_UTILCONCURRENT_MONITORENTER	org.traincontrol.automation.Journeys	executePathInternal	activeLocomotives	6
 JLM_JSR166_UTILCONCURRENT_MONITORENTER	org.traincontrol.automation.Layout	executeTimetableInternal	activeLocomotives	1
 JLM_JSR166_UTILCONCURRENT_MONITORENTER	org.traincontrol.automation.Layout	lambda$executeTimetableInternal	activeLocomotives	3
 JLM_JSR166_UTILCONCURRENT_MONITORENTER	org.traincontrol.automation.Layout	runLocomotives	activeLocomotives	1
@@ -762,7 +763,7 @@ SIC_INNER_SHOULD_BE_STATIC	org.traincontrol.gui.locomotive.KeyboardPageContextMe
 SIC_INNER_SHOULD_BE_STATIC	org.traincontrol.gui.locomotive.LocomotiveStats$TimestampString			1
 SIC_INNER_SHOULD_BE_STATIC	org.traincontrol.gui.route.RouteContextMenu$RightClickMenu			1
 SIC_INNER_SHOULD_BE_STATIC	org.traincontrol.marklin.MarklinControlStation$CustomObjectInputStream			1
-SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.automation.Layout$N	playedBack		1
+SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.automation.Journeys$N	playedBack		1
 SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.automationui.AutonomyBuilder$N	build		1
 SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.automationui.AutonomyBuilder$N	uniqueNames		1
 SIC_INNER_SHOULD_BE_STATIC_ANON	org.traincontrol.automationui.AutonomyCompanionStore$N	writeJson		1
@@ -858,7 +859,7 @@ THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.model.ViewListener	
 THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.model.ViewListener	exportRoutes		1
 THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.model.ViewListener	getLocomotivesToRenameFromImport		1
 THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.model.ViewListener	getRenameProposals		1
-THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.automation.Layout	executePath		1
+THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.automation.Journeys	executePath		1
 THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.automation.LayoutFile$ConfigurationFile	lambda$readEdge		1
 THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.automation.PathLocks	configureAndLockPath		1
 THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.automationui.AutonomyCompanionStore	load		1

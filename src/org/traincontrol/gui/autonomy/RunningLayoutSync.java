@@ -284,7 +284,7 @@ public final class RunningLayoutSync
         Map<String, String[]> out = new LinkedHashMap<>();
 
         // With the square and facing of the Point each turn was made at, read before the load replaces this railway.
-        for (Map.Entry<String, String> turn : layout.takeReversalsOnArrival().entrySet())
+        for (Map.Entry<String, String> turn : layout.journeys().takeReversalsOnArrival().entrySet())
         {
             Point at = turn.getValue() == null ? null : layout.getPoint(turn.getValue());
 
@@ -318,7 +318,7 @@ public final class RunningLayoutSync
             named.put(turn.getKey(), now != null ? now : at[0]);
         }
 
-        this.ui.getModel().getAutoLayout().restoreReversalsOnArrival(named);
+        this.ui.getModel().getAutoLayout().journeys().restoreReversalsOnArrival(named);
     }
 
     /**
@@ -542,7 +542,7 @@ public final class RunningLayoutSync
 
                 // A station copy facing the same way where the recorded one is barred: autonomy can start the train
                 // there.
-                Point twin = built.startableTwinOf(back);
+                Point twin = built.journeys().startableTwinOf(back);
 
                 if (twin != null) back = twin;
 

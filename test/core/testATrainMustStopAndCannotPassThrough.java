@@ -202,7 +202,7 @@ public class testATrainMustStopAndCannotPassThrough
 
     private static boolean sentArrives(Layout railway, String end) throws Exception
     {
-        return railway.executePathByHand(sendTo(railway, train, end), train, 50, Layout.ALWAYS_REVERSE, -1);
+        return railway.journeys().executePathByHand(sendTo(railway, train, end), train, 50, Layout.ALWAYS_REVERSE, -1);
     }
 
     private static List<Edge> sendTo(Layout railway, Locomotive loc, String end) throws Exception
@@ -305,7 +305,7 @@ public class testATrainMustStopAndCannotPassThrough
 
         try (Watched watched = new Watched(railway, train))
         {
-            assertFalse(railway.executePathByHand(theWayThrough(railway), train, 50, Layout.ALWAYS_REVERSE, -1),
+            assertFalse(railway.journeys().executePathByHand(theWayThrough(railway), train, 50, Layout.ALWAYS_REVERSE, -1),
                 "a hand-sent trip ran through a stop-only station");
 
             assertEquals(railway.getLocomotiveLocation(train).getName(), "WestEnd", "the refused train moved");
@@ -466,7 +466,7 @@ public class testATrainMustStopAndCannotPassThrough
 
         assertTrue(turning.isTerminus(), "the control's station is not Must: " + turning);
 
-        assertTrue(must.executePathByHand(must.bfs(must.getPoint("WestEnd"), turning, null), train, 50,
+        assertTrue(must.journeys().executePathByHand(must.bfs(must.getPoint("WestEnd"), turning, null), train, 50,
             Layout.ALWAYS_REVERSE, -1), "the control's trip did not arrive");
 
         assertNotEquals(train.getDirection(), before, "the control: Must did not turn the train");
@@ -621,7 +621,7 @@ public class testATrainMustStopAndCannotPassThrough
         railway.getPoint("MainPlatform").setLocomotive(null);
         railway.getPoint("WestEnd").setLocomotive(train);
 
-        assertFalse(railway.executePathByHand(theWayThrough(railway), train, 50, Layout.ALWAYS_REVERSE, -1),
+        assertFalse(railway.journeys().executePathByHand(theWayThrough(railway), train, 50, Layout.ALWAYS_REVERSE, -1),
             "the exemption outlived Return Home: a hand-sent trip then ran through the station");
     }
 

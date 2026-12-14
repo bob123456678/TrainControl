@@ -185,7 +185,7 @@ public interface ViewListener
     {
         // Lets the run record a train standing on the sensor it waits for (the gap in which a route fired by that
         // sensor asks); no wait for a sensor the train has not reached or one already recorded.
-        layout.waitForTheRunToRecord(loc, 3000);
+        layout.journeys().waitForTheRunToRecord(loc, 3000);
 
         // The last milestone reached, while the locomotive is running a path
         if (s88.equals(layout.getLatestMilestoneS88(loc))) return true;

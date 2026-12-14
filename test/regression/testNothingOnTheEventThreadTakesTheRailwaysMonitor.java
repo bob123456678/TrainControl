@@ -36,6 +36,9 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
     /** Layout's lock code, whose `synchronized (owner)` blocks take the same monitor. */
     private static final File PATH_LOCKS = new File("src/org/traincontrol/automation/PathLocks.java");
 
+    /** Layout's journey code, whose `synchronized (owner)` blocks take the same monitor. */
+    private static final File JOURNEYS = new File("src/org/traincontrol/automation/Journeys.java");
+
     /**
      * The packages that draw the application: `gui` is where the event thread lives, and `automationui` is included
      * because the window asks the session constantly and from the event thread.
@@ -404,16 +407,19 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
 
         for (String reaches : REACHES_THE_MONITOR) out.add(reaches);
 
-        // The members of PathLocks that take the railway's monitor, as a block on `owner` or as a declaration.
-        String locks = withoutComments(read(PATH_LOCKS));
+        // The members of Layout's parts that take the railway's monitor, as a block on `owner` or as a declaration.
+        for (File part : new File[] {PATH_LOCKS, JOURNEYS})
+        {
+            String locks = withoutComments(read(part));
 
-        Matcher owned = Pattern.compile("synchronized\\s*\\(\\s*owner\\s*\\)").matcher(locks);
+            Matcher owned = Pattern.compile("synchronized\\s*\\(\\s*owner\\s*\\)").matcher(locks);
 
-        while (owned.find()) out.add(memberAround(locks, owned.start()));
+            while (owned.find()) out.add(memberAround(locks, owned.start()));
 
-        Matcher declaredThere = declared.pattern().matcher(locks);
+            Matcher declaredThere = declared.pattern().matcher(locks);
 
-        while (declaredThere.find()) out.add(declaredThere.group(1));
+            while (declaredThere.find()) out.add(declaredThere.group(1));
+        }
 
         return out;
     }

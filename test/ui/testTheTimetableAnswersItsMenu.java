@@ -426,7 +426,7 @@ public class testTheTimetableAnswersItsMenu
      * The journey a timetable runs is counted in the statistics: one more journey for the train, and a visit to where
      * it ended.
      *
-     * MUTATION: in `Layout.executePath`, take out `loc.incrementNumPaths();`.
+     * MUTATION: in `Journeys.executePath`, take out `loc.incrementNumPaths();`.
      */
     @Test
     public void testExecuteTimetableCountsTheJourneyInTheStatistics() throws Exception

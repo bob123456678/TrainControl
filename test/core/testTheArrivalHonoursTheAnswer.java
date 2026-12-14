@@ -18,7 +18,7 @@ import static support.Settle.until;
 
 /**
  * A train turned at the end of a journey is turned because the answer said so (Adam, MT-368).  The decision is
- * `Layout.turnsOnArrival`, and this class asks it what it DOES, not what its source says.
+ * `Journeys.turnsOnArrival`, and this class asks it what it DOES, not what its source says.
  *
  * MUTATION: restore the `||` and the first claim fails; drop the `asksAbout` branch and it fails too; make the branch
  * answer `true` and the "keep direction" claim fails.
@@ -134,7 +134,7 @@ public class testTheArrivalHonoursTheAnswer
             "precondition: the fixture's may-turn square does not carry the terminus flag, so it is"
             + " not the case MT-368 is about - the flag is the whole confusion");
 
-        assertFalse(layout.turnsOnArrival(may, loc, answering(false, may)),
+        assertFalse(layout.journeys().turnsOnArrival(may, loc, answering(false, may)),
             "the operator said KEEP DIRECTION at a square trains may turn at, and the train was turned"
             + " anyway. Adam, MT-368: \"I said yes, but it still got reversed... 'no' also reverses"
             + " it, so it is just always getting reversed\". The arrival read"
@@ -187,7 +187,7 @@ public class testTheArrivalHonoursTheAnswer
         final Layout running = layout;
         final Locomotive driver = loc;
 
-        Thread run = new Thread(() -> running.executePath(path, driver, 20, null,
+        Thread run = new Thread(() -> running.journeys().executePath(path, driver, 20, null,
             answering(false, turning)));
 
         run.setDaemon(true);
@@ -312,7 +312,7 @@ public class testTheArrivalHonoursTheAnswer
         {
             loc.setReversible(false);
 
-            assertFalse(layout.turnsOnArrival(may, loc,
+            assertFalse(layout.journeys().turnsOnArrival(may, loc,
                 org.traincontrol.gui.autonomy.ManualReversalPrompt.KEEP_DIRECTION),
                 "a locomotive that cannot reverse arrived at a square where turning is OPTIONAL - it"
                 + " has a plain copy of its own - and was turned anyway. Adam, MT-368: \"I get the"
@@ -321,13 +321,13 @@ public class testTheArrivalHonoursTheAnswer
                 + " the turning copy decides - which is the flag a may-turn square shares with a real"
                 + " terminus.");
 
-            assertFalse(layout.turnsOnArrival(may, loc, answering(true, may)),
+            assertFalse(layout.journeys().turnsOnArrival(may, loc, answering(true, may)),
                 "the same train was turned because a POLICY said to. It cannot run backwards; that is"
                 + " not a preference anybody may overrule at a square it can simply drive through.");
 
             // A plan is not an operator: `ALWAYS_REVERSE` is what `executePath`'s four-argument form hands in
             // (autonomy, the staging planner), and declining the turn there would abandon Return Home half-staged.
-            assertTrue(layout.turnsOnArrival(may, loc, org.traincontrol.automation.Layout.ALWAYS_REVERSE),
+            assertTrue(layout.journeys().turnsOnArrival(may, loc, org.traincontrol.automation.Layout.ALWAYS_REVERSE),
                 "a plan said turn here and the train was not turned, because it cannot reverse. That"
                 + " rule is for the hand-driven doors: ALWAYS_REVERSE is a plan speaking, and it has"
                 + " already routed the next leg from the copy it expects the train to be on.");
@@ -337,7 +337,7 @@ public class testTheArrivalHonoursTheAnswer
             // in null today, so this pins the reading, not a live path.
             //
             // MUTATION: deleting `reversals != null &&` fails this claim.
-            assertTrue(layout.turnsOnArrival(may, loc, null),
+            assertTrue(layout.journeys().turnsOnArrival(may, loc, null),
                 "with no reversal policy at all, a train that cannot reverse was NOT turned at a"
                 + " may-turn square. Null means no caller has an opinion, and the railway then"
                 + " decides - the same answer ALWAYS_REVERSE gets. Reading it as \"a door that said"
@@ -365,7 +365,7 @@ public class testTheArrivalHonoursTheAnswer
         {
             loc.setReversible(false);
 
-            assertTrue(layout.turnsOnArrival(terminus, loc,
+            assertTrue(layout.journeys().turnsOnArrival(terminus, loc,
                 org.traincontrol.gui.autonomy.ManualReversalPrompt.KEEP_DIRECTION),
                 "a locomotive that cannot reverse arrived at a compulsory terminus and was NOT turned."
                 + " Backing in is how it gets there - the reversal is part of the journey rather than"
@@ -384,7 +384,7 @@ public class testTheArrivalHonoursTheAnswer
     {
         Point may = layout.getPoint("MT368_MAY");
 
-        assertTrue(layout.turnsOnArrival(may, loc, answering(true, may)),
+        assertTrue(layout.journeys().turnsOnArrival(may, loc, answering(true, may)),
             "the operator said TURN AROUND at a square trains may turn at and the train was not"
             + " turned, so the answer is ignored in both directions rather than honoured");
     }
@@ -400,7 +400,7 @@ public class testTheArrivalHonoursTheAnswer
 
         Point may = layout.getPoint("MT368_MAY");
 
-        assertTrue(layout.turnsOnArrival(terminus, loc, answering(false, may)),
+        assertTrue(layout.journeys().turnsOnArrival(terminus, loc, answering(false, may)),
             "a train arriving at a real terminus was not turned, so it can never leave again. The"
             + " door does not ask about a compulsory turn, and MT-245 turns on that: \"a train that"
             + " cannot reverse may back into a terminus\"");
@@ -414,7 +414,7 @@ public class testTheArrivalHonoursTheAnswer
 
         Point may = layout.getPoint("MT368_MAY");
 
-        assertFalse(layout.turnsOnArrival(plain, loc, answering(true, may)),
+        assertFalse(layout.journeys().turnsOnArrival(plain, loc, answering(true, may)),
             "an ordinary through platform turned the train round. Nothing about it says to: it is not"
             + " a terminus, it does not reverse, and the door was not asked about it");
     }
@@ -423,11 +423,11 @@ public class testTheArrivalHonoursTheAnswer
     @Test
     public void testAutonomyStillTurnsAtATerminus() throws Exception
     {
-        assertTrue(layout.turnsOnArrival(layout.getPoint("MT368_TERMINUS"), loc, null),
+        assertTrue(layout.journeys().turnsOnArrival(layout.getPoint("MT368_TERMINUS"), loc, null),
             "autonomy no longer turns a train at a terminus, so a run would leave one facing the"
             + " buffers");
 
-        assertFalse(layout.turnsOnArrival(layout.getPoint("MT368_PLAIN"), loc, null),
+        assertFalse(layout.journeys().turnsOnArrival(layout.getPoint("MT368_PLAIN"), loc, null),
             "autonomy turns a train at an ordinary platform");
     }
 
@@ -453,7 +453,7 @@ public class testTheArrivalHonoursTheAnswer
 
         assertNotNull(path.get(0), "the fixture produced no edge, so nothing below is exercised");
 
-        assertTrue(layout.turnsOnArrival(end, loc, null), "precondition: a train arriving at the terminus is not turned");
+        assertTrue(layout.journeys().turnsOnArrival(end, loc, null), "precondition: a train arriving at the terminus is not turned");
 
         model.setFeedbackState(from.getS88(), true);
         model.setFeedbackState(end.getS88(), false);
@@ -535,7 +535,7 @@ public class testTheArrivalHonoursTheAnswer
         assertEquals(loc.goingForward(), forward, "a train arriving at a terminus on a railway retired on its way was"
             + " turned - after Unload wrote where it stood and which way it faced (RLV12-C5)");
 
-        assertEquals(layout.turnedOnArrivalAt(loc.getName()), null, "a turn on a retired railway was recorded as owed"
+        assertEquals(layout.journeys().turnedOnArrivalAt(loc.getName()), null, "a turn on a retired railway was recorded as owed"
             + " (RLV12-C5)");
     }
 
@@ -606,7 +606,7 @@ public class testTheArrivalHonoursTheAnswer
 
             rail.getPoint("RSMS").setLocomotive(x);
 
-            journey = new Thread(() -> rail.executePath(java.util.Arrays.asList(rail.getEdge("RSMS", "RSMT")), x, 30, null,
+            journey = new Thread(() -> rail.journeys().executePath(java.util.Arrays.asList(rail.getEdge("RSMS", "RSMT")), x, 30, null,
                 keep), "restand-claim");
 
             journey.setDaemon(true);
@@ -740,7 +740,7 @@ public class testTheArrivalHonoursTheAnswer
 
             rail.getPoint("ICFS").setLocomotive(x);
 
-            journey = new Thread(() -> rail.executePath(java.util.Arrays.asList(rail.getEdge("ICFS", "ICFT")), x, 30, null,
+            journey = new Thread(() -> rail.journeys().executePath(java.util.Arrays.asList(rail.getEdge("ICFS", "ICFT")), x, 30, null,
                 keep), "icon-facing-claim");
 
             journey.setDaemon(true);
@@ -816,7 +816,7 @@ public class testTheArrivalHonoursTheAnswer
      * faces on from the way it came (MT-245): a compulsory turn in all but its flag.  Two shapes: no other copy at all,
      * and a plain copy the train's approach cannot reach.
      *
-     * MUTATION: take the compulsory turn out of `Layout.turnsOnArrival`, and this fails.
+     * MUTATION: take the compulsory turn out of `Journeys.turnsOnArrival`, and this fails.
      */
     @Test
     public void testKeepingTheDirectionWhereNoCopyFacesOnStillTurnsTheTrain() throws Exception
@@ -896,7 +896,7 @@ public class testTheArrivalHonoursTheAnswer
 
         final java.util.List<org.traincontrol.automation.Edge> path = java.util.Arrays.asList(rail.getEdge(from, to));
 
-        Thread journey = new Thread(() -> rail.executePath(path, x, 30, null, keep), "no-copy-faces-on-claim");
+        Thread journey = new Thread(() -> rail.journeys().executePath(path, x, 30, null, keep), "no-copy-faces-on-claim");
 
         journey.setDaemon(true);
         journey.start();
@@ -967,13 +967,13 @@ public class testTheArrivalHonoursTheAnswer
             java.util.Arrays.asList(rail.getEdge("NAQ", "NAT"))), rail.getPoint("NAT"), "the operator is no longer asked"
             + " at a may-turn square whose plain copy the train's approach reaches");
 
-        assertTrue(rail.noCopyFacesOnFrom(rail.getPoint("NAT"), rail.getPoint("NAS")), "a turning copy with no plain copy"
+        assertTrue(rail.journeys().noCopyFacesOnFrom(rail.getPoint("NAT"), rail.getPoint("NAS")), "a turning copy with no plain copy"
             + " this approach reaches was not found to have none");
 
-        assertFalse(rail.noCopyFacesOnFrom(rail.getPoint("NAT"), rail.getPoint("NAQ")), "a turning copy whose plain copy"
+        assertFalse(rail.journeys().noCopyFacesOnFrom(rail.getPoint("NAT"), rail.getPoint("NAQ")), "a turning copy whose plain copy"
             + " this approach reaches was found to have none");
 
-        assertFalse(rail.noCopyFacesOnFrom(rail.getPoint("NAP"), rail.getPoint("NAQ")), "a plain copy was found to be one"
+        assertFalse(rail.journeys().noCopyFacesOnFrom(rail.getPoint("NAP"), rail.getPoint("NAQ")), "a plain copy was found to be one"
             + " nothing faces on from");
     }
 
@@ -1120,7 +1120,7 @@ public class testTheArrivalHonoursTheAnswer
     private static void sendByHand(Layout rail, Locomotive x, java.util.List<org.traincontrol.automation.Edge> path,
         Layout.ReversalPolicy answer, MarklinFeedback arrive) throws Exception
     {
-        Thread journey = new Thread(() -> rail.executePath(path, x, 30, null, answer), "recorded-by-hand");
+        Thread journey = new Thread(() -> rail.journeys().executePath(path, x, 30, null, answer), "recorded-by-hand");
 
         journey.setDaemon(true);
         journey.start();

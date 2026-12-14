@@ -952,7 +952,7 @@ public final class HomeStaging
         // `executePath`'s flip turns a backed-in train to face out, so seeding true would count it twice.
         //
         // From the copy it turns on where it may not carry on and may turn there (FR-260), as getPossiblePaths sets off
-        final Point setOff = this.layout == null ? from : this.layout.setsOffFrom(from, loc);
+        final Point setOff = this.layout == null ? from : this.layout.journeys().setsOffFrom(from, loc);
         queue.add(new Candidate(setOff, new LinkedList<Edge>(),
             new HashMap<String, Accessory.accessorySetting>(), setOff.isReversing(), 0));
 
@@ -1323,7 +1323,7 @@ public final class HomeStaging
         }
 
         // Passing, not stopping (`canRest`): the rule isPathClear asks.
-        return !this.layout.barsPassing(p, loc);
+        return !this.layout.journeys().barsPassing(p, loc);
     }
 
     /**
@@ -1494,10 +1494,10 @@ public final class HomeStaging
         if (!from.isActive()) out.add(I18n.f("autolayout.whyHomeStartOutOfService", Layout.placeNameOf(from)));
 
         // A placement turns the train round, so "place it on a station first" would loop the operator.
-        if (this.layout.isABarredCopyOfAStation(from))
+        if (this.layout.journeys().isABarredCopyOfAStation(from))
         {
             // Without "open that side" where every train turns: that is the terminus error.
-            out.add(this.layout.turnsEveryTrainAt(from)
+            out.add(this.layout.journeys().turnsEveryTrainAt(from)
                 ? I18n.f("autolayout.whyHomeStartFacingBarredMustTurn", Layout.placeNameOf(from))
                 : I18n.f("autolayout.whyHomeStartFacingBarred", Layout.placeNameOf(from),
                     I18n.t("autosetup.ui.menuArrivalsGroup")));

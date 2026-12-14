@@ -11,6 +11,7 @@ import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
+import org.traincontrol.automation.Journeys;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.TimetablePath;
 import org.traincontrol.base.Locomotive;
@@ -443,7 +444,7 @@ public class testAFailedDispatchSaysWhichKindItWas
      * A dispatch with no path, or with no train, is refused and says which (FR-298): nothing is sent and the log names
      * the missing thing.
      *
-     * MUTATION: in `Layout.executePathInternal`, drop the `path.isEmpty()` or the `loc == null` return (one at a time)
+     * MUTATION: in `Journeys.executePathInternal`, drop the `path.isEmpty()` or the `loc == null` return (one at a time)
      * and this fails.
      */
     @Test
@@ -475,7 +476,7 @@ public class testAFailedDispatchSaysWhichKindItWas
      * A train that did not turn on a may-turn square and has no plain copy to stand on is told so, since it will have
      * to turn round to leave; on a square that turns every train there is nothing to say, the turn was no choice.
      *
-     * MUTATION: in `Layout.standOnTheCopyItDidNotTurnOn`, drop the `!` of `!mustTurnAt(arrived)` and this fails.
+     * MUTATION: in `Journeys.standOnTheCopyItDidNotTurnOn`, drop the `!` of `!mustTurnAt(arrived)` and this fails.
      */
     @Test
     public void testATrainWithNoCopyToStandOnIsToldOnlyWhereTurningWasAChoice() throws Exception
@@ -495,14 +496,14 @@ public class testAFailedDispatchSaysWhichKindItWas
         layout.getPoint("STAND_PLAIN").setBlock("may-square");
         layout.getPoint("STAND_END").setTerminus(true);
 
-        java.lang.reflect.Method stand = support.Reflect.method(Layout.class, "standOnTheCopyItDidNotTurnOn",
+        java.lang.reflect.Method stand = support.Reflect.method(Journeys.class, "standOnTheCopyItDidNotTurnOn",
             org.traincontrol.automation.Point.class, Locomotive.class, List.class);
 
-        stand.invoke(layout, layout.getPoint("STAND_END"), loc, Collections.singletonList(layout.getEdge("STAND_FROM", "STAND_END")));
+        stand.invoke(layout.journeys(), layout.getPoint("STAND_END"), loc, Collections.singletonList(layout.getEdge("STAND_FROM", "STAND_END")));
 
         assertTrue(LOGGED.isEmpty(), "a real terminus, where turning is no choice, said something: " + tail());
 
-        stand.invoke(layout, layout.getPoint("STAND_MAY"), loc, Collections.singletonList(layout.getEdge("STAND_FROM", "STAND_MAY")));
+        stand.invoke(layout.journeys(), layout.getPoint("STAND_MAY"), loc, Collections.singletonList(layout.getEdge("STAND_FROM", "STAND_MAY")));
 
         assertTrue(LOGGED.contains(I18n.f("autolayout.log.noPlainCopyToStandOn", "STAND_MAY")),
             "a may-turn square with no plain copy to reach said nothing: " + tail());

@@ -378,7 +378,7 @@ public class testTheFacingMenuIsAboutTheTrainThere
 
         final Boolean[] went = new Boolean[1];
 
-        Thread run = new Thread(() -> went[0] = running.executePath(path, loc, 20, null, keepDirection));
+        Thread run = new Thread(() -> went[0] = running.journeys().executePath(path, loc, 20, null, keepDirection));
 
         run.setDaemon(true);
 
@@ -468,7 +468,7 @@ public class testTheFacingMenuIsAboutTheTrainThere
         {
             synchronized (journeys)
             {
-                run = new Thread(() -> running.executePath(path, loc, 20, null, keepDirection));
+                run = new Thread(() -> running.journeys().executePath(path, loc, 20, null, keepDirection));
 
                 run.setDaemon(true);
 
@@ -544,7 +544,7 @@ public class testTheFacingMenuIsAboutTheTrainThere
 
         Layout.ReversalPolicy keepDirection = keepingDirectionAt(turning);
 
-        Thread run = new Thread(() -> running.executePath(path, loc, 20, null, keepDirection));
+        Thread run = new Thread(() -> running.journeys().executePath(path, loc, 20, null, keepDirection));
 
         run.setDaemon(true);
 
