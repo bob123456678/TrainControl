@@ -1451,7 +1451,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         // holds where they stood before the last run, and the pace and the timetable as at the load
         ui.captureRunningLayout();
 
-        JSONObject configuration = session().getStore().exportBundle(name);
+        JSONObject configuration = session().getStore().bundles().exportBundle(name);
 
         if (configuration == null) return;
 

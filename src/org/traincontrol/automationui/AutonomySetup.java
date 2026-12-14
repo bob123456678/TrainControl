@@ -1101,7 +1101,7 @@ public final class AutonomySetup
         {
             known(s, name);
             host.captureRunningLayout();
-            return s.getStore().exportBundle(name);
+            return s.getStore().bundles().exportBundle(name);
         });
         Files.write(file.toPath(), bundle.toString(4).getBytes(StandardCharsets.UTF_8));
     }

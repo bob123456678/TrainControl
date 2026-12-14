@@ -633,7 +633,7 @@ public class testTheImportDoorReadsAnOldFile
 
             bundle.deleteOnExit();
 
-            java.nio.file.Files.write(bundle.toPath(), session.getStore().exportBundle(inUse).toString()
+            java.nio.file.Files.write(bundle.toPath(), session.getStore().bundles().exportBundle(inUse).toString()
                 .getBytes(java.nio.charset.StandardCharsets.UTF_8));
 
             List<String> said = importFromTheMenu(ui, bundle, inUse);

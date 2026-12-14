@@ -68,7 +68,7 @@ public class testDataSafetyRoundTrips
         byte[] setupBefore = Files.readAllBytes(setup);
         byte[] configurationBefore = Files.readAllBytes(configuration);
 
-        org.json.JSONObject bundle = session.getStore().exportBundle("Only");
+        org.json.JSONObject bundle = session.getStore().bundles().exportBundle("Only");
 
         assertNotNull(bundle, "nothing was exported");
 
@@ -97,7 +97,7 @@ public class testDataSafetyRoundTrips
 
             arriving.open(Arrays.asList(page()));
 
-            arriving.getStore().importBundle("Only", bundle);
+            arriving.getStore().bundles().importBundle("Only", bundle);
             arriving.getStore().setActiveConfiguration("Only");
 
             TileKey sensor = new TileKey("main", 1, 1);

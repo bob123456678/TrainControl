@@ -442,7 +442,7 @@ public class testBarredArrivalIsNotADestination
         exporter.setStation(new TileKey("main", 2, 1), true);
         exporter.setPointName(new TileKey("main", 2, 1), "Hauptbahnhof");
 
-        org.json.JSONObject bundle = exporter.getStore().exportBundle("Theirs");
+        org.json.JSONObject bundle = exporter.getStore().bundles().exportBundle("Theirs");
 
         assertNotNull(bundle, "nothing was exported, so nothing below tests anything");
 
@@ -458,7 +458,7 @@ public class testBarredArrivalIsNotADestination
         assertTrue(fresh.getStore().getConfigurationNames().isEmpty(),
             "the fresh session already has a configuration");
 
-        fresh.getStore().importBundle("Imported", bundle);
+        fresh.getStore().bundles().importBundle("Imported", bundle);
         fresh.save();
 
         assertEquals(fresh.getStore().getConfigurationNames(),

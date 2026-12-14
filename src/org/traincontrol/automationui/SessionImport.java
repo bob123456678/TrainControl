@@ -694,7 +694,7 @@ final class SessionImport
     /** The body of `AutonomySession.importBundle`. */
     int importBundle(String name, JSONObject file) throws java.io.IOException
     {
-        int filled = owner.store.importBundle(name, file);
+        int filled = owner.store.bundles().importBundle(name, file);
 
         owner.rebuild();
 
