@@ -583,7 +583,7 @@ public final class HomeStaging
                 if (!plannerSays.contains(p))
                 {
                     disagreements++;
-                    this.layout.logStagingAudit(loc.getName(), Layout.placeNameOf(p), true);
+                    this.logStagingAudit(loc.getName(), Layout.placeNameOf(p), true);
                 }
             }
 
@@ -596,7 +596,7 @@ public final class HomeStaging
                 if (!runtimeSays.contains(p))
                 {
                     disagreements++;
-                    this.layout.logStagingAudit(loc.getName(), Layout.placeNameOf(p), false);
+                    this.logStagingAudit(loc.getName(), Layout.placeNameOf(p), false);
                 }
             }
         }
@@ -2006,5 +2006,17 @@ public final class HomeStaging
     private static List<Locomotive> noLocs()
     {
         return new ArrayList<>();
+    }
+
+    /**
+     * Reports one disagreement between the staging planner and the runtime's own path check.
+     * @param runtimeAllowsIt - true when the runtime would allow the move and the planner would not
+     */
+    private void logStagingAudit(String loc, String destination, boolean runtimeAllowsIt)
+    {
+        this.layout.control.logf(
+            runtimeAllowsIt ? "autolayout.warnStagingPlannerTooStrict" : "autolayout.warnStagingPlannerTooLoose",
+            loc, destination
+        );
     }
 }

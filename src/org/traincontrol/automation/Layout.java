@@ -6995,18 +6995,6 @@ public class Layout
     }
 
     /**
-     * Reports one disagreement between the staging planner and the runtime's own path check.
-     * @param runtimeAllowsIt - true when the runtime would allow the move and the planner would not
-     */
-    void logStagingAudit(String loc, String destination, boolean runtimeAllowsIt)
-    {
-        this.control.logf(
-            runtimeAllowsIt ? "autolayout.warnStagingPlannerTooStrict" : "autolayout.warnStagingPlannerTooLoose",
-            loc, destination
-        );
-    }
-
-    /**
      * Works out whether every locomotive can be sent back to its home station, and how.  Read-only: nothing is moved or
      * loaded.  The outcome distinguishes "nothing to do", "impossible" and "no plan found".  Meaningful only with the
      * layout at rest, since a train in motion has no position.
