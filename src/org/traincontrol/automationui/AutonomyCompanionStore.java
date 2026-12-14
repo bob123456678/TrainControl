@@ -3144,14 +3144,12 @@ public class AutonomyCompanionStore
         return Collections.unmodifiableMap(fields);
     }
 
-    /**
-     * The shared object with every entry naming an absent page taken out and held, only when any numbering is known
-     * (the on-disk repair path's first read knows no page); a copy safe to read into the live collections.
-     */
+    /** The shared object less every entry naming an absent page, which is held; a copy, safe to read in. */
     private JSONObject withoutAbsentPages(JSONObject root)
     {
         heldForAbsentPages.clear();
 
+        // Only once a numbering is known: the on-disk repair path's first read knows no page.
         if (pageIdToName.isEmpty()) return root;
 
         JSONObject out = new JSONObject();
@@ -3546,10 +3544,7 @@ public class AutonomyCompanionStore
         });
     }
 
-    /**
-     * A key as it is stored: the page id where known, else the name, so a page added since the index was read still
-     * round trips.  A page NAME equal to another's ID misroutes this and pageOf (OB-067); FR-013 replaces these keys.
-     */
+    /** A key as it is stored: the page id where known, else the name, so a page added since still round trips. */
     String toStored(String key)
     {
         // The LAST colon, as in parseTileKey, isOnPage and rekeyOne (OB-071): a page may be called "Yard: Upper".
@@ -3558,6 +3553,7 @@ public class AutonomyCompanionStore
         if (colon < 0) return key;
 
         // Every in-memory key belongs to a loaded page (the rest was held back at read time, OB-067).
+        // A page NAME equal to another's ID misroutes this and pageOf (OB-067); FR-013 replaces these keys.
         String id = pageNameToId.get(key.substring(0, colon));
 
         return id == null ? key : id + key.substring(colon);
@@ -3585,10 +3581,7 @@ public class AutonomyCompanionStore
         return pageIdToName.get(stored);
     }
 
-    /**
-     * What page a stored id means: if its old name still exists (see pageIdConflicts) the page was RENUMBERED and the
-     * NAME is followed; else renamed, and the index is right.  The id when nothing is known.
-     */
+    /** What page a stored id means, as resolvePage answers (a renumber follows the name, a rename the id). */
     private String pageOf(String id)
     {
         String resolved = resolvePage(id);
@@ -3637,16 +3630,14 @@ public class AutonomyCompanionStore
         return out;
     }
 
-    /**
-     * Reads the directions, translating each key as read: the one collection keyed by a square AND a route.  One pass,
-     * as `Map.get` takes Object and a stored key in a memory-keyed field silently misses; an unparsable key is dropped.
-     */
+    /** Reads the directions, the one collection keyed by a square AND a route; an unparsable key is dropped. */
     void readDirectionMap(JSONObject root, String field, Map<DirectionKey, String> into)
     {
         JSONObject object = root.optJSONObject(field);
 
         if (object == null) return;
 
+        // Each key translated as read, in one pass: `Map.get` takes Object, so a stored key would silently miss.
         for (String key : object.keySet())
         {
             String memory = fromStored(key);
