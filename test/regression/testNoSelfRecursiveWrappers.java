@@ -539,6 +539,7 @@ public class testNoSelfRecursiveWrappers
      */
     private static final String[][] LAYOUT_HELPERS = {
         { "journeys", "src/org/traincontrol/automation/Journeys.java", "Journeys" },
+        { "timetableRun", "src/org/traincontrol/automation/TimetableRun.java", "TimetableRun" },
         { "pathLocks","src/org/traincontrol/automation/PathLocks.java",
             org.traincontrol.automation.PathLocks.class.getSimpleName() },
         { "layoutExplanations", "src/org/traincontrol/automation/LayoutExplanations.java", "LayoutExplanations" },

@@ -212,6 +212,7 @@ EI_EXPOSE_REP	org.traincontrol.automation.Layout	getTimetable	timetable	1
 EI_EXPOSE_REP	org.traincontrol.automation.Layout	journeys	journeys	1
 EI_EXPOSE_REP	org.traincontrol.automation.Layout	locks	pathLocks	1
 EI_EXPOSE_REP	org.traincontrol.automation.Layout	standingTrains	standingTrains	1
+EI_EXPOSE_REP	org.traincontrol.automation.Layout	timetable	timetableRun	1
 EI_EXPOSE_REP	org.traincontrol.automation.Layout$Destinations	getBarred	barred	1
 EI_EXPOSE_REP	org.traincontrol.automation.Layout$Destinations	getReasons	reasons	1
 EI_EXPOSE_REP	org.traincontrol.automation.Layout$Destinations	getRoutes	routes	1
@@ -458,11 +459,11 @@ IS2_INCONSISTENT_SYNC	org.traincontrol.marklin.MarklinControlStation		numMessage
 IS2_INCONSISTENT_SYNC	org.traincontrol.marklin.MarklinLocomotive		UID	1
 JLM_JSR166_UTILCONCURRENT_MONITORENTER	org.traincontrol.automation.Journeys	executePath	activeLocomotives	2
 JLM_JSR166_UTILCONCURRENT_MONITORENTER	org.traincontrol.automation.Journeys	executePathInternal	activeLocomotives	6
-JLM_JSR166_UTILCONCURRENT_MONITORENTER	org.traincontrol.automation.Layout	executeTimetableInternal	activeLocomotives	1
-JLM_JSR166_UTILCONCURRENT_MONITORENTER	org.traincontrol.automation.Layout	lambda$executeTimetableInternal	activeLocomotives	3
 JLM_JSR166_UTILCONCURRENT_MONITORENTER	org.traincontrol.automation.Layout	runLocomotives	activeLocomotives	1
 JLM_JSR166_UTILCONCURRENT_MONITORENTER	org.traincontrol.automation.Layout	simAnnounce		1
 JLM_JSR166_UTILCONCURRENT_MONITORENTER	org.traincontrol.automation.Layout	simClearBehind		1
+JLM_JSR166_UTILCONCURRENT_MONITORENTER	org.traincontrol.automation.TimetableRun	executeTimetableInternal	activeLocomotives	1
+JLM_JSR166_UTILCONCURRENT_MONITORENTER	org.traincontrol.automation.TimetableRun	lambda$executeTimetableInternal	activeLocomotives	3
 JLM_JSR166_UTILCONCURRENT_MONITORENTER	org.traincontrol.marklin.udp.NetworkProxy	ask	overtaken	1
 JLM_JSR166_UTILCONCURRENT_MONITORENTER	org.traincontrol.marklin.udp.NetworkProxy	beginAsk	overtaken	1
 JLM_JSR166_UTILCONCURRENT_MONITORENTER	org.traincontrol.marklin.udp.NetworkProxy	isAsking	overtaken	1

@@ -182,7 +182,7 @@ public class testATimetableAtRunTime
     /**
      * An entry's gap holds it back from the start of the one before, and no entry starts before the one it follows.
      *
-     * MUTATION: drop the `getSecondsToNext` wait in `Layout.executeTimetableInternal` and this fails: the second leg
+     * MUTATION: drop the `getSecondsToNext` wait in `TimetableRun.executeTimetableInternal` and this fails: the second leg
      * starts as soon as the first has set off.
      */
     @Test(timeOut = 120000)
@@ -206,7 +206,7 @@ public class testATimetableAtRunTime
      * Played in order whichever way it is run; run one at a time, the second entry does not start until the first
      * train has arrived.
      *
-     * MUTATION: drop the `timetableSequential` wait in `Layout.executeTimetableInternal` and the sequential half fails.
+     * MUTATION: drop the `timetableSequential` wait in `TimetableRun.executeTimetableInternal` and the sequential half fails.
      */
     @Test(timeOut = 120000)
     public void testEntriesPlayInOrderAndOneAtATimeWhenAsked() throws Exception
@@ -285,7 +285,7 @@ public class testATimetableAtRunTime
     /**
      * An entry that never gets its track stops a timetable that is not run one at a time, and says so.
      *
-     * MUTATION: take the `errorTimetableEntryStuck` line out of `Layout.executeTimetableInternal` and this fails.
+     * MUTATION: take the `errorTimetableEntryStuck` line out of `TimetableRun.executeTimetableInternal` and this fails.
      */
     @Test(timeOut = 60000)
     public void testAnEntryThatCannotRunStopsTheRunAndSaysSo() throws Exception
@@ -376,7 +376,7 @@ public class testATimetableAtRunTime
      * A program deletes the train of an entry still to come while the timetable runs (FR-335): the entry is skipped and
      * said so, as a saved entry naming a missing train is, and the run ends itself after the last entry it sent.
      *
-     * MUTATION: drop the `finish.run()` where `Layout.executeTimetableInternal` skips a deleted train's entry and this
+     * MUTATION: drop the `finish.run()` where `TimetableRun.executeTimetableInternal` skips a deleted train's entry and this
      * fails: the run never ends.
      */
     @Test(timeOut = 150000)
@@ -402,7 +402,7 @@ public class testATimetableAtRunTime
      * A program deletes the train of an entry that already ran while the timetable runs (FR-335): every later entry is
      * still sent, and the run ends itself after the last.
      *
-     * MUTATION: let `Layout.executeTimetableInternal`'s dispatch loop index the live timetable, not its own copy, and
+     * MUTATION: let `TimetableRun.executeTimetableInternal`'s dispatch loop index the live timetable, not its own copy, and
      * this fails: the entries shift under the loop, the last is never sent and the run never ends.
      */
     @Test(timeOut = 150000)
