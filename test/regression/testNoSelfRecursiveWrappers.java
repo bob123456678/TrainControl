@@ -497,7 +497,7 @@ public class testNoSelfRecursiveWrappers
         List<String> lines = new ArrayList<>(java.util.Arrays.asList(
             support.SourceOf.declaration("public class AutonomySession\n").split("\n")));
 
-        // And the parts' (FR-343): an overload handing to another of its name recurses on a slip as a delegator does
+        // And the parts' (FR-343): an overload handing to another of its name, caught calling itself (not a pair's loop)
         for (String[] part : SESSION_PARTS)
         {
             lines.addAll(java.util.Arrays.asList(
@@ -534,14 +534,16 @@ public class testNoSelfRecursiveWrappers
 
             for (String collaborator : collaborators)
             {
-                if (!statement.contains(collaborator + (collaborator.endsWith("().") ? "" : name + "("))) continue;
+                // The bare collaborator: an overload handing to another of its name, called with no receiver
+                if (collaborator.isEmpty() ? !statement.replaceFirst("^return\\s+", "").startsWith(name + "(")
+                    : !statement.contains(collaborator + (collaborator.endsWith("().") ? "" : name + "("))) continue;
 
                 checked++;
                 break;
             }
         }
 
-        assertTrue(checked >= 8, "only " + checked + " of the session's delegators were found, so this checked almost"
+        assertTrue(checked >= 17, "only " + checked + " of the session's delegators were found, so this checked almost"
             + " nothing - the shape it looks for has probably changed");
     }
 
