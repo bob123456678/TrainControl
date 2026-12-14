@@ -1758,7 +1758,7 @@ public class testTheImportDoorReadsAnOldFile
         }, ui ->
         {
             // Its run and the dispatched journey, which wait on sensors nothing sets here
-            org.traincontrol.automation.Layout.retireEveryLayout();
+            org.traincontrol.automation.RunControl.retireEveryLayout();
 
             if (driving[0] != null) driving[0].interrupt();
             if (ui != null) declined.set(ui, false);
@@ -1976,7 +1976,7 @@ public class testTheImportDoorReadsAnOldFile
                 + " driving " + dispatched[0] + " drives it on at line speed when it reaches the sensor it waits for"
                 + " (RLV8-A1)");
 
-            Reflect.method(org.traincontrol.automation.Layout.class, "announceRunFinished").invoke(unloaded);
+            Reflect.method(org.traincontrol.automation.RunControl.class, "announceRunFinished").invoke(unloaded.runs());
 
             for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
 

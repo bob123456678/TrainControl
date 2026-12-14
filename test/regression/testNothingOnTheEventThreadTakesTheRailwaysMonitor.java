@@ -42,6 +42,9 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
     /** Layout's timetable run, whose `synchronized (owner)` blocks take the same monitor. */
     private static final File TIMETABLE_RUN = new File("src/org/traincontrol/automation/TimetableRun.java");
 
+    /** Layout's run control, whose `synchronized (owner)` blocks take the same monitor. */
+    private static final File RUN_CONTROL = new File("src/org/traincontrol/automation/RunControl.java");
+
     /**
      * The packages that draw the application: `gui` is where the event thread lives, and `automationui` is included
      * because the window asks the session constantly and from the event thread.
@@ -411,7 +414,7 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
         for (String reaches : REACHES_THE_MONITOR) out.add(reaches);
 
         // The members of Layout's parts that take the railway's monitor, as a block on `owner` or as a declaration.
-        for (File part : new File[] {PATH_LOCKS, JOURNEYS, TIMETABLE_RUN})
+        for (File part : new File[] {PATH_LOCKS, JOURNEYS, TIMETABLE_RUN, RUN_CONTROL})
         {
             String locks = withoutComments(read(part));
 

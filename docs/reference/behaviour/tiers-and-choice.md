@@ -68,7 +68,7 @@ gives up with the fleet half-staged. `HomeStaging` asks the occupancy the **plan
 
 **"Full autonomy" is narrower than "autonomy is running".** Executing a timetable sets the same running flag, and a
 Return Home run *is* a timetable, so a rule fenced behind that flag applies to Return Home as well.
-`Layout.isFullAutonomyRunning` (running, with no timetable driving it) exists for the narrower meaning; nothing asks it
+`RunControl.isFullAutonomyRunning` (running, with no timetable driving it) exists for the narrower meaning; nothing asks it
 today.
 
 **How many trains may be out at once is a cap, and it binds only while the railway is running

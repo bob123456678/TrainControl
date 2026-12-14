@@ -397,7 +397,7 @@ public class testTheApiExamplesRun
         }
         finally
         {
-            org.traincontrol.automation.Layout.retireEveryLayout();
+            org.traincontrol.automation.RunControl.retireEveryLayout();
 
             for (String train : trains)
             {

@@ -13,6 +13,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Journeys;
 import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.RunControl;
 import org.traincontrol.automation.TimetablePath;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
@@ -127,7 +128,7 @@ public class testAFailedDispatchSaysWhichKindItWas
      * being refused for good (with a Minimum Delay of 0, in a tight loop).
      *
      * MUTATION: in `Layout.runLocomotive`, take out the invalid-or-retired check at the top of the loop.  And: in
-     * `Layout.endTheRun`, take out the `if (!this.running) return;` (two lines then, timing allowing).
+     * `RunControl.endTheRun`, take out the `if (!owner.running) return;` (two lines then, timing allowing).
      */
     @Test
     public void testARunOnARailwayMadeInvalidEndsAndSaysWhy() throws Exception
@@ -164,7 +165,7 @@ public class testAFailedDispatchSaysWhichKindItWas
 
         try
         {
-            Layout.retireEveryLayout();
+            RunControl.retireEveryLayout();
 
             assertTrue(support.Settle.until(() -> !layout.isRunning(), 5000), "a run on a retired railway did not end: "
                 + tail());
@@ -181,7 +182,7 @@ public class testAFailedDispatchSaysWhichKindItWas
      * A run over a run is refused in the railway itself: a second Start, or a timetable, starts no second thread per
      * train and says to wait.
      *
-     * MUTATION: in `Layout.claimTheRun`, take out the `return 0`.
+     * MUTATION: in `RunControl.claimTheRun`, take out the `return 0`.
      */
     @Test
     public void testARunOverARunIsRefused() throws Exception
@@ -211,7 +212,7 @@ public class testAFailedDispatchSaysWhichKindItWas
      * A run claimed and then stopped, before its thread gets going, starts nothing: Graceful Stop is offered from the
      * claim on, and a stop pressed then counts, for full autonomy and for a timetable alike.
      *
-     * MUTATION: in `Layout.takeTheClaim`, take out `this.running && `.  And: in
+     * MUTATION: in `RunControl.takeTheClaim`, take out `owner.running && `.  And: in
      * `TimetableRun.executeTimetableInternal`, take out the `stopLocomotives()` for no entry.
      */
     @Test
@@ -223,7 +224,7 @@ public class testAFailedDispatchSaysWhichKindItWas
 
         layout.setTimetable(new ArrayList<>(Collections.singletonList(new TimetablePath(train, path, 0))));
 
-        int claim = layout.claimTheRun(false);
+        int claim = layout.runs().claimTheRun(false);
         assertTrue(claim > 0, "precondition: the railway could not be claimed");
         layout.stopLocomotives();
         layout.runLocomotives(claim);
@@ -231,10 +232,10 @@ public class testAFailedDispatchSaysWhichKindItWas
         assertFalse(LOGGED.contains(I18n.f("autolayout.infoAutonomousLocomotiveStarted", train.getName())),
             "a run stopped after its claim started its trains: " + tail());
 
-        claim = layout.claimTheRun(false);
+        claim = layout.runs().claimTheRun(false);
         assertTrue(claim > 0, "precondition: the railway could not be claimed again");
         layout.stopLocomotives();
-        layout.executeTimetable(layout.stopsOrdered(), layout.gracefulStops(), claim);
+        layout.executeTimetable(layout.runs().stopsOrdered(), layout.runs().gracefulStops(), claim);
 
         assertFalse(LOGGED.contains(I18n.f("autolayout.infoExecutionStartedFromIndex", 1)),
             "a timetable stopped after its claim started: " + tail());
@@ -250,7 +251,7 @@ public class testAFailedDispatchSaysWhichKindItWas
     /**
      * A claim's number runs one run: once taken up, the same number starts nothing more (OB-576).
      *
-     * MUTATION: in `Layout.takeTheClaim`, take out `if (now && claim != 0) this.claims++;`.
+     * MUTATION: in `RunControl.takeTheClaim`, take out `if (now && claim != 0) owner.claims++;`.
      */
     @Test
     public void testAClaimIsTakenUpOnce() throws Exception
@@ -261,7 +262,7 @@ public class testAFailedDispatchSaysWhichKindItWas
 
         try
         {
-            int claim = layout.claimTheRun(false);
+            int claim = layout.runs().claimTheRun(false);
             layout.runLocomotives(claim);
             assertTrue(LOGGED.contains(started), "precondition: the claimed run started nothing: " + tail());
 
@@ -279,7 +280,7 @@ public class testAFailedDispatchSaysWhichKindItWas
      * No run starts while Return Home plans: its claim holds the railway from the press, so a Start, or a timetable
      * with no door, that passed the window's busy check meanwhile is refused.
      *
-     * MUTATION: in `Layout.claimTheRun`, take out `|| this.stagingInProgress && !staging`.
+     * MUTATION: in `RunControl.claimTheRun`, take out `|| owner.stagingInProgress && !staging`.
      */
     @Test
     public void testNoRunStartsWhileReturnHomePlans() throws Exception
@@ -288,8 +289,8 @@ public class testAFailedDispatchSaysWhichKindItWas
 
         try
         {
-            assertTrue(layout.claimTheRun(true) != 0, "precondition: Return Home could not claim the railway");
-            assertFalse(layout.claimTheRun(false) != 0, "Start claimed the railway while Return Home planned");
+            assertTrue(layout.runs().claimTheRun(true) != 0, "precondition: Return Home could not claim the railway");
+            assertFalse(layout.runs().claimTheRun(false) != 0, "Start claimed the railway while Return Home planned");
             layout.runLocomotives();
             assertFalse(layout.isAutoRunning(), "a run started while Return Home planned: " + tail());
         }
@@ -304,7 +305,7 @@ public class testAFailedDispatchSaysWhichKindItWas
      * A run whose route list throws gives its claim back, for full autonomy and a timetable alike: the railway is not
      * left claimed with nothing running, which only Graceful Stop would clear.
      *
-     * MUTATION: in `Layout.takeTheClaim`, take out the finally's `stopLocomotives()`.
+     * MUTATION: in `RunControl.takeTheClaim`, take out the finally's `stopLocomotives()`.
      */
     @Test
     public void testARunWhoseRoutesThrowGivesItsClaimBack() throws Exception

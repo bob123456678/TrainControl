@@ -544,7 +544,7 @@ public class testTrainsBySide
 
                 power.invoke(scenario.getModel(), !why.contains("PowerOff"));
 
-                Runnable meanwhile = why.contains("Stop") ? railway::stopEveryTrainWhereItIs
+                Runnable meanwhile = why.contains("Stop") ? railway.runs()::stopEveryTrainWhereItIs
                     : why.contains("Reconnecting") ? replacements::incrementAndGet : () -> { };
 
                 assertEquals(parkedThenSent(railway, meanwhile, () -> railway.executePath(sent, q, 30, null))[0],

@@ -1095,8 +1095,8 @@ public class testAStalledCutOrHandDrivenTrain
         j.rail.setTimetable(Arrays.asList(j.entry));
         j.sendHeldAtDeparture(3000);
 
-        j.rail.stopEveryTrainWhereItIs();
-        j.rail.endTheStoppedJourneys();
+        j.rail.runs().stopEveryTrainWhereItIs();
+        j.rail.runs().endTheStoppedJourneys();
 
         assertEquals(j.end(), Boolean.TRUE, "Unload did not end the journey");
         j.assertNothingTaken("Unload");
@@ -1109,8 +1109,8 @@ public class testAStalledCutOrHandDrivenTrain
      * Simulate: a train given its speed with the power off, then Force End Autonomy, then the power back on before its
      * simulated travel time is up.  The forced end stopped it first, so it never moved and stays at its start.
      *
-     * MUTATION: in `Layout.awaitTheSensor`, compare `setOffAt` with `this.control.getPowerEpoch()` instead of
-     * `this.epochAtEnd`, and the train is recorded at EC.
+     * MUTATION: in `RunControl.awaitTheSensor`, compare `setOffAt` with `owner.control.getPowerEpoch()` instead of
+     * `owner.epochAtEnd`, and the train is recorded at EC.
      */
     @Test(timeOut = 120000)
     public void testAForcedEndJudgesASimulatedTrainByThePowerWhenTheRunEnded() throws Exception
@@ -1127,7 +1127,7 @@ public class testAStalledCutOrHandDrivenTrain
 
         try
         {
-            j.go().rail.endTheRunNow();
+            j.go().rail.runs().endTheRunNow();
 
             assertEquals(j.train.getSpeed(), 0, "precondition: the forced end did not stop the train");
 
@@ -1182,7 +1182,7 @@ public class testAStalledCutOrHandDrivenTrain
     private static Object forceEnd(Journey j) throws InterruptedException
     {
         power(false);
-        j.rail.endTheRunNow();
+        j.rail.runs().endTheRunNow();
 
         return j.end();
     }
@@ -1231,7 +1231,7 @@ public class testAStalledCutOrHandDrivenTrain
 
             for (int i = 0; i + 1 < names.length; i++) path.add(rail.createEdge(names[i], names[i + 1]));
 
-            rail.makeCurrent();
+            rail.runs().makeCurrent();
 
             this.train = train != null ? train : model.getLocByName(model.getLocList().get(nextTrain++));
 

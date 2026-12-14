@@ -802,7 +802,7 @@ public class testNonReversibleTrains
         //
         // Written through `drive`, which leaves a stop ordered since dispatch standing; its wait for the speed gives up
         // on a stop or a retirement.
-        assertTrue(flat.contains("if (owner.drive(loc, resume, stopsAtDispatch)) {")
+        assertTrue(flat.contains("if (owner.runs().drive(loc, resume, stopsAtDispatch)) {")
             && flat.contains("loc.waitForSpeedAtOrAbove(resume, () -> owner.stopsOrdered.get() != stopsAtDispatch"
             + " || !owner.isCurrentLayout());"),
             "the reversal stop gives the point speed multiplier back when it accelerates again "

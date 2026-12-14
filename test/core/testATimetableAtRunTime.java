@@ -543,7 +543,7 @@ public class testATimetableAtRunTime
                             Thread.yield();
                         }
 
-                        railway.stopEveryTrainWhereItIs();
+                        railway.runs().stopEveryTrainWhereItIs();
                     }
 
                     return super.iterator();

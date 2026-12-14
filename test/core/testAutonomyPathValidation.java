@@ -643,7 +643,7 @@ public class testAutonomyPathValidation
     /**
      * A path given back by a stop during its wait may leave its commands queued as well: the next path needing its
      * switch in the position an older echo confirmed does not start on that echo, only on its own command's (OB-567).
-     * MUTATION: drop `forgetConfirmations` from `Layout.giveBackUnrun`; the next path starts on the old echo.
+     * MUTATION: drop `forgetConfirmations` from `RunControl.giveBackUnrun`; the next path starts on the old echo.
      */
     @Test
     public void testAPathGivenBackByAStopLeavesItsSwitchesUnconfirmed() throws Exception
@@ -652,7 +652,7 @@ public class testAutonomyPathValidation
         model.receiveMessage(support.Packets.accessoryEcho(tp.acc1, true));
         assertTrue(waitFor(() -> tp.acc1.isConfirmedAt(true), 2000), "precondition: the old echo must land");
 
-        assertEndedUncounted(tp, behindABusyStation(tp, 235, 200, tp.layout::stopEveryTrainWhereItIs));
+        assertEndedUncounted(tp, behindABusyStation(tp, 235, 200, tp.layout.runs()::stopEveryTrainWhereItIs));
 
         // The next path: the same switch alone, the station answering nothing, then answering
         tp.path.get(0).clearConfigCommand(tp.acc2.getName());
@@ -735,7 +735,7 @@ public class testAutonomyPathValidation
     {
         TestPath tp = buildPath(170, "_halted");
 
-        assertEndedUncounted(tp, behindABusyStation(tp, 175, 200, tp.layout::stopEveryTrainWhereItIs));
+        assertEndedUncounted(tp, behindABusyStation(tp, 175, 200, tp.layout.runs()::stopEveryTrainWhereItIs));
     }
 
     /**

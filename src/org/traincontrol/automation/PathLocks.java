@@ -385,7 +385,7 @@ public final class PathLocks
                 : owner.control.getPowerEpoch() != power ? "autolayout.log.notSentPowerOff"
                 : owner.control.getReplacementEpoch() != replacements ? "autolayout.log.notSentReconnecting" : null;
 
-            if (why != null) owner.giveBackUnrun(path, loc, stood, why);
+            if (why != null) owner.runs().giveBackUnrun(path, loc, stood, why);
             else
             {
                 this.handleMisconfiguredPath(path, loc, stood);
@@ -517,7 +517,7 @@ public final class PathLocks
                 }
             }
             // After the naming, so a switch on two edges is not named for having been forgotten at the first
-            owner.forgetConfirmations(path);
+            owner.runs().forgetConfirmations(path);
         }
         catch (RuntimeException e)
         {

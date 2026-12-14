@@ -2290,7 +2290,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
             // And the graph when a run ends: `updateVisiblePoints()` is the only route to `reconcileFacingWhenIdle`,
             // which writes a reversal made at a destination into the setup and refuses while anything moves, so it
-            // needs a refresh once the railway is idle.  `Layout.announceRunFinished()` is the one door every run
+            // needs a refresh once the railway is idle.  `RunControl.announceRunFinished()` is the one door every run
             // passes; it takes no Layout monitor, as `refreshCoveredTrack` works on a worker (OB-192).
             this.updateVisiblePoints();
         });
@@ -3107,7 +3107,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         keepAtomicRoutesOnWhileTheRailwayCouldReleaseTrack();
 
         // Stops counted at the click, carried to the journey: a reload's Yes before the dispatch's thread is obeyed.
-        final int stopsAtClick = railway.stopsOrdered();
+        final int stopsAtClick = railway.runs().stopsOrdered();
 
         // Counted from the click, and the Auto tab grayed with it: the railway's first refresh comes only after the
         // dispatch sets the route.
@@ -15494,7 +15494,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         {
             // A stop already under way, or a hand send: their own workers give the buttons back.
         }
-        railway.endTheRunNow();
+        railway.runs().endTheRunNow();
     }
     
     /**
@@ -16437,8 +16437,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 // The railway, asked once (Unload during the run empties the model), its stops counted before Graceful
                 // Stop is offered (OB-565), then claimed past the gate after every refusal above.
                 final Layout running = this.model.getAutoLayout();
-                final int stopsAtPress = running.stopsOrdered();
-                final int gracefulAtPress = running.gracefulStops();
+                final int stopsAtPress = running.runs().stopsOrdered();
+                final int gracefulAtPress = running.runs().gracefulStops();
                 final int claim = claimTheRunPastTheGate(running, dialogParent(), false);
                 if (claim == 0)
                 {
@@ -16497,7 +16497,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             return 0;
         }
 
-        final int claim = railway.claimTheRun(staging);
+        final int claim = railway.runs().claimTheRun(staging);
         if (claim == 0)
         {
             if (!staging) JOptionPane.showMessageDialog(this, I18n.t(RunGates.WAIT_FOR_THE_TRAINS));
@@ -16595,7 +16595,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                         if (editorCame[0]) return;
 
                         // Claimed in one step with the railway's own check: another door may have claimed it since.
-                        final int claim = starting.claimTheRun(false);
+                        final int claim = starting.runs().claimTheRun(false);
                         if (claim == 0)
                         {
                             sayWhyStartIsRefused(asked, starting);
@@ -16694,7 +16694,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                     return;
                 }
 
-                stopping.stopGracefully();
+                stopping.runs().stopGracefully();
 
                 this.repaintAutoLocListLite();
 

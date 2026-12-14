@@ -2045,7 +2045,7 @@ public class testAutonomySetupInTheApp
         if (model.getLocByName(TRAIN) == null) model.newMM2Locomotive(TRAIN, 61);
         AutonomySetup setup = model.getAutonomySetup();
         Layout railway = model.getAutoLayout();
-        assertTrue(railway.claimTheRun(false) != 0, "precondition: the railway could not be claimed");
+        assertTrue(railway.runs().claimTheRun(false) != 0, "precondition: the railway could not be claimed");
 
         try
         {
@@ -2082,7 +2082,7 @@ public class testAutonomySetupInTheApp
         Layout railway = model.getAutoLayout();
         setup.setLocomotiveActive(TRAIN, false);
         assertTrue(setup.getPausedLocomotives().contains(TRAIN), "precondition: the setup does not pause the train");
-        assertTrue(railway.claimTheRun(false) != 0, "precondition: the railway could not be claimed");
+        assertTrue(railway.runs().claimTheRun(false) != 0, "precondition: the railway could not be claimed");
 
         try
         {
