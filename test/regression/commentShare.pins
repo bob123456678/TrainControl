@@ -14,7 +14,7 @@ src/org/traincontrol/automation/StandingTrains.java	385	16
 src/org/traincontrol/automation/TrainFit.java	412	6
 src/org/traincontrol/automationui/AutonomyBuilder.java	437	16
 src/org/traincontrol/automationui/AutonomyChecks.java	368	21
-src/org/traincontrol/automationui/AutonomyCompanionStore.java	277	12
+src/org/traincontrol/automationui/AutonomyCompanionStore.java	285	12
 src/org/traincontrol/automationui/AutonomyRefreshCallback.java	588	0
 src/org/traincontrol/automationui/AutonomySession.java	288	38
 src/org/traincontrol/automationui/BuiltReach.java	309	0

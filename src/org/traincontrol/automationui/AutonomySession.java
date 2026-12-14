@@ -312,7 +312,7 @@ public class AutonomySession
             if (page.getPageId() != null) pageIds.put(page.getName(), page.getPageId());
         }
 
-        store.setPageIds(pageIds);
+        store.pages().setPageIds(pageIds);
         store.load();
 
         rebuild();
@@ -7683,7 +7683,7 @@ public class AutonomySession
             loadedNames.add(page.getName());
         }
 
-        return !store.isPageNumberingSuspect() && store.pagesNotLoaded(loadedNames).isEmpty();
+        return !store.pages().isPageNumberingSuspect() && store.pages().pagesNotLoaded(loadedNames).isEmpty();
     }
 
     /**
@@ -7715,7 +7715,7 @@ public class AutonomySession
             loadedNames.add(page.getName());
         }
 
-        List<String> absent = store.pagesNotLoaded(loadedNames);
+        List<String> absent = store.pages().pagesNotLoaded(loadedNames);
 
         boolean incomplete = !pagesSafeToJudge();
 

@@ -22,7 +22,7 @@ import static org.traincontrol.automationui.AutonomyCompanionStore.clearing;
 import static org.traincontrol.automationui.AutonomyCompanionStore.distinct;
 import static org.traincontrol.automationui.AutonomyCompanionStore.eachGuard;
 import static org.traincontrol.automationui.AutonomyCompanionStore.parseTileKey;
-import static org.traincontrol.automationui.AutonomyCompanionStore.readStringSet;
+import static org.traincontrol.automationui.PageIndex.readStringSet;
 import static org.traincontrol.automationui.AutonomyCompanionStore.squaresOf;
 
 /**
@@ -156,7 +156,7 @@ final class StoreCollections
     {
         DirectionMapKept(AutonomyCompanionStore owner, String json, Map<DirectionKey, String> map)
         {
-            super(owner, json, map, owner::translateKeys, owner::readDirectionMap);
+            super(owner, json, map, owner.pages()::translateKeys, owner.pages()::readDirectionMap);
         }
 
         @Override boolean forget(Set<TileKey> squares, Map<TileKey, TileKey> arriving)
@@ -184,7 +184,7 @@ final class StoreCollections
 
         PairMapKept(AutonomyCompanionStore owner, String json, Map<TileKey, TileKey> map, boolean spareArriving)
         {
-            super(owner, json, map, owner::translateTileMap, owner::readSquarePairMap);
+            super(owner, json, map, owner.pages()::translateTileMap, owner.pages()::readSquarePairMap);
             this.spareArriving = spareArriving;
         }
 
@@ -241,7 +241,7 @@ final class StoreCollections
     {
         ListMapKept(AutonomyCompanionStore owner, String json, Map<TileKey, List<TileKey>> map)
         {
-            super(owner, json, map, owner::translateTileListMap, owner::readSquareListMap);
+            super(owner, json, map, owner.pages()::translateTileListMap, owner.pages()::readSquareListMap);
         }
 
         @Override void followValues(UnaryOperator<TileKey> to)
@@ -293,13 +293,14 @@ final class StoreCollections
 
         @Override void write(JSONObject root)
         {
-            root.put(json, new JSONObject(owner.translateTileListMap(squaresOf(map))));
+            root.put(json, new JSONObject(owner.pages().translateTileListMap(squaresOf(map))));
             JSONObject out = new JSONObject();
-            map.forEach((station, guards) -> out.put(owner.toStored(station.toString()), new JSONArray(guards.stream()
-                .map(guard -> new JSONObject().put("address", guard.address > 0 ? (Object) guard.address : null)
-                    .put("protocol", guard.address > 0 ? guard.protocol.name() : null)
-                    .put("square", guard.square == null ? null : owner.toStored(guard.square.toString())))
-                .collect(Collectors.toList()))));
+            map.forEach((station, guards) -> out.put(owner.pages().toStored(station.toString()),
+                new JSONArray(guards.stream()
+                    .map(guard -> new JSONObject().put("address", guard.address > 0 ? (Object) guard.address : null)
+                        .put("protocol", guard.address > 0 ? guard.protocol.name() : null)
+                        .put("square", guard.square == null ? null : owner.pages().toStored(guard.square.toString())))
+                    .collect(Collectors.toList()))));
             root.put(addresses, out);
         }
 
@@ -308,10 +309,10 @@ final class StoreCollections
             Map<TileKey, List<TileKey>> lists = new LinkedHashMap<>();
             Map<TileKey, List<GuardSignal>> recorded = new LinkedHashMap<>();
             JSONObject object = root.optJSONObject(addresses);
-            owner.readSquareListMap(root, json, lists);
+            owner.pages().readSquareListMap(root, json, lists);
             for (String key : object == null ? Collections.<String>emptySet() : object.keySet())
             {
-                TileKey station = parseTileKey(owner.fromStored(key));
+                TileKey station = parseTileKey(owner.pages().fromStored(key));
                 JSONArray guards = object.optJSONArray(key);
                 if (station == null || guards == null) continue;
                 List<GuardSignal> read = new ArrayList<>();
@@ -321,7 +322,7 @@ final class StoreCollections
                     String square = one == null ? null : one.optString("square", null);
                     if (one != null) read.add(new GuardSignal(one.optInt("address", 0), Accessory
                         .determineAccessoryDecoderType(one.optString("protocol", null)), square == null ? null
-                        : parseTileKey(owner.fromStored(square))));
+                        : parseTileKey(owner.pages().fromStored(square))));
                 }
                 recorded.put(station, read);
             }
@@ -409,9 +410,9 @@ final class StoreCollections
             this.paired = paired;
         }
 
-        @Override void write(JSONObject root) { root.put(json, new JSONArray(owner.translateSet(set))); }
+        @Override void write(JSONObject root) { root.put(json, new JSONArray(owner.pages().translateSet(set))); }
 
-        @Override void read(JSONObject root) { owner.readSquareSet(root, json, set); }
+        @Override void read(JSONObject root) { owner.pages().readSquareSet(root, json, set); }
 
         @Override void renamePage(String from, String to)
         {
@@ -456,13 +457,13 @@ final class StoreCollections
     {
         PageSetKept(AutonomyCompanionStore owner, String json, Set<String> set) { super(owner, json, set); }
 
-        @Override void write(JSONObject root) { root.put(json, new JSONArray(owner.translatePages(set))); }
+        @Override void write(JSONObject root) { root.put(json, new JSONArray(owner.pages().translatePages(set))); }
 
         @Override void read(JSONObject root)
         {
             // Read raw and translated afterwards: it holds page names, not squares.
             readStringSet(root, json, set);
-            owner.untranslatePages(set);
+            owner.pages().untranslatePages(set);
         }
 
         @Override void renamePage(String from, String to)

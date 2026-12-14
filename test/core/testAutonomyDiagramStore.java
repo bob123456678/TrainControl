@@ -11,6 +11,7 @@ import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomyCompanionStore;
+import org.traincontrol.automationui.PageIndex;
 import org.traincontrol.automationui.TileGraph.Direction;
 import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
@@ -342,7 +343,7 @@ public class testAutonomyDiagramStore
         TileKey station = new TileKey("1 - Main", 4, 7);
         TileKey signal = new TileKey("1 - Main", 5, 7);
 
-        store.setPageIds(onePage());
+        store.pages().setPageIds(onePage());
         store.setStation(station, true);
         store.save();
 
@@ -488,7 +489,7 @@ public class testAutonomyDiagramStore
         TileKey station = new TileKey("1 - Main", 4, 7);
         TileKey other = new TileKey("1 - Main", 9, 9);
 
-        store.setPageIds(onePage());
+        store.pages().setPageIds(onePage());
         store.setStation(station, true);
         store.setPointName(station, "Bottom Main");
         store.setPointName(other, "Second Point");
@@ -561,7 +562,7 @@ public class testAutonomyDiagramStore
     {
         java.util.Map<String, String> before = pageIds("Old Name", "2");
 
-        store.setPageIds(before);
+        store.pages().setPageIds(before);
 
         TileKey tile = new TileKey("Old Name", 4, 7);
 
@@ -585,7 +586,7 @@ public class testAutonomyDiagramStore
         assertEquals(reloaded.getTileLength(renamed), 12);
         assertEquals(reloaded.getTileDirection(renamed, new RouteId(0, 0)), Direction.TOWARD_B);
 
-        assertTrue(reloaded.getPageIdConflicts().isEmpty(), "a rename is not a conflict");
+        assertTrue(reloaded.pages().getPageIdConflicts().isEmpty(), "a rename is not a conflict");
     }
 
     /**
@@ -601,7 +602,7 @@ public class testAutonomyDiagramStore
     {
         java.util.Map<String, String> before = pageIds("Old Name", "2");
 
-        store.setPageIds(before);
+        store.pages().setPageIds(before);
         store.setPointName(new TileKey("Old Name", 4, 7), "Yard throat");
         store.createConfiguration("Default", null);
         store.save();
@@ -614,7 +615,7 @@ public class testAutonomyDiagramStore
         assertEquals(reloaded.getPointName(new TileKey("New Name", 4, 7)), "Yard throat",
             "precondition: the renamed page did not keep its settings, so this is not the rename case");
 
-        assertEquals(reloaded.pagesNotLoaded(after.keySet()), java.util.Collections.<String>emptyList(),
+        assertEquals(reloaded.pages().pagesNotLoaded(after.keySet()), java.util.Collections.<String>emptyList(),
             "a page renamed outside TrainControl is loaded and on the screen, and the setup reports it as a page it "
             + "cannot see - so no save tidies the setup while that layout is open, and every save warns about a page "
             + "that is there (GSE-C2)");
@@ -634,7 +635,7 @@ public class testAutonomyDiagramStore
     {
         java.util.Map<String, String> before = pageIds("Yard", "2");
 
-        store.setPageIds(before);
+        store.pages().setPageIds(before);
         store.setPointName(new TileKey("Yard", 1, 1), "Yard throat");
         store.createConfiguration("Default", null);
         store.save();
@@ -643,9 +644,9 @@ public class testAutonomyDiagramStore
 
         AutonomyCompanionStore reloaded = reloadedUnder(after);
 
-        assertFalse(reloaded.getPageIdConflicts().isEmpty(), "precondition: the renumber was not read as one");
+        assertFalse(reloaded.pages().getPageIdConflicts().isEmpty(), "precondition: the renumber was not read as one");
 
-        assertEquals(reloaded.pagesNotLoaded(java.util.Collections.singletonList("Main Line")),
+        assertEquals(reloaded.pages().pagesNotLoaded(java.util.Collections.singletonList("Main Line")),
             java.util.Collections.singletonList("Yard"),
             "Yard did not load, and the setup no longer says so because another page holds its old number - the save "
             + "would tidy against a picture without Yard and drop its settings (GSE-C2, FV3-A1, MT-135)");
@@ -660,7 +661,7 @@ public class testAutonomyDiagramStore
     {
         java.util.Map<String, String> before = pageIds("Yard", "2");
 
-        store.setPageIds(before);
+        store.pages().setPageIds(before);
         store.setPointName(new TileKey("Yard", 1, 1), "Yard throat");
         store.createConfiguration("Default", null);
         store.save();
@@ -671,9 +672,9 @@ public class testAutonomyDiagramStore
 
         AutonomyCompanionStore reloaded = reloadedUnder(after);
 
-        assertFalse(reloaded.getPageIdConflicts().isEmpty(),
+        assertFalse(reloaded.pages().getPageIdConflicts().isEmpty(),
             "an id belonging to a different page must be reported");
-        assertEquals(reloaded.getPageIdConflicts().get("Yard"), "Main Line");
+        assertEquals(reloaded.pages().getPageIdConflicts().get("Yard"), "Main Line");
     }
 
     /**
@@ -685,13 +686,13 @@ public class testAutonomyDiagramStore
     @Test
     public void testARefusedImportKeepsThePageRenumberReported() throws IOException
     {
-        store.setPageIds(pageIds("Yard", "2"));
+        store.pages().setPageIds(pageIds("Yard", "2"));
         store.setPointName(new TileKey("Yard", 1, 1), "Yard throat");
         store.createConfiguration("Default", null);
         store.save();
         AutonomyCompanionStore reloaded = reloadedUnder(pageIds("Main Line", "2", "Yard", "3"));
         reloaded.createConfiguration("Night: Yard", null);
-        assertTrue(reloaded.isPageNumberingSuspect(), "precondition: the renumber was read");
+        assertTrue(reloaded.pages().isPageNumberingSuspect(), "precondition: the renumber was read");
 
         org.json.JSONObject file = new org.json.JSONObject().put("configuration", new org.json.JSONObject())
             .put("shared", new org.json.JSONObject().put("names", new org.json.JSONObject()));
@@ -705,7 +706,7 @@ public class testAutonomyDiagramStore
             // The refusal under test
         }
 
-        assertTrue(reloaded.isPageNumberingSuspect(),
+        assertTrue(reloaded.pages().isPageNumberingSuspect(),
             "a refused import forgot the page renumber: the warning goes and the next save prunes");
     }
 
@@ -719,7 +720,7 @@ public class testAutonomyDiagramStore
     {
         java.util.Map<String, String> before = pageIds("Yard", "2");
 
-        store.setPageIds(before);
+        store.pages().setPageIds(before);
 
         TileKey tile = new TileKey("Yard", 1, 1);
 
@@ -758,7 +759,7 @@ public class testAutonomyDiagramStore
     {
         java.util.Map<String, String> before = pageIds("Yard", "2", "Main Line", "3");
 
-        store.setPageIds(before);
+        store.pages().setPageIds(before);
         store.setPageExcluded("Yard", true);
         store.createConfiguration("Default", null);
         store.save();
@@ -1090,7 +1091,7 @@ public class testAutonomyDiagramStore
     private AutonomyCompanionStore reloadedUnder(java.util.Map<String, String> ids) throws IOException
     {
         AutonomyCompanionStore reloaded = new AutonomyCompanionStore(layout);
-        reloaded.setPageIds(ids);
+        reloaded.pages().setPageIds(ids);
         reloaded.load();
 
         return reloaded;
@@ -1189,17 +1190,17 @@ public class testAutonomyDiagramStore
 
         java.util.Map<TileKey, TileKey> pairs = new java.util.LinkedHashMap<>();
         java.util.Map<TileKey, java.util.List<TileKey>> lists = new java.util.LinkedHashMap<>();
-        java.lang.reflect.Method pairReader = support.Reflect.method(AutonomyCompanionStore.class, "readSquarePairMap",
+        java.lang.reflect.Method pairReader = support.Reflect.method(PageIndex.class, "readSquarePairMap",
             org.json.JSONObject.class, String.class, java.util.Map.class);
-        java.lang.reflect.Method listReader = support.Reflect.method(AutonomyCompanionStore.class, "readSquareListMap",
+        java.lang.reflect.Method listReader = support.Reflect.method(PageIndex.class, "readSquareListMap",
             org.json.JSONObject.class, String.class, java.util.Map.class);
 
-        pairReader.invoke(store, root, "pairs", pairs);
-        listReader.invoke(store, root, "lists", lists);
-        listReader.invoke(store, corrupt, "lists", lists);
+        pairReader.invoke(store.pages(), root, "pairs", pairs);
+        listReader.invoke(store.pages(), root, "lists", lists);
+        listReader.invoke(store.pages(), corrupt, "lists", lists);
 
         assertThrows(java.lang.reflect.InvocationTargetException.class,
-            () -> pairReader.invoke(store, corrupt, "pairs", new java.util.HashMap<>()));
+            () -> pairReader.invoke(store.pages(), corrupt, "pairs", new java.util.HashMap<>()));
 
         assertEquals(pairs, java.util.Collections.singletonMap(new TileKey("main", 2, 2), new TileKey("main", 3, 3)),
             "a pair whose value is no square must go, and the good one stay");
@@ -1549,7 +1550,7 @@ public class testAutonomyDiagramStore
     @Test
     public void testAnExportCarriesTheNamesTheConfigurationRefersTo() throws Exception
     {
-        store.setPageIds(onePage());
+        store.pages().setPageIds(onePage());
 
         TileKey platform = new TileKey("1 - Main", 4, 7);
 
@@ -1569,7 +1570,7 @@ public class testAutonomyDiagramStore
         {
             // A different setup entirely: the same track, nothing filled in yet
             AutonomyCompanionStore fresh = new AutonomyCompanionStore(second);
-            fresh.setPageIds(onePage());
+            fresh.pages().setPageIds(onePage());
 
             int filled = fresh.importBundle("Adam 1", new org.json.JSONObject(bundle.toString()));
 
@@ -1601,7 +1602,7 @@ public class testAutonomyDiagramStore
         TileKey shared = new TileKey("1 - Main", 4, 7);
         TileKey onlyTheirs = new TileKey("1 - Main", 5, 7);
 
-        store.setPageIds(onePage());
+        store.pages().setPageIds(onePage());
 
         store.setStation(shared, true);
         store.setPointName(shared, "Their name for it");
@@ -1618,7 +1619,7 @@ public class testAutonomyDiagramStore
         try
         {
             AutonomyCompanionStore local = new AutonomyCompanionStore(second);
-            local.setPageIds(onePage());
+            local.pages().setPageIds(onePage());
 
             local.setStation(shared, true);
             local.setPointName(shared, "My name for it");
@@ -1643,7 +1644,7 @@ public class testAutonomyDiagramStore
     @Test
     public void testABareConfigurationFileStillImports() throws Exception
     {
-        store.setPageIds(onePage());
+        store.pages().setPageIds(onePage());
         store.createConfiguration("Old Export", null);
 
         // The old format: the configuration object on its own, with no shared half beside it
@@ -1655,7 +1656,7 @@ public class testAutonomyDiagramStore
         try
         {
             AutonomyCompanionStore fresh = new AutonomyCompanionStore(second);
-            fresh.setPageIds(onePage());
+            fresh.pages().setPageIds(onePage());
 
             int filled = fresh.importBundle("Old Export", bare);
 
@@ -1679,7 +1680,7 @@ public class testAutonomyDiagramStore
     {
         java.util.Map<String, String> ids = pageIds("1 - Main", "1");
 
-        store.setPageIds(ids);
+        store.pages().setPageIds(ids);
 
         TileKey station = new TileKey("1 - Main", 4, 7);
         TileKey where = new TileKey("1 - Main", 5, 7);
@@ -1709,7 +1710,7 @@ public class testAutonomyDiagramStore
     {
         java.util.Map<String, String> ids = pageIds("1 - Main", "1");
 
-        store.setPageIds(ids);
+        store.pages().setPageIds(ids);
 
         TileKey station = new TileKey("1 - Main", 4, 7);
 
@@ -1735,7 +1736,7 @@ public class testAutonomyDiagramStore
     {
         java.util.Map<String, String> before = pageIds("Scenery", "3", "Old Name", "2");
 
-        store.setPageIds(before);
+        store.pages().setPageIds(before);
 
         store.setPageExcluded("Old Name", true);
         store.createConfiguration("Default", null);
@@ -1763,7 +1764,7 @@ public class testAutonomyDiagramStore
     {
         java.util.Map<String, String> known = pageIds("Known", "2");
 
-        store.setPageIds(known);
+        store.pages().setPageIds(known);
 
         store.setPageExcluded("Not in the index", true);
         store.createConfiguration("Default", null);
@@ -1887,7 +1888,7 @@ public class testAutonomyDiagramStore
         AutonomyCompanionStore exporter =
             new AutonomyCompanionStore(java.nio.file.Files.createTempDirectory("tc-export").toFile());
 
-        exporter.setPageIds(theirs);
+        exporter.pages().setPageIds(theirs);
         exporter.createConfiguration("Theirs", null);
         exporter.setPointName(new TileKey("Yard", 3, 3), "Their siding");
 
@@ -1899,7 +1900,7 @@ public class testAutonomyDiagramStore
         // renumber: adopting their keys would put their siding on my "Main".
         java.util.Map<String, String> mine = pageIds("Main", "2", "Yard", "3");
 
-        store.setPageIds(mine);
+        store.pages().setPageIds(mine);
         store.setPointName(new TileKey("Main", 1, 1), "Mine");
 
         store.importBundle("Imported", bundle);
@@ -2510,7 +2511,7 @@ public class testAutonomyDiagramStore
     @Test
     public void testRepairingOnDiskChangesOnlyTheLocomotive() throws IOException
     {
-        store.setPageIds(twoPages());
+        store.pages().setPageIds(twoPages());
 
         TileKey square = new TileKey("Main", 4, 4);
 
@@ -2557,7 +2558,7 @@ public class testAutonomyDiagramStore
      */
     private TileKey oneOfEverythingOnTwoPagesSaved() throws IOException
     {
-        store.setPageIds(twoPages());
+        store.pages().setPageIds(twoPages());
 
         TileKey moving = new TileKey("Main", 4, 4);
         TileKey signal = new TileKey("Main", 5, 4);
@@ -2626,7 +2627,7 @@ public class testAutonomyDiagramStore
         // the save, and the load
         java.util.Map<String, String> after = pageIds("Mainline", "1", "Yard", "2");
 
-        store.setPageIds(after);
+        store.pages().setPageIds(after);
         store.save();
 
         AutonomyCompanionStore reloaded = reloadedUnder(after);
@@ -2706,7 +2707,7 @@ public class testAutonomyDiagramStore
     @Test
     public void testADeletedPageIsForgottenThroughTheOnDiskDoor() throws IOException
     {
-        store.setPageIds(twoPages());
+        store.pages().setPageIds(twoPages());
 
         TileKey going = new TileKey("Yard", 1, 1);
         TileKey staying = new TileKey("Main", 4, 4);
@@ -2851,7 +2852,7 @@ public class testAutonomyDiagramStore
         pages.put("Yard", "1");
         pages.put("Yard: Upper", "2");
 
-        store.setPageIds(pages);
+        store.pages().setPageIds(pages);
 
         TileKey plain = new TileKey("Yard", 3, 3);
         TileKey colon = new TileKey("Yard: Upper", 3, 3);
@@ -2869,7 +2870,7 @@ public class testAutonomyDiagramStore
 
         AutonomyCompanionStore reloaded = new AutonomyCompanionStore(layout);
 
-        reloaded.setPageIds(pages);
+        reloaded.pages().setPageIds(pages);
         reloaded.load();
 
         assertEquals(reloaded.getPointName(colon), "Upper Sidings",

@@ -1787,7 +1787,7 @@ public class AutonomyConfigurationsPanel extends JPanel
 
         // a page renumbered under the setup would silently reattach settings to the wrong track, so it
         // is said out loud rather than left in a getter nobody calls
-        for (Map.Entry<String, String> entry : session().getStore().getPageIdConflicts().entrySet())
+        for (Map.Entry<String, String> entry : session().getStore().pages().getPageIdConflicts().entrySet())
         {
             warnings.add(new Object[] {null,
                 I18n.f("autosetup.ui.warnPageRenumbered", entry.getKey(), entry.getValue())});

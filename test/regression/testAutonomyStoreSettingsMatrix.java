@@ -358,7 +358,7 @@ public class testAutonomyStoreSettingsMatrix
 
                 AutonomyCompanionStore reloaded = new AutonomyCompanionStore(folder);
 
-                reloaded.setPageIds(pageIds());
+                reloaded.pages().setPageIds(pageIds());
                 reloaded.load();
 
                 assertEquals(setting.read.apply(reloaded, was), expected,
@@ -434,7 +434,7 @@ public class testAutonomyStoreSettingsMatrix
             {
                 AutonomyCompanionStore store = new AutonomyCompanionStore(folder);
 
-                store.setPageIds(pageIds());
+                store.pages().setPageIds(pageIds());
                 store.createConfiguration(CONFIGURATION, null);
                 store.setActiveConfiguration(CONFIGURATION);
 
@@ -444,7 +444,7 @@ public class testAutonomyStoreSettingsMatrix
 
                 AutonomyCompanionStore reloaded = new AutonomyCompanionStore(folder);
 
-                reloaded.setPageIds(pageIds());
+                reloaded.pages().setPageIds(pageIds());
                 reloaded.load();
 
                 JSONObject points = reloaded.getConfiguration(CONFIGURATION).optJSONObject("points");
@@ -527,7 +527,7 @@ public class testAutonomyStoreSettingsMatrix
     {
         AutonomyCompanionStore store = new AutonomyCompanionStore(folder);
 
-        store.setPageIds(pageIds());
+        store.pages().setPageIds(pageIds());
 
         store.createConfiguration(CONFIGURATION, null);
         store.setActiveConfiguration(CONFIGURATION);
@@ -638,7 +638,7 @@ public class testAutonomyStoreSettingsMatrix
 
                 AutonomyCompanionStore reloaded = new AutonomyCompanionStore(folder);
 
-                reloaded.setPageIds(renumbered);
+                reloaded.pages().setPageIds(renumbered);
                 reloaded.load();
 
                 assertEquals(setting.read.apply(reloaded, was), expected,
@@ -689,7 +689,7 @@ public class testAutonomyStoreSettingsMatrix
 
                 AutonomyCompanionStore reloaded = new AutonomyCompanionStore(folder);
 
-                reloaded.setPageIds(afterRename);
+                reloaded.pages().setPageIds(afterRename);
                 reloaded.load();
 
                 Object now = setting.read.apply(reloaded, new TileKey("main renamed", 4, 4));
@@ -745,7 +745,7 @@ public class testAutonomyStoreSettingsMatrix
 
                 AutonomyCompanionStore reloaded = new AutonomyCompanionStore(folder);
 
-                reloaded.setPageIds(afterRename);
+                reloaded.pages().setPageIds(afterRename);
                 reloaded.load();
 
                 Object now = setting.read.apply(reloaded, new TileKey("main renamed", 4, 4));

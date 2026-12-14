@@ -152,7 +152,7 @@ public class testPageIdsAreDurable
 
         AutonomyCompanionStore store = new AutonomyCompanionStore(layout);
 
-        store.setPageIds(idsAsNameToId());
+        store.pages().setPageIds(idsAsNameToId());
 
         TileKey doomed = new TileKey("Bravo", 3, 3);
 
@@ -174,7 +174,7 @@ public class testPageIdsAreDurable
             "the fixture did not reuse the retired id, so this tests nothing");
 
         AutonomyCompanionStore reloaded = new AutonomyCompanionStore(layout);
-        reloaded.setPageIds(idsAsNameToId());
+        reloaded.pages().setPageIds(idsAsNameToId());
         reloaded.load();
 
         TileKey sameSquare = new TileKey("Zulu", 3, 3);
@@ -204,7 +204,7 @@ public class testPageIdsAreDurable
 
         AutonomyCompanionStore store = new AutonomyCompanionStore(layout);
 
-        store.setPageIds(idsAsNameToId());
+        store.pages().setPageIds(idsAsNameToId());
 
         TileKey onGhost = new TileKey("Ghost", 3, 3);
         TileKey onAlpha = new TileKey("Alpha", 4, 4);
@@ -224,13 +224,13 @@ public class testPageIdsAreDurable
         // Loaded and saved with Ghost absent: its entry cannot be resolved to a name, so it stays in id form.
         AutonomyCompanionStore reopened = new AutonomyCompanionStore(layout);
 
-        reopened.setPageIds(idsAsNameToId());
+        reopened.pages().setPageIds(idsAsNameToId());
         reopened.load();
         reopened.save();
 
         AutonomyCompanionStore after = new AutonomyCompanionStore(layout);
 
-        after.setPageIds(idsAsNameToId());
+        after.pages().setPageIds(idsAsNameToId());
         after.load();
 
         assertNull(after.getPointName(new TileKey("1", 3, 3)),
@@ -275,7 +275,7 @@ public class testPageIdsAreDurable
 
         AutonomyCompanionStore store = new AutonomyCompanionStore(layout);
 
-        store.setPageIds(idsAsNameToId());
+        store.pages().setPageIds(idsAsNameToId());
 
         TileKey onBravo = new TileKey("Bravo", 3, 3);
 
@@ -286,7 +286,7 @@ public class testPageIdsAreDurable
 
         assertEquals(ids().get("Bravo"), Integer.valueOf(2), "the fixture did not take");
 
-        int floor = store.highestPageIdSeen();
+        int floor = store.pages().highestPageIdSeen();
 
         assertEquals(floor, 2,
             "the setup does not remember Bravo's id, so it cannot be asked to protect it. That "
@@ -308,7 +308,7 @@ public class testPageIdsAreDurable
 
         AutonomyCompanionStore reloaded = new AutonomyCompanionStore(layout);
 
-        reloaded.setPageIds(idsAsNameToId());
+        reloaded.pages().setPageIds(idsAsNameToId());
         reloaded.load();
 
         assertNull(reloaded.getPointName(new TileKey("Zulu", 3, 3)),
@@ -332,7 +332,7 @@ public class testPageIdsAreDurable
 
         AutonomyCompanionStore store = new AutonomyCompanionStore(layout);
 
-        store.setPageIds(idsAsNameToId());
+        store.pages().setPageIds(idsAsNameToId());
 
         TileKey ghost = new TileKey("Ghost", 3, 3);
         TileKey ghostSignal = new TileKey("Ghost", 4, 4);
@@ -370,11 +370,11 @@ public class testPageIdsAreDurable
 
         // Ghost's file goes away; nothing is told to forget it.
         LayoutDiagram.writeLayoutIndex(layout.getAbsolutePath(),
-            new ArrayList<>(Arrays.asList("Alpha")), null, store.highestPageIdSeen());
+            new ArrayList<>(Arrays.asList("Alpha")), null, store.pages().highestPageIdSeen());
 
         AutonomyCompanionStore reopened = new AutonomyCompanionStore(layout);
 
-        reopened.setPageIds(idsAsNameToId());
+        reopened.pages().setPageIds(idsAsNameToId());
         reopened.load();
 
         // The entries really ARE held: a file that still has them passes just as well when they were never taken out.
@@ -565,7 +565,7 @@ public class testPageIdsAreDurable
 
         AutonomyCompanionStore store = new AutonomyCompanionStore(layout);
 
-        store.setPageIds(idsAsNameToId());
+        store.pages().setPageIds(idsAsNameToId());
 
         TileKey onMain = new TileKey("Main", 3, 3);
         TileKey mainSignal = new TileKey("Main", 4, 4);
@@ -596,7 +596,7 @@ public class testPageIdsAreDurable
 
         LayoutDiagram.writeLayoutIndex(layout.getAbsolutePath(),
             new ArrayList<>(Arrays.asList("a", "b", "c", "d", "Main", "5")),
-            renamed, store.highestPageIdSeen());
+            renamed, store.pages().highestPageIdSeen());
 
         store.save();
 
@@ -609,7 +609,7 @@ public class testPageIdsAreDurable
 
         AutonomyCompanionStore back = new AutonomyCompanionStore(layout);
 
-        back.setPageIds(idsAsNameToId());
+        back.pages().setPageIds(idsAsNameToId());
         back.load();
 
         // THE MUTATION IS STILL THERE.
@@ -831,7 +831,7 @@ public class testPageIdsAreDurable
 
         AutonomyCompanionStore store = new AutonomyCompanionStore(layout);
 
-        store.setPageIds(idsAsNameToId());
+        store.pages().setPageIds(idsAsNameToId());
 
         TileKey ghost = new TileKey("Ghost", 3, 3);
         TileKey ghostLink = new TileKey("Ghost", 5, 5);
@@ -868,18 +868,18 @@ public class testPageIdsAreDurable
         // Both files go away and neither is kept in the index, so the setup holds two unresolvable pages.  (A page the
         // index still lists resolves and holds nothing: that is "Keep it", tested above.)
         LayoutDiagram.writeLayoutIndex(layout.getAbsolutePath(),
-            new ArrayList<>(Arrays.asList("Alpha")), null, store.highestPageIdSeen());
+            new ArrayList<>(Arrays.asList("Alpha")), null, store.pages().highestPageIdSeen());
 
         AutonomyCompanionStore reopened = new AutonomyCompanionStore(layout);
 
-        reopened.setPageIds(idsAsNameToId());
+        reopened.pages().setPageIds(idsAsNameToId());
         reopened.load();
 
         // Both really are held, or the prune below is operating on an empty hold and proves nothing.
         assertNull(reopened.getPointName(ghost), "the fixture did not hold the page being pruned");
         assertNull(reopened.getPointName(wraith), "the fixture did not hold the page being kept");
 
-        int pruned = reopened.forgetHeldPages(Arrays.asList("Ghost"));
+        int pruned = reopened.pages().forgetHeldPages(Arrays.asList("Ghost"));
 
         assertTrue(pruned > 0, "nothing was pruned, so this test has not exercised anything");
 
@@ -911,7 +911,7 @@ public class testPageIdsAreDurable
             "the live page's own settings were pruned along with the deleted page's.  File:\n" + after);
 
         // The deleted page stops being reported as merely not loaded; Wraith still is.
-        assertEquals(reopened.pagesNotLoaded(Arrays.asList("Alpha")), Arrays.asList("Wraith"),
+        assertEquals(reopened.pages().pagesNotLoaded(Arrays.asList("Alpha")), Arrays.asList("Wraith"),
             "after the prune the setup should know about exactly one page it cannot see");
     }
 
@@ -968,7 +968,7 @@ public class testPageIdsAreDurable
 
         AutonomyCompanionStore store = new AutonomyCompanionStore(layout);
 
-        store.setPageIds(idsAsNameToId());
+        store.pages().setPageIds(idsAsNameToId());
 
         store.setPointName(new TileKey("Ghost", 3, 3), "Ghost Platform");
         store.setPointName(new TileKey("Alpha", 4, 4), "Alpha Platform");
@@ -979,18 +979,18 @@ public class testPageIdsAreDurable
         store.save();
 
         LayoutDiagram.writeLayoutIndex(layout.getAbsolutePath(),
-            new ArrayList<>(Arrays.asList("Alpha")), null, store.highestPageIdSeen());
+            new ArrayList<>(Arrays.asList("Alpha")), null, store.pages().highestPageIdSeen());
 
         AutonomyCompanionStore reopened = new AutonomyCompanionStore(layout);
 
-        reopened.setPageIds(idsAsNameToId());
+        reopened.pages().setPageIds(idsAsNameToId());
         reopened.load();
 
-        assertTrue(reopened.pagesNotLoaded(Arrays.asList("Alpha")).isEmpty(),
+        assertTrue(reopened.pages().pagesNotLoaded(Arrays.asList("Alpha")).isEmpty(),
             "a page that was DELETED is still reported as one that merely did not load, so the setup "
             + "can never be judged again - it will not reconcile, and it warns on every save about a "
             + "page the operator got rid of on purpose.  Got: "
-            + reopened.pagesNotLoaded(Arrays.asList("Alpha")));
+            + reopened.pages().pagesNotLoaded(Arrays.asList("Alpha")));
 
         assertEquals(reopened.getPointName(new TileKey("Alpha", 4, 4)), "Alpha Platform",
             "the page that stayed lost its settings, which is a different and worse bug");
@@ -1014,7 +1014,7 @@ public class testPageIdsAreDurable
 
         AutonomyCompanionStore store = new AutonomyCompanionStore(layout);
 
-        store.setPageIds(idsAsNameToId());
+        store.pages().setPageIds(idsAsNameToId());
 
         store.setPointName(new TileKey("5", 1, 1), "Five Platform");
         store.setPointName(new TileKey("Main", 2, 2), "Main Platform");
@@ -1022,18 +1022,18 @@ public class testPageIdsAreDurable
 
         // Both pages go missing, so both are HELD - which is the only state forgetHeldPages acts on.
         LayoutDiagram.writeLayoutIndex(layout.getAbsolutePath(),
-            new ArrayList<>(Arrays.asList("Beta")), null, store.highestPageIdSeen());
+            new ArrayList<>(Arrays.asList("Beta")), null, store.pages().highestPageIdSeen());
 
         AutonomyCompanionStore reopened = new AutonomyCompanionStore(layout);
 
-        reopened.setPageIds(idsAsNameToId());
+        reopened.pages().setPageIds(idsAsNameToId());
         reopened.load();
 
         assertNull(reopened.getPointName(new TileKey("Main", 2, 2)),
             "the fixture did not take: Main's entry is not being held, so nothing below is tested");
 
         // Only the page NAMED "5" is gone.
-        reopened.forgetHeldPages(Arrays.asList("5"));
+        reopened.pages().forgetHeldPages(Arrays.asList("5"));
         reopened.save();
 
         String after = read(setupFile());
@@ -1104,7 +1104,7 @@ public class testPageIdsAreDurable
 
         AutonomyCompanionStore store = new AutonomyCompanionStore(layout);
 
-        store.setPageIds(idsAsNameToId());
+        store.pages().setPageIds(idsAsNameToId());
 
         TileKey onAlpha = new TileKey("Alpha", 2, 2);
         TileKey onCharlie = new TileKey("Charlie", 5, 5);
@@ -1193,7 +1193,7 @@ public class testPageIdsAreDurable
     {
         AutonomyCompanionStore fresh = new AutonomyCompanionStore(layout);
 
-        fresh.setPageIds(idsAsNameToId());
+        fresh.pages().setPageIds(idsAsNameToId());
         fresh.load();
 
         return fresh;
