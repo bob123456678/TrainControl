@@ -4259,7 +4259,7 @@ public class testStationSettingsWindow
 
     private static List<org.traincontrol.base.Locomotive> twoPlaced()
     {
-        List<String> placed = new java.util.ArrayList<>(new LinkedHashSet<>(session.trainsWhereTheyStand().values()));
+        List<String> placed = new java.util.ArrayList<>(new LinkedHashSet<>(session.lengths().trainsWhereTheyStand().values()));
         return Arrays.asList(model.getLocByName(placed.get(0)), model.getLocByName(placed.get(1)));
     }
 
@@ -4602,7 +4602,7 @@ public class testStationSettingsWindow
     {
         List<String> off = new java.util.ArrayList<>(model.getLocList());
 
-        off.removeAll(session.trainsWhereTheyStand().values());
+        off.removeAll(session.lengths().trainsWhereTheyStand().values());
 
         String pick = off.get(off.size() - 1);
         String first = off.get(0);

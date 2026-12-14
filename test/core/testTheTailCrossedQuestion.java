@@ -606,7 +606,7 @@ public class testTheTailCrossedQuestion
         session.setStation(new org.traincontrol.automationui.TileGraph.TileKey("main", 1, 1), true);
         session.setPointProperty(r, "canReverse", true);
 
-        for (int x = 1; x <= 7; x++) session.setTileLength(new org.traincontrol.automationui.TileGraph.TileKey("main", x, 1), 1);
+        for (int x = 1; x <= 7; x++) session.lengths().setTileLength(new org.traincontrol.automationui.TileGraph.TileKey("main", x, 1), 1);
 
         session.rebuild();
 

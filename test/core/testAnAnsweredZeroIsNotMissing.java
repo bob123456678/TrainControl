@@ -97,7 +97,7 @@ public class testAnAnsweredZeroIsNotMissing
     {
         // His approach as it was measured, nothing on it answered (FR-136): a refusal with nothing left unmeasured has
         // no note for this claim to watch go.
-        session.setTileLengths(squares(APPROACH));
+        session.lengths().setTileLengths(squares(APPROACH));
 
         String before = whyTheBerthRefuses();
 
@@ -152,7 +152,7 @@ public class testAnAnsweredZeroIsNotMissing
     public void testTheBuildMarksWhatMassAssignAsksFor() throws Exception
     {
         // What Mass Assign Lengths asks for: its pieces, its switches and its shared squares still with no length.
-        Set<TileKey> asked = new LinkedHashSet<>(session.squaresNeedingALength());
+        Set<TileKey> asked = new LinkedHashSet<>(session.lengths().squaresNeedingALength());
 
         java.lang.reflect.Method marked = Edge.class.getMethod("pieceToMeasure", String.class);
 
@@ -412,7 +412,7 @@ public class testAnAnsweredZeroIsNotMissing
         java.util.Map<TileKey, Integer> roadWas = lengthsOf(road.keySet());
         java.util.Set<TileKey> roadAnswered = answeredAmong(road.keySet());
 
-        session.setTileLengths(road);
+        session.lengths().setTileLengths(road);
 
         try
         {
@@ -442,7 +442,7 @@ public class testAnAnsweredZeroIsNotMissing
 
         try
         {
-            session.answerTileLengthsZero(was.keySet());
+            session.lengths().answerTileLengthsZero(was.keySet());
 
             Layout layout = layoutNow();
 
@@ -525,7 +525,7 @@ public class testAnAnsweredZeroIsNotMissing
 
         try
         {
-            session.answerTileLengthsZero(lengths.keySet());
+            session.lengths().answerTileLengthsZero(lengths.keySet());
 
             Layout layout = layoutNow();
 
@@ -596,9 +596,9 @@ public class testAnAnsweredZeroIsNotMissing
     {
         for (java.util.Map.Entry<TileKey, Integer> square : was.entrySet())
         {
-            if (square.getValue() > 0) session.setTileLength(square.getKey(), square.getValue());
-            else if (answered.contains(square.getKey())) session.answerTileLengthsZero(Arrays.asList(square.getKey()));
-            else session.setTileLength(square.getKey(), 0);
+            if (square.getValue() > 0) session.lengths().setTileLength(square.getKey(), square.getValue());
+            else if (answered.contains(square.getKey())) session.lengths().answerTileLengthsZero(Arrays.asList(square.getKey()));
+            else session.lengths().setTileLength(square.getKey(), 0);
         }
     }
 

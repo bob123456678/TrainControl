@@ -3798,7 +3798,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
 
         if (length != null && length == 0)
         {
-            session.answerTileLengthsZero(selection.isEmpty() ? annotations.runTilesOf(tile) : targets);
+            session.lengths().answerTileLengthsZero(selection.isEmpty() ? annotations.runTilesOf(tile) : targets);
 
             selection.clear();
 
@@ -3824,7 +3824,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
 
             for (TileKey target : targets) lengths.put(target, typed);
 
-            session.setTileLengths(lengths);
+            session.lengths().setTileLengths(lengths);
         }
 
         selection.clear();

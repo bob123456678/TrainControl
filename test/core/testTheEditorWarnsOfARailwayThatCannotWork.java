@@ -1542,10 +1542,10 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
         assertTrue(session.getStore().isStation(middle),
             "the fixture did not take: " + middle + " has to be a station");
 
-        assertEquals(session.terminiWithTwoWaysIn().get(middle), Integer.valueOf(2),
+        assertEquals(session.lengths().terminiWithTwoWaysIn().get(middle), Integer.valueOf(2),
             "the middle sensor of this page has track on both sides, so two sides reach it - and the"
-            + " rule counted " + session.terminiWithTwoWaysIn().get(middle) + ".  Without two this test"
-            + " is about a fixture that cannot show the fault: " + session.terminiWithTwoWaysIn());
+            + " rule counted " + session.lengths().terminiWithTwoWaysIn().get(middle) + ".  Without two this test"
+            + " is about a fixture that cannot show the fault: " + session.lengths().terminiWithTwoWaysIn());
 
         assertTrue(hasFinding(org.traincontrol.automationui.AutonomyChecks.TERMINUS_WITH_TWO_WAYS_IN),
             "a station where every train must turn around has track reaching it from both sides and"

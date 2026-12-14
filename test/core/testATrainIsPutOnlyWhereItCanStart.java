@@ -633,7 +633,7 @@ public class testATrainIsPutOnlyWhereItCanStart
 
         try
         {
-            assertFalse(session.terminiWithTwoWaysIn().containsKey(mainA), "precondition: BottomMainA made a compulsory"
+            assertFalse(session.lengths().terminiWithTwoWaysIn().containsKey(mainA), "precondition: BottomMainA made a compulsory"
                 + " turn is already the terminus error, so its east side is not barred");
 
             final Layout running = theProbeStoodFacing(session, mainA, Side.W);

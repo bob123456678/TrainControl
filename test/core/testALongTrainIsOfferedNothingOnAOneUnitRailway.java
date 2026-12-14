@@ -225,7 +225,7 @@ public class testALongTrainIsOfferedNothingOnAOneUnitRailway
             }
         }
 
-        for (TileKey tile : everyTile) scenario.getSession().setTileLength(tile, units);
+        for (TileKey tile : everyTile) scenario.getSession().lengths().setTileLength(tile, units);
     }
 
     /**

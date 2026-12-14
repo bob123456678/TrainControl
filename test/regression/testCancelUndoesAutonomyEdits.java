@@ -188,7 +188,7 @@ public class testCancelUndoesAutonomyEdits
 
         // MEASURED BEFORE THE EDITOR OPENS, because what Cancel puts back is the setup as the window found
         // it: a length typed after it opened is an edit, and discarding it is the same mechanism working.
-        session.setTileLength(square, 4);
+        session.lengths().setTileLength(square, 4);
 
         final LayoutEditor editor = opened();
 
@@ -198,7 +198,7 @@ public class testCancelUndoesAutonomyEdits
         {
             assertEquals(session.getStore().getTileLength(square), 4, "precondition: the length was not written");
 
-            int cleared = session.clearEveryTileLength();
+            int cleared = session.lengths().clearEveryTileLength();
 
             assertTrue(cleared > 0, "precondition: the clear took nothing, so Cancel has nothing to put back");
             assertEquals(session.getStore().getTileLength(square), 0, "precondition: the clear left the length");

@@ -143,7 +143,7 @@ final class EditorAnnotations
         // Unmeasured track, by the session's one answer, as Mass Assign Lengths.
         if (panel.showUnmeasured.isSelected())
         {
-            if (panel.unmeasuredSquares == null) panel.unmeasuredSquares = panel.session.squaresNeedingALength();
+            if (panel.unmeasuredSquares == null) panel.unmeasuredSquares = panel.session.lengths().squaresNeedingALength();
 
             if (panel.unmeasuredSquares.contains(tile)) annotation.needsALength();
         }
@@ -386,7 +386,7 @@ final class EditorAnnotations
 
         for (TileKey square : runTilesOf(tile)) lengths.put(square, square.equals(leader) ? length : 0);
 
-        panel.session.setTileLengths(lengths);
+        panel.session.lengths().setTileLengths(lengths);
 
         // And the running layout told: a public door with no Save (MT-246).
         panel.setupChanged();

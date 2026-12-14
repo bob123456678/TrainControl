@@ -208,7 +208,7 @@ public class testTheOrangeIsDrawnWhereTheTailStopsAtTheSwitch
             arms(loop, eastSwitch, Side.E, Side.W);
 
             // One unit a square, so a four-unit train lies on its own square and three behind it.
-            for (TileKey square : new ArrayList<>(loop.getGraph().getTiles().keySet())) loop.setTileLength(square, 1);
+            for (TileKey square : new ArrayList<>(loop.getGraph().getTiles().keySet())) loop.lengths().setTileLength(square, 1);
 
             loop.rebuild();
 

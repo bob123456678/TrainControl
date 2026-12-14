@@ -436,7 +436,7 @@ public class testTwoYsMakeACrossing
         lengths.put(key(5, 6), 4);
         lengths.put(key(6, 6), 1);
 
-        session.setTileLengths(lengths);
+        session.lengths().setTileLengths(lengths);
 
         GraphReducer.ReducedEdge over = null;
 

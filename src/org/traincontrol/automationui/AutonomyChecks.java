@@ -771,7 +771,7 @@ public class AutonomyChecks
     /**
      * A square trains reverse at, whose track has no recorded length.  A train reversing into a berth shorter than
      * itself stands across the switch behind it, and `isPathClear` refuses that only where the track has been measured.
-     * Decided by the session (`AutonomySession.reversalsWithoutLength`), only on a layout that measures track.  A
+     * Decided by the session (`SetupLengths.reversalsWithoutLength`), only on a layout that measures track.  A
      * WARNING: the guard cannot protect this square until it is measured.
      */
     private static List<Finding> checkReversalsWithoutLength(GraphReducer reducer,

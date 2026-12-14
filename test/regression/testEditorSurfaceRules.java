@@ -3327,21 +3327,27 @@ public class testEditorSurfaceRules
      */
     private static java.util.List<String> writers() throws Exception
     {
-        // The session's class, wherever it is (FR-136)
-        String source = SourceOf.declaration("public class AutonomySession\n");
-
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile(
-            "public\\s+(?:synchronized\\s+)?(?:void|int|boolean)\\s+"
-            + "((?:set|clear|forget|move|add|remove|pair|unpair|rename|place|write)[A-Za-z0-9_]*)\\s*\\(")
-            .matcher(source);
+        // The session's class and its parts, wherever they are (FR-136), each with how a caller reaches it (FR-343)
+        String[][] parts = {
+            { "public class AutonomySession\n", "session." },
+            { "public final class SetupLengths\n", "session.lengths()." },
+        };
 
         java.util.List<String> out = new java.util.ArrayList<>();
 
-        while (m.find())
+        for (String[] part : parts)
         {
-            String fragment = "session." + m.group(1) + "(";
+            java.util.regex.Matcher m = java.util.regex.Pattern.compile(
+                "public\\s+(?:synchronized\\s+)?(?:void|int|boolean)\\s+"
+                + "((?:set|clear|forget|move|add|remove|pair|unpair|rename|place|write)[A-Za-z0-9_]*)\\s*\\(")
+                .matcher(SourceOf.declaration(part[0]));
 
-            if (!out.contains(fragment)) out.add(fragment);
+            while (m.find())
+            {
+                String fragment = part[1] + m.group(1) + "(";
+
+                if (!out.contains(fragment)) out.add(fragment);
+            }
         }
 
         assertTrue(out.size() >= 20,

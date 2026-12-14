@@ -237,16 +237,16 @@ public class testTheBulkClearSaysWhatCancelDoes
 
         for (TileKey square : session.getGraph().getTiles().keySet())
         {
-            if (measured == null) { session.setTileLength(square, 5); measured = square; }
-            else if (limited == null && session.assignMaxTrainLength(square, 40)) limited = square;
+            if (measured == null) { session.lengths().setTileLength(square, 5); measured = square; }
+            else if (limited == null && session.lengths().assignMaxTrainLength(square, 40)) limited = square;
         }
 
         session.rebuild();
 
-        assertFalse(session.tilesWithALength().isEmpty(),
+        assertFalse(session.lengths().tilesWithALength().isEmpty(),
             "precondition: no square took a length, so the track-length clear has nothing to warn about");
 
-        assertFalse(session.tilesWithAMaxTrainLength().isEmpty(),
+        assertFalse(session.lengths().tilesWithAMaxTrainLength().isEmpty(),
             "precondition: no station took a maximum, so that clear has nothing to warn about");
 
         // The set the menu item reads: the clear is gated on `placementsAutonomyWillWrite`, not on
@@ -286,26 +286,26 @@ public class testTheBulkClearSaysWhatCancelDoes
     @Test
     public void testTheTooltipsCountOneSquareAsOneSquare() throws Exception
     {
-        session.clearEveryTileLength();
-        session.clearEveryMaxTrainLength();
+        session.lengths().clearEveryTileLength();
+        session.lengths().clearEveryMaxTrainLength();
 
         java.util.List<TileKey> squares = new java.util.ArrayList<>(session.getGraph().getTiles().keySet());
 
-        session.setTileLength(squares.get(0), 5);
+        session.lengths().setTileLength(squares.get(0), 5);
 
         TileKey station = null;
 
         for (TileKey square : squares)
         {
-            if (station == null && session.assignMaxTrainLength(square, 40)) station = square;
+            if (station == null && session.lengths().assignMaxTrainLength(square, 40)) station = square;
         }
 
         assertNotNull(station, "precondition: no station took a maximum, so there is no station tooltip to read");
 
         session.rebuild();
 
-        assertEquals(session.tilesWithALength().size(), 1, "precondition: not exactly one measured square");
-        assertEquals(session.tilesWithAMaxTrainLength().size(), 1, "precondition: not exactly one limited station");
+        assertEquals(session.lengths().tilesWithALength().size(), 1, "precondition: not exactly one measured square");
+        assertEquals(session.lengths().tilesWithAMaxTrainLength().size(), 1, "precondition: not exactly one limited station");
 
         String oneLength = tipOf("autolayout.ui.menuClearAllTrackLengths", 1);
         String oneStation = tipOf("autolayout.ui.menuClearAllMaxTrainLengths", 1);
@@ -319,7 +319,7 @@ public class testTheBulkClearSaysWhatCancelDoes
         assertTrue(oneStation.contains(I18n.f("autosetup.ui.tipClearAllMaxTrainLengthsOne", 1)),
             "the station-maximum tooltip for one station is not the singular sentence: " + oneStation);
 
-        session.setTileLength(squares.get(1), 5);
+        session.lengths().setTileLength(squares.get(1), 5);
         session.rebuild();
 
         String twoLengths = tipOf("autolayout.ui.menuClearAllTrackLengths", 2);
@@ -327,8 +327,8 @@ public class testTheBulkClearSaysWhatCancelDoes
         assertTrue(twoLengths.contains(I18n.f("autosetup.ui.tipClearAllTrackLengths" + I18n.countForm(2), 2)),
             "the track-length tooltip for two squares is not the sentence for two: " + twoLengths);
 
-        session.clearEveryTileLength();
-        session.clearEveryMaxTrainLength();
+        session.lengths().clearEveryTileLength();
+        session.lengths().clearEveryMaxTrainLength();
     }
 
     /** The tooltip of the Bulk Tools item whose label is `key` counting `count`, as the built menu carries it. */

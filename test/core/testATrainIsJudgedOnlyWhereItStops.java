@@ -176,17 +176,17 @@ public class testATrainIsJudgedOnlyWhereItStops
         clearEveryLength();
 
         // Just past the switch at (5,3), going west: (4,3) is the stretch, (3,3) is Approach itself.
-        scenario.getSession().setTileLength(scenario.tile(4, 3), 1);
+        scenario.getSession().lengths().setTileLength(scenario.tile(4, 3), 1);
 
         // And a roomy berth beyond it: (2,3) plus the end square (1,3).
-        scenario.getSession().setTileLength(scenario.tile(2, 3), 10);
-        scenario.getSession().setTileLength(scenario.tile(1, 3), 10);
+        scenario.getSession().lengths().setTileLength(scenario.tile(2, 3), 10);
+        scenario.getSession().lengths().setTileLength(scenario.tile(1, 3), 10);
     }
 
     /** Every square back to unmeasured, so no test inherits another's numbers. */
     private void clearEveryLength()
     {
-        for (TileKey tile : everyTile()) scenario.getSession().setTileLength(tile, 0);
+        for (TileKey tile : everyTile()) scenario.getSession().lengths().setTileLength(tile, 0);
     }
 
     /**

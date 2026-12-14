@@ -1434,7 +1434,7 @@ public class testAPageWindowsMenuAsksOverIt
     {
         onTunnelsPage((tunnel, there) ->
         {
-            session.setTileLength(new TileKey(tunnel.getPage(), 900, 900), 5);
+            session.lengths().setTileLength(new TileKey(tunnel.getPage(), 900, 900), 5);
 
             JDialog pick = placeOnTunnel(there, tunnel);
 
@@ -1583,7 +1583,7 @@ public class testAPageWindowsMenuAsksOverIt
     {
         for (Window window : bothWindows())
         {
-            session.setTileLength(new TileKey(mainB.getPage(), 900, 900), 5);
+            session.lengths().setTileLength(new TileKey(mainB.getPage(), 900, 900), 5);
 
             try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
             {

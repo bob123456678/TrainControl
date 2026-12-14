@@ -508,7 +508,7 @@ public class testTheFindingsAreWorkedOutOncePerEvent
     @Test
     public void testAHiddenPlacedTrainsLengthIsCheckedAgain() throws Exception
     {
-        Map<TileKey, String> placed = session.trainsWhereTheyStand();
+        Map<TileKey, String> placed = session.lengths().trainsWhereTheyStand();
 
         assertFalse(placed.isEmpty(), "precondition: the frozen setup places no train");
 
@@ -544,7 +544,7 @@ public class testTheFindingsAreWorkedOutOncePerEvent
 
             session.setRunningLayoutSource(() -> running);
 
-            assertFalse(session.trainsWhereTheyStand().containsValue(hidden), "precondition: " + hidden + " still stands"
+            assertFalse(session.lengths().trainsWhereTheyStand().containsValue(hidden), "precondition: " + hidden + " still stands"
                 + " somewhere, so its length is keyed where it stands");
 
             List<List<AutonomyChecks.Finding>> got = acrossEvents(() -> length[0] = 100);
@@ -627,7 +627,7 @@ public class testTheFindingsAreWorkedOutOncePerEvent
     @Test
     public void testAnIndexDerivedAnewIsChecked() throws Exception
     {
-        Map<TileKey, String> placed = session.trainsWhereTheyStand();
+        Map<TileKey, String> placed = session.lengths().trainsWhereTheyStand();
 
         assertFalse(placed.isEmpty(), "precondition: the frozen setup places no train");
 

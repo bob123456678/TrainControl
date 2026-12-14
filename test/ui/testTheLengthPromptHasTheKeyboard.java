@@ -653,8 +653,8 @@ public class testTheLengthPromptHasTheKeyboard
         {
             SwingUtilities.invokeAndWait(() ->
             {
-                session.clearEveryTileLength();
-                session.clearEveryMaxTrainLength();
+                session.lengths().clearEveryTileLength();
+                session.lengths().clearEveryMaxTrainLength();
             });
 
             for (String key : new String[] {"autosetup.ui.menuMassAssignLengths", "autosetup.ui.menuMassAssignMaxTrainLengths"})

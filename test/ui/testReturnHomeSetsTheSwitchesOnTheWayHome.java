@@ -77,7 +77,7 @@ public class testReturnHomeSetsTheSwitchesOnTheWayHome
 
         for (int[] square : BETWEEN)
         {
-            ui.getAutonomySession().setTileLength(new TileKey(page, square[0], square[1]), 1);
+            ui.getAutonomySession().lengths().setTileLength(new TileKey(page, square[0], square[1]), 1);
         }
 
         for (int[] square : STATIONS)

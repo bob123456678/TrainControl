@@ -106,8 +106,8 @@ public class testTheRoomRuleCensusOnTheRealLayout
         session.open(pages);
 
         // His measurements and station sizes come off first, so this stays an experiment on a railway with no room.
-        session.clearEveryTileLength();
-        session.clearEveryMaxTrainLength();
+        session.lengths().clearEveryTileLength();
+        session.lengths().clearEveryMaxTrainLength();
 
         // The three tight tiles are set here, not read from the fixture: a rule about room says nothing on a railway
         // with room to spare.
@@ -117,7 +117,7 @@ public class testTheRoomRuleCensusOnTheRealLayout
         for (TileKey tight : new TileKey[] { new TileKey("1 - Main", 22, 7),
             new TileKey("1 - Main", 19, 12), new TileKey("1 - Main", 14, 13) })
         {
-            session.setTileLength(tight, 1);
+            session.lengths().setTileLength(tight, 1);
         }
 
         model.parseAuto(session.buildConfiguration());

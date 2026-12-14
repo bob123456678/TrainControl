@@ -101,7 +101,7 @@ public class testTheTrainWindow
 
     private static TileKey aSquareWithATrain()
     {
-        for (Map.Entry<TileKey, String> each : session.trainsWhereTheyStand().entrySet())
+        for (Map.Entry<TileKey, String> each : session.lengths().trainsWhereTheyStand().entrySet())
         {
             // The setup's own train, not one only the railway holds there, such as a train put at its home
             if (PAGE.equals(each.getKey().getPage()) && session.getStore().isStation(each.getKey())
@@ -1243,7 +1243,7 @@ public class testTheTrainWindow
 
             TileKey square = null;
 
-            for (Map.Entry<TileKey, String> each : session.trainsWhereTheyStand().entrySet())
+            for (Map.Entry<TileKey, String> each : session.lengths().trainsWhereTheyStand().entrySet())
             {
                 if (!each.getValue().equals(dispatched[0]) && !ui.getModel().getAutoLayout().isAlreadyUnderway(
                     model.getLocByName(each.getValue())) && session.getStore().isStation(each.getKey())
@@ -2444,7 +2444,7 @@ public class testTheTrainWindow
 
         java.util.Map<TileKey, java.util.List<String>> onTheDiagram = new java.util.LinkedHashMap<>();
 
-        for (Map.Entry<TileKey, String> each : session.trainsWhereTheyStand().entrySet())
+        for (Map.Entry<TileKey, String> each : session.lengths().trainsWhereTheyStand().entrySet())
         {
             if (!PAGE.equals(each.getKey().getPage()) || !session.getStore().isStation(each.getKey())) continue;
 
@@ -2610,7 +2610,7 @@ public class testTheTrainWindow
     {
         java.util.List<TileKey> out = new java.util.ArrayList<>();
 
-        for (Map.Entry<TileKey, String> each : session.trainsWhereTheyStand().entrySet())
+        for (Map.Entry<TileKey, String> each : session.lengths().trainsWhereTheyStand().entrySet())
         {
             if (PAGE.equals(each.getKey().getPage()) && each.getValue().equals(session.getLocomotiveNameAt(each.getKey())))
             {
@@ -3275,7 +3275,7 @@ public class testTheTrainWindow
         TileKey full = null;
 
         // One the train can turn on: where the track allows one facing the row is left off
-        for (Map.Entry<TileKey, String> each : session.trainsWhereTheyStand().entrySet())
+        for (Map.Entry<TileKey, String> each : session.lengths().trainsWhereTheyStand().entrySet())
         {
             if (full != null || !PAGE.equals(each.getKey().getPage()) || !session.getStore().isStation(each.getKey())) continue;
 
@@ -4004,7 +4004,7 @@ public class testTheTrainWindow
         {
             forEachWayOutWithATrainThatCanTurn((how, panel, square, name, copyBefore) ->
             {
-                final TileKey elsewhere = anEmptyStationWhere(each -> session.trainsWhereTheyStand().get(each) == null
+                final TileKey elsewhere = anEmptyStationWhere(each -> session.lengths().trainsWhereTheyStand().get(each) == null
                     && session.facingChoices(each).size() == 2);
 
                 placeFromTheMenu(panel, elsewhere, name);
@@ -5085,7 +5085,7 @@ public class testTheTrainWindow
     /** A standing train on this page that the setup has there too, on a square with two facings. */
     private static TileKey aTrainThatCanTurn()
     {
-        for (Map.Entry<TileKey, String> each : session.trainsWhereTheyStand().entrySet())
+        for (Map.Entry<TileKey, String> each : session.lengths().trainsWhereTheyStand().entrySet())
         {
             TileKey sq = each.getKey();
 
@@ -5235,7 +5235,7 @@ public class testTheTrainWindow
         {
             forEachWayOutWithATrainThatCanTurn((how, panel, square, name, copyBefore) ->
             {
-                final TileKey elsewhere = anEmptyStationWhere(each -> session.trainsWhereTheyStand().get(each) == null
+                final TileKey elsewhere = anEmptyStationWhere(each -> session.lengths().trainsWhereTheyStand().get(each) == null
                     && session.facingChoices(each).size() == 2);
                 final org.traincontrol.automationui.TilePorts.Side way = theOtherWay(square);
 
@@ -5379,7 +5379,7 @@ public class testTheTrainWindow
     public void testCancelKeepsATurnOfATrainMovedWhereItCannotTurn() throws Exception
     {
         cancelKeepsATurnAfter((panel, square, name) -> placeFromTheMenu(panel, anEmptyStationWhere(each
-            -> session.trainsWhereTheyStand().get(each) == null && session.facingChoices(each).size() == 1), name));
+            -> session.lengths().trainsWhereTheyStand().get(each) == null && session.facingChoices(each).size() == 1), name));
     }
 
     /**
@@ -6425,7 +6425,7 @@ public class testTheTrainWindow
     {
         java.util.List<String> standing = new java.util.ArrayList<>();
 
-        for (Map.Entry<TileKey, String> each : session.trainsWhereTheyStand().entrySet())
+        for (Map.Entry<TileKey, String> each : session.lengths().trainsWhereTheyStand().entrySet())
         {
             Locomotive loc = model.getLocByName(each.getValue());
 

@@ -336,7 +336,7 @@ public class testASecondImportFillsGapsAndDoesNotOverwrite
 
         Map<TileKey, Integer> lengthsBefore = new LinkedHashMap<>();
 
-        for (TileKey measured : session.tilesWithALength())
+        for (TileKey measured : session.lengths().tilesWithALength())
         {
             lengthsBefore.put(measured, session.getStore().getTileLength(measured));
         }

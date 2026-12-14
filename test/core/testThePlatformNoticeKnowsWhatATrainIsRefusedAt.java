@@ -39,18 +39,18 @@ public class testThePlatformNoticeKnowsWhatATrainIsRefusedAt extends AutonomySes
 
         session.setStation(turns, true);
         session.setPointProperty(turns, "canReverse", Boolean.TRUE);
-        session.setTileLength(new TileKey("main", 4, 1), 7);
+        session.lengths().setTileLength(new TileKey("main", 4, 1), 7);
         session.rebuild();
 
-        assertTrue(session.reversalsWithoutLength().containsKey(turns),
+        assertTrue(session.lengths().reversalsWithoutLength().containsKey(turns),
             "CONTROL: nothing on the run-in is measured and the notice did not fire, so the claim below would pass by"
             + " the notice never firing");
 
         for (int x = 1; x <= 3; x++) session.getStore().answerTileLengthZero(new TileKey("main", x, 1));
 
-        assertFalse(session.reversalsWithoutLength().containsKey(turns),
+        assertFalse(session.lengths().reversalsWithoutLength().containsKey(turns),
             "every square of the run-in was answered 0 on purpose and the editor still asks for its length: "
-            + session.reversalsWithoutLength());
+            + session.lengths().reversalsWithoutLength());
     }
 
     /**
@@ -76,42 +76,42 @@ public class testThePlatformNoticeKnowsWhatATrainIsRefusedAt extends AutonomySes
             "the fixture did not take: this square must be one trains turn around at");
 
         // NOTHING MEASURED ANYWHERE: the notice stays away.
-        assertFalse(session.reversalsWithoutLength().containsKey(turns),
+        assertFalse(session.lengths().reversalsWithoutLength().containsKey(turns),
             "a layout that records no track lengths at all was asked to record one here, which is a "
             + "notice about something nobody on that railway is trying to do");
 
         // ONE LENGTH, ON A SQUARE OUTSIDE THIS STRETCH (4,1, the far sensor), so the layout measures track without the
         // measurement being about the run-in under test (MT-364).
-        session.setTileLength(new TileKey("main", 4, 1), 7);
+        session.lengths().setTileLength(new TileKey("main", 4, 1), 7);
 
-        assertTrue(session.reversalsWithoutLength().containsKey(turns),
+        assertTrue(session.lengths().reversalsWithoutLength().containsKey(turns),
             "the layout measures track now, and the square where a train turns around - the one place "
             + "the length rule cannot do its job without a number - was not asked about");
 
         // ONE ENTRY, NOT ONE PER SQUARE (OB-171): the map is the reversal square mapped to how many squares its guard
         // still needs measured.
-        assertEquals(session.reversalsWithoutLength().size(), 1,
+        assertEquals(session.lengths().reversalsWithoutLength().size(), 1,
             "one square trains turn at, and the notice is not one entry: "
-            + session.reversalsWithoutLength());
+            + session.lengths().reversalsWithoutLength());
 
         // AND IT GOES ONCE THE STRETCH IS MEASURED AT ALL (MT-364): a stretch is only indeterminate if ALL of it is
         // zero, so a half-measured run-in makes the guard PESSIMISTIC rather than blind.
-        session.setTileLength(turns, 5);
+        session.lengths().setTileLength(turns, 5);
 
-        assertFalse(session.reversalsWithoutLength().containsKey(turns),
+        assertFalse(session.lengths().reversalsWithoutLength().containsKey(turns),
             "the stretch behind this square carries a measurement and the editor is still asking for "
             + "the rest of it. Adam, MT-364: \"it is still asking for the tile at 10,9 to get a "
             + "length\" - the guard judges what it can see, and a notice about a stretch it can "
-            + "already judge is a list you can never empty: " + session.reversalsWithoutLength());
+            + "already judge is a list you can never empty: " + session.lengths().reversalsWithoutLength());
 
         // AND THE CASE THE NOTICE EXISTS FOR IS UNTOUCHED: nothing measured in the stretch at all, so the claim above
         // is not satisfied by a notice that has stopped firing entirely.
-        session.setTileLength(turns, 0);
+        session.lengths().setTileLength(turns, 0);
 
-        assertTrue(session.reversalsWithoutLength().containsKey(turns),
+        assertTrue(session.lengths().reversalsWithoutLength().containsKey(turns),
             "the layout measures track elsewhere and NOTHING on this run-in has a number, so the guard "
             + "is blind here rather than pessimistic - and the notice said nothing: "
-            + session.reversalsWithoutLength());
+            + session.lengths().reversalsWithoutLength());
     }
 
     /**
@@ -145,8 +145,8 @@ public class testThePlatformNoticeKnowsWhatATrainIsRefusedAt extends AutonomySes
             + "which is a comparison with one side missing");
 
         // HIS EXAMPLE: a platform of four whose track is two either side of the switch.
-        session.setTileLength(new TileKey("main", 2, 1), 2);
-        session.setTileLength(new TileKey("main", 4, 1), 2);
+        session.lengths().setTileLength(new TileKey("main", 2, 1), 2);
+        session.lengths().setTileLength(new TileKey("main", 4, 1), 2);
         session.rebuild();
 
         org.traincontrol.automationui.AutonomyChecks.Finding notice =
@@ -173,7 +173,7 @@ public class testThePlatformNoticeKnowsWhatATrainIsRefusedAt extends AutonomySes
 
         // AND IT GOES WHEN THE TRACK BEYOND THE SWITCH IS LONG ENOUGH.  The stretch before the switch
         // is left short on purpose: it is not the stretch the rule measures, so it must not matter.
-        session.setTileLength(new TileKey("main", 4, 1), 4);
+        session.lengths().setTileLength(new TileKey("main", 4, 1), 4);
         session.rebuild();
 
         assertFalse(runInNotice() != null,
@@ -183,7 +183,7 @@ public class testThePlatformNoticeKnowsWhatATrainIsRefusedAt extends AutonomySes
         // A PLATFORM WITH NO STATED MAXIMUM IS NOT ASKED ABOUT: that is NO_MAX_TRAIN_LENGTH's sentence,
         // and a comparison needs two numbers.
         session.setPointProperty(platform, "maxTrainLength", 0);
-        session.setTileLength(new TileKey("main", 4, 1), 2);
+        session.lengths().setTileLength(new TileKey("main", 4, 1), 2);
         session.rebuild();
 
         assertFalse(runInNotice() != null,
@@ -191,7 +191,7 @@ public class testThePlatformNoticeKnowsWhatATrainIsRefusedAt extends AutonomySes
 
         // AND AN UNMEASURED STRETCH IS UNKNOWN, NOT SHORT - the doctrine the guard itself follows.
         session.setPointProperty(platform, "maxTrainLength", 4);
-        session.setTileLength(new TileKey("main", 4, 1), 0);
+        session.lengths().setTileLength(new TileKey("main", 4, 1), 0);
         session.rebuild();
 
         assertFalse(runInNotice() != null,
@@ -210,8 +210,8 @@ public class testThePlatformNoticeKnowsWhatATrainIsRefusedAt extends AutonomySes
         session.setPointProperty(turns, "canReverse", Boolean.TRUE);
         namedStationInSession(berth, "Berth");
         session.setPointProperty(berth, "maxTrainLength", 9);
-        session.setTileLength(new TileKey("main", 2, 1), 2);
-        session.setTileLength(new TileKey("main", 3, 1), 2);
+        session.lengths().setTileLength(new TileKey("main", 2, 1), 2);
+        session.lengths().setTileLength(new TileKey("main", 3, 1), 2);
         session.rebuild();
 
         assertTrue(session.isTurnAround(turns),
@@ -285,8 +285,8 @@ public class testThePlatformNoticeKnowsWhatATrainIsRefusedAt extends AutonomySes
         session.setPointName(new TileKey("main", 1, 1), "Behind");
         namedStationInSession(platform, "Platform");
         session.setPointProperty(platform, "maxTrainLength", 6);
-        session.setTileLength(new TileKey("main", 2, 1), 2);
-        session.setTileLength(new TileKey("main", 4, 1), 2);
+        session.lengths().setTileLength(new TileKey("main", 2, 1), 2);
+        session.lengths().setTileLength(new TileKey("main", 4, 1), 2);
         session.rebuild();
 
         org.traincontrol.automationui.AutonomyChecks.Finding notice = findingFor(RUN_IN_AT_A_PLATFORM_REFUSED);
@@ -331,8 +331,8 @@ public class testThePlatformNoticeKnowsWhatATrainIsRefusedAt extends AutonomySes
         session.setBarredArrivals(behind, java.util.EnumSet.of(org.traincontrol.automationui.TilePorts.Side.W));
         namedStationInSession(platform, "Platform");
         session.setPointProperty(platform, "maxTrainLength", 6);
-        session.setTileLength(new TileKey("main", 4, 1), 2);
-        session.setTileLength(new TileKey("main", 6, 1), 2);
+        session.lengths().setTileLength(new TileKey("main", 4, 1), 2);
+        session.lengths().setTileLength(new TileKey("main", 6, 1), 2);
         session.rebuild();
 
         assertNotNull(runInNotice(), "precondition: the room past the switch is 2 and the maximum 6, so a run-in notice"
@@ -374,9 +374,9 @@ public class testThePlatformNoticeKnowsWhatATrainIsRefusedAt extends AutonomySes
         session.setPointProperty(start, "canReverse", Boolean.TRUE);
         namedStationInSession(platform, "Platform");
         session.setPointProperty(platform, "maxTrainLength", 6);
-        session.setTileLength(new TileKey("main", 2, 1), 2);
-        session.setTileLength(new TileKey("main", 4, 1), 1);
-        session.setTileLength(new TileKey("main", 6, 1), 2);
+        session.lengths().setTileLength(new TileKey("main", 2, 1), 2);
+        session.lengths().setTileLength(new TileKey("main", 4, 1), 1);
+        session.lengths().setTileLength(new TileKey("main", 6, 1), 2);
         session.rebuild();
 
         assertNotNull(runInNotice(), "precondition: the room past the switch is 2 and the maximum 6, so a run-in notice"
@@ -535,10 +535,10 @@ public class testThePlatformNoticeKnowsWhatATrainIsRefusedAt extends AutonomySes
         built.put("points", pointList);
         built.put("edges", edgeList);
 
-        java.lang.reflect.Method read = Reflect.method(org.traincontrol.automationui.AutonomySession.class,
+        java.lang.reflect.Method read = Reflect.method(org.traincontrol.automationui.SetupLengths.class,
             "refusingFigures", org.json.JSONObject.class, java.util.Map.class);
 
-        java.util.Map<TileKey, Integer> bySquare = (java.util.Map<TileKey, Integer>) read.invoke(session, built, named);
+        java.util.Map<TileKey, Integer> bySquare = (java.util.Map<TileKey, Integer>) read.invoke(session.lengths(), built, named);
 
         java.util.Map<String, Integer> out = new java.util.LinkedHashMap<>();
 
@@ -620,8 +620,8 @@ public class testThePlatformNoticeKnowsWhatATrainIsRefusedAt extends AutonomySes
 
         session.setStation(platform, true);
         session.setPointProperty(platform, "maxTrainLength", 4);
-        session.setTileLength(new TileKey("main", 2, 1), 2);
-        session.setTileLength(new TileKey("main", 4, 1), 2);
+        session.lengths().setTileLength(new TileKey("main", 2, 1), 2);
+        session.lengths().setTileLength(new TileKey("main", 4, 1), 2);
         session.rebuild();
 
         assertNotNull(runInNotice(), "precondition: two units of track between the platform and the switch on its west"
@@ -687,21 +687,21 @@ public class testThePlatformNoticeKnowsWhatATrainIsRefusedAt extends AutonomySes
 
         session.setStation(platform, true);
         session.setPointProperty(platform, "canReverse", Boolean.TRUE);
-        session.setTileLength(new TileKey("main", 2, 1), 2);
-        session.setTileLength(new TileKey("main", 6, 1), 1);
+        session.lengths().setTileLength(new TileKey("main", 2, 1), 2);
+        session.lengths().setTileLength(new TileKey("main", 6, 1), 1);
         session.rebuild();
 
         assertTrue(session.isTurnAround(platform), "precondition: trains may not turn at the platform");
 
-        assertTrue(session.reversalsWithoutLength().containsKey(platform), "precondition: the west side's track after"
+        assertTrue(session.lengths().reversalsWithoutLength().containsKey(platform), "precondition: the west side's track after"
             + " the switch, measured not at all, is not asked for - so this fixture cannot show the notice at all");
 
         session.setBarredArrivals(platform, java.util.EnumSet.of(org.traincontrol.automationui.TilePorts.Side.W));
         session.rebuild();
 
-        assertTrue(session.reversalsWithoutLength().containsKey(platform), "the platform takes no train that STOPS"
+        assertTrue(session.lengths().reversalsWithoutLength().containsKey(platform), "the platform takes no train that STOPS"
             + " from the west, and a train may still come in that way and turn - yet the west side's track is no longer"
-            + " asked for (Adam, TDA-C8: \"Turning shouldn't need to factor this in\"): " + session.reversalsWithoutLength());
+            + " asked for (Adam, TDA-C8: \"Turning shouldn't need to factor this in\"): " + session.lengths().reversalsWithoutLength());
     }
 
     /**
@@ -719,16 +719,16 @@ public class testThePlatformNoticeKnowsWhatATrainIsRefusedAt extends AutonomySes
 
         session.setStation(berth, true);
         session.setAutoDestination(berth, false);
-        session.setTileLength(new TileKey("main", 4, 1), 2);
+        session.lengths().setTileLength(new TileKey("main", 4, 1), 2);
         session.rebuild();
 
-        assertTrue(session.stationsWithAHalfMeasuredApproach().containsKey(berth), "precondition: a berth whose west"
+        assertTrue(session.lengths().stationsWithAHalfMeasuredApproach().containsKey(berth), "precondition: a berth whose west"
             + " approach is measured in part is not reported - so this fixture cannot show the warning at all");
 
         session.setBarredArrivals(berth, java.util.EnumSet.of(org.traincontrol.automationui.TilePorts.Side.W));
         session.rebuild();
 
-        assertFalse(session.stationsWithAHalfMeasuredApproach().containsKey(berth), "the berth takes no arrivals from"
+        assertFalse(session.lengths().stationsWithAHalfMeasuredApproach().containsKey(berth), "the berth takes no arrivals from"
             + " the west, and it is still warned that the west approach is half measured - Adam, MT-552: \"they only"
             + " accept arrivals from one side\"");
     }
@@ -749,8 +749,8 @@ public class testThePlatformNoticeKnowsWhatATrainIsRefusedAt extends AutonomySes
 
         session.setStation(platform, true);
         session.setPointProperty(platform, "maxTrainLength", 4);
-        session.setTileLength(new TileKey("main", 2, 1), 2);
-        session.setTileLength(new TileKey("main", 4, 1), 2);
+        session.lengths().setTileLength(new TileKey("main", 2, 1), 2);
+        session.lengths().setTileLength(new TileKey("main", 4, 1), 2);
         session.rebuild();
 
         assertTrue(session.isAutoDestination(platform), "precondition: a new station is not one autonomy may choose");
@@ -955,7 +955,7 @@ public class testThePlatformNoticeKnowsWhatATrainIsRefusedAt extends AutonomySes
             + "notice about something nobody on that railway is trying to do");
 
         // One length, on a different square, and the layout is one that measures.
-        session.setTileLength(new TileKey("main", 2, 1), 7);
+        session.lengths().setTileLength(new TileKey("main", 2, 1), 7);
 
         assertTrue(subjectsOf(org.traincontrol.automationui.AutonomyChecks.NO_MAX_TRAIN_LENGTH)
                 .contains(session.pointNameForTile(station)),
