@@ -3984,7 +3984,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             {
                 Callable<JSONObject> served = releaseInfoForTests;
 
-                JSONObject updateInfo = served != null ? served.call() : Util.getLatestReleaseInfo(GITHUB_REPO);
+                JSONObject updateInfo = served != null ? served.call() : UpdateFlow.getLatestReleaseInfo(GITHUB_REPO);
                 UpdateFlow.LATEST_VERSION = Util.parseReleaseVersion(updateInfo);
 
                 // A release name with no version is reported, not compared: the check would otherwise go quiet.
