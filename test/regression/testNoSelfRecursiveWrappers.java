@@ -480,7 +480,7 @@ public class testNoSelfRecursiveWrappers
     @Test
     public void testOnlyTheRailwayAssignsItsEdgesAndPoints() throws Exception
     {
-        java.util.regex.Pattern write = java.util.regex.Pattern.compile("(?<!\\bthis)\\.\\s*(edges|points)\\s*(?:=(?!=)"
+        java.util.regex.Pattern write = java.util.regex.Pattern.compile("\\.\\s*(edges|points)\\s*(?:=(?!=)"
             + "|\\.\\s*(?:put|putAll|putIfAbsent|remove|clear|compute|computeIfAbsent|computeIfPresent|merge|replace"
             + "|replaceAll)\\s*\\("
             + "|\\.\\s*(?:keySet|values|entrySet)\\s*\\(\\s*\\)\\s*\\.\\s*(?:remove|removeAll|removeIf|retainAll|clear)\\s*\\()");
@@ -494,8 +494,9 @@ public class testNoSelfRecursiveWrappers
         {
             if (file.getName().equals("Layout.java")) continue;
 
-            String code = support.SourceOf.withoutComments(
-                new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8));
+            // a holder clearing its own fields of the same name, as LayoutFile's ConfigurationFile does, is no write
+            String code = support.SourceOf.withoutComments(new String(Files.readAllBytes(file.toPath()),
+                StandardCharsets.UTF_8)).replaceAll("\\bthis\\.(?:edges|points)\\s*=\\s*null\\s*;", "");
 
             java.util.regex.Matcher found = write.matcher(code);
 

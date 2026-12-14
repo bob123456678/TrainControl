@@ -349,7 +349,7 @@ public class testTheLoaderReadsEveryFileAsBefore
      * key ignored and nothing said about it, simulating in a simulation and not out of one; toJSON writes no "simulate";
      * setSimulate(false) still opts a railway out, in memory.
      *
-     * MUTATION: read "simulate" in `Layout.fromJSON` again, write it in `toJSON`, or default `isSimulate` to false, and
+     * MUTATION: read "simulate" in `LayoutFile.fromJSON` again, write it in `toJSON`, or default `isSimulate` to false, and
      * this fails.
      */
     @Test
