@@ -22,6 +22,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomyCompanionStore.GuardSignal;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.AutonomySetup;
+import org.traincontrol.automationui.SetupGuards;
 import org.traincontrol.automationui.StationPreset;
 import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.Accessory;
@@ -165,7 +166,7 @@ public class testAutonomySetupThroughTheStation
     /**
      * Guards added by address survive a save and a reload, the bare address as MM2 and the DCC one as DCC.
      *
-     * MUTATION: in `AutonomySession.addGuard`, skip `setGuards` and the reload has neither guard.
+     * MUTATION: in `SetupGuards.addGuard`, skip `setGuards` and the reload has neither guard.
      */
     @Test
     public void testAGuardSurvivesASaveAndAReload() throws Exception
@@ -185,7 +186,7 @@ public class testAutonomySetupThroughTheStation
     /**
      * A guard comes off by its address, once; Clear empties the other list.
      *
-     * MUTATION: in `AutonomySession.removeGuard`, match the very guard (`g -> g == guard`) and the address finds none.
+     * MUTATION: in `SetupGuards.removeGuard`, match the very guard (`g -> g == guard`) and the address finds none.
      */
     @Test
     public void testAGuardComesOffByItsAddress() throws Exception
@@ -314,7 +315,7 @@ public class testAutonomySetupThroughTheStation
         {
             for (LayoutDiagramComponent each : station.getLayout(page).getAll())
             {
-                if (AutonomySession.isPairableSignal(each) && each.getAddress() > 0)
+                if (SetupGuards.isPairableSignal(each) && each.getAddress() > 0)
                 {
                     int was = each.getAddress();
                     Accessory.accessoryDecoderType protocol = each.getProtocol();
@@ -389,7 +390,7 @@ public class testAutonomySetupThroughTheStation
     /**
      * A switch that is only in the accessory list, drawn on no page, is a guard with no warning (MT-1158).
      *
-     * MUTATION: in `AutonomySession.isSwitchAddress`, answer true for a listed switch, and a warning is logged.
+     * MUTATION: in `SetupGuards.isSwitchAddress`, answer true for a listed switch, and a warning is logged.
      */
     @Test
     public void testAListedSwitchDrawnNowhereIsNoWarning() throws Exception

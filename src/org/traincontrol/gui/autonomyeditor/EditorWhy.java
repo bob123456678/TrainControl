@@ -590,7 +590,7 @@ final class EditorWhy extends SettledQuestion
         // A shut square binds every tier; a purple leg says why autonomy would not take it.
         Set<String> notes = new LinkedHashSet<>();
 
-        if (editor.session.shutTiles().contains(tile)) notes.add(I18n.f("autosetup.ui.testSquareIsOutOfService", editor.describeTile(tile)));
+        if (editor.session.guards().shutTiles().contains(tile)) notes.add(I18n.f("autosetup.ui.testSquareIsOutOfService", editor.describeTile(tile)));
 
         if (thereByHand || backByHand) notes.add(I18n.t("autosetup.ui.testColorLegend"));
 

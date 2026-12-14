@@ -9,8 +9,8 @@ import java.util.Set;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JRadioButtonMenuItem;
-import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.LayoutDiagramComponent;
+import org.traincontrol.automationui.SetupGuards;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.automationui.TileGraph.Direction;
 import org.traincontrol.automationui.TileGraph.RouteId;
@@ -76,7 +76,7 @@ final class EditorAnnotations
         // While picking a signal, everything else is grayed, and nothing for its track (OB-353).
         boolean pickable = false;
 
-        if (focused) { pickable = AutonomySession.isPairableSignal(panel.componentAt(tile)); ignored = !pickable; stationless = false; }
+        if (focused) { pickable = SetupGuards.isPairableSignal(panel.componentAt(tile)); ignored = !pickable; stationless = false; }
 
         // An ignored link carries no trains, so no arrows.
         LayoutDiagramComponent atTile =

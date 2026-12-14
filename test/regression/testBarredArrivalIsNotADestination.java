@@ -205,9 +205,9 @@ public class testBarredArrivalIsNotADestination
 
         TileKey signal = new TileKey("main", 1, 2);
 
-        session.setProtectingSignals(platform, Arrays.asList(signal));
+        session.guards().setProtectingSignals(platform, Arrays.asList(signal));
 
-        assertFalse(session.protectingSignalNames().getOrDefault(platform,
+        assertFalse(session.guards().protectingSignalNames().getOrDefault(platform,
             java.util.Collections.<String>emptyList()).isEmpty(),
             "the signal did not reach an accessory name, so nothing would be emitted whatever the "
             + "builder decided");

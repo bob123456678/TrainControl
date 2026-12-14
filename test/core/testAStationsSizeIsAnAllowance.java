@@ -29,7 +29,7 @@ import org.traincontrol.automation.TrainFit;
  * own square.
  *
  * The rule: every measured square a train lies over is spent, the square it stands on first.  Three walks read it and
- * must agree - `StandingTrains.walkStandingTrains`, `TrainFit.whyABerthCannotHoldIt` and `AutonomySession.walkBackFrom` - and
+ * must agree - `StandingTrains.walkStandingTrains`, `TrainFit.whyABerthCannotHoldIt` and `CoveredSquares.walkBackFrom` - and
  * this class asks each of them.
  *
  * On a sandbox copy of the frozen `live-snapshot`; where Adam has not measured the squares a claim needs, they are set
@@ -289,7 +289,7 @@ public class testAStationsSizeIsAnAllowance
     /**
      * The orange line stops where the train does (OB-278): the third walk, which has to agree with the other two.
      *
-     * MUTATION: leaving the standing square unspent in `AutonomySession.walkBackFrom` draws 10,10 behind a two-unit
+     * MUTATION: leaving the standing square unspent in `CoveredSquares.walkBackFrom` draws 10,10 behind a two-unit
      * train at TunnelLongPark.
      */
     @Test(dependsOnMethods = "testTheParkIsMeasuredTheWayHeMeasuredIt")
@@ -297,7 +297,7 @@ public class testAStationsSizeIsAnAllowance
     {
         standAtThePark(2);
 
-        java.util.Set<TileKey> drawn = session.tilesCoveredByStandingTrains(layout);
+        java.util.Set<TileKey> drawn = session.covered().tilesCoveredByStandingTrains(layout);
 
         assertTrue(drawn.contains(PARK),
             "a two-unit train stands at TunnelLongPark and its own square is not drawn orange: " + drawn);
@@ -308,7 +308,7 @@ public class testAStationsSizeIsAnAllowance
 
         standAtThePark(3);
 
-        drawn = session.tilesCoveredByStandingTrains(layout);
+        drawn = session.covered().tilesCoveredByStandingTrains(layout);
 
         assertTrue(drawn.contains(BEHIND_PARK),
             "a three-unit train at TunnelLongPark reaches " + BEHIND_PARK + " and it is not drawn: " + drawn);

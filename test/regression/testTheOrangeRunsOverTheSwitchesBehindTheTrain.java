@@ -31,7 +31,7 @@ import org.traincontrol.marklin.MarklinLocomotive;
  * road, and this class's own train long enough to reach back to where the rails part.
  *
  * MUTATION: let every edge through a claimed square say which road it runs along again, as
- * `AutonomySession.drawTheTrainsThatCoverNoEdge` did, and the first claim fails at 9,7 and 7,8.
+ * `CoveredSquares.drawTheTrainsThatCoverNoEdge` did, and the first claim fails at 9,7 and 7,8.
  *
  * And at Tunnel, where a rail autonomy does not drive (against a one-way arrow) runs through the other leg of the
  * switch at 11,3 behind the platform: a train placed there by hand may have come along it, so which leg is not known.
@@ -140,7 +140,7 @@ public class testTheOrangeRunsOverTheSwitchesBehindTheTrain
         assertEquals(roads.get(SEVEN_EIGHT).size(), 1, "precondition: the rails into TunnelLeftPark do not agree on one"
             + " road over 7,8: " + roads.get(SEVEN_EIGHT));
 
-        Map<TileKey, Set<RouteId>> orange = session.routesCoveredByStandingTrains(layout);
+        Map<TileKey, Set<RouteId>> orange = session.covered().routesCoveredByStandingTrains(layout);
 
         // ASKED OF THE TRACK, not of the rails: the leg of 9,7 between its west and south sides, which 8,7's
         // curve leads into, and the leg of 7,8 between its east and south sides, which 8,8 leads into
@@ -175,7 +175,7 @@ public class testTheOrangeRunsOverTheSwitchesBehindTheTrain
     {
         Map<TileKey, Set<RouteId>> roads = roadsOfTheRailsIntoThePlatform();
 
-        Map<TileKey, Set<RouteId>> orange = session.routesCoveredByStandingTrains(layout);
+        Map<TileKey, Set<RouteId>> orange = session.covered().routesCoveredByStandingTrains(layout);
 
         boolean parted = false;
 
@@ -262,7 +262,7 @@ public class testTheOrangeRunsOverTheSwitchesBehindTheTrain
             assertTrue(driven.size() == 1 && !undriven.isEmpty(), "precondition: no rail into Tunnel by the north runs over"
                 + " 11,3 on a leg the railway's rails do not take: driven " + driven + ", other " + undriven);
 
-            Map<TileKey, Set<RouteId>> orange = session.routesCoveredByStandingTrains(layout);
+            Map<TileKey, Set<RouteId>> orange = session.covered().routesCoveredByStandingTrains(layout);
 
             assertTrue(orange.containsKey(fork) && orange.get(fork).isEmpty(), "the switch at 11,3, which a rail into"
                 + " Tunnel autonomy does not drive crosses on its other leg, is drawn along " + orange.get(fork) + " for a"
@@ -370,7 +370,7 @@ public class testTheOrangeRunsOverTheSwitchesBehindTheTrain
                                 }
                             }
 
-                            Map<TileKey, Set<RouteId>> orange = session.routesCoveredByStandingTrains(layout);
+                            Map<TileKey, Set<RouteId>> orange = session.covered().routesCoveredByStandingTrains(layout);
 
                             asked++;
 

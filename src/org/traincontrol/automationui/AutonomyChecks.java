@@ -269,7 +269,7 @@ public class AutonomyChecks
 
     /**
      * An entry guard no route into its station commands.  A NOTICE, as all four guard notices: the setup is the
-     * operator's to get right (`AutonomySession.guardNotices` reads all four off the built railway).
+     * operator's to get right (`SetupGuards.guardNotices` reads all four off the built railway).
      */
     public static final String GUARD_OFF_THE_WAY_IN = "autosetup.ui.checkGuardOffTheWayIn";
 

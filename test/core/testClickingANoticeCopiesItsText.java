@@ -32,7 +32,7 @@ public class testClickingANoticeCopiesItsText extends AutonomySessionFixture
         TileKey station = onMain(1, 1);
         TileKey signal = onMain(2, 3);
 
-        session.setEntrySignals(station, Arrays.asList(signal));
+        session.guards().setEntrySignals(station, Arrays.asList(signal));
 
         final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel =
             new org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel(session, "main", () -> { });

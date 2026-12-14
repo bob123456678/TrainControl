@@ -6,8 +6,8 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import javax.swing.JOptionPane;
-import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.LayoutDiagramComponent;
+import org.traincontrol.automationui.SetupGuards;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.automationui.TileGraph.Direction;
 import org.traincontrol.automationui.TileGraph.RouteId;
@@ -167,7 +167,7 @@ final class EditorClicks
             TileKey station = panel.signalFor;
 
             // Stays armed for another click, as the blocker pick does (FR-283)
-            if (!AutonomySession.isPairableSignal(component))
+            if (!SetupGuards.isPairableSignal(component))
             {
                 panel.refuseAndAskAgain(I18n.t("autosetup.ui.errorNotASignal"), () -> panel.signalFor == station
                     ? I18n.f(panel.signalForGuard.click, panel.describeTile(station)) : null);

@@ -689,7 +689,7 @@ public class testTheAutonomyEditorsTriageNotes
 
             assertTrue(Components.onTheEventThread(panel::isFocusedOnSignals), route + ": precondition: no click is awaited");
 
-            int before = session.getProtectingSignals(station).size();
+            int before = session.guards().getProtectingSignals(station).size();
 
             closeBy(route, window);
 
@@ -711,7 +711,7 @@ public class testTheAutonomyEditorsTriageNotes
             Thread.sleep(300);
 
             assertNull(StationDoors.guardWindow(), route + ": the guard window came back after Station Settings closed");
-            assertEquals(session.getProtectingSignals(station).size(), before, route + ": the click paired a signal");
+            assertEquals(session.guards().getProtectingSignals(station).size(), before, route + ": the click paired a signal");
 
             support.AskingWindows.closeEveryDialog();
         }
@@ -897,7 +897,7 @@ public class testTheAutonomyEditorsTriageNotes
         TileKey station = stations().get(0);
         List<TileKey> signals = signals(2);
 
-        Components.onTheEventThread(() -> { session.setProtectingSignals(station, signals); return null; });
+        Components.onTheEventThread(() -> { session.guards().setProtectingSignals(station, signals); return null; });
 
         StationSettingsWindow window = StationDoors.open(panel, station);
         JDialog guard = openTheGuardWindow(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class));
@@ -939,9 +939,9 @@ public class testTheAutonomyEditorsTriageNotes
             Components.onTheEventThread(() -> { list.dispatchEvent(mouse(list, kind, cross)); return null; });
         }
 
-        assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> session.getProtectingSignals(station))
+        assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> session.guards().getProtectingSignals(station))
             .equals(signals.subList(1, 2)), 10000), "the X did not remove its row's signal: "
-            + Components.onTheEventThread(() -> session.getProtectingSignals(station)));
+            + Components.onTheEventThread(() -> session.guards().getProtectingSignals(station)));
         assertEquals((int) Components.onTheEventThread(() -> list.getModel().getSize()), 1, "the list did not follow");
     }
 
@@ -960,7 +960,7 @@ public class testTheAutonomyEditorsTriageNotes
 
         assertEquals(signals.size(), 4, "precondition: the page has four signals");
 
-        Components.onTheEventThread(() -> { session.setProtectingSignals(station, signals); return null; });
+        Components.onTheEventThread(() -> { session.guards().setProtectingSignals(station, signals); return null; });
 
         StationSettingsWindow window = StationDoors.open(panel, station);
         JDialog guard = openTheGuardWindow(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class));
@@ -975,13 +975,13 @@ public class testTheAutonomyEditorsTriageNotes
         // A right click
         clickAt(list, cross, java.awt.event.MouseEvent.BUTTON3, 1);
 
-        assertEquals(Components.onTheEventThread(() -> session.getProtectingSignals(station)), signals, "a right click removed a signal");
+        assertEquals(Components.onTheEventThread(() -> session.guards().getProtectingSignals(station)), signals, "a right click removed a signal");
 
         // A double click
         clickAt(list, cross, java.awt.event.MouseEvent.BUTTON1, 1);
         clickAt(list, cross, java.awt.event.MouseEvent.BUTTON1, 2);
 
-        assertEquals(Components.onTheEventThread(() -> session.getProtectingSignals(station)), signals.subList(1, 4),
+        assertEquals(Components.onTheEventThread(() -> session.guards().getProtectingSignals(station)), signals.subList(1, 4),
             "a double click on the first X did not remove that signal alone");
 
         // The keys, on the row chosen
@@ -997,7 +997,7 @@ public class testTheAutonomyEditorsTriageNotes
         }
 
         // Delete on the second row (the third signal), then Backspace on the first (the second)
-        assertEquals(Components.onTheEventThread(() -> session.getProtectingSignals(station)), signals.subList(3, 4),
+        assertEquals(Components.onTheEventThread(() -> session.guards().getProtectingSignals(station)), signals.subList(3, 4),
             "Delete and Backspace did not each remove the row chosen");
     }
 
@@ -1182,7 +1182,7 @@ public class testTheAutonomyEditorsTriageNotes
 
             if (route.equals("Done"))
             {
-                assertTrue(Components.onTheEventThread(() -> session.getProtectingSignals(station).contains(signal)),
+                assertTrue(Components.onTheEventThread(() -> session.guards().getProtectingSignals(station).contains(signal)),
                     "precondition: the click did not pair the signal");
                 assertFalse(StationDoors.said(window, "station.strip").isEmpty(), "the pick's notice is not on the strip");
                 assertTrue(Components.onTheEventThread(() -> window.getHeight() >= window.getPreferredSize().height),
@@ -1212,7 +1212,7 @@ public class testTheAutonomyEditorsTriageNotes
         TileKey station = stations().get(0);
         TileKey other = stations().get(1);
         List<TileKey> held = Components.onTheEventThread(() -> new ArrayList<>(session.getStore().getBlockingPoints(station)));
-        List<TileKey> guards = Components.onTheEventThread(() -> new ArrayList<>(session.getProtectingSignals(station)));
+        List<TileKey> guards = Components.onTheEventThread(() -> new ArrayList<>(session.guards().getProtectingSignals(station)));
 
         for (String pick : new String[] {"guard", "Unavailable while"})
         {
@@ -1255,7 +1255,7 @@ public class testTheAutonomyEditorsTriageNotes
 
                 assertFalse(Components.onTheEventThread(panel::isFocusedOnSignals), at + ": the click is still awaited");
                 assertEquals(Components.onTheEventThread(() -> session.getStore().getBlockingPoints(station)), held, at + ": Unavailable while changed");
-                assertEquals(Components.onTheEventThread(() -> session.getProtectingSignals(station)), guards, at + ": the guards changed");
+                assertEquals(Components.onTheEventThread(() -> session.guards().getProtectingSignals(station)), guards, at + ": the guards changed");
             }
         }
     }
@@ -1418,7 +1418,7 @@ public class testTheAutonomyEditorsTriageNotes
         long more = carrying(drawnAt(here), null) - 1;
 
         assertNotNull(there, "precondition: no signal with an address on another page");
-        Components.onTheEventThread(() -> { session.setProtectingSignals(station, java.util.Arrays.asList(here, there)); return null; });
+        Components.onTheEventThread(() -> { session.guards().setProtectingSignals(station, java.util.Arrays.asList(here, there)); return null; });
 
         List<String> rows = guardRows(station);
 
@@ -1441,7 +1441,7 @@ public class testTheAutonomyEditorsTriageNotes
         excluded().clear();
         TileKey station = stations().get(0);
         TileKey signal = mostCopied();
-        List<TileKey> all = Components.onTheEventThread(() -> session.squaresOf(session.guardAt(signal)));
+        List<TileKey> all = Components.onTheEventThread(() -> session.guards().squaresOf(session.guards().guardAt(signal)));
         java.util.Map<String, List<String>> pages = new java.util.LinkedHashMap<>();
         pages.put(PAGE, new ArrayList<>());
         for (TileKey one : all) pages.computeIfAbsent(one.getPage(), p -> new ArrayList<>()).add(session.describeTile(one));
@@ -1450,7 +1450,7 @@ public class testTheAutonomyEditorsTriageNotes
         pages.forEach((page, on) -> byPage.append(byPage.length() > 6 ? "<br>" : "").append(page).append(": ").append(I18n.andJoined(on)));
 
         assertTrue(more > 0, "precondition: the signal is on no other page");
-        Components.onTheEventThread(() -> { session.setProtectingSignals(station, java.util.Collections.singletonList(signal)); return null; });
+        Components.onTheEventThread(() -> { session.guards().setProtectingSignals(station, java.util.Collections.singletonList(signal)); return null; });
 
         StationSettingsWindow window = StationDoors.open(panel, station);
         JDialog guard = openTheGuardWindow(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class));
@@ -1483,7 +1483,7 @@ public class testTheAutonomyEditorsTriageNotes
         TileKey station = stations().get(0);
         TileKey signal = mostCopied();
         TileKey there = aSignalOnAnotherPage();
-        List<TileKey> all = Components.onTheEventThread(() -> session.squaresOf(session.guardAt(signal)));
+        List<TileKey> all = Components.onTheEventThread(() -> session.guards().squaresOf(session.guards().guardAt(signal)));
         java.util.Set<String> left = new java.util.LinkedHashSet<>();
         List<String> here = new ArrayList<>();
         for (TileKey one : all)
@@ -1497,7 +1497,7 @@ public class testTheAutonomyEditorsTriageNotes
         left.add(there.getPage());
         Components.onTheEventThread(() ->
         {
-            session.setProtectingSignals(station, java.util.Arrays.asList(signal, there));
+            session.guards().setProtectingSignals(station, java.util.Arrays.asList(signal, there));
             excluded().addAll(left);
             return null;
         });
@@ -1764,7 +1764,7 @@ public class testTheAutonomyEditorsTriageNotes
 
             Components.settle();
 
-            assertTrue(Components.onTheEventThread(() -> session.getProtectingSignals(station).contains(signal)),
+            assertTrue(Components.onTheEventThread(() -> session.guards().getProtectingSignals(station).contains(signal)),
                 "precondition: the click did not pair the signal");
             assertEquals(new ArrayList<>(seen), java.util.Arrays.asList("hidden", "shown"),
                 "Station Settings was shown during the pick");
@@ -1797,9 +1797,9 @@ public class testTheAutonomyEditorsTriageNotes
         try
         {
             Components.onTheEventThread(() -> { drawn.setLogicalAddress(fresh, was, false); return null; });
-            Components.onTheEventThread(() -> { session.setProtectingSignals(station, java.util.Collections.singletonList(signal)); return null; });
+            Components.onTheEventThread(() -> { session.guards().setProtectingSignals(station, java.util.Collections.singletonList(signal)); return null; });
 
-            assertEquals(Components.onTheEventThread(() -> session.getProtectingSignals(station)), java.util.Collections.singletonList(signal),
+            assertEquals(Components.onTheEventThread(() -> session.guards().getProtectingSignals(station)), java.util.Collections.singletonList(signal),
                 "precondition: the signal is not the station's exit guard");
 
             // The signal takes its own address back behind the setup's back, so no square carries the guard's any more
@@ -1811,7 +1811,7 @@ public class testTheAutonomyEditorsTriageNotes
 
             assertEquals(Components.onTheEventThread(() -> String.valueOf(list.getModel().getElementAt(0))),
                 I18n.f("autosetup.ui.signalListEntryOffDiagram", label), "the guard's row");
-            assertEquals(Components.onTheEventThread(() -> session.protectingSignalNames().get(station)),
+            assertEquals(Components.onTheEventThread(() -> session.guards().protectingSignalNames().get(station)),
                 java.util.Collections.singletonList("Signal " + label), "the guard on no square is not commanded");
         }
         finally
@@ -1898,8 +1898,8 @@ public class testTheAutonomyEditorsTriageNotes
             {
                 TileKey k = each.getKey();
 
-                if (each.getValue().isSignal() && PAGE.equals(k.getPage()) && !session.getProtectingSignals(station).contains(k)
-                    && !session.getEntrySignals(station).contains(k)) return k;
+                if (each.getValue().isSignal() && PAGE.equals(k.getPage()) && !session.guards().getProtectingSignals(station).contains(k)
+                    && !session.guards().getEntrySignals(station).contains(k)) return k;
             }
 
             throw new AssertionError("precondition: no unpaired signal on " + PAGE);

@@ -666,7 +666,7 @@ public final class AutonomySetup
         /** @return whether an exit guard on this address and protocol was removed */
         public boolean removeExitGuard(int address, Accessory.accessoryDecoderType protocol)
         {
-            return answer(s -> s.removeGuard(tile(s), false, s.typedGuard(address, protocol)));
+            return answer(s -> s.guards().removeGuard(tile(s), false, s.guards().typedGuard(address, protocol)));
         }
 
         /** @return whether the entry guard on this address was removed, whatever its protocol; both listed: as an add reads it */
@@ -678,26 +678,26 @@ public final class AutonomySetup
         /** @return whether an entry guard on this address and protocol was removed */
         public boolean removeEntryGuard(int address, Accessory.accessoryDecoderType protocol)
         {
-            return answer(s -> s.removeGuard(tile(s), true, s.typedGuard(address, protocol)));
+            return answer(s -> s.guards().removeGuard(tile(s), true, s.guards().typedGuard(address, protocol)));
         }
 
         public void clearExitGuards()
         {
-            edit(s -> s.setGuards(tile(s), false, null));
+            edit(s -> s.guards().setGuards(tile(s), false, null));
         }
 
         public void clearEntryGuards()
         {
-            edit(s -> s.setGuards(tile(s), true, null));
+            edit(s -> s.guards().setGuards(tile(s), true, null));
         }
 
         private boolean removeGuard(boolean entry, int address)
         {
             return answer(s ->
             {
-                List<GuardSignal> listed = s.getGuards(tile(s), entry);
+                List<GuardSignal> listed = s.guards().getGuards(tile(s), entry);
                 listed.removeIf(guard -> guard.address != address);
-                return s.removeGuard(tile(s), entry, listed.size() == 1 ? listed.get(0) : s.typedGuard(address, null));
+                return s.guards().removeGuard(tile(s), entry, listed.size() == 1 ? listed.get(0) : s.guards().typedGuard(address, null));
             });
         }
 
@@ -706,7 +706,7 @@ public final class AutonomySetup
             return read(s ->
             {
                 List<String> labels = new ArrayList<>();
-                for (GuardSignal guard : s.getGuards(tile(s), entry)) labels.add(guard.label());
+                for (GuardSignal guard : s.guards().getGuards(tile(s), entry)) labels.add(guard.label());
                 return labels;
             });
         }
@@ -718,9 +718,9 @@ public final class AutonomySetup
             {
                 refuse(!s.getStore().isStation(tile(s)) ? I18n.t("autolayout.rules.notAStation")
                     : address <= 0 ? I18n.f("autosetup.ui.errorSignalAddressNotANumber", address) : null);
-                GuardSignal guard = s.typedGuard(address, protocol);
-                refuse(s.addGuard(tile(s), entry, guard));
-                if (host.model() != null && s.isSwitchAddress(guard))
+                GuardSignal guard = s.guards().typedGuard(address, protocol);
+                refuse(s.guards().addGuard(tile(s), entry, guard));
+                if (host.model() != null && s.guards().isSwitchAddress(guard))
                 {
                     host.model().log(I18n.f("autosetup.ui.warnGuardIsASwitch", guard.label()));
                 }

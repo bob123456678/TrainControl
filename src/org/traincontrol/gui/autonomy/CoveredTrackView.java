@@ -116,13 +116,13 @@ public final class CoveredTrackView extends SettledQuestion
         {
             if (ask != null && ask.railway != null && ask.setup != null)
             {
-                found = ask.setup.routesCoveredByStandingTrains(ask.railway);
+                found = ask.setup.covered().routesCoveredByStandingTrains(ask.railway);
 
                 // The gray is not bounded to a running railway, and this is the one place that decides it:
                 // `Layout.isPathClear` sweeps the covered edges at every time, because a tail lying across the rail is
                 // a physical fact.  The guard and the affordance ask one question (OB-057/OB-090).  The extent is the
                 // squares the railway claims (OB-280).
-                greyed = ask.setup.routesBlockedByStandingTrains(ask.railway);
+                greyed = ask.setup.covered().routesBlockedByStandingTrains(ask.railway);
             }
         }
         catch (Exception cannotWorkItOut)

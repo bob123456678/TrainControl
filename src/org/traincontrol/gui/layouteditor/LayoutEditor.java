@@ -2669,11 +2669,11 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
                     lc.setProtocol(addressPopup.getProtocol());
                     // A guard picked on this square follows its new address (FR-326), warned about at a switch's (D381)
                     AutonomySession autonomy = parent.getAutonomySession();
-                    if (autonomy != null && !lc.isLink() && autonomy.signalReaddressed(new TileGraph.TileKey(layout.getName(),
+                    if (autonomy != null && !lc.isLink() && autonomy.guards().signalReaddressed(new TileGraph.TileKey(layout.getName(),
                         grid.getCoordinates(label)[0], grid.getCoordinates(label)[1]), lc.getAddress(), lc.getProtocol()))
                     {
                         rememberAutonomy(autonomy);
-                        if (autonomy.isSwitchAddress(new AutonomyCompanionStore.GuardSignal(lc.getAddress(), lc.getProtocol(),
+                        if (autonomy.guards().isSwitchAddress(new AutonomyCompanionStore.GuardSignal(lc.getAddress(), lc.getProtocol(),
                             null)))
                         {
                             JOptionPane.showMessageDialog(this, I18n.f("autosetup.ui.warnGuardFollowsASwitch", lc.getAddress()

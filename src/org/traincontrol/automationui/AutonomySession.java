@@ -1,7 +1,6 @@
 package org.traincontrol.automationui;
 
 import org.traincontrol.base.LayoutDiagram;
-import org.traincontrol.base.Accessory;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.base.Locomotive;
 
@@ -32,7 +31,6 @@ import org.traincontrol.automationui.TileGraph.Direction;
 import org.traincontrol.automationui.TileGraph.Landing;
 import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.Run;
-import org.traincontrol.automationui.AutonomyCompanionStore.GuardSignal;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Route;
 import org.traincontrol.automationui.TilePorts.Side;
@@ -74,6 +72,10 @@ public class AutonomySession
 
     private final SetupChecks setupChecks = new SetupChecks(this);
 
+    private final SetupGuards setupGuards = new SetupGuards(this);
+
+    private final CoveredSquares coveredSquares = new CoveredSquares(this);
+
     public AutonomySession(File layoutFolder)
     {
         this.store = new AutonomyCompanionStore(layoutFolder);
@@ -89,6 +91,18 @@ public class AutonomySession
     public SetupChecks checks()
     {
         return setupChecks;
+    }
+
+    /** The station guards and protecting signals, and the notices about them. */
+    public SetupGuards guards()
+    {
+        return setupGuards;
+    }
+
+    /** What standing trains cover and block, for the diagram's orange and gray. */
+    public CoveredSquares covered()
+    {
+        return coveredSquares;
     }
 
     public AutonomyCompanionStore getStore()
@@ -650,7 +664,7 @@ public class AutonomySession
         graph = new TileGraph(pages, store.getExcludedPages());
 
         store.applyTo(graph);
-        store.setSignalLookup(this::guardAt);
+        store.setSignalLookup(guards()::guardAt);
 
         // A square brought to its arrows is written back to the setup (OB-351), as is each square of a run (OB-361)
         Map<TileKey, Map<RouteId, Direction>> brought = graph.getNormalizedToArms();
@@ -3000,232 +3014,17 @@ public class AutonomySession
             .withMandatoryTurns(mandatoryTurnTiles())
             .withParkingTiles(parkingTiles())
             .withBarredArrivals(barredArrivals())
-            .withProtectingSignals(protectingSignalNames())
-            .withEntrySignals(entrySignalNames())
+            .withProtectingSignals(guards().protectingSignalNames())
+            .withEntrySignals(guards().entrySignalNames())
             .withBlockingPoints(store.getBlockingPoints())
             .withNamesOutOfPlay(namesOutOfPlay())
             .withPiecesToMeasure(lengths().piecesToMeasure());
     }
 
-    /** The square of the first signal protecting a station, or null. */
-    public TileKey getProtectingSignal(TileKey station)
-    {
-        // A station's only: a demoted square keeps its guards, guarding nothing
-        return store.isStation(station) ? store.getProtectingSignal(station) : null;
-    }
-
-    /** The squares the signals protecting a station were picked on; `squaresOf` finds every square by address. */
-    public List<TileKey> getProtectingSignals(TileKey station)
-    {
-        return store.isStation(station) ? store.getProtectingSignals(station) : new ArrayList<TileKey>();
-    }
-
-    /** A station's entry guards (FR-096) or exit guards, by address (FR-326); none for a square that is not a station. */
-    public List<GuardSignal> getGuards(TileKey station, boolean entry)
-    {
-        return store.isStation(station) ? store.getGuards(station, entry) : new ArrayList<GuardSignal>();
-    }
-
-    /** Replaces a station's entry or exit guards, by address (FR-326). */
-    void setGuards(TileKey station, boolean entry, List<GuardSignal> guards)
-    {
-        store.setGuards(station, entry, guards);
-        touched();
-    }
-
-    /** Adds a guard to a station's entry or exit list (FR-326); returns why it was refused, or null. */
-    public String addGuard(TileKey station, boolean entry, GuardSignal guard)
-    {
-        List<GuardSignal> paired = getGuards(station, entry);
-        if (paired.stream().anyMatch(guard::sameDecoder)) return I18n.f("autosetup.ui.signalAlreadyPaired", guard.label());
-        // NOT THE STATION'S OTHER GUARD (*"make sure the entry guard can never be the same as the exit guard"*).
-        // The store refuses it as well; this is where the operator is told why.
-        if (getGuards(station, !entry).stream().anyMatch(guard::sameDecoder))
-        {
-            return I18n.f(entry ? "autosetup.ui.signalIsTheExitGuard" : "autosetup.ui.signalIsTheEntryGuard",
-                guard.label(), describeTile(station));
-        }
-        paired.add(guard);
-        setGuards(station, entry, paired);
-        return null;
-    }
-
-    /** Takes the guard on `guard`'s decoder off a station's entry or exit list; false where none was on it. */
-    public boolean removeGuard(TileKey station, boolean entry, GuardSignal guard)
-    {
-        List<GuardSignal> paired = getGuards(station, entry);
-        if (!paired.removeIf(guard::sameDecoder)) return false;
-        setGuards(station, entry, paired);
-        return true;
-    }
-
-    /**
-     * A typed address as a guard, at a signal on the diagram carrying it if there is one.  With no protocol typed, that
-     * of the signals carrying it; MM2 where none or both do (FR-326).
-     */
-    public GuardSignal typedGuard(int address, Accessory.accessoryDecoderType typed)
-    {
-        List<GuardSignal> onTheDiagram = new ArrayList<>();
-        for (Accessory.accessoryDecoderType protocol : Accessory.accessoryDecoderType.values())
-        {
-            if (typed != null && protocol != typed) continue;
-            squaresOf(new GuardSignal(address, protocol, null)).stream()
-                .filter(square -> isPairableSignal(componentOn(square))).findFirst()
-                .ifPresent(square -> onTheDiagram.add(new GuardSignal(address, protocol, square)));
-        }
-        GuardSignal chosen = new GuardSignal(address, typed, null);
-        return onTheDiagram.size() == 1 ? onTheDiagram.get(0)
-            : onTheDiagram.stream().filter(one -> one.protocol == chosen.protocol).findFirst().orElse(chosen);
-    }
-
-    /** Whether a square can be a station's guard: a SIGNAL with an address (isSignal() is true of a lamp). */
-    public static boolean isPairableSignal(LayoutDiagramComponent component)
-    {
-        return component != null && component.getType() == LayoutDiagramComponent.componentType.SIGNAL
-            && component.getAccessory() != null;
-    }
-
-    /** A signal's address or protocol edited on the diagram: every guard picked on its square follows (FR-326). */
-    public boolean signalReaddressed(TileKey square, int address, Accessory.accessoryDecoderType protocol)
-    {
-        boolean changed = store.readdressSignal(square, address, protocol);
-        if (changed) touched();
-        return changed;
-    }
-
-    /** The accessory on a square of any page, as a guard picked there; null where there is none with an address. */
-    public GuardSignal guardAt(TileKey square)
-    {
-        LayoutDiagramComponent component = componentOn(square);
-        return component == null || !component.isAccessory() || component.getAddress() <= 0 ? null
-            : new GuardSignal(component.getAddress(), component.getProtocol(), square);
-    }
-
-    /** Whether a switch or uncoupler is drawn at a guard's address on any page, which the guard throws (FR-326). */
-    public boolean isSwitchAddress(GuardSignal guard)
-    {
-        java.util.function.Predicate<LayoutDiagramComponent> throwing = c -> c != null && (c.isSwitch() || c.isUncoupler());
-        return squaresOf(guard).stream().map(this::componentOn).anyMatch(throwing)
-            || pages.stream().flatMap(page -> page.getAll().stream()).filter(throwing)
-                .anyMatch(c -> c.getLogicalAddress() > 0 && c.answersToAccessoryAddress(guard.address, guard.protocol));
-    }
-
-    /** Every square on any page whose accessory has a guard's address and protocol, page by page (FR-326). */
-    public List<TileKey> squaresOf(GuardSignal guard)
-    {
-        List<TileKey> out = new ArrayList<>();
-        if (guard.address <= 0 && componentOn(guard.square) != null) out.add(guard.square);
-        for (LayoutDiagram page : guard.address <= 0 ? Collections.<LayoutDiagram>emptyList() : pages)
-        {
-            for (LayoutDiagramComponent component : page.getAll())
-            {
-                if (component.isAccessory() && component.getAddress() == guard.address
-                    && component.getProtocol() == guard.protocol)
-                {
-                    out.add(new TileKey(page.getName(), component.getX(), component.getY()));
-                }
-            }
-        }
-        return out;
-    }
-
-    /** The squares of all these guards, each once. */
-    public List<TileKey> squaresOfAll(List<GuardSignal> guards)
-    {
-        return guards.stream().flatMap(guard -> squaresOf(guard).stream()).distinct().collect(Collectors.toList());
-    }
-
-    private LayoutDiagramComponent componentOn(TileKey square)
-    {
-        for (LayoutDiagram page : square == null ? Collections.<LayoutDiagram>emptyList() : pages)
-        {
-            if (page.getName().equals(square.getPage())) return page.getComponent(square.getX(), square.getY());
-        }
-        return null;
-    }
-
-    /** Pairs a station with a signal; a null signal unpairs. */
-    public void setProtectingSignal(TileKey station, TileKey signal)
-    {
-        store.setProtectingSignal(station, signal);
-        touched();
-    }
-
-    /** Replaces every signal protecting a station; empty or null unpairs. */
-    public void setProtectingSignals(TileKey station, List<TileKey> signals)
-    {
-        store.setProtectingSignals(station, signals);
-        touched();
-    }
-
-    /** The squares the signals guarding the way into a station were picked on (FR-096). */
-    public List<TileKey> getEntrySignals(TileKey station)
-    {
-        return store.isStation(station) ? store.getEntrySignals(station) : new ArrayList<TileKey>();
-    }
-
-    /** Replaces every signal guarding the way into a station (FR-096); empty or null unpairs. */
-    public void setEntrySignals(TileKey station, List<TileKey> signals)
-    {
-        store.setEntrySignals(station, signals);
-        touched();
-    }
-
-    /** @return every square switched out of service (`active` FALSE), empty when none is */
-    public Set<TileKey> shutTiles()
-    {
-        // FALSE.equals: absent, or not a boolean, means in service
-        return new LinkedHashSet<>(
-            tilesWhere((key, point) -> Boolean.FALSE.equals(point.opt("active"))));
-    }
-    /**
-     * Which accessories protect each station, by name: the running layout commands accessories by name, the store keeps
-     * addresses (FR-326), on the diagram or not.  A guard with no address is left out.
-     */
-    public Map<TileKey, List<String>> protectingSignalNames()
-    {
-        return signalNames(stationsOnly(store.getGuards(false)));
-    }
-
-    /** @return the entry-guard pairings (FR-096) as station square to accessory names */
-    public Map<TileKey, List<String>> entrySignalNames()
-    {
-        return signalNames(stationsOnly(store.getGuards(true)));
-    }
-
-    /** Pairings as station square to accessory names, each once, leaving out guards with no address. */
-    private Map<TileKey, List<String>> signalNames(Map<TileKey, List<GuardSignal>> pairings)
-    {
-        Map<TileKey, List<String>> out = new LinkedHashMap<>();
-        pairings.forEach((station, guards) ->
-        {
-            List<String> names = guards.stream().filter(guard -> guard.address > 0).map(GuardSignal::accessoryName)
-                .collect(Collectors.toList());
-            if (!names.isEmpty()) out.put(station, names);
-        });
-        return out;
-    }
-
-    /**
-     * Only the entries about squares that are stations now: a demoted station keeps its settings for when it is
-     * promoted (OB-291), and the build, checks and editor read through this.
-     */
-    private <V> Map<TileKey, V> stationsOnly(Map<TileKey, V> bySquare)
-    {
-        Map<TileKey, V> out = new LinkedHashMap<>();
-
-        for (Map.Entry<TileKey, V> entry : bySquare.entrySet())
-        {
-            if (entry.getKey() != null && store.isStation(entry.getKey())) out.put(entry.getKey(), entry.getValue());
-        }
-
-        return out;
-    }
-
     /** Which sides each station refuses to let trains arrive by; only the squares that restrict anything. */
     public Map<TileKey, Set<Side>> barredArrivals()
     {
-        return stationsOnly(store.getBarredArrivals());
+        return guards().stationsOnly(store.getBarredArrivals());
     }
 
     /** The sides trains may not arrive by at a station; empty when it takes them from anywhere. */
@@ -3413,7 +3212,7 @@ public class AutonomySession
     {
         Set<TileKey> out = new LinkedHashSet<>(stationsAutonomyWillNotChoose());
 
-        out.removeAll(shutTiles());
+        out.removeAll(guards().shutTiles());
 
         return out;
     }
@@ -3949,7 +3748,7 @@ public class AutonomySession
         // A train the railway cannot stand (its facing has no copy) stays where the setup has it, unless the railway
         // has it elsewhere.
         Set<TileKey> unheld = configurationName.equals(store.getActiveConfiguration())
-            ? facingsThatCannotBeHeld().keySet() : Collections.<TileKey>emptySet();
+            ? guards().facingsThatCannotBeHeld().keySet() : Collections.<TileKey>emptySet();
 
         Set<String> capturedTrains = new HashSet<>();
 
@@ -4543,7 +4342,7 @@ public class AutonomySession
     public List<GraphReducer.ReducedEdge> testPath(TileKey from, TileKey to, Map<TileKey, Set<Side>> arrivals)
     {
         return reducer == null ? null : reducer.findPath(from, to, mayTurnTiles(), mandatoryTurnTiles(), barredArrivals(),
-            shutTiles(), stopOnlyTiles(), arrivals.get(from));
+            guards().shutTiles(), stopOnlyTiles(), arrivals.get(from));
     }
 
     /**
@@ -4563,7 +4362,7 @@ public class AutonomySession
         Set<TileKey> noTurn = new HashSet<>(mandatoryTurnTiles());
 
         noTurn.remove(to);
-        noTurn.addAll(shutTiles());
+        noTurn.addAll(guards().shutTiles());
 
         Set<TileKey> turnAtTheStart = isMayTurn(from) ? Collections.singleton(from)
             : Collections.<TileKey>emptySet();
@@ -4595,106 +4394,6 @@ public class AutonomySession
         LayoutDiagramComponent component = graph == null || tile == null ? null : graph.getTiles().get(tile);
 
         return component != null && component.isFeedback();
-    }
-
-    /** Stations with no protecting signal at all: ordinary, listed rather than warned about. */
-    Set<TileKey> stationsWithNoSignal()
-    {
-        Set<TileKey> out = new LinkedHashSet<>();
-
-        if (graph == null) return out;
-
-        for (TileKey tile : graph.getTiles().keySet())
-        {
-            if (!store.isStation(tile)) continue;
-
-            if (store.getGuards(tile, false).isEmpty()) out.add(tile);
-        }
-
-        return out;
-    }
-
-    /**
-     * Squares whose recorded facing no copy can hold: the build falls back to `startableCopy` and the train quietly
-     * turns.  Reported, not corrected: only the operator knows which way it points.
-     */
-    Map<TileKey, Boolean> facingsThatCannotBeHeld()
-    {
-        Map<TileKey, Boolean> out = new LinkedHashMap<>();
-
-        Map<String, Object[]> railway = railwayTrains();
-
-        for (Map.Entry<TileKey, String> placed : placedLocomotives().entrySet())
-        {
-            // A record the last run outran is no train there: the railway wins (OB-183)
-            Object[] there = railway.get(placed.getValue());
-
-            if (there != null && !placed.getKey().equals(there[0])) continue;
-
-            // On the same square, its facing on the railway: a run can turn it and bring it back
-            Side recorded = there != null && there[1] != null ? (Side) there[1] : getFacing(placed.getKey());
-
-            if (recorded == null) continue;
-
-            List<Side> offered = facingChoices(placed.getKey());
-
-            if (offered.isEmpty() || offered.contains(recorded)) continue;
-
-            // Not excused for having turned: a turning copy's facing is an arrival side `facingChoices` offers
-            // (OB-145).  True along a double curve's road without the contact, where only moving it helps (OB-611).
-            out.put(placed.getKey(), TilePorts.passesTheSensor(graph.getTiles().get(placed.getKey()), recorded));
-        }
-
-        return out;
-    }
-
-    /** Stations with a guard known by its square alone that carries no accessory with an address, so nothing is thrown. */
-    Set<TileKey> signalsThatAreGone()
-    {
-        Set<TileKey> out = new LinkedHashSet<>();
-        if (graph == null) return out;
-        // Any of them, not all: one gone signal leaves one approach unprotected.  Not a station on an excluded page: the
-        // graph lacks it.
-        eachStationGuard((station, guard) ->
-        {
-            if (guard.address <= 0 && !store.getExcludedPages().contains(station.getPage())) out.add(station);
-        });
-        return out;
-    }
-
-    /** INFO per station with guards on no page (FR-326), their names the sentence's `{1}`: kept and still thrown. */
-    List<AutonomyChecks.Finding> guardsNotOnTheDiagram()
-    {
-        Map<TileKey, String> names = new LinkedHashMap<>();
-        eachStationGuard((station, guard) ->
-        {
-            if (guard.address <= 0 || !squaresOf(guard).isEmpty()) return;
-            names.merge(station, guard.accessoryName(), (was, name) -> was + ", " + name);
-        });
-        List<AutonomyChecks.Finding> out = new ArrayList<>();
-        names.forEach((station, said) -> out.add(new AutonomyChecks.Finding(AutonomyChecks.Severity.INFO,
-            AutonomyChecks.GUARD_NOT_ON_THE_DIAGRAM, said, station)));
-        return out;
-    }
-
-    /** Every guard of every station, exit then entry (FR-096), with its station. */
-    private void eachStationGuard(java.util.function.BiConsumer<TileKey, GuardSignal> each)
-    {
-        for (boolean entry : new boolean[] {false, true})
-        {
-            stationsOnly(store.getGuards(entry)).forEach((station, guards) -> guards.forEach(g -> each.accept(station, g)));
-        }
-    }
-
-    /** The stations whose exit or entry guards hold this guard's address. */
-    public Set<TileKey> stationsGuardedBy(GuardSignal signal)
-    {
-        Set<TileKey> out = new LinkedHashSet<>();
-        eachStationGuard((station, guard) ->
-        {
-            if (guard.sameDecoder(signal)) out.add(station);
-        });
-        return out;
     }
 
     /**
@@ -4744,251 +4443,6 @@ public class AutonomySession
     Set<TileKey> homeTiles()
     {
         return new LinkedHashSet<>(tilesWithAHome());
-    }
-
-    /** Stations whose entry guard is also their exit guard: the setters refuse it, a hand-written file need not. */
-    Map<TileKey, Map<TileKey, String>> guardsOnBothLists()
-    {
-        Map<TileKey, Map<TileKey, String>> out = new LinkedHashMap<>();
-
-        if (graph == null) return out;
-
-        Map<TileKey, List<GuardSignal>> exits = stationsOnly(store.getGuards(false));
-
-        for (Map.Entry<TileKey, List<GuardSignal>> entry : stationsOnly(store.getGuards(true)).entrySet())
-        {
-            if (store.getExcludedPages().contains(entry.getKey().getPage()) || !exits.containsKey(entry.getKey())) continue;
-
-            for (GuardSignal guard : entry.getValue())
-            {
-                TileKey signal = guard.square != null ? guard.square : squaresOf(guard).stream().findFirst().orElse(null);
-                if (signal != null && exits.get(entry.getKey()).stream().anyMatch(guard::sameDecoder))
-                {
-                    out.computeIfAbsent(entry.getKey(), k -> new LinkedHashMap<>()).put(signal, guard.address > 0
-                        ? guard.accessoryName() : signalName(signal));
-                }
-            }
-        }
-
-        return out;
-    }
-
-    /** The guard notices, station square to the names of its guards, one map per notice. */
-    static final class GuardNotices
-    {
-        /** Entry guards no route into their station commands. */
-        final Map<TileKey, Map<TileKey, String>> entryOffTheWayIn = new LinkedHashMap<>();
-
-        /** Exit guards no route commands at all. */
-        final Map<TileKey, Map<TileKey, String>> exitOnNoRoute = new LinkedHashMap<>();
-
-        /** Exit guards routes to other stations command. */
-        final Map<TileKey, Map<TileKey, String>> exitCrossed = new LinkedHashMap<>();
-
-        /** Exit guards a route into their station commands. */
-        final Map<TileKey, Map<TileKey, String>> exitOnTheWayIn = new LinkedHashMap<>();
-    }
-
-    /**
-     * Which routes command each guard, read off the BUILT railway, whose edges know each copy's facing and accessories.
-     * Noticed: an entry guard no way in commands; an exit guard no route commands, one only other stations' routes
-     * command, and one a way in commands.  None with no build.
-     */
-    GuardNotices guardNotices(JSONObject built, Map<String, TileKey> named)
-    {
-        GuardNotices out = new GuardNotices();
-
-        if (graph == null || built == null || named == null || !built.has("points") || !built.has("edges")) return out;
-
-        Map<String, Boolean> stops = new HashMap<>();
-
-        JSONArray points = built.getJSONArray("points");
-
-        for (int i = 0; i < points.length(); i++)
-        {
-            JSONObject point = points.getJSONObject(i);
-
-            stops.put(point.getString("name"), point.optBoolean("station", false));
-        }
-
-        JSONArray edges = built.getJSONArray("edges");
-
-        String[] from = new String[edges.length()];
-        String[] to = new String[edges.length()];
-        List<Set<String>> commands = new ArrayList<>();
-
-        for (int i = 0; i < edges.length(); i++)
-        {
-            JSONObject edge = edges.getJSONObject(i);
-
-            from[i] = edge.getString("start");
-            to[i] = edge.getString("end");
-
-            Set<String> accessories = new HashSet<>();
-
-            JSONArray said = edge.optJSONArray("commands");
-
-            for (int j = 0; said != null && j < said.length(); j++) accessories.add(said.getJSONObject(j).getString("acc"));
-
-            commands.add(accessories);
-        }
-
-        Set<TileKey> stations = new LinkedHashSet<>(store.getGuards(true).keySet());
-        stations.addAll(store.getGuards(false).keySet());
-
-        for (TileKey station : stations)
-        {
-            if (store.getExcludedPages().contains(station.getPage())) continue;
-
-            if (!store.isStation(station)) continue;
-
-            Set<Integer> in = waysAt(station, true, from, to, named, stops);
-            Set<Integer> outOf = waysAt(station, false, from, to, named, stops);
-
-            // A station no route reaches or leaves is cut off, which its own check says
-            if (in.isEmpty() && outOf.isEmpty()) continue;
-
-            // By address, at one square carrying it (FR-326); a guard on no page is said on its own
-            for (GuardSignal guard : store.getGuards(station, true))
-            {
-                TileKey signal = onTheBuild(guard);
-                if (signal == null) continue;
-                if (!commandedBy(accessoryOf(signal), in, commands))
-                {
-                    out.entryOffTheWayIn.computeIfAbsent(station, k -> new LinkedHashMap<>()).put(signal, signalName(signal));
-                }
-            }
-
-            for (GuardSignal guard : store.getGuards(station, false))
-            {
-                TileKey signal = onTheBuild(guard);
-                if (signal == null) continue;
-                String accessory = accessoryOf(signal);
-
-                // Elsewhere: not a way in or out, nor over the station (unsettable under a standing train)
-                Set<Integer> elsewhere = new HashSet<>();
-
-                for (int i = 0; i < commands.size(); i++)
-                {
-                    if (!in.contains(i) && !outOf.contains(i) && !station.equals(named.get(from[i]))
-                        && !station.equals(named.get(to[i]))) elsewhere.add(i);
-                }
-
-                // On a way in (OB-361), except where that way starts at a station this signal is the exit guard of
-                Set<Integer> comingIn = new HashSet<>();
-
-                for (Integer i : in)
-                {
-                    TileKey leaving = named.get(from[i]);
-
-                    if (leaving == null || !store.isStation(leaving)
-                        || store.getGuards(leaving, false).stream().noneMatch(guard::sameDecoder)) comingIn.add(i);
-                }
-
-                // No route at all is noticed only off the station's own track, where it shows occupancy; a station
-                // taking arrivals from both sides has an exit guard at each end that arrivals from the other end pass
-                // (so an arriving route alone still counts as a way in unless a way out commands the guard too)
-                Map<TileKey, Map<TileKey, String>> notice = (unbarredArrivalSides(station).size() < 2
-                    || !commandedBy(accessory, outOf, commands)) && commandedBy(accessory, comingIn, commands) ? out.exitOnTheWayIn
-                    : commandedBy(accessory, elsewhere, commands) ? out.exitCrossed
-                    : !commandedBy(accessory, outOf, commands) && !onItsOwnTrack(station, guard) ? out.exitOnNoRoute
-                    : null;
-
-                if (notice != null) notice.computeIfAbsent(station, k -> new LinkedHashMap<>()).put(signal, signalName(signal));
-            }
-        }
-
-        return out;
-    }
-
-    /**
-     * The built edges on a station's ways in (back from its stopping copies, `in` true) or out (on from any copy),
-     * through every point a train passes to the first stop; `stops` says whether a train stops at each copy.
-     */
-    private static Set<Integer> waysAt(TileKey station, boolean in, String[] from, String[] to,
-        Map<String, TileKey> named, Map<String, Boolean> stops)
-    {
-        Set<Integer> found = new HashSet<>();
-        Deque<String> toVisit = new ArrayDeque<>();
-        Set<String> seen = new HashSet<>();
-
-        for (Map.Entry<String, TileKey> copy : named.entrySet())
-        {
-            if (!station.equals(copy.getValue())) continue;
-
-            if (in && !Boolean.TRUE.equals(stops.get(copy.getKey()))) continue;
-
-            if (seen.add(copy.getKey())) toVisit.add(copy.getKey());
-        }
-
-        while (!toVisit.isEmpty())
-        {
-            String at = toVisit.poll();
-
-            for (int i = 0; i < from.length; i++)
-            {
-                if (!at.equals(in ? to[i] : from[i])) continue;
-
-                found.add(i);
-
-                String next = in ? from[i] : to[i];
-
-                if (!Boolean.TRUE.equals(stops.get(next)) && seen.add(next)) toVisit.add(next);
-            }
-        }
-
-        return found;
-    }
-
-    /** Whether any square of a guard is on a station's own reduced edges, its room past the sensor included. */
-    private boolean onItsOwnTrack(TileKey station, GuardSignal guard)
-    {
-        if (reducer == null) return false;
-        List<TileKey> squares = squaresOf(guard);
-
-        for (GraphReducer.ReducedEdge edge : reducer.getEdges())
-        {
-            if (!station.equals(edge.getStart()) && !station.equals(edge.getEnd())) continue;
-
-            for (GraphReducer.TileStep step : edge.getPath()) if (squares.contains(step.getTile())) return true;
-        }
-
-        return false;
-    }
-
-    private static boolean commandedBy(String accessory, Set<Integer> edges, List<Set<String>> commands)
-    {
-        if (accessory == null) return false;
-
-        for (Integer edge : edges) if (commands.get(edge).contains(accessory)) return true;
-
-        return false;
-    }
-
-    /** The square in the build a guard was picked on, else the first carrying its address, or null. */
-    private TileKey onTheBuild(GuardSignal guard)
-    {
-        List<TileKey> squares = squaresOf(guard);
-        if (squares.remove(guard.square)) squares.add(0, guard.square);
-        return squares.stream().filter(graph.getTiles()::containsKey).findFirst().orElse(null);
-    }
-
-    /** The accessory a signal's square carries, or null: routes command accessories by name. */
-    private String accessoryOf(TileKey signal)
-    {
-        LayoutDiagramComponent component = graph == null ? null : graph.getTiles().get(signal);
-
-        return component == null || component.getAccessory() == null ? null : component.getAccessory().getName();
-    }
-
-    /** A signal's name as the diagram knows it, or its square's */
-    private String signalName(TileKey signal)
-    {
-        LayoutDiagramComponent component = graph == null ? null : graph.getTiles().get(signal);
-
-        if (component != null && component.getAccessory() != null) return component.getAccessory().getName();
-
-        return String.valueOf(signal);
     }
 
     public void setDirection(TileKey tile, RouteId routeId, Direction direction)
@@ -5055,7 +4509,7 @@ public class AutonomySession
 
         Map<TileKey, String> placed = placedLocomotives();
 
-        for (TileKey square : facingsThatCannotBeHeld().keySet())
+        for (TileKey square : guards().facingsThatCannotBeHeld().keySet())
         {
             String train = placed.get(square);
 
@@ -5752,463 +5206,6 @@ public class AutonomySession
         Set<Side> out = new LinkedHashSet<>(facingsFor(tile).values());
 
         return new ArrayList<>(out);
-    }
-
-    /**
-     * The diagram tiles a standing train is lying across, for graying out.
-     *
-     * Asked of the railway: `Layout` decides which edges a train covers, joined back by square, both directions, end
-     * squares excluded (the points are technically unoccupied).  Walked only as far as the train's length reaches
-     * (MT-309), a subset of what the railway holds, the safe direction.  Where the train IS, not what is unavailable
-     * (`tilesBlockedByStandingTrains`).
-     *
-     * @param running the layout, which is what knows where the trains are
-     * @return the squares to draw as covered, empty when nothing is
-     */
-    public Set<TileKey> tilesCoveredByStandingTrains(Layout running)
-    {
-        return routesCoveredByStandingTrains(running).keySet();
-    }
-
-    /** The same, saying which road of each square the train is on (MT-309): a line is drawn, not the whole tile. */
-    public Map<TileKey, Set<RouteId>> routesCoveredByStandingTrains(
-        Layout running)
-    {
-        Map<TileKey, Set<RouteId>> out = new LinkedHashMap<>();
-
-        if (running == null || reducer == null || getStationIndex() == null) return out;
-
-        // By train, as the walk goes back from each, and kept as the reduction's own edges (OB-239): the end squares
-        // alone cannot tell two roads between one pair of sensors apart.
-        Map<Locomotive, List<GraphReducer.ReducedEdge>> reach = new LinkedHashMap<>();
-
-        for (Map.Entry<Edge, Locomotive> covered
-            : running.edgesCoveredByStandingTrains().entrySet())
-        {
-            Edge edge = covered.getKey();
-
-            if (edge == null || edge.getStart() == null || edge.getEnd() == null) continue;
-
-            GraphReducer.ReducedEdge rail = reducedEdgeOf(edge);
-
-            if (rail == null) continue;
-
-            List<GraphReducer.ReducedEdge> rails = reach.get(covered.getValue());
-
-            if (rails == null)
-            {
-                rails = new ArrayList<>();
-
-                reach.put(covered.getValue(), rails);
-            }
-
-            // Once each: several railway copies of a rail are one reduced edge
-            if (!rails.contains(rail)) rails.add(rail);
-        }
-
-        for (Map.Entry<Locomotive, List<GraphReducer.ReducedEdge>> train : reach.entrySet())
-        {
-            walkBackFrom(running, train.getKey(), train.getValue(), out);
-        }
-
-        drawTheTrainsThatCoverNoEdge(running, reach.keySet(), out);
-
-        return out;
-    }
-
-    /**
-     * Draws the trains the walk above cannot (a tail stopping at a fork covers no edge, OB-290) from their claimed
-     * places (MT-477), along the road every rail over the claims agrees on (OB-348); where they disagree, no line.
-     */
-    private void drawTheTrainsThatCoverNoEdge(Layout running,
-        Set<Locomotive> drawn, Map<TileKey, Set<RouteId>> out)
-    {
-        Map<Locomotive, Set<String>> claimedBy = new LinkedHashMap<>();
-
-        for (Map.Entry<String, Locomotive> claim
-            : running.placesCoveredByStandingTrains().entrySet())
-        {
-            if (drawn.contains(claim.getValue())) continue;
-
-            Set<String> claims = claimedBy.get(claim.getValue());
-
-            if (claims == null)
-            {
-                claims = new HashSet<>();
-
-                claimedBy.put(claim.getValue(), claims);
-            }
-
-            claims.add(claim.getKey());
-        }
-
-        for (Map.Entry<Locomotive, Set<String>> train : claimedBy.entrySet())
-        {
-            Set<String> claimed = train.getValue();
-
-            // Every road each claimed square is run along: a step by its route, the arrival square by the side reached.
-            Map<TileKey, Set<RouteId>> seen = new LinkedHashMap<>();
-
-            Map<TileKey, Integer> back = new LinkedHashMap<>();
-
-            List<GraphReducer.ReducedEdge> rails = railsATailLiesAlong(running, train.getKey(), claimed);
-
-            // Measured only on rails into the platform; on the every-edge fallback nothing is cut
-            boolean fromThePlatform = rails != null;
-
-            for (GraphReducer.ReducedEdge edge : fromThePlatform ? rails : reducer.getEdges())
-            {
-                List<GraphReducer.Place> places = reducer.placesAlong(edge);
-
-                List<GraphReducer.TileStep> path = edge.getPath();
-
-                // One place per step, then the arrival square: `placesAlong`'s shape.
-                if (places.size() != path.size() + 1) continue;
-
-                for (int at = 0; at < places.size(); at++)
-                {
-                    if (!claimed.contains(places.get(at).getId())) continue;
-
-                    boolean onTheWay = at < path.size();
-
-                    TileKey tile = onTheWay ? path.get(at).getTile() : edge.getEnd();
-
-                    if (tile == null) continue;
-
-                    RouteId road = onTheWay ? path.get(at).getRouteId() : roadOn(edge.getEnd(), edge.getEntrySide());
-
-                    Set<RouteId> roads = seen.get(tile);
-
-                    if (roads == null)
-                    {
-                        roads = new LinkedHashSet<>();
-
-                        seen.put(tile, roads);
-                    }
-
-                    if (road != null) roads.add(road);
-
-                    int behind = places.size() - 1 - at;
-
-                    Integer was = back.get(tile);
-
-                    if (was == null || behind < was) back.put(tile, behind);
-                }
-            }
-
-            // Nothing past the first square whose road is unknown; a switch every rail crosses on one arm is known.
-            int stop = Integer.MAX_VALUE;
-
-            for (Map.Entry<TileKey, Set<RouteId>> square : seen.entrySet())
-            {
-                if (fromThePlatform && square.getValue().size() > 1) stop = Math.min(stop, back.get(square.getKey()));
-            }
-
-            for (Map.Entry<TileKey, Set<RouteId>> square : seen.entrySet())
-            {
-                if (back.get(square.getKey()) > stop) continue;
-
-                Set<RouteId> roads = out.get(square.getKey());
-
-                if (roads == null)
-                {
-                    roads = new LinkedHashSet<>();
-
-                    out.put(square.getKey(), roads);
-                }
-
-                // One road or none: two would put the train on both legs.
-                if (square.getValue().size() == 1) roads.addAll(square.getValue());
-            }
-        }
-    }
-
-    /**
-     * The rails a train with no covered edge can lie along (OB-348): every reduced rail into its square, by arrival
-     * side where known, over every claimed place, including rails the build leaves out.  Null means every edge.
-     */
-    private List<GraphReducer.ReducedEdge> railsATailLiesAlong(Layout running,
-        Locomotive train, Set<String> claimed)
-    {
-        Point standing = running.whereTheTrainIs(train);
-
-        TileKey at = standing == null ? null : getStationIndex().squareOf(standing.getName());
-
-        String side = standing == null ? null : standing.getArrivedFrom();
-
-        List<GraphReducer.ReducedEdge> bySide = new ArrayList<>();
-        List<GraphReducer.ReducedEdge> overAll = new ArrayList<>();
-
-        boolean sideRunsOverAll = false;
-
-        for (GraphReducer.ReducedEdge edge : at == null ? Collections.<GraphReducer.ReducedEdge>emptyList()
-            : reducer.getEdges())
-        {
-            if (!at.equals(edge.getEnd())) continue;
-
-            Set<String> along = new HashSet<>();
-
-            for (GraphReducer.Place place : reducer.placesAlong(edge)) along.add(place.getId());
-
-            boolean all = along.containsAll(claimed);
-
-            if (all) overAll.add(edge);
-
-            if (side != null && edge.getEntrySide() != null && side.equalsIgnoreCase(edge.getEntrySide().name()))
-            {
-                bySide.add(edge);
-
-                sideRunsOverAll |= all;
-            }
-        }
-
-        if (sideRunsOverAll) return bySide;
-
-        return overAll.isEmpty() ? null : overAll;
-    }
-
-    /**
-     * The tiles standing trains have BLOCKED, for graying (OB-280): the places `Layout.placesCoveredByStandingTrains`
-     * claims, as squares.  Whether autonomy is running is the caller's question.
-     */
-    public Set<TileKey> tilesBlockedByStandingTrains(Layout running)
-    {
-        return routesBlockedByStandingTrains(running).keySet();
-    }
-
-    /**
-     * The same, saying which road of each square is blocked (OB-280): grey what routing actually refuses.  Translated
-     * by the ids `GraphReducer.placesAlong` built; per road where the place is per road (double curve, overpass), else
-     * the whole square, no road named.
-     */
-    public Map<TileKey, Set<RouteId>> routesBlockedByStandingTrains(Layout running)
-    {
-        Map<TileKey, Set<RouteId>> out = new LinkedHashMap<>();
-
-        if (running == null || reducer == null || getStationIndex() == null) return out;
-
-        Set<String> claimed = running.placesCoveredByStandingTrains().keySet();
-
-        if (claimed.isEmpty()) return out;
-
-        for (GraphReducer.ReducedEdge edge : reducer.getEdges())
-        {
-            List<GraphReducer.Place> places = reducer.placesAlong(edge);
-
-            List<GraphReducer.TileStep> path = edge.getPath();
-
-            if (places.size() != path.size() + 1) continue;
-
-            for (int at = 0; at < places.size(); at++)
-            {
-                String id = places.get(at).getId();
-
-                if (!claimed.contains(id)) continue;
-
-                boolean onTheWay = at < path.size();
-
-                TileKey tile = onTheWay ? path.get(at).getTile() : edge.getEnd();
-
-                Set<RouteId> roads = out.get(tile);
-
-                if (roads == null)
-                {
-                    roads = new LinkedHashSet<>();
-
-                    out.put(tile, roads);
-                }
-
-                // A place naming a road blocks that road; one naming the square, all of it.
-                if (onTheWay && id.indexOf('/') >= 0 && path.get(at).getRouteId() != null)
-                {
-                    roads.add(path.get(at).getRouteId());
-                }
-            }
-        }
-
-        return out;
-    }
-
-    /**
-     * Paints one train's length back along the edges the railway holds covered (MT-309, OB-239), square by square,
-     * spending each square's length until it is used up; unmeasured squares cost nothing.
-     */
-    private void walkBackFrom(Layout running,
-        Locomotive train, List<GraphReducer.ReducedEdge> covered,
-        Map<TileKey, Set<RouteId>> out)
-    {
-        if (train == null || train.getTrainLength() == null) return;
-
-        int remaining = train.getTrainLength();
-
-        if (remaining <= 0) return;
-
-        // Where the train IS (`whereTheTrainIs`), not the first Point of its locked path
-        Point standing = running.whereTheTrainIs(train);
-
-        if (standing == null) return;
-
-        TileKey at = getStationIndex().squareOf(standing.getName());
-
-        if (at == null) return;
-
-        Set<TileKey> walked = new LinkedHashSet<>();
-
-        walked.add(at);
-
-        // The standing square is spent first, as the guard spends it (OB-278).
-        while (remaining > 0)
-        {
-            // The next covered edge along (OB-239); `walked` stops a loop of track doubling back.
-            GraphReducer.ReducedEdge rail = nextCoveredEdge(covered, at, walked);
-
-            if (rail == null) return;
-
-            TileKey next = at.equals(rail.getEnd()) ? rail.getStart() : rail.getEnd();
-
-            // Sensor squares are drawn too (OB-277); the standing square only once the first hop
-            // says which side the body leaves by.
-            if (walked.size() == 1)
-            {
-                markTheSensor(out, at, rail);
-
-                remaining -= store.getTileLength(at);
-
-                if (remaining <= 0) return;
-            }
-
-            List<GraphReducer.TileStep> between = stepsFrom(rail, at);
-
-            for (GraphReducer.TileStep step : between)
-            {
-                Set<RouteId> roads = out.get(step.getTile());
-
-                if (roads == null)
-                {
-                    roads = new LinkedHashSet<>();
-
-                    out.put(step.getTile(), roads);
-                }
-
-                // Null for a portal hop: covered, road unknown.
-                if (step.getRouteId() != null) roads.add(step.getRouteId());
-
-                remaining -= store.getTileLength(step.getTile());
-
-                if (remaining <= 0) return;
-            }
-
-            // The far end is the next square back, drawn along the road facing the track just walked (OB-277)
-            markTheSensor(out, next, rail);
-
-            remaining -= store.getTileLength(next);
-
-            walked.add(next);
-
-            at = next;
-        }
-    }
-
-    /**
-     * The reduction's own edge for a covered railway edge, matched by its places in order (OB-239), or by squares and
-     * direction where it carries none; null where none matches (a railway built before a redraw), not drawn.
-     */
-    private GraphReducer.ReducedEdge reducedEdgeOf(Edge covered)
-    {
-        TileKey from = getStationIndex().squareOf(covered.getStart().getName());
-        TileKey to = getStationIndex().squareOf(covered.getEnd().getName());
-
-        if (from == null || to == null || reducer == null) return null;
-
-        for (GraphReducer.ReducedEdge edge : reducer.getEdges())
-        {
-            if (!from.equals(edge.getStart()) || !to.equals(edge.getEnd())) continue;
-
-            if (covered.getPlaceIds().isEmpty()) return edge;
-
-            List<String> places = new ArrayList<>();
-
-            for (GraphReducer.Place place : reducer.placesAlong(edge)) places.add(place.getId());
-
-            if (places.equals(covered.getPlaceIds())) return edge;
-        }
-
-        return null;
-    }
-
-    /**
-     * The covered edge the walk goes on along, or null (OB-239): one ending here first (as `Layout.walkOneTail`), then
-     * one starting here; never back to a square walked.
-     */
-    private static GraphReducer.ReducedEdge nextCoveredEdge(List<GraphReducer.ReducedEdge> covered, TileKey at,
-        Set<TileKey> walked)
-    {
-        for (GraphReducer.ReducedEdge edge : covered)
-        {
-            if (at.equals(edge.getEnd()) && !walked.contains(edge.getStart())) return edge;
-        }
-
-        for (GraphReducer.ReducedEdge edge : covered)
-        {
-            if (at.equals(edge.getStart()) && !walked.contains(edge.getEnd())) return edge;
-        }
-
-        return null;
-    }
-
-    /**
-     * A covered edge's steps, ends excluded, in the order the body lies from this end: the order the length is spent
-     * in, each step naming its road (MT-309).
-     */
-    private static List<GraphReducer.TileStep> stepsFrom(GraphReducer.ReducedEdge rail, TileKey from)
-    {
-        List<GraphReducer.TileStep> steps = new ArrayList<>();
-
-        for (GraphReducer.TileStep step : rail.getPath())
-        {
-            if (step.getTile() == null) continue;
-
-            if (step.getTile().equals(rail.getStart()) || step.getTile().equals(rail.getEnd())) continue;
-
-            steps.add(step);
-        }
-
-        if (from.equals(rail.getEnd())) Collections.reverse(steps);
-
-        return steps;
-    }
-
-    /**
-     * Puts a sensor square a train lies on into the covered set with its road (OB-277), or with none for a portal hop.
-     * @param rail the covered edge the body lies along there, whose own side names the road (OB-239)
-     */
-    private void markTheSensor(Map<TileKey, Set<RouteId>> out, TileKey sensor, GraphReducer.ReducedEdge rail)
-    {
-        Set<RouteId> roads = out.get(sensor);
-
-        if (roads == null)
-        {
-            roads = new LinkedHashSet<>();
-
-            out.put(sensor, roads);
-        }
-
-        RouteId road = roadOn(sensor, sensor.equals(rail.getEnd()) ? rail.getEntrySide() : rail.getExitSide());
-
-        if (road != null) roads.add(road);
-    }
-
-    /** Which road of a square uses this side, or null: that edge's own road, even on a double curve (OB-239). */
-    private RouteId roadOn(TileKey sensor, Side side)
-    {
-        if (sensor == null || side == null || graph == null) return null;
-
-        for (Map.Entry<RouteId, Route> road : graph.getRoutes(sensor).entrySet())
-        {
-            if (road.getValue().getA() == side || road.getValue().getB() == side) return road.getKey();
-        }
-
-        return null;
     }
 
     /**

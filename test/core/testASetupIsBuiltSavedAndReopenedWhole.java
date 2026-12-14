@@ -712,7 +712,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
      * A guard's address warns as a switch only where a switch is drawn at it on some page, an excluded page too; an
      * address nothing draws does not (MT-1158), nor one a three-way with no address of its own would answer to.
      *
-     * MUTATION: in `AutonomySession.isSwitchAddress`, return true for an address with no square, drop `isUncoupler`,
+     * MUTATION: in `SetupGuards.isSwitchAddress`, return true for an address with no square, drop `isUncoupler`,
      * match a three-way at its own address only, drop `c.getLogicalAddress() > 0`, or ignore the guard's protocol, and
      * this fails.
      */
@@ -728,12 +728,12 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
         Diagrams.put(second, org.traincontrol.base.LayoutDiagramComponent.componentType.SWITCH_THREE, 5, 2, 0, 0, 0);
         session.open(Arrays.asList(runOfTrack(), second));
 
-        java.util.function.IntPredicate warns = address -> session.isSwitchAddress(new org.traincontrol.automationui
+        java.util.function.IntPredicate warns = address -> session.guards().isSwitchAddress(new org.traincontrol.automationui
             .AutonomyCompanionStore.GuardSignal(address, org.traincontrol.base.Accessory.accessoryDecoderType.MM2, null));
 
         assertTrue(warns.test(77), "a switch drawn at the address did not warn");
         assertFalse(warns.test(1), "a three-way with no address made address 1 warn");
-        assertFalse(session.isSwitchAddress(new org.traincontrol.automationui.AutonomyCompanionStore.GuardSignal(91,
+        assertFalse(session.guards().isSwitchAddress(new org.traincontrol.automationui.AutonomyCompanionStore.GuardSignal(91,
             org.traincontrol.base.Accessory.accessoryDecoderType.DCC, null)), "an MM2 three-way's second address warned in DCC");
 
         session.setPageExcluded("second", true);

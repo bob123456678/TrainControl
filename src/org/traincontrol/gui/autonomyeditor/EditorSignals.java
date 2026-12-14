@@ -57,7 +57,7 @@ final class EditorSignals
      */
     private List<GuardSignal> signalsOf(AutonomyEditorPanel.Guard guard, TileKey station)
     {
-        return editor.session.getGuards(station, guard == AutonomyEditorPanel.Guard.ENTRY);
+        return editor.session.guards().getGuards(station, guard == AutonomyEditorPanel.Guard.ENTRY);
     }
 
     /**
@@ -125,7 +125,7 @@ final class EditorSignals
             List<GuardSignal> paired = signalsOf(guard, station);
 
             editor.highlightedSignals.clear();
-            editor.highlightedSignals.addAll(editor.session.squaresOfAll(paired));
+            editor.highlightedSignals.addAll(editor.session.guards().squaresOfAll(paired));
             editor.refresh();
 
             model.clear();
@@ -424,11 +424,11 @@ final class EditorSignals
         boolean any = false;
         for (int i = 0; i < addresses.size(); i++)
         {
-            GuardSignal signal = editor.session.typedGuard(addresses.get(i), protocols.get(i));
+            GuardSignal signal = editor.session.guards().typedGuard(addresses.get(i), protocols.get(i));
             String why = addGuardSignal(guard, station, signal, false);
             any |= why == null;
             if (why != null) trouble.add(why);
-            else if (editor.session.isSwitchAddress(signal)) trouble.add(I18n.f("autosetup.ui.warnGuardIsASwitch", signal.label()));
+            else if (editor.session.guards().isSwitchAddress(signal)) trouble.add(I18n.f("autosetup.ui.warnGuardIsASwitch", signal.label()));
         }
         if (any) editor.refresh();
         if (!trouble.isEmpty()) popUpOver(window, String.join("\n", trouble));
@@ -445,14 +445,14 @@ final class EditorSignals
      */
     String addGuardSignal(AutonomyEditorPanel.Guard guard, TileKey station, TileKey signal, boolean redraw)
     {
-        GuardSignal picked = editor.session.guardAt(signal);
+        GuardSignal picked = editor.session.guards().guardAt(signal);
         return addGuardSignal(guard, station, picked == null ? new GuardSignal(0, null, signal) : picked, redraw);
     }
 
     /** The same by address (FR-326), where the guard may be on no page. */
     private String addGuardSignal(AutonomyEditorPanel.Guard guard, TileKey station, GuardSignal signal, boolean redraw)
     {
-        String refused = editor.session.addGuard(station, guard == AutonomyEditorPanel.Guard.ENTRY, signal);
+        String refused = editor.session.guards().addGuard(station, guard == AutonomyEditorPanel.Guard.ENTRY, signal);
         if (refused != null) return refused;
         String also = alsoGuards(signal, station);
         String name = named(signal, station);
@@ -472,7 +472,7 @@ final class EditorSignals
      */
     private void removeGuardSignal(AutonomyEditorPanel.Guard guard, TileKey station, GuardSignal signal)
     {
-        if (!editor.session.removeGuard(station, guard == AutonomyEditorPanel.Guard.ENTRY, signal)) return;
+        if (!editor.session.guards().removeGuard(station, guard == AutonomyEditorPanel.Guard.ENTRY, signal)) return;
         sayAbout(station, signalsOf(guard, station).isEmpty()
             ? I18n.f(guard.cleared, editor.describeTile(station))
             : opening(I18n.f(guard.removed, named(signal, station), editor.describeTile(station)), named(signal, station)));
@@ -493,7 +493,7 @@ final class EditorSignals
     private String alsoGuards(GuardSignal signal, TileKey station)
     {
         List<String> others = new ArrayList<>();
-        for (TileKey other : editor.session.stationsGuardedBy(signal))
+        for (TileKey other : editor.session.guards().stationsGuardedBy(signal))
         {
             if (!other.equals(station)) others.add(editor.describeTile(other));
         }
@@ -518,7 +518,7 @@ final class EditorSignals
     {
         Map<String, List<String>> pages = new java.util.LinkedHashMap<>();
         pages.put(station.getPage(), new ArrayList<>());
-        List<TileKey> all = editor.session.squaresOf(signal);
+        List<TileKey> all = editor.session.guards().squaresOf(signal);
         // Pages left out of autonomy are neither named nor counted (MT-1156)
         all.removeIf(one -> editor.session.getStore().getExcludedPages().contains(one.getPage()));
         for (TileKey one : all) pages.computeIfAbsent(one.getPage(), page -> new ArrayList<>()).add(editor.describeTile(one));

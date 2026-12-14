@@ -687,7 +687,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
 
         armTheGuardPick(station);
 
-        List<TileKey> guards = new ArrayList<>(session.getProtectingSignals(station));
+        List<TileKey> guards = new ArrayList<>(session.guards().getProtectingSignals(station));
         final org.traincontrol.gui.layout.LayoutLabel label = labelAt(signal);
 
         try (Answering answering = Answering.start(message -> Answering.pressAt(1)))
@@ -715,7 +715,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
 
             assertEquals(answering.asked(), new ArrayList<String>(), "Escape during the pick asked about closing");
 
-            assertEquals(Components.onTheEventThread(() -> new ArrayList<>(session.getProtectingSignals(station))),
+            assertEquals(Components.onTheEventThread(() -> new ArrayList<>(session.guards().getProtectingSignals(station))),
                 guards, "the click queued behind Escape added a signal to the exit guard");
 
             assertTrue(editor.isDisplayable(), "Escape during the pick closed the editor");
@@ -757,7 +757,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
 
         pickTheGuardIn(settings);
 
-        List<TileKey> guards = new ArrayList<>(session.getProtectingSignals(station));
+        List<TileKey> guards = new ArrayList<>(session.guards().getProtectingSignals(station));
         String arrows = Components.onTheEventThread(() -> String.valueOf(session.snapshotSetup().getJSONObject("shared")
             .opt("tileDirections")));
 
@@ -779,7 +779,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
 
             Components.waitFor(() -> support.StationDoors.guardWindow() != null, 10000);
 
-            assertTrue(Components.onTheEventThread(() -> session.getProtectingSignals(station).contains(signal)),
+            assertTrue(Components.onTheEventThread(() -> session.guards().getProtectingSignals(station).contains(signal)),
                 "the click on the signal did not add it to the guard");
             assertEquals(Components.onTheEventThread(() -> String.valueOf(session.snapshotSetup().getJSONObject("shared")
                 .opt("tileDirections"))), arrows, "the click on the signal changed direction arrows");
@@ -953,7 +953,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
         assertEquals(asked, java.util.Collections.singletonList(I18n.t("autosetup.ui.promptSignalAddress")),
             "pairing by address asked something else, or more");
 
-        assertEquals(saveAndReadBack().getProtectingSignals(station), java.util.Collections.singletonList(signal),
+        assertEquals(saveAndReadBack().guards().getProtectingSignals(station), java.util.Collections.singletonList(signal),
             "after By Address " + address + ", Done and Save, the station is not protected by that signal");
     }
 
@@ -974,7 +974,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
         assertEquals(asked.get(1), I18n.f("autosetup.ui.errorSignalAddressNotANumber", "north"), "the word was refused"
             + " with another sentence");
 
-        assertEquals(saveAndReadBack().getProtectingSignals(station), new ArrayList<TileKey>(), "a signal was paired"
+        assertEquals(saveAndReadBack().guards().getProtectingSignals(station), new ArrayList<TileKey>(), "a signal was paired"
             + " from a word");
     }
 
@@ -994,7 +994,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
 
         assertEquals(pairBy(station, "1999", 1, 1), java.util.Collections.singletonList(I18n.t("autosetup.ui.promptSignalAddress")),
             "an address on no page brought a question");
-        assertEquals(saveAndReadBack().protectingSignalNames().get(station), java.util.Collections.singletonList("Signal 1999"),
+        assertEquals(saveAndReadBack().guards().protectingSignalNames().get(station), java.util.Collections.singletonList("Signal 1999"),
             "the guard typed by an address on no page was not kept, or is not commanded");
     }
 
@@ -1027,7 +1027,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
         assertEquals(asked.size(), 2, "the switch's address brought no warning: " + asked);
         assertEquals(asked.get(1), I18n.f("autosetup.ui.warnGuardIsASwitch", String.valueOf(address)),
             "the switch's address was warned about in other words");
-        assertEquals(saveAndReadBack().protectingSignalNames().get(station), java.util.Collections.singletonList("Signal " + address),
+        assertEquals(saveAndReadBack().guards().protectingSignalNames().get(station), java.util.Collections.singletonList("Signal " + address),
             "the switch's address was not kept as the guard");
     }
 
@@ -1165,8 +1165,8 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     {
         for (TileKey tile : session.placementsAutonomyWillWrite().keySet())
         {
-            if (PAGE.equals(tile.getPage()) && session.getProtectingSignals(tile).isEmpty()
-                && session.getEntrySignals(tile).isEmpty()) return tile;
+            if (PAGE.equals(tile.getPage()) && session.guards().getProtectingSignals(tile).isEmpty()
+                && session.guards().getEntrySignals(tile).isEmpty()) return tile;
         }
 
         throw new AssertionError("precondition: every station with a train on " + PAGE + " has a signal");

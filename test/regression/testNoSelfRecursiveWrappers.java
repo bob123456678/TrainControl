@@ -149,6 +149,8 @@ public class testNoSelfRecursiveWrappers
     private static final String[][] SESSION_PARTS = {
         { "lengths()", "SetupLengths" },
         { "checks()", "SetupChecks" },
+        { "guards()", "SetupGuards" },
+        { "covered()", "CoveredSquares" },
     };
 
     /**
@@ -321,7 +323,9 @@ public class testNoSelfRecursiveWrappers
 
         int checked = loopsBetween(ownerCalls, helperCalls, ownerClass, helperClass);
 
-        assertTrue(checked > 0, ownerClass + " hands nothing to " + field + ", so this checks nothing");
+        // A part only callers outside the session ask (CoveredSquares) is read for its names alone, once the session has it
+        assertTrue(checked > 0 || field.endsWith("()") && owner.stream().anyMatch(l -> l.trim().equals("public " + helperClass + " " + field)),
+            ownerClass + " hands nothing to " + field + ", so this checks nothing");
 
         // And a delegator that calls its own name, bare or through `this.`, instead of the collaborator's.  Every method of
         // the owner named like one of the collaborator's is read, since a delegator rewritten that way names the

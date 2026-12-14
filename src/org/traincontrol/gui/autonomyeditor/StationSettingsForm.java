@@ -211,13 +211,13 @@ final class StationSettingsForm
         window.exitGuardReset.addActionListener(e -> window.act(() ->
         {
             if (!asked(I18n.f("autosetup.ui.stationClearExitGuard", window.exitGuard.getText()))) return false;
-            window.editor.session.setProtectingSignals(window.tile, Collections.emptyList());
+            window.editor.session.guards().setProtectingSignals(window.tile, Collections.emptyList());
             return true;
         }));
         window.entryGuardReset.addActionListener(e -> window.act(() ->
         {
             if (!asked(I18n.f("autosetup.ui.stationClearEntryGuard", window.entryGuard.getText()))) return false;
-            window.editor.session.setEntrySignals(window.tile, Collections.emptyList());
+            window.editor.session.guards().setEntrySignals(window.tile, Collections.emptyList());
             return true;
         }));
 
@@ -789,8 +789,8 @@ final class StationSettingsForm
         {
             fillArrivals(boxes.stops && !readOnly);
 
-            fillGuard(window.exitGuard, window.exitGuardReset, "exitGuard", session.getGuards(window.tile, false), true);
-            fillGuard(window.entryGuard, window.entryGuardReset, "entryGuard", session.getGuards(window.tile, true), false);
+            fillGuard(window.exitGuard, window.exitGuardReset, "exitGuard", session.guards().getGuards(window.tile, false), true);
+            fillGuard(window.entryGuard, window.entryGuardReset, "entryGuard", session.guards().getGuards(window.tile, true), false);
             // Both at the wider, so several or long signals still line up (OB-601)
             int wide = Math.max(window.exitGuard.getPreferredSize().width, window.entryGuard.getPreferredSize().width);
             for (JLabel shown : new JLabel[] {window.exitGuard, window.entryGuard})
