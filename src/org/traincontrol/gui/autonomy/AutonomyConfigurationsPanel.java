@@ -1656,6 +1656,8 @@ public class AutonomyConfigurationsPanel extends JPanel
             // setting on a page that is gone, a pairing whose partner has gone), which would otherwise surface later as
             // unexplained behavior.  Logged on the way out, where a dialog would come up while TrainControl closes.
             AutonomyCompanionStore.Reconciliation report = session().save();
+            // What a configuration first saved holds on a double curve's other road, before the save dropped it (OB-611)
+            sayWhatWasBroughtToItsArrows();
             if (!ui.autonomyLifecycle().run().savingOnTheWayOut)
             {
                 AutonomyReport.show(ui.frame(), report);

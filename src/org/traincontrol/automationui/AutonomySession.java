@@ -301,7 +301,9 @@ public class AutonomySession
         store.load();
 
         rebuild();
-        offTheContact = arrivalsOffTheContact();
+        describedConfigurations.clear();
+        offTheContact.clear();
+        describeTheOtherCurves();
 
         // Every square runs as its arrows show (OB-351), every run one way (OB-361); saved at once so each is said once
         broughtToTheirArrows = sentencesForWhatWasBrought();
@@ -342,26 +344,36 @@ public class AutonomySession
 
     private Map<TileKey, String> broughtToTheirArrows = new LinkedHashMap<>();
     private List<String> offTheContact = new ArrayList<>();
+    private final Set<String> describedConfigurations = new HashSet<>();
 
-    /** A sentence per double-curve station with track only, or settings, by its road without the contact (OB-609). */
+    /** Each configuration's sentences once from open on, as it opens or before its save drops them (OB-611). */
+    private void describeTheOtherCurves()
+    {
+        if (describedConfigurations.add(String.valueOf(store.getActiveConfiguration())))
+            offTheContact.addAll(arrivalsOffTheContact());
+    }
+
+    /** A sentence per double curve with track only, settings or out of service by its road without the contact. */
     private List<String> arrivalsOffTheContact()
     {
         List<String> out = new ArrayList<>();
         graph.getTiles().forEach((square, component) ->
         {
             Predicate<Side> off = side -> TilePorts.passesTheSensor(component, side);
+            Function<String, String> say = key -> I18n.f(key, describeTile(square), square.getX() + "," + square.getY(),
+                square.getPage());
+            boolean station = store.isStation(square);
             Object rows = getPointProperty(square, Point.TRAINS_BY_SIDE);
             boolean listed = rows instanceof JSONObject
                 && Arrays.stream(Side.values()).anyMatch(side -> off.test(side) && ((JSONObject) rows).has(side.name()));
             Set<Side> track = Arrays.stream(Side.values()).filter(side -> graph.landing(square, side) != null)
                 .collect(Collectors.toSet());
-            String key = !track.isEmpty() && track.stream().allMatch(off) ? "autosetup.log.stationOffTheContact"
-                : listed || store.getBarredArrivals(square).stream().anyMatch(off) ? "autosetup.log.arrivalOffTheContact"
-                : null;
-            if (key != null && store.isStation(square))
-            {
-                out.add(I18n.f(key, describeTile(square), square.getX() + "," + square.getY(), square.getPage()));
-            }
+            String key = station && !track.isEmpty() && track.stream().allMatch(off) ? "autosetup.log.stationOffTheContact"
+                : station && (listed || store.getBarredArrivals(square).stream().anyMatch(off))
+                ? "autosetup.log.arrivalOffTheContact" : listed ? "autosetup.log.listsOffTheContact" : null;
+            if (key != null) out.add(say.apply(key));
+            if (Boolean.FALSE.equals(getPointProperty(square, "active")) && track.stream().filter(off).count() > 1)
+                out.add(say.apply("autosetup.log.outOfServiceOffTheContact"));
         });
         return out;
     }
@@ -544,6 +556,7 @@ public class AutonomySession
     /** Drops arrival restrictions naming sides the square no longer has, so an edit back to that shape revives none. */
     private void forgetArrivalsThatNoLongerExist()
     {
+        describeTheOtherCurves();
         for (Map.Entry<TileKey, Set<Side>> entry
             : new LinkedHashMap<>(store.getBarredArrivals()).entrySet())
         {
@@ -5052,7 +5065,7 @@ public class AutonomySession
         // A train the railway cannot stand (its facing has no copy) stays where the setup has it, unless the railway
         // has it elsewhere.
         Set<TileKey> unheld = configurationName.equals(store.getActiveConfiguration())
-            ? facingsThatCannotBeHeld() : Collections.<TileKey>emptySet();
+            ? facingsThatCannotBeHeld().keySet() : Collections.<TileKey>emptySet();
 
         Set<String> capturedTrains = new HashSet<>();
 
@@ -5779,9 +5792,9 @@ public class AutonomySession
      * Squares whose recorded facing no copy can hold: the build falls back to `startableCopy` and the train quietly
      * turns.  Reported, not corrected: only the operator knows which way it points.
      */
-    private Set<TileKey> facingsThatCannotBeHeld()
+    private Map<TileKey, Boolean> facingsThatCannotBeHeld()
     {
-        Set<TileKey> out = new LinkedHashSet<>();
+        Map<TileKey, Boolean> out = new LinkedHashMap<>();
 
         Map<String, Object[]> railway = railwayTrains();
 
@@ -5802,8 +5815,8 @@ public class AutonomySession
             if (offered.isEmpty() || offered.contains(recorded)) continue;
 
             // Not excused for having turned: a turning copy's facing is an arrival side `facingChoices` offers
-            // (OB-145).
-            out.add(placed.getKey());
+            // (OB-145).  True along a double curve's road without the contact, where only moving it helps (OB-611).
+            out.put(placed.getKey(), TilePorts.passesTheSensor(graph.getTiles().get(placed.getKey()), recorded));
         }
 
         return out;
@@ -6624,7 +6637,7 @@ public class AutonomySession
 
         Map<TileKey, String> placed = placedLocomotives();
 
-        for (TileKey square : facingsThatCannotBeHeld())
+        for (TileKey square : facingsThatCannotBeHeld().keySet())
         {
             String train = placed.get(square);
 
