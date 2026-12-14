@@ -515,7 +515,7 @@ public final class SetupLengths
         return component.getType() == LayoutDiagramComponent.componentType.CROSSING && anotherRoadRunsOver(tile, berth);
     }
 
-    /** Whether a road not starting or ending at this berth runs over this square (`Layout.whyABerthCannotHoldIt`). */
+    /** Whether a road not starting or ending at this berth runs over this square (`TrainFit.whyABerthCannotHoldIt`). */
     private boolean anotherRoadRunsOver(TileKey tile, TileKey berth)
     {
         if (owner.reducer == null) return false;
@@ -810,7 +810,7 @@ public final class SetupLengths
 
     /**
      * The track a parking berth's rule spends walking back from the berth over one leg until it stops (OB-288), as
-     * `Layout.whyABerthCannotHoldIt` spends it.  Returns {measured length before the stop, squares before it with no
+     * `TrainFit.whyABerthCannotHoldIt` spends it.  Returns {measured length before the stop, squares before it with no
      * length, how it stops}.
      */
     private int[] berthTrackBeforeTheStop(List<TileKey> squares)
@@ -1011,7 +1011,7 @@ public final class SetupLengths
 
     /**
      * The figure a train is refused above at each platform: the least, over the notice's own ways in
-     * (`roomTheNoticeQuotes`), of what `Layout.whyTooLongForThisRoute` refuses above (FR-087).  Off the built railway,
+     * (`roomTheNoticeQuotes`), of what `TrainFit.whyTooLongForThisRoute` refuses above (FR-087).  Off the built railway,
      * as a square's copies are its directions.  Empty when the setup does not build.
      */
     private Map<TileKey, Integer> refusingFigures(JSONObject built, Map<String, TileKey> named)
@@ -1120,7 +1120,7 @@ public final class SetupLengths
 
     /**
      * The least the route in counts for a train coming along each built leg towards this platform
-     * (`Layout.measuredRouteIn`), lowered until nothing changes so a loop of sensors is walked whole.  The route in
+     * (`TrainFit.measuredRouteIn`), lowered until nothing changes so a loop of sensors is walked whole.  The route in
      * stops at a start or turn copy (`setsOff`) and at an unmeasured leg; never through the platform's own square.
      */
     private static Map<JSONObject, Integer> routesIn(TileKey platform,
