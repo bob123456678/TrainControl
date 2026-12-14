@@ -55,6 +55,13 @@ public class testThePackagesKeepTheirLayers
 
     private static final List<String> EDITOR_USES = Arrays.asList("gui.autonomy", "gui.layouteditor");
 
+    /**
+     * Loops inside the model, cut by FR-343 (D499, D500), that stay cut.
+     *
+     * MUTATION: import `automation.Layout` in `base.Route` again, and this fails.
+     */
+    private static final List<String> CLOSED_LOOPS = Arrays.asList("base automation", "util marklin.file");
+
     private static final Pattern TOKEN = Pattern.compile(
         "\\borg\\s*\\.\\s*traincontrol((?:\\s*\\.\\s*[a-z]\\w*)*)\\s*\\.\\s*([A-Z]\\w*)");
 
@@ -313,6 +320,7 @@ public class testThePackagesKeepTheirLayers
         if (from.equals(to)) return true;
         if (to.equals("examples")) return false;
         if (from.isEmpty()) return true;
+        if (CLOSED_LOOPS.contains(from + " " + to)) return false;
 
         int f = layer(from), t = layer(to);
 
