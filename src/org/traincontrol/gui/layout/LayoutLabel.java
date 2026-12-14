@@ -1791,6 +1791,33 @@ public final class LayoutLabel extends JLabel implements DeviceTile
         }
     }
 
+    /** Draws this square's ways in again where a caption's pill lies over them (OB-607), as the train is (OB-159). */
+    void paintArrivalsOverCaptions(java.awt.Graphics g, java.util.List<java.awt.Rectangle> pills)
+    {
+        org.traincontrol.automationui.TileAnnotation annotation = autonomyAnnotation;
+
+        if (annotation == null) return;
+
+        for (java.awt.Rectangle pill : pills)
+        {
+            if (!pill.intersects(getBounds())) continue;
+
+            java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
+
+            try
+            {
+                g2.clip(pill);
+                g2.translate(getX(), getY());
+                g2.clipRect(0, 0, getWidth(), getHeight());
+                annotation.paintArrivalsOverCaption(g2, getWidth(), getHeight());
+            }
+            finally
+            {
+                g2.dispose();
+            }
+        }
+    }
+
     /**
      * Whether this square shows no train though trains are shown (the picture is between a wipe and the next, or not
      * yet made); a press may still be on a train the setup says stands here (FR-160).

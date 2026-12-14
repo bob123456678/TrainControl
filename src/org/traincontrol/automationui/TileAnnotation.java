@@ -1032,6 +1032,15 @@ public class TileAnnotation
         }
     }
 
+    /** The ways in alone, as `paint` draws them, for the diagram to draw again over a caption (OB-607). */
+    public void paintArrivalsOverCaption(Graphics2D g, int width, int height)
+    {
+        if (ignored) return;
+
+        ImageUtil.antialias(g);
+        paintArrivals(g, width, height);
+    }
+
     private static Path2D head(double baseX, double baseY, double dx, double dy, double px, double py,
         double wing, double depth)
     {
