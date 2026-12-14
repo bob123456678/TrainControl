@@ -14,7 +14,8 @@ import static org.testng.Assert.*;
 
 /**
  * `PageIndex` on its own, over a bare store with no folder: page ids, keys as stored, and what is held for an absent
- * page.  Its integration claims are `regression.testPageIdsAreDurable` and `core.testAnImportKeepsOnlyThisLayoutsPages`.
+ * page.  Its integration claims are `regression.testPageIdsAreDurable` and
+ * `core.testAnImportKeepsOnlyThisLayoutsPages`.
  */
 public class testPageIndex
 {
@@ -112,7 +113,8 @@ public class testPageIndex
         assertEquals(pages.forgetHeldPages(Collections.singletonList("5")), 0, "no page is called 5");
         assertEquals(pages.forgetHeldPages(Collections.singletonList("Ghost")), 3);
 
-        assertEquals(((JSONObject) store.heldForAbsentPages.get("pointNames")).keySet(), Collections.singleton("6:1,1"));
+        assertEquals(((JSONObject) store.heldForAbsentPages.get("pointNames")).keySet(),
+            Collections.singleton("6:1,1"));
         assertEquals(((JSONArray) store.heldForAbsentPages.get("stations")).toList(), Arrays.asList("6:2,2"));
         assertFalse(store.heldForAbsentPages.containsKey("excludedPages"), "an emptied field goes");
         assertFalse(store.pageNamesWhenWritten.containsValue("Ghost"));
@@ -122,7 +124,8 @@ public class testPageIndex
      * Reading holds back every entry that names an absent page, by key or by value, on a copy; a page added since
      * the index was read is here.  Writing puts the held entries back, never over a live one.
      *
-     * MUTATION: in `PageIndex.mergeHeld`, drop `if (!into.has(key))`, and the held entry overwrites the live one.
+     * MUTATION: in `PageIndex.mergeHeld`, drop `if (!into.has(key))`, and the held entry overwrites the live one; or
+     * negate `seen.add(..)`, and the held station is not put back.
      */
     @Test
     public void testAnAbsentPagesEntriesAreHeldAndMergedBack()
@@ -148,6 +151,13 @@ public class testPageIndex
         pages.mergeHeld(written, "pointNames");
 
         assertEquals(written.getJSONObject("pointNames").getString("2:1,1"), "live", "a returned page wins");
+
+        JSONObject list = new JSONObject().put("stations", new JSONArray().put("1:4,4"));
+
+        pages.mergeHeld(list, "stations");
+
+        assertEquals(list.getJSONArray("stations").toList(), Arrays.asList("1:4,4", "2:4,4"),
+            "a held station comes back once");
     }
 
     /**
