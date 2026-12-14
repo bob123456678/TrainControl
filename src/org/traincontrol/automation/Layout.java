@@ -1990,7 +1990,7 @@ public class Layout
             finally
             {
                 // In a finally, or a thread killed by anything leaves the layout running for ever.
-                if (this.locomotiveThreads.decrementAndGet() == 0) runControl.announceRunFinished();
+                if (this.locomotiveThreads.decrementAndGet() == 0) announceRunFinished();
             }
         }).start();
     }
@@ -2961,6 +2961,20 @@ public class Layout
     public Collection<Point> getPoints()
     {
         return this.points.values();
+    }
+
+    /**
+     * Tells whoever is watching that the last locomotive thread has gone.
+     * Nothing reads isRunning() on a timer, so without this the buttons would stay grayed after a Stop.
+     *
+     * An empty edge list rather than null, because the registered callback walks it.
+     */
+    void announceRunFinished()
+    {
+        for (TriFunction<List<Edge>, Locomotive, Boolean, Void> callback : this.callbacks.values())
+        {
+            runControl.fireCallback(callback, new LinkedList<Edge>(), null, false);
+        }
     }
 
     /**

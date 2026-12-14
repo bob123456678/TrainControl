@@ -456,7 +456,7 @@ public final class TimetableRun
 
         // Now the railway is idle, so say so: a turn recorded on a Return Home arrival would otherwise never be
         // reconciled into the setup.  Not gated on `abandoned`: a run that gave up part way still moved trains.
-        owner.runs().announceRunFinished();
+        owner.announceRunFinished();
 
         return !abandoned.get();
     }

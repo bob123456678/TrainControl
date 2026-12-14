@@ -701,7 +701,7 @@ public final class Journeys
             if (homeBound) owner.returningHome.remove(loc);
 
             // In a finally, as in runLocomotive: otherwise the layout reads as running for the rest of the session.
-            if (owner.locomotiveThreads.decrementAndGet() == 0) owner.runs().announceRunFinished();
+            if (owner.locomotiveThreads.decrementAndGet() == 0) owner.announceRunFinished();
         }
     }
 

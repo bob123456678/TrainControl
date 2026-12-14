@@ -1,6 +1,5 @@
 package org.traincontrol.automation;
 
-import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -375,20 +374,6 @@ public final class RunControl
             if (!applied) owner.stopLocomotives();
         }
         return true;
-    }
-
-    /**
-     * Tells whoever is watching that the last locomotive thread has gone.
-     * Nothing reads isRunning() on a timer, so without this the buttons would stay grayed after a Stop.
-     *
-     * An empty edge list rather than null, because the registered callback walks it.
-     */
-    void announceRunFinished()
-    {
-        for (TriFunction<List<Edge>, Locomotive, Boolean, Void> callback : owner.callbacks.values())
-        {
-            fireCallback(callback, new LinkedList<Edge>(), null, false);
-        }
     }
 
     /**

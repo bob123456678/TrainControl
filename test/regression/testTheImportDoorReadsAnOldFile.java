@@ -1976,7 +1976,7 @@ public class testTheImportDoorReadsAnOldFile
                 + " driving " + dispatched[0] + " drives it on at line speed when it reaches the sensor it waits for"
                 + " (RLV8-A1)");
 
-            Reflect.method(org.traincontrol.automation.RunControl.class, "announceRunFinished").invoke(unloaded.runs());
+            Reflect.method(org.traincontrol.automation.Layout.class, "announceRunFinished").invoke(unloaded);
 
             for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
 

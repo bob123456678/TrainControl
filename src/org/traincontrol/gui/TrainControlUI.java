@@ -2290,7 +2290,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
             // And the graph when a run ends: `updateVisiblePoints()` is the only route to `reconcileFacingWhenIdle`,
             // which writes a reversal made at a destination into the setup and refuses while anything moves, so it
-            // needs a refresh once the railway is idle.  `RunControl.announceRunFinished()` is the one door every run
+            // needs a refresh once the railway is idle.  `Layout.announceRunFinished()` is the one door every run
             // passes; it takes no Layout monitor, as `refreshCoveredTrack` works on a worker (OB-192).
             this.updateVisiblePoints();
         });
