@@ -414,10 +414,10 @@ public class testARunLeavesItsStateBehind
 
         Set<String> missing = new LinkedHashSet<>(ended);
 
-        missing.removeAll(autonomy.getVisitHistory().keySet());
+        missing.removeAll(autonomy.routes().getVisitHistory().keySet());
 
         assertTrue(missing.isEmpty(), "journeys ended at " + ended + " and the visit history has no "
-            + missing + ": " + autonomy.getVisitHistory());
+            + missing + ": " + autonomy.routes().getVisitHistory());
     }
 
     /**

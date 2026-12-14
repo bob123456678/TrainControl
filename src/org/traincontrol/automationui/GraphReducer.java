@@ -413,7 +413,7 @@ public class GraphReducer
     /**
      * The same, starting a train only as it can stand at `from`, and never through a stop-only station.
      *
-     * @param stopOnly squares a train may stop at but never run through (FR-111), as `Layout.isClearByStandingRules`
+     * @param stopOnly squares a train may stop at but never run through (FR-111), as `RouteSearch.isClearByStandingRules`
      * @param startArrivals the sides a train standing at `from` arrived by (`AutonomySession.startingArrivals`); null
      *        to start facing every way
      */
@@ -458,7 +458,7 @@ public class GraphReducer
             }, ReducedEdge::getCommands, there -> Arrays.<Object>asList(there.at, there.arrived, there.home, there.passed),
             there ->
             {
-                // Never onto the start's place again, as `Layout.bfsBySettings` never passes another copy of either end
+                // Never onto the start's place again, as `RouteSearch.bfsBySettings` never passes another copy of either end
                 // (`Point.isSamePlaceAs`); and a closed square is no destination
                 if (there.at.equals(from) && there.home.equals(from.toString()) || there.place.equals(there.home)
                     || closed != null && closed.contains(there.at)) return Reached.REFUSE;
@@ -552,7 +552,7 @@ public class GraphReducer
     enum Reached { PASS, STOP, ARRIVE, REFUSE }
 
     /**
-     * Test a path's and the findings' one search, as `Layout.bfsBySettings`/`isPathClear` route (FR-221); null: no way.
+     * Test a path's and the findings' one search, as `RouteSearch.bfsBySettings`/`isPathClear` route (FR-221); null: no way.
      */
     static <P, W> List<W> searchBySettings(Collection<P> starts, Function<P, List<W>> ways, BiFunction<P, W, P> end,
         Function<W, Map<String, accessorySetting>> commands, Function<P, Object> key, Function<P, Reached> reached)

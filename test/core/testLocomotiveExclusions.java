@@ -6,6 +6,7 @@ import java.util.List;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
+import org.traincontrol.automation.RouteSearch;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinFeedback;
@@ -185,11 +186,11 @@ public class testLocomotiveExclusions
         far.setAllowOnlyListed(true);
 
         // and the yield probe agrees with pickPath - the other trains wait for a train autonomy will send somewhere
-        java.lang.reflect.Method probe = Reflect.method(Layout.class, "hasAutonomousDestination", Locomotive.class);
+        java.lang.reflect.Method probe = Reflect.method(RouteSearch.class, "hasAutonomousDestination", Locomotive.class);
 
         assertNotNull(layout.pickPath(first), "the one locomotive an allow-only station names was not sent to it");
 
-        assertTrue((Boolean) probe.invoke(layout, first), "the yield probe says autonomy has nowhere to send the one"
+        assertTrue((Boolean) probe.invoke(layout.routes(), first), "the yield probe says autonomy has nowhere to send the one"
             + " locomotive an allow-only station names");
 
         layout.moveLocomotive(second.getName(), "EX_Start", false);
@@ -197,7 +198,7 @@ public class testLocomotiveExclusions
         assertNull(layout.pickPath(second), "a locomotive an allow-only station does not name was sent to it - Adam:"
             + " \"just flip it to anything other than what is selected by the user\"");
 
-        assertFalse((Boolean) probe.invoke(layout, second), "the yield probe says autonomy has somewhere to send a"
+        assertFalse((Boolean) probe.invoke(layout.routes(), second), "the yield probe says autonomy has somewhere to send a"
             + " locomotive an allow-only station does not name - the other trains would wait for a train never sent");
     }
 

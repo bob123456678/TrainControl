@@ -207,7 +207,7 @@ public final class LayoutExplanations
                 String foulsARoad = tooLong == null ? TrainFit.whyABerthCannotHoldIt(path, loc) : null;
 
                 // AND THE THIRD: round a loop into its own tail (OB-294), as physical as the other two.
-                String ownTail = tooLong == null && foulsARoad == null ? owner.whyItWouldMeetItsOwnTail(path, loc) : null;
+                String ownTail = tooLong == null && foulsARoad == null ? owner.routes().whyItWouldMeetItsOwnTail(path, loc) : null;
 
                 // A route it fits down whose berth can hold it is a route the operator can be sent along, whatever the
                 // others say.
@@ -328,7 +328,7 @@ public final class LayoutExplanations
                 {
                     seenPaths.add(path);
 
-                    if (owner.reversesAlongTheWay(path) || TrainFit.whyTooLongForThisRoute(path, loc) != null) continue;
+                    if (owner.routes().reversesAlongTheWay(path) || TrainFit.whyTooLongForThisRoute(path, loc) != null) continue;
 
                     boolean switchedOff = false;
 
@@ -522,16 +522,16 @@ public final class LayoutExplanations
                 seenPaths.add(path);
 
                 // Autonomy's rule, not a hand send's: isPathClear does not ask reversesAlongTheWay.
-                if (!byHand && owner.reversesAlongTheWay(path))
+                if (!byHand && owner.routes().reversesAlongTheWay(path))
                 {
                     why = I18n.t("autolayout.why.throughReversing");
                     continue;
                 }
 
                 // lastError is static, written by every train's pickPath, so the decision comes from the return value.
-                if (owner.isPathClear(path, loc, false, byHand, false, owner.new OnePass(loc)))
+                if (owner.routes().isPathClear(path, loc, false, byHand, false, owner.routes().new OnePass(loc)))
                 {
-                    if (accepted != null) accepted.add(byHand ? path : owner.rankedFrom(path, loc, start, end, seenPaths));
+                    if (accepted != null) accepted.add(byHand ? path : owner.routes().rankedFrom(path, loc, start, end, seenPaths));
 
                     return null;
                 }
@@ -564,7 +564,7 @@ public final class LayoutExplanations
         {
             try
             {
-                List<Edge> anyTrack = owner.bfs(start, end, null, true, true);
+                List<Edge> anyTrack = owner.routes().bfs(start, end, null, true, true);
 
                 if (anyTrack != null)
                 {
@@ -584,9 +584,9 @@ public final class LayoutExplanations
                     if (passesATerminus) return I18n.t("autolayout.errorIntermediateTerminusStation");
 
                     // And the station the operator asked trains to stop at (FR-111)
-                    Point mustStopAt = owner.stopOnlyStationRunThrough(anyTrack);
+                    Point mustStopAt = owner.routes().stopOnlyStationRunThrough(anyTrack);
 
-                    if (mustStopAt != null) return Layout.whyNotThroughStopOnly(mustStopAt);
+                    if (mustStopAt != null) return RouteSearch.whyNotThroughStopOnly(mustStopAt);
 
                     if (passesACopy) return I18n.t("autolayout.why.onlyALapLeadsThere");
                 }

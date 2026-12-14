@@ -73,7 +73,7 @@ final class LayoutStandingRules
         {
             for (Edge out : owner.getNeighbors(copy))
             {
-                if (owner.anyStandingRoute(copy, end -> true, path -> path.get(0) == out))
+                if (owner.routes().anyStandingRoute(copy, end -> true, path -> path.get(0) == out))
                 {
                     rules.wayOut(sideLeftBy(copy, out));
                 }
@@ -376,7 +376,7 @@ final class LayoutStandingRules
         for (Edge in : incoming(copy))
         {
             if (side.equals(sideOf(in))
-                && owner.anyStandingRoute(in.getStart(), end -> true, path -> runsOver(path, copy, side)))
+                && owner.routes().anyStandingRoute(in.getStart(), end -> true, path -> runsOver(path, copy, side)))
             {
                 return true;
             }
@@ -392,8 +392,8 @@ final class LayoutStandingRules
         {
             if (explanations.whyNoTrainIsStartedFrom(start) != null) continue;
 
-            if (owner.anyStandingRoute(start, this::mayEndAt,
-                path -> !owner.reversesAlongTheWay(path) && runsOver(path, copy, side)))
+            if (owner.routes().anyStandingRoute(start, this::mayEndAt,
+                path -> !owner.routes().reversesAlongTheWay(path) && runsOver(path, copy, side)))
             {
                 return true;
             }
@@ -501,7 +501,7 @@ final class LayoutStandingRules
 
             if (!wayOut) continue;
 
-            if (!owner.anyStandingRoute(copy, end -> true, path -> leavesBy(copy, path.get(0), side)))
+            if (!owner.routes().anyStandingRoute(copy, end -> true, path -> leavesBy(copy, path.get(0), side)))
             {
                 leadsNowhere = true;
 

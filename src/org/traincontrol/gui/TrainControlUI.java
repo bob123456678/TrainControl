@@ -3069,7 +3069,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         if (why == null) why = TrainFit.whyABerthCannotHoldIt(path, train);
 
-        if (why == null) why = railway.whyItWouldMeetItsOwnTail(path, train);
+        if (why == null) why = railway.routes().whyItWouldMeetItsOwnTail(path, train);
 
         return why;
     }

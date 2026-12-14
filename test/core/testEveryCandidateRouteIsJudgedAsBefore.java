@@ -30,7 +30,7 @@ import org.traincontrol.marklin.MarklinLocomotive;
  * `test/baseline/pickpath_golden.txt`, was written by `main` below run on dev at 68d9bc812.
  *
  * MUTATION: keep the first walk's covered track for a train for every later pass, and the tails placed afterwards stop
- * refusing; or take Layout.OnePass.railsBack the same way round rather than reversed, and the held routes' other
+ * refusing; or take RouteSearch.OnePass.railsBack the same way round rather than reversed, and the held routes' other
  * directions stop refusing.
  */
 public class testEveryCandidateRouteIsJudgedAsBefore

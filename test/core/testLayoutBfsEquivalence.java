@@ -48,7 +48,7 @@ import org.testng.annotations.Test;
  * the shortest route is unique.
  *
  * legacyBfs below is transcribed from the pre-change source (commit 071d424~1) rather than from memory.
- * It is verbatim apart from two unavoidable adjustments: Layout.PointPath is private, so an identical
+ * It is verbatim apart from two unavoidable adjustments: RouteSearch.PointPath is private, so an identical
  * local holder stands in for it, and this.getNeighbors becomes layout.getNeighbors - the same public
  * method the original called on itself.
  *

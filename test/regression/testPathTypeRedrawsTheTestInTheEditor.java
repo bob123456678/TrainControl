@@ -374,7 +374,7 @@ public class testPathTypeRedrawsTheTestInTheEditor
      * MUTATION: mark a station purple without asking whether it could be sent there by hand in
      * `EditorWhy.composeWhy` (`DestinationTable.statusOf`), draw no purple routes there, stop a route one edge short in `EditorWhy.drawRoute`, add
      * every line without asking `alreadyDrawn` in `EditorWhy.addLine`, or take the first clear route in
-     * `Layout.rankedFrom`, and this fails.  The shapes the snapshot lacks are claimed by
+     * `RouteSearch.rankedFrom`, and this fails.  The shapes the snapshot lacks are claimed by
      * `testAWhySquareTakesAllItsCopiesAndAGreenLineStays`.
      */
     @Test
@@ -396,7 +396,7 @@ public class testPathTypeRedrawsTheTestInTheEditor
             org.traincontrol.automation.Layout layout = model.getAutoLayout();
 
             java.lang.reflect.Method turns =
-                Reflect.method(org.traincontrol.automation.Layout.class, "reversesAlongTheWay", java.util.List.class);
+                Reflect.method(org.traincontrol.automation.RouteSearch.class, "reversesAlongTheWay", java.util.List.class);
 
             int trains = 0;
             int purple = 0;
@@ -432,7 +432,7 @@ public class testPathTypeRedrawsTheTestInTheEditor
                     byHand.add(end.getName());
                     firstByHand.putIfAbsent(end.getName(), route);
 
-                    if (!barred.contains(end.getName()) && !(Boolean) turns.invoke(layout, route))
+                    if (!barred.contains(end.getName()) && !(Boolean) turns.invoke(layout.routes(), route))
                     {
                         byAutonomy.add(end.getName());
                         firstByAutonomy.putIfAbsent(end.getName(), route);
@@ -598,7 +598,7 @@ public class testPathTypeRedrawsTheTestInTheEditor
                         org.traincontrol.automation.Point end = route.get(route.size() - 1).getEnd();
 
                         if (barred.contains(end.getName()) || !layout.isOfferableToOperator(end, train)
-                            || (Boolean) turns.invoke(layout, route) || !layout.isPathClear(route, train, false))
+                            || (Boolean) turns.invoke(layout.routes(), route) || !layout.isPathClear(route, train, false))
                         {
                             continue;
                         }

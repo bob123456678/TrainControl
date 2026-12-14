@@ -1816,9 +1816,9 @@ public final class HomeStaging
 
         try
         {
-            if (this.layout.bfsGoingHome(from, to, null) != null) return false;
+            if (this.layout.routes().bfsGoingHome(from, to, null) != null) return false;
 
-            return this.layout.anyTrackRouteBetween(from, to);
+            return this.layout.routes().anyTrackRouteBetween(from, to);
         }
         catch (Exception unsearchable)
         {

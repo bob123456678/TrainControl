@@ -210,7 +210,7 @@ public class testAnOldSetupReadsAsItDid
      * wherever a train could get to without passing it, it still can.  By pair, not by route: the search passes over a
      * route once another has left a square under the same settings, so which alternatives it gives shifts.
      *
-     * MUTATION: refuse a route leaving a stop-only station too in `Layout.bfsBySettings` and this fails.
+     * MUTATION: refuse a route leaving a stop-only station too in `RouteSearch.bfsBySettings` and this fails.
      */
     @Test
     public void testTheRuleTakesAwayOnlyTheRoutesThroughIt() throws Exception

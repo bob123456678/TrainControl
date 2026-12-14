@@ -432,6 +432,7 @@ public class testNoSelfRecursiveWrappers
         { "trainFit", "src/org/traincontrol/automation/TrainFit.java", "TrainFit" },
         { "TrainFit", "src/org/traincontrol/automation/TrainFit.java", "TrainFit" },
         { "LayoutFile", "src/org/traincontrol/automation/LayoutFile.java", "LayoutFile" },
+        { "routeSearch", "src/org/traincontrol/automation/RouteSearch.java", "RouteSearch" },
     };
 
     /**

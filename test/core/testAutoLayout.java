@@ -25,6 +25,7 @@ import org.traincontrol.base.Accessory;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.automation.Point;
+import org.traincontrol.automation.RouteSearch;
 import org.traincontrol.automation.StandingTrains;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.base.RouteCommand;
@@ -1269,7 +1270,7 @@ public class testAutoLayout
 
         // AND ITS VISITS, which the re-parse below carries forward: put back as they were, not with this test's arrival in
         // them (OB-267)
-        java.util.Map<String, Long> visitsWere = new java.util.HashMap<>(before.getVisitHistory());
+        java.util.Map<String, Long> visitsWere = new java.util.HashMap<>(before.routes().getVisitHistory());
 
         try
         {
@@ -1277,7 +1278,7 @@ public class testAutoLayout
 
             before.noteArrivalForTest(visited);
 
-            java.util.Map<String, Long> history = before.getVisitHistory();
+            java.util.Map<String, Long> history = before.routes().getVisitHistory();
 
             assertFalse(history.isEmpty(),
                 "precondition: noting an arrival at " + visited + " recorded nothing, so there is no"
@@ -1290,7 +1291,7 @@ public class testAutoLayout
 
             assertNotSame(rebuilt, before, "precondition: parseAuto did not actually build a new layout");
 
-            assertEquals(rebuilt.getVisitHistory(), history,
+            assertEquals(rebuilt.routes().getVisitHistory(), history,
                 "after a setup rebuild the layout no longer knows a train has just been to " + visited
                 + ", so every station reads as never visited and Least Recently Visited chooses at"
                 + " random - the degraded state that rule was written to end (AUR-C3)");
@@ -1303,7 +1304,7 @@ public class testAutoLayout
 
             ((java.util.Map<?, ?>) Reflect.get(Layout.class, restored, "lastArrival")).clear();
 
-            restored.restoreVisitHistory(visitsWere);
+            restored.routes().restoreVisitHistory(visitsWere);
         }
     }
 
@@ -2633,9 +2634,9 @@ public class testAutoLayout
 
             assertNull(layout.pickPath(loc), "precondition: autonomy found somewhere to send the train of 4");
 
-            java.lang.reflect.Method probe = Reflect.method(Layout.class, "hasAutonomousDestination", Locomotive.class);
+            java.lang.reflect.Method probe = Reflect.method(RouteSearch.class, "hasAutonomousDestination", Locomotive.class);
 
-            assertFalse((Boolean) probe.invoke(layout, loc), "the yield probe says autonomy has somewhere to send the"
+            assertFalse((Boolean) probe.invoke(layout.routes(), loc), "the yield probe says autonomy has somewhere to send the"
                 + " train of 4, whose only station is a terminus it could not leave - the other trains would stop and wait"
                 + " for a train that is never sent");
         }
