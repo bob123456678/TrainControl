@@ -13,6 +13,7 @@ import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Supplier;
 import static org.testng.Assert.*;
 import org.traincontrol.automationui.TileAnnotation;
 import org.testng.annotations.Test;
@@ -20,6 +21,7 @@ import org.traincontrol.base.Accessory.accessoryDecoderType;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.AutonomySetup;
 import org.traincontrol.base.LayoutDiagram;
+import org.traincontrol.model.ViewListener;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.automationui.TileGraph.Direction;
 import org.traincontrol.automationui.TileGraph.RouteId;
@@ -1372,7 +1374,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
         assertFalse(contactRoadOnTheArt(page.getComponent(2, 2), 0).contains(Side.W), "precondition: the west side is on"
             + " the contact's curve");
         assertTrue(reopenedAfter(page, curve -> session.setPointProperty(curve, "active", Boolean.FALSE))
-            .takeSquaresBroughtToTheirArrows().isEmpty(), "out of service is said where no train runs along the other curve");
+            .takeSquaresBroughtToTheirArrows().isEmpty(), "out of service is said for a dead-end other curve");
     }
 
     /**
@@ -1421,11 +1423,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
     @Test
     public void testACopyMadeWithoutTheWindowSaysWhatItsSaveDrops() throws Exception
     {
-        AutonomySession reopened = reopenedAfter(doubleCurveCrossroads(0), curve ->
-        {
-            session.setStation(curve, true);
-            session.setWhichTrains(curve, Side.W, false, AutonomySession.WhichTrains.WHITELIST, Arrays.asList("Somebody"));
-        });
+        AutonomySession reopened = aStationListedOnItsOtherCurve();
         List<String> logged = new ArrayList<>();
 
         withoutTheWindow(reopened, logged).saveConfigurationAs("Copy");
@@ -1443,11 +1441,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
     @Test
     public void testAConfigurationChosenWithoutTheWindowSaysItsOwnOtherCurveOnly() throws Exception
     {
-        AutonomySession reopened = reopenedAfter(doubleCurveCrossroads(0), curve ->
-        {
-            session.setStation(curve, true);
-            session.setWhichTrains(curve, Side.W, false, AutonomySession.WhichTrains.WHITELIST, Arrays.asList("Somebody"));
-        });
+        AutonomySession reopened = aStationListedOnItsOtherCurve();
         List<String> logged = new ArrayList<>();
 
         reopened.getStore().createConfiguration("B", null);
@@ -1561,20 +1555,30 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
         return java.util.Collections.frequency(reopened.takeSquaresBroughtToTheirArrows(), sentence(reopened, name));
     }
 
+    /** A double-curve station at 2,2 listing a train by its other curve, as an older version saved it, reopened. */
+    private AutonomySession aStationListedOnItsOtherCurve() throws IOException
+    {
+        return reopenedAfter(doubleCurveCrossroads(0), curve ->
+        {
+            session.setStation(curve, true);
+            session.setWhichTrains(curve, Side.W, false, AutonomySession.WhichTrains.WHITELIST, Arrays.asList("Somebody"));
+        });
+    }
+
     /** A setup over `s` as a script without the window has it, with what it logs added to `logged`. */
     private static AutonomySetup withoutTheWindow(AutonomySession s, List<String> logged)
     {
-        Object view = Proxy.newProxyInstance(AutonomySetup.class.getClassLoader(),
-            new Class<?>[] {org.traincontrol.model.ViewListener.class}, (p, m, a) ->
-            {
-                if (m.getName().equals("log")) logged.add(String.valueOf(a[0]));
-                return null;
-            });
+        ClassLoader loader = AutonomySetup.class.getClassLoader();
+        Object view = Proxy.newProxyInstance(loader, new Class<?>[] {ViewListener.class}, (p, m, a) ->
+        {
+            if (m.getName().equals("log")) logged.add(String.valueOf(a[0]));
+            return null;
+        });
+        Object host = Proxy.newProxyInstance(loader, new Class<?>[] {AutonomySetup.Host.class}, (p, m, a) ->
+            m.getName().equals("write") ? ((Supplier<?>) a[0]).get() : m.getName().equals("model") ? view
+            : m.getReturnType() == boolean.class ? Boolean.FALSE : null);
 
-        return AutonomySetup.over(() -> s, (AutonomySetup.Host) Proxy.newProxyInstance(AutonomySetup.class.getClassLoader(),
-            new Class<?>[] {AutonomySetup.Host.class}, (p, m, a) -> m.getName().equals("write")
-            ? ((java.util.function.Supplier<?>) a[0]).get() : m.getName().equals("model") ? view
-            : m.getReturnType() == boolean.class ? Boolean.FALSE : null));
+        return AutonomySetup.over(() -> s, (AutonomySetup.Host) host);
     }
 
     /** The `autosetup.log.` sentence of this name for the double curve at 2,2. */
