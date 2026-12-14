@@ -91,7 +91,7 @@ public class testTheCheckerAgreesWithTheBuild
 
         assertNotNull(session.getReducer(), "the diagram did not reduce, so there is nothing to check");
 
-        findings = session.check();
+        findings = session.checks().check();
 
         model.parseAuto(session.buildConfiguration());
 
@@ -305,7 +305,7 @@ public class testTheCheckerAgreesWithTheBuild
 
         session.setFacing(berth, turned);
 
-        List<AutonomyChecks.Finding> after = session.check();
+        List<AutonomyChecks.Finding> after = session.checks().check();
 
         for (AutonomyChecks.Finding finding : after)
         {
@@ -691,7 +691,7 @@ public class testTheCheckerAgreesWithTheBuild
                 Set<TileKey> saidToLeaveNothing = new TreeSet<>(BY_KEY);
                 Set<TileKey> saidReachedByNothing = new TreeSet<>(BY_KEY);
 
-                for (AutonomyChecks.Finding finding : opened.check())
+                for (AutonomyChecks.Finding finding : opened.checks().check())
                 {
                     String key = finding.getMessageKey();
 

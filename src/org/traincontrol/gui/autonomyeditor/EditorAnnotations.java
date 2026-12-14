@@ -68,7 +68,7 @@ final class EditorAnnotations
         boolean ignored = panel.session.ignores(tile);
 
         // Stationless track is grayed and arrowless (OB-353), but still editable.
-        boolean stationless = !ignored && panel.session.reachesNoStation(tile);
+        boolean stationless = !ignored && panel.session.checks().reachesNoStation(tile);
 
         // Everything not a signal gets out of the way (OB-040), asked once for its three uses.
         final boolean focused = panel.isFocusedOnSignals();

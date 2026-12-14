@@ -280,7 +280,7 @@ public class testStationBlockedByAnotherPoint
     {
         int seen = 0;
 
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.check())
+        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
         {
             if ("autosetup.ui.checkUnavailableWhileOccupied".equals(finding.getMessageKey())
                 && square.equals(finding.getTile())

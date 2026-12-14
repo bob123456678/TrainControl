@@ -5334,7 +5334,7 @@ public class testStationSettingsWindow
     /** Whether the setup check says no train can leave a station for another; on the event thread. */
     private static boolean strands(TileKey square)
     {
-        return session.check().stream().anyMatch(f -> "autosetup.ui.checkStationReachesNothing".equals(f.getMessageKey())
+        return session.checks().check().stream().anyMatch(f -> "autosetup.ui.checkStationReachesNothing".equals(f.getMessageKey())
             && square.equals(f.getTile()));
     }
 
@@ -8161,7 +8161,7 @@ public class testStationSettingsWindow
 
     private static boolean pointsOppositeWays()
     {
-        return Components.onTheEventThread(() -> session.check().stream().anyMatch(finding ->
+        return Components.onTheEventThread(() -> session.checks().check().stream().anyMatch(finding ->
             org.traincontrol.automationui.AutonomyChecks.RUN_POINTS_OPPOSITE_WAYS.equals(finding.getMessageKey())));
     }
 

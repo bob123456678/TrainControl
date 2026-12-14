@@ -1714,7 +1714,8 @@ public class testMassAssignLengths
 
     private org.json.JSONObject inspected() throws Exception
     {
-        return (org.json.JSONObject) Reflect.method(AutonomySession.class, "builtForInspection").invoke(session);
+        return (org.json.JSONObject) Reflect.method(org.traincontrol.automationui.SetupChecks.class, "builtForInspection")
+            .invoke(session.checks());
     }
 
     private static org.json.JSONArray placesEndingAt(org.json.JSONObject built, String end)
@@ -2908,13 +2909,13 @@ public class testMassAssignLengths
 
         org.traincontrol.automationui.AutonomyChecks.Finding own = null;
 
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.check())
+        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
         {
             if (BERTH_GIVEN_NO_ROOM.equals(finding.getMessageKey()) && berth.equals(finding.getTile())) own = finding;
         }
 
         assertNotNull(own, "a parking berth whose track before the crossing was all answered 0 takes no train, and has"
-            + " no sentence of its own saying so (TDA4-C2): " + session.check());
+            + " no sentence of its own saying so (TDA4-C2): " + session.checks().check());
 
         assertEquals(own.getSeverity(), org.traincontrol.automationui.AutonomyChecks.Severity.WARNING, "a berth that"
             + " takes no train is a warning, as the half-measured berth beside it is (TDA4-C2)");
@@ -3091,7 +3092,7 @@ public class testMassAssignLengths
             + (said.containsKey(berth) ? Arrays.toString(said.get(berth)) : "no entry"));
 
         assertTrue(warnsOfNoRoom(berth), "a parking berth with nothing but answered zeros before its switch refuses every"
-            + " train, and is not warned about (TDA4-C2): " + session.check());
+            + " train, and is not warned about (TDA4-C2): " + session.checks().check());
     }
 
     /**
@@ -3120,7 +3121,7 @@ public class testMassAssignLengths
             + " is given anywhere");
 
         assertTrue(warnsOfNoRoom(berth), "a parking berth whose approach was answered 0 throughout holds no train, and"
-            + " is not warned about: " + session.check());
+            + " is not warned about: " + session.checks().check());
     }
 
     /** What the berths' run-in notice says, read from the session by reflection: tile to the figures quoted. */
@@ -3135,7 +3136,7 @@ public class testMassAssignLengths
 
     private boolean warnsOfNoRoom(TileKey berth)
     {
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.check())
+        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
         {
             if (BERTH_GIVEN_NO_ROOM.equals(finding.getMessageKey()) && berth.equals(finding.getTile())) return true;
         }
@@ -3759,7 +3760,7 @@ public class testMassAssignLengths
     {
         int seen = 0;
 
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.check())
+        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
         {
             if (org.traincontrol.automationui.AutonomyChecks.NO_MAX_TRAIN_LENGTH.equals(finding.getMessageKey())
                 && square.equals(finding.getTile()))
@@ -3890,7 +3891,7 @@ public class testMassAssignLengths
 
         boolean warned = false;
 
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.check())
+        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
         {
             if (org.traincontrol.automationui.AutonomyChecks.HALF_MEASURED_APPROACH.equals(finding.getMessageKey())
                 && key(5, 1).equals(finding.getTile()))

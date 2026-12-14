@@ -1712,7 +1712,7 @@ public class testTheImportDoorReadsAnOldFile
 
             SwingUtilities.invokeAndWait(() -> editing.setPageExcluded(String.valueOf(leftOut), true));
 
-            assertTrue(session.hasBlockingProblems(), "precondition: leaving " + leftOut + " out leaves " + inUse
+            assertTrue(session.checks().hasBlockingProblems(), "precondition: leaving " + leftOut + " out leaves " + inUse
                 + " buildable");
 
             declined.set(ui, editWaits);
@@ -2998,7 +2998,7 @@ public class testTheImportDoorReadsAnOldFile
                 assertEquals(ui[0].getActiveDiagramConfiguration(), chosen, chosen + " did not become the configuration"
                     + " in use");
 
-                assertFalse(session.hasBlockingProblems(), chosen + " opened with problems that stop autonomy building it");
+                assertFalse(session.checks().hasBlockingProblems(), chosen + " opened with problems that stop autonomy building it");
             }
 
             for (String doomed : new String[] {mine, older})

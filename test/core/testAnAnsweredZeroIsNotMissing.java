@@ -312,7 +312,7 @@ public class testAnAnsweredZeroIsNotMissing
     {
         java.util.Map<String, Integer> out = new java.util.LinkedHashMap<>();
 
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.check())
+        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
         {
             String key = finding.getMessageKey();
 

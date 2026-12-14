@@ -410,7 +410,7 @@ public class testBarredArrivalIsNotADestination
 
         AutonomyChecks.Finding shut = null;
 
-        for (AutonomyChecks.Finding finding : session.check())
+        for (AutonomyChecks.Finding finding : session.checks().check())
         {
             if (AutonomyChecks.NO_ARRIVALS_LEFT.equals(finding.getMessageKey())) shut = finding;
         }

@@ -332,13 +332,13 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
 
         org.traincontrol.automationui.AutonomyChecks.Finding said = null;
 
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.check())
+        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
         {
             if ("autosetup.ui.checkRunPointsOppositeWays".equals(finding.getMessageKey())) said = finding;
         }
 
         assertNotNull(said, "a run no train can pass, its squares pointing opposite ways, is not a warning: "
-            + session.check());
+            + session.checks().check());
 
         assertEquals(said.getSeverity(), org.traincontrol.automationui.AutonomyChecks.Severity.WARNING, "graded");
 
@@ -349,7 +349,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
 
         session.setRunDirection(leader, new RouteId(0, 0), Direction.TOWARD_A);
 
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.check())
+        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
         {
             assertNotEquals(finding.getMessageKey(), "autosetup.ui.checkRunPointsOppositeWays", "the warning stayed after"
                 + " the run was set one way");
@@ -1478,7 +1478,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
 
         List<String> found = new ArrayList<>();
 
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.check())
+        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
         {
             if (curve.equals(finding.getTile())) found.add(finding.getSeverity() + " " + finding.getMessageKey());
         }

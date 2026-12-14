@@ -70,7 +70,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         boolean repeated = false;
 
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.check())
+        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
         {
             repeated |= org.traincontrol.automationui.AutonomyChecks.DUPLICATE_SENSOR_PAGE.equals(finding.getMessageKey());
         }
@@ -196,7 +196,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
         session.initialize("OB472 touching");
         session.pairPortals(new TileKey("main", 2, 2), new TileKey("main", 4, 2));
 
-        List<List<TileKey>> said = session.check().stream()
+        List<List<TileKey>> said = session.checks().check().stream()
             .filter(each -> org.traincontrol.automationui.AutonomyChecks.SENSORS_TOUCHING.equals(each.getMessageKey()))
             .peek(finding -> assertEquals(finding.getSeverity() + " " + finding.getSubject(), "INFO "
                 + session.describeTile(finding.getRelated().get(1)), "not INFO naming the second square: " + finding))
@@ -255,7 +255,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
     {
         List<String> said = new ArrayList<>();
 
-        for (Object[] row : org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel.findingRows(session.check(), session::describeTile)
+        for (Object[] row : org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel.findingRows(session.checks().check(), session::describeTile)
             .get(org.traincontrol.automationui.AutonomyChecks.Severity.ERROR))
         {
             if (String.valueOf(row[1]).contains(" s88 ")) said.add(String.valueOf(row[1]));
@@ -267,7 +267,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
     /** The setup check's shared-sensor-address finding, or null (FR-139). */
     private org.traincontrol.automationui.AutonomyChecks.Finding sharedAddressFinding()
     {
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.check())
+        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
         {
             if (org.traincontrol.automationui.AutonomyChecks.SENSOR_ADDRESS_SHARED.equals(finding.getMessageKey()))
             {
@@ -329,7 +329,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         assertTrue(findingAt(org.traincontrol.automationui.AutonomyChecks.FACING_IMPOSSIBLE,
             org.traincontrol.automationui.AutonomyChecks.Severity.ERROR, beta), "a placed train left facing a way its"
-            + " station no longer has is not reported as an error: " + session.check());
+            + " station no longer has is not reported as an error: " + session.checks().check());
 
         assertEquals(session.getLocomotiveNameAt(beta), "R34 facing train", "the train left its square in the setup");
     }
@@ -360,14 +360,14 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         assertTrue(findingAt(org.traincontrol.automationui.AutonomyChecks.TRAIN_FACES_TRACK_TOWARDS_IT,
             org.traincontrol.automationui.AutonomyChecks.Severity.WARNING, beta), "a placed train facing track that runs"
-            + " only towards it is not a warning: " + session.check());
+            + " only towards it is not a warning: " + session.checks().check());
 
         // CLOSED INSTEAD: nothing arrives by that side
         session.setRunDirection(west, new RouteId(0, 0), Direction.NONE);
 
         assertFalse(findingAt(org.traincontrol.automationui.AutonomyChecks.TRAIN_FACES_TRACK_TOWARDS_IT,
             org.traincontrol.automationui.AutonomyChecks.Severity.WARNING, beta), "track closed ahead of a train was"
-            + " reported as running towards it: " + session.check());
+            + " reported as running towards it: " + session.checks().check());
     }
 
     /**
@@ -392,7 +392,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         org.traincontrol.automationui.AutonomyChecks.Finding trapped = null;
 
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.check())
+        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
         {
             if (org.traincontrol.automationui.AutonomyChecks.ARRIVAL_TRAPPED.equals(finding.getMessageKey())
                 && beta.equals(finding.getTile()))
@@ -402,7 +402,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
         }
 
         assertNotNull(trapped, "precondition: a train arriving at 3,1 from the west is not reported trapped: "
-            + session.check());
+            + session.checks().check());
 
         String west = org.traincontrol.util.I18n.t("autosetup.ui.sideW");
 
@@ -435,7 +435,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
         org.traincontrol.automationui.AutonomyChecks.Finding before = trappedAt(beta);
 
         assertNotNull(before, "precondition: a train arriving at 3,1 from the west is not reported trapped: "
-            + session.check());
+            + session.checks().check());
 
         assertEquals(before.getMessageKey(), org.traincontrol.automationui.AutonomyChecks.ARRIVAL_TRAPPED, "precondition:"
             + " the warning does not offer to close arrivals from the west, where the arrivals menu can");
@@ -445,7 +445,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
         session.rebuild();
 
         assertNull(trappedAt(beta), "closing arrivals from the side the warning names left the warning in place, still"
-            + " telling the operator to close them (RSA37-B1): " + session.check());
+            + " telling the operator to close them (RSA37-B1): " + session.checks().check());
     }
 
     /**
@@ -476,7 +476,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
         org.traincontrol.automationui.AutonomyChecks.Finding both = trappedAt(beta);
 
         assertNotNull(both, "precondition: 3,1, one way towards it from both sides, is not reported trapped: "
-            + session.check());
+            + session.checks().check());
 
         assertTrue(both.getSubject().contains(org.traincontrol.util.I18n.t("autosetup.ui.sideE"))
             && both.getSubject().contains(org.traincontrol.util.I18n.t("autosetup.ui.sideW")), "precondition: 3,1 is not"
@@ -492,7 +492,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         org.traincontrol.automationui.AutonomyChecks.Finding last = trappedAt(beta);
 
-        assertNotNull(last, "precondition: closing the west left nothing trapped from the east: " + session.check());
+        assertNotNull(last, "precondition: closing the west left nothing trapped from the east: " + session.checks().check());
 
         assertEquals(last.getSubject(), org.traincontrol.util.I18n.t("autosetup.ui.sideE"), "the side closed is still"
             + " named as trapped");
@@ -517,7 +517,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
         assertTrue(hasACopyWithNoWayOut(beta), "precondition: the plain point 3,1 has no copy a train cannot leave");
 
         assertNull(trappedAt(beta), "a plain point is said to trap a train, and no train is sent there (OB-361): "
-            + session.check());
+            + session.checks().check());
     }
 
     /**
@@ -538,7 +538,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
         session.rebuild();
 
         assertNotNull(trappedAt(beta), "precondition: a train arriving at 3,1 from the west is not reported trapped: "
-            + session.check());
+            + session.checks().check());
 
         // AND NOW NO TRAIN ARRIVES FROM THE WEST: trains reaching 1,1, the end of the line, no longer turn around there
         session.setPointProperty(new TileKey("main", 1, 1), "mustReverse", null);
@@ -548,7 +548,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
             + " below is about one no train reaches");
 
         assertNull(trappedAt(beta), "an arrival at 3,1 from the west, which no train can make, is said to be trapped"
-            + " (OB-361): " + session.check());
+            + " (OB-361): " + session.checks().check());
     }
 
     /** Whether the built railway has a copy of this square that no edge leaves. */
@@ -577,7 +577,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
     /** The setup check's trapped-arrival finding at this square, whichever advice it gives, or null. */
     private org.traincontrol.automationui.AutonomyChecks.Finding trappedAt(TileKey at)
     {
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.check())
+        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
         {
             if (org.traincontrol.automationui.AutonomyChecks.isArrivalTrapped(finding.getMessageKey())
                 && at.equals(finding.getTile()))
@@ -609,7 +609,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         assertTrue(findingAt(org.traincontrol.automationui.AutonomyChecks.STATION_AT_THE_END_OF_A_LINE,
             org.traincontrol.automationui.AutonomyChecks.Severity.ERROR, alpha), "a station at the end of a line, trains"
-            + " not turning there, is not an error: " + session.check());
+            + " not turning there, is not an error: " + session.checks().check());
 
         assertFalse(findingAt(org.traincontrol.automationui.AutonomyChecks.STATION_AT_THE_END_OF_A_LINE,
             org.traincontrol.automationui.AutonomyChecks.Severity.ERROR, new TileKey("main", 3, 1)), "a through station"
@@ -617,13 +617,13 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         // ONE FINDING AND ONE PIECE OF ADVICE: not the error and the warning that trains cannot turn there
         assertNull(trappedAt(alpha), "a station at the end of a line is reported twice, an error and a warning, with"
-            + " advice that disagrees: " + session.check());
+            + " advice that disagrees: " + session.checks().check());
 
         // NOR THE WARNING THAT IT REACHES NOTHING, which the error already says (MUTATION: drop the two keys from the
         // end-of-line removal in `AutonomySession.checkAfresh`)
         assertEquals(findingsAbout(org.traincontrol.automationui.AutonomyChecks.STATION_REACHES_NOTHING, alpha)
             + findingsAbout(org.traincontrol.automationui.AutonomyChecks.TERMINUS_STRANDED, alpha), 0,
-            "a station at the end of a line is also said to reach nothing, which its error already says: " + session.check());
+            "a station at the end of a line is also said to reach nothing, which its error already says: " + session.checks().check());
 
         // TRAINS MUST CHANGE DIRECTION THERE
         session.setPointProperty(alpha, "mustReverse", Boolean.TRUE);
@@ -631,7 +631,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         assertFalse(findingAt(org.traincontrol.automationui.AutonomyChecks.STATION_AT_THE_END_OF_A_LINE,
             org.traincontrol.automationui.AutonomyChecks.Severity.ERROR, alpha), "a station at the end of a line trains"
-            + " must turn at is still an error: " + session.check());
+            + " must turn at is still an error: " + session.checks().check());
     }
 
     /** Trains must change direction at both ends of `threeStationsInARow`, so each sets off back along the line. */
@@ -645,7 +645,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
     /** Whether the setup check has a finding of this kind and severity at this square. */
     private boolean findingAt(String messageKey, org.traincontrol.automationui.AutonomyChecks.Severity severity, TileKey at)
     {
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.check())
+        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
         {
             if (messageKey.equals(finding.getMessageKey()) && finding.getSeverity() == severity
                 && at.equals(finding.getTile()))
@@ -695,7 +695,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         java.util.List<String> clashes = new java.util.ArrayList<>();
 
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.check())
+        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
         {
             if (org.traincontrol.automationui.AutonomyChecks.DUPLICATE_SENSOR_PAGE.equals(
                 finding.getMessageKey()))
@@ -761,13 +761,13 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         session.rebuild();
 
-        assertTrue(session.destinationCopiesWithNoWayOut().isEmpty(),
+        assertTrue(session.checks().destinationCopiesWithNoWayOut().isEmpty(),
             "an ordinary two-way run reports a station a train cannot leave: "
-            + session.destinationCopiesWithNoWayOut());
+            + session.checks().destinationCopiesWithNoWayOut());
 
-        assertTrue(session.destinationCopiesWithNoWayIn().isEmpty(),
+        assertTrue(session.checks().destinationCopiesWithNoWayIn().isEmpty(),
             "an ordinary two-way run reports a station nothing can reach: "
-            + session.destinationCopiesWithNoWayIn());
+            + session.checks().destinationCopiesWithNoWayIn());
 
         // THE NO-WAY-IN HALF, BY INJECTION (FR-136).  No diagram provokes it, so the built graph the check reads is
         // handed one with every way into a copy of the middle station cut: the copy has to be named, and only that one.
@@ -789,10 +789,10 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         assertNotNull(cutCopy, "the middle station built to no copy, so there is none to cut the ways into");
 
-        java.lang.reflect.Method noWayIn = Reflect.method(AutonomySession.class,
+        java.lang.reflect.Method noWayIn = Reflect.method(org.traincontrol.automationui.SetupChecks.class,
             "destinationCopiesWithNoWayIn", org.json.JSONObject.class, java.util.Map.class);
 
-        assertTrue(((java.util.Map<?, ?>) noWayIn.invoke(session, injected, null)).isEmpty(),
+        assertTrue(((java.util.Map<?, ?>) noWayIn.invoke(session.checks(), injected, null)).isEmpty(),
             "control: the intact graph reports a copy nothing can reach");
 
         org.json.JSONArray kept = new org.json.JSONArray();
@@ -817,7 +817,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         injected.put("edges", kept);
 
-        java.util.Map<?, ?> unreachable = (java.util.Map<?, ?>) noWayIn.invoke(session, injected, null);
+        java.util.Map<?, ?> unreachable = (java.util.Map<?, ?>) noWayIn.invoke(session.checks(), injected, null);
 
         assertEquals(unreachable.get(middle), cutCopy,
             "a copy of a healthy station with every way into it cut was not reported: " + unreachable);
@@ -835,14 +835,14 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
         session.setDirection(far, Direction.TOWARD_A);
         session.rebuild();
 
-        String outA = String.valueOf(session.destinationCopiesWithNoWayOut());
-        String inA = String.valueOf(session.destinationCopiesWithNoWayIn());
+        String outA = String.valueOf(session.checks().destinationCopiesWithNoWayOut());
+        String inA = String.valueOf(session.checks().destinationCopiesWithNoWayIn());
 
         session.setDirection(far, Direction.TOWARD_B);
         session.rebuild();
 
-        String outB = String.valueOf(session.destinationCopiesWithNoWayOut());
-        String inB = String.valueOf(session.destinationCopiesWithNoWayIn());
+        String outB = String.valueOf(session.checks().destinationCopiesWithNoWayOut());
+        String inB = String.valueOf(session.checks().destinationCopiesWithNoWayIn());
 
         assertTrue(outA.contains("Middle") || outB.contains("Middle"),
             "barring the far section one way leaves the middle station an arrival with no track out "
@@ -903,9 +903,9 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         session.rebuild();
 
-        assertTrue(session.destinationCopiesReachingNoStation().isEmpty(),
+        assertTrue(session.checks().destinationCopiesReachingNoStation().isEmpty(),
             "with the stub a station, every arrival gets somewhere - and "
-            + "this reported one that does not: " + session.destinationCopiesReachingNoStation());
+            + "this reported one that does not: " + session.checks().destinationCopiesReachingNoStation());
 
         // NOW THE STUB IS NO STATION, which is the whole change: the train gets there and still has nowhere it may stop,
         // the control for reporting on STATIONS rather than Points.
@@ -913,13 +913,13 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         session.rebuild();
 
-        java.util.Map<TileKey, String> stranded = session.destinationCopiesReachingNoStation();
+        java.util.Map<TileKey, String> stranded = session.checks().destinationCopiesReachingNoStation();
 
         assertFalse(stranded.isEmpty(),
             "a station whose eastward arrival can only carry on into a dead end nothing may turn at "
             + "reaches no other station, and nothing said so.  This is the shape Adam asked for: a "
             + "way in, a way out, and nowhere to go.  Copies: " + stranded
-            + "  no way out: " + session.destinationCopiesWithNoWayOut());
+            + "  no way out: " + session.checks().destinationCopiesWithNoWayOut());
 
         assertTrue(String.valueOf(stranded).contains("Middle"),
             "the station that reaches nothing is Middle, and this named something else: " + stranded);
@@ -987,7 +987,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
             // some other square look identical from a boolean.
             StringBuilder saw = new StringBuilder();
 
-            for (org.traincontrol.automationui.AutonomyChecks.Finding f : session.check())
+            for (org.traincontrol.automationui.AutonomyChecks.Finding f : session.checks().check())
             {
                 saw.append("\n  ").append(f.getMessageKey()).append(" ").append(f.getSubject());
             }
@@ -1069,7 +1069,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
             + "notice is for, and the editor counted it as somewhere to go (V36-C4)");
 
         // AND THE SEVERITY IS THE ONE HE ASKED FOR.
-        for (org.traincontrol.automationui.AutonomyChecks.Finding f : session.check())
+        for (org.traincontrol.automationui.AutonomyChecks.Finding f : session.checks().check())
         {
             if (!org.traincontrol.automationui.AutonomyChecks.REVERSING_LEADS_NOWHERE
                 .equals(f.getMessageKey())) continue;
@@ -1559,7 +1559,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
             + " exactly what Adam asked to stop: \"make this be an autonomy ERROR that the user has to"
             + " fix\"");
 
-        assertTrue(session.errorCount() > 0,
+        assertTrue(session.checks().errorCount() > 0,
             "the finding is an error and `errorCount()` does not count it, so every door that asks that"
             + " question - the Start button, the refusal - would still offer to run this setup");
 
@@ -1602,7 +1602,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
     /** The severity of the first finding carrying this key, or null. */
     private org.traincontrol.automationui.AutonomyChecks.Severity severityOf(String messageKey)
     {
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.check())
+        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
         {
             if (finding.getMessageKey().equals(messageKey)) return finding.getSeverity();
         }
@@ -1634,7 +1634,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         boolean reported = false;
 
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.check())
+        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
         {
             if (org.traincontrol.automationui.AutonomyChecks.NO_ARRIVALS_LEFT
                 .equals(finding.getMessageKey()))
@@ -1679,19 +1679,19 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         // THE CONTROL: with everything in service the far station is reachable, so the assertion
         // below cannot be satisfied by a railway that was broken to begin with.
-        assertFalse(unreachable(session.check()).contains(far),
+        assertFalse(unreachable(session.checks().check()).contains(far),
             "control: the far station is already unreachable with every square in service, so this "
-            + "fixture cannot show what closing one does.  Findings: " + session.check());
+            + "fixture cannot show what closing one does.  Findings: " + session.checks().check());
 
         session.setPointProperty(middle, "active", Boolean.FALSE);
 
         session.rebuild();
 
-        assertTrue(unreachable(session.check()).contains(far),
+        assertTrue(unreachable(session.checks().check()).contains(far),
             "the middle of the run was switched out of service and the station beyond it is still "
             + "reported as reachable.  The runtime blocks every path through a closed square - "
             + "manual routes included - and the cross on the diagram says so, but the checks walked "
-            + "straight through it (V31-C3).  Findings: " + session.check());
+            + "straight through it (V31-C3).  Findings: " + session.checks().check());
 
         // The closed square is not a destination either: in manual mode inactive endpoints and intermediates are
         // refused, just not inactive start points.  The START is exempt by construction, so it is not tested here.
@@ -1705,7 +1705,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
             "a station switched out of service is still offered as somewhere to send a train.  "
             + "Inactive means nothing can pass - the runtime refuses it as a destination at every "
             + "door now, so offering it is a destination the railway will refuse.  Findings: "
-            + session.check());
+            + session.checks().check());
     }
 
     /** The tiles carrying an unreachable-station finding in these findings. */

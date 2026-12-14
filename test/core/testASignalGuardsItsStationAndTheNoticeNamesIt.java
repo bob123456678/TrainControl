@@ -350,7 +350,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
 
         boolean warned = false;
 
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.check())
+        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
         {
             if ("autosetup.ui.checkGuardIsBoth".equals(finding.getMessageKey()))
             {
@@ -377,8 +377,8 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
 
         TileKey station = onMain(1, 1);
 
-        int errorsBefore = session.errorCount();
-        boolean brokenBefore = session.hasErrors();
+        int errorsBefore = session.checks().errorCount();
+        boolean brokenBefore = session.checks().hasErrors();
 
         session.setEntrySignals(station, Arrays.asList(new TileKey("main", 2, 3)));
 
@@ -390,7 +390,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
             + " carry the square of the signal it is about, so a click on it can show only the station (MT-505)");
 
         // A notice, not an error (MT-505): the setup still saves and runs.
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.check())
+        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
         {
             if ("autosetup.ui.checkGuardOffTheWayIn".equals(finding.getMessageKey()))
             {
@@ -399,10 +399,10 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
             }
         }
 
-        assertEquals(session.errorCount(), errorsBefore, "an entry guard off the way in added an error, so the setup no"
+        assertEquals(session.checks().errorCount(), errorsBefore, "an entry guard off the way in added an error, so the setup no"
             + " longer runs (MT-505)");
 
-        assertEquals(session.hasErrors(), brokenBefore, "an entry guard off the way in stops the setup running (MT-505)");
+        assertEquals(session.checks().hasErrors(), brokenBefore, "an entry guard off the way in stops the setup running (MT-505)");
 
         session.setEntrySignals(station, Arrays.asList(new TileKey("main", 2, 1)));
 
@@ -1150,7 +1150,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
     /** The squares, beyond its own, that the guard notice names - read by reflection, as the claim came first. */
     private static List<?> squaresTheGuardNoticeNames(AutonomySession session) throws Exception
     {
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.check())
+        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
         {
             if ("autosetup.ui.checkGuardOffTheWayIn".equals(finding.getMessageKey()))
             {
@@ -1172,7 +1172,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
     /** Whether the check gives this notice. */
     private static boolean notices(AutonomySession session, String key)
     {
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.check())
+        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
         {
             if (key.equals(finding.getMessageKey())) return true;
         }
@@ -1182,7 +1182,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
 
     private static boolean noticesAGuardOffTheWayIn(AutonomySession session)
     {
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.check())
+        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
         {
             if ("autosetup.ui.checkGuardOffTheWayIn".equals(finding.getMessageKey())) return true;
         }

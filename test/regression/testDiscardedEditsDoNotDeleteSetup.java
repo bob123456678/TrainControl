@@ -106,7 +106,7 @@ public class testDiscardedEditsDoNotDeleteSetup
 
         int noticed = 0;
 
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.check())
+        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
         {
             if (org.traincontrol.automationui.AutonomyChecks.NO_SIGNAL_PAIRED
                 .equals(finding.getMessageKey()))

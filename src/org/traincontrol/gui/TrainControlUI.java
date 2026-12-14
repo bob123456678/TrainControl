@@ -2854,7 +2854,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         if (getAutonomySession() == null) return null;
 
         // Asked of the session so the strip's offer and this refusal cannot drift apart (OB-090).
-        if (!getAutonomySession().hasErrors()) return null;
+        if (!getAutonomySession().checks().hasErrors()) return null;
 
         // Through the one rule (MT-263), where the wording and the counting live.
         return whyAutonomyWillNotStart();
@@ -15159,7 +15159,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     {
         org.traincontrol.automationui.AutonomySession session = getAutonomySession();
 
-        return session != null && session.hasErrors();
+        return session != null && session.checks().hasErrors();
     }
 
     /**
@@ -15176,7 +15176,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         org.traincontrol.automationui.AutonomySession asked = getAutonomySession();
 
         return whyAutonomyWillNotStart(autonomyErrorCount(),
-            asked == null ? 0 : asked.blockingProblemCount(), autonomyHasErrors());
+            asked == null ? 0 : asked.checks().blockingProblemCount(), autonomyHasErrors());
     }
 
     /** The same rule over its three inputs, so it can be tested without building a broken railway. */
@@ -15209,10 +15209,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     {
         org.traincontrol.automationui.AutonomySession asked = getAutonomySession();
 
-        int errors = asked == null ? 0 : asked.errorCount();
-        int blocking = asked == null ? 0 : asked.blockingProblemCount();
+        int errors = asked == null ? 0 : asked.checks().errorCount();
+        int blocking = asked == null ? 0 : asked.checks().blockingProblemCount();
 
-        boolean broken = asked != null && (asked.hasBlockingProblems() || errors > 0);
+        boolean broken = asked != null && (asked.checks().hasBlockingProblems() || errors > 0);
 
         // Over a Central Station layout, the guard's own first reason, which asks nothing of the setup.
         String start = isRemoteLayout() ? whyAutonomyWillNotStart() : whyAutonomyWillNotStart(errors, blocking, broken);
@@ -15227,7 +15227,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     {
         org.traincontrol.automationui.AutonomySession session = getAutonomySession();
 
-        return session == null ? 0 : session.errorCount();
+        return session == null ? 0 : session.checks().errorCount();
     }
 
     public void requestStartAutonomy() throws Exception

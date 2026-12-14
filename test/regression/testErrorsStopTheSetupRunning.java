@@ -48,7 +48,7 @@ public class testErrorsStopTheSetupRunning
     {
         AutonomySession session = openOnACopy();
 
-        int errorsBefore = session.errorCount();
+        int errorsBefore = session.checks().errorCount();
         int blockingBefore = blockingProblems(session);
 
         TileKey station = aNamedStation(session);
@@ -57,7 +57,7 @@ public class testErrorsStopTheSetupRunning
         session.getStore().setPointName(station, "");
         session.rebuild();
 
-        assertEquals(session.errorCount(), errorsBefore + 1,
+        assertEquals(session.checks().errorCount(), errorsBefore + 1,
             "unnaming a station did not add exactly one error, so either the check is not running or "
             + "the mutation disturbed something else - and both make the rest of this meaningless");
 
@@ -65,23 +65,23 @@ public class testErrorsStopTheSetupRunning
             "the blocking count moved when only a NAME changed.  If that is so this mutation is not "
             + "the clean demonstration it is meant to be");
 
-        assertTrue(session.hasErrors(),
+        assertTrue(session.checks().hasErrors(),
             "the setup has an error and will not admit it.  hasErrors() is asked by the guard and by "
             + "canStartAutonomy() now - see testTheAffordancesAskTheGuardsOwnQuestion below, which is "
             + "what keeps those two together (OB-090, DD-A6, TS3-B6)");
 
         // The heart of it: an error arrived that no blocking problem accounts for.
-        assertTrue(session.errorCount() > blockingProblems(session),
+        assertTrue(session.checks().errorCount() > blockingProblems(session),
             "there is now an error that is NOT a blocking problem, and the two counts say otherwise. "
             + "hasBlockingProblems() is what the diagram strip used to decide from, and this is the "
             + "gap that let it show a live Start button over a setup that would not start.  errors="
-            + session.errorCount() + " blocking=" + blockingProblems(session));
+            + session.checks().errorCount() + " blocking=" + blockingProblems(session));
 
         // And back again: the error is a reason, not a latch.
         session.getStore().setPointName(station, "Named Again");
         session.rebuild();
 
-        assertEquals(session.errorCount(), errorsBefore,
+        assertEquals(session.checks().errorCount(), errorsBefore,
             "naming the station again did not clear the error it caused");
     }
 
@@ -100,14 +100,14 @@ public class testErrorsStopTheSetupRunning
 
         int counted = 0;
 
-        for (AutonomyChecks.Finding finding : session.check())
+        for (AutonomyChecks.Finding finding : session.checks().check())
         {
             if (finding.getSeverity() == AutonomyChecks.Severity.ERROR) counted++;
         }
 
         assertTrue(counted > 0, "the fixture was supposed to have an error in it by now");
 
-        assertEquals(session.errorCount(), counted,
+        assertEquals(session.checks().errorCount(), counted,
             "errorCount() and the list the editor shows disagree, so the number on the diagram is "
             + "not the number of things the editor will make you fix (OB-090)");
     }
@@ -125,7 +125,7 @@ public class testErrorsStopTheSetupRunning
         int errors = 0;
         int soft = 0;
 
-        for (AutonomyChecks.Finding finding : session.check())
+        for (AutonomyChecks.Finding finding : session.checks().check())
         {
             if (finding.getSeverity() == AutonomyChecks.Severity.ERROR) errors++;
             else soft++;
@@ -135,11 +135,11 @@ public class testErrorsStopTheSetupRunning
             "the sample layout is expected to carry warnings and notices; with none there is nothing "
             + "to prove here");
 
-        assertEquals(session.errorCount(), errors,
+        assertEquals(session.checks().errorCount(), errors,
             "errorCount() is counting things that are not errors.  " + soft + " of the findings on "
             + "this layout are warnings or notices, and a setup carrying only those has to start");
 
-        assertTrue(session.errorCount() < errors + soft,
+        assertTrue(session.checks().errorCount() < errors + soft,
             "every finding is being counted as an error, so nothing could ever be merely worth "
             + "looking at");
     }

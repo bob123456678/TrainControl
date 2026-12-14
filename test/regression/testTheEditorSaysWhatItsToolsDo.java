@@ -1734,7 +1734,7 @@ public class testTheEditorSaysWhatItsToolsDo
     {
         java.util.Set<String> out = new java.util.TreeSet<>();
 
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : railway.check())
+        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : railway.checks().check())
         {
             if (finding.getMessageKey().startsWith("autosetup.ui.checkExitGuard"))
             {

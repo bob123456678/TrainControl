@@ -102,7 +102,7 @@ public class testASetupFromANewerBuildOpens
 
         List<String> withThem = new ArrayList<>();
 
-        for (AutonomyChecks.Finding finding : session.check()) withThem.add(said(finding));
+        for (AutonomyChecks.Finding finding : session.checks().check()) withThem.add(said(finding));
 
         org.json.JSONObject held = session.snapshotSetup();
 
@@ -111,7 +111,7 @@ public class testASetupFromANewerBuildOpens
 
         List<String> without = new ArrayList<>();
 
-        for (AutonomyChecks.Finding finding : session.check()) without.add(said(finding));
+        for (AutonomyChecks.Finding finding : session.checks().check()) without.add(said(finding));
 
         session.getStore().restoreSetup(held);
 

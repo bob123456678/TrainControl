@@ -110,11 +110,11 @@ public class testTheFindingsAreWorkedOutOncePerEvent
     {
         List<List<AutonomyChecks.Finding>> out = new ArrayList<>();
 
-        out.add(inOneEvent(() -> session.check()));
+        out.add(inOneEvent(() -> session.checks().check()));
 
         inOneEvent(change);
 
-        out.add(inOneEvent(() -> session.check()));
+        out.add(inOneEvent(() -> session.checks().check()));
 
         return out;
     }
@@ -206,8 +206,8 @@ public class testTheFindingsAreWorkedOutOncePerEvent
         {
             List<List<AutonomyChecks.Finding>> out = new ArrayList<>();
 
-            out.add(session.check());
-            out.add(session.check());
+            out.add(session.checks().check());
+            out.add(session.checks().check());
 
             return out;
         });
@@ -220,7 +220,7 @@ public class testTheFindingsAreWorkedOutOncePerEvent
 
         two.get(1).clear();
 
-        assertEquals(inOneEvent(() -> session.check()).size(), two.get(0).size(),
+        assertEquals(inOneEvent(() -> session.checks().check()).size(), two.get(0).size(),
             "a caller emptying its list emptied the next check's");
     }
 
@@ -412,7 +412,7 @@ public class testTheFindingsAreWorkedOutOncePerEvent
             assertTrue(moved[0], "precondition: " + train + " could not be moved to " + free.get(1));
 
             // Off the event thread nothing is kept, so this is worked out afresh
-            List<AutonomyChecks.Finding> fresh = session.check();
+            List<AutonomyChecks.Finding> fresh = session.checks().check();
 
             assertNotEquals(said(fresh), said(got.get(0)), "precondition: moving a train of no length from " + free.get(0)
                 + " to " + free.get(1) + " changed none of the findings");
@@ -484,7 +484,7 @@ public class testTheFindingsAreWorkedOutOncePerEvent
             });
 
             // Off the event thread nothing is kept, so this is worked out afresh
-            List<AutonomyChecks.Finding> fresh = session.check();
+            List<AutonomyChecks.Finding> fresh = session.checks().check();
 
             assertNotEquals(said(fresh), said(got.get(0)), "precondition: no finding is worked out in words, so the"
                 + " language changes none");
@@ -639,7 +639,7 @@ public class testTheFindingsAreWorkedOutOncePerEvent
 
         try
         {
-            inOneEvent(() -> session.check());
+            inOneEvent(() -> session.checks().check());
 
             // Straight into the setup, as no door does: the index is not derived
             inOneEvent(() -> session.getStore().getConfiguration(session.getStore().getActiveConfiguration())
@@ -653,7 +653,7 @@ public class testTheFindingsAreWorkedOutOncePerEvent
             });
 
             // Off the event thread nothing is kept, so this is worked out afresh
-            List<AutonomyChecks.Finding> fresh = session.check();
+            List<AutonomyChecks.Finding> fresh = session.checks().check();
 
             assertEquals(said(got.get(1)), said(fresh), "the findings do not follow the index derived anew");
 

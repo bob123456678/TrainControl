@@ -2196,7 +2196,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     /** Why this square stops all, as the check says: a must-turn station with two sides open to arrivals, or null. */
     String whyTheSetupStopsThisSquare(TileKey tile)
     {
-        for (AutonomyChecks.Finding finding : session.check())
+        for (AutonomyChecks.Finding finding : session.checks().check())
         {
             if (AutonomyChecks.TERMINUS_WITH_TWO_WAYS_IN.equals(finding.getMessageKey()) && tile.equals(finding.getTile()))
             {
@@ -2217,7 +2217,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     {
         List<AutonomyChecks.Finding> about = new ArrayList<>();
 
-        for (AutonomyChecks.Finding finding : session.check())
+        for (AutonomyChecks.Finding finding : session.checks().check())
         {
             if (CANNOT_LEAVE.contains(finding.getMessageKey()) && tile.equals(finding.getTile())) about.add(finding);
         }
@@ -4106,7 +4106,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
 
         // Findings over the whole layout, as a load refuses on any problem; the count adds errors and warnings only.
         Map<AutonomyChecks.Severity, List<Object[]>> sorted =
-            AutonomyConfigurationsPanel.findingRows(session.check(), this::describeTile);
+            AutonomyConfigurationsPanel.findingRows(session.checks().check(), this::describeTile);
 
         // Severity first everywhere, this page first within each, to agree with the count; rows elsewhere say where.
         for (List<Object[]> rows : sorted.values())

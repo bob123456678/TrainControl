@@ -220,6 +220,7 @@ EI_EXPOSE_REP	org.traincontrol.automation.Point	getHomeLoc	homeLoc	1
 EI_EXPOSE_REP	org.traincontrol.automation.TimetablePath	getLoc	loc	1
 EI_EXPOSE_REP	org.traincontrol.automation.TimetablePath	getPath	path	1
 EI_EXPOSE_REP	org.traincontrol.automationui.AutonomyChecks$Finding	getRelated	related	1
+EI_EXPOSE_REP	org.traincontrol.automationui.AutonomySession	checks	setupChecks	1
 EI_EXPOSE_REP	org.traincontrol.automationui.AutonomySession	getGraph	graph	1
 EI_EXPOSE_REP	org.traincontrol.automationui.AutonomySession	getStore	store	1
 EI_EXPOSE_REP	org.traincontrol.automationui.AutonomySession	lengths	setupLengths	1

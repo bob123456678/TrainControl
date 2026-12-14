@@ -239,7 +239,7 @@ public final class RunGates
 
         org.traincontrol.automationui.AutonomySession asked = ui.getAutonomySession();
 
-        return whyAHandSendIsRefused(ui.autonomyErrorCount(), asked == null ? 0 : asked.blockingProblemCount());
+        return whyAHandSendIsRefused(ui.autonomyErrorCount(), asked == null ? 0 : asked.checks().blockingProblemCount());
     }
 
     /**

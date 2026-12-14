@@ -105,6 +105,27 @@ public class testSetupLengths
     }
 
     /**
+     * A deliberate 0 is an answer (OB-274): it marks the session edited and builds the setup again.
+     *
+     * MUTATION: drop `owner.touched()` after the 0 answer in `assignStretchLength`, and this fails.
+     */
+    @Test
+    public void testAZeroAnswerMarksTheSessionEdited() throws Exception
+    {
+        SetupLengths.Stretch piece = pieceHolding(key(2, 1));
+
+        session.save();
+
+        assertFalse(session.isDirty(), "precondition: the session is still edited after a save");
+
+        TileGraph before = session.getGraph();
+
+        assertTrue(session.lengths().assignStretchLength(piece, 0), "a piece adding up to nothing refused a 0");
+        assertTrue(session.isDirty(), "a 0 answer did not mark the session edited");
+        assertNotSame(session.getGraph(), before, "a 0 answer did not build the setup again");
+    }
+
+    /**
      * A station's maximum train length is given once, never as 0, and Clear takes it off again.
      *
      * MUTATION: let `assignMaxTrainLength` accept 0 (`length < 0`), and this fails.

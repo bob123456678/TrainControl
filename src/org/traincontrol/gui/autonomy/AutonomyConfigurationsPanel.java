@@ -381,7 +381,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         // the derived graph as a diagnostic, so it is offered only with a setup free of blocking problems, as the
         // Autonomy menu does.
         if (ui.getModel() != null && ui.getModel().isDebug()
-            && session().exists() && !session().hasBlockingProblems())
+            && session().exists() && !session().checks().hasBlockingProblems())
         {
             menu.addSeparator();
             menu.add(item(I18n.t("autosetup.ui.menuExportRawGraph"), () -> inspect()));
@@ -697,7 +697,7 @@ public class AutonomyConfigurationsPanel extends JPanel
                 // the list.
                 if (!carried && ui.isSetupNewerThanTheRunningLayout())
                 {
-                    int things = Math.max(countBlocking(), session().errorCount());
+                    int things = Math.max(countBlocking(), session().checks().errorCount());
 
                     String why = I18n.f("autosetup.ui.errorCannotKeepTrainsBeforeChoosing", running, name);
 
@@ -779,7 +779,7 @@ public class AutonomyConfigurationsPanel extends JPanel
 
         session().rebuild();
 
-        if (session().hasBlockingProblems())
+        if (session().checks().hasBlockingProblems())
         {
             // refreshed FIRST, so the reasons are on screen behind the message that refers to them
             refresh();
@@ -848,7 +848,7 @@ public class AutonomyConfigurationsPanel extends JPanel
     /** The session's own count of problems that would stop the setup being built. */
     private int countBlocking()
     {
-        return session().blockingProblemCount();
+        return session().checks().blockingProblemCount();
     }
 
     private void revert(String previous)
@@ -1780,7 +1780,7 @@ public class AutonomyConfigurationsPanel extends JPanel
 
         // The graph's own problems are among the findings.  Notices are dropped: this panel says whether anything is
         // wrong, and the editor lists the rest.
-        Map<AutonomyChecks.Severity, List<Object[]>> sorted = findingRows(session().check(), this::describeTile);
+        Map<AutonomyChecks.Severity, List<Object[]>> sorted = findingRows(session().checks().check(), this::describeTile);
 
         List<Object[]> errors = sorted.get(AutonomyChecks.Severity.ERROR);
         List<Object[]> warnings = sorted.get(AutonomyChecks.Severity.WARNING);

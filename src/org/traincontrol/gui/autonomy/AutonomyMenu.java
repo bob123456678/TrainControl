@@ -383,7 +383,7 @@ public class AutonomyMenu extends JMenu
             && !session.getStore().getConfigurationNames().isEmpty()
             && session.getStore().getActiveConfiguration() != null
             && session.getReducer() != null
-            && !session.hasBlockingProblems();
+            && !session.checks().hasBlockingProblems();
 
         if (inspectable)
         {

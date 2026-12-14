@@ -297,7 +297,7 @@ public class testRenameRoundTripThroughTheUIPath
 
     private static int errorCount(AutonomySession session)
     {
-        return session.errorCount();
+        return session.checks().errorCount();
     }
 
     /**

@@ -605,7 +605,7 @@ public final class SetupDump
 
         List<String> findings = new ArrayList<>();
 
-        for (AutonomyChecks.Finding finding : session.check()) findings.add(said(finding));
+        for (AutonomyChecks.Finding finding : session.checks().check()) findings.add(said(finding));
 
         Collections.sort(findings);
 

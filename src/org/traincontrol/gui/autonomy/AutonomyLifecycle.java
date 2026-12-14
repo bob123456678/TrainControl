@@ -949,7 +949,7 @@ public final class AutonomyLifecycle
         TileGraph.TileKey first = null;
         TileGraph.TileKey firstHere = null;
 
-        for (AutonomyChecks.Finding finding : session.check())
+        for (AutonomyChecks.Finding finding : session.checks().check())
         {
             AutonomyChecks.Severity severity = finding.getSeverity();
 
@@ -1030,7 +1030,7 @@ public final class AutonomyLifecycle
             : session.getStore().getConfigurationNames().get(0);
 
         // A setup that cannot be built is not offered for loading, which would refuse; the way on is the editor.
-        if (session.hasBlockingProblems())
+        if (session.checks().hasBlockingProblems())
         {
             // Opening is not refused with an editor open, unlike loading below: `openAutonomyEditor` brings it forward.
             autonomyDiagramBanner.offer(I18n.t("autosetup.ui.bannerSetupCannotRun"),

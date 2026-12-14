@@ -146,6 +146,7 @@ public class testNoSelfRecursiveWrappers
     /** The session's parts (FR-343), each with the accessor call that stands for its field: rows of COLLABORATORS. */
     private static final String[][] SESSION_PARTS = {
         { "lengths()", "SetupLengths" },
+        { "checks()", "SetupChecks" },
     };
 
     /**
@@ -185,18 +186,46 @@ public class testNoSelfRecursiveWrappers
     }
 
     /**
-     * Reads an owner's source and its collaborator's: no delegator hands to a method that calls back into it, and no
-     * owner method named like one of the collaborator's calls its own name instead.
+     * A part of the session never reaches itself through the session, and no two parts call each other for ever
+     * (FR-343): the same loop the compiler accepts, one hop further.
+     *
+     * MUTATION: make SetupLengths' `tilesWithALength` return `owner.lengths().tilesWithALength()`, and this fails.
      */
-    private static void assertNoLoopBetween(List<String> owner, List<String> helper, String field, String helperClass,
-        String ownerClass, String backPrefix)
+    @Test
+    public void testAPartDoesNotCallItselfOrAPartThatCallsItBack() throws Exception
     {
-        // What each side calls on the other
-        java.util.Map<String, java.util.Set<String>> ownerCalls = merged(
-            callsThrough(owner, field + "."), callsThrough(owner, helperClass + "."));
-        java.util.Map<String, java.util.Set<String>> helperCalls = merged(
-            callsThrough(helper, backPrefix), callsThrough(helper, ownerClass + "."));
+        int betweenParts = 0;
 
+        for (String[] part : SESSION_PARTS)
+        {
+            List<String> lines = partSource(part);
+
+            assertEquals(callsThrough(lines, "owner." + part[0] + ".").toString(), "{}",
+                part[1] + " reaches itself through owner." + part[0] + " instead of calling its own method");
+
+            for (String[] other : SESSION_PARTS)
+            {
+                if (other == part) continue;
+
+                betweenParts += loopsBetween(callsThrough(lines, "owner." + other[0] + "."),
+                    callsThrough(partSource(other), "owner." + part[0] + "."), part[1], other[1]);
+            }
+        }
+
+        assertTrue(SESSION_PARTS.length < 2 || betweenParts > 0, "no part asks another, so this checks no loop between them");
+    }
+
+    /** The source of one of the session's parts. */
+    private static List<String> partSource(String[] part) throws java.io.IOException
+    {
+        return Files.readAllLines(new File("src/org/traincontrol/automationui/" + part[1] + ".java").toPath(),
+            StandardCharsets.UTF_8);
+    }
+
+    /** Fails on a method of one class that hands to a method of another which calls it back; returns the calls read. */
+    private static int loopsBetween(java.util.Map<String, java.util.Set<String>> ownerCalls,
+        java.util.Map<String, java.util.Set<String>> helperCalls, String ownerClass, String helperClass)
+    {
         int checked = 0;
 
         for (java.util.Map.Entry<String, java.util.Set<String>> delegator : ownerCalls.entrySet())
@@ -212,6 +241,24 @@ public class testNoSelfRecursiveWrappers
                     + ", which calls back into " + ownerClass + "." + delegator.getKey() + " - a loop the compiler accepts");
             }
         }
+
+        return checked;
+    }
+
+    /**
+     * Reads an owner's source and its collaborator's: no delegator hands to a method that calls back into it, and no
+     * owner method named like one of the collaborator's calls its own name instead.
+     */
+    private static void assertNoLoopBetween(List<String> owner, List<String> helper, String field, String helperClass,
+        String ownerClass, String backPrefix)
+    {
+        // What each side calls on the other
+        java.util.Map<String, java.util.Set<String>> ownerCalls = merged(
+            callsThrough(owner, field + "."), callsThrough(owner, helperClass + "."));
+        java.util.Map<String, java.util.Set<String>> helperCalls = merged(
+            callsThrough(helper, backPrefix), callsThrough(helper, ownerClass + "."));
+
+        int checked = loopsBetween(ownerCalls, helperCalls, ownerClass, helperClass);
 
         assertTrue(checked > 0, ownerClass + " hands nothing to " + field + ", so this checks nothing");
 
