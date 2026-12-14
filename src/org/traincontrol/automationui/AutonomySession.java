@@ -372,7 +372,7 @@ public class AutonomySession
                 : station && (listed || store.getBarredArrivals(square).stream().anyMatch(off))
                 ? "autosetup.log.arrivalOffTheContact" : listed ? "autosetup.log.listsOffTheContact" : null;
             if (key != null) out.add(say.apply(key));
-            if (Boolean.FALSE.equals(getPointProperty(square, "active")) && track.stream().anyMatch(off))
+            if (Boolean.FALSE.equals(getPointProperty(square, "active")) && track.stream().filter(off).count() > 1)
                 out.add(say.apply("autosetup.log.outOfServiceOffTheContact"));
         });
         return out;

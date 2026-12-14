@@ -1007,6 +1007,16 @@ public final class AutonomySetup
             throw e.getCause();
         }
     }
+    /** As `configure`, then logs what the step's save queued (OB-611); without the window, not what its open queued. */
+    private void configureAndSay(String named, Configure step) throws IOException
+    {
+        configure(named, s ->
+        {
+            if (!(host instanceof Window)) s.takeSquaresBroughtToTheirArrows();
+            step.on(s);
+            if (host.model() != null) for (String line : s.takeSquaresBroughtToTheirArrows()) host.model().log(line);
+        });
+    }
     /** Saves and builds the program's changes not yet built as `save` does, so a step's fold of the railway cannot undo them. */
     private void saveFirst() throws IOException
     {
@@ -1036,7 +1046,7 @@ public final class AutonomySetup
     /** As the tab's copy: the window's running configuration stays in use; with none running, the copy is. */
     private void copyConfiguration(String name, boolean withTrains) throws IOException
     {
-        configure(name, s ->
+        configureAndSay(name, s ->
         {
             host.captureRunningLayout();
             String from = s.getStore().getActiveConfiguration();
@@ -1050,7 +1060,7 @@ public final class AutonomySetup
     public void renameConfiguration(String from, String to) throws IOException
     {
         String typed = named(to);
-        configure(typed, s ->
+        configureAndSay(typed, s ->
         {
             known(s, from);
             s.getStore().renameConfiguration(from, typed);
@@ -1061,7 +1071,7 @@ public final class AutonomySetup
     /** Deletes a configuration and saves at once, as the Autonomy tab's Delete; the last one may go too. */
     public void deleteConfiguration(String name) throws IOException
     {
-        configure(name, s ->
+        configureAndSay(name, s ->
         {
             known(s, name);
             boolean wasRunning = name.equals(host.runningConfiguration());
@@ -1089,7 +1099,7 @@ public final class AutonomySetup
      */
     public void setActiveConfiguration(String name) throws IOException
     {
-        configure(name, s ->
+        configureAndSay(name, s ->
         {
             known(s, name);
             if (host.load(name, false))
@@ -1100,7 +1110,6 @@ public final class AutonomySetup
             }
             s.getStore().setActiveConfiguration(name);
             s.save();
-            if (host.model() != null) for (String line : s.takeSquaresBroughtToTheirArrows()) host.model().log(line);
         });
     }
     /**
@@ -1113,7 +1122,7 @@ public final class AutonomySetup
         String typed = named(name);
         JSONObject read = importable(file);
         int[] filled = new int[1];
-        configure(typed, s ->
+        configureAndSay(typed, s ->
         {
             String inUse = host.runningConfiguration();
             refuse(typed.equals(inUse) ? I18n.f("autosetup.ui.errorImportIntoConfigurationInUse", inUse,

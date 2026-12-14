@@ -2,6 +2,7 @@ package core;
 
 import java.io.File;
 import java.io.IOException;
+import java.lang.reflect.Proxy;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.awt.Color;
@@ -17,6 +18,7 @@ import org.traincontrol.automationui.TileAnnotation;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Accessory.accessoryDecoderType;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.AutonomySetup;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.automationui.TileGraph.Direction;
@@ -1333,7 +1335,8 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
      * An s88 double curve that is no station, switched out of service and with trains listed by its other curve, as an
      * older version saved it: the load says each once (OB-611, Adam's D492 A: the other curve is plain track).
      *
-     * MUTATION: leave either sentence out of `AutonomySession.arrivalsOffTheContact`, and this fails.
+     * MUTATION: leave either sentence out of `AutonomySession.arrivalsOffTheContact`, or say them again at each save in
+     * `describeTheOtherCurves`, and this fails.
      */
     @Test
     public void testADoubleCurveOutOfServiceOrListedByItsOtherCurveIsSaidOnLoad() throws Exception
@@ -1347,6 +1350,29 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
         assertEquals(reopened.takeSquaresBroughtToTheirArrows(), Arrays.asList(sentence(reopened, "listsOffTheContact"),
             sentence(reopened, "outOfServiceOffTheContact")), "the load does not say once that the lists by the curve"
             + " without the contact are ignored and that out of service closes the contact curve alone");
+
+        reopened.save();
+
+        assertTrue(reopened.takeSquaresBroughtToTheirArrows().isEmpty(), "a save after the load says it again");
+    }
+
+    /**
+     * Out of service on an s88 double curve whose other curve has track at one end only is not said: no train can run
+     * along it (OB-611).
+     *
+     * MUTATION: in `AutonomySession.arrivalsOffTheContact`, say it for track at either end, and this fails.
+     */
+    @Test
+    public void testADoubleCurveOutOfServiceWithADeadEndOtherCurveSaysNothing() throws Exception
+    {
+        LayoutDiagram page = doubleCurveCrossroads(0);
+
+        page.addComponent(null, 1, 2);
+
+        assertFalse(contactRoadOnTheArt(page.getComponent(2, 2), 0).contains(Side.W), "precondition: the west side is on"
+            + " the contact's curve");
+        assertTrue(reopenedAfter(page, curve -> session.setPointProperty(curve, "active", Boolean.FALSE))
+            .takeSquaresBroughtToTheirArrows().isEmpty(), "out of service is said where no train runs along the other curve");
     }
 
     /**
@@ -1384,6 +1410,54 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
         assertEquals(said(reopened, "arrivalOffTheContact"), 1, "B's list on the curve without the contact was dropped"
             + " by its save with nothing said: " + reopened.getPointProperty(onMain(2, 2),
             org.traincontrol.automation.Point.TRAINS_BY_SIDE));
+    }
+
+    /**
+     * A copy made through the API without the window, which is then the one in use, says once what its save drops on a
+     * double curve's other curve (OB-611).
+     *
+     * MUTATION: in `AutonomySetup.copyConfiguration`, call `configure` for `configureAndSay`, and this fails.
+     */
+    @Test
+    public void testACopyMadeWithoutTheWindowSaysWhatItsSaveDrops() throws Exception
+    {
+        AutonomySession reopened = reopenedAfter(doubleCurveCrossroads(0), curve ->
+        {
+            session.setStation(curve, true);
+            session.setWhichTrains(curve, Side.W, false, AutonomySession.WhichTrains.WHITELIST, Arrays.asList("Somebody"));
+        });
+        List<String> logged = new ArrayList<>();
+
+        withoutTheWindow(reopened, logged).saveConfigurationAs("Copy");
+
+        assertEquals(logged, Arrays.asList(sentence(reopened, "arrivalOffTheContact")), "the copy's save did not say once"
+            + " that it drops the list on the curve without the contact");
+    }
+
+    /**
+     * A configuration chosen through the API without the window says what its save drops, and not what the open said of
+     * the one in use before it (OB-611).
+     *
+     * MUTATION: in `AutonomySetup.configureAndSay`, keep what the open queued, and this fails.
+     */
+    @Test
+    public void testAConfigurationChosenWithoutTheWindowSaysItsOwnOtherCurveOnly() throws Exception
+    {
+        AutonomySession reopened = reopenedAfter(doubleCurveCrossroads(0), curve ->
+        {
+            session.setStation(curve, true);
+            session.setWhichTrains(curve, Side.W, false, AutonomySession.WhichTrains.WHITELIST, Arrays.asList("Somebody"));
+        });
+        List<String> logged = new ArrayList<>();
+
+        reopened.getStore().createConfiguration("B", null);
+        reopened.getStore().setActiveConfiguration("B");
+        reopened.setPointProperty(onMain(2, 2), "active", Boolean.FALSE);
+        reopened.getStore().setActiveConfiguration("older");
+        withoutTheWindow(reopened, logged).setActiveConfiguration("B");
+
+        assertEquals(logged, Arrays.asList(sentence(reopened, "outOfServiceOffTheContact")), "choosing B did not say"
+            + " B's double curve alone");
     }
 
     /**
@@ -1485,6 +1559,22 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
     private static int said(AutonomySession reopened, String name)
     {
         return java.util.Collections.frequency(reopened.takeSquaresBroughtToTheirArrows(), sentence(reopened, name));
+    }
+
+    /** A setup over `s` as a script without the window has it, with what it logs added to `logged`. */
+    private static AutonomySetup withoutTheWindow(AutonomySession s, List<String> logged)
+    {
+        Object view = Proxy.newProxyInstance(AutonomySetup.class.getClassLoader(),
+            new Class<?>[] {org.traincontrol.model.ViewListener.class}, (p, m, a) ->
+            {
+                if (m.getName().equals("log")) logged.add(String.valueOf(a[0]));
+                return null;
+            });
+
+        return AutonomySetup.over(() -> s, (AutonomySetup.Host) Proxy.newProxyInstance(AutonomySetup.class.getClassLoader(),
+            new Class<?>[] {AutonomySetup.Host.class}, (p, m, a) -> m.getName().equals("write")
+            ? ((java.util.function.Supplier<?>) a[0]).get() : m.getName().equals("model") ? view
+            : m.getReturnType() == boolean.class ? Boolean.FALSE : null));
     }
 
     /** The `autosetup.log.` sentence of this name for the double curve at 2,2. */
