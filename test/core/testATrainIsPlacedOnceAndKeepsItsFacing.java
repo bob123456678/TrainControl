@@ -114,8 +114,8 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
     }
 
     /**
-     * The same on a feedback double curve whose two arcs each lead out one way: each copy came in by the OTHER end of
-     * its arc, which here is no way out.  A copy given the side it leaves by builds two copies with no way out, and
+     * The same on a feedback double curve whose contact's curve leads out one way at each end (its other curve is no
+     * part of the station, OB-609): each copy came in by the OTHER end of the curve, which here is no way out.  A copy given the side it leaves by builds two copies with no way out, and
      * the placed train is stranded.
      *
      * MUTATION: give each copy the side it leaves by, and this fails.
@@ -125,8 +125,8 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
     {
         LayoutDiagram page = new LayoutDiagram("main", 6, 5, null, null);
 
-        Diagrams.put(page, componentType.FEEDBACK, 2, 0, 1, 70, 70);
-        Diagrams.straight(page, 2, 1, 1);
+        Diagrams.put(page, componentType.FEEDBACK, 2, 4, 1, 70, 70);
+        Diagrams.straight(page, 2, 3, 1);
         Diagrams.put(page, componentType.FEEDBACK_DOUBLE_CURVE, 2, 2, 0, 71, 71);
         Diagrams.straight(page, 3, 2);
         Diagrams.feedback(page, 4, 2, 72, 72);
@@ -137,23 +137,23 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         final TileKey curve = onMain(2, 2);
 
-        for (TileKey station : Arrays.asList(new TileKey("main", 2, 0), curve, new TileKey("main", 4, 2)))
+        for (TileKey station : Arrays.asList(new TileKey("main", 2, 4), curve, new TileKey("main", 4, 2)))
         {
             session.setStation(station, true);
         }
 
-        awayOnly(new TileKey("main", 2, 1), org.traincontrol.automationui.TilePorts.Side.N);
+        awayOnly(new TileKey("main", 2, 3), org.traincontrol.automationui.TilePorts.Side.S);
         awayOnly(new TileKey("main", 3, 2), org.traincontrol.automationui.TilePorts.Side.E);
 
         session.placeLocomotive(curve, "C7 curve train");
         session.rebuild();
 
-        assertTrue(session.facingChoices(curve).containsAll(Arrays.asList(org.traincontrol.automationui.TilePorts.Side.N,
-            org.traincontrol.automationui.TilePorts.Side.E)), "a double curve nothing arrives at, with one way out on each"
-            + " arc, offers no choice of which way its train faces (RSA2-C7): " + session.facingChoices(curve));
+        assertTrue(session.facingChoices(curve).containsAll(Arrays.asList(org.traincontrol.automationui.TilePorts.Side.S,
+            org.traincontrol.automationui.TilePorts.Side.E)), "a double curve nothing arrives at, with one way out at each"
+            + " end of its contact's curve, offers no choice of which way its train faces (RSA2-C7): " + session.facingChoices(curve));
 
         for (org.traincontrol.automationui.TilePorts.Side facing : new org.traincontrol.automationui.TilePorts.Side[] {
-            org.traincontrol.automationui.TilePorts.Side.N, org.traincontrol.automationui.TilePorts.Side.E})
+            org.traincontrol.automationui.TilePorts.Side.S, org.traincontrol.automationui.TilePorts.Side.E})
         {
             session.setFacing(curve, facing);
 
@@ -165,7 +165,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
             String standing = standingOn.getString("name");
 
-            int ahead = facing == org.traincontrol.automationui.TilePorts.Side.N ? 70 : 72;
+            int ahead = facing == org.traincontrol.automationui.TilePorts.Side.S ? 70 : 72;
 
             List<Integer> reached = sensorsReachedFrom(built, standing);
 
