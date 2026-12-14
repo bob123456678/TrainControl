@@ -1193,7 +1193,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
      * An exported setup with a guard on no square (by its address alone) imports into a layout that knows its page
      * numbers, and the guard comes with it by address (FR-326).
      *
-     * MUTATION: in `AutonomyCompanionStore.squareIntoMine`, drop the null check and the import throws.
+     * MUTATION: in `SetupBundles.squareIntoMine`, drop the null check and the import throws.
      */
     @Test
     public void testAnExportWithAGuardOnNoSquareImports() throws Exception
@@ -1212,7 +1212,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
             assertNull(source.guards().addGuard(station, false, source.guards().typedGuard(99, null)), "precondition: the typed guard was refused");
             source.getStore().createConfiguration("Adam 1", null);
             source.save();
-            org.json.JSONObject bundle = source.getStore().exportBundle("Adam 1");
+            org.json.JSONObject bundle = source.getStore().bundles().exportBundle("Adam 1");
             assertTrue(bundle.toString().contains("\"address\":99"), "precondition: the export lacks the guard: " + bundle);
 
             session.importBundle("Adam 1", new org.json.JSONObject(bundle.toString()));
@@ -1230,7 +1230,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
      * An import fills only gaps: a station guarded here by an address on no square keeps exactly its guards, and does
      * not gain the file's guard on a square beside them (FR-326).
      *
-     * MUTATION: in `AutonomyCompanionStore.mergeBundle`, drop the `guardedHere` test and the file's square is added.
+     * MUTATION: in `SetupBundles.mergeBundle`, drop the `guardedHere` test and the file's square is added.
      */
     @Test
     public void testAnImportKeepsAStationsGuardsAsTheyWere() throws Exception
@@ -1253,7 +1253,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
      * An import that fills a station's entry guards drops one whose decoder is already its exit guard here, typed on
      * no square: one decoder never guards a station both ways (FR-326).
      *
-     * MUTATION: in `AutonomyCompanionStore.mergeBundle`, skip the `setGuards` loop after `readShared` and the signal is
+     * MUTATION: in `SetupBundles.mergeBundle`, skip the `setGuards` loop after `readShared` and the signal is
      * on both lists.
      */
     @Test
@@ -1286,7 +1286,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
             assertNull(source.guards().addGuard(ashby(source), entry, guard.apply(source)), "precondition: the file's guard");
             source.getStore().createConfiguration("Adam 1", null);
             source.save();
-            return new org.json.JSONObject(source.getStore().exportBundle("Adam 1").toString());
+            return new org.json.JSONObject(source.getStore().bundles().exportBundle("Adam 1").toString());
         }
         finally
         {

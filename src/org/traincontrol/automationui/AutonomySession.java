@@ -1425,7 +1425,7 @@ public class AutonomySession
     /** @return the pages the last import described that this layout lacks and left out (MT-380); may be empty */
     public List<String> getPagesLeftOutOfLastImport()
     {
-        return store.getPagesLeftOutOfLastImport();
+        return store.bundles().getPagesLeftOutOfLastImport();
     }
 
     /**

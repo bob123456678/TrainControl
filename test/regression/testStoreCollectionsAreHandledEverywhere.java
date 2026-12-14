@@ -295,9 +295,9 @@ public class testStoreCollectionsAreHandledEverywhere
         String longest = null;
 
         // Anchored on a DECLARATION (start of line, a modifier, then the name), so a call elsewhere is not mistaken for
-        // the method.
+        // the method; a package-private member (one a part of the store calls) is a type at member indent instead.
         java.util.regex.Matcher m = java.util.regex.Pattern.compile(
-            "^[ \t]*(?:private|public|protected)[^\n=;]*\\b" + name + "\\s*\\(",
+            "^(?:[ \t]*(?:private|public|protected)[^\n=;]*|    (?!return\\b)\\w[\\w<>\\[\\], ?.]*\\s)\\b" + name + "\\s*\\(",
             java.util.regex.Pattern.MULTILINE).matcher(source);
 
         // The LONGEST of them: several are overloaded and the short one is a two-line delegate, which would report

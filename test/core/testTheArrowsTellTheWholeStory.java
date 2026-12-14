@@ -604,7 +604,7 @@ public class testTheArrowsTellTheWholeStory
             session.getStore().setTileDirection(turnout, main, Direction.BOTH);
             session.getStore().setTileDirection(turnout, spur, Direction.NONE);
 
-            org.json.JSONObject bundle = session.getStore().exportBundle(name);
+            org.json.JSONObject bundle = session.getStore().bundles().exportBundle(name);
 
             assertNotNull(bundle, "precondition: no bundle of " + name);
 

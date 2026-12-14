@@ -80,6 +80,8 @@ public class testNoSelfRecursiveWrappers
 
     private static final String SESSION = "src/org/traincontrol/automationui/AutonomySession.java";
 
+    private static final String STORE = "src/org/traincontrol/automationui/AutonomyCompanionStore.java";
+
     private static final String EDITOR = "src/org/traincontrol/gui/layouteditor/LayoutEditor.java";
 
     private static final String AUTONOMY_EDITOR = "src/org/traincontrol/gui/autonomyeditor/AutonomyEditorPanel.java";
@@ -152,6 +154,12 @@ public class testNoSelfRecursiveWrappers
         { "directions()", "SetupDirections" },
     };
 
+    /** The store's parts (FR-343): the accessor, the class, and the field the store calls it through. */
+    private static final String[][] STORE_PARTS = {
+        { "pages()", "PageIndex", "pageIndex" },
+        { "bundles()", "SetupBundles", "bundles" },
+    };
+
     /**
      * A delegator and the collaborator it hands to do not call each other for ever (FR-136): a StackOverflowError the
      * compiler accepts.  Methods are told apart by name AND number of arguments.
@@ -194,33 +202,21 @@ public class testNoSelfRecursiveWrappers
      *
      * MUTATION: make SetupLengths' `tilesWithALength` return `owner.lengths().tilesWithALength()`, and this fails; so
      * does SetupChecks' `reachesNoStation` calling `owner.lengths().tilesWithALength()` while that calls
-     * `owner.directionMarks(..)`, which asks `checks().reachesNoStation(..)`.
+     * `owner.directionMarks(..)`, which asks `checks().reachesNoStation(..)`; and so does SetupBundles' `exportBundle`
+     * returning `owner.bundles().exportBundle(name)` (the store's parts, the same way).
      */
     @Test
     public void testAPartDoesNotCallItselfOrAPartThatCallsItBack() throws Exception
     {
         // `Class.name/arguments` to the methods of the session or another part that it calls
         java.util.Map<String, java.util.Set<String>> graph = new java.util.HashMap<>();
-        List<String> session = Files.readAllLines(new File(SESSION).toPath(), StandardCharsets.UTF_8);
-        int betweenParts = 0;
-
-        for (String[] part : SESSION_PARTS)
-        {
-            List<String> lines = partSource(part);
-
-            assertEquals(callsThrough(lines, "owner." + part[0] + ".").toString(), "{}",
-                part[1] + " reaches itself through owner." + part[0] + " instead of calling its own method");
-
-            addCalls(graph, "AutonomySession", callsThrough(session, part[0] + "."), part[1]);
-            addCalls(graph, part[1], callsThrough(lines, "owner."), "AutonomySession");
-
-            for (String[] other : SESSION_PARTS)
-            {
-                if (other != part) betweenParts += addCalls(graph, part[1], callsThrough(lines, "owner." + other[0] + "."), other[1]);
-            }
-        }
+        int betweenParts = addParts(graph, SESSION, "AutonomySession", SESSION_PARTS, 0);
 
         assertTrue(SESSION_PARTS.length < 2 || betweenParts > 0, "no part asks another, so this checks no loop between them");
+
+        // The store's parts in the same graph: SetupBundles asks PageIndex, and both call the store back
+        assertTrue(addParts(graph, STORE, "AutonomyCompanionStore", STORE_PARTS, 2) > 0,
+            "no part of the store asks another, so this checks no loop between them");
 
         java.util.Set<String> finished = new java.util.HashSet<>();
 
@@ -230,6 +226,36 @@ public class testNoSelfRecursiveWrappers
 
             assertNull(loop, "calls between the session and its parts go round for ever: " + loop);
         }
+    }
+
+    /**
+     * Adds an owner's calls into its parts, theirs back into it and between them to the graph, each part checked for
+     * reaching itself through the owner; returns the calls between parts.  The owner calls a part through
+     * `part[ownerCalls] + "."`.
+     */
+    private static int addParts(java.util.Map<String, java.util.Set<String>> graph, String ownerFile, String ownerClass,
+        String[][] parts, int ownerCalls) throws java.io.IOException
+    {
+        List<String> owner = Files.readAllLines(new File(ownerFile).toPath(), StandardCharsets.UTF_8);
+        int betweenParts = 0;
+
+        for (String[] part : parts)
+        {
+            List<String> lines = partSource(part);
+
+            assertEquals(callsThrough(lines, "owner." + part[0] + ".").toString(), "{}",
+                part[1] + " reaches itself through owner." + part[0] + " instead of calling its own method");
+
+            addCalls(graph, ownerClass, callsThrough(owner, part[ownerCalls] + "."), part[1]);
+            addCalls(graph, part[1], callsThrough(lines, "owner."), ownerClass);
+
+            for (String[] other : parts)
+            {
+                if (other != part) betweenParts += addCalls(graph, part[1], callsThrough(lines, "owner." + other[0] + "."), other[1]);
+            }
+        }
+
+        return betweenParts;
     }
 
     /** Adds one class's calls into another to the graph; returns how many it added. */

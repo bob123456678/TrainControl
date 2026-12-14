@@ -951,7 +951,7 @@ public class testATrainMustStopAndCannotPassThrough
         assertTrue(reopened.moveTile(moved, approach), "the square did not move back");
 
         // An export carries it
-        JSONObject bundle = reopened.getStore().exportBundle(reopened.getStore().getActiveConfiguration());
+        JSONObject bundle = reopened.getStore().bundles().exportBundle(reopened.getStore().getActiveConfiguration());
 
         assertEquals(reopened.importBundle("Imported", bundle) >= 0, true, "the import failed");
 
