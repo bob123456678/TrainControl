@@ -238,38 +238,7 @@ public class AutonomyCompanionStore
     /** The squares that make a station unavailable while occupied, in the order they were added. */
     public List<TileKey> getBlockingPoints(TileKey station)
     {
-        return listOf(blockedPoints, station);
-    }
-
-    /** A station's list in one of the square-to-squares maps, as a copy without nulls; empty for none. */
-    private static List<TileKey> listOf(Map<TileKey, List<TileKey>> map, TileKey station)
-    {
-        List<TileKey> out = new ArrayList<>();
-
-        if (station == null) return out;
-
-        List<TileKey> keys = map.get(station);
-
-        if (keys != null) for (TileKey key : keys) if (key != null) out.add(key);
-
-        return out;
-    }
-
-    /** Every station with a list in one of the square-to-squares maps, against that list as `listOf` gives it. */
-    private static Map<TileKey, List<TileKey>> listsOf(Map<TileKey, List<TileKey>> map)
-    {
-        Map<TileKey, List<TileKey>> out = new LinkedHashMap<>();
-
-        for (TileKey station : map.keySet())
-        {
-            if (station == null) continue;
-
-            List<TileKey> squares = listOf(map, station);
-
-            if (!squares.isEmpty()) out.put(station, squares);
-        }
-
-        return out;
+        return SquareMaps.listOf(blockedPoints, station);
     }
 
     /** Replaces the squares that hold a station back; empty or null clears the restriction. */
@@ -277,30 +246,13 @@ public class AutonomyCompanionStore
     {
         // De-duplicated here rather than in the picker, and never the station itself: standing at a station already
         // decides whether it is free, so watching it from itself would leave nothing able to be sent there.
-        putList(blockedPoints, station, blockers, blocker -> blocker.equals(station));
-    }
-
-    /** Stores a station's list de-duplicated, without nulls or what `refused` turns away; empty clears it. */
-    private static void putList(Map<TileKey, List<TileKey>> into, TileKey station, List<TileKey> given,
-        Predicate<TileKey> refused)
-    {
-        if (station == null) return;
-
-        List<TileKey> keys = new ArrayList<>();
-
-        if (given != null)
-        {
-            for (TileKey one : given) if (one != null && !keys.contains(one) && !refused.test(one)) keys.add(one);
-        }
-
-        if (keys.isEmpty()) into.remove(station);
-        else into.put(station, keys);
+        SquareMaps.putList(blockedPoints, station, blockers, blocker -> blocker.equals(station));
     }
 
     /** Every station held back by something, against the squares watched for it. */
     public Map<TileKey, List<TileKey>> getBlockingPoints()
     {
-        return listsOf(blockedPoints);
+        return SquareMaps.listsOf(blockedPoints);
     }
 
     /**
@@ -2082,9 +2034,10 @@ public class AutonomyCompanionStore
                 {
                     captioned = new LinkedHashSet<>();
 
-                    for (String held : mine.keySet()) captioned.add(captionedOnItsPage(held, mine.get(held)));
+                    for (String held : mine.keySet()) captioned.add(SquareMaps.captionedOnItsPage(held,
+                        mine.get(held)));
 
-                    inners.sort(AutonomyCompanionStore::bySquare);
+                    inners.sort(SquareMaps::bySquare);
                 }
 
                 for (String inner : inners)
@@ -2095,7 +2048,8 @@ public class AutonomyCompanionStore
                         continue;
                     }
 
-                    if (captioned != null && !captioned.add(captionedOnItsPage(inner, ((JSONObject) value).get(inner))))
+                    if (captioned != null
+                        && !captioned.add(SquareMaps.captionedOnItsPage(inner, ((JSONObject) value).get(inner))))
                     {
                         continue;
                     }
@@ -2591,7 +2545,7 @@ public class AutonomyCompanionStore
             JSONObject points = configuration.getJSONObject("points");
             JSONObject renamedPoints = new JSONObject();
 
-            for (String key : points.keySet()) renamedPoints.put(rekeyOne(key, from, to), points.get(key));
+            for (String key : points.keySet()) renamedPoints.put(SquareMaps.rekeyOne(key, from, to), points.get(key));
 
             configuration.put("points", renamedPoints);
         }
@@ -2601,26 +2555,12 @@ public class AutonomyCompanionStore
 
         for (JSONObject configuration : configurations.values())
         {
-            renameStoredPoints(configuration, name ->
+            SquareMaps.renameStoredPoints(configuration, name ->
             {
                 java.util.regex.Matcher m = made.matcher(name);
 
                 return m.matches() ? to + " " + m.group(1) + (m.group(2) == null ? "" : m.group(2)) : name;
             });
-        }
-    }
-
-    /** Renames, in place, the Point names a configuration stores by name (timetable legs, standing trains). */
-    static void renameStoredPoints(JSONObject configuration, java.util.function.UnaryOperator<String> rename)
-    {
-        for (AutonomySession.NamedLeg leg : AutonomySession.legsOf(configuration))
-        {
-            for (int end = 0; end < 2; end++)
-            {
-                String name = leg.get(end), renamed = rename.apply(name);
-
-                if (!renamed.equals(name)) leg.set(end, renamed);
-            }
         }
     }
 
@@ -2667,7 +2607,7 @@ public class AutonomyCompanionStore
             {
                 int at = key.lastIndexOf('#');
 
-                if (isOnPage(at >= 0 ? key.substring(0, at) : key, page)) points.remove(key);
+                if (SquareMaps.isOnPage(at >= 0 ? key.substring(0, at) : key, page)) points.remove(key);
             }
         }
 
@@ -2681,20 +2621,6 @@ public class AutonomyCompanionStore
     public void forgetTiles(Collection<TileKey> tiles)
     {
         moveTiles(null, tiles);
-    }
-
-    private static Set<TileKey> asKeys(Collection<TileKey> tiles)
-    {
-        Set<TileKey> keys = new LinkedHashSet<>();
-
-        if (tiles == null) return keys;
-
-        for (TileKey tile : tiles)
-        {
-            if (tile != null) keys.add(tile);
-        }
-
-        return keys;
     }
 
     /**
@@ -2741,7 +2667,7 @@ public class AutonomyCompanionStore
         }
 
         // And the squares built over by something other than a move: a bulk column edit clears the whole destination.
-        for (TileKey over : asKeys(builtOver))
+        for (TileKey over : SquareMaps.asKeys(builtOver))
         {
             if (!byKey.containsKey(over)) landing.add(over);
         }
@@ -2787,7 +2713,7 @@ public class AutonomyCompanionStore
         // x,y"
         for (JSONObject configuration : configurations.values())
         {
-            renameStoredPoints(configuration, name ->
+            SquareMaps.renameStoredPoints(configuration, name ->
             {
                 for (Map.Entry<TileKey, TileKey> move : byKey.entrySet())
                 {
@@ -2831,7 +2757,7 @@ public class AutonomyCompanionStore
             for (String key : from.keySet())
             {
                 // Deep: setPointProperty writes straight into the object a shared snapshot would hold.
-                if (!isOnPage(key, page)) continue;
+                if (!SquareMaps.isOnPage(key, page)) continue;
 
                 Object value = from.get(key);
 
@@ -2869,7 +2795,7 @@ public class AutonomyCompanionStore
 
             for (String key : live.keySet())
             {
-                if (!isOnPage(key, page)) rebuilt.put(key, live.get(key));
+                if (!SquareMaps.isOnPage(key, page)) rebuilt.put(key, live.get(key));
             }
 
             JSONObject was = points.get(entry.getKey());
@@ -2890,170 +2816,6 @@ public class AutonomyCompanionStore
         }
     }
 
-    /** Whether a square is on a page (FR-013): a field comparison, not a split of the string on a colon (OB-071). */
-    private static boolean isOnPage(TileKey key, String page)
-    {
-        return key != null && key.getPage().equals(page);
-    }
-
-    /** Adds the squares of `from` on this page to `into`, read from a copy of `from`. */
-    private static void addOnPage(Collection<TileKey> from, String page, Set<TileKey> into)
-    {
-        for (TileKey key : new ArrayList<>(from)) if (isOnPage(key, page)) into.add(key);
-    }
-
-    /** Whether a stored key is on this page by what it PARSES to: a page may be called "Yard: Upper". */
-    private static boolean isOnPage(String key, String page)
-    {
-        TileKey parsed = key == null ? null : parseTileKey(key);
-
-        // A suffixed direction key ("page:x,y#state,index") belongs to the page of its square.
-        if (parsed == null && key != null && key.lastIndexOf('#') > 0)
-        {
-            parsed = parseTileKey(key.substring(0, key.lastIndexOf('#')));
-        }
-
-        return parsed != null && parsed.getPage().equals(page);
-    }
-
-    /** The same map with each list copied, so that nothing which edits a list in place can reach it. */
-    private static Map<TileKey, List<TileKey>> copyLists(Map<TileKey, List<TileKey>> from)
-    {
-        Map<TileKey, List<TileKey>> out = new LinkedHashMap<>();
-
-        if (from == null) return out;
-
-        for (Map.Entry<TileKey, List<TileKey>> entry : from.entrySet())
-        {
-            out.put(entry.getKey(), entry.getValue() == null
-                ? null : new ArrayList<>(entry.getValue()));
-        }
-
-        return out;
-    }
-
-    /** The entries of one collection on one page. */
-    private static <K extends SquareKeyed<K>, T> Map<K, T> onPage(Map<K, T> from, String page)
-    {
-        Map<K, T> out = new LinkedHashMap<>();
-
-        for (Map.Entry<K, T> entry : from.entrySet())
-        {
-            if (isOnPage(entry.getKey().square(), page)) out.put(entry.getKey(), entry.getValue());
-        }
-
-        return out;
-    }
-
-    /** One page's entries of a map whose VALUES are squares too: every entry that MENTIONS the page. */
-    private static Map<TileKey, TileKey> onPageEitherEnd(Map<TileKey, TileKey> from, String page)
-    {
-        Map<TileKey, TileKey> out = new LinkedHashMap<>();
-
-        for (Map.Entry<TileKey, TileKey> entry : from.entrySet())
-        {
-            if (isOnPage(entry.getKey(), page)
-                || (entry.getValue() != null && isOnPage(entry.getValue(), page)))
-            {
-                out.put(entry.getKey(), entry.getValue());
-            }
-        }
-
-        return out;
-    }
-
-    /** Whether a square, or any square on its list, is on the page. */
-    private static boolean mentionsPage(TileKey key, List<TileKey> held, String page)
-    {
-        if (isOnPage(key, page)) return true;
-
-        if (held != null) for (TileKey one : held) if (isOnPage(one, page)) return true;
-
-        return false;
-    }
-
-    /** The same, for a map of squares to LISTS of squares. */
-    private static Map<TileKey, List<TileKey>> onPageEitherEnd(
-        Map<TileKey, List<TileKey>> from, String page, boolean lists)
-    {
-        Map<TileKey, List<TileKey>> out = new LinkedHashMap<>();
-
-        for (Map.Entry<TileKey, List<TileKey>> entry : from.entrySet())
-        {
-            if (mentionsPage(entry.getKey(), entry.getValue(), page)) out.put(entry.getKey(), entry.getValue());
-        }
-
-        return out;
-    }
-
-    /** Puts back a page's entries where values are squares too: all MENTIONING the page go, then the snapshot. */
-    private static void putBackEitherEnd(Map<TileKey, TileKey> into, String page,
-        Map<TileKey, TileKey> was)
-    {
-        for (Iterator<Map.Entry<TileKey, TileKey>> pairs = into.entrySet().iterator();
-            pairs.hasNext();)
-        {
-            Map.Entry<TileKey, TileKey> pair = pairs.next();
-
-            if (isOnPage(pair.getKey(), page)
-                || (pair.getValue() != null && isOnPage(pair.getValue(), page)))
-            {
-                pairs.remove();
-            }
-        }
-
-        if (was != null) into.putAll(was);
-    }
-
-    /** The same, for a map of squares to LISTS of squares. */
-    private static void putBackEitherEnd(Map<TileKey, List<TileKey>> into, String page,
-        Map<TileKey, List<TileKey>> was, boolean lists)
-    {
-        for (Iterator<Map.Entry<TileKey, List<TileKey>>> pairs
-            = into.entrySet().iterator(); pairs.hasNext();)
-        {
-            Map.Entry<TileKey, List<TileKey>> pair = pairs.next();
-
-            if (mentionsPage(pair.getKey(), pair.getValue(), page)) pairs.remove();
-        }
-
-        if (was != null) into.putAll(was);
-    }
-
-    private static Set<TileKey> membersOnPage(Set<TileKey> from, String page)
-    {
-        Set<TileKey> out = new LinkedHashSet<>();
-
-        for (TileKey key : from)
-        {
-            if (isOnPage(key, page)) out.add(key);
-        }
-
-        return out;
-    }
-
-    /** Replaces one page's entries with what a snapshot remembered of them (null leaves it empty). */
-    private static <K extends SquareKeyed<K>, T> void putBack(Map<K, T> into, String page,
-        Map<K, T> was)
-    {
-        for (Iterator<K> keys = into.keySet().iterator(); keys.hasNext();)
-        {
-            if (isOnPage(keys.next().square(), page)) keys.remove();
-        }
-
-        if (was != null) into.putAll(was);
-    }
-
-    private static void putMembersBack(Set<TileKey> into, String page, Set<TileKey> was)
-    {
-        for (Iterator<TileKey> keys = into.iterator(); keys.hasNext();)
-        {
-            if (isOnPage(keys.next(), page)) keys.remove();
-        }
-
-        if (was != null) into.addAll(was);
-    }
-
     /**
      * The same for a set PAIRED ACROSS PAGES (`disabledPortals`): capture at either end, or undo restores half a pair.
      */
@@ -3063,7 +2825,7 @@ public class AutonomyCompanionStore
 
         for (TileKey key : from)
         {
-            if (isOnPage(key, page) || isOnPage(getPortalPartner(key), page)) out.add(key);
+            if (SquareMaps.isOnPage(key, page) || SquareMaps.isOnPage(getPortalPartner(key), page)) out.add(key);
         }
 
         return out;
@@ -3079,7 +2841,7 @@ public class AutonomyCompanionStore
         {
             TileKey key = keys.next();
 
-            if (isOnPage(key, page) || isOnPage(getPortalPartner(key), page)) keys.remove();
+            if (SquareMaps.isOnPage(key, page) || SquareMaps.isOnPage(getPortalPartner(key), page)) keys.remove();
         }
 
         if (was != null) into.addAll(was);
@@ -3114,44 +2876,6 @@ public class AutonomyCompanionStore
         }
 
         return any;
-    }
-
-    /** Follows dragged squares (FR-013) in two passes, so an entry moving ONTO a vacated square wins. */
-    private static <K extends SquareKeyed<K>, T> void moveKeys(Map<K, T> map,
-        Map<TileKey, TileKey> moves)
-    {
-        Map<K, T> out = new LinkedHashMap<>();
-
-        for (Map.Entry<K, T> entry : map.entrySet())
-        {
-            if (!moves.containsKey(entry.getKey().square())) out.put(entry.getKey(), entry.getValue());
-        }
-
-        for (Map.Entry<K, T> entry : map.entrySet())
-        {
-            TileKey to = moves.get(entry.getKey().square());
-
-            if (to != null) out.put(entry.getKey().withSquare(to), entry.getValue());
-        }
-
-        map.clear();
-        map.putAll(out);
-    }
-
-    /** The same for a set of squares. */
-    private static void moveMembers(Set<TileKey> set, Map<TileKey, TileKey> moves)
-    {
-        Set<TileKey> out = new LinkedHashSet<>();
-
-        for (TileKey key : set)
-        {
-            TileKey moved = moves.get(key);
-
-            out.add(moved == null ? key : moved);
-        }
-
-        set.clear();
-        set.addAll(out);
     }
 
     /** What a reconciliation found.  Nothing is acted on silently: a changing diagram should be visible. */
@@ -3237,14 +2961,14 @@ public class AutonomyCompanionStore
 
         for (TileKey tile : existing) keys.add(tile);
 
-        report.droppedTileProperties.addAll(asStrings(dropMissing(tileLengths, keys)));
-        report.droppedTileProperties.addAll(asStrings(dropMissing(tileDirections, keys)));
-        report.droppedTileProperties.addAll(asStrings(dropMissing(barredArrivals, keys)));
+        report.droppedTileProperties.addAll(SquareMaps.asStrings(SquareMaps.dropMissing(tileLengths, keys)));
+        report.droppedTileProperties.addAll(SquareMaps.asStrings(SquareMaps.dropMissing(tileDirections, keys)));
+        report.droppedTileProperties.addAll(SquareMaps.asStrings(SquareMaps.dropMissing(barredArrivals, keys)));
         // dropMissing tests the KEY; the VALUES are squares too, or a plain deletion leaves a pairing for whatever is
         // drawn there next to INHERIT.
-        report.droppedTileProperties.addAll(asStrings(dropMissing(stationSignals, keys)));
-        report.droppedTileProperties.addAll(asStrings(dropMissing(blockedPoints, keys)));
-        report.droppedTileProperties.addAll(asStrings(dropMissing(entrySignals, keys)));
+        report.droppedTileProperties.addAll(SquareMaps.asStrings(SquareMaps.dropMissing(stationSignals, keys)));
+        report.droppedTileProperties.addAll(SquareMaps.asStrings(SquareMaps.dropMissing(blockedPoints, keys)));
+        report.droppedTileProperties.addAll(SquareMaps.asStrings(SquareMaps.dropMissing(entrySignals, keys)));
 
         // A guard whose square is gone keeps its address, unreported (FR-326); one known by square alone goes, reported
         for (boolean entry : new boolean[] {true, false}) guards(entry).values().forEach(list -> list.stream()
@@ -3255,14 +2979,14 @@ public class AutonomyCompanionStore
 
         // And the squares a station is held back by: a restriction on a gone square cannot be satisfied and would be
         // INHERITED.
-        dropPointers(blockedPoints, blocker -> !keys.contains(blocker),
+        SquareMaps.dropPointers(blockedPoints, blocker -> !keys.contains(blocker),
             blocker -> report.droppedTileProperties.add("restriction watching " + blocker));
 
         // linkNames and disabledPortals, remembered BY SQUARE, would be INHERITED by the next link drawn there;
         // reported.
-        report.droppedTileProperties.addAll(asStrings(dropMissing(linkNames, keys)));
+        report.droppedTileProperties.addAll(SquareMaps.asStrings(SquareMaps.dropMissing(linkNames, keys)));
 
-        for (TileKey key : dropMissingMembers(disabledPortals, keys))
+        for (TileKey key : SquareMaps.dropMissingMembers(disabledPortals, keys))
         {
             report.droppedTileProperties.add("link switched off at " + key);
         }
@@ -3766,8 +3490,8 @@ public class AutonomyCompanionStore
 
         @Override void renamePage(String from, String to)
         {
-            followValues(square -> rekeyOne(square, from, to));
-            rekey(map, from, to);
+            followValues(square -> SquareMaps.rekeyOne(square, from, to));
+            SquareMaps.rekey(map, from, to);
         }
 
         @Override void move(Map<TileKey, TileKey> byKey)
@@ -3778,7 +3502,7 @@ public class AutonomyCompanionStore
 
                 return moved == null ? square : moved;
             });
-            moveKeys(map, byKey);
+            SquareMaps.moveKeys(map, byKey);
         }
 
         @Override boolean forget(Set<TileKey> squares, Map<TileKey, TileKey> arriving)
@@ -3790,12 +3514,12 @@ public class AutonomyCompanionStore
             return any;
         }
 
-        @Override Object snapshotOf(String page) { return onPage(map, page); }
+        @Override Object snapshotOf(String page) { return SquareMaps.onPage(map, page); }
 
         @Override @SuppressWarnings("unchecked")
         void restoreTo(String page, Object snapshot)
         {
-            putBack(map, page, (Map<K, V>) snapshot);
+            SquareMaps.putBack(map, page, (Map<K, V>) snapshot);
         }
 
         @Override void squaresOn(String page, Set<TileKey> into)
@@ -3804,7 +3528,7 @@ public class AutonomyCompanionStore
             {
                 TileKey bare = key == null ? null : key.square();
 
-                if (isOnPage(bare, page)) into.add(bare);
+                if (SquareMaps.isOnPage(bare, page)) into.add(bare);
             }
         }
     }
@@ -3886,18 +3610,18 @@ public class AutonomyCompanionStore
         }
 
         // BOTH ends: a portal's two halves are normally on different pages.
-        @Override Object snapshotOf(String page) { return onPageEitherEnd(map, page); }
+        @Override Object snapshotOf(String page) { return SquareMaps.onPageEitherEnd(map, page); }
 
         @Override @SuppressWarnings("unchecked")
         void restoreTo(String page, Object snapshot)
         {
-            putBackEitherEnd(map, page, (Map<TileKey, TileKey>) snapshot);
+            SquareMaps.putBackEitherEnd(map, page, (Map<TileKey, TileKey>) snapshot);
         }
 
         @Override void squaresOn(String page, Set<TileKey> into)
         {
             super.squaresOn(page, into);
-            addOnPage(map.values(), page, into);
+            SquareMaps.addOnPage(map.values(), page, into);
         }
     }
 
@@ -3923,19 +3647,19 @@ public class AutonomyCompanionStore
             boolean any = super.forget(squares, arriving);
 
             // A pointer at track that has been built over is one nothing can satisfy or clear.
-            return dropPointers(map, squares::contains, gone -> { }) | any;
+            return SquareMaps.dropPointers(map, squares::contains, gone -> { }) | any;
         }
 
         // BOTH ends: a station's protecting signal and a blocking point are routinely on another page.
         @Override Object snapshotOf(String page)
         {
-            return copyLists(onPageEitherEnd(map, page, true));
+            return SquareMaps.copyLists(SquareMaps.onPageEitherEnd(map, page, true));
         }
 
         @Override @SuppressWarnings("unchecked")
         void restoreTo(String page, Object snapshot)
         {
-            putBackEitherEnd(map, page, copyLists((Map<TileKey, List<TileKey>>) snapshot), true);
+            SquareMaps.putBackEitherEnd(map, page, SquareMaps.copyLists((Map<TileKey, List<TileKey>>) snapshot), true);
         }
 
         @Override void squaresOn(String page, Set<TileKey> into)
@@ -3944,7 +3668,7 @@ public class AutonomyCompanionStore
 
             for (List<TileKey> pointed : new ArrayList<>(map.values()))
             {
-                for (TileKey one : pointed) if (isOnPage(one, page)) into.add(one);
+                for (TileKey one : pointed) if (SquareMaps.isOnPage(one, page)) into.add(one);
             }
         }
     }
@@ -4026,21 +3750,24 @@ public class AutonomyCompanionStore
         @Override Object snapshotOf(String page)
         {
             Map<TileKey, List<GuardSignal>> out = new LinkedHashMap<>(map);
-            out.entrySet().removeIf(entry -> !mentionsPage(entry.getKey(), squaresOf(entry.getValue()), page));
+            out.entrySet().removeIf(entry -> !SquareMaps.mentionsPage(entry.getKey(), squaresOf(entry.getValue()),
+                page));
             return out;
         }
 
         @Override @SuppressWarnings("unchecked")
         void restoreTo(String page, Object snapshot)
         {
-            map.entrySet().removeIf(entry -> mentionsPage(entry.getKey(), squaresOf(entry.getValue()), page));
+            map.entrySet().removeIf(entry -> SquareMaps.mentionsPage(entry.getKey(), squaresOf(entry.getValue()),
+                page));
             if (snapshot != null) map.putAll((Map<TileKey, List<GuardSignal>>) snapshot);
         }
 
         @Override void squaresOn(String page, Set<TileKey> into)
         {
             super.squaresOn(page, into);
-            map.values().forEach(guards -> squaresOf(guards).stream().filter(one -> isOnPage(one, page)).forEach(into::add));
+            map.values().forEach(guards -> squaresOf(guards).stream().filter(one -> SquareMaps.isOnPage(one, page))
+                .forEach(into::add));
         }
     }
 
@@ -4083,13 +3810,13 @@ public class AutonomyCompanionStore
         {
             Set<TileKey> renamed = new LinkedHashSet<>();
 
-            for (TileKey key : set) renamed.add(rekeyOne(key, from, to));
+            for (TileKey key : set) renamed.add(SquareMaps.rekeyOne(key, from, to));
 
             set.clear();
             set.addAll(renamed);
         }
 
-        @Override void move(Map<TileKey, TileKey> byKey) { moveMembers(set, byKey); }
+        @Override void move(Map<TileKey, TileKey> byKey) { SquareMaps.moveMembers(set, byKey); }
 
         @Override boolean forget(Set<TileKey> squares, Map<TileKey, TileKey> arriving)
         {
@@ -4098,7 +3825,7 @@ public class AutonomyCompanionStore
 
         @Override Object snapshotOf(String page)
         {
-            return paired ? membersOnPageEitherEnd(set, page) : membersOnPage(set, page);
+            return paired ? membersOnPageEitherEnd(set, page) : SquareMaps.membersOnPage(set, page);
         }
 
         @Override @SuppressWarnings("unchecked")
@@ -4106,12 +3833,12 @@ public class AutonomyCompanionStore
         {
             if (paired) putPairedMembersBack(set, page, (Set<TileKey>) snapshot);
 
-            else putMembersBack(set, page, (Set<TileKey>) snapshot);
+            else SquareMaps.putMembersBack(set, page, (Set<TileKey>) snapshot);
         }
 
         @Override void squaresOn(String page, Set<TileKey> into)
         {
-            addOnPage(set, page, into);
+            SquareMaps.addOnPage(set, page, into);
         }
     }
 
@@ -4697,34 +4424,6 @@ public class AutonomyCompanionStore
         return dropped;
     }
 
-    /** A station together with the page a caption of it sits on, as one value to be compared. */
-    private static String captionedOnItsPage(String captionKey, Object station)
-    {
-        TileKey square = parseTileKey(captionKey);
-
-        return station + "\n" + (square == null ? "" : square.getPage());
-    }
-
-    /** File keys in square order: page id as text ("10" before "2"), row, column; non-square keys last. */
-    private static int bySquare(String a, String b)
-    {
-        TileKey first = parseTileKey(a);
-        TileKey second = parseTileKey(b);
-
-        if (first == null || second == null)
-        {
-            return first == null && second == null ? a.compareTo(b) : first == null ? 1 : -1;
-        }
-
-        int byPage = first.getPage().compareTo(second.getPage());
-
-        if (byPage != 0) return byPage;
-
-        int byRow = Integer.compare(first.getY(), second.getY());
-
-        return byRow != 0 ? byRow : Integer.compare(first.getX(), second.getX());
-    }
-
     // Public: the session prunes stale point data by tile, and has to be able to read the page out of a stored key to tell
     // "this square is gone" from "this square is on a page autonomy was told to ignore".
     public static TileKey parseTileKey(String key)
@@ -4746,126 +4445,6 @@ public class AutonomyCompanionStore
         {
             return null;
         }
-    }
-
-    /** The same square on a renamed page, or the square unchanged (FR-013). */
-    private static TileKey rekeyOne(TileKey key, String fromPage, String toPage)
-    {
-        if (key == null) return null;
-
-        return key.getPage().equals(fromPage) ? new TileKey(toPage, key.getX(), key.getY()) : key;
-    }
-
-    /**
-     * The same key on a renamed page, by isOnPage's rule: renaming "Yard" must not rewrite the keys of "Yard: Upper".
-     */
-    private static String rekeyOne(String key, String fromPage, String toPage)
-    {
-        if (key == null) return null;
-
-        // The suffix, where there is one, is carried across untouched
-        int hash = key.lastIndexOf('#');
-
-        String square = hash > 0 ? key.substring(0, hash) : key;
-        String suffix = hash > 0 ? key.substring(hash) : "";
-
-        TileKey parsed = parseTileKey(square);
-
-        if (parsed == null || !parsed.getPage().equals(fromPage)) return key;
-
-        return toPage + ":" + parsed.getX() + "," + parsed.getY() + suffix;
-    }
-
-    /** Moves a collection's entries from one page name to another. */
-    private static <K extends SquareKeyed<K>, T> void rekey(Map<K, T> map, String fromPage,
-        String toPage)
-    {
-        Map<K, T> renamed = new LinkedHashMap<>();
-
-        for (Map.Entry<K, T> entry : map.entrySet())
-        {
-            renamed.put(
-                entry.getKey().withSquare(rekeyOne(entry.getKey().square(), fromPage, toPage)),
-                entry.getValue());
-        }
-
-        map.clear();
-        map.putAll(renamed);
-    }
-
-    /** Keys, as the strings a report shows a person (FR-013): the one door where a key becomes its printed form. */
-    private static <K> List<String> asStrings(List<K> keys)
-    {
-        List<String> out = new ArrayList<>();
-
-        for (K key : keys) out.add(key.toString());
-
-        return out;
-    }
-
-    /** The same, for a plain set of squares: the ones that were dropped. */
-    private static List<TileKey> dropMissingMembers(Set<TileKey> members, Set<TileKey> existing)
-    {
-        List<TileKey> gone = new ArrayList<>();
-
-        for (TileKey key : members)
-        {
-            if (!existing.contains(key)) gone.add(key);
-        }
-
-        members.removeAll(gone);
-
-        return gone;
-    }
-
-    /** Forgets a collection's entries whose square is no longer on the diagram, answering the keys dropped. */
-    private static <K extends SquareKeyed<K>, T> List<K> dropMissing(Map<K, T> map,
-        Set<TileKey> existing)
-    {
-        List<K> gone = new ArrayList<>();
-
-        for (K key : map.keySet())
-        {
-            if (!existing.contains(key.square())) gone.add(key);
-        }
-
-        for (K key : gone) map.remove(key);
-
-        return gone;
-    }
-
-    /** Drops pointers at gone squares, and entries left empty, telling `dropped` each; true if any went. */
-    private static boolean dropPointers(Map<TileKey, List<TileKey>> map,
-        Predicate<TileKey> gone, java.util.function.Consumer<TileKey> dropped)
-    {
-        boolean any = false;
-
-        for (Iterator<Map.Entry<TileKey, List<TileKey>>> pairs
-            = map.entrySet().iterator(); pairs.hasNext();)
-        {
-            Map.Entry<TileKey, List<TileKey>> pair = pairs.next();
-
-            List<TileKey> kept = new ArrayList<>();
-
-            for (TileKey pointer : pair.getValue())
-            {
-                if (!gone.test(pointer)) kept.add(pointer);
-                else
-                {
-                    dropped.accept(pointer);
-                    any = true;
-                }
-            }
-
-            if (kept.isEmpty())
-            {
-                pairs.remove();
-                any = true;
-            }
-            else pair.setValue(kept);
-        }
-
-        return any;
     }
 
     /**
