@@ -103,6 +103,7 @@ Not: `// OB-271 (2026-09-14): Adam reported ... Round 112 found ...; RSA61-B2 wi
 - Answer your own questions from the repository first: this file, the brief, `docs/reference/behaviour.md` (the index
   of the area files in `docs/reference/behaviour/`), `triagedb.py show <id>`; for a refactor, `docs/refactoring.md`.
   Ask only for a decision that is Adam's.
+- Where a change goes, which layer it may reach and which door it must use: `docs/architecture.md`.
 - Report what changed, the evidence (red, green, the Total lines), and what is left.  No screenshots unless asked.
 
 ## Working here
