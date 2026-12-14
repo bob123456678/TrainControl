@@ -280,10 +280,7 @@ public class AutonomyCompanionStore
         putList(blockedPoints, station, blockers, blocker -> blocker.equals(station));
     }
 
-    /**
-     * Stores a station's list in one of the square-to-squares maps, de-duplicated, without nulls or what `refused`
-     * turns away; an empty list clears the station's entry.
-     */
+    /** Stores a station's list de-duplicated, without nulls or what `refused` turns away; empty clears it. */
     private static void putList(Map<TileKey, List<TileKey>> into, TileKey station, List<TileKey> given,
         Predicate<TileKey> refused)
     {
@@ -2613,10 +2610,7 @@ public class AutonomyCompanionStore
         }
     }
 
-    /**
-     * Every Point name a configuration stores by name (timetable legs, standing trains' roads) through a rename, in
-     * place; the rest is keyed by square.
-     */
+    /** Renames, in place, the Point names a configuration stores by name (timetable legs, standing trains). */
     static void renameStoredPoints(JSONObject configuration, java.util.function.UnaryOperator<String> rename)
     {
         for (AutonomySession.NamedLeg leg : AutonomySession.legsOf(configuration))
@@ -2908,10 +2902,7 @@ public class AutonomyCompanionStore
         for (TileKey key : new ArrayList<>(from)) if (isOnPage(key, page)) into.add(key);
     }
 
-    /**
-     * Whether a stored key belongs to this page by what it PARSES to: a page may be called "Yard: Upper"; parseTileKey
-     * splits on the LAST colon.
-     */
+    /** Whether a stored key is on this page by what it PARSES to: a page may be called "Yard: Upper". */
     private static boolean isOnPage(String key, String page)
     {
         TileKey parsed = key == null ? null : parseTileKey(key);
@@ -2954,10 +2945,7 @@ public class AutonomyCompanionStore
         return out;
     }
 
-    /**
-     * One page's entries from a map whose VALUES are squares too: portals, signals and blocked points cross pages, so
-     * every entry that MENTIONS the page is captured.
-     */
+    /** One page's entries of a map whose VALUES are squares too: every entry that MENTIONS the page. */
     private static Map<TileKey, TileKey> onPageEitherEnd(Map<TileKey, TileKey> from, String page)
     {
         Map<TileKey, TileKey> out = new LinkedHashMap<>();
@@ -2998,10 +2986,7 @@ public class AutonomyCompanionStore
         return out;
     }
 
-    /**
-     * Puts back a page's entries where values are squares too: everything MENTIONING the page goes, then the snapshot
-     * returns, so no entry dangles.
-     */
+    /** Puts back a page's entries where values are squares too: all MENTIONING the page go, then the snapshot. */
     private static void putBackEitherEnd(Map<TileKey, TileKey> into, String page,
         Map<TileKey, TileKey> was)
     {
@@ -3131,10 +3116,7 @@ public class AutonomyCompanionStore
         return any;
     }
 
-    /**
-     * Follows squares dragged to new coordinates, moved keys winning over ones that stayed; the rest of a key travels
-     * unchanged (FR-013).  Two passes, so an entry moving ONTO a square being vacated is not overwritten.
-     */
+    /** Follows dragged squares (FR-013) in two passes, so an entry moving ONTO a vacated square wins. */
     private static <K extends SquareKeyed<K>, T> void moveKeys(Map<K, T> map,
         Map<TileKey, TileKey> moves)
     {
@@ -4723,10 +4705,7 @@ public class AutonomyCompanionStore
         return station + "\n" + (square == null ? "" : square.getPage());
     }
 
-    /**
-     * Two file keys in square order: page id as text ("10" before "2"), then row, then column; a non-square key comes
-     * after.
-     */
+    /** File keys in square order: page id as text ("10" before "2"), row, column; non-square keys last. */
     private static int bySquare(String a, String b)
     {
         TileKey first = parseTileKey(a);
@@ -4855,10 +4834,7 @@ public class AutonomyCompanionStore
         return gone;
     }
 
-    /**
-     * Drops pointers at gone squares from each list of a square-to-squares collection, and entries left empty, telling
-     * `dropped` each; true if anything went.  A NEW list each time.
-     */
+    /** Drops pointers at gone squares, and entries left empty, telling `dropped` each; true if any went. */
     private static boolean dropPointers(Map<TileKey, List<TileKey>> map,
         Predicate<TileKey> gone, java.util.function.Consumer<TileKey> dropped)
     {
