@@ -1102,7 +1102,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
     @Test
     public void testEachArcOfADoubleCurveIsItsOwnPieceOfMetal() throws IOException
     {
-        session.open(Arrays.asList(doubleCurveCrossroads()));
+        session.open(Arrays.asList(doubleCurveCrossroads(0)));
         session.initialize("OB-609");
 
         TileKey curve = aStationAmongTurningStations();
@@ -1183,14 +1183,9 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
     {
         for (int orientation = 0; orientation < 4; orientation++)
         {
-            session = new AutonomySession(layout);
+            LayoutDiagram page = aStationAmongTurningStationsTurned(orientation);
 
-            LayoutDiagram page = doubleCurveCrossroads(orientation);
-
-            session.open(Arrays.asList(page));
-            session.initialize("reached " + orientation);
-
-            TileKey curve = aStationAmongTurningStations();
+            TileKey curve = onMain(2, 2);
 
             for (Side side : contactRoadOnTheArt(page.getComponent(2, 2), orientation))
             {
@@ -1217,26 +1212,18 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
     {
         LayoutDiagram page = doubleCurveCrossroads(0);
 
-        session.open(Arrays.asList(page));
-        session.initialize("barred");
-
-        TileKey curve = onMain(2, 2);
-
-        session.setStation(curve, true);
-
         Set<Side> contact = contactRoadOnTheArt(page.getComponent(2, 2), 0);
 
         assertFalse(contact.contains(Side.W), "precondition: the west side is on the contact's curve");
 
-        // As an older version saved it, straight to the file: the session's own save drops sides that no longer exist
-        session.getStore().setBarredArrivals(curve, java.util.EnumSet.of(Side.W));
-        session.getStore().save();
+        // Straight to the file: the session's own save drops sides that no longer exist
+        AutonomySession reopened = reopenedAfter(page, curve ->
+        {
+            session.setStation(curve, true);
+            session.getStore().setBarredArrivals(curve, java.util.EnumSet.of(Side.W));
+        });
 
-        AutonomySession reopened = new AutonomySession(layout);
-
-        reopened.open(Arrays.asList(page));
-
-        List<String> said = reopened.takeSquaresBroughtToTheirArrows();
+        TileKey curve = onMain(2, 2);
 
         assertTrue(reopened.getBarredArrivals(curve).isEmpty(), "the bar on the curve without the contact is still"
             + " counted: " + reopened.getBarredArrivals(curve));
@@ -1244,8 +1231,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
         assertEquals(new LinkedHashSet<>(reopened.arrivalSides(curve)), contact, "the station's ways in are not its"
             + " contact curve's");
 
-        assertTrue(said.contains(org.traincontrol.util.I18n.f("autosetup.log.arrivalOffTheContact",
-            reopened.describeTile(curve), "2,2", "main")), "the load does not say the bar is ignored: " + said);
+        assertEquals(said(reopened, "arrivalOffTheContact"), 1, "the load does not say the bar is ignored");
     }
 
     /**
@@ -1258,29 +1244,18 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
     @Test
     public void testTrainsListedOnADoubleCurvesOtherCurveAreSaidOnceAndDroppedOnSave() throws Exception
     {
-        LayoutDiagram page = doubleCurveCrossroads(0);
+        AutonomySession reopened = reopenedAfter(doubleCurveCrossroads(0), curve ->
+        {
+            session.setStation(curve, true);
+            session.setWhichTrains(curve, Side.W, false, AutonomySession.WhichTrains.WHITELIST, Arrays.asList("Somebody"));
 
-        session.open(Arrays.asList(page));
-        session.initialize("listed");
+            assertTrue(session.hasTrainsBySide(curve), "precondition: the station has no trains listed by side");
+        });
 
         TileKey curve = onMain(2, 2);
 
-        session.setStation(curve, true);
-        session.setWhichTrains(curve, Side.W, false, AutonomySession.WhichTrains.WHITELIST, Arrays.asList("Somebody"));
-
-        assertTrue(session.hasTrainsBySide(curve), "precondition: the station has no trains listed by side");
-
-        session.getStore().save();
-
-        AutonomySession reopened = new AutonomySession(layout);
-
-        reopened.open(Arrays.asList(page));
-
-        List<String> said = reopened.takeSquaresBroughtToTheirArrows();
-
-        assertEquals(java.util.Collections.frequency(said, org.traincontrol.util.I18n.f("autosetup.log.arrivalOffTheContact",
-            reopened.describeTile(curve), "2,2", "main")), 1, "the load does not say once that the trains listed by the"
-            + " curve without the contact are ignored: " + said);
+        assertEquals(said(reopened, "arrivalOffTheContact"), 1, "the load does not say once that the trains listed by"
+            + " the curve without the contact are ignored");
         assertTrue(reopened.takeSquaresBroughtToTheirArrows().isEmpty(), "the load says it twice");
 
         reopened.save();
@@ -1300,20 +1275,13 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
     {
         for (int orientation = 0; orientation < 4; orientation++)
         {
-            session = new AutonomySession(layout);
-
-            LayoutDiagram page = doubleCurveCrossroads(orientation);
-
-            session.open(Arrays.asList(page));
-            session.initialize("leaves " + orientation);
-
-            TileKey curve = aStationAmongTurningStations();
+            LayoutDiagram page = aStationAmongTurningStationsTurned(orientation);
 
             Set<Side> contact = contactRoadOnTheArt(page.getComponent(2, 2), orientation), left = new LinkedHashSet<>();
 
             for (org.traincontrol.automationui.GraphReducer.ReducedEdge edge : session.getReducer().getEdges())
             {
-                if (curve.equals(edge.getStart())) left.add(edge.getExitSide());
+                if (onMain(2, 2).equals(edge.getStart())) left.add(edge.getExitSide());
             }
 
             assertEquals(left, contact, "a double-curve station turned " + orientation + " is left by other sides than its"
@@ -1331,38 +1299,44 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
     @Test
     public void testADoubleCurveWithTrackOnItsOtherCurveOnlyIsNoStop() throws Exception
     {
-        LayoutDiagram page = new LayoutDiagram("main", 6, 6, null, null);
-
-        Diagrams.put(page, componentType.FEEDBACK, 2, 1, 1, 21, 21);
-        Diagrams.feedback(page, 1, 2, 22, 22);
-        page.addComponent(componentType.FEEDBACK_DOUBLE_CURVE, 2, 2, 0, 0, 25, 25, accessoryDecoderType.MM2, null);
-        page.setPageId("1");
+        LayoutDiagram page = doubleCurveTrackedNorthAndWest(0);
 
         Set<Side> contact = contactRoadOnTheArt(page.getComponent(2, 2), 0);
 
         assertFalse(contact.contains(Side.N) || contact.contains(Side.W), "precondition: the track is on the contact's"
             + " curve " + contact);
 
+        AutonomySession reopened = reopenedAfter(page, curve -> session.getStore().setStation(curve, true));
+
+        assertFalse(reopened.getReducer().getPoints().containsKey(onMain(2, 2)), "the double curve is still a Point");
+        assertEquals(reopened.getReducer().getIsolatedFeedbackTiles(), 1, "the double curve is not an isolated sensor");
+
+        assertEquals(said(reopened, "stationOffTheContact"), 1, "the load does not say the station is no longer a stop");
+    }
+
+    /** The page's setup with what `older` wrote of the double curve at 2,2 as an older version saved it, reopened. */
+    private AutonomySession reopenedAfter(LayoutDiagram page, java.util.function.Consumer<TileKey> older) throws IOException
+    {
         session.open(Arrays.asList(page));
-        session.initialize("other curve only");
+        session.initialize("older");
 
-        TileKey curve = onMain(2, 2);
-
-        // As an older version saved it, a station
-        session.getStore().setStation(curve, true);
+        older.accept(onMain(2, 2));
         session.getStore().save();
 
         AutonomySession reopened = new AutonomySession(layout);
 
         reopened.open(Arrays.asList(page));
 
-        assertFalse(reopened.getReducer().getPoints().containsKey(curve), "the double curve is still a Point");
-        assertEquals(reopened.getReducer().getIsolatedFeedbackTiles(), 1, "the double curve is not an isolated sensor");
+        return reopened;
+    }
 
+    /** How often the load said its `autosetup.log.` sentence of this name for the double curve at 2,2. */
+    private static int said(AutonomySession reopened, String name)
+    {
         List<String> said = reopened.takeSquaresBroughtToTheirArrows();
 
-        assertTrue(said.contains(org.traincontrol.util.I18n.f("autosetup.log.stationOffTheContact",
-            reopened.describeTile(curve), "2,2", "main")), "the load does not say the station is no longer a stop: " + said);
+        return java.util.Collections.frequency(said, org.traincontrol.util.I18n.f("autosetup.log." + name,
+            reopened.describeTile(new TileKey("main", 2, 2)), "2,2", "main"));
     }
 
     /**
@@ -1536,6 +1510,21 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
         }
     }
 
+    /** {@link #aStationAmongTurningStations} on the crossroads turned to `orientation`, in a fresh session. */
+    private LayoutDiagram aStationAmongTurningStationsTurned(int orientation) throws IOException
+    {
+        session = new AutonomySession(layout);
+
+        LayoutDiagram page = doubleCurveCrossroads(orientation);
+
+        session.open(Arrays.asList(page));
+        session.initialize("turned " + orientation);
+
+        aStationAmongTurningStations();
+
+        return page;
+    }
+
     /** The double curve made a station, among four stations trains may turn at, so that every way round it is run. */
     private TileKey aStationAmongTurningStations()
     {
@@ -1552,25 +1541,8 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
         return curve;
     }
 
-    /** A double-curve sensor with track on both of its arcs: north, west, east and south all reachable. */
-    private LayoutDiagram doubleCurveCrossroads() throws IOException
-    {
-        LayoutDiagram page = new LayoutDiagram("main", 6, 6, null, null);
-
-        Diagrams.put(page, componentType.FEEDBACK, 2, 1, 1, 21, 21);
-        Diagrams.feedback(page, 1, 2, 22, 22);
-        page.addComponent(componentType.FEEDBACK_DOUBLE_CURVE, 2, 2, 0, 0, 25, 25,
-            accessoryDecoderType.MM2, null);
-        Diagrams.feedback(page, 3, 2, 23, 23);
-        Diagrams.put(page, componentType.FEEDBACK, 2, 3, 1, 24, 24);
-
-        page.setPageId("1");
-
-        return page;
-    }
-
-    /** The same, the double curve turned to `orientation` - every orientation has track on all four sides. */
-    private LayoutDiagram doubleCurveCrossroads(int orientation) throws IOException
+    /** A double-curve sensor turned to `orientation` with track on its north and west sides only. */
+    private LayoutDiagram doubleCurveTrackedNorthAndWest(int orientation) throws IOException
     {
         LayoutDiagram page = new LayoutDiagram("main", 6, 6, null, null);
 
@@ -1578,10 +1550,19 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
         Diagrams.feedback(page, 1, 2, 22, 22);
         page.addComponent(componentType.FEEDBACK_DOUBLE_CURVE, 2, 2, orientation, 0, 25, 25,
             accessoryDecoderType.MM2, null);
-        Diagrams.feedback(page, 3, 2, 23, 23);
-        Diagrams.put(page, componentType.FEEDBACK, 2, 3, 1, 24, 24);
 
         page.setPageId("1");
+
+        return page;
+    }
+
+    /** The same with track east and south too: on both of its arcs, in every orientation. */
+    private LayoutDiagram doubleCurveCrossroads(int orientation) throws IOException
+    {
+        LayoutDiagram page = doubleCurveTrackedNorthAndWest(orientation);
+
+        Diagrams.feedback(page, 3, 2, 23, 23);
+        Diagrams.put(page, componentType.FEEDBACK, 2, 3, 1, 24, 24);
 
         return page;
     }
