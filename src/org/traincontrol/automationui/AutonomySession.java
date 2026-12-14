@@ -343,10 +343,7 @@ public class AutonomySession
     private Map<TileKey, String> broughtToTheirArrows = new LinkedHashMap<>();
     private List<String> offTheContact = new ArrayList<>();
 
-    /**
-     * A sentence per double-curve station with track only on its road without the contact, no longer a stop, or with
-     * arrivals barred or trains listed by a side of that road, ignored (OB-609).
-     */
+    /** A sentence per double-curve station with track only, or settings, by its road without the contact (OB-609). */
     private List<String> arrivalsOffTheContact()
     {
         List<String> out = new ArrayList<>();
@@ -559,7 +556,6 @@ public class AutonomySession
 
             if (live.size() != entry.getValue().size()) store.setBarredArrivals(entry.getKey(), live);
         }
-
         // And trains listed by a side of a double curve's road without the contact (OB-609)
         graph.getTiles().forEach((square, component) ->
         {
