@@ -7070,8 +7070,8 @@ public class testStationSettingsWindow
     }
 
     /**
-     * The head the diagram puts the barred chevron of this side on, from the places `paintArrivals` may: a quarter of
-     * the square along the edge (a fifth where two share a corner), to either side; the one drawn as the diagram does.
+     * The head the diagram puts the barred chevron of this side on, from the places `paintArrivals` may: 5/16 of the
+     * square along the edge (a fifth where two share a corner), to either side; the one drawn as the diagram does.
      */
     private static Path2D whereTheBarredOneIs(List<TileAnnotation.Mark> roads, TilePorts.Side side, int size)
     {
@@ -7083,7 +7083,7 @@ public class testStationSettingsWindow
         Path2D best = null;
         int fewest = Integer.MAX_VALUE;
 
-        for (double along : new double[] {size / 4.0, -size / 4.0, size / 5.0, -size / 5.0})
+        for (double along : new double[] {size * 5 / 16.0, -size * 5 / 16.0, size / 5.0, -size / 5.0})
         {
             double[] aside = {-in[1] * Math.signum(along), in[0] * Math.signum(along)};
             Path2D head = TileAnnotation.arrivalShape(at[0] + in[0] * 1.5 + aside[0] * Math.abs(along),
