@@ -832,7 +832,7 @@ public final class StandingTrains
 
             Point end = e.getEnd();
 
-            if (end.getCurrentLocomotive() == loc && (end.isDestination() || owner.isABarredCopyOfAStation(end)))
+            if (end.getCurrentLocomotive() == loc && (end.isDestination() || owner.journeys().isABarredCopyOfAStation(end)))
             {
                 ahead.add(end);
             }
@@ -850,7 +850,7 @@ public final class StandingTrains
             {
                 Point reached = milestones.get(i);
 
-                if (reached.hasS88() && (reached.isDestination() || owner.isABarredCopyOfAStation(reached)))
+                if (reached.hasS88() && (reached.isDestination() || owner.journeys().isABarredCopyOfAStation(reached)))
                 {
                     return reached;
                 }

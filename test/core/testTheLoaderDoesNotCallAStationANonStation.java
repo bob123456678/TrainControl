@@ -128,7 +128,7 @@ public class testTheLoaderDoesNotCallAStationANonStation
 
         assertTrue(loaded.isValid(), "precondition: the blessed build with two trains placed does not load");
 
-        assertTrue(loaded.isABarredCopyOfAStation(loaded.getPoint(BARRED)), "precondition: " + BARRED + " is not"
+        assertTrue(loaded.journeys().isABarredCopyOfAStation(loaded.getPoint(BARRED)), "precondition: " + BARRED + " is not"
             + " a barred copy of a station once loaded");
 
         String barredWarning = I18n.f("autolayout.warnLocomotivePlacedOnNonStation", onTheBarredCopy);

@@ -371,7 +371,7 @@ public class testNonAtomicRoutesNeedTheirLengths
 
     /**
      * Every door that dispatches a train asks the gate, and this is the list: the release lives in
-     * `Layout.executePathInternal`, which Execute Timetable, Return Home and the hand dispatch reach without Start.  A
+     * `Journeys.executePathInternal`, which Execute Timetable, Return Home and the hand dispatch reach without Start.  A
      * source-shape rule only knows the doors it names, so a new door must be added here.  Execute Timetable and Return
      * Home ask it through their shared start, before its claim.  That a failing gate stops each run door is held by
      * behavior: `regression.testTheRunDoorsShareOneStart` (Start, Return Home) and

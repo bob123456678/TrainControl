@@ -49,7 +49,7 @@ public final class ManualReversalPrompt
 
         // A JOURNEY THAT ENDS AT A TERMINUS IS NOT ASKED ABOUT AT ALL.
         //
-        // `Layout.shouldReverseAt` answers a journey to a terminus from the flag and ignores any policy: the reversal
+        // `Journeys.shouldReverseAt` answers a journey to a terminus from the flag and ignores any policy: the reversal
         // on the way is how a train backs into a terminus (MT-245).
         if (path != null && !path.isEmpty())
         {
@@ -75,7 +75,7 @@ public final class ManualReversalPrompt
 
         // AND A TRAIN THAT CANNOT REVERSE IS NOT ASKED (MT-368): a may-turn square is a preference, and a locomotive
         // that may not run backwards has none.  The setup's `mayTurnTiles()` fires here, the graph's `hasAWayThrough`
-        // on arrival (`Layout.turnsOnArrival`).
+        // on arrival (`Journeys.turnsOnArrival`).
         if (first != null && loc != null && !loc.isReversible()) return KEEP_DIRECTION;
 
         // Nothing on this journey turns anybody, so nothing is asked and nothing is carried.
@@ -97,7 +97,7 @@ public final class ManualReversalPrompt
             @Override
             public boolean asksAbout(Point at)
             {
-                // The destination only: `Layout.shouldReverseAt` reads this to tell a turn the operator has a say over
+                // The destination only: `Journeys.shouldReverseAt` reads this to tell a turn the operator has a say over
                 // from one the route requires.
                 //
                 // Which squares the operator has a say over, not what the answer acts on: folding the answer in
@@ -127,8 +127,8 @@ public final class ManualReversalPrompt
         if (arrival == null || !asking.asksAbout(arrival)) return null;
 
         // NOT WHERE THE ANSWER COULD NOT BE HONORED: no copy of the square faces on from the way the train comes, so
-        // the arrival turns it whatever is said (`Layout.turnsOnArrival`).
-        if (railway != null && railway.noCopyFacesOnFrom(arrival, path.get(path.size() - 1).getStart())) return null;
+        // the arrival turns it whatever is said (`Journeys.turnsOnArrival`).
+        if (railway != null && railway.journeys().noCopyFacesOnFrom(arrival, path.get(path.size() - 1).getStart())) return null;
 
         return arrival;
     }

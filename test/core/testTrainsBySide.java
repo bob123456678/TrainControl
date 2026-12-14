@@ -159,8 +159,8 @@ public class testTrainsBySide
      *
      * MUTATION: put back `e.getStart().excludes(loc) && !isAStationSquare(e.getStart())` in `Layout.isPathClear` and Q
      * runs east to west; drop the through cell from `Point.excludes` and Q is offered the plain copy; have
-     * `Layout.setsOffFrom` answer `standing` and Q standing on the plain copy has no route; drop the through cell's
-     * test from `Layout.turningCopyBarring` and MX 26 standing there is turned rather than let carry on west.
+     * `Journeys.setsOffFrom` answer `standing` and Q standing on the plain copy has no route; drop the through cell's
+     * test from `Journeys.turningCopyBarring` and MX 26 standing there is turned rather than let carry on west.
      */
     @Test
     public void testTheSt31RuleRunsEndToEnd() throws Exception
@@ -249,7 +249,7 @@ public class testTrainsBySide
      * On a square that is no station, the run-through cells give per-direction passing: every train west to east, only
      * MX 26 east to west.  Its stop cells mean nothing; cells that agree again are the one list again.
      *
-     * MUTATION: have `Layout.barsPassing` read the one list on every point and this fails.
+     * MUTATION: have `Journeys.barsPassing` read the one list on every point and this fails.
      */
     @Test
     public void testANonStationLetsTrainsThroughOneWayOnly() throws Exception
@@ -388,10 +388,10 @@ public class testTrainsBySide
      * A train standing on the plain copy that may not run through sets off by turning where it may (D222): Q's trip
      * leaves back east, turned; a train that cannot reverse stays, and why it does not move names the square.
      *
-     * MUTATION: take `turnsToSetOff` out of `Layout.executePathInternal` and Q's trip is refused, or its re-stand and Q
+     * MUTATION: take `turnsToSetOff` out of `Journeys.executePathInternal` and Q's trip is refused, or its re-stand and Q
      * runs with the plain copy still holding it; take `whyItCannotGoOnNorTurn` out of `LayoutExplanations` and the
      * train that cannot reverse is given no reason; start `pickPath` or `explainDestinations` where the train stands
-     * and they find Q no trip; drop the side from `Layout.turningCopyBarring` and Q, barred both ways, sets off from
+     * and they find Q no trip; drop the side from `Journeys.turningCopyBarring` and Q, barred both ways, sets off from
      * the other side's turning copy one way.
      */
     @Test(timeOut = 120000)
@@ -475,9 +475,9 @@ public class testTrainsBySide
      * connection replaced) sends no turn: Q stands back on the plain copy, unturned, its tail and route with it.  A
      * trip from another station is refused as not where Q stands, Q neither turned nor moved.
      *
-     * MUTATION: send `switchDirection` before `configureAndLockPath` in `Layout.executePathInternal`, or pass the
+     * MUTATION: send `switchDirection` before `configureAndLockPath` in `Journeys.executePathInternal`, or pass the
      * stop's, the power's or the replacement's `giveBackUnrun` there no `stood`, and Q is left turned or on the turning
-     * copy; drop `setsOffFrom(standing, loc) != start` from `Layout.turnsToSetOff` and the trip from MainPlatform runs.
+     * copy; drop `setsOffFrom(standing, loc) != start` from `Journeys.turnsToSetOff` and the trip from MainPlatform runs.
      */
     @Test(timeOut = 120000)
     public void testARefusedSetOffSendsNoTurn() throws Exception
@@ -645,7 +645,7 @@ public class testTrainsBySide
      * railway, is refused as busy and moves nothing, so Q ends as one send leaves it.  A send whose train was moved
      * while it waited is refused as not where the train stands, and moves nothing.
      *
-     * MUTATION: stand Q on the turning copy before `configureAndLockPath`'s monitor in `Layout.executePathInternal`
+     * MUTATION: stand Q on the turning copy before `configureAndLockPath`'s monitor in `Journeys.executePathInternal`
      * and the refused send moves Q back under the first; take the `stood` check out of `configureAndLockPath` and the
      * send of a train moved meanwhile takes it back to Approach.
      */
@@ -670,7 +670,7 @@ public class testTrainsBySide
         final List<Edge> sent = trip;
 
         java.util.concurrent.Callable<Boolean> send =
-            () -> railway.executePathByHand(new ArrayList<>(sent), q, 30, Layout.ALWAYS_REVERSE, -1);
+            () -> railway.journeys().executePathByHand(new ArrayList<>(sent), q, 30, Layout.ALWAYS_REVERSE, -1);
 
         // One send alone, for what it leaves
         boolean before = q.goingForward();
@@ -984,7 +984,7 @@ public class testTrainsBySide
      * A side trains may not arrive by stops no train, yet its run-through list still decides who passes from it, which
      * is why Station Settings grays only its stop row (FR-291): from the barred east, MX 26 runs through, Q does not.
      *
-     * MUTATION: have `Layout.barsPassing` read a copy's through cell only where it is a destination, and this fails.
+     * MUTATION: have `Journeys.barsPassing` read a copy's through cell only where it is a destination, and this fails.
      */
     @Test
     public void testABarredSidesRunThroughListStillApplies() throws Exception
@@ -1072,7 +1072,7 @@ public class testTrainsBySide
      * A locomotive renamed in the database is followed into the cells the running layout writes out, as a deleted one
      * is let go of there.
      *
-     * MUTATION: drop the cells' sweep from `Layout.locRenamed`, or the name check from `Point.listedLocRenamed`, and
+     * MUTATION: drop the cells' sweep from `Journeys.locRenamed`, or the name check from `Point.listedLocRenamed`, and
      * this fails.
      */
     @Test
@@ -1111,8 +1111,8 @@ public class testTrainsBySide
      * through from the east and the only train on the Stop list from the east.  Q may be sent there and turns; the
      * others run over it and are never sent to stop there.
      *
-     * MUTATION: have `Layout.setsOffFrom` answer `standing` and Q standing on the plain copy has no route; drop the
-     * stop cell from `Point.excludes` and MX 26 and the plain train are offered the copy; have `Layout.barsPassing`
+     * MUTATION: have `Journeys.setsOffFrom` answer `standing` and Q standing on the plain copy has no route; drop the
+     * stop cell from `Point.excludes` and MX 26 and the plain train are offered the copy; have `Journeys.barsPassing`
      * answer false and Q runs east to west.
      */
     @Test

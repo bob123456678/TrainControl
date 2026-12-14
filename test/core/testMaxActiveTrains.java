@@ -216,7 +216,7 @@ public class testMaxActiveTrains
             assertFalse(layout.isPathClear(routeTwo(layout), second, false), "precondition: the cap does not refuse the"
                 + " second train for the run, so a hand send's exemption asks nothing");
 
-            assertTrue(layout.executePathByHand(routeTwo(layout), second, 30, Layout.ALWAYS_REVERSE, -1), "a train sent by"
+            assertTrue(layout.journeys().executePathByHand(routeTwo(layout), second, 30, Layout.ALWAYS_REVERSE, -1), "a train sent by"
                 + " hand while a run is going was refused by the cap on trains out (" + Layout.getLastError() + ") - a hand"
                 + " send is neither counted nor refused (behaviour.md 1)");
         }

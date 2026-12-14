@@ -840,7 +840,7 @@ public class testWhyStuck
 
         layout.moveLocomotive(loc.getName(), "WS12 Platform (eastbound)", false);
 
-        assertTrue(layout.isABarredCopyOfAStation(layout.getPoint("WS12 Platform (westbound)")), "precondition: the"
+        assertTrue(layout.journeys().isABarredCopyOfAStation(layout.getPoint("WS12 Platform (westbound)")), "precondition: the"
             + " westbound copy is not a copy of the station trains may not arrive at");
 
         // NOT "WHICHEVER WAY": the other way reaches WS12 Far; trains may only not arrive facing it.  Its
@@ -873,9 +873,9 @@ public class testWhyStuck
 
         Point barred = layout.getPoint("WS13 Platform (westbound)");
 
-        assertTrue(layout.turnsEveryTrainAt(barred), "precondition: a copy of WS13 Platform lets a train through");
+        assertTrue(layout.journeys().turnsEveryTrainAt(barred), "precondition: a copy of WS13 Platform lets a train through");
 
-        assertTrue(layout.isABarredCopyOfAStation(barred), "precondition: the westbound copy is not a copy of the station"
+        assertTrue(layout.journeys().isABarredCopyOfAStation(barred), "precondition: the westbound copy is not a copy of the station"
             + " trains may not arrive at");
 
         assertTrue(layout.standingTrains().canReachAnyDestination(barred), "precondition: the westbound copy reaches no station");

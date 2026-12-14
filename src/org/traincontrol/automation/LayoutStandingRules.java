@@ -251,7 +251,7 @@ final class LayoutStandingRules
         {
             boolean aStation = false;
 
-            for (Point copy : copies) aStation |= copy.isDestination() || owner.isABarredCopyOfAStation(copy);
+            for (Point copy : copies) aStation |= copy.isDestination() || owner.journeys().isABarredCopyOfAStation(copy);
 
             Cell no = cell(Answer.NO, aStation ? "autolayout.rules.arrivalsShut" : "autolayout.rules.notAStation");
 
@@ -351,7 +351,7 @@ final class LayoutStandingRules
                 continue;
             }
 
-            Cell yes = limited(cell(Answer.YES, copy.isDestination() || !owner.isABarredCopyOfAStation(copy)
+            Cell yes = limited(cell(Answer.YES, copy.isDestination() || !owner.journeys().isABarredCopyOfAStation(copy)
                 ? "autolayout.rules.runsThrough" : "autolayout.rules.runsThroughNoStop"), copy, false);
 
             hand = better(hand, yes);
@@ -604,7 +604,7 @@ final class LayoutStandingRules
         // The copy's own cell where it has cells per side (FR-260); otherwise a station's list bars only stopping
         Point.Allowed rule = ending ? at.allowedToStop() : at.allowedToPass();
 
-        if (rule == null && owner.isAStationSquare(at)) return yes;
+        if (rule == null && owner.journeys().isAStationSquare(at)) return yes;
         if (rule == null) rule = at.allowedToStop();
         if (yes.getAnswer() != Answer.NO && rule.isOnly() && rule.getListed().isEmpty())
         {

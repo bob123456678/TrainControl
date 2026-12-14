@@ -234,22 +234,22 @@ public class testNonReversibleTrains
         };
 
         // AUTONOMY: no policy at all.
-        layout.shouldReverseAt(plain, plain, loc, null);
+        layout.journeys().shouldReverseAt(plain, plain, loc, null);
 
         // RETURN HOME and autonomy's own loop: the four-argument overload's policy.
-        layout.shouldReverseAt(plain, plain, loc, Layout.ALWAYS_REVERSE);
+        layout.journeys().shouldReverseAt(plain, plain, loc, Layout.ALWAYS_REVERSE);
 
         assertEquals(asked[0], 0,
             "precondition: neither of those hands over the counting policy, so this must still be 0");
 
-        assertFalse(layout.shouldReverseAt(plain, plain, loc, Layout.ALWAYS_REVERSE),
+        assertFalse(layout.journeys().shouldReverseAt(plain, plain, loc, Layout.ALWAYS_REVERSE),
             "a Return Home or autonomy run would turn a train at the PLAIN copy of a may-reverse "
             + "square.  ALWAYS_REVERSE is not null, so it fell through to the manual branch and "
             + "answered yes to everything - the promotion of \"may\" to \"must\" the build refuses "
             + "to emit");
 
         // MANUAL: a policy that is somebody.
-        layout.shouldReverseAt(plain, plain, loc, counting);
+        layout.journeys().shouldReverseAt(plain, plain, loc, counting);
 
         assertEquals(asked[0], 1,
             "a manual send to the plain copy of a may-reverse square asked nobody.  The flag lives on "
@@ -263,7 +263,7 @@ public class testNonReversibleTrains
 
         layout.createPoint("ASK_ordinary", true, plainSensor.getName());
 
-        layout.shouldReverseAt(layout.getPoint("ASK_ordinary"), plain, loc, counting);
+        layout.journeys().shouldReverseAt(layout.getPoint("ASK_ordinary"), plain, loc, counting);
 
         assertEquals(asked[0], 1,
             "an ordinary square raised the question, so every manual send on the railway would stop "
@@ -290,7 +290,7 @@ public class testNonReversibleTrains
             }
         };
 
-        layout.shouldReverseAt(layout.getPoint("ASK_ordinary"), plain, loc, fromTheSetup);
+        layout.journeys().shouldReverseAt(layout.getPoint("ASK_ordinary"), plain, loc, fromTheSetup);
 
         assertEquals(askedByDoor[0], 1,
             "a door that says this square IS one the operator marked may-reverse was not consulted.  "
@@ -300,7 +300,7 @@ public class testNonReversibleTrains
         // The default answer is still the runtime's own.
         final int[] lambdaAsked = {0};
 
-        layout.shouldReverseAt(layout.getPoint("ASK_ordinary"), plain, loc, (t, w) ->
+        layout.journeys().shouldReverseAt(layout.getPoint("ASK_ordinary"), plain, loc, (t, w) ->
         {
             lambdaAsked[0]++;
 
@@ -432,13 +432,13 @@ public class testNonReversibleTrains
         };
 
         // AN INTERMEDIATE TURNING COPY TURNS, because the route needs it to and nobody was asked.
-        assertTrue(layout.shouldReverseAt(turning, end, loc, destinationOnly),
+        assertTrue(layout.journeys().shouldReverseAt(turning, end, loc, destinationOnly),
             "an intermediate turning copy did not turn. Its only outgoing edges leave by the side the"
             + " train arrived from, so the train runs on off its reserved path - which is REG7-A1, and"
             + " asking only about the destination is what was supposed to end it");
 
         // AND THE DESTINATION OBEYS THE ANSWER, which is the half that is the operator's.
-        assertTrue(layout.shouldReverseAt(end, end, loc, destinationOnly),
+        assertTrue(layout.journeys().shouldReverseAt(end, end, loc, destinationOnly),
             "the destination did not turn on an answer of yes");
 
         Layout.ReversalPolicy keptAtTheEnd = new Layout.ReversalPolicy()
@@ -456,12 +456,12 @@ public class testNonReversibleTrains
             }
         };
 
-        assertFalse(layout.shouldReverseAt(end, end, loc, keptAtTheEnd),
+        assertFalse(layout.journeys().shouldReverseAt(end, end, loc, keptAtTheEnd),
             "the destination turned against an answer of no, so the one question the operator is still"
             + " asked does not decide anything");
 
         // AND THE INTERMEDIATE STILL TURNS under that same answer - the answer is about the end.
-        assertTrue(layout.shouldReverseAt(turning, end, loc, keptAtTheEnd),
+        assertTrue(layout.journeys().shouldReverseAt(turning, end, loc, keptAtTheEnd),
             "declining the turn at the DESTINATION also stopped an intermediate turning, so the answer"
             + " is being applied to squares nobody was asked about");
     }
@@ -523,7 +523,7 @@ public class testNonReversibleTrains
             }
         };
 
-        assertFalse(layout.shouldReverseAt(turning, turning, loc, asksAndSaysNo),
+        assertFalse(layout.journeys().shouldReverseAt(turning, turning, loc, asksAndSaysNo),
             "the operator said keep direction at a may-reverse square and the train turned anyway. "
             + "That is CONF-A1 as it actually shipped: asksAbout is how this rule tells a compulsory "
             + "turn from a choice, so a policy that answers false about a may-reverse square makes it "
@@ -545,7 +545,7 @@ public class testNonReversibleTrains
             }
         };
 
-        assertTrue(layout.shouldReverseAt(turning, turning, loc, asksAndSaysYes),
+        assertTrue(layout.journeys().shouldReverseAt(turning, turning, loc, asksAndSaysYes),
             "the operator said turn at a may-reverse square and nothing turned");
 
         // AND A COMPULSORY TURN: the door does not ask about it, so the answer is irrelevant and the
@@ -566,7 +566,7 @@ public class testNonReversibleTrains
             }
         };
 
-        assertTrue(layout.shouldReverseAt(turning, turning, loc, doesNotAsk),
+        assertTrue(layout.journeys().shouldReverseAt(turning, turning, loc, doesNotAsk),
             "a compulsory turn was skipped because a manual policy answered \"keep direction\". A "
             + "turning copy leaves only by the side the train arrived from, so the train is driven "
             + "forward off its reserved path (CONF-A1)");
@@ -638,24 +638,24 @@ public class testNonReversibleTrains
             "control: the plain copy of a split must NOT be marked reversing, or this test is about "
             + "a must-reverse square and says nothing about may-reverse");
 
-        assertTrue(layout.mayReverseAt(plain),
+        assertTrue(layout.journeys().mayReverseAt(plain),
             "the plain copy of a may-reverse square is not recognised as somewhere trains may turn.  "
             + "The flag lives on the turning copy and the question is about the place, so a manual "
             + "send that ends here asked nobody anything");
 
-        assertTrue(layout.shouldReverseAt(plain, plain, loc, (t, w) -> true),
+        assertTrue(layout.journeys().shouldReverseAt(plain, plain, loc, (t, w) -> true),
             "a manual send to the plain copy did not act on an answer of yes");
 
-        assertFalse(layout.shouldReverseAt(plain, plain, loc, (t, w) -> false),
+        assertFalse(layout.journeys().shouldReverseAt(plain, plain, loc, (t, w) -> false),
             "a manual send to the plain copy turned the train against an answer of no");
 
         // AUTONOMY IS NOT WIDENED: no policy means it turns only where the flag says.
-        assertFalse(layout.shouldReverseAt(plain, plain, loc, null),
+        assertFalse(layout.journeys().shouldReverseAt(plain, plain, loc, null),
             "autonomy turned a train at the plain copy of a may-reverse square.  That is the "
             + "promotion of \"may\" to \"must\" the build refuses to emit, and it makes a through "
             + "station one no path can be routed through");
 
-        assertTrue(layout.shouldReverseAt(turning, turning, loc, null),
+        assertTrue(layout.journeys().shouldReverseAt(turning, turning, loc, null),
             "autonomy stopped turning at the turning copy, which is where the flag is");
 
         // AND A SQUARE WITH NO SPLIT AT ALL is still not a question.
@@ -665,7 +665,7 @@ public class testNonReversibleTrains
 
         layout.createPoint("SPLIT_none", true, lone.getName());
 
-        assertFalse(layout.mayReverseAt(layout.getPoint("SPLIT_none")),
+        assertFalse(layout.journeys().mayReverseAt(layout.getPoint("SPLIT_none")),
             "an ordinary square with one copy was treated as somewhere trains may turn, so every "
             + "manual send on the railway would raise a dialog");
     }
@@ -695,29 +695,29 @@ public class testNonReversibleTrains
         Locomotive loc = model.getLocByName(model.getLocList().get(0));
 
         // THE ANSWER THAT MATTERS: no means no, at a point that is only a may-reverse.
-        assertFalse(layout.shouldReverseAt(ordinary, plain, loc, (train, where) -> false),
+        assertFalse(layout.journeys().shouldReverseAt(ordinary, plain, loc, (train, where) -> false),
             "a hand-driven send would turn the train round at a point it MAY reverse at, against an "
             + "answer of no.  The reason for such a turn lives in the leg after this one, so nothing "
             + "in the path can decide it and the operator is asked (Adam, 2026-09-06)");
 
         // THE CONTROL, without which "it did not turn" is satisfied by a rule that never turns.
-        assertTrue(layout.shouldReverseAt(ordinary, plain, loc, (train, where) -> true),
+        assertTrue(layout.journeys().shouldReverseAt(ordinary, plain, loc, (train, where) -> true),
             "yes did not turn the train either, so the rule is refusing rather than asking");
 
         // A journey to a terminus is not a question, whatever the answer: the turn on the way is how the train gets
         // there (MT-245).
-        assertTrue(layout.shouldReverseAt(ordinary, terminus, loc, (train, where) -> false),
+        assertTrue(layout.journeys().shouldReverseAt(ordinary, terminus, loc, (train, where) -> false),
             "a train bound for a terminus was left unturned at the reversing point on the way, "
             + "because the policy said no.  That turn is not a choice - it is how a train backs into "
             + "a terminus, and refusing it strands the journey");
 
         // And a point nobody turns at is never turned at.
-        assertFalse(layout.shouldReverseAt(plain, terminus, loc, (t, w) -> true),
+        assertFalse(layout.journeys().shouldReverseAt(plain, terminus, loc, (t, w) -> true),
             "a point that is not a reversing point was turned at - and on a journey to a terminus, "
             + "which is the branch most likely to say yes to everything");
 
         // A caller with no opinion behaves as everything did before there was a policy.
-        assertTrue(layout.shouldReverseAt(ordinary, plain, loc, null),
+        assertTrue(layout.journeys().shouldReverseAt(ordinary, plain, loc, null),
             "a null policy stopped meaning \"always\", so every caller that has no opinion has "
             + "quietly changed behaviour");
     }
@@ -1248,7 +1248,7 @@ public class testNonReversibleTrains
             }
         };
 
-        assertTrue(layout.shouldReverseAt(turn, end, loc, silent),
+        assertTrue(layout.journeys().shouldReverseAt(turn, end, loc, silent),
             "the turn on the way into a real terminus became a preference. It is how a train backs in -"
             + " MT-245, and `testATrainThatCannotReversemayBackIntoATerminus` two methods up");
 
@@ -1276,7 +1276,7 @@ public class testNonReversibleTrains
             }
         };
 
-        assertFalse(layout.shouldReverseAt(turn, end, loc, asking),
+        assertFalse(layout.journeys().shouldReverseAt(turn, end, loc, asking),
             "the train was turned at a destination the operator marked \"may turn around\" without the"
             + " answer being read. The turning copy of a may-turn square is emitted as a terminus, so"
             + " the terminus branch answered for it - and the prompt, reading the same flag, was never"

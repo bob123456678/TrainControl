@@ -2280,11 +2280,6 @@ public class testRoutes
         org.traincontrol.automation.Layout running = new org.traincontrol.automation.Layout(null)
         {
             @Override
-            public void waitForTheRunToRecord(org.traincontrol.base.Locomotive l, long atMostMs)
-            {
-            }
-
-            @Override
             public String getLatestMilestoneS88(org.traincontrol.base.Locomotive loc)
             {
                 return "12";

@@ -31,7 +31,7 @@ import org.traincontrol.marklin.MarklinFeedback;
  * needs the window: dispatch sets a locomotive's direction as it departs, and `Layout.CB_PRE_ARRIVAL` fires exactly
  * once, on the last leg, so a mark taken there and a count taken after the run is the arrival and nothing else.
  *
- * The rule is one statement in `Layout.executePath`:
+ * The rule is one statement in `Journeys.executePath`:
  * `if (arrived.isTerminus() || shouldReverseAt(arrived, arrived, loc, reversals))`.  Arrivals asked about:
  *
  * | the square | what should reach the tracks |
@@ -136,7 +136,7 @@ public class testWhatReachesTheTracksAtEachKindOfArrival
     /**
      * A plain station turns nobody round: the negative half of Adam's question.
      *
-     * MUTATION: dropping the `arrived.isTerminus() ||` guard in `Layout.executePath` does not move this (a plain
+     * MUTATION: dropping the `arrived.isTerminus() ||` guard in `Journeys.executePath` does not move this (a plain
      * station is neither); replacing the whole condition with `true` does.
      */
     @Test
@@ -155,7 +155,7 @@ public class testWhatReachesTheTracksAtEachKindOfArrival
      * A terminus turns every train that arrives, and nobody is asked.
      *
      * MUTATION, and this is the one it exists for: removing `arrived.isTerminus() ||` from
-     * `Layout.executePath`'s arrival condition fails this and leaves every other claim here green.
+     * `Journeys.executePath`'s arrival condition fails this and leaves every other claim here green.
      */
     @Test
     public void testATerminusArrivalAlwaysPutsOneOnTheWire() throws Exception
@@ -372,7 +372,7 @@ public class testWhatReachesTheTracksAtEachKindOfArrival
         try
         {
             Future<Boolean> leg = watchdog.submit(
-                () -> ride.layout.executePath(ride.path, driver, 20, null, answered));
+                () -> ride.layout.journeys().executePath(ride.path, driver, 20, null, answered));
 
             assertTrue(leg.get(30, TimeUnit.SECONDS),
                 which + " reported failure rather than completing");

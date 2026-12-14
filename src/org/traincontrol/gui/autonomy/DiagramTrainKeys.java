@@ -464,7 +464,7 @@ public final class DiagramTrainKeys
         AutonomySession session)
     {
         // Forgotten only once written, so a turn that never reached the graph is put back.
-        Map<String, String> turnedRound = built.takeReversalsOnArrival();
+        Map<String, String> turnedRound = built.journeys().takeReversalsOnArrival();
         boolean wrote = false;
 
         try
@@ -500,7 +500,7 @@ public final class DiagramTrainKeys
         }
         finally
         {
-            built.restoreReversalsOnArrival(turnedRound);
+            built.journeys().restoreReversalsOnArrival(turnedRound);
         }
     }
 

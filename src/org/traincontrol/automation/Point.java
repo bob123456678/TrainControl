@@ -344,7 +344,7 @@ public class Point
         return allowOnlyListed ? !listed : listed;
     }
 
-    /** Whether this copy has its own cells (FR-260); without, `Layout.barsPassing` reads the one list. */
+    /** Whether this copy has its own cells (FR-260); without, `Journeys.barsPassing` reads the one list. */
     public boolean hasCellsBySide()
     {
         return stopCell != null;

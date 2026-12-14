@@ -784,7 +784,7 @@ public class testNoSetupEditDuringARun
 
             owed.put(train.getName(), at.getName());
 
-            railway.restoreReversalsOnArrival(owed);
+            railway.journeys().restoreReversalsOnArrival(owed);
 
             // IT CLAIMS ITS PATH from where it turned, and has not set off
             assertTrue(railway.configureAndLockPath(route, train), "precondition: " + train.getName() + "'s path would not"

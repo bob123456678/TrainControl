@@ -6346,7 +6346,7 @@ public class testTheTrainWindow
             // The write still owed, retried once the editor is open
             Components.onTheEventThread(() ->
             {
-                model.getAutoLayout().restoreReversalsOnArrival(java.util.Collections.singletonMap(train.name,
+                model.getAutoLayout().journeys().restoreReversalsOnArrival(java.util.Collections.singletonMap(train.name,
                     copyOf(train.name)));
 
                 ui.diagramLocGestures().reconcileFacingWhenIdle();
@@ -6356,7 +6356,7 @@ public class testTheTrainWindow
 
             Components.settle();
 
-            assertTrue(Components.onTheEventThread(() -> model.getAutoLayout().takeReversalsOnArrival().isEmpty()),
+            assertTrue(Components.onTheEventThread(() -> model.getAutoLayout().journeys().takeReversalsOnArrival().isEmpty()),
                 "precondition: the turn owed on arrival was not written with the editor open");
 
             final String turned = standingAndFacing(train.name);
@@ -6368,7 +6368,7 @@ public class testTheTrainWindow
         }
         finally
         {
-            Components.onTheEventThread(() -> model.getAutoLayout().takeReversalsOnArrival());
+            Components.onTheEventThread(() -> model.getAutoLayout().journeys().takeReversalsOnArrival());
 
             train.putBack();
         }

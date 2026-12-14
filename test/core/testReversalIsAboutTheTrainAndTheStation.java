@@ -12,6 +12,7 @@ import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
+import org.traincontrol.automation.Journeys;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.LayoutExplanations;
 import org.traincontrol.automation.Point;
@@ -208,8 +209,8 @@ public class testReversalIsAboutTheTrainAndTheStation
         rail.createEdge("TR_from", "TR_plain");
         rail.createEdge("TR_from", "TR_never");
 
-        assertTrue(rail.mayReverseAt(plain), "precondition: the square does not let trains turn");
-        assertFalse(rail.mayReverseAt(never), "precondition: the other square lets trains turn");
+        assertTrue(rail.journeys().mayReverseAt(plain), "precondition: the square does not let trains turn");
+        assertFalse(rail.journeys().mayReverseAt(never), "precondition: the other square lets trains turn");
 
         boolean was = loc.isReversible();
 
@@ -217,18 +218,18 @@ public class testReversalIsAboutTheTrainAndTheStation
         {
             loc.setReversible(true);
 
-            assertTrue(rail.turnsOnArrival(turning, loc, answering(true, turning)), "a reversible train told to turn at"
+            assertTrue(rail.journeys().turnsOnArrival(turning, loc, answering(true, turning)), "a reversible train told to turn at"
                 + " a square the setup lets it turn at was not turned");
-            assertFalse(rail.turnsOnArrival(turning, loc, answering(false, turning)), "a reversible train told to keep"
+            assertFalse(rail.journeys().turnsOnArrival(turning, loc, answering(false, turning)), "a reversible train told to keep"
                 + " direction was turned");
-            assertFalse(rail.turnsOnArrival(never, loc, answering(true, turning)), "a reversible train was turned at a"
+            assertFalse(rail.journeys().turnsOnArrival(never, loc, answering(true, turning)), "a reversible train was turned at a"
                 + " square the setup does not let trains turn at, because an answer said so");
 
             loc.setReversible(false);
 
-            assertFalse(rail.turnsOnArrival(turning, loc, answering(true, turning)), "a train that cannot reverse was"
+            assertFalse(rail.journeys().turnsOnArrival(turning, loc, answering(true, turning)), "a train that cannot reverse was"
                 + " turned at a square where turning is optional");
-            assertFalse(rail.turnsOnArrival(never, loc, answering(true, turning)), "a train that cannot reverse was turned"
+            assertFalse(rail.journeys().turnsOnArrival(never, loc, answering(true, turning)), "a train that cannot reverse was turned"
                 + " at a square nobody turns at");
         }
         finally
@@ -258,9 +259,9 @@ public class testReversalIsAboutTheTrainAndTheStation
 
         barred.setDestination(false);
 
-        java.lang.reflect.Method choose = Reflect.method(Layout.class, "copyAfterTheTurn", Point.class, String.class);
+        java.lang.reflect.Method choose = Reflect.method(Journeys.class, "copyAfterTheTurn", Point.class, String.class);
 
-        assertSame(choose.invoke(rail, arrived, "W"), turning, "the train stood on a copy trains may not arrive at, when"
+        assertSame(choose.invoke(rail.journeys(), arrived, "W"), turning, "the train stood on a copy trains may not arrive at, when"
             + " a copy they may arrive at faces the same way");
 
         // A plain copy trains may arrive at is preferred to a turning one
@@ -268,7 +269,7 @@ public class testReversalIsAboutTheTrainAndTheStation
 
         allowed.setCopyFacing("W");
 
-        assertSame(choose.invoke(rail, arrived, "W"), allowed, "the train stood on a turning copy when a plain copy it may"
+        assertSame(choose.invoke(rail.journeys(), arrived, "W"), allowed, "the train stood on a turning copy when a plain copy it may"
             + " arrive at faces the same way");
     }
 

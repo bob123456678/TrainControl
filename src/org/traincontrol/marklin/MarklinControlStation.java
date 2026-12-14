@@ -4118,7 +4118,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
             // Asked once, not built
             final Layout loadedNow = this.getAutoLayoutIfLoaded();
 
-            if (loadedNow != null) loadedNow.locRenamed(name, newName);
+            if (loadedNow != null) loadedNow.journeys().locRenamed(name, newName);
             
             // Update names in routes
             for (MarklinRoute r : this.getRoutes())

@@ -421,7 +421,7 @@ public final class LayoutFile
             {
                 Point on = layout.getPoint(placed[1]);
 
-                if (on != null && (layout.isABarredCopyOfAStation(on) || layout.startableTwinOf(on) != null)) continue;
+                if (on != null && (layout.journeys().isABarredCopyOfAStation(on) || layout.journeys().startableTwinOf(on) != null)) continue;
 
                 control.logf("autolayout.warnLocomotivePlacedOnNonStation", placed[0]);
             }

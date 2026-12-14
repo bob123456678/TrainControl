@@ -278,7 +278,7 @@ public class testASetupFromANewerBuildOpens
 
         assertNotNull(route, "the older build has no route through an ordinary station");
 
-        assertTrue(railway.executePathByHand(route, other, 50, Layout.ALWAYS_REVERSE, -1), "the train did not arrive");
+        assertTrue(railway.journeys().executePathByHand(route, other, 50, Layout.ALWAYS_REVERSE, -1), "the train did not arrive");
 
         assertEquals(railway.getLocomotiveLocation(other).getName(), "MainPlatform", "the train is not where it was sent");
     }

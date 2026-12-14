@@ -129,7 +129,7 @@ public class testAStalledCutOrHandDrivenTrain
      * Kept by Adam ("A: Keep it"): a destination sensor already lit as the last stretch begins (another train, a dirty
      * contact) stops the train where it is, records it as arrived, and frees the track behind it.
      *
-     * MUTATION: in `Layout.executePathInternal`'s destination step, wait for the sensor to clear before waiting for it
+     * MUTATION: in `Journeys.executePathInternal`'s destination step, wait for the sensor to clear before waiting for it
      * (`if (loc.getFeedbackState(current.getS88())) loc.waitForClearFeedback(current.getS88(), 0);`), and this fails.
      */
     @Test(timeOut = 120000)
@@ -180,7 +180,7 @@ public class testAStalledCutOrHandDrivenTrain
             assertNotNull(j.rail.explainDestinations(j.train, true).get("HC"),
                 "the Send To list offers a station whose sensor is lit");
 
-            assertFalse(j.rail.executePathByHand(j.path, j.train, SPEED, Layout.ALWAYS_REVERSE, -1),
+            assertFalse(j.rail.journeys().executePathByHand(j.path, j.train, SPEED, Layout.ALWAYS_REVERSE, -1),
                 "a journey by hand to a station whose sensor is lit was dispatched");
 
             assertEquals(j.train.getSpeed(), 0, "the refused train was set moving");
@@ -283,8 +283,8 @@ public class testAStalledCutOrHandDrivenTrain
      * A power cut and restore mid-journey neither ends the journey nor gives its track back twice: a lock another route
      * holds through the same throat is still held once the journey has ended, and is free once that route lets go.
      *
-     * MUTATION: in `Layout.executePathInternal`, after the destination's wait, add
-     * `if (this.control.getPowerEpoch() != powerAtDispatch) this.unlockPath(path, loc);`, and this fails.
+     * MUTATION: in `Journeys.executePathInternal`, after the destination's wait, add
+     * `if (owner.control.getPowerEpoch() != powerAtDispatch) owner.unlockPath(path, loc);`, and this fails.
      */
     @Test(timeOut = 120000)
     public void testAPowerCutMidJourneyEndsItOnceAtItsDestination() throws Exception
@@ -344,7 +344,7 @@ public class testAStalledCutOrHandDrivenTrain
      * Kept by Adam ("A: Keep it"): an operator's stop on a train autonomy is running gets no reaction at once.  The
      * train stands, its route still held, and the "has not reached" notice comes after the usual wait.
      *
-     * MUTATION: in `Layout.executePathInternal`'s intermediate wait, pass
+     * MUTATION: in `Journeys.executePathInternal`'s intermediate wait, pass
      * `() -> this.retiredRailway.getAsBoolean() || loc.getSpeed() == 0` as the abandon, so a hand stop ends the wait,
      * and this fails.
      */
@@ -390,7 +390,7 @@ public class testAStalledCutOrHandDrivenTrain
      * The same ruling: a train the operator stops and sets going at a speed of their own keeps that speed until the
      * next sensor, where autonomy puts its own back, and is still stopped at the destination.
      *
-     * MUTATION: in `Layout.executePathInternal`'s intermediate step, drop the speed adjustment
+     * MUTATION: in `Journeys.executePathInternal`'s intermediate step, drop the speed adjustment
      * (`if (false && loc.getSpeed() != calculatedSpeed ...`), and this fails.
      */
     @Test(timeOut = 120000)
@@ -431,7 +431,7 @@ public class testAStalledCutOrHandDrivenTrain
      * locked, the train is not left counted as under way, and it is recorded at FB, the last point it reached, with
      * its destination free (OB-493).
      *
-     * MUTATION: in `Layout.executePath`'s catch, drop `if (hadItsPath) this.unlockPath(path, loc);`, and this fails.
+     * MUTATION: in `Journeys.executePath`'s catch, drop `if (hadItsPath) owner.unlockPath(path, loc);`, and this fails.
      */
     @Test(timeOut = 120000)
     public void testAFailureInTheProgressCallbackGivesTheTrackBack() throws Exception
@@ -464,7 +464,7 @@ public class testAStalledCutOrHandDrivenTrain
      * A failure before the train reaches its first sensor leaves it recorded at its start, its tail side kept, and its
      * destination free (OB-493).
      *
-     * MUTATION: in `Layout.executePath`'s catch, drop the `reached.setLocomotive(loc)` block, and this fails.
+     * MUTATION: in `Journeys.executePath`'s catch, drop the `reached.setLocomotive(loc)` block, and this fails.
      */
     @Test(timeOut = 120000)
     public void testAFailureBeforeTheFirstSensorLeavesTheTrainAtItsStart() throws Exception
@@ -486,7 +486,7 @@ public class testAStalledCutOrHandDrivenTrain
      * A failure at an intermediate point records there the side the train came in by and the road it drove, as the
      * running walk had them, so its body still claims the track behind it (OB-493).
      *
-     * MUTATION: in `Layout.executePath`'s catch, take the tail from `reached.getArrivedFrom()` and
+     * MUTATION: in `Journeys.executePath`'s catch, take the tail from `reached.getArrivedFrom()` and
      * `reached.getArrivedAlong()` instead of `standingTrains.tailOfTheRun`, and this fails.
      */
     @Test(timeOut = 120000)
@@ -542,7 +542,7 @@ public class testAStalledCutOrHandDrivenTrain
      * A failure just after the train turned at an intermediate point stands it on the copy of that square it now faces
      * on from, and tells the window of the turn, as a turn at a destination does (OB-493, MT-368).
      *
-     * MUTATION: in `Layout.executePath`'s catch, drop the `standOnTheCopyItFacesAfterTheTurn(reached, loc)` block, and
+     * MUTATION: in `Journeys.executePath`'s catch, drop the `standOnTheCopyItFacesAfterTheTurn(reached, loc)` block, and
      * this fails.
      */
     @Test(timeOut = 120000)
@@ -556,14 +556,14 @@ public class testAStalledCutOrHandDrivenTrain
 
         j.assertStandsOnlyAt("TB2", "the failed journey that turned at TB");
 
-        assertEquals(j.rail.turnedOnArrivalAt(train.getName()), "TB2", "the window was not told of the turn");
+        assertEquals(j.rail.journeys().turnedOnArrivalAt(train.getName()), "TB2", "the window was not told of the turn");
     }
 
     /**
      * A train that turned part way and drove on, failing at a later point, stands on the copy of that square it arrived
      * on, and the window is told of no turn: only a turn at the point it reached moves it (OB-493).
      *
-     * MUTATION: in `Layout.executePath`'s catch, count a turn anywhere on the journey (`turnedPartWay.remove(loc) !=
+     * MUTATION: in `Journeys.executePath`'s catch, count a turn anywhere on the journey (`turnedPartWay.remove(loc) !=
      * null`), and this fails.
      */
     @Test(timeOut = 120000)
@@ -601,7 +601,7 @@ public class testAStalledCutOrHandDrivenTrain
 
             j.assertStandsOnlyAt("UC", "the failed journey that turned at UB");
 
-            assertNull(j.rail.turnedOnArrivalAt(train.getName()), "the window was told of a turn at the point reached");
+            assertNull(j.rail.journeys().turnedOnArrivalAt(train.getName()), "the window was told of a turn at the point reached");
         }
         finally
         {
@@ -612,7 +612,7 @@ public class testAStalledCutOrHandDrivenTrain
     /**
      * A failure never takes the point the train last reached from another train that holds it now (OB-493).
      *
-     * MUTATION: in `Layout.executePath`'s catch, place the train whenever `reached != null`, and this fails.
+     * MUTATION: in `Journeys.executePath`'s catch, place the train whenever `reached != null`, and this fails.
      */
     @Test(timeOut = 120000)
     public void testAFailureLeavesAnotherTrainOnThePointItReached() throws Exception
@@ -650,7 +650,7 @@ public class testAStalledCutOrHandDrivenTrain
     /**
      * The train a failure left at its start, tail side and all, is saved and read back the same (OB-493).
      *
-     * MUTATION: in `Layout.executePath`'s catch, drop `reached.setArrivedFrom(tail.getKey())`, and this fails.
+     * MUTATION: in `Journeys.executePath`'s catch, drop `reached.setArrivedFrom(tail.getKey())`, and this fails.
      */
     @Test(timeOut = 120000)
     public void testTheStartAFailureLeftTheTrainAtRoundTrips() throws Exception
@@ -668,7 +668,7 @@ public class testAStalledCutOrHandDrivenTrain
      * The train a failure left at an intermediate point is saved and read back there, its side and road with it
      * (OB-493).
      *
-     * MUTATION: in `Layout.executePath`'s catch, drop the `reached.setLocomotive(loc)` block, and this fails.
+     * MUTATION: in `Journeys.executePath`'s catch, drop the `reached.setLocomotive(loc)` block, and this fails.
      */
     @Test(timeOut = 120000)
     public void testTheIntermediatePointAFailureLeftTheTrainAtRoundTrips() throws Exception
@@ -688,7 +688,7 @@ public class testAStalledCutOrHandDrivenTrain
      * the copy it now faces, and the run gives its route back.
      * Adam: "if train was stationary, then no action is needed".
      *
-     * MUTATION: in `Layout.executePathInternal`, drop `if (stopsAtDispatch >= this.stopsArrived) setOffAt = -1;`, and
+     * MUTATION: in `Journeys.executePathInternal`, drop `if (stopsAtDispatch >= owner.stopsArrived) setOffAt = -1;`, and
      * the train is recorded at TC.
      */
     @Test(timeOut = 120000)
@@ -717,7 +717,7 @@ public class testAStalledCutOrHandDrivenTrain
      * Force End Autonomy as a train runs toward its turn part way: it was moving, so it arrives at its destination,
      * even though it stops to turn after the forced end.
      *
-     * MUTATION: in `Layout.executePathInternal`, drop `if (stopsAtDispatch >= this.stopsArrived)` before `setOffAt =
+     * MUTATION: in `Journeys.executePathInternal`, drop `if (stopsAtDispatch >= owner.stopsArrived)` before `setOffAt =
      * -1`, and the train is left at TB2.
      */
     @Test(timeOut = 120000)
@@ -740,7 +740,7 @@ public class testAStalledCutOrHandDrivenTrain
      * Force End Autonomy once a train has turned part way and driven on: it is moving again, so it arrives at its
      * destination.
      *
-     * MUTATION: in `Layout.executePathInternal`, drop `setOffAt = this.control.getPowerEpoch();` after the turn's
+     * MUTATION: in `Journeys.executePathInternal`, drop `setOffAt = owner.control.getPowerEpoch();` after the turn's
      * resume, and the train is left at TB2.
      */
     @Test(timeOut = 120000)
@@ -765,7 +765,7 @@ public class testAStalledCutOrHandDrivenTrain
      * Force End Autonomy while a timetable entry's train is still in its departure functions: the train stays at its
      * start, and the entry no longer reads as run, so a resumed timetable runs it.
      *
-     * MUTATION: in `Layout.executePath`'s catch, drop `if (ttp != null && e instanceof JourneyNeverSetOff)
+     * MUTATION: in `Journeys.executePath`'s catch, drop `if (ttp != null && e instanceof JourneyNeverSetOff)
      * ttp.setExecutionTime(0);`, and the entry still reads as run.
      */
     @Test(timeOut = 120000)
@@ -810,7 +810,7 @@ public class testAStalledCutOrHandDrivenTrain
      * And when the entry held in its departure functions comes after one already run: it no longer reads as run, and
      * the resume sends it alone (FR-335).
      *
-     * MUTATION: in `Layout.executePath`'s catch, add `&& this.timetable.indexOf(ttp) == 0` to the never-set-off clear's
+     * MUTATION: in `Journeys.executePath`'s catch, add `&& owner.timetable.indexOf(ttp) == 0` to the never-set-off clear's
      * condition, and FR330 117's entry still reads as run.
      */
     @Test(timeOut = 120000)
@@ -1084,7 +1084,7 @@ public class testAStalledCutOrHandDrivenTrain
      * Unload before a timetable entry's train set off: the entry keeps its stamp, as before Force End Autonomy.
      * Adam: "Keep it unchanged compared to what it was before".
      *
-     * MUTATION: in `Layout.executePath`'s catch, `e instanceof JourneyNeverSetOff` becomes `e instanceof JourneyEnded`,
+     * MUTATION: in `Journeys.executePath`'s catch, `e instanceof JourneyNeverSetOff` becomes `e instanceof JourneyEnded`,
      * and the entry no longer reads as run.
      */
     @Test(timeOut = 120000)

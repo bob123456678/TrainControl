@@ -164,7 +164,7 @@ public class testAutonomySimulationSanity
             assertTrue(layout.moveLocomotive("B4 shuttle", "B4 west", false),
                 "precondition: the locomotive must be placed");
 
-            assertTrue(layout.takeReversalsOnArrival().isEmpty(),
+            assertTrue(layout.journeys().takeReversalsOnArrival().isEmpty(),
                 "precondition: nothing is owed before the shuttle runs");
 
             layout.runLocomotives();
@@ -181,7 +181,7 @@ public class testAutonomySimulationSanity
 
             run(watchdog, layout, java.util.Arrays.asList(back), loc, "back");
 
-            java.util.Map<String, String> after = layout.takeReversalsOnArrival();
+            java.util.Map<String, String> after = layout.journeys().takeReversalsOnArrival();
 
             assertEquals(after.get(loc.getName()), "B4 west",
                 "the shuttle turned at both ends and the graph is owed nothing, or is owed the end it"
@@ -336,7 +336,7 @@ public class testAutonomySimulationSanity
             sampler.setDaemon(true);
             sampler.start();
 
-            Future<Boolean> run = watchdog.submit(() -> layout.executePath(path, loc, 30, null, Layout.ALWAYS_REVERSE));
+            Future<Boolean> run = watchdog.submit(() -> layout.journeys().executePath(path, loc, 30, null, Layout.ALWAYS_REVERSE));
 
             try
             {
@@ -429,7 +429,7 @@ public class testAutonomySimulationSanity
             assertTrue(layout.moveLocomotive("B4 turner", "B4 start", false),
                 "precondition: the locomotive must be placed");
 
-            assertTrue(layout.takeReversalsOnArrival().isEmpty(),
+            assertTrue(layout.journeys().takeReversalsOnArrival().isEmpty(),
                 "precondition: nothing has been reversed yet, or the assertion below cannot tell this"
                 + " run's reversal from an older one");
 
@@ -454,7 +454,7 @@ public class testAutonomySimulationSanity
                 fail("the run never reached its destination, so this test never exercised the arrival");
             }
 
-            java.util.Map<String, String> turned = layout.takeReversalsOnArrival();
+            java.util.Map<String, String> turned = layout.journeys().takeReversalsOnArrival();
 
             assertEquals(turned.get(loc.getName()), "B4 end",
                 "the railway turned the train round at its destination and recorded nothing, or"
@@ -464,7 +464,7 @@ public class testAutonomySimulationSanity
                 + " (IND9-B4). The SQUARE is part of the record because the window writes the facing"
                 + " absolutely from the side the train came in by there (REV9-A1)");
 
-            assertTrue(layout.takeReversalsOnArrival().isEmpty(),
+            assertTrue(layout.journeys().takeReversalsOnArrival().isEmpty(),
                 "the record was not drained, so the same reversal is written to the graph again on"
                 + " every refresh, flipping the facing back and forth instead of recording it once");
 
@@ -472,17 +472,17 @@ public class testAutonomySimulationSanity
             // anything, and the caller can fail (no setup to write to, a store that throws on the second of three
             // names); those turns would be gone, the opposite of what a record "recorded here, where it is certain" is
             // for.
-            layout.restoreReversalsOnArrival(turned);
+            layout.journeys().restoreReversalsOnArrival(turned);
 
-            assertTrue(layout.takeReversalsOnArrival().containsKey(loc.getName()),
+            assertTrue(layout.journeys().takeReversalsOnArrival().containsKey(loc.getName()),
                 "a drained reversal that was never written to the graph cannot be put back, so every"
                 + " way of failing to write one - no session, a throwing flip - loses the turn the"
                 + " railway actually made (RGD-C7)");
 
             // Idempotent about NULL, because the caller passes whatever its loop did not reach.
-            layout.restoreReversalsOnArrival(null);
+            layout.journeys().restoreReversalsOnArrival(null);
 
-            assertTrue(layout.takeReversalsOnArrival().isEmpty(),
+            assertTrue(layout.journeys().takeReversalsOnArrival().isEmpty(),
                 "restoring nothing put something back, so the reconcile's finally block would"
                 + " resurrect a turn it had just written and flip the facing a second time");
         }

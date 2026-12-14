@@ -226,7 +226,7 @@ public class testTrainTailClearsEdges
     /**
      * The gate is proved present, positioned and unique by source alone, but only a RUN proves it works: deleting the
      * `continue;` inside `if (!tailHasProvablyPassed(...))` leaves every source count as it was.  Drives a real
-     * three-edge path (100, 100 and an unmeasured 0, 250-length train) through `Layout.executePath` in simulate mode
+     * three-edge path (100, 100 and an unmeasured 0, 250-length train) through `Journeys.executePath` in simulate mode
      * and reads whether the first edge's accessory is still ACTIVE.  The control has none measured, where the edge
      * MUST be cleared; without it "still held" could mean this harness cannot observe a clear.
      */

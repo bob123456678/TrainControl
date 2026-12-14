@@ -482,7 +482,7 @@ public class testACompulsoryTurnIsNotAQuestion
     private static Thread setOffByHand(Layout rail, org.traincontrol.base.Locomotive x,
         List<org.traincontrol.automation.Edge> path, Layout.ReversalPolicy answer, String name) throws Exception
     {
-        Thread journey = new Thread(() -> rail.executePathByHand(path, x, 30, answer, -1), name);
+        Thread journey = new Thread(() -> rail.journeys().executePathByHand(path, x, 30, answer, -1), name);
 
         journey.setDaemon(true);
         journey.start();
@@ -585,7 +585,7 @@ public class testACompulsoryTurnIsNotAQuestion
     /** What the window does with the railway's record of a turn once the railway is idle (`writeTheTurns`). */
     private static void theIdleDrain(Layout rail, AutonomySession line)
     {
-        java.util.Map<String, String> turned = rail.takeReversalsOnArrival();
+        java.util.Map<String, String> turned = rail.journeys().takeReversalsOnArrival();
 
         try
         {
@@ -599,7 +599,7 @@ public class testACompulsoryTurnIsNotAQuestion
         }
         finally
         {
-            rail.restoreReversalsOnArrival(turned);
+            rail.journeys().restoreReversalsOnArrival(turned);
         }
     }
 
@@ -651,7 +651,7 @@ public class testACompulsoryTurnIsNotAQuestion
      * The end of a line marked "Trains May Change Direction Here", as the build makes it - one copy, no block - turns a
      * train sent there by hand without asking the operator.
      *
-     * MUTATION: leave a copy with no block out of `Layout.noCopyFacesOnFrom` again, and this fails.
+     * MUTATION: leave a copy with no block out of `Journeys.noCopyFacesOnFrom` again, and this fails.
      */
     @Test
     public void testTheEndOfALineMarkedMayTurnsATrainNobodyIsAskedAbout() throws Exception
@@ -815,7 +815,7 @@ public class testACompulsoryTurnIsNotAQuestion
      * A timetable recorded by hand where the operator turned a train at a may-turn station plays back: the turned train
      * is stood on the same copy at the arrival in the recording and in the playback alike, so the next entry can start.
      *
-     * MUTATION: in `Layout.playedBack`, `final boolean turn = recorded && turnsTrains;` to `final boolean turn =
+     * MUTATION: in `Journeys.playedBack`, `final boolean turn = recorded && turnsTrains;` to `final boolean turn =
      * false;` (the recorded turn not played back) and this fails: the second entry never starts.  Leaving a turned
      * train for the idle drain again (`else if (restandAfterTheTurn) ...` to `else if (false) ...` in `Layout`) is an
      * equivalent mutant here: the turn is made on the turning copy, which already faces the way the train came in.
@@ -915,7 +915,7 @@ public class testACompulsoryTurnIsNotAQuestion
      * MUTATION: in `AutonomySession`'s re-stand onto the copy a train faces, take out the return
      * (`if (from != null && facing == facingsFor(tile).get(from.getName()) && from.isDestination()) return;`) and this
      * fails at the idle drain.  Dropping `reversals != ALWAYS_REVERSE` from `restandAfterTheTurn` in `Layout` is an
-     * equivalent mutant: a plan turns a train on a turning copy, which `Layout.copyAfterTheTurn` answers with itself.
+     * equivalent mutant: a plan turns a train on a turning copy, which `Journeys.copyAfterTheTurn` answers with itself.
      */
     @Test
     public void testATrainAPlanTurnsStaysWhereItsNextLegStarts() throws Exception
@@ -1225,7 +1225,7 @@ public class testACompulsoryTurnIsNotAQuestion
 
             final List<org.traincontrol.automation.Edge> recorded = java.util.Arrays.asList(back);
 
-            assertTrue(rail.pathFromWhereItStands(recorded, x) == null, "a train on " + other + ", facing "
+            assertTrue(rail.journeys().pathFromWhereItStands(recorded, x) == null, "a train on " + other + ", facing "
                 + other.getCopyFacing() + ", was counted as at the start " + turning + ", facing "
                 + turning.getCopyFacing() + " - the entry would run it off the way its decoder does not drive");
 
@@ -1250,7 +1250,7 @@ public class testACompulsoryTurnIsNotAQuestion
 
             turning.setLocomotive(y);
 
-            assertTrue(rail.pathFromWhereItStands(recorded, x) == null, "a train on " + same + " was counted as at the"
+            assertTrue(rail.journeys().pathFromWhereItStands(recorded, x) == null, "a train on " + same + " was counted as at the"
                 + " start " + turning + " while " + y.getName() + " holds it");
         });
     }

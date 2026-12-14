@@ -110,11 +110,11 @@ public class testAPendingTurnSurvivesTheRebuild
         assertNotNull(before, "there is no running layout to record a turn on");
 
         // Put back at the end so this class leaves the railway as it found it.
-        Map<String, String> owed = before.takeReversalsOnArrival();
+        Map<String, String> owed = before.journeys().takeReversalsOnArrival();
 
         try
         {
-            before.restoreReversalsOnArrival(
+            before.journeys().restoreReversalsOnArrival(
                 Collections.singletonMap(PENDING_LOC, PENDING_POINT));
 
             // The precondition, measured: the drain declines this one and puts it back; if it could be written the
@@ -123,13 +123,13 @@ public class testAPendingTurnSurvivesTheRebuild
 
             Components.drain(1);
 
-            Map<String, String> stillOwed = before.takeReversalsOnArrival();
+            Map<String, String> stillOwed = before.journeys().takeReversalsOnArrival();
 
             assertEquals(stillOwed.get(PENDING_LOC), PENDING_POINT,
                 "the drain consumed a turn it cannot possibly have written, so the record this test"
                 + " is about is not the one being carried and nothing below means anything");
 
-            before.restoreReversalsOnArrival(stillOwed);
+            before.journeys().restoreReversalsOnArrival(stillOwed);
 
             // THE REBUILD: the same call every setup gesture on the diagram's right-click menu makes.
             javax.swing.SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup());
@@ -146,7 +146,7 @@ public class testAPendingTurnSurvivesTheRebuild
                 + " active configuration, with autonomy busy, or with no viewer panel - one of those"
                 + " three is true, and the fixture needs fixing rather than the code");
 
-            Map<String, String> carried = after.takeReversalsOnArrival();
+            Map<String, String> carried = after.journeys().takeReversalsOnArrival();
 
             try
             {
@@ -160,7 +160,7 @@ public class testAPendingTurnSurvivesTheRebuild
             }
             finally
             {
-                after.restoreReversalsOnArrival(carried);
+                after.journeys().restoreReversalsOnArrival(carried);
             }
         }
         finally
@@ -170,9 +170,9 @@ public class testAPendingTurnSurvivesTheRebuild
                 Layout now = model.getAutoLayout();
 
                 // The seeded record goes, whatever happened above; the railway's own goes back.
-                now.takeReversalsOnArrival();
+                now.journeys().takeReversalsOnArrival();
 
-                now.restoreReversalsOnArrival(owed);
+                now.journeys().restoreReversalsOnArrival(owed);
             }
         }
     }
@@ -1555,22 +1555,22 @@ public class testAPendingTurnSurvivesTheRebuild
         final String oldName = session.getStore().getPointName(square);
         final String renamed = "RSA5 turn renamed";
 
-        Map<String, String> owed = before.takeReversalsOnArrival();
+        Map<String, String> owed = before.journeys().takeReversalsOnArrival();
 
         try
         {
-            before.restoreReversalsOnArrival(Collections.singletonMap(PENDING_LOC, at.getName()));
+            before.journeys().restoreReversalsOnArrival(Collections.singletonMap(PENDING_LOC, at.getName()));
 
             // THE PRECONDITION, MEASURED: nobody can write it, so it is still owed at the rename
             ui.diagramLocGestures().reconcileFacingWhenIdle();
 
             Components.drain(1);
 
-            Map<String, String> stillOwed = before.takeReversalsOnArrival();
+            Map<String, String> stillOwed = before.journeys().takeReversalsOnArrival();
 
             assertEquals(stillOwed.get(PENDING_LOC), at.getName(), "precondition: the drain consumed the turn");
 
-            before.restoreReversalsOnArrival(stillOwed);
+            before.journeys().restoreReversalsOnArrival(stillOwed);
 
             // THE RENAME, from the diagram's setup menu, and the rebuild it makes
             javax.swing.SwingUtilities.invokeAndWait(() ->
@@ -1586,7 +1586,7 @@ public class testAPendingTurnSurvivesTheRebuild
 
             assertNotSame(after, before, "precondition: the rename rebuilt nothing");
 
-            Map<String, String> carried = after.takeReversalsOnArrival();
+            Map<String, String> carried = after.journeys().takeReversalsOnArrival();
 
             try
             {
@@ -1599,7 +1599,7 @@ public class testAPendingTurnSurvivesTheRebuild
             }
             finally
             {
-                after.restoreReversalsOnArrival(carried);
+                after.journeys().restoreReversalsOnArrival(carried);
             }
         }
         finally
@@ -1617,9 +1617,9 @@ public class testAPendingTurnSurvivesTheRebuild
             {
                 Layout now = model.getAutoLayout();
 
-                now.takeReversalsOnArrival();
+                now.journeys().takeReversalsOnArrival();
 
-                now.restoreReversalsOnArrival(owed);
+                now.journeys().restoreReversalsOnArrival(owed);
             }
         }
     }

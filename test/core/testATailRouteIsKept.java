@@ -145,7 +145,7 @@ public class testATailRouteIsKept
 
     /**
      * A -> J -> S with C -> J, every edge measured, the platform's approach at one; a three-unit train standing at S
-     * having driven A -> J -> S.  The arrival is written as the arrival writes it (`Layout.executePath`);
+     * having driven A -> J -> S.  The arrival is written as the arrival writes it (`Journeys.executePath`);
      * `testATailFollowsTheRouteItCameIn` is the claim that a real run writes exactly that.
      */
     private static Layout aTrainThatDroveAToS(int s88) throws Exception
