@@ -38,7 +38,7 @@ src/org/traincontrol/base/LayoutDiagramComponent.java	279	2
 src/org/traincontrol/base/Locomotive.java	343	0
 src/org/traincontrol/base/RemoteDeviceCollection.java	456	0
 src/org/traincontrol/base/RenameProposals.java	587	0
-src/org/traincontrol/base/Route.java	410	1
+src/org/traincontrol/base/Route.java	383	1
 src/org/traincontrol/base/RouteCapture.java	429	1
 src/org/traincontrol/base/RouteCommand.java	-	2
 src/org/traincontrol/base/ThreeWaySwitch.java	454	0
@@ -152,7 +152,7 @@ src/org/traincontrol/marklin/file/CS3TrackPlan.java	284	0
 src/org/traincontrol/marklin/udp/CS2Message.java	335	0
 src/org/traincontrol/marklin/udp/NetworkProxy.java	338	8
 src/org/traincontrol/model/View.java	743	0
-src/org/traincontrol/model/ViewListener.java	480	0
+src/org/traincontrol/model/ViewListener.java	479	0
 src/org/traincontrol/util/Conversion.java	-	1
 src/org/traincontrol/util/I18n.java	475	0
 src/org/traincontrol/util/ImageUtil.java	259	0
