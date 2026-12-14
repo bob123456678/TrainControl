@@ -1069,10 +1069,8 @@ public class TileAnnotation
         if (allowed)
         {
             float edge = Math.max(1.2f, span / 22f);
-
             double[][] corner = new double[3][6];
             PathIterator it = head.getPathIterator(null);
-
             for (int i = 0; i < 3 && !it.isDone(); it.next()) it.currentSegment(corner[i++]);
 
             double grow = offTrack ? (barred - edge) / 2 : 0;
@@ -1090,13 +1088,11 @@ public class TileAnnotation
             Area outer = new Area(new BasicStroke(barred, BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND)
                 .createStrokedShape(at));
             outer.add(new Area(at));
-
             Area inner = new Area(at);
             inner.subtract(new Area(new BasicStroke(2 * edge - barred).createStrokedShape(at)));
 
             g.setColor(ARRIVAL_EDGE);
             g.fill(outer);
-
             g.setColor(ARRIVAL);
             g.fill(inner);
         }
