@@ -5174,7 +5174,7 @@ public class testDiagramLooksRight
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("painting a diagram needs a display");
 
-        int[] counts = new int[2];
+        int[] counts = new int[5];
 
         // a straight station: on a curve the icon meets no arrow
         for (int turned : new int[] {0, 1, 2, 3})
@@ -5194,20 +5194,24 @@ public class testDiagramLooksRight
                 Components.drain(5);
 
                 int[] each = Components.onTheEventThread(() -> arrowsOverTheTrain(c, station, size));
-                counts[0] += each[0];
-                counts[1] += each[1];
+                for (int i = 0; i < counts.length; i++) counts[i] += each[i];
             }
         }
 
-        assertTrue(counts[0] > 0, "precondition: no caption placement put the train's ink on an arrow under the pill,"
-            + " so nothing below can mean anything");
+        // each train on its own: one the pass stopped drawing would otherwise just leave the count (vob610 V1)
+        for (int train = 2; train < counts.length; train++)
+        {
+            assertTrue(counts[train] > 0, "precondition: no caption placement put train " + (train - 2)
+                + "'s ink on an arrow under the pill, so nothing below can mean anything for it");
+        }
         assertEquals(counts[1], 0, "an arrow into the station is drawn over the train where a caption lies over both:"
             + " " + counts[1] + " of " + counts[0] + " pixels lost the train's color (OB-610)");
     }
 
     /**
      * For a train parked facing either way or running on a station with one way in barred, under the caption on each
-     * square round it: {pixels where the train's ink meets an arrow under the pill, those not in the train's color}.
+     * square round it: {pixels where the train's ink meets an arrow under the pill, those not in the train's color,
+     * the first count for each of the three trains}.
      */
     private static int[] arrowsOverTheTrain(org.traincontrol.base.LayoutDiagramComponent c,
         org.traincontrol.gui.layout.LayoutLabel station, int size)
@@ -5226,7 +5230,7 @@ public class testDiagramLooksRight
         grid.add(station);
 
         org.traincontrol.gui.layout.StationCaption caption = aLongCaption(size);
-        int[] counts = new int[2];
+        int[] counts = new int[5];
         org.traincontrol.automationui.TileOverlay[] trains = {
             org.traincontrol.automationui.TileOverlay.parked(road.getA()),
             org.traincontrol.automationui.TileOverlay.parked(road.getB()),
@@ -5276,6 +5280,7 @@ public class testDiagramLooksRight
                     if (!mark || within(arrow, none, 64) || !ink || within(arrow, train, 64)) continue;
 
                     counts[0]++;
+                    counts[2 + square / 18]++;
                     if (!within(shots[3].getRGB(x, y), train, 32)) counts[1]++;
                 }
             }
