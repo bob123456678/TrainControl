@@ -231,7 +231,7 @@ public class testNoSelfRecursiveWrappers
     /**
      * Adds an owner's calls into its parts, theirs back into it and between them to the graph, each part checked for
      * reaching itself through the owner; returns the calls between parts.  The owner calls a part through
-     * `part[ownerCalls] + "."`.
+     * `part[ownerCalls] + "."` or its accessor (vc4 C1).
      */
     private static int addParts(java.util.Map<String, java.util.Set<String>> graph, String ownerFile, String ownerClass,
         String[][] parts, int ownerCalls) throws java.io.IOException
@@ -247,6 +247,7 @@ public class testNoSelfRecursiveWrappers
                 part[1] + " reaches itself through owner." + part[0] + " instead of calling its own method");
 
             addCalls(graph, ownerClass, callsThrough(owner, part[ownerCalls] + "."), part[1]);
+            if (ownerCalls != 0) addCalls(graph, ownerClass, callsThrough(owner, part[0] + "."), part[1]);
             addCalls(graph, part[1], callsThrough(lines, "owner."), ownerClass);
 
             for (String[] other : parts)
