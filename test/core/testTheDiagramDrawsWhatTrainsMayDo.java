@@ -1423,13 +1423,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
     @Test
     public void testACopyMadeWithoutTheWindowSaysWhatItsSaveDrops() throws Exception
     {
-        AutonomySession reopened = aStationListedOnItsOtherCurve();
-        List<String> logged = new ArrayList<>();
-
-        withoutTheWindow(reopened, logged).saveConfigurationAs("Copy");
-
-        assertEquals(logged, Arrays.asList(sentence(reopened, "arrivalOffTheContact")), "the copy's save did not say once"
-            + " that it drops the list on the curve without the contact");
+        assertItsSaveSaysOnce(api -> api.saveConfigurationAs("Copy"), "the copy");
     }
 
     /**
@@ -1452,6 +1446,17 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
 
         assertEquals(logged, Arrays.asList(sentence(reopened, "outOfServiceOffTheContact")), "choosing B did not say"
             + " B's double curve alone");
+    }
+
+    /**
+     * Choosing the configuration already in use through the API without the window says what its save drops (vob611b).
+     *
+     * MUTATION: in `AutonomySetup.configureAndSay`, drop what the open queued whatever stays in use, and this fails.
+     */
+    @Test
+    public void testTheConfigurationInUseChosenWithoutTheWindowSaysWhatItsSaveDrops() throws Exception
+    {
+        assertItsSaveSaysOnce(api -> api.setActiveConfiguration(api.getActiveConfiguration()), "choosing the one in use");
     }
 
     /**
@@ -1563,6 +1568,24 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
             session.setStation(curve, true);
             session.setWhichTrains(curve, Side.W, false, AutonomySession.WhichTrains.WHITELIST, Arrays.asList("Somebody"));
         });
+    }
+
+    /** A step a script takes through the API. */
+    private interface ApiStep
+    {
+        void on(AutonomySetup api) throws IOException;
+    }
+
+    /** Run without the window over `aStationListedOnItsOtherCurve`, the step says once what its save drops. */
+    private void assertItsSaveSaysOnce(ApiStep step, String what) throws IOException
+    {
+        AutonomySession reopened = aStationListedOnItsOtherCurve();
+        List<String> logged = new ArrayList<>();
+
+        step.on(withoutTheWindow(reopened, logged));
+
+        assertEquals(logged, Arrays.asList(sentence(reopened, "arrivalOffTheContact")), what + " did not say once that its"
+            + " save drops the list on the curve without the contact");
     }
 
     /** A setup over `s` as a script without the window has it, with what it logs added to `logged`. */

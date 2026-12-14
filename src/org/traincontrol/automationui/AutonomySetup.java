@@ -1012,14 +1012,20 @@ public final class AutonomySetup
     {
         configureAndSay(named, step, false);
     }
-    /** Import keeps logging what the open queued, as before OB-611. */
+    /** Import's save runs while the configuration in use is still active, so what the open queued is owed there. */
     private void configureAndSay(String named, Configure step, boolean saysTheOpen) throws IOException
     {
         configure(named, s ->
         {
-            if (!saysTheOpen && !(host instanceof Window)) s.takeSquaresBroughtToTheirArrows();
+            boolean fresh = !saysTheOpen && !(host instanceof Window);
+            List<String> opened = fresh ? s.takeSquaresBroughtToTheirArrows() : Collections.emptyList();
+            String inUse = s.getStore().getActiveConfiguration();
             step.on(s);
-            if (host.model() != null) for (String line : s.takeSquaresBroughtToTheirArrows()) host.model().log(line);
+            // the open's lines are this save's own while the same configuration stays in use (vob611b C1)
+            List<String> said = new ArrayList<>(inUse != null && inUse.equals(s.getStore().getActiveConfiguration()) ? opened
+                : Collections.emptyList());
+            said.addAll(s.takeSquaresBroughtToTheirArrows());
+            if (host.model() != null) for (String line : said) host.model().log(line);
         });
     }
     /** Saves and builds the program's changes not yet built as `save` does, so a step's fold of the railway cannot undo them. */
