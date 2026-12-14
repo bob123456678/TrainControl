@@ -61,15 +61,15 @@ public class testLayoutFile
         return l;
     }
 
-    /** Two stations made in the order Zulu, Alpha, joined both ways, and a few settings away from the defaults. */
+    /** Two stations the layout's map holds South first, joined both ways, and a few settings away from the defaults. */
     private static Layout twoStations(ViewListener model) throws Exception
     {
         Layout layout = new Layout(model);
 
-        layout.createPoint("Zulu", true, "1");
-        layout.createPoint("Alpha", true, "2");
-        layout.createEdge("Zulu", "Alpha");
-        layout.createEdge("Alpha", "Zulu");
+        layout.createPoint("North", true, "1");
+        layout.createPoint("South", true, "2");
+        layout.createEdge("North", "South");
+        layout.createEdge("South", "North");
         layout.setMinDelay(3);
         layout.setMaxActiveTrains(2);
 
@@ -89,7 +89,8 @@ public class testLayoutFile
      * The file lists points and edges by name, whatever order they were made in, so an unchanged layout is the same
      * file; and reading it back writes it again byte for byte.
      *
-     * MUTATION: drop the `Collections.sort(pointList, ...)` in LayoutFile.toJSON, and the points come out as made.
+     * MUTATION: drop the `Collections.sort(pointList, ...)` in LayoutFile.toJSON, and the points come out in the map's
+     * order.
      */
     @Test
     public void testAFileReadsBackToTheSameFile() throws Exception
@@ -98,7 +99,7 @@ public class testLayoutFile
         String written = LayoutFile.toJSON(twoStations(model), Collections.<Locomotive, Point>emptyMap());
         JSONObject file = new JSONObject(written);
 
-        assertEquals(names(file.getJSONArray("points"), "name"), Arrays.asList("Alpha", "Zulu"),
+        assertEquals(names(file.getJSONArray("points"), "name"), Arrays.asList("North", "South"),
             "the points are not listed by name, so the same layout can be written as two different files");
         assertEquals(file.getJSONArray("edges").length(), 2);
         assertEquals(file.getInt("minDelay"), 3);
@@ -117,8 +118,8 @@ public class testLayoutFile
      * A file that is not JSON gives an invalid layout with the parse error as its reason, not an exception; a setting
      * of the wrong type gives that setting's reason.
      *
-     * MUTATION: drop the `layout.invalidate(invalid)` in ConfigurationFile.read, and the refused setting leaves the layout
-     * valid.
+     * MUTATION: drop the `layout.invalidate(invalid)` in ConfigurationFile.read, and the refused setting leaves the
+     * layout valid.
      */
     @Test
     public void testABrokenFileIsRefusedWithItsReason()
