@@ -1061,7 +1061,7 @@ final class StationSettingsForm
     {
         AutonomySession session = window.editor.session;
 
-        Map<RouteId, TilePorts.Route> routes = session.getRoutes(window.tile);
+        Map<RouteId, TilePorts.Route> routes = session.directions().getRoutes(window.tile);
 
         // The lists stay while the roads do, as the arrival boxes (OB-436); a run starting or ending builds them again,
         // dropping a choice stepped to but not made
@@ -1084,10 +1084,10 @@ final class StationSettingsForm
             window.departAnswers.clear();
         }
 
-        boolean carries = session.canCarryDirection(window.tile);
+        boolean carries = session.directions().canCarryDirection(window.tile);
 
         // Where the track on one side runs out, trains can only leave the other way (OB-472)
-        TilePorts.Side end = session.deadEndSide(window.tile);
+        TilePorts.Side end = session.directions().deadEndSide(window.tile);
 
         int y = 0;
 
@@ -1118,9 +1118,9 @@ final class StationSettingsForm
                 labels.add(I18n.f("autosetup.ui.menuRouteToward", AutonomyEditorPanel.compass(route.getB())));
             }
 
-            Direction current = TileGraph.inForce(session.directionAsDrawn(window.tile, entry.getKey()), route);
+            Direction current = TileGraph.inForce(session.directions().directionAsDrawn(window.tile, entry.getKey()), route);
 
-            Direction forced = session.departForced(window.tile, entry.getKey());
+            Direction forced = session.directions().departForced(window.tile, entry.getKey());
 
             if (forced != null)
             {

@@ -546,14 +546,14 @@ public final class AutonomySetup
             return read(s ->
             {
                 List<List<Side>> roads = new ArrayList<>();
-                for (Route road : s.getRoutes(tile(s)).values()) roads.add(Arrays.asList(road.getA(), road.getB()));
+                for (Route road : s.directions().getRoutes(tile(s)).values()) roads.add(Arrays.asList(road.getA(), road.getB()));
                 return roads;
             });
         }
         /** The road with these two ends; refused where the station has none. */
         private Map.Entry<RouteId, Route> road(AutonomySession s, Side end, Side otherEnd)
         {
-            for (Map.Entry<RouteId, Route> road : s.getRoutes(tile(s)).entrySet())
+            for (Map.Entry<RouteId, Route> road : s.directions().getRoutes(tile(s)).entrySet())
             {
                 Route ends = road.getValue();
                 if (end != otherEnd && EnumSet.of(end, otherEnd).equals(EnumSet.of(ends.getA(), ends.getB()))) return road;
@@ -566,9 +566,9 @@ public final class AutonomySetup
             return read(s ->
             {
                 Map.Entry<RouteId, Route> road = road(s, end, otherEnd);
-                Direction forced = s.departForced(tile(s), road.getKey());
+                Direction forced = s.directions().departForced(tile(s), road.getKey());
                 Direction way = forced != null ? forced
-                    : TileGraph.inForce(s.directionAsDrawn(tile(s), road.getKey()), road.getValue());
+                    : TileGraph.inForce(s.directions().directionAsDrawn(tile(s), road.getKey()), road.getValue());
                 List<Side> ends = new ArrayList<>();
                 if (way == Direction.BOTH || way == Direction.TOWARD_A) ends.add(road.getValue().getA());
                 if (way == Direction.BOTH || way == Direction.TOWARD_B) ends.add(road.getValue().getB());
@@ -586,11 +586,11 @@ public final class AutonomySetup
                 Direction way = toward == null ? Direction.BOTH : toward == route.getA() ? Direction.TOWARD_A
                     : toward == route.getB() ? Direction.TOWARD_B : Direction.NONE;
                 refuse(!s.getStore().isStation(tile) ? I18n.t("autolayout.rules.notAStation")
-                    : s.departForced(tile, road.getKey()) != null
-                        ? I18n.f("autosetup.ui.flyDepartForced", I18n.t("autosetup.ui.side" + s.deadEndSide(tile).name()))
-                    : !s.canCarryDirection(tile) || way == Direction.NONE || !TileGraph.directionIsPossible(way, route)
+                    : s.directions().departForced(tile, road.getKey()) != null
+                        ? I18n.f("autosetup.ui.flyDepartForced", I18n.t("autosetup.ui.side" + s.directions().deadEndSide(tile).name()))
+                    : !s.directions().canCarryDirection(tile) || way == Direction.NONE || !TileGraph.directionIsPossible(way, route)
                         ? I18n.t("autosetup.ui.stationPicCannot") : null);
-                s.setRunDirection(tile, road.getKey(), way, false);
+                s.directions().setRunDirection(tile, road.getKey(), way, false);
             });
         }
 
@@ -756,7 +756,7 @@ public final class AutonomySetup
     /** As Allow Every Path; @return how many squares opened */
     public int allowEveryPath()
     {
-        return answer(AutonomySession::allowEveryPath);
+        return answer(s -> s.directions().allowEveryPath());
     }
     /** Forgets every track length on every page; @return how many squares had one */
     public int clearEveryTrackLength()
@@ -885,7 +885,7 @@ public final class AutonomySetup
     /** As the link's `Autonomy Uses This Link` tick; its partner follows. */
     public void setLinkUsed(String link, boolean used)
     {
-        edit(s -> s.setPortalDisabled(link(s, link), !used));
+        edit(s -> s.directions().setPortalDisabled(link(s, link), !used));
     }
     /** @return the link this one is paired with, as "page x,y", or null */
     public String getLinkPartner(String link)
@@ -924,7 +924,7 @@ public final class AutonomySetup
             TileKey end = square(s, to);
             refuse(s.ignores(start) ? I18n.t("autosetup.ui.infoTileIgnored")
                 : start.equals(end) ? I18n.t("autosetup.ui.oneWaySameSquare") : null);
-            int changed = s.setOneWayRun(start, end);
+            int changed = s.directions().setOneWayRun(start, end);
             refuse(changed < 0 ? I18n.t("autosetup.ui.oneWayNoPath") : null);
             return changed;
         });

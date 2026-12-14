@@ -242,7 +242,7 @@ public class testAPendingTurnSurvivesTheRebuild
 
         try
         {
-            session.setDirection(track, road, was == org.traincontrol.automationui.TileGraph.Direction.NONE
+            session.directions().setDirection(track, road, was == org.traincontrol.automationui.TileGraph.Direction.NONE
                 ? org.traincontrol.automationui.TileGraph.Direction.BOTH : org.traincontrol.automationui.TileGraph.Direction.NONE);
 
             javax.swing.SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup(true,
@@ -255,7 +255,7 @@ public class testAPendingTurnSurvivesTheRebuild
         }
         finally
         {
-            session.setDirection(track, road, was);
+            session.directions().setDirection(track, road, was);
         }
 
         // A STATION RENAMED: its caption's name changes, which a built grid cannot be told
@@ -1471,14 +1471,14 @@ public class testAPendingTurnSurvivesTheRebuild
 
         try
         {
-            session.setDirection(track, road, was == org.traincontrol.automationui.TileGraph.Direction.NONE
+            session.directions().setDirection(track, road, was == org.traincontrol.automationui.TileGraph.Direction.NONE
                 ? org.traincontrol.automationui.TileGraph.Direction.BOTH : org.traincontrol.automationui.TileGraph.Direction.NONE);
 
             then.run();
         }
         finally
         {
-            session.setDirection(track, road, was);
+            session.directions().setDirection(track, road, was);
         }
     }
 

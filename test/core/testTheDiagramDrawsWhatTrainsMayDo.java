@@ -125,14 +125,14 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
     {
         List<TileKey> run = aRunOfFourBetweenTwoStations("OB-321");
 
-        TileKey leader = session.runLeaders().get(run.get(0));
+        TileKey leader = session.directions().runLeaders().get(run.get(0));
 
-        assertTrue(session.setOneWayRun(new TileKey("main", 1, 1), new TileKey("main", 6, 1)) > 0,
+        assertTrue(session.directions().setOneWayRun(new TileKey("main", 1, 1), new TileKey("main", 6, 1)) > 0,
             "precondition: the run could not be made one-way");
 
         session.rebuild();
 
-        java.util.Map<TileKey, TileAnnotation> drawn = session.staticAnnotations(run, true, false);
+        java.util.Map<TileKey, TileAnnotation> drawn = session.directions().staticAnnotations(run, true, false);
 
         assertTrue(drawn.get(leader) != null && !drawn.get(leader).isBlank(), "the run's first square draws nothing, so a"
             + " one-way run has no arrow on the diagram at all");
@@ -158,9 +158,9 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
     {
         List<TileKey> run = aRunOfFourBetweenTwoStations("OB-361 odd");
 
-        TileKey leader = session.runLeaders().get(run.get(0));
+        TileKey leader = session.directions().runLeaders().get(run.get(0));
 
-        assertTrue(session.setOneWayRun(new TileKey("main", 1, 1), new TileKey("main", 6, 1)) > 0,
+        assertTrue(session.directions().setOneWayRun(new TileKey("main", 1, 1), new TileKey("main", 6, 1)) > 0,
             "precondition: the run could not be made one-way");
 
         TileKey odd = onMain(4, 1);
@@ -170,7 +170,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
         session.takeSquaresBroughtToTheirArrows();
 
         // ONE SQUARE CLOSED ALONE, as no door of the editor does now but a file or an older version can
-        session.setDirection(odd, new RouteId(0, 0), Direction.NONE);
+        session.directions().setDirection(odd, new RouteId(0, 0), Direction.NONE);
 
         for (TileKey square : run)
         {
@@ -187,7 +187,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
 
         assertTrue(session.takeSquaresBroughtToTheirArrows().isEmpty(), "the run was said again by the next rebuild");
 
-        java.util.Map<TileKey, TileAnnotation> drawn = session.staticAnnotations(run, true, false);
+        java.util.Map<TileKey, TileAnnotation> drawn = session.directions().staticAnnotations(run, true, false);
 
         assertTrue(drawn.get(leader) != null && drawn.get(leader).getMarks().size() == 1
             && drawn.get(leader).getMarks().get(0).getDirection() == Direction.NONE, "the run's first square does not draw"
@@ -232,18 +232,18 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
         session.initialize("OB-361 end of the track");
         session.setStation(new TileKey("main", 1, 1), true);
 
-        TileKey leader = session.runLeaders().get(new TileKey("main", 3, 1));
+        TileKey leader = session.directions().runLeaders().get(new TileKey("main", 3, 1));
 
         assertNotNull(leader, "precondition: the straights are not a run");
 
-        assertEquals(session.runs().get(leader).getTiles().size(), 3, "precondition: the three straights are not one run");
+        assertEquals(session.directions().runs().get(leader).getTiles().size(), 3, "precondition: the three straights are not one run");
 
         session.takeSquaresBroughtToTheirArrows();
 
-        assertTrue(session.setRunDirection(leader, new RouteId(0, 0), Direction.TOWARD_A) > 0, "precondition: the run"
+        assertTrue(session.directions().setRunDirection(leader, new RouteId(0, 0), Direction.TOWARD_A) > 0, "precondition: the run"
             + " could not be made one way");
 
-        for (TileKey square : session.runs().get(leader).getTiles())
+        for (TileKey square : session.directions().runs().get(leader).getTiles())
         {
             assertNotNull(session.getStore().getTileDirection(square, new RouteId(0, 0)), square + " of the run clicked one"
                 + " way was left both ways");
@@ -278,9 +278,9 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
         session.initialize("RSA75-C1");
         session.setStation(new TileKey("main", 1, 1), true);
 
-        TileKey leader = session.runLeaders().get(new TileKey("main", 3, 1));
+        TileKey leader = session.directions().runLeaders().get(new TileKey("main", 3, 1));
 
-        assertTrue(session.setRunDirection(leader, new RouteId(0, 0), Direction.TOWARD_A) > 0, "precondition: the run"
+        assertTrue(session.directions().setRunDirection(leader, new RouteId(0, 0), Direction.TOWARD_A) > 0, "precondition: the run"
             + " could not be made one way");
 
         session.save();
@@ -316,14 +316,14 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
     {
         List<TileKey> run = aRunOfFourBetweenTwoStations("OB-361 opposite");
 
-        TileKey leader = session.runLeaders().get(run.get(0));
+        TileKey leader = session.directions().runLeaders().get(run.get(0));
 
         TileKey west = onMain(2, 1);
         TileKey east = onMain(5, 1);
 
         // ONE END ONE WAY, THE OTHER THE OTHER, as no door of the editor does but a file or an older version can
-        session.setDirection(west, new RouteId(0, 0), Direction.TOWARD_A);
-        session.setDirection(east, new RouteId(0, 0), Direction.TOWARD_B);
+        session.directions().setDirection(west, new RouteId(0, 0), Direction.TOWARD_A);
+        session.directions().setDirection(east, new RouteId(0, 0), Direction.TOWARD_B);
 
         assertEquals(session.getStore().getTileDirection(east, new RouteId(0, 0)), Direction.TOWARD_B, "the run pointing"
             + " opposite ways was not left as it is");
@@ -347,7 +347,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
         assertEquals(new LinkedHashSet<>(said.getRelated()), new LinkedHashSet<>(run), "the warning does not name the"
             + " run's squares, so a click on it cannot outline the run");
 
-        session.setRunDirection(leader, new RouteId(0, 0), Direction.TOWARD_A);
+        session.directions().setRunDirection(leader, new RouteId(0, 0), Direction.TOWARD_A);
 
         for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
         {
@@ -368,25 +368,25 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
     {
         List<TileKey> run = aRunOfFourBetweenTwoStations("FR-110");
 
-        TileKey leader = session.runLeaders().get(run.get(0));
+        TileKey leader = session.directions().runLeaders().get(run.get(0));
 
-        TileAnnotation restrictions = session.staticAnnotationFor(leader, true);
+        TileAnnotation restrictions = session.directions().staticAnnotationFor(leader, true);
 
         assertNotNull(restrictions, "precondition: an open run's first square says nothing with the arrows on");
 
-        assertEquals(session.staticAnnotations(run, true, false).get(leader), restrictions, "without the option, the run's"
+        assertEquals(session.directions().staticAnnotations(run, true, false).get(leader), restrictions, "without the option, the run's"
             + " first square is drawn otherwise than with the restrictions alone");
 
-        assertEquals(session.staticAnnotations(run, true, true).get(leader),
-            session.staticAnnotationFor(leader, true).withAllowedDirections(), "with the option, the run's first square"
+        assertEquals(session.directions().staticAnnotations(run, true, true).get(leader),
+            session.directions().staticAnnotationFor(leader, true).withAllowedDirections(), "with the option, the run's first square"
             + " is not drawn with the green arrows (FR-110)");
 
         // THE GREEN ALONE: drawn, with no red and no ingress arrows (MT-675)
-        assertEquals(session.staticAnnotations(run, false, true).get(leader),
-            session.staticAnnotationFor(leader, true, false).withAllowedDirections().withoutRestrictions(), "with only the"
+        assertEquals(session.directions().staticAnnotations(run, false, true).get(leader),
+            session.directions().staticAnnotationFor(leader, true, false).withAllowedDirections().withoutRestrictions(), "with only the"
             + " allowed directions chosen, the run's first square is not drawn in green alone (MT-675)");
 
-        assertNull(session.staticAnnotations(run, false, false).get(leader), "with neither chosen, the run's first square"
+        assertNull(session.directions().staticAnnotations(run, false, false).get(leader), "with neither chosen, the run's first square"
             + " is drawn anyway");
     }
 
@@ -601,7 +601,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
 
         final TileKey straight = onMain(2, 1);
 
-        session.setDirection(straight, new RouteId(0, 0), Direction.TOWARD_B);
+        session.directions().setDirection(straight, new RouteId(0, 0), Direction.TOWARD_B);
         session.rebuild();
 
         // A test may read the user's settings; it may not decide them: put back as found, unset included
@@ -822,16 +822,16 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
         TileKey closed = onMain(4, 1);
         TileKey turnout = onMain(2, 3);
 
-        session.setDirection(oneWay, new RouteId(0, 0), Direction.TOWARD_B);
-        session.setDirection(closed, new RouteId(0, 0), Direction.NONE);
+        session.directions().setDirection(oneWay, new RouteId(0, 0), Direction.TOWARD_B);
+        session.directions().setDirection(closed, new RouteId(0, 0), Direction.NONE);
         session.rebuild();
 
-        java.util.Map<TileKey, List<RouteId>> shut = session.routesNotOpenBothWays();
+        java.util.Map<TileKey, List<RouteId>> shut = session.directions().routesNotOpenBothWays();
 
         assertEquals(new java.util.HashSet<>(shut.keySet()), new java.util.HashSet<>(Arrays.asList(oneWay, closed,
             turnout)), "Allow Every Path does not count exactly the one-way, the closed and the defaulted switch's squares");
 
-        assertEquals(session.allowEveryPath(), 3, "Allow Every Path does not say it opened the three squares");
+        assertEquals(session.directions().allowEveryPath(), 3, "Allow Every Path does not say it opened the three squares");
 
         for (TileKey square : Arrays.asList(oneWay, closed, turnout))
         {
@@ -842,8 +842,8 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
             }
         }
 
-        assertTrue(session.routesNotOpenBothWays().isEmpty(), "after Allow Every Path, some square still counts as shut: "
-            + session.routesNotOpenBothWays());
+        assertTrue(session.directions().routesNotOpenBothWays().isEmpty(), "after Allow Every Path, some square still counts as shut: "
+            + session.directions().routesNotOpenBothWays());
     }
 
     /**
@@ -866,7 +866,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
 
         TileKey turnout = onMain(2, 2);
 
-        assertFalse(session.routesNotOpenBothWays().containsKey(turnout), "a turnout with no address, at its default, is"
+        assertFalse(session.directions().routesNotOpenBothWays().containsKey(turnout), "a turnout with no address, at its default, is"
             + " counted as shut, though nothing a setting does opens it further");
 
         RouteId road = session.getGraph().getRoutes(turnout).keySet().iterator().next();
@@ -879,21 +879,21 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
         Side fork = route.other(Side.S);
 
         // SET TO RUN THE WAY ITS BLADES DO, which is not "both ways" and shuts nothing
-        session.setDirection(turnout, road, route.getA() == Side.S ? Direction.TOWARD_A : Direction.TOWARD_B);
+        session.directions().setDirection(turnout, road, route.getA() == Side.S ? Direction.TOWARD_A : Direction.TOWARD_B);
         session.rebuild();
 
-        assertFalse(session.routesNotOpenBothWays().containsKey(turnout), "a turnout with no address, set to run into its"
+        assertFalse(session.directions().routesNotOpenBothWays().containsKey(turnout), "a turnout with no address, set to run into its"
             + " toe as its blades do, is counted as shut, though it refuses nothing a train could do");
 
-        session.setDirection(turnout, road, Direction.NONE);
+        session.directions().setDirection(turnout, road, Direction.NONE);
         session.rebuild();
 
         // CLOSED AT ITS TOE, so both its roads (OB-351): a road shut shuts the arm it leaves by, and every road leaves
         // by the toe, whose arrow is the whole of what the square says
-        assertEquals(session.routesNotOpenBothWays().get(turnout), new ArrayList<>(session.getGraph().getRoutes(turnout)
+        assertEquals(session.directions().routesNotOpenBothWays().get(turnout), new ArrayList<>(session.getGraph().getRoutes(turnout)
             .keySet()), "a turnout with no address, closed, is not counted as shut on both its roads");
 
-        assertEquals(session.allowEveryPath(), 1, "Allow Every Path does not say it opened the closed turnout");
+        assertEquals(session.directions().allowEveryPath(), 1, "Allow Every Path does not say it opened the closed turnout");
 
         assertTrue(leavesBy(turnout, fork, Side.S), "opened, the turnout does not let a train run into its toe");
 
@@ -935,11 +935,11 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
 
         for (int x = 2; x <= 5; x++) run.add(new TileKey("main", x, 1));
 
-        TileKey leader = session.runLeaders().get(run.get(0));
+        TileKey leader = session.directions().runLeaders().get(run.get(0));
 
         assertNotNull(leader, "precondition: the straights are not a run");
 
-        assertEquals(new LinkedHashSet<>(session.runs().get(leader).getTiles()), new LinkedHashSet<>(run),
+        assertEquals(new LinkedHashSet<>(session.directions().runs().get(leader).getTiles()), new LinkedHashSet<>(run),
             "precondition: the four straights are not one run");
 
         return run;
@@ -967,7 +967,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
 
         session.rebuild();
 
-        org.traincontrol.automationui.TileAnnotation open = session.staticAnnotationFor(plain);
+        org.traincontrol.automationui.TileAnnotation open = session.directions().staticAnnotationFor(plain);
 
         assertTrue(open == null || open.getBadge() == null,
             "control: an ordinary plain sensor already carries a badge on the running diagram, so "
@@ -977,7 +977,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
 
         session.rebuild();
 
-        org.traincontrol.automationui.TileAnnotation shut = session.staticAnnotationFor(plain);
+        org.traincontrol.automationui.TileAnnotation shut = session.directions().staticAnnotationFor(plain);
 
         assertNotNull(shut, "a square switched off is described as nothing at all on the running "
             + "diagram, so it draws exactly like one in use");
@@ -1090,7 +1090,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
         TileKey toe = onMain(3, 1);
 
         java.util.Map<RouteId, org.traincontrol.automationui.TilePorts.Route> routes =
-            session.getRoutes(toe);
+            session.directions().getRoutes(toe);
 
         assertFalse(routes.isEmpty(), "the fixture gave the permanent turnout no routes at all");
 
@@ -1109,10 +1109,10 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
             Direction shut = route.getDirectedToward() == route.getA() ? Direction.TOWARD_B
                 : Direction.TOWARD_A;
 
-            session.setDirection(toe, entry.getKey(), shut);
+            session.directions().setDirection(toe, entry.getKey(), shut);
         }
 
-        for (TileAnnotation.Mark mark : session.directionMarks(toe))
+        for (TileAnnotation.Mark mark : session.directions().directionMarks(toe))
         {
             assertEquals(mark.getDirection(), Direction.NONE,
                 "the diagram draws an arrow along a road the operator has shut: the answer stored"
@@ -1125,14 +1125,14 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
         for (java.util.Map.Entry<RouteId, org.traincontrol.automationui.TilePorts.Route> entry
             : routes.entrySet())
         {
-            session.setDirection(toe, entry.getKey(), Direction.BOTH);
+            session.directions().setDirection(toe, entry.getKey(), Direction.BOTH);
         }
 
         // A MARK PER ROAD, which is what keeps the loop below from running over nothing (FR-136)
-        assertEquals(session.directionMarks(toe).size(), routes.size(),
+        assertEquals(session.directions().directionMarks(toe).size(), routes.size(),
             "the turnout is open in the direction the blades allow, and the diagram draws no mark for its roads");
 
-        for (TileAnnotation.Mark mark : session.directionMarks(toe))
+        for (TileAnnotation.Mark mark : session.directions().directionMarks(toe))
         {
             assertNotEquals(mark.getDirection(), Direction.NONE,
                 "the turnout is open in the direction the blades allow, and the diagram draws nothing");
@@ -1635,7 +1635,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
 
             Set<Side> contact = contactRoadOnTheArt(page.getComponent(2, 2), orientation);
 
-            TileAnnotation annotation = session.staticAnnotationFor(curve, false, false);
+            TileAnnotation annotation = session.directions().staticAnnotationFor(curve, false, false);
 
             assertNotNull(annotation, "precondition: the station at orientation " + orientation + " has no annotation");
             assertNotNull(annotation.getBadge(), "precondition: the station at orientation " + orientation + " has no badge");
@@ -1672,10 +1672,10 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
 
             for (java.util.Map.Entry<RouteId, Route> route : session.getGraph().getRoutes(curve).entrySet())
             {
-                session.setDirection(curve, route.getKey(), Direction.TOWARD_A);
+                session.directions().setDirection(curve, route.getKey(), Direction.TOWARD_A);
             }
 
-            TileAnnotation annotation = session.staticAnnotationFor(curve, true, false);
+            TileAnnotation annotation = session.directions().staticAnnotationFor(curve, true, false);
 
             assertNotNull(annotation, "precondition: the square at orientation " + orientation + " has no annotation");
 
@@ -1863,7 +1863,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
             "precondition: the square being tested is a Point, so it would have drawn an arrow even "
             + "with the defect this test is about");
 
-        assertTrue(session.setOneWayRun(west, east) > 0,
+        assertTrue(session.directions().setOneWayRun(west, east) > 0,
             "precondition: the run could not be made one-way, so there is no restriction to draw");
 
         session.rebuild();
@@ -1884,7 +1884,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
             org.traincontrol.gui.TrainControlUI.getPrefs().putBoolean(
                 org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, false);
 
-            org.traincontrol.automationui.TileAnnotation off = session.staticAnnotationFor(straight);
+            org.traincontrol.automationui.TileAnnotation off = session.directions().staticAnnotationFor(straight);
 
             assertTrue(off == null || off.isBlank(),
                 "a plain piece of track is described on the diagram with the option OFF, so the "
@@ -1893,7 +1893,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
             org.traincontrol.gui.TrainControlUI.getPrefs().putBoolean(
                 org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, true);
 
-            org.traincontrol.automationui.TileAnnotation on = session.staticAnnotationFor(straight);
+            org.traincontrol.automationui.TileAnnotation on = session.directions().staticAnnotationFor(straight);
 
             assertNotNull(on,
                 "a one-way straight is described as nothing at all with the option ON - which is what "
@@ -1967,7 +1967,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
                 org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, false);
 
             org.traincontrol.automationui.TileAnnotation off =
-                session.staticAnnotationFor(station);
+                session.directions().staticAnnotationFor(station);
 
             assertTrue(off == null || off.getArrivals().isEmpty(),
                 "the barred way into a platform is still drawn on the diagram with travel "
@@ -1978,7 +1978,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
                 org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, true);
 
             org.traincontrol.automationui.TileAnnotation on =
-                session.staticAnnotationFor(station);
+                session.directions().staticAnnotationFor(station);
 
             assertNotNull(on, "a station with a barred way in is described as nothing at all");
 
@@ -2015,10 +2015,10 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
         session.open(Arrays.asList(page));
         session.rebuild();
 
-        assertFalse(session.canCarryDirection(new TileKey("main", 6, 1)),
+        assertFalse(session.directions().canCarryDirection(new TileKey("main", 6, 1)),
             "a link was offered the four direction answers, none of which can mean anything on it");
 
-        assertTrue(session.canCarryDirection(new TileKey("main", 2, 1)),
+        assertTrue(session.directions().canCarryDirection(new TileKey("main", 2, 1)),
             "ordinary track must still be able to carry a direction, or the rule has gone too far");
     }
 
@@ -2349,10 +2349,10 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
 
         final TileKey button = new TileKey("main", 4, 1), beside = new TileKey("main", 4, 3);
 
-        assertEquals(session.getRoutes(button).size(), 1, "precondition: the line does not run through the route button");
-        assertTrue(session.getRoutes(beside).isEmpty(), "precondition: track runs through the button beside the line");
+        assertEquals(session.directions().getRoutes(button).size(), 1, "precondition: the line does not run through the route button");
+        assertTrue(session.directions().getRoutes(beside).isEmpty(), "precondition: track runs through the button beside the line");
 
-        final RouteId road = session.getRoutes(button).keySet().iterator().next();
+        final RouteId road = session.directions().getRoutes(button).keySet().iterator().next();
 
         final Direction before = session.getGraph().getDirection(button, road);
 
@@ -2393,7 +2393,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
         final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel = anEditorOverATwoEndedStation();
 
         final TileKey square = onMain(3, 1);
-        final RouteId road = session.getRoutes(square).keySet().iterator().next();
+        final RouteId road = session.directions().getRoutes(square).keySet().iterator().next();
 
         assertTrue(session.isSensorSquare(square), "precondition: the square at main 3,1 is not an s88 square");
 
@@ -2417,7 +2417,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
      * With both arrow options on, a station open every way draws its green arrows on the diagram like any other square:
      * the user's options alone decide what is drawn (MT-1106).
      *
-     * MUTATION: have `SessionRuns.staticAnnotations` leave out an open station's greens, and this fails.
+     * MUTATION: have `SetupDirections.staticAnnotations` leave out an open station's greens, and this fails.
      */
     @Test
     public void testAnOpenStationDrawsItsGreenOnTheDiagram() throws Exception
@@ -2429,7 +2429,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
 
         session.setStation(station, true);
 
-        TileAnnotation drawn = session.staticAnnotations(java.util.Collections.singleton(station), true, true).get(station);
+        TileAnnotation drawn = session.directions().staticAnnotations(java.util.Collections.singleton(station), true, true).get(station);
 
         assertNotNull(drawn, "precondition: the station's square draws nothing with both options on");
 

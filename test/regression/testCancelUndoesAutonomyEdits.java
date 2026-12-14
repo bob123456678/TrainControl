@@ -282,7 +282,7 @@ public class testCancelUndoesAutonomyEdits
 
         for (TileKey tile : session.getGraph().getTiles().keySet())
         {
-            if (PAGE.equals(tile.getPage()) && session.getRoutes(tile).size() == 1 && session.canCarryDirection(tile)
+            if (PAGE.equals(tile.getPage()) && session.directions().getRoutes(tile).size() == 1 && session.directions().canCarryDirection(tile)
                 && !org.traincontrol.automationui.TilePorts.hasPortal(session.getGraph().getTiles().get(tile).getType()))
             {
                 picked.add(tile);
@@ -1125,7 +1125,7 @@ public class testCancelUndoesAutonomyEdits
         {
             if (!PAGE.equals(tile.getPage())) continue;
 
-            if (session.getRoutes(tile).size() != 1 || !session.canCarryDirection(tile)) continue;
+            if (session.directions().getRoutes(tile).size() != 1 || !session.directions().canCarryDirection(tile)) continue;
 
             if (org.traincontrol.automationui.TilePorts.hasPortal(session.getGraph().getTiles().get(tile).getType()))
             {
@@ -1149,7 +1149,7 @@ public class testCancelUndoesAutonomyEdits
         {
             if (!PAGE.equals(tile.getPage())) continue;
 
-            for (RouteId route : session.getRoutes(tile).keySet())
+            for (RouteId route : session.directions().getRoutes(tile).keySet())
             {
                 Object direction = of.getStore().getTileDirection(tile, route);
 

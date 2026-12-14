@@ -686,7 +686,7 @@ public class testATrainIsPutOnlyWhereItCanStart
             + " west, is turned east by a placement (OB-284: \"for barred arrival directions, keep the direction\")");
 
         // AND WITH NO WAY OUT WEST, turned to a way trains may arrive in.
-        assertTrue(session.setOneWayRun(square(session, "BottomMainAPre"), mainA) > 0, "precondition: no run from"
+        assertTrue(session.directions().setOneWayRun(square(session, "BottomMainAPre"), mainA) > 0, "precondition: no run from"
             + " BottomMainAPre to BottomMainA to make one-way");
 
         running = build(session);

@@ -89,8 +89,8 @@ public class testTheAutonomyEditorsBulkDoors
             assertEquals(asked, Collections.singletonList(I18n.f("autolayout.ui.confirmAllowEveryPath" + I18n.countForm(count),
                 count)), "the editor's question is not the one that says how many squares and that Cancel undoes it");
 
-            assertEquals(session.routesNotOpenBothWays().size(), 0, "squares are still one-way or closed after Yes: "
-                + session.routesNotOpenBothWays().keySet());
+            assertEquals(session.directions().routesNotOpenBothWays().size(), 0, "squares are still one-way or closed after Yes: "
+                + session.directions().routesNotOpenBothWays().keySet());
 
             assertTrue(Components.onTheEventThread(() -> selection.isEmpty()),
                 "the selection outlived Allow Every Path");
@@ -110,14 +110,14 @@ public class testTheAutonomyEditorsBulkDoors
                 }
             }
 
-            AbstractButton again = editorBulkItem(Components.onTheEventThread(() -> session.routesNotOpenBothWays().size()),
+            AbstractButton again = editorBulkItem(Components.onTheEventThread(() -> session.directions().routesNotOpenBothWays().size()),
                 false);
 
             assertFalse(again.isEnabled(), "Allow Every Path is still offered with nothing left to open");
 
             save();
 
-            assertEquals(readBack().routesNotOpenBothWays().size(), 0, "Save did not keep the opened squares");
+            assertEquals(readBack().directions().routesNotOpenBothWays().size(), 0, "Save did not keep the opened squares");
         }
         finally
         {
@@ -144,11 +144,11 @@ public class testTheAutonomyEditorsBulkDoors
 
             press(editorBulkItem(shut.size()), message -> no());
 
-            assertEquals(session.routesNotOpenBothWays(), shut, "No changed what is shut");
+            assertEquals(session.directions().routesNotOpenBothWays(), shut, "No changed what is shut");
 
             save();
 
-            assertEquals(readBack().routesNotOpenBothWays(), shut, "after No and Save, the files differ");
+            assertEquals(readBack().directions().routesNotOpenBothWays(), shut, "after No and Save, the files differ");
         }
         finally
         {
@@ -175,7 +175,7 @@ public class testTheAutonomyEditorsBulkDoors
 
             press(editorBulkItem(shut.size()), message -> yes());
 
-            assertEquals(session.routesNotOpenBothWays().size(), 0, "precondition: Yes opened nothing");
+            assertEquals(session.directions().routesNotOpenBothWays().size(), 0, "precondition: Yes opened nothing");
 
             try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.yes"))))
             {
@@ -184,7 +184,7 @@ public class testTheAutonomyEditorsBulkDoors
                 assertTrue(Components.waitFor(() -> !editor.isDisplayable(), 15000), "Cancel did not close the editor");
             }
 
-            assertEquals(session.routesNotOpenBothWays(), shut, "Cancel did not put the squares back as they were");
+            assertEquals(session.directions().routesNotOpenBothWays(), shut, "Cancel did not put the squares back as they were");
         }
         finally
         {
@@ -219,7 +219,7 @@ public class testTheAutonomyEditorsBulkDoors
                 "autolayout.ui.confirmAllowEveryPathAtOnce" + I18n.countForm(count), count)),
                 "the diagram's question does not say the opening is saved at once");
 
-            assertEquals(readBack().routesNotOpenBothWays().size(), 0, "the files still have shut squares, so Yes was not"
+            assertEquals(readBack().directions().routesNotOpenBothWays().size(), 0, "the files still have shut squares, so Yes was not"
                 + " saved");
         }
         finally
@@ -242,7 +242,7 @@ public class testTheAutonomyEditorsBulkDoors
 
             press(diagramBulkItem(shut.size()), message -> no());
 
-            assertEquals(readBack().routesNotOpenBothWays(), shut, "No on the diagram's menu changed the files");
+            assertEquals(readBack().directions().routesNotOpenBothWays(), shut, "No on the diagram's menu changed the files");
         }
         finally
         {
@@ -586,8 +586,8 @@ public class testTheAutonomyEditorsBulkDoors
 
         assertTrue(straights.size() >= 2, "precondition: the main page has no two straights to shut");
 
-        session.setDirection(Collections.singleton(straights.get(0)), Direction.NONE);
-        session.setDirection(Collections.singleton(straights.get(1)), Direction.TOWARD_B);
+        session.directions().setDirection(Collections.singleton(straights.get(0)), Direction.NONE);
+        session.directions().setDirection(Collections.singleton(straights.get(1)), Direction.TOWARD_B);
 
         session.save();
     }
@@ -595,7 +595,7 @@ public class testTheAutonomyEditorsBulkDoors
     /** The squares that are one-way or closed now, which are at least the two made so. */
     private static Map<TileKey, List<RouteId>> someSquaresAreShut()
     {
-        Map<TileKey, List<RouteId>> shut = Components.onTheEventThread(() -> session.routesNotOpenBothWays());
+        Map<TileKey, List<RouteId>> shut = Components.onTheEventThread(() -> session.directions().routesNotOpenBothWays());
 
         assertTrue(shut.size() >= 2, "precondition: nothing is shut, so Allow Every Path has nothing to open");
 

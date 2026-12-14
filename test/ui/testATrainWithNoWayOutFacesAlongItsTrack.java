@@ -252,7 +252,7 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
         {
             assertFalse(session.facingChoices(tunnel).isEmpty(), "precondition: Tunnel has no way out on this snapshot");
 
-            assertFalse(session.getRoutes(tunnel).values().iterator().next().touches(Side.E), "precondition: Tunnel's"
+            assertFalse(session.directions().getRoutes(tunnel).values().iterator().next().touches(Side.E), "precondition: Tunnel's"
                 + " track runs east");
 
             // No train there on the railway, and this class's in the setup, recorded facing east; the railway built
@@ -408,7 +408,7 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
 
                 java.util.Set<Side> track = new java.util.HashSet<>();
 
-                for (org.traincontrol.automationui.TilePorts.Route route : session.getRoutes(square).values())
+                for (org.traincontrol.automationui.TilePorts.Route route : session.directions().getRoutes(square).values())
                 {
                     track.add(route.getA());
                     track.add(route.getB());
@@ -456,7 +456,7 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
 
             assertEquals(offered.size(), 1, "TunnelRightPark does not offer one facing here: " + offered);
 
-            assertFalse(session.getRoutes(square).values().iterator().next().touches(Side.E), "precondition:"
+            assertFalse(session.directions().getRoutes(square).values().iterator().next().touches(Side.E), "precondition:"
                 + " TunnelRightPark's track runs east");
 
             final TileOverlay shown = standItOffTheTrackAndLook(square, "precondition: the railway stands the train at"
@@ -742,7 +742,7 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
      */
     private static void closeItOff() throws Exception
     {
-        if (!session.getRoutes(PLATFORM).values().iterator().next().touches(Side.N))
+        if (!session.directions().getRoutes(PLATFORM).values().iterator().next().touches(Side.N))
         {
             throw new AssertionError("TunnelLeftPark does not run north to south on this snapshot");
         }
@@ -872,8 +872,8 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
      */
     private static Point standItThere(Side recorded, boolean leaveSouth) throws Exception
     {
-        if (!session.getRoutes(PLATFORM).values().iterator().next().touches(Side.N)
-            || session.getRoutes(PLATFORM).values().iterator().next().touches(Side.E))
+        if (!session.directions().getRoutes(PLATFORM).values().iterator().next().touches(Side.N)
+            || session.directions().getRoutes(PLATFORM).values().iterator().next().touches(Side.E))
         {
             throw new AssertionError("TunnelLeftPark does not run north to south on this snapshot");
         }
@@ -943,9 +943,9 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
     private static void closeOffTheWayOut(Side recorded, boolean leaveSouth) throws Exception
     {
         for (java.util.Map.Entry<RouteId, org.traincontrol.automationui.TilePorts.Route> road
-            : session.getRoutes(BELOW).entrySet())
+            : session.directions().getRoutes(BELOW).entrySet())
         {
-            session.setDirection(BELOW, road.getKey(), !leaveSouth ? Direction.NONE
+            session.directions().setDirection(BELOW, road.getKey(), !leaveSouth ? Direction.NONE
                 : road.getValue().getA() == Side.N ? Direction.TOWARD_B : Direction.TOWARD_A);
         }
 

@@ -405,7 +405,7 @@ public class testBarredArrivalIsNotADestination
 
         session.setBarredArrivals(platform, new java.util.LinkedHashSet<>(sides));
 
-        assertTrue(session.shutStations().containsKey(platform),
+        assertTrue(session.directions().shutStations().containsKey(platform),
             "barring every side did not shut the station, so nothing below tests anything");
 
         AutonomyChecks.Finding shut = null;

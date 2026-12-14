@@ -1389,7 +1389,7 @@ public class testTheEditorNamesItsShortcuts
 
         for (TileKey tile : session.getGraph().getTiles().keySet())
         {
-            if (branching == null && PAGE.equals(tile.getPage()) && session.getRoutes(tile).size() > 1) branching = tile;
+            if (branching == null && PAGE.equals(tile.getPage()) && session.directions().getRoutes(tile).size() > 1) branching = tile;
         }
 
         if (branching == null) throw new AssertionError("no square with more than one route on " + PAGE);

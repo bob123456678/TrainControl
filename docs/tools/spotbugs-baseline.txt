@@ -225,6 +225,7 @@ EI_EXPOSE_REP	org.traincontrol.automationui.AutonomyChecks$Finding	getRelated	re
 EI_EXPOSE_REP	org.traincontrol.automationui.AutonomyCompanionStore	pages	pageIndex	1
 EI_EXPOSE_REP	org.traincontrol.automationui.AutonomySession	checks	setupChecks	1
 EI_EXPOSE_REP	org.traincontrol.automationui.AutonomySession	covered	coveredSquares	1
+EI_EXPOSE_REP	org.traincontrol.automationui.AutonomySession	directions	setupDirections	1
 EI_EXPOSE_REP	org.traincontrol.automationui.AutonomySession	getGraph	graph	1
 EI_EXPOSE_REP	org.traincontrol.automationui.AutonomySession	getStore	store	1
 EI_EXPOSE_REP	org.traincontrol.automationui.AutonomySession	guards	setupGuards	1

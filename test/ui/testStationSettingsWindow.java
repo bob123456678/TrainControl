@@ -3970,7 +3970,7 @@ public class testStationSettingsWindow
         {
             for (TileKey each : session.getReducer().getPoints().keySet())
             {
-                org.traincontrol.automationui.TilePorts.Route road = session.stationRoad(each);
+                org.traincontrol.automationui.TilePorts.Route road = session.directions().stationRoad(each);
 
                 if (PAGE.equals(each.getPage()) && session.getStore().isStation(each) && !session.isTurnAround(each)
                     && session.getStore().getPointName(each) != null && session.isAutoDestination(each)
@@ -5155,7 +5155,7 @@ public class testStationSettingsWindow
     {
         Components.onTheEventThread(() ->
         {
-            session.getStore().setTileDirection(square, session.getRoutes(square).keySet().iterator().next(), way);
+            session.getStore().setTileDirection(square, session.directions().getRoutes(square).keySet().iterator().next(), way);
             session.rebuild();
 
             return null;
@@ -5218,7 +5218,7 @@ public class testStationSettingsWindow
 
         for (TileKey square : stationsOn(PAGE))
         {
-            List<RouteId> roads = Components.onTheEventThread(() -> new java.util.ArrayList<>(session.getRoutes(square)
+            List<RouteId> roads = Components.onTheEventThread(() -> new java.util.ArrayList<>(session.directions().getRoutes(square)
                 .keySet()));
 
             StationSettingsWindow window = StationDoors.open(panel, square);
@@ -5278,14 +5278,14 @@ public class testStationSettingsWindow
 
             for (TileKey square : stationsOn(page))
             {
-                if (Components.onTheEventThread(() -> session.getRoutes(square).size()) != 1) continue;
+                if (Components.onTheEventThread(() -> session.directions().getRoutes(square).size()) != 1) continue;
 
                 // At a track end, the One Way out: grayed there unless an old arrow shuts it
                 Direction only = Components.onTheEventThread(() ->
                 {
-                    org.traincontrol.automationui.TilePorts.Side end = session.deadEndSide(square);
+                    org.traincontrol.automationui.TilePorts.Side end = session.directions().deadEndSide(square);
 
-                    return end == null ? null : end == session.getRoutes(square).values().iterator().next().getA()
+                    return end == null ? null : end == session.directions().getRoutes(square).values().iterator().next().getA()
                         ? Direction.TOWARD_B : Direction.TOWARD_A;
                 });
                 Direction now = wayOf(square, onlyRoad(square));
@@ -5349,7 +5349,7 @@ public class testStationSettingsWindow
     {
         TileKey square = aStationWhereMayDepart();
         RouteId road = onlyRoad(square);
-        String shut = Components.onTheEventThread(() -> String.valueOf(session.getRoutes(square).get(road).getB()));
+        String shut = Components.onTheEventThread(() -> String.valueOf(session.directions().getRoutes(square).get(road).getB()));
 
         StationSettingsWindow window = StationDoors.open(panel, square);
 
@@ -5532,15 +5532,15 @@ public class testStationSettingsWindow
     @Test(timeOut = 120000)
     public void testMayDepartIsGrayAtATrackEndAndShowsTheOnlyWayOut() throws Exception
     {
-        TileKey square = aPlainStationWhere(each -> session.deadEndSide(each) != null
+        TileKey square = aPlainStationWhere(each -> session.directions().deadEndSide(each) != null
             && leavesBothWays(each),
             "at the end of a line");
 
         // {the side trains leave by, the side where the track runs out}
         org.traincontrol.automationui.TilePorts.Side[] sides = Components.onTheEventThread(() ->
         {
-            org.traincontrol.automationui.TilePorts.Route route = session.getRoutes(square).values().iterator().next();
-            org.traincontrol.automationui.TilePorts.Side end = session.deadEndSide(square);
+            org.traincontrol.automationui.TilePorts.Route route = session.directions().getRoutes(square).values().iterator().next();
+            org.traincontrol.automationui.TilePorts.Side end = session.directions().deadEndSide(square);
 
             return new org.traincontrol.automationui.TilePorts.Side[] {route.getA() == end ? route.getB() : route.getA(),
                 end};
@@ -5558,7 +5558,7 @@ public class testStationSettingsWindow
         StationDoors.close(window);
 
         restrictAsAFileWould(square, Components.onTheEventThread(() ->
-            session.getRoutes(square).values().iterator().next().getA() == sides[1] ? Direction.TOWARD_A : Direction.TOWARD_B));
+            session.directions().getRoutes(square).values().iterator().next().getA() == sides[1] ? Direction.TOWARD_A : Direction.TOWARD_B));
 
         StationSettingsWindow shut = StationDoors.open(panel, square);
 
@@ -5601,7 +5601,7 @@ public class testStationSettingsWindow
             for (TileKey each : session.getReducer().getPoints().keySet())
             {
                 if (PAGE.equals(each.getPage()) && session.getStore().isStation(each)
-                    && session.getRoutes(each).size() == 1 && wanted.test(each)) return each;
+                    && session.directions().getRoutes(each).size() == 1 && wanted.test(each)) return each;
             }
 
             throw new AssertionError("precondition: no station on " + PAGE + " " + what);
@@ -5625,7 +5625,7 @@ public class testStationSettingsWindow
         java.util.List<String> offered = departOffers(window);
 
         org.traincontrol.automationui.TilePorts.Route route = Components.onTheEventThread(() ->
-            session.getRoutes(square).get(road));
+            session.directions().getRoutes(square).get(road));
 
         assertEquals(offered, java.util.Arrays.asList(I18n.t("autosetup.ui.menuRouteBoth"),
             I18n.f("autosetup.ui.menuRouteToward", String.valueOf(route.getA())),
@@ -5694,13 +5694,13 @@ public class testStationSettingsWindow
     @Test(timeOut = 120000)
     public void testMayDepartNamesItsWaysInTheLanguageOnShow() throws Exception
     {
-        TileKey square = aPlainStationWhere(each -> session.getRoutes(each).values().iterator().next()
+        TileKey square = aPlainStationWhere(each -> session.directions().getRoutes(each).values().iterator().next()
             .touches(org.traincontrol.automationui.TilePorts.Side.W), "with a way west");
         java.util.Locale was = I18n.getLocale();
         java.util.List<String> offered;
         java.util.List<String> expected = new java.util.ArrayList<>();
         org.traincontrol.automationui.TilePorts.Route route = Components.onTheEventThread(() ->
-            session.getRoutes(square).values().iterator().next());
+            session.directions().getRoutes(square).values().iterator().next());
         java.util.Map<String, String> swedish = new java.util.HashMap<>();
         swedish.put("N", "N");
         swedish.put("E", String.valueOf((char) 0xD6));
@@ -5762,7 +5762,7 @@ public class testStationSettingsWindow
     /** Whether a station's one road runs both ways. */
     private static boolean leavesBothWays(TileKey each)
     {
-        return session.getGraph().getDirection(each, session.getRoutes(each).keySet().iterator().next()) == Direction.BOTH;
+        return session.getGraph().getDirection(each, session.directions().getRoutes(each).keySet().iterator().next()) == Direction.BOTH;
     }
 
     /** What May depart's first list shows. */
@@ -5776,7 +5776,7 @@ public class testStationSettingsWindow
     private static String towardA(TileKey square)
     {
         return Components.onTheEventThread(() -> I18n.f("autosetup.ui.menuRouteToward",
-            String.valueOf(session.getRoutes(square).values().iterator().next().getA())));
+            String.valueOf(session.directions().getRoutes(square).values().iterator().next().getA())));
     }
 
     /** Every road's direction on the frozen railway but this square's, by square and road. */
@@ -5800,7 +5800,7 @@ public class testStationSettingsWindow
     {
         return Components.onTheEventThread(() ->
         {
-            org.traincontrol.automationui.TilePorts.Route route = session.getRoutes(square).get(road);
+            org.traincontrol.automationui.TilePorts.Route route = session.directions().getRoutes(square).get(road);
 
             return I18n.t("autosetup.ui.menuRouteBoth").equals(said) ? Direction.BOTH
                 : I18n.f("autosetup.ui.menuRouteToward", String.valueOf(route.getA())).equals(said) ? Direction.TOWARD_A
@@ -5815,7 +5815,7 @@ public class testStationSettingsWindow
         {
             Map<String, Direction> out = new java.util.TreeMap<>();
 
-            for (RouteId road : session.getRoutes(square).keySet())
+            for (RouteId road : session.directions().getRoutes(square).keySet())
             {
                 out.put(square + "/" + road, session.getGraph().getDirection(square, road));
             }
@@ -5826,7 +5826,7 @@ public class testStationSettingsWindow
 
     private static RouteId onlyRoad(TileKey square)
     {
-        return Components.onTheEventThread(() -> session.getRoutes(square).keySet().iterator().next());
+        return Components.onTheEventThread(() -> session.directions().getRoutes(square).keySet().iterator().next());
     }
 
     /** May depart set to One Way, toward the road's side A, as a pick from its list: the station runs so. */
@@ -6144,7 +6144,7 @@ public class testStationSettingsWindow
     {
         return aPlainStationWhere(each ->
         {
-            org.traincontrol.automationui.TilePorts.Route road = session.getRoutes(each).values().iterator().next();
+            org.traincontrol.automationui.TilePorts.Route road = session.directions().getRoutes(each).values().iterator().next();
 
             return java.util.EnumSet.of(road.getA(), road.getB()).equals(java.util.EnumSet.of(
                 org.traincontrol.automationui.TilePorts.Side.E, org.traincontrol.automationui.TilePorts.Side.W));
@@ -6156,7 +6156,7 @@ public class testStationSettingsWindow
     {
         return aPlainStationWhere(each ->
         {
-            org.traincontrol.automationui.TilePorts.Route road = session.getRoutes(each).values().iterator().next();
+            org.traincontrol.automationui.TilePorts.Route road = session.directions().getRoutes(each).values().iterator().next();
 
             return java.util.EnumSet.of(road.getA(), road.getB()).equals(java.util.EnumSet.of(
                 org.traincontrol.automationui.TilePorts.Side.N, org.traincontrol.automationui.TilePorts.Side.S))
@@ -6614,8 +6614,8 @@ public class testStationSettingsWindow
         StationSettingsWindow window = StationDoors.open(panel, square);
 
         String[] road = Components.onTheEventThread(() -> new String[] {
-            String.valueOf(session.getRoutes(square).values().iterator().next().getA()),
-            String.valueOf(session.getRoutes(square).values().iterator().next().getB())});
+            String.valueOf(session.directions().getRoutes(square).values().iterator().next().getA()),
+            String.valueOf(session.directions().getRoutes(square).values().iterator().next().getB())});
 
         assertWays(window, set());
         assertEquals(sidesDrawnIn(window, ONE_WAY_GREEN), set(road), "a station leaving both ways lacks a green arrow");
@@ -6695,7 +6695,7 @@ public class testStationSettingsWindow
      * picture, as on the diagram (MT-1106); a click on its square steps May depart, with the hand and the tooltip; one
      * with a way shut keeps its greens beside the red.
      *
-     * MUTATION: have `SessionRuns.staticAnnotations` leave out an open station's greens, or key the click on the painted
+     * MUTATION: have `SetupDirections.staticAnnotations` leave out an open station's greens, or key the click on the painted
      * arrows, and this fails.
      */
     @Test(timeOut = 180000)
@@ -6815,7 +6815,7 @@ public class testStationSettingsWindow
         TileKey square = aStationWhereMayDepart();
         RouteId road = onlyRoad(square);
 
-        org.traincontrol.automationui.TilePorts.Route route = Components.onTheEventThread(() -> session.getRoutes(square).get(road));
+        org.traincontrol.automationui.TilePorts.Route route = Components.onTheEventThread(() -> session.directions().getRoutes(square).get(road));
 
         StationSettingsWindow window = StationDoors.open(panel, square);
 
@@ -6869,10 +6869,10 @@ public class testStationSettingsWindow
     @Test(timeOut = 120000)
     public void testAGrayedMayDepartIsNotSteppedByAClick() throws Exception
     {
-        TileKey square = aPlainStationWhere(each -> session.deadEndSide(each) != null && leavesBothWays(each),
+        TileKey square = aPlainStationWhere(each -> session.directions().deadEndSide(each) != null && leavesBothWays(each),
             "at the end of a line");
 
-        String end = Components.onTheEventThread(() -> String.valueOf(session.deadEndSide(square)));
+        String end = Components.onTheEventThread(() -> String.valueOf(session.directions().deadEndSide(square)));
 
         StationSettingsWindow window = StationDoors.open(panel, square);
 
@@ -6925,7 +6925,7 @@ public class testStationSettingsWindow
                 TileKey square = own ? station
                     : station.beside(org.traincontrol.automationui.TilePorts.Side.valueOf(each.getKey().substring(7)));
 
-                if (session.followsItsRun(square)) continue;
+                if (session.directions().followsItsRun(square)) continue;
 
                 if (picture)
                 {
@@ -6934,7 +6934,7 @@ public class testStationSettingsWindow
                     continue;
                 }
 
-                org.traincontrol.automationui.TileAnnotation diagram = session.staticAnnotations(
+                org.traincontrol.automationui.TileAnnotation diagram = session.directions().staticAnnotations(
                     java.util.Collections.singleton(square), true, true).get(square);
 
                 BufferedImage alone = new BufferedImage(60, 60, BufferedImage.TYPE_INT_RGB);
@@ -6981,7 +6981,7 @@ public class testStationSettingsWindow
             List<TileAnnotation.Mark> roads = new java.util.ArrayList<>();
             List<TilePorts.Side> sides = Components.onTheEventThread(() ->
             {
-                for (TilePorts.Route road : session.getRoutes(square).values())
+                for (TilePorts.Route road : session.directions().getRoutes(square).values())
                 {
                     roads.add(new TileAnnotation.Mark(road.getA(), road.getB(), Direction.BOTH));
                 }
@@ -7191,7 +7191,7 @@ public class testStationSettingsWindow
 
         assertTrue(Components.onTheEventThread(() ->
         {
-            for (org.traincontrol.automationui.TilePorts.Route route : session.getRoutes(square).values())
+            for (org.traincontrol.automationui.TilePorts.Route route : session.directions().getRoutes(square).values())
             {
                 if (route.getA() == org.traincontrol.automationui.TilePorts.Side.E
                     || route.getB() == org.traincontrol.automationui.TilePorts.Side.E) return true;
@@ -7672,12 +7672,12 @@ public class testStationSettingsWindow
         assertEquals(Components.onTheEventThread(() ->
         {
             Map.Entry<org.traincontrol.automationui.TileGraph.RouteId, org.traincontrol.automationui.TilePorts.Route> only =
-                session.getRoutes(west).entrySet().iterator().next();
+                session.directions().getRoutes(west).entrySet().iterator().next();
 
             org.traincontrol.automationui.TilePorts.Route road = only.getValue();
 
             org.traincontrol.automationui.TileGraph.Direction now = org.traincontrol.automationui.TileGraph.inForce(
-                session.directionAsDrawn(west, only.getKey()), road);
+                session.directions().directionAsDrawn(west, only.getKey()), road);
 
             return now == (road.getA() == east ? org.traincontrol.automationui.TileGraph.Direction.TOWARD_A
                 : org.traincontrol.automationui.TileGraph.Direction.TOWARD_B);
@@ -7702,7 +7702,7 @@ public class testStationSettingsWindow
 
         runAwayFrom(found[1], sideBetween(found[0], found[1]).opposite());
 
-        assertNull(Components.onTheEventThread(() -> session.staticAnnotations(java.util.Collections.singleton(found[1]), true,
+        assertNull(Components.onTheEventThread(() -> session.directions().staticAnnotations(java.util.Collections.singleton(found[1]), true,
             true).get(found[1])), "precondition: the diagram draws an arrow on the square that follows its run");
 
         StationSettingsWindow window = StationDoors.open(panel, found[0]);
@@ -7717,7 +7717,7 @@ public class testStationSettingsWindow
      * tooltip reads true, the arm flips, the picture follows, and the run's first square draws the new way.  The run
      * starts one way away from the station, as a click that only narrowed it would pass with the square set alone.
      *
-     * MUTATION: have `SessionRuns.setRunDirection` look the run up by its first square only again, and this fails.
+     * MUTATION: have `SetupDirections.setRunDirection` look the run up by its first square only again, and this fails.
      */
     @Test(timeOut = 180000)
     public void testAClickOnAnInheritedArrowSetsTheRun() throws Exception
@@ -7729,9 +7729,9 @@ public class testStationSettingsWindow
 
         runAwayFrom(found[1], side.opposite());
 
-        TileKey leader = Components.onTheEventThread(() -> session.runLeaders().get(found[1]));
+        TileKey leader = Components.onTheEventThread(() -> session.directions().runLeaders().get(found[1]));
         RouteId road = onlyRoad(leader);
-        Direction was = Components.onTheEventThread(() -> session.directionAsDrawn(leader, road));
+        Direction was = Components.onTheEventThread(() -> session.directions().directionAsDrawn(leader, road));
 
         StationSettingsWindow window = StationDoors.open(panel, found[0]);
 
@@ -7739,7 +7739,7 @@ public class testStationSettingsWindow
 
         opensTheShutArrowAtTheStation(window, found);
         assertEquals(nextSquareState(window, found[1]), armsInForce(found[1]), "the picture and the square disagree");
-        assertNotEquals(Components.onTheEventThread(() -> session.directionAsDrawn(leader, road)), was,
+        assertNotEquals(Components.onTheEventThread(() -> session.directions().directionAsDrawn(leader, road)), was,
             "the run's first square still draws the old way: the click set the square alone");
 
         StationDoors.close(window);
@@ -7763,13 +7763,13 @@ public class testStationSettingsWindow
         org.traincontrol.automationui.TilePorts.Side side = sideBetween(found[0], found[1]);
         org.json.JSONObject start = Components.onTheEventThread(() -> session.snapshotSetup());
         Set<TileKey> further = Components.onTheEventThread(() ->
-            session.alongTheLine(found[1], onlyRoad(found[1]), Direction.BOTH).keySet());
+            session.directions().alongTheLine(found[1], onlyRoad(found[1]), Direction.BOTH).keySet());
 
         assertTrue(further.contains(found[2]), "precondition: opening the run carries on to nothing past the sensor");
 
         Map<TileKey, Set<String>> wanted = new LinkedHashMap<>();
 
-        Components.onTheEventThread(() -> session.setRunDirection(found[1], onlyRoad(found[1]), Direction.BOTH, true));
+        Components.onTheEventThread(() -> session.directions().setRunDirection(found[1], onlyRoad(found[1]), Direction.BOTH, true));
         for (TileKey each : further) wanted.put(each, armsInForce(each));
         Components.onTheEventThread(() -> session.restoreSetup(start));
 
@@ -7822,7 +7822,7 @@ public class testStationSettingsWindow
             new LinkedHashSet<>(session.getGraph().runOf(found[1]).getTiles()));
         Set<TileKey> lit = new LinkedHashSet<>(run);
         lit.addAll(Components.onTheEventThread(() ->
-            session.alongTheLine(found[1], onlyRoad(found[1]), Direction.BOTH).keySet()));
+            session.directions().alongTheLine(found[1], onlyRoad(found[1]), Direction.BOTH).keySet()));
         Map<TileKey, Set<String>> before = new LinkedHashMap<>();
         for (TileKey each : lit) before.put(each, armsInForce(each));
 
@@ -7905,10 +7905,10 @@ public class testStationSettingsWindow
         runAwayFrom(found[1], sideBetween(found[0], found[1]));
         Components.onTheEventThread(() ->
         {
-            org.traincontrol.automationui.TilePorts.Route theirs = session.getRoutes(found[2]).get(onlyRoad(found[2]));
+            org.traincontrol.automationui.TilePorts.Route theirs = session.directions().getRoutes(found[2]).get(onlyRoad(found[2]));
             boolean aIsTheSensor = theirs.getA() == session.getGraph().sideTowardNeighbour(found[2], found[3]);
 
-            return session.setRunDirection(found[2], onlyRoad(found[2]),
+            return session.directions().setRunDirection(found[2], onlyRoad(found[2]),
                 aIsTheSensor ? Direction.TOWARD_A : Direction.TOWARD_B);
         });
 
@@ -7933,14 +7933,14 @@ public class testStationSettingsWindow
         org.traincontrol.automationui.TilePorts.Side side = sideBetween(found[0], found[1]);
         org.traincontrol.automationui.TilePorts.Side near = side.opposite();
         org.traincontrol.automationui.TilePorts.Side far = Components.onTheEventThread(() ->
-            session.getRoutes(found[1]).values().iterator().next().other(near));
+            session.directions().getRoutes(found[1]).values().iterator().next().other(near));
 
-        TileKey leader = Components.onTheEventThread(() -> session.runLeaders().get(found[1]));
+        TileKey leader = Components.onTheEventThread(() -> session.directions().runLeaders().get(found[1]));
         RouteId road = onlyRoad(leader);
 
         for (org.traincontrol.automationui.TilePorts.Side clicked : new org.traincontrol.automationui.TilePorts.Side[] {near, far})
         {
-            Components.onTheEventThread(() -> session.setRunDirection(leader, road, Direction.BOTH));
+            Components.onTheEventThread(() -> session.directions().setRunDirection(leader, road, Direction.BOTH));
 
             StationSettingsWindow window = StationDoors.open(panel, found[0]);
 
@@ -7956,7 +7956,7 @@ public class testStationSettingsWindow
                 "NEIGHBOR." + other + " " + found[1] + ":true"), "the following square is not set the way clicked (" + clicked
                 + ")");
             assertEquals(nextSquareState(window, found[1]), armsInForce(found[1]), "the picture and the square disagree");
-            assertNotEquals(Components.onTheEventThread(() -> session.directionAsDrawn(leader, road)), Direction.BOTH,
+            assertNotEquals(Components.onTheEventThread(() -> session.directions().directionAsDrawn(leader, road)), Direction.BOTH,
                 "the run's first square is still open both ways after " + clicked);
             assertFalse(pointsOppositeWays(), "the run points opposite ways after " + clicked);
 
@@ -8074,10 +8074,10 @@ public class testStationSettingsWindow
     {
         TileKey[] found = aStationBesideAFollowingSquare();
         org.traincontrol.automationui.TilePorts.Side side = sideBetween(found[0], found[1]);
-        TileKey leader = Components.onTheEventThread(() -> session.runLeaders().get(found[1]));
+        TileKey leader = Components.onTheEventThread(() -> session.directions().runLeaders().get(found[1]));
         RouteId road = onlyRoad(leader);
 
-        Components.onTheEventThread(() -> session.setRunDirection(leader, road, Direction.BOTH));
+        Components.onTheEventThread(() -> session.directions().setRunDirection(leader, road, Direction.BOTH));
 
         final Reflect.RunField staging = Reflect.runField("stagingFlowActive");
 
@@ -8121,7 +8121,7 @@ public class testStationSettingsWindow
     /** Sets the square beside the station one way, toward the station or away, and its run's first square the other. */
     private static void opposeTheRun(TileKey[] found, boolean towardStation)
     {
-        TileKey leader = Components.onTheEventThread(() -> session.runLeaders().get(found[1]));
+        TileKey leader = Components.onTheEventThread(() -> session.directions().runLeaders().get(found[1]));
         RouteId road = onlyRoad(leader);
         org.traincontrol.automationui.TilePorts.Side near = sideBetween(found[0], found[1]).opposite();
 
@@ -8129,12 +8129,12 @@ public class testStationSettingsWindow
         {
             Components.onTheEventThread(() ->
             {
-                session.setRunDirection(leader, road, Direction.BOTH);
+                session.directions().setRunDirection(leader, road, Direction.BOTH);
 
-                boolean aIsNear = session.getRoutes(found[1]).values().iterator().next().getA() == near;
+                boolean aIsNear = session.directions().getRoutes(found[1]).values().iterator().next().getA() == near;
 
-                session.setDirection(found[1], onlyRoad(found[1]), aIsNear == towardStation ? Direction.TOWARD_A : Direction.TOWARD_B);
-                session.setDirection(leader, road, first);
+                session.directions().setDirection(found[1], onlyRoad(found[1]), aIsNear == towardStation ? Direction.TOWARD_A : Direction.TOWARD_B);
+                session.directions().setDirection(leader, road, first);
 
                 return null;
             });
@@ -8178,7 +8178,7 @@ public class testStationSettingsWindow
                 {
                     TileKey beside = each.beside(side);
 
-                    if (session.followsItsRun(beside) && touches(each, side) && touches(beside, side.opposite()))
+                    if (session.directions().followsItsRun(beside) && touches(each, side) && touches(beside, side.opposite()))
                     {
                         return new TileKey[] {each, beside};
                     }
@@ -8191,7 +8191,7 @@ public class testStationSettingsWindow
 
     private static boolean touches(TileKey square, org.traincontrol.automationui.TilePorts.Side side)
     {
-        return session.getRoutes(square).values().stream().anyMatch(road -> road.getA() == side || road.getB() == side);
+        return session.directions().getRoutes(square).values().stream().anyMatch(road -> road.getA() == side || road.getB() == side);
     }
 
     private static org.traincontrol.automationui.TilePorts.Side sideBetween(TileKey station, TileKey square)
@@ -8209,11 +8209,11 @@ public class testStationSettingsWindow
     {
         Components.onTheEventThread(() ->
         {
-            TileKey leader = session.runLeaders().get(square);
+            TileKey leader = session.directions().runLeaders().get(square);
 
             for (Direction way : new Direction[] {Direction.TOWARD_A, Direction.TOWARD_B})
             {
-                session.setRunDirection(leader, session.getRoutes(leader).keySet().iterator().next(), way);
+                session.directions().setRunDirection(leader, session.directions().getRoutes(leader).keySet().iterator().next(), way);
 
                 if (armsInForce(square).contains("NEIGHBOR." + arm + " " + square + ":false")
                     && armsInForce(square).contains("NEIGHBOR." + arm.opposite() + " " + square + ":true")) return null;
@@ -8243,7 +8243,7 @@ public class testStationSettingsWindow
         {
             Set<String> out = new java.util.TreeSet<>();
 
-            Map<RouteId, org.traincontrol.automationui.TilePorts.Route> routes = session.getRoutes(square);
+            Map<RouteId, org.traincontrol.automationui.TilePorts.Route> routes = session.directions().getRoutes(square);
             List<org.traincontrol.automationui.TilePorts.Side> arms = org.traincontrol.automationui.TileGraph.armsOf(
                 routes.values());
 
@@ -8278,7 +8278,7 @@ public class testStationSettingsWindow
 
         assertTrue(Components.onTheEventThread(() -> session.getBarredArrivals(square).isEmpty()),
             "precondition: the setup still bars a side");
-        assertEquals(Components.onTheEventThread(() -> session.staticAnnotations(java.util.Collections.singleton(square),
+        assertEquals(Components.onTheEventThread(() -> session.directions().staticAnnotations(java.util.Collections.singleton(square),
             true, true).get(square).getArrivals()), java.util.Collections.emptyList(),
             "precondition: the track diagram draws an arrival mark on a station allowing every side");
         assertEquals(waysInDrawn(window), set(), "a station allowing every side wears ways in - Adam: \"No arrows should"
@@ -8487,7 +8487,7 @@ public class testStationSettingsWindow
     /** Whether the station is a curve. */
     private static boolean isCurve(TileKey square)
     {
-        for (org.traincontrol.automationui.TilePorts.Route road : session.getRoutes(square).values())
+        for (org.traincontrol.automationui.TilePorts.Route road : session.directions().getRoutes(square).values())
         {
             if (road.getA().opposite() != road.getB() && road.getA() != road.getB()) return true;
         }
@@ -9035,7 +9035,7 @@ public class testStationSettingsWindow
     {
         return Components.onTheEventThread(() ->
         {
-            for (org.traincontrol.automationui.TilePorts.Route road : session.getRoutes(square).values())
+            for (org.traincontrol.automationui.TilePorts.Route road : session.directions().getRoutes(square).values())
             {
                 if (road.getA() != road.getB() && road.getA().opposite() != road.getB()) return true;
             }

@@ -2591,7 +2591,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
 
     void setAllBranches(TileKey tile, Direction direction)
     {
-        session.setDirection(new LinkedHashSet<>(Arrays.asList(tile)), direction);
+        session.directions().setDirection(new LinkedHashSet<>(Arrays.asList(tile)), direction);
 
         // The arrows, not the diagram (MT-334): rebuilding every label for a restriction flashes.
         annotationsChanged();
@@ -4073,12 +4073,12 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     /** Re-reads the setup and shows what it says, after every edit. */
     public final void refresh()
     {
-        flowMarks = session.flowMarks();
+        flowMarks = session.directions().flowMarks();
 
         // Forgotten, worked out again only when asked with the display on.
         unmeasuredSquares = null;
         whySetup = null;
-        runLeaders = session.runLeaders();
+        runLeaders = session.directions().runLeaders();
 
         // The box says what the setup says.
         boolean ignored = page != null && session.getStore().getExcludedPages().contains(page);

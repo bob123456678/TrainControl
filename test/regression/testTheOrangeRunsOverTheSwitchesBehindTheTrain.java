@@ -421,7 +421,7 @@ public class testTheOrangeRunsOverTheSwitchesBehindTheTrain
     {
         Set<RouteId> out = new LinkedHashSet<>();
 
-        for (Map.Entry<RouteId, org.traincontrol.automationui.TilePorts.Route> road : session.getRoutes(square).entrySet())
+        for (Map.Entry<RouteId, org.traincontrol.automationui.TilePorts.Route> road : session.directions().getRoutes(square).entrySet())
         {
             if (road.getValue().touches(a) && road.getValue().touches(b)) out.add(road.getKey());
         }

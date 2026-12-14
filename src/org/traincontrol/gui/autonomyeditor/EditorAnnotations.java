@@ -89,12 +89,12 @@ final class EditorAnnotations
         }
 
         // A follower draws no arrows of its own, but is not shaded: it is usable.
-        boolean follower = panel.session.followsItsRun(tile);
+        boolean follower = panel.session.directions().followsItsRun(tile);
 
         if (panel.isShowingDirections() && !focused && panel.session.getGraph() != null && !ignored && !follower && !stationless)
         {
             // Asked of the session (FR-037), as the track diagram is; every state drawn, both-ways included.
-            marks.addAll(panel.session.directionMarks(tile));
+            marks.addAll(panel.session.directions().directionMarks(tile));
 
             // A bare layout gets one arrow per run between sensors.
             if (marks.isEmpty() && panel.flowMarks.containsKey(tile)) marks.add(panel.flowMarks.get(tile));
@@ -117,9 +117,9 @@ final class EditorAnnotations
 
         TileAnnotation annotation =
             new TileAnnotation(marks, length, outlined,
-            badgeFor(tile), shaded, panel.session.isCurveSquare(tile), isPairedPortal(tile),
+            badgeFor(tile), shaded, panel.session.directions().isCurveSquare(tile), isPairedPortal(tile),
             panel.traces.get(tile), panel.directionsView() == 1,
-            ignored ? null : panel.session.arrivalMarks(tile));
+            ignored ? null : panel.session.directions().arrivalMarks(tile));
 
         // Unticked, a square autonomy ignores is left empty; picking a signal still grays the rest (FR-197).  A page left
         // out of autonomy stays drawn, so the user sees the page to put back (OB-500).
@@ -127,7 +127,7 @@ final class EditorAnnotations
             && !panel.session.getStore().getExcludedPages().contains(tile.getPage())) annotation.leftEmpty();
 
         // None where a crossing's squares meet (OB-322)
-        panel.session.withoutTheCrossingsMiddle(tile, annotation);
+        panel.session.directions().withoutTheCrossingsMiddle(tile, annotation);
 
         // Grayed where no station is on its track (OB-353)
         if (stationless && !ignored && panel.componentAt(tile) != null) annotation.withNoStation();
@@ -216,7 +216,7 @@ final class EditorAnnotations
         List<JMenuItem> items = new ArrayList<>();
 
         // In force, as the arm boxes ask, so the two tick alike.
-        Direction current = inForce(panel.session.directionAsDrawn(tile, routeId), route);
+        Direction current = inForce(panel.session.directions().directionAsDrawn(tile, routeId), route);
 
         if (TileGraph.directionIsPossible(Direction.BOTH, route))
         {
@@ -271,7 +271,7 @@ final class EditorAnnotations
         Boolean along = offer ? alongTheLine(tile, routeId, direction) : Boolean.FALSE;
         if (along == null) return;
         // Set on the run, not the tile: a run has one direction.
-        int set = panel.session.setRunDirection(tile, routeId, direction, along);
+        int set = panel.session.directions().setRunDirection(tile, routeId, direction, along);
         if (set == 0) panel.say(panel.hint, I18n.t("autosetup.ui.oneWayNoPath"));
         panel.refresh();
 
@@ -284,7 +284,7 @@ final class EditorAnnotations
      */
     private Boolean alongTheLine(TileKey tile, RouteId routeId, Direction direction)
     {
-        Set<TileKey> further = panel.session.alongTheLine(tile, routeId, direction).keySet();
+        Set<TileKey> further = panel.session.directions().alongTheLine(tile, routeId, direction).keySet();
         if (further.isEmpty()) return false;
         Set<TileKey> lit = new LinkedHashSet<>(panel.session.getGraph().runOf(tile).getTiles());
         lit.addAll(further);
@@ -327,7 +327,7 @@ final class EditorAnnotations
         String name = panel.session.getStore().getPointName(tile);
 
         // the contact's road, as on the track diagram (MT-712)
-        TilePorts.Route route = panel.session.stationRoad(tile);
+        TilePorts.Route route = panel.session.directions().stationRoad(tile);
 
         boolean station = panel.session.getStore().isStation(tile);
 
@@ -346,7 +346,7 @@ final class EditorAnnotations
             turns && !panel.session.isMustTurnAround(tile),
             Boolean.FALSE.equals(panel.session.getPointProperty(tile, "active")),
             // which way a station's track runs out, for the terminus's flat end (FR-118)
-            station ? panel.session.deadEndSide(tile) : null,
+            station ? panel.session.directions().deadEndSide(tile) : null,
             panel.session.isStopOnly(tile));
     }
 
@@ -356,7 +356,7 @@ final class EditorAnnotations
      */
     public void refreshRunLeaders()
     {
-        panel.runLeaders = panel.session.runLeaders();
+        panel.runLeaders = panel.session.directions().runLeaders();
     }
 
     /**

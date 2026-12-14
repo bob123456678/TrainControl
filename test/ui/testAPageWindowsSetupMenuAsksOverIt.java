@@ -576,7 +576,7 @@ public class testAPageWindowsSetupMenuAsksOverIt
     @Test(priority = 1)
     public void testTheWholeLayoutToolsAskOverTheWindow() throws Exception
     {
-        assertBulk("autolayout.ui.menuAllowEveryPath", () -> session.routesNotOpenBothWays().size());
+        assertBulk("autolayout.ui.menuAllowEveryPath", () -> session.directions().routesNotOpenBothWays().size());
 
         assertBulk("autolayout.ui.menuClearAllTrackLengths", () -> session.lengths().tilesWithALength().size());
 

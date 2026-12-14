@@ -30,7 +30,7 @@ public class testControlEAsksTheMenusQuestion
         {
             AutonomySession session = fixture.session;
 
-            Map<TileKey, TileKey> leaders = session.runLeaders();
+            Map<TileKey, TileKey> leaders = session.directions().runLeaders();
 
             // A tile of a run that is not the tile that speaks for it; without one the two doors cannot disagree.
             TileKey follower = null;

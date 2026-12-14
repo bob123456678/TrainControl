@@ -78,7 +78,7 @@ public class testTestAPathStartsWhereTheFindingsDo extends AutonomySessionFixtur
         session.setPointFlag(east, AutonomyBuilder.CAN_REVERSE, true);
         session.rebuild();
 
-        assertTrue(session.setOneWayRun(middle, west) > 0, "precondition: the run west of Middle could not be made one-way");
+        assertTrue(session.directions().setOneWayRun(middle, west) > 0, "precondition: the run west of Middle could not be made one-way");
         session.rebuild();
 
         assertEquals(session.arrivalSides(middle), Arrays.asList(Side.E), "precondition: Middle is not reached from the east only");
@@ -205,7 +205,7 @@ public class testTestAPathStartsWhereTheFindingsDo extends AutonomySessionFixtur
 
         session.open(Arrays.asList(page));
         session.initialize("Loop");
-        session.setDirection(java.util.Collections.singleton(new TileKey("main", 3, 2)),
+        session.directions().setDirection(java.util.Collections.singleton(new TileKey("main", 3, 2)),
             org.traincontrol.automationui.TileGraph.Direction.BOTH);
 
         TileKey westEnd = new TileKey("main", 1, 2);
@@ -265,7 +265,7 @@ public class testTestAPathStartsWhereTheFindingsDo extends AutonomySessionFixtur
         session.initialize("Turning");
 
         // A switch runs out of its toe only until the operator opens it both ways
-        session.setDirection(java.util.Collections.singleton(new TileKey("main", 3, 2)),
+        session.directions().setDirection(java.util.Collections.singleton(new TileKey("main", 3, 2)),
             org.traincontrol.automationui.TileGraph.Direction.BOTH);
 
         TileKey[] squares = {new TileKey("main", 1, 2), new TileKey("main", 5, 2), new TileKey("main", 3, 3)};

@@ -241,7 +241,7 @@ final class SessionImport
                     continue;
                 }
 
-                owner.record(tile, answer.getKey(), answer.getValue());
+                owner.directions().record(tile, answer.getKey(), answer.getValue());
 
                 result.directionsCarried.put(new TileGraph.DirectionKey(tile, answer.getKey()), answer.getValue());
             }

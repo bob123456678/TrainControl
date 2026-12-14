@@ -613,7 +613,7 @@ public final class SetupChecks
 
             Set<TileKey> beside = new LinkedHashSet<>();
 
-            for (Route road : owner.getRoutes(sensor).values())
+            for (Route road : owner.directions().getRoutes(sensor).values())
             {
                 for (Side side : new Side[] {road.getA(), road.getB()}) beside.add(squareBeyond(sensor, side));
             }
@@ -636,11 +636,11 @@ public final class SetupChecks
 
         if (!TilePorts.hasPortal(owner.graph.getTiles().get(next.getTile()).getType())) return next.getTile();
 
-        Landing jump = owner.isDisabledLink(next.getTile()) ? null : owner.graph.landing(next.getTile(), null);
+        Landing jump = owner.directions().isDisabledLink(next.getTile()) ? null : owner.graph.landing(next.getTile(), null);
 
-        if (jump == null || owner.isDisabledLink(jump.getTile()) || owner.getRoutes(jump.getTile()).isEmpty()) return null;
+        if (jump == null || owner.directions().isDisabledLink(jump.getTile()) || owner.directions().getRoutes(jump.getTile()).isEmpty()) return null;
 
-        Landing out = owner.graph.landing(jump.getTile(), owner.getRoutes(jump.getTile()).values().iterator().next().getA());
+        Landing out = owner.graph.landing(jump.getTile(), owner.directions().getRoutes(jump.getTile()).values().iterator().next().getA());
 
         return out == null ? null : out.getTile();
     }
@@ -854,7 +854,7 @@ public final class SetupChecks
         Map<TileKey, int[]> runIns = owner.lengths().runInFigures(givenNoRoom, inspected, namesForInspection);
 
         List<AutonomyChecks.Finding> found = AutonomyChecks.run(owner.graph, owner.reducer, termini, owner.getLabelledStationTiles(), pointless,
-            trapped, arrivalsClosableAt(trapped), covered, owner.placedLocomotives(), owner.shutStations(),
+            trapped, arrivalsClosableAt(trapped), covered, owner.placedLocomotives(), owner.directions().shutStations(),
             owner.mayTurnTiles(), owner.mandatoryTurnTiles(), owner.homeTiles(), owner.guards().signalsThatAreGone(),
             owner.guards().stationsWithNoSignal(), owner.guards().facingsThatCannotBeHeld(),
             // Where trains can get to, off the same build, red arrows (OB-120) and shut squares included

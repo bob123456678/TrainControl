@@ -220,7 +220,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
         for (java.util.Map.Entry<RouteId, org.traincontrol.automationui.TilePorts.Route> route
             : session.getGraph().getRoutes(straight).entrySet())
         {
-            session.setDirection(straight, route.getKey(), route.getValue().getA() == towards ? Direction.TOWARD_A
+            session.directions().setDirection(straight, route.getKey(), route.getValue().getA() == towards ? Direction.TOWARD_A
                 : Direction.TOWARD_B);
         }
     }
@@ -245,8 +245,8 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         for (int x : new int[] {1, 3, 5}) session.setStation(new TileKey("main", x, 1), true);
 
-        session.setDirection(new TileKey("main", 2, 1), new RouteId(0, 0), Direction.TOWARD_B);
-        session.setDirection(new TileKey("main", 4, 1), new RouteId(0, 0), Direction.TOWARD_A);
+        session.directions().setDirection(new TileKey("main", 2, 1), new RouteId(0, 0), Direction.TOWARD_B);
+        session.directions().setDirection(new TileKey("main", 4, 1), new RouteId(0, 0), Direction.TOWARD_A);
 
         final TileKey middle = onMain(3, 1);
 
@@ -711,15 +711,15 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         session.rebuild();
 
-        assertEquals(session.deadEndSide(buffer), Side.W, "the station against the buffer stop is not a terminus facing"
+        assertEquals(session.directions().deadEndSide(buffer), Side.W, "the station against the buffer stop is not a terminus facing"
             + " it (FR-118)");
 
-        assertEquals(session.deadEndSide(open), Side.E, "the station whose track stops two squares on is not a terminus"
+        assertEquals(session.directions().deadEndSide(open), Side.E, "the station whose track stops two squares on is not a terminus"
             + " facing that way (FR-118)");
 
-        assertNull(session.deadEndSide(through), "a station with track going on both ways is drawn as a terminus");
+        assertNull(session.directions().deadEndSide(through), "a station with track going on both ways is drawn as a terminus");
 
-        assertEquals(session.staticAnnotationFor(buffer).getBadge().getDeadEnd(), Side.W, "the diagram's badge for the"
+        assertEquals(session.directions().staticAnnotationFor(buffer).getBadge().getDeadEnd(), Side.W, "the diagram's badge for the"
             + " station against the buffer stop does not say which way its track runs out");
 
         final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel[] panel = new org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel[1];
@@ -733,14 +733,14 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
         assertEquals(((TileAnnotation.Badge) badgeFor.invoke(Reflect.get(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, panel[0], "annotations"), open)).getDeadEnd(), Side.E, "the editor's badge"
             + " for the station whose track stops does not say which way it runs out");
 
-        session.setDirection(new TileKey("main", 6, 1), new RouteId(0, 0), Direction.TOWARD_B);
-        session.setDirection(new TileKey("main", 7, 1), new RouteId(0, 0), Direction.TOWARD_B);
+        session.directions().setDirection(new TileKey("main", 6, 1), new RouteId(0, 0), Direction.TOWARD_B);
+        session.directions().setDirection(new TileKey("main", 7, 1), new RouteId(0, 0), Direction.TOWARD_B);
         session.rebuild();
 
-        assertNull(session.deadEndSide(through), "a station trains cannot leave eastwards only because of a one-way run"
+        assertNull(session.directions().deadEndSide(through), "a station trains cannot leave eastwards only because of a one-way run"
             + " is drawn as a terminus - Adam asked about a station with one way out of the track");
 
-        assertEquals(session.deadEndSide(buffer), Side.W, "control: the buffer stop's station lost its dead end");
+        assertEquals(session.directions().deadEndSide(buffer), Side.W, "control: the buffer stop's station lost its dead end");
     }
 
     /**
@@ -1064,7 +1064,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
         assertTrue(session.getBarredArrivals(station).isEmpty(),
             "a station nobody has restricted is carrying a restriction");
 
-        assertTrue(session.arrivalMarks(station).isEmpty(),
+        assertTrue(session.directions().arrivalMarks(station).isEmpty(),
             "an unrestricted station draws marks on the running diagram, which is the clutter this "
             + "setting exists to avoid");
 
@@ -1074,7 +1074,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         namedStationInSession(restricted, "Bahnhof");
 
-        assertTrue(session.arrivalMarks(restricted).isEmpty(), "control: the second station is unrestricted too");
+        assertTrue(session.directions().arrivalMarks(restricted).isEmpty(), "control: the second station is unrestricted too");
 
         org.traincontrol.automationui.TilePorts.Side shut = session.arrivalSides(restricted).get(0);
 
@@ -1082,7 +1082,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         boolean marked = false;
 
-        for (TileAnnotation.Arrival mark : session.arrivalMarks(restricted))
+        for (TileAnnotation.Arrival mark : session.directions().arrivalMarks(restricted))
         {
             if (mark.getSide() == shut && !mark.isAllowed()) marked = true;
         }
@@ -1363,7 +1363,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
             session.setStation(curve, true);
 
-            TileAnnotation annotation = session.staticAnnotationFor(curve, false, false);
+            TileAnnotation annotation = session.directions().staticAnnotationFor(curve, false, false);
 
             assertNotNull(annotation, "precondition: no annotation at orientation " + orientation);
             assertNotNull(annotation.getBadge(), "precondition: no badge at orientation " + orientation);

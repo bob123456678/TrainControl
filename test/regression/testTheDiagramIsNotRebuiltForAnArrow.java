@@ -86,7 +86,7 @@ public class testTheDiagramIsNotRebuiltForAnArrow
 
         if (track == null) throw new AssertionError("no single-route track square on " + PAGE);
 
-        route = session.getRoutes(track).keySet().iterator().next();
+        route = session.directions().getRoutes(track).keySet().iterator().next();
 
         editor = frozen.render(page, true);
 
@@ -230,7 +230,7 @@ public class testTheDiagramIsNotRebuiltForAnArrow
 
             if (org.traincontrol.automationui.TilePorts.hasPortal(here.getType())) continue;
 
-            if (session.getRoutes(tile).size() != 1) continue;
+            if (session.directions().getRoutes(tile).size() != 1) continue;
 
             return tile;
         }

@@ -2781,7 +2781,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         // One arrow per run where the run says one thing (OB-321), decided by the session for every square at once.
         for (Map.Entry<TileGraph.TileKey,
-            org.traincontrol.automationui.TileAnnotation> mark : session.staticAnnotations(marked, arrows, allowedToo).entrySet())
+            org.traincontrol.automationui.TileAnnotation> mark : session.directions().staticAnnotations(marked, arrows, allowedToo).entrySet())
         {
             getDiagramTileRegistry().annotate(mark.getKey(), mark.getValue());
         }

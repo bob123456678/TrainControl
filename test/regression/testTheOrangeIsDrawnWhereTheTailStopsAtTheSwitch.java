@@ -353,7 +353,7 @@ public class testTheOrangeIsDrawnWhereTheTailStopsAtTheSwitch
 
         Map<RouteId, Direction> answers = new java.util.LinkedHashMap<>();
 
-        for (Map.Entry<RouteId, org.traincontrol.automationui.TilePorts.Route> road : on.getRoutes(square).entrySet())
+        for (Map.Entry<RouteId, org.traincontrol.automationui.TilePorts.Route> road : on.directions().getRoutes(square).entrySet())
         {
             boolean a = green.contains(road.getValue().getA());
             boolean b = green.contains(road.getValue().getB());
@@ -362,7 +362,7 @@ public class testTheOrangeIsDrawnWhereTheTailStopsAtTheSwitch
                 : Direction.NONE);
         }
 
-        on.setDirections(square, answers);
+        on.directions().setDirections(square, answers);
     }
 
     /** Whether the reduction's edge from one square to another runs over every one of these squares. */

@@ -98,7 +98,7 @@ public class testEditorClicks
 
         AutonomyEditorPanel panel = panel();
         TileKey y = new TileKey("main", 5, 5);
-        Map<RouteId, TilePorts.Route> routes = session.getRoutes(y);
+        Map<RouteId, TilePorts.Route> routes = session.directions().getRoutes(y);
         List<TilePorts.Side> arms = EditorClicks.armsOf(routes);
 
         assertEquals(routes.size(), 2, "precondition: the Y is not two roads");

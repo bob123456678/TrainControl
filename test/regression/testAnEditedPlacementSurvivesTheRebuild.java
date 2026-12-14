@@ -348,8 +348,8 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
         org.traincontrol.automationui.TileGraph.RouteId straight = new org.traincontrol.automationui.TileGraph.RouteId(0, 0);
 
-        session.setDirection(west, straight, org.traincontrol.automationui.TileGraph.Direction.TOWARD_A);
-        session.setDirection(east, straight, org.traincontrol.automationui.TileGraph.Direction.TOWARD_A);
+        session.directions().setDirection(west, straight, org.traincontrol.automationui.TileGraph.Direction.TOWARD_A);
+        session.directions().setDirection(east, straight, org.traincontrol.automationui.TileGraph.Direction.TOWARD_A);
         session.rebuild();
 
         try
@@ -374,8 +374,8 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
             Map<String, String[]> standing = TrainControlUI.whereTheTrainsAre(running);
 
-            session.setDirection(west, straight, org.traincontrol.automationui.TileGraph.Direction.BOTH);
-            session.setDirection(east, straight, org.traincontrol.automationui.TileGraph.Direction.BOTH);
+            session.directions().setDirection(west, straight, org.traincontrol.automationui.TileGraph.Direction.BOTH);
+            session.directions().setDirection(east, straight, org.traincontrol.automationui.TileGraph.Direction.BOTH);
             session.rebuild();
 
             model.parseAuto(session.buildConfiguration());
@@ -498,7 +498,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
         either.add(new org.traincontrol.automationui.TileGraph.TileKey("main", 2, 1));
         either.add(new org.traincontrol.automationui.TileGraph.TileKey("main", 4, 1));
 
-        session.setDirection(either, direction);
+        session.directions().setDirection(either, direction);
     }
 
     /** A new folder under the temp directory, removed when the JVM exits. */
@@ -538,7 +538,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
         for (int x : new int[] {2, 4})
         {
-            session.setDirection(new org.traincontrol.automationui.TileGraph.TileKey("main", x, 1), straight,
+            session.directions().setDirection(new org.traincontrol.automationui.TileGraph.TileKey("main", x, 1), straight,
                 org.traincontrol.automationui.TileGraph.Direction.TOWARD_A);
         }
 
@@ -1725,7 +1725,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
             assertTrue(session.getLocomotiveNameAt(gamma) == null, "precondition: the setup already has a train on Gamma");
 
-            session.setPortalDisabled(east, true);
+            session.directions().setPortalDisabled(east, true);
 
             assertTrue(session.getStore().isPortalDisabled(east), "precondition: the link was not switched off");
 

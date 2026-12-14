@@ -174,7 +174,7 @@ public class testASetupFromANewerBuildOpens
     public void testAOneWayStationReadsBack() throws Exception
     {
         org.json.JSONObject held = session.snapshotSetup();
-        TileGraph.RouteId road = session.getRoutes(main).keySet().iterator().next();
+        TileGraph.RouteId road = session.directions().getRoutes(main).keySet().iterator().next();
 
         try
         {

@@ -206,13 +206,13 @@ public class testTheArrowsTellTheWholeStory
             {
                 allOpen();
 
-                session.setDirection(turnout, road, answer);
+                session.directions().setDirection(turnout, road, answer);
 
                 assertFourMovesFollow(arrows(turnout), "the road " + road + " set " + answer);
 
                 allOpen();
 
-                session.setRunDirection(turnout, road, answer);
+                session.directions().setRunDirection(turnout, road, answer);
 
                 assertFourMovesFollow(arrows(turnout), "the road " + road + " set " + answer + " as its submenu did");
             }
@@ -222,7 +222,7 @@ public class testTheArrowsTellTheWholeStory
         {
             allOpen();
 
-            session.setDirection(new LinkedHashSet<>(Collections.singleton(turnout)), answer);
+            session.directions().setDirection(new LinkedHashSet<>(Collections.singleton(turnout)), answer);
 
             assertFourMovesFollow(arrows(turnout), "every road set " + answer);
         }
@@ -236,13 +236,13 @@ public class testTheArrowsTellTheWholeStory
 
         allOpen();
 
-        session.setDirections(turnout, eastAndSpur);
+        session.directions().setDirections(turnout, eastAndSpur);
 
         assertFourMovesFollow(arrows(turnout), "the main line toward east and the spur both ways");
 
         allOpen();
 
-        assertTrue(session.setOneWayRun(scenario.tile(3, 3), scenario.tile(7, 3)) > 0, "precondition: no one-way run");
+        assertTrue(session.directions().setOneWayRun(scenario.tile(3, 3), scenario.tile(7, 3)) > 0, "precondition: no one-way run");
 
         assertFourMovesFollow(arrows(turnout), "a one-way run from Approach to MainPlatform");
 
@@ -251,13 +251,13 @@ public class testTheArrowsTellTheWholeStory
 
         allOpen();
 
-        assertTrue(session.setOneWayRun(scenario.tile(6, 2), scenario.tile(3, 3)) > 0, "precondition: no one-way run");
+        assertTrue(session.directions().setOneWayRun(scenario.tile(6, 2), scenario.tile(3, 3)) > 0, "precondition: no one-way run");
 
         assertFourMovesFollow(arrows(turnout), "a one-way run out of the spur to Approach");
 
-        session.setDirection(turnout, spur, Direction.NONE);
+        session.directions().setDirection(turnout, spur, Direction.NONE);
 
-        session.allowEveryPath();
+        session.directions().allowEveryPath();
 
         assertFourMovesFollow(arrows(turnout), "Allow Every Path");
 
@@ -344,7 +344,7 @@ public class testTheArrowsTellTheWholeStory
                 {
                     for (Direction answer : Direction.values())
                     {
-                        on.setDirection(square, road, answer);
+                        on.directions().setDirection(square, road, answer);
 
                         String why = square + " (" + on.getGraph().getTiles().get(square).getType() + ") after its road "
                             + road + " was set " + answer;
@@ -380,7 +380,7 @@ public class testTheArrowsTellTheWholeStory
                 {
                     for (Direction answer : Direction.values())
                     {
-                        on.setDirection(square, road, answer);
+                        on.directions().setDirection(square, road, answer);
 
                         assertEquals(on.getGraph().getDirection(square, road), answer, square + "'s road " + road
                             + " was set " + answer + " and holds another answer");
@@ -455,7 +455,7 @@ public class testTheArrowsTellTheWholeStory
     {
         Set<Side> green = EnumSet.noneOf(Side.class);
 
-        for (TileAnnotation.Mark mark : on.directionMarks(square))
+        for (TileAnnotation.Mark mark : on.directions().directionMarks(square))
         {
             if (mark.getDirection() == Direction.BOTH || mark.getDirection() == Direction.TOWARD_A) green.add(mark.getA());
             if (mark.getDirection() == Direction.BOTH || mark.getDirection() == Direction.TOWARD_B) green.add(mark.getB());
@@ -517,7 +517,7 @@ public class testTheArrowsTellTheWholeStory
         open.put(main, Direction.BOTH);
         open.put(spur, Direction.BOTH);
 
-        session.setDirections(turnout, open);
+        session.directions().setDirections(turnout, open);
 
         assertEquals(arrows(turnout), EnumSet.of(Side.N, Side.E, Side.W), "precondition: the switch is not open");
     }
@@ -713,7 +713,7 @@ public class testTheArrowsTellTheWholeStory
 
             TileKey button = snapshot.tile("1 - Main", 9, 4);
 
-            assertFalse(frozen.getRoutes(button).isEmpty(), "precondition: the route button at " + button + " carries no"
+            assertFalse(frozen.directions().getRoutes(button).isEmpty(), "precondition: the route button at " + button + " carries no"
                 + " track");
 
             final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel = panelOn(frozen, "1 - Main");
@@ -740,7 +740,7 @@ public class testTheArrowsTellTheWholeStory
                 assertTrue(drawn.getMarks().isEmpty(), square + ", on track no station is on, still draws arrows in the"
                     + " editor (OB-353): " + drawn);
 
-                assertTrue(frozen.directionMarks(square).isEmpty(), square + ", on track no station is on, still has"
+                assertTrue(frozen.directions().directionMarks(square).isEmpty(), square + ", on track no station is on, still has"
                     + " arrows to draw on the track diagram (OB-353)");
 
                 // Read by reflection, as the claim came first
@@ -861,7 +861,7 @@ public class testTheArrowsTellTheWholeStory
     {
         Map<RouteId, Direction> out = new LinkedHashMap<>();
 
-        for (RouteId road : on.getRoutes(square).keySet()) out.put(road, on.getGraph().getDirection(square, road));
+        for (RouteId road : on.directions().getRoutes(square).keySet()) out.put(road, on.getGraph().getDirection(square, road));
 
         return out;
     }

@@ -65,8 +65,7 @@ public class AutonomySession
 
     private final SessionImport sessionImport = new SessionImport(this);
 
-    /** The runs of plain track, a direction set along one, and the marks drawn for them. */
-    private final SessionRuns sessionRuns = new SessionRuns(this);
+    private final SetupDirections setupDirections = new SetupDirections(this);
 
     private final SetupLengths setupLengths = new SetupLengths(this);
 
@@ -119,6 +118,12 @@ public class AutonomySession
     public boolean exists()
     {
         return store.exists();
+    }
+
+    /** One-way runs, the directions of the roads, and the marks the diagrams draw for them. */
+    public SetupDirections directions()
+    {
+        return setupDirections;
     }
 
     /** Whether there are unsaved edits; the editor saves on close, so this decides whether closing asks. */
@@ -704,14 +709,14 @@ public class AutonomySession
         // Once a build, not once a square painted (OB-353)
         stationless = checks().squaresNoStationReaches(graph);
 
-        leadersNow = runLeaders();
+        leadersNow = directions().runLeaders();
     }
 
     /** Track no station can be reached along, as the latest build found it (OB-353). */
     volatile Set<TileKey> stationless = Collections.emptySet();
 
     /** Every square of a run to the square that speaks for it, as the latest build found them (OB-361). */
-    private volatile Map<TileKey, TileKey> leadersNow = Collections.emptyMap();
+    volatile Map<TileKey, TileKey> leadersNow = Collections.emptyMap();
 
     /** Every Point name a build has emitted, to its square, so a leg naming one now gone can follow the square. */
     private final Map<String, TileKey> squareOfNameSeen = new HashMap<>();
@@ -4371,23 +4376,6 @@ public class AutonomySession
             stopOnlyTiles(), arrivals.get(from));
     }
 
-    /**
-     * Whether a square can meaningfully be given a direction.  False for a link: its route is a stub, so "toward A" and
-     * "toward B" are the same place; a one-way link would need the jump to carry it.
-     */
-    public boolean canCarryDirection(TileKey tile)
-    {
-        if (graph == null || tile == null) return false;
-
-        LayoutDiagramComponent component = graph.getTiles().get(tile);
-
-        if (component == null) return false;
-
-        if (TilePorts.hasPortal(component.getType())) return false;
-
-        return !getRoutes(tile).isEmpty();
-    }
-
     /** Whether a square is an s88 sensor's: a click on it opens Station Settings (OB-472). */
     public boolean isSensorSquare(TileKey tile)
     {
@@ -4445,58 +4433,6 @@ public class AutonomySession
         return new LinkedHashSet<>(tilesWithAHome());
     }
 
-    public void setDirection(TileKey tile, RouteId routeId, Direction direction)
-    {
-        recordSquare(tile, Collections.singletonMap(routeId, direction));
-        directionsTouched();
-    }
-
-    /**
-     * Records directions wanted on one square's roads as its arms can hold them, without re-deriving (OB-351): every
-     * door comes through here, so none stores a road closed where the arrow shows it open.
-     */
-    void recordSquare(TileKey tile, Map<RouteId, Direction> wanted)
-    {
-        Map<RouteId, Route> routes = graph.getRoutes(tile);
-
-        for (Map.Entry<RouteId, Direction> answer : graph.armAnswersFor(tile, wanted).entrySet())
-        {
-            Route route = routes.get(answer.getKey());
-
-            if (!wanted.containsKey(answer.getKey()) && route != null
-                && TileGraph.inForce(graph.getDirection(tile, answer.getKey()), route) == answer.getValue()) continue;
-
-            record(tile, answer.getKey(), answer.getValue());
-        }
-    }
-
-    /** Records a direction without re-deriving, for callers that are about to set several. */
-    void record(TileKey tile, RouteId routeId, Direction direction)
-    {
-        apply(tile, routeId, direction);
-
-        // One track, two squares (OB-320): a two-square crossing's direction is set on both, in each square's terms.
-        RouteId across = graph == null ? null : graph.crossingRouteOnPartner(tile, routeId);
-
-        if (across != null)
-        {
-            apply(graph.crossingPartner(tile), across, graph.crossingDirectionOnPartner(tile, routeId, direction));
-        }
-    }
-
-    /**
-     * The directions recorded, re-derived, never refused under a standing train.  Trains the change leaves on no copy
-     * are first written into the setup where they stand.
-     */
-    boolean directionsTouched()
-    {
-        recordTrainsTheRailwayCannotHold();
-
-        touched();
-
-        return true;
-    }
-
     /**
      * Trains the setup records on a square where the railway stands them on no Point, to their facing, drawn along the
      * track as `facingWhereNoCopySays` draws them.
@@ -4546,7 +4482,7 @@ public class AutonomySession
      * Records in the setup each railway train the setup now gives no copy facing its way: the rebuild cannot move it to
      * another copy, so the check reports it and the fold keeps it on its square.
      */
-    private void recordTrainsTheRailwayCannotHold()
+    void recordTrainsTheRailwayCannotHold()
     {
         Map<String, Object[]> railway = railwayTrains();
 
@@ -4661,121 +4597,6 @@ public class AutonomySession
         trial.reduce();
 
         return builder(trial, null);
-    }
-
-    private void apply(TileKey tile, RouteId routeId, Direction direction)
-    {
-        graph.setDirection(tile, routeId, direction);
-
-        // stored only where it differs from the graph's default, so a default never looks like a decision
-        store.setTileDirection(tile, routeId,
-            direction == graph.defaultDirection(tile, routeId) ? null : direction);
-    }
-
-    /**
-     * Every route whose setting shuts a move the hardware allows (one-way, closed, switches at base-to-forks), for
-     * Allow Every Path (FR-108).  A turnout with no address counts only if closed.
-     */
-    public Map<TileKey, List<RouteId>> routesNotOpenBothWays()
-    {
-        Map<TileKey, List<RouteId>> out = new LinkedHashMap<>();
-
-        if (graph == null) return out;
-
-        for (TileKey tile : graph.getTiles().keySet())
-        {
-            for (Map.Entry<RouteId, Route> route : graph.getRoutes(tile).entrySet())
-            {
-                if (route.getValue().getA() == route.getValue().getB()) continue;
-
-                if (graph.getDirection(tile, route.getKey()) == Direction.BOTH) continue;
-
-                if (shutsAMoveTheHardwareAllows(tile, route.getKey(), route.getValue()))
-                {
-                    out.computeIfAbsent(tile, k -> new ArrayList<RouteId>()).add(route.getKey());
-                }
-            }
-        }
-
-        return out;
-    }
-
-    /** Whether a route's setting refuses a move the hardware allows, as `TileGraph.exits` answers. */
-    private boolean shutsAMoveTheHardwareAllows(TileKey tile, RouteId routeId, Route route)
-    {
-        for (Side entry : new Side[] {route.getA(), route.getB()})
-        {
-            if (!route.isTraversableFrom(entry)) continue;
-
-            boolean allowed = false;
-
-            for (TileGraph.Exit exit : graph.exits(tile, entry))
-            {
-                if (routeId.equals(exit.getRouteId())) allowed = true;
-            }
-
-            if (!allowed) return true;
-        }
-
-        return false;
-    }
-
-    /** Opens both ways every route that can be, re-deriving once (FR-108); returns how many squares were opened. */
-    public int allowEveryPath()
-    {
-        Map<TileKey, List<RouteId>> shut = routesNotOpenBothWays();
-
-        if (shut.isEmpty()) return 0;
-
-        for (Map.Entry<TileKey, List<RouteId>> square : shut.entrySet())
-        {
-            Map<RouteId, Direction> open = new LinkedHashMap<>();
-
-            for (RouteId routeId : square.getValue()) open.put(routeId, Direction.BOTH);
-
-            recordSquare(square.getKey(), open);
-        }
-
-        directionsTouched();
-
-        return shut.size();
-    }
-
-    public void setDirection(Set<TileKey> tiles, Direction direction)
-    {
-        // Recorded first, re-derived once: one rebuild per route would be forty on the event thread.
-        for (TileKey tile : tiles)
-        {
-            Map<RouteId, Direction> every = new LinkedHashMap<>();
-
-            for (RouteId routeId : graph.getRoutes(tile).keySet()) every.put(routeId, direction);
-
-            recordSquare(tile, every);
-        }
-
-        directionsTouched();
-    }
-
-    /**
-     * Applies a direction to each of one tile's routes, re-deriving once: a junction's branches need different
-     * constants for one meaning (TOWARD_A names a route's own first side).
-     */
-    public void setDirections(TileKey tile, Map<RouteId, Direction> directions)
-    {
-        recordSquare(tile, directions);
-
-        directionsTouched();
-    }
-
-    /** Tells autonomy to use, or to ignore (`disabled`: leave out of the railway entirely), a link. */
-    public void setPortalDisabled(TileKey tile, boolean disabled)
-    {
-        store.setPortalDisabled(tile, disabled);
-
-        // Not refused under a standing train: it is recorded where it stands and the check reports it
-        recordTrainsTheRailwayCannotHold();
-
-        touched();
     }
 
     /** Renames a station; captions point at its square, so they follow. */
@@ -5700,7 +5521,7 @@ public class AutonomySession
     {
         List<Side> track = new ArrayList<>();
 
-        Map<RouteId, Route> routes = square == null ? null : getRoutes(square);
+        Map<RouteId, Route> routes = square == null ? null : directions().getRoutes(square);
 
         for (Route route : routes == null ? Collections.<Route>emptyList() : routes.values())
         {
@@ -6140,131 +5961,6 @@ public class AutonomySession
         return point.has(key) ? point.get(key) : null;
     }
 
-    /**
-     * Sets one direction along the track from one square to another, found ignoring directions, so a one-way run can be
-     * reversed by drawing it the other way.  Returns how many tiles changed, or -1 if no continuous track joins them.
-     */
-    public int setOneWayRun(TileKey from, TileKey to)
-    {
-        List<TileKey> path = graph.findUndirectedPath(from, to);
-
-        if (path == null) return -1;
-
-        Set<TileKey> changed = recordAlong(path, 1, path.size() - 2);
-
-        // And the runs of the two squares clicked, if plain track (OB-361), or a run would say two things.
-        TileKey first = path.get(0);
-        TileKey last = path.get(path.size() - 1);
-
-        changed.addAll(recordTheRunOf(first, graph.sideTowardNeighbour(first, path.get(1))));
-
-        Route lastRoad = firstRoute(last);
-        Side cameBy = graph.sideTowardNeighbour(last, path.get(path.size() - 2));
-
-        if (lastRoad != null && cameBy != null) changed.addAll(recordTheRunOf(last, lastRoad.other(cameBy)));
-
-        return directionsTouched() ? changed.size() : 0;
-    }
-
-    /** Records one way along the run of a plain-track square, without re-deriving (OB-361); returns the squares set. */
-    private Set<TileKey> recordTheRunOf(TileKey square, Side toward)
-    {
-        TileGraph.Run run = graph.runOf(square);
-
-        if (run == null || toward == null) return new LinkedHashSet<>();
-
-        // The squares either side along the run, a boundary past either end; none where the track stops.
-        List<TileKey> tiles = run.getTiles();
-
-        int at = tiles.indexOf(square);
-
-        TileKey next = at + 1 < tiles.size() ? tiles.get(at + 1) : run.getEnd();
-        TileKey previous = at > 0 ? tiles.get(at - 1) : at == 0 ? run.getStart() : null;
-
-        boolean along = next != null ? toward == graph.sideTowardNeighbour(square, next)
-            : !(previous != null && toward == graph.sideTowardNeighbour(square, previous));
-
-        return recordAlongTheRun(run, along);
-    }
-
-    /**
-     * Records one way along a run's OWN tiles, not a path re-derived from its ends (see `recordAlong`): its boundaries
-     * say which way the end tiles go, and one that is null (track that simply stops) is left out (OB-361).
-     */
-    Set<TileKey> recordAlongTheRun(TileGraph.Run run, boolean towardEnd)
-    {
-        List<TileKey> path = new ArrayList<>();
-
-        if (run.getStart() != null) path.add(run.getStart());
-
-        int first = path.size();
-
-        path.addAll(run.getTiles());
-
-        int last = path.size() - 1;
-
-        if (run.getEnd() != null) path.add(run.getEnd());
-
-        if (!towardEnd)
-        {
-            Collections.reverse(path);
-
-            int was = first;
-
-            first = path.size() - 1 - last;
-            last = path.size() - 1 - was;
-        }
-
-        return recordAlong(path, first, last);
-    }
-
-    /**
-     * Records one direction along a known path from `first` to `last` without re-deriving: a shortest-path search could
-     * pick the other chain of a passing loop.  The rest are neighbors, for the path's way; an end square takes its way
-     * from its one neighbor (OB-361).  Returns the squares recorded.
-     */
-    Set<TileKey> recordAlong(List<TileKey> path, int first, int last)
-    {
-        Set<TileKey> changed = new LinkedHashSet<>();
-
-        for (int i = Math.max(first, 0); i <= last && i < path.size(); i++)
-        {
-            TileKey tile = path.get(i);
-
-            Side cameFrom = i > 0 ? graph.sideTowardNeighbour(tile, path.get(i - 1)) : null;
-            Side goingTo = i + 1 < path.size() ? graph.sideTowardNeighbour(tile, path.get(i + 1)) : null;
-
-            // The path's own end, on a one-road square: the road's other side (not beside a link's jump).
-            Route only = graph.getRoutes(tile).size() == 1 ? firstRoute(tile) : null;
-
-            if (only != null && only.getA() == only.getB()) only = null;
-
-            boolean firstOfAll = i == 0, lastOfAll = i == path.size() - 1;
-
-            if (firstOfAll && cameFrom == null && goingTo != null && only != null) cameFrom = only.other(goingTo);
-            if (lastOfAll && goingTo == null && cameFrom != null && only != null) goingTo = only.other(cameFrom);
-
-            if (cameFrom == null || goingTo == null) continue;
-
-            Map<RouteId, Direction> ways = new LinkedHashMap<>();
-
-            for (Map.Entry<RouteId, Route> entry : graph.getRoutes(tile).entrySet())
-            {
-                Route route = entry.getValue();
-
-                if (!route.touches(cameFrom) || !route.touches(goingTo)) continue;
-
-                ways.put(entry.getKey(), route.getA() == goingTo ? Direction.TOWARD_A : Direction.TOWARD_B);
-            }
-
-            recordSquare(tile, ways);
-
-            if (!ways.isEmpty()) changed.add(tile);
-        }
-
-        return changed;
-    }
-
     public void setPageExcluded(String page, boolean excluded)
     {
         store.setPageExcluded(page, excluded);
@@ -6281,7 +5977,7 @@ public class AutonomySession
         LayoutDiagramComponent component = graph == null ? null : graph.getTiles().get(tile);
         if (component == null || component.getType() == LayoutDiagramComponent.componentType.LAMP) return true;
         // A route button on a running line is track (OB-332): only one with no track through it is grayed.
-        if (TilePorts.isTransparent(component.getType())) return getRoutes(tile).isEmpty();
+        if (TilePorts.isTransparent(component.getType())) return directions().getRoutes(tile).isEmpty();
         return TilePorts.isDisqualified(component.getType());
     }
     /** Whether a square is a link or a tunnel. */
@@ -6320,355 +6016,6 @@ public class AutonomySession
     {
         store.unpairPortal(tile);
         touched();
-    }
-
-    /**
-     * One arrow per run between two sensors, mid-run, so an unrestricted layout is not bare; facing runs collapse into
-     * one double-headed arrow.
-     */
-    public Map<TileKey, TileAnnotation.Mark> flowMarks()
-    {
-        return sessionRuns.flowMarks();
-    }
-
-    /** @return every run of plain track, by the tile that speaks for it (`TileGraph.runs`) */
-    public Map<TileKey, Run> runs()
-    {
-        return sessionRuns.runs();
-    }
-
-    /** @return every tile of every run, mapped to the tile that speaks for it */
-    public Map<TileKey, TileKey> runLeaders()
-    {
-        return sessionRuns.runLeaders();
-    }
-
-    /** Whether a run can be made one way: a lone square, or a run with track between its ends (FR-112). */
-    public boolean canRunOneWay(TileKey leader)
-    {
-        Run run = runs().get(leader);
-
-        if (run == null) return true;
-
-        int path = run.getTiles().size() + (run.getStart() != null ? 1 : 0) + (run.getEnd() != null ? 1 : 0);
-
-        return path >= 3;
-    }
-
-    /** Sets a direction on every tile of a square's run, in that square's sense; returns how many tiles changed. */
-    public int setRunDirection(TileKey leader, RouteId routeId, Direction direction)
-    {
-        return setRunDirection(leader, routeId, direction, false);
-    }
-
-    /** The same, carried on along the line past the run where `alongTheLine` says (MT-1068). */
-    public int setRunDirection(TileKey leader, RouteId routeId, Direction direction, boolean alongTheLine)
-    {
-        return sessionRuns.setRunDirection(leader, routeId, direction, alongTheLine);
-    }
-
-    /** What setting a run's direction carries on to past the run, each road by square; empty for none (MT-1068). */
-    public Map<TileKey, Map<RouteId, Direction>> alongTheLine(TileKey tile, RouteId routeId, Direction direction)
-    {
-        return sessionRuns.alongTheLine(tile, routeId, direction);
-    }
-
-    /** Whether a square follows its run (not its first square), and so draws no arrows of its own (OB-321, OB-361). */
-    public boolean followsItsRun(TileKey tile)
-    {
-        TileKey leader = tile == null ? null : leadersNow.get(tile);
-
-        return leader != null && !leader.equals(tile);
-    }
-
-    /** @return the run's direction, as its first square's (`TileGraph.runsAs`), or null */
-    private Direction runsAs(TileKey leader)
-    {
-        return graph == null ? null : graph.runsAs(leader);
-    }
-
-    /** The direction a square's road is drawn with: the run's for its first square, else what is stored (OB-361). */
-    public Direction directionAsDrawn(TileKey tile, RouteId routeId)
-    {
-        Direction run = runsAs(tile);
-
-        return run != null ? run : graph.getDirection(tile, routeId);
-    }
-
-    /**
-     * Which way each route across a square runs, as marks (FR-037), shared by the editor and the track diagram.  The
-     * editor's own reasons for silence are not shared; the hardware correction is.  Never null.
-     */
-    public List<TileAnnotation.Mark> directionMarks(TileKey tile)
-    {
-        List<TileAnnotation.Mark> marks = new ArrayList<>();
-
-        if (graph == null || tile == null || checks().reachesNoStation(tile)) return marks;
-
-        for (Map.Entry<TileGraph.RouteId, TilePorts.Route> entry : getRoutes(tile).entrySet())
-        {
-            TilePorts.Route route = entry.getValue();
-
-            TileGraph.Direction direction = graph.getDirection(tile, entry.getKey());
-
-            // The blades make a route one-way whatever was authored; a shut route draws nothing (on a permanent
-            // turnout `TOWARD_A` is a closure).
-            if (!TileGraph.isPassable(direction, route))
-            {
-                direction = TileGraph.Direction.NONE;
-            }
-            else if (route.getDirectedToward() != null)
-            {
-                direction = route.getDirectedToward() == route.getA()
-                    ? TileGraph.Direction.TOWARD_A : TileGraph.Direction.TOWARD_B;
-            }
-
-            TileGraph.Direction run = runsAs(tile);
-
-            if (run != null) direction = run;
-
-            marks.add(new TileAnnotation.Mark(route.getA(), route.getB(), direction));
-        }
-
-        return marks;
-    }
-
-    /**
-     * What the track diagram draws on each square, in one pass (OB-321, FR-110): a following square draws none, a run's
-     * first square draws the run.  Restrictions (`arrows`, with the station ingress arrows) and allowances
-     * (`allowedToo`, the green arrows) are chosen apart (MT-675).  Null where a square has nothing to say.
-     */
-    public Map<TileKey, TileAnnotation> staticAnnotations(Collection<TileKey> squares, boolean arrows,
-        boolean allowedToo)
-    {
-        return sessionRuns.staticAnnotations(squares, arrows, allowedToo);
-    }
-
-    /** What the setup says about one square for the track diagram, restriction arrows (FR-037) on plain track too. */
-    public TileAnnotation staticAnnotationFor(TileKey tile)
-    {
-        return staticAnnotationFor(tile, org.traincontrol.util.Preference.RESTRICTION_ARROWS.flag());
-    }
-
-    /** The same, with the arrows option read once by a caller describing many squares (it reads Windows settings). */
-    public TileAnnotation staticAnnotationFor(TileKey tile, boolean arrows)
-    {
-        return staticAnnotationFor(tile, arrows, arrows);
-    }
-
-    /** The same, with the ingress arrows asked apart from the direction arrows (MT-675). */
-    public TileAnnotation staticAnnotationFor(TileKey tile, boolean arrows, boolean arrivals)
-    {
-        return withoutTheCrossingsMiddle(tile, staticAnnotationOf(tile, arrows, arrivals));
-    }
-
-    /** Leaves out the arrows where a two-square crossing's squares meet (OB-322): a redundant set in the middle. */
-    public TileAnnotation withoutTheCrossingsMiddle(TileKey tile, TileAnnotation annotation)
-    {
-        TileKey partner = graph == null || annotation == null ? null : graph.crossingPartner(tile);
-
-        if (partner != null) annotation.withoutArrowsAt(graph.sideTowardNeighbour(tile, partner));
-
-        return annotation;
-    }
-
-    /** What `staticAnnotationFor` answers, before a crossing's middle is left out. */
-    private TileAnnotation staticAnnotationOf(TileKey tile, boolean arrows, boolean arrivals)
-    {
-        if (graph == null || reducer == null) return null;
-
-        // A disabled link is grayed (its art does not show it), before the Point test: a link may lack a sensor.
-        if (isDisabledLink(tile))
-        {
-            return new TileAnnotation(new ArrayList<TileAnnotation.Mark>(), -1, false, null, true);
-        }
-
-        // The one-way arrows (FR-037), before the Point test: restrictions are about track, not sensors.
-        List<TileAnnotation.Mark> marks = arrows ? directionMarks(tile)
-            : new ArrayList<TileAnnotation.Mark>();
-
-        // Restricted track that is not a Point; null when there is nothing to say.
-        if (!reducer.getPoints().containsKey(tile))
-        {
-            return marks.isEmpty() ? null
-                : new TileAnnotation(marks, -1, false, null, false, isCurveSquare(tile), false, null, arrows, null);
-        }
-
-        String name = store.getPointName(tile);
-
-        // A plain point draws no badge: its art says it.  A shut square still draws its cross, as in the editor.
-        boolean shut = Boolean.FALSE.equals(getPointProperty(tile, "active"));
-
-        boolean worthABadge = store.isStation(tile) || isTurnAround(tile) || shut;
-
-        // The marks go over whole with `blockedOnly` saying which to draw, so the two drawings cannot disagree.
-        Route road = stationRoad(tile);
-
-        return new TileAnnotation(marks, -1, false,
-            !worthABadge ? null : new TileAnnotation.Badge(
-                store.isStation(tile),
-                store.isStation(tile) && isTurnAround(tile),
-                !store.isStation(tile) && isTurnAround(tile),
-                shut || !isAutoDestination(tile),
-                name != null && !name.trim().isEmpty(),
-                road == null ? null : road.getA(),
-                road == null ? null : road.getB(),
-                isTurnAround(tile) && !isMustTurnAround(tile),
-                shut,
-                // which way a station's track runs out, for a terminus's flat end (FR-118)
-                store.isStation(tile) ? deadEndSide(tile) : null,
-                isStopOnly(tile)),
-            false, isCurveSquare(tile), false, null,
-            // Restricted only: open both ways is the default and nearly every square
-            arrows,
-            // Ingress arrows follow the same switch, and show only where something is barred (D488 A).
-            arrivals ? arrivalMarks(tile)
-                : new ArrayList<TileAnnotation.Arrival>());
-    }
-
-    /**
-     * The one way trains can leave a station's road where its track runs out on the other side (OB-472), which May
-     * depart grays; null where it is free, or where an old arrow shuts that way, so it can be changed.
-     */
-    public Direction departForced(TileKey tile, RouteId routeId)
-    {
-        Route route = getRoutes(tile).get(routeId);
-        Side end = deadEndSide(tile);
-        Direction only = route == null || end == null ? null
-            : end == route.getA() ? Direction.TOWARD_B : end == route.getB() ? Direction.TOWARD_A : null;
-        Direction current = only == null ? null : TileGraph.inForce(directionAsDrawn(tile, routeId), route);
-        return current == Direction.BOTH || current == only ? only : null;
-    }
-    /**
-     * The side of a square's road whose drawn track runs out before another sensor, or null (FR-118): a station there
-     * is drawn as a terminus against it.  Asked of the track as drawn, not the built edges.
-     */
-    public Side deadEndSide(TileKey tile)
-    {
-        if (graph == null || reducer == null || tile == null) return null;
-
-        Route road = stationRoad(tile);
-
-        if (road == null || road.getA() == null || road.getB() == null || road.getA() == road.getB()) return null;
-
-        Set<TileKey> sensors = reducer.getPoints().keySet();
-
-        boolean outA = graph.runsOutLeaving(tile, road.getA(), sensors);
-        boolean outB = graph.runsOutLeaving(tile, road.getB(), sensors);
-
-        return outA == outB ? null : outA ? road.getA() : road.getB();
-    }
-
-    /** Stations whose every way in is barred, to true; one with no arrival sides never splits, so is not shut. */
-    public Map<TileKey, Boolean> shutStations()
-    {
-        Map<TileKey, Boolean> out = new LinkedHashMap<>();
-
-        for (Map.Entry<TileKey, Set<Side>> entry : barredArrivals().entrySet())
-        {
-            if (!store.isStation(entry.getKey())) continue;
-
-            List<Side> ways = arrivalSides(entry.getKey());
-
-            if (ways.isEmpty()) continue;
-
-            boolean open = false;
-
-            for (Side side : ways)
-            {
-                if (!entry.getValue().contains(side)) open = true;
-            }
-
-            if (!open) out.put(entry.getKey(), Boolean.TRUE);
-        }
-
-        return out;
-    }
-
-    /**
-     * A station's arrival marks in the order the build emits the copies, or none where there is nothing to say: only
-     * stations that restrict something, in every view (D488 A).
-     */
-    public List<TileAnnotation.Arrival> arrivalMarks(TileKey tile)
-    {
-        List<TileAnnotation.Arrival> out = new ArrayList<>();
-
-        if (tile == null || !store.isStation(tile)) return out;
-
-        Set<Side> barred = getBarredArrivals(tile);
-
-        if (barred.isEmpty()) return out;
-
-        for (Side side : arrivalSides(tile)) out.add(new TileAnnotation.Arrival(side, !barred.contains(side)));
-
-        return out;
-    }
-
-    /** Whether this square is a link autonomy leaves alone: still a link, and switched off. */
-    public boolean isDisabledLink(TileKey tile)
-    {
-        if (graph == null || tile == null) return false;
-
-        LayoutDiagramComponent component = graph.getTiles().get(tile);
-
-        return component != null && TilePorts.hasPortal(component.getType())
-            && store.isPortalDisabled(tile);
-    }
-
-    /**
-     * The road a Point's badge is drawn on: its sensor's contact road (`TilePorts.contactRoad`, MT-712), else the
-     * first; null where the square has none in the graph.
-     */
-    public Route stationRoad(TileKey tile)
-    {
-        LayoutDiagramComponent square = graph == null ? null : graph.getTiles().get(tile);
-
-        if (square != null && square.isFeedback())
-        {
-            Route contact = TilePorts.contactRoad(square.getType(), square.getOrientation());
-
-            Map<RouteId, Route> routes = graph.getRoutes(tile);
-
-            for (Route road : routes == null ? Collections.<Route>emptyList() : routes.values())
-            {
-                if (contact != null && (road.getA() == contact.getA() && road.getB() == contact.getB()
-                    || road.getA() == contact.getB() && road.getB() == contact.getA()))
-                {
-                    return road;
-                }
-            }
-        }
-
-        return firstRoute(tile);
-    }
-
-    /** Whether a square is one of the four curved types, whose arrows lie along their chords (MT-712). */
-    public boolean isCurveSquare(TileKey tile)
-    {
-        LayoutDiagramComponent square = graph == null ? null : graph.getTiles().get(tile);
-
-        if (square == null) return false;
-
-        LayoutDiagramComponent.componentType type = square.getType();
-
-        return type == LayoutDiagramComponent.componentType.CURVE
-            || type == LayoutDiagramComponent.componentType.DOUBLE_CURVE
-            || type == LayoutDiagramComponent.componentType.FEEDBACK_CURVE
-            || type == LayoutDiagramComponent.componentType.FEEDBACK_DOUBLE_CURVE;
-    }
-
-    /** The tile's first route, where a non-sensor's badge is drawn. */
-    private Route firstRoute(TileKey tile)
-    {
-        Map<RouteId, Route> routes = graph == null ? null : graph.getRoutes(tile);
-
-        return routes == null || routes.isEmpty() ? null : routes.values().iterator().next();
-    }
-
-    /** Every route of a tile, so the panel can offer a switch's branches individually. */
-    public Map<RouteId, Route> getRoutes(TileKey tile)
-    {
-        return graph == null ? new LinkedHashMap<RouteId, Route>() : graph.getRoutes(tile);
     }
 
     void touched()

@@ -1240,11 +1240,11 @@ public class testNoSetupEditWhileARouteRuns
 
                 TileKey middle = path.get(1);
 
-                if (session.getRoutes(middle).size() != 1 || !session.canCarryDirection(middle)) continue;
+                if (session.directions().getRoutes(middle).size() != 1 || !session.directions().canCarryDirection(middle)) continue;
 
                 org.json.JSONObject was = session.snapshotSetup();
 
-                int changed = session.setOneWayRun(a, b);
+                int changed = session.directions().setOneWayRun(a, b);
 
                 boolean wrote = !session.snapshotSetup().similar(was);
 

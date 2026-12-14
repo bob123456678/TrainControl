@@ -57,7 +57,7 @@ public class testEditorAnnotations
     @Test
     public void testAOneWayRunIsDrawnOnItsLeaderAlone()
     {
-        assertTrue(session.setOneWayRun(new TileKey("main", 1, 1), new TileKey("main", 6, 1)) > 0,
+        assertTrue(session.directions().setOneWayRun(new TileKey("main", 1, 1), new TileKey("main", 6, 1)) > 0,
             "precondition: the run could not be made one-way");
 
         session.rebuild();

@@ -155,7 +155,7 @@ final class EditorBulkTools
             "autosetup.ui.infoNoMaxTrainLengthsToClear");
 
         // Allow Every Path (FR-108)
-        int oneWay = panel.session == null ? 0 : panel.session.routesNotOpenBothWays().size();
+        int oneWay = panel.session == null ? 0 : panel.session.directions().routesNotOpenBothWays().size();
 
         JMenuItem allowAll = bulkItem("autolayout.ui.menuAllowEveryPath", oneWay, () -> allowEveryPath(),
             () -> bulkClearCounted("autosetup.ui.tipAllowEveryPath", oneWay), "autosetup.ui.infoNothingOneWay");
@@ -481,13 +481,13 @@ final class EditorBulkTools
     /** Opens every one-way and closed piece of track both ways, after a warning (FR-108). */
     private void allowEveryPath()
     {
-        int shut = panel.session.routesNotOpenBothWays().size();
+        int shut = panel.session.directions().routesNotOpenBothWays().size();
 
         if (!confirmedBulk(shut, "autosetup.ui.infoNothingOneWay",
             count -> bulkClearCounted("autolayout.ui.confirmAllowEveryPath", count),
             "autolayout.ui.menuAllowEveryPath")) return;
 
-        squaresChangedInBulk(panel.session.allowEveryPath(), "autosetup.ui.infoEveryPathAllowed");
+        squaresChangedInBulk(panel.session.directions().allowEveryPath(), "autosetup.ui.infoEveryPathAllowed");
 
         // Directions build the running railway
         panel.setupChanged();

@@ -100,8 +100,6 @@ public class testNoSelfRecursiveWrappers
             "ui." },
         { "sessionImport", "src/org/traincontrol/automationui/SessionImport.java", "SessionImport", SESSION,
             "AutonomySession", "owner." },
-        { "sessionRuns", "src/org/traincontrol/automationui/SessionRuns.java", "SessionRuns", SESSION,
-            "AutonomySession", "owner." },
         { "k", "src/org/traincontrol/automationui/StoreCollections.java", "StoreCollections",
             "src/org/traincontrol/automationui/AutonomyCompanionStore.java", "AutonomyCompanionStore", "owner." },
         { "pageIndex", "src/org/traincontrol/automationui/PageIndex.java", "PageIndex",
@@ -151,6 +149,7 @@ public class testNoSelfRecursiveWrappers
         { "checks()", "SetupChecks" },
         { "guards()", "SetupGuards" },
         { "covered()", "CoveredSquares" },
+        { "directions()", "SetupDirections" },
     };
 
     /**
@@ -158,7 +157,7 @@ public class testNoSelfRecursiveWrappers
      * compiler accepts.  Methods are told apart by name AND number of arguments.
      *
      * MUTATION: in BackupAction, make `writeTheBackup` call `this.ui.backupData()`, and this fails; so does any other
-     * delegator calling its own name instead of its collaborator's (SessionRuns' `runs()`, LayoutEditorUndo's `undo()`,
+     * delegator calling its own name instead of its collaborator's (SessionImport's `importBundle()`, LayoutEditorUndo's `undo()`,
      * EditorTileMenus' `addFacingItems`, ...).
      */
     @Test
@@ -498,7 +497,10 @@ public class testNoSelfRecursiveWrappers
         List<String> lines = java.util.Arrays.asList(
             support.SourceOf.declaration("public class AutonomySession\n").split("\n"));
 
-        String[] collaborators = {"sessionImport.", "SessionImport.", "sessionRuns."};
+        List<String> collaborators = new ArrayList<>(java.util.Arrays.asList("sessionImport.", "SessionImport."));
+
+        // A part (FR-343) took the bodies the session handed away: a one-statement call into one is a hand-off too
+        for (String[] part : SESSION_PARTS) collaborators.add(part[0] + ".");
 
         int checked = 0;
 
@@ -525,7 +527,10 @@ public class testNoSelfRecursiveWrappers
 
             for (String collaborator : collaborators)
             {
-                if (statement.contains(collaborator + name + "(")) checked++;
+                if (!statement.contains(collaborator + (collaborator.endsWith("().") ? "" : name + "("))) continue;
+
+                checked++;
+                break;
             }
         }
 

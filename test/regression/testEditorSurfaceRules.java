@@ -1310,9 +1310,9 @@ public class testEditorSurfaceRules
         assertTrue(pass.substring(loop).startsWith("session.staticAnnotations(marked, arrows, allowedToo)"), "the marks"
             + " are asked for without the options, so they are read again for each square");
 
-        // The session's pass is SessionRuns' (FR-136); AutonomySession's is a one-line call to it, and both are read
-        String all = codeOf("public Map<TileKey, TileAnnotation> staticAnnotations(")
-            + SourceOf.withoutComments(memberOf("final class SessionRuns", "Map<TileKey, TileAnnotation> staticAnnotations("));
+        // The session's pass is SetupDirections' (FR-343), read whole
+        String all = SourceOf.withoutComments(memberOf("public final class SetupDirections",
+            "public Map<TileKey, TileAnnotation> staticAnnotations("));
 
         assertFalse(all.contains("diagramShowsRestrictionArrows()") || all.contains("diagramShowsAllowedDirections()")
             || all.contains("staticAnnotationFor(tile)"), "the session's pass asks an option for itself though it was"
@@ -3334,6 +3334,7 @@ public class testEditorSurfaceRules
             { "public final class SetupChecks\n", "session.checks()." },
             { "public final class SetupGuards\n", "session.guards()." },
             { "public final class CoveredSquares\n", "session.covered()." },
+            { "public final class SetupDirections\n", "session.directions()." },
         };
 
         java.util.List<String> out = new java.util.ArrayList<>();

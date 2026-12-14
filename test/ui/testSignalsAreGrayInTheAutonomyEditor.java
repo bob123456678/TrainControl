@@ -544,7 +544,7 @@ public class testSignalsAreGrayInTheAutonomyEditor
 
         try
         {
-            Components.onTheEventThread(() -> { frozen.session.setPortalDisabled(link, true); return null; });
+            Components.onTheEventThread(() -> { frozen.session.directions().setPortalDisabled(link, true); return null; });
 
             withGrayedOutIcons(false, link.getPage(), editor ->
             {
