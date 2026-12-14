@@ -1100,6 +1100,7 @@ public final class AutonomySetup
             }
             s.getStore().setActiveConfiguration(name);
             s.save();
+            if (host.model() != null) for (String line : s.takeSquaresBroughtToTheirArrows()) host.model().log(line);
         });
     }
     /**
