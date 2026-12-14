@@ -260,13 +260,13 @@ final class LayoutEditorReshape
 
         for (int y = 0; y < this.editor.layout.getSy(); y++)
         {
-            changed |= autonomy.forgetCaptionsAt(new TileGraph.TileKey(
+            changed |= autonomy.captions().forgetCaptionsAt(new TileGraph.TileKey(
                 this.editor.layout.getName(), this.editor.layout.getSx() - 1, y));
         }
 
         for (int x = 0; x < this.editor.layout.getSx(); x++)
         {
-            changed |= autonomy.forgetCaptionsAt(new TileGraph.TileKey(
+            changed |= autonomy.captions().forgetCaptionsAt(new TileGraph.TileKey(
                 this.editor.layout.getName(), x, this.editor.layout.getSy() - 1));
         }
 

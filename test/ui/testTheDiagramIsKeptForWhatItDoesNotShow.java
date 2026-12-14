@@ -1557,7 +1557,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         final AutonomySession now = ui.getAutonomySession();
         TileKey station = null;
 
-        for (TileKey each : now.getLabelledStationTiles())
+        for (TileKey each : now.captions().getLabelledStationTiles())
         {
             if (station == null && PAGE.equals(each.getPage()) && now.getLocomotiveNameAt(each) == null
                 && now.getStore().getPointName(each) != null) station = each;

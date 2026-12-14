@@ -82,7 +82,7 @@ public class testOnlyAStationHoldsAnotherBack
             if (session.getStore().isStation(tile))
             {
                 if (station == null) station = tile;
-                else if (otherStation == null && !station.equals(session.getCaptionTarget(tile))) otherStation = tile;
+                else if (otherStation == null && !station.equals(session.captions().getCaptionTarget(tile))) otherStation = tile;
             }
             else if (plain == null)
             {

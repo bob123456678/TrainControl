@@ -89,7 +89,7 @@ final class LayoutEditorUndo
         List<TileGraph.TileKey> gone = new ArrayList<>();
 
         for (TileGraph.TileKey tile
-            : autonomy.captionsOnPage(this.editor.layout.getName()).keySet())
+            : autonomy.captions().captionsOnPage(this.editor.layout.getName()).keySet())
         {
             if (tile.getX() >= this.editor.layout.getSx() || tile.getY() >= this.editor.layout.getSy()
                 || tile.getX() < 0 || tile.getY() < 0)
@@ -100,7 +100,7 @@ final class LayoutEditorUndo
 
         boolean changed = false;
 
-        for (TileGraph.TileKey tile : gone) changed |= autonomy.forgetCaptionsAt(tile);
+        for (TileGraph.TileKey tile : gone) changed |= autonomy.captions().forgetCaptionsAt(tile);
 
         if (changed) this.editor.rememberAutonomy(autonomy);
     }

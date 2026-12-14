@@ -1196,7 +1196,7 @@ public class testNoSetupEditWhileARouteRuns
 
         for (TileKey from : tiles)
         {
-            if (!page.getName().equals(from.getPage()) || session.getCaptionTarget(from) == null) continue;
+            if (!page.getName().equals(from.getPage()) || session.captions().getCaptionTarget(from) == null) continue;
 
             for (TileKey to : tiles)
             {

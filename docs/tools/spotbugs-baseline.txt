@@ -225,13 +225,16 @@ EI_EXPOSE_REP	org.traincontrol.automation.TimetablePath	getPath	path	1
 EI_EXPOSE_REP	org.traincontrol.automationui.AutonomyChecks$Finding	getRelated	related	1
 EI_EXPOSE_REP	org.traincontrol.automationui.AutonomyCompanionStore	bundles	bundles	1
 EI_EXPOSE_REP	org.traincontrol.automationui.AutonomyCompanionStore	pages	pageIndex	1
+EI_EXPOSE_REP	org.traincontrol.automationui.AutonomySession	captions	setupCaptions	1
 EI_EXPOSE_REP	org.traincontrol.automationui.AutonomySession	checks	setupChecks	1
 EI_EXPOSE_REP	org.traincontrol.automationui.AutonomySession	covered	coveredSquares	1
 EI_EXPOSE_REP	org.traincontrol.automationui.AutonomySession	directions	setupDirections	1
 EI_EXPOSE_REP	org.traincontrol.automationui.AutonomySession	getGraph	graph	1
 EI_EXPOSE_REP	org.traincontrol.automationui.AutonomySession	getStore	store	1
 EI_EXPOSE_REP	org.traincontrol.automationui.AutonomySession	guards	setupGuards	1
+EI_EXPOSE_REP	org.traincontrol.automationui.AutonomySession	imports	sessionImport	1
 EI_EXPOSE_REP	org.traincontrol.automationui.AutonomySession	lengths	setupLengths	1
+EI_EXPOSE_REP	org.traincontrol.automationui.AutonomySession	migration	setupMigration	1
 EI_EXPOSE_REP	org.traincontrol.automationui.GraphReducer	getGraph	graph	1
 EI_EXPOSE_REP	org.traincontrol.automationui.TileOverlay	getSegments	segments	1
 EI_EXPOSE_REP	org.traincontrol.base.ConditionOutline$Row	getCommand	command	1

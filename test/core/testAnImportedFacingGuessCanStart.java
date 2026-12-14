@@ -17,6 +17,7 @@ import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.SessionImport;
 import org.traincontrol.automationui.TileGraph.Direction;
 import org.traincontrol.automationui.TileGraph.DirectionKey;
 import org.traincontrol.automationui.TileGraph.RouteId;
@@ -118,7 +119,7 @@ public class testAnImportedFacingGuessCanStart
         // THE FILE CANNOT SAY: BottomMainA's own edges taken out, so the import has to guess.
         withoutTheEdgesOf(legacy, "BottomMainA");
 
-        AutonomySession.LegacyImport imported = session.importLegacy(legacy);
+        SessionImport.LegacyImport imported = session.imports().importLegacy(legacy);
 
         Side guessed = session.getFacing(mainA);
 
@@ -163,7 +164,7 @@ public class testAnImportedFacingGuessCanStart
 
         withoutTheEdgesOf(legacy, "BottomMainA");
 
-        session.importLegacy(legacy);
+        session.imports().importLegacy(legacy);
 
         assertTrue(session.isMustTurnAround(mainA), "precondition: the import did not mark BottomMainA a square trains"
             + " turn around at");
@@ -212,7 +213,7 @@ public class testAnImportedFacingGuessCanStart
                 "precondition: on a fresh upgrade TopMainR1 is not arrived at from both sides: "
                 + session.facingsFor(r1));
 
-            AutonomySession.LegacyImport imported = session.importLegacy(legacy);
+            SessionImport.LegacyImport imported = session.imports().importLegacy(legacy);
 
             java.util.Map<String, Side> expected = new java.util.LinkedHashMap<>();
 
@@ -292,7 +293,7 @@ public class testAnImportedFacingGuessCanStart
             session.getStore().setActiveConfiguration("Directions carried");
             session.rebuild();
 
-            AutonomySession.LegacyImport imported = session.importLegacy(legacy);
+            SessionImport.LegacyImport imported = session.imports().importLegacy(legacy);
 
             assertFalse(imported.directionsCarried.isEmpty(), "the import set no track running the way the old file's"
                 + " one-way edges ran it");
@@ -346,7 +347,7 @@ public class testAnImportedFacingGuessCanStart
         assertTrue(before.length() > 20, "precondition: the frozen railway has no directions set, so it is not a tuned"
             + " diagram: " + before);
 
-        AutonomySession.LegacyImport imported = session.importLegacy(legacy);
+        SessionImport.LegacyImport imported = session.imports().importLegacy(legacy);
 
         assertTrue(imported.directionsCarried.isEmpty(), "an import onto a diagram whose directions have been set made "
             + imported.directionsCarried.size() + " pieces of track run the old file's way - track the operator may have"
@@ -392,7 +393,7 @@ public class testAnImportedFacingGuessCanStart
             // Every road the file ran one way, the other way round.
             Map<DirectionKey, Direction> theirs = new java.util.LinkedHashMap<>();
 
-            Map<DirectionKey, Direction> theFileRan = probe.importLegacy(legacy).directionsCarried;
+            Map<DirectionKey, Direction> theFileRan = probe.imports().importLegacy(legacy).directionsCarried;
 
             for (Map.Entry<DirectionKey, Direction> each : theFileRan.entrySet())
             {
@@ -420,7 +421,7 @@ public class testAnImportedFacingGuessCanStart
             assertTrue(theirs.size() > 5, "precondition: the operator's backwards railway kept too few directions to"
                 + " stand for one: " + theirs);
 
-            AutonomySession.LegacyImport imported = session.importLegacy(legacy);
+            SessionImport.LegacyImport imported = session.imports().importLegacy(legacy);
 
             for (Map.Entry<DirectionKey, Direction> each : theirs.entrySet())
             {
@@ -464,7 +465,7 @@ public class testAnImportedFacingGuessCanStart
             assertTrue(baseline.getStore().hasTileDirections(), "precondition: no square the file does not cross could"
                 + " be tuned, so there is no baseline");
 
-            AutonomySession.LegacyImport onlyTheFile = baseline.importLegacy(legacy);
+            SessionImport.LegacyImport onlyTheFile = baseline.imports().importLegacy(legacy);
 
             assertTrue(imported.directionsNotCarried < onlyTheFile.directionsNotCarried, "the operator's own roads are"
                 + " counted as pieces the file ran one way that this diagram does not: " + imported.directionsNotCarried

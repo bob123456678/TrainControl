@@ -618,7 +618,7 @@ public class testAutonomySetup
 
         org.json.JSONObject file = new org.json.JSONObject(new String(Files.readAllBytes(out.toPath()), "UTF-8"));
 
-        assertEquals(AutonomySession.detectImportFormat(file), AutonomySession.ImportFormat.BUNDLE);
+        assertEquals(SessionImport.detectImportFormat(file), SessionImport.ImportFormat.BUNDLE);
         refused(() -> configure(() -> setup.exportConfiguration("Nowhere", out)), IllegalArgumentException.class,
             I18n.f("autosetup.api.errorNoSuchConfiguration", "Nowhere"));
     }

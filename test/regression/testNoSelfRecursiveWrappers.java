@@ -100,8 +100,6 @@ public class testNoSelfRecursiveWrappers
             "TrainControlUI", "ui." },
         { "routeListPanel", "src/org/traincontrol/gui/route/RouteListPanel.java", "RouteListPanel", WINDOW, "TrainControlUI",
             "ui." },
-        { "sessionImport", "src/org/traincontrol/automationui/SessionImport.java", "SessionImport", SESSION,
-            "AutonomySession", "owner." },
         { "k", "src/org/traincontrol/automationui/StoreCollections.java", "StoreCollections",
             "src/org/traincontrol/automationui/AutonomyCompanionStore.java", "AutonomyCompanionStore", "owner." },
         { "pageIndex", "src/org/traincontrol/automationui/PageIndex.java", "PageIndex",
@@ -145,14 +143,11 @@ public class testNoSelfRecursiveWrappers
             "TrainControlUI", "ui." },
     };
 
-    /** The session's parts (FR-343), each with the accessor call that stands for its field: rows of COLLABORATORS. */
-    private static final String[][] SESSION_PARTS = {
-        { "lengths()", "SetupLengths" },
-        { "checks()", "SetupChecks" },
-        { "guards()", "SetupGuards" },
-        { "covered()", "CoveredSquares" },
-        { "directions()", "SetupDirections" },
-    };
+    /** The session's parts (FR-343), each "accessor class", the accessor call standing for its field. */
+    private static final String[][] SESSION_PARTS = java.util.stream.Stream.of("lengths() SetupLengths",
+        "checks() SetupChecks", "guards() SetupGuards", "covered() CoveredSquares", "directions() SetupDirections",
+        "captions() SetupCaptions", "migration() SetupMigration", "imports() SessionImport")
+        .map(part -> part.split(" ")).toArray(String[][]::new);
 
     /** The store's parts (FR-343): the accessor, the class, and the field the store calls it through. */
     private static final String[][] STORE_PARTS = {
@@ -176,7 +171,7 @@ public class testNoSelfRecursiveWrappers
         for (String[] part : SESSION_PARTS)
         {
             rows.add(new String[] { part[0], "src/org/traincontrol/automationui/" + part[1] + ".java", part[1], SESSION,
-                "AutonomySession", "owner." });
+                "AutonomySession", "owner.", "callers" });
         }
 
         for (String[] each : rows)
@@ -184,6 +179,13 @@ public class testNoSelfRecursiveWrappers
             assertTrue(new File(each[3]).isFile(), "cannot find " + new File(each[3]).getAbsolutePath());
 
             List<String> window = Files.readAllLines(new File(each[3]).toPath(), StandardCharsets.UTF_8);
+
+            // A part is handed to by whoever calls its accessor, the session or not (FR-343)
+            if (each.length > 6)
+                for (File caller : javaFilesUnder("src"))
+                    if (!caller.getName().equals(each[2] + ".java") && new String(Files.readAllBytes(caller.toPath()),
+                        StandardCharsets.UTF_8).contains("." + each[0] + "."))
+                        window.addAll(Files.readAllLines(caller.toPath(), StandardCharsets.UTF_8));
 
             File source = new File(each[1]);
 
@@ -570,7 +572,7 @@ public class testNoSelfRecursiveWrappers
             }
         }
 
-        assertTrue(checked >= 17, "only " + checked + " of the session's delegators were found, so this checked almost"
+        assertTrue(checked >= 14, "only " + checked + " of the session's delegators were found, so this checked almost"
             + " nothing - the shape it looks for has probably changed");
     }
 

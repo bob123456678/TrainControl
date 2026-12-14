@@ -27,7 +27,7 @@ import support.Teardown;
  * something else already names that station.  Only two captions beside a station on one page are an ERROR (OB-341).
  * Asserted by DRAWING it: the editor is built, its captions are read off the container, and the home name is counted.
  *
- * MUTATION: drop the `captionsFor` loop from `AutonomySession.isCaptionDrawn` and
+ * MUTATION: drop the `captionsFor` loop from `SetupCaptions.isCaptionDrawn` and
  * `testAStationNamedTwiceDrawsItsHomeOnce` fails with "drawn 2 times". Suppress the self-caption
  * unconditionally and `testAStationNamedOnlyOnItsOwnSquareKeepsIt` fails; suppress the offset one
  * instead and `testAStationNamedOnlyBesideItselfKeepsIt` fails.
@@ -129,7 +129,7 @@ public class testTheHomeLabelIsDrawnOnce
         // caption is on breaks the next time Adam moves a label.
         List<TileKey> selfCaptioned = new ArrayList<>();
 
-        for (Map.Entry<TileKey, TileKey> caption : session.getCaptions().entrySet())
+        for (Map.Entry<TileKey, TileKey> caption : session.captions().getCaptions().entrySet())
         {
             if (!PAGE.equals(caption.getKey().getPage())) continue;
 
@@ -170,7 +170,7 @@ public class testTheHomeLabelIsDrawnOnce
         session.getStore().setCaption(doubledOffset, doubled);
 
         // And the third station's caption MOVED, which does sweep, so it is captioned only beside itself.
-        session.moveCaption(offsetOnly, offsetOnlyCaption);
+        session.captions().moveCaption(offsetOnly, offsetOnlyCaption);
 
         doubledHome = locomotives.get(0);
         selfHome = locomotives.get(1);
@@ -193,7 +193,7 @@ public class testTheHomeLabelIsDrawnOnce
 
             if (second == null) continue;
 
-            session.moveCaption(candidate, first);
+            session.captions().moveCaption(candidate, first);
             session.getStore().setCaption(second, candidate);
 
             twoBeside = candidate;
@@ -238,9 +238,9 @@ public class testTheHomeLabelIsDrawnOnce
     {
         assertBuilt();
 
-        assertEquals(session.captionsFor(doubled).size(), 2,
+        assertEquals(session.captions().captionsFor(doubled).size(), 2,
             "precondition: " + doubled + " is meant to be captioned on its own square and beside it, "
-            + "and it is captioned on " + session.captionsFor(doubled));
+            + "and it is captioned on " + session.captions().captionsFor(doubled));
 
         assertEquals(times(caption(doubledHome)), 1,
             "the home locomotive of " + doubled + " is drawn " + times(caption(doubledHome))
@@ -272,8 +272,8 @@ public class testTheHomeLabelIsDrawnOnce
     {
         assertBuilt();
 
-        assertEquals(session.captionsFor(selfOnly).size(), 1,
-            "precondition: " + selfOnly + " is captioned on " + session.captionsFor(selfOnly));
+        assertEquals(session.captions().captionsFor(selfOnly).size(), 1,
+            "precondition: " + selfOnly + " is captioned on " + session.captions().captionsFor(selfOnly));
 
         assertEquals(ui.stationCaptions().autonomyCaptionAt(selfOnly), selfOnly,
             "a station captioned only on its own square lost its caption");
@@ -293,8 +293,8 @@ public class testTheHomeLabelIsDrawnOnce
     {
         assertBuilt();
 
-        assertEquals(session.captionsFor(offsetOnly).size(), 1,
-            "precondition: " + offsetOnly + " is captioned on " + session.captionsFor(offsetOnly));
+        assertEquals(session.captions().captionsFor(offsetOnly).size(), 1,
+            "precondition: " + offsetOnly + " is captioned on " + session.captions().captionsFor(offsetOnly));
 
         assertEquals(ui.stationCaptions().autonomyCaptionAt(offsetOnlyCaption), offsetOnly,
             "the offset label stopped naming its station");
@@ -322,10 +322,10 @@ public class testTheHomeLabelIsDrawnOnce
             + " rather than TopMainR2, so the square OB-193 was reported about is somewhere else and"
             + " this claim is about the wrong one");
 
-        assertEquals(session.captionsFor(OB193).size(), 2,
+        assertEquals(session.captions().captionsFor(OB193).size(), 2,
             "precondition: TopMainR2 is meant to be captioned on its own square AND beside it - that"
             + " doubling is what Adam was looking at - and this snapshot captions it on "
-            + session.captionsFor(OB193) + ". Nothing below is being tested");
+            + session.captions().captionsFor(OB193) + ". Nothing below is being tested");
 
         assertNull(ui.stationCaptions().autonomyCaptionAt(OB193),
             "TopMainR2 is still drawing a caption on its own square while 1 - Main:6,5 is already"
@@ -361,7 +361,7 @@ public class testTheHomeLabelIsDrawnOnce
         assertEquals(times(caption(selfHome)), 1, "the station on its own square only is not drawn once");
         assertEquals(times(caption(offsetHome)), 1, "the station beside itself only is not drawn once");
         assertEquals(times(caption(twoBesideHome)), 2, "the station beside itself in two places is not drawn twice: "
-            + session.captionsFor(twoBeside));
+            + session.captions().captionsFor(twoBeside));
 
         // WHAT THE CHECK SAYS: the station drawn twice, once, and nothing else
         List<org.traincontrol.automationui.AutonomyChecks.Finding> reported = new ArrayList<>();
@@ -386,8 +386,8 @@ public class testTheHomeLabelIsDrawnOnce
         // and what the setup says is drawn is what the check counted, for the stations drawn once
         for (TileKey station : new TileKey[] {doubled, selfOnly, offsetOnly, OB193})
         {
-            assertEquals(session.drawnCaptionsFor(station).size(), 1,
-                station + " is drawn " + session.drawnCaptionsFor(station) + ", and it should be drawn once");
+            assertEquals(session.captions().drawnCaptionsFor(station).size(), 1,
+                station + " is drawn " + session.captions().drawnCaptionsFor(station) + ", and it should be drawn once");
         }
     }
 
@@ -430,7 +430,7 @@ public class testTheHomeLabelIsDrawnOnce
 
             TileKey at = new TileKey(tile.getPage(), x, y);
 
-            if (session.getCaptionTarget(at) != null) continue;
+            if (session.captions().getCaptionTarget(at) != null) continue;
 
             return at;
         }
@@ -449,7 +449,7 @@ public class testTheHomeLabelIsDrawnOnce
 
                 TileKey at = new TileKey(not.getPage(), x, y);
 
-                if (at.equals(not) || session.getCaptionTarget(at) != null) continue;
+                if (at.equals(not) || session.captions().getCaptionTarget(at) != null) continue;
 
                 return at;
             }

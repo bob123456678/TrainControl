@@ -264,7 +264,7 @@ public final class AutonomySetup
     /** Captions a station no square names, as the editor does; `refused` says why there was no room. */
     private static void caption(AutonomySession s, TileKey tile, boolean refused)
     {
-        String why = s.lacksACaption(tile) ? s.placeCaption(tile) : null;
+        String why = s.captions().lacksACaption(tile) ? s.captions().placeCaption(tile) : null;
         if (refused && why != null) refuse(I18n.f(why, s.getStore().getPointName(tile)));
     }
     /** One station's Station Settings rows. */
@@ -311,7 +311,7 @@ public final class AutonomySetup
         /** @return whether a square of some page shows this station's name */
         public boolean hasCaption()
         {
-            return read(s -> s.getLabelledStationTiles().contains(tile(s)));
+            return read(s -> s.captions().getLabelledStationTiles().contains(tile(s)));
         }
         /** Captions a station that has none, where the editor would; refused where there is no room. */
         public void showCaption()
@@ -327,8 +327,8 @@ public final class AutonomySetup
         {
             return answer(s ->
             {
-                Set<TileKey> shown = new LinkedHashSet<>(s.captionsFor(tile(s)));
-                for (TileKey square : shown) s.setCaption(square, null);
+                Set<TileKey> shown = new LinkedHashSet<>(s.captions().captionsFor(tile(s)));
+                for (TileKey square : shown) s.captions().setCaption(square, null);
                 return shown.size();
             });
         }
@@ -1019,13 +1019,13 @@ public final class AutonomySetup
         configure(named, s ->
         {
             boolean fresh = !saysTheOpen && !(host instanceof Window);
-            List<String> opened = fresh ? s.takeSquaresBroughtToTheirArrows() : Collections.emptyList();
+            List<String> opened = fresh ? s.migration().takeSquaresBroughtToTheirArrows() : Collections.emptyList();
             String inUse = s.getStore().getActiveConfiguration();
             step.on(s);
             // the open's lines are this save's own while the same configuration stays in use (vob611b C1)
             List<String> said = new ArrayList<>(inUse != null && inUse.equals(s.getStore().getActiveConfiguration()) ? opened
                 : Collections.emptyList());
-            said.addAll(s.takeSquaresBroughtToTheirArrows());
+            said.addAll(s.migration().takeSquaresBroughtToTheirArrows());
             if (host.model() != null) for (String line : said) host.model().log(line);
         });
     }
@@ -1141,14 +1141,14 @@ public final class AutonomySetup
                 I18n.t("autosetup.ui.menuAutonomy") + " > " + I18n.f("autosetup.ui.menuConfigurations", inUse)) : null);
             boolean taken = s.getStore().getConfigurationNames().contains(typed);
             refuse(taken ? I18n.f("autosetup.ui.errorNameInUse", typed) : null);
-            filled[0] = s.importBundle(typed, read);
-            List<String> said = new ArrayList<>(s.takeSquaresBroughtToTheirArrows());
-            List<String> notHere = s.getPagesLeftOutOfLastImport();
+            filled[0] = s.imports().importBundle(typed, read);
+            List<String> said = new ArrayList<>(s.migration().takeSquaresBroughtToTheirArrows());
+            List<String> notHere = s.imports().getPagesLeftOutOfLastImport();
             if (!notHere.isEmpty()) said.add(I18n.f("autosetup.ui.warnImportPagesNotHere", String.join(", ", notHere)));
             if (host.model() != null) for (String line : said) host.model().log(line);
             s.forgetLocomotivesNotInTheDatabase(typed, host.model());
             s.save();
-            String toLoad = AutonomySession.configurationToLoadAfterImport(inUse, typed);
+            String toLoad = SessionImport.configurationToLoadAfterImport(inUse, typed);
             s.getStore().setActiveConfiguration(toLoad);
             if (!host.load(toLoad, true)) s.save();
         }, true);
@@ -1167,11 +1167,11 @@ public final class AutonomySetup
         {
             throw new IllegalArgumentException(I18n.f("autosetup.ui.errorImportUnreadable", e.getMessage()), e);
         }
-        AutonomySession.ImportFormat format = AutonomySession.detectImportFormat(read);
-        refuse(format == AutonomySession.ImportFormat.UNKNOWN ? I18n.t("autosetup.ui.errorImportUnrecognised") : null);
+        SessionImport.ImportFormat format = SessionImport.detectImportFormat(read);
+        refuse(format == SessionImport.ImportFormat.UNKNOWN ? I18n.t("autosetup.ui.errorImportUnrecognised") : null);
         // The Autonomy menu has Manage Configurations only once there is a configuration
         String manage = getConfigurationNames().isEmpty() ? "" : I18n.t("autosetup.ui.btnManage") + " > ";
-        refuse(format == AutonomySession.ImportFormat.LEGACY_GRAPH ? I18n.f("autosetup.api.errorImportLegacy",
+        refuse(format == SessionImport.ImportFormat.LEGACY_GRAPH ? I18n.f("autosetup.api.errorImportLegacy",
             I18n.t("autosetup.ui.menuAutonomy") + " > " + manage + I18n.t("autosetup.ui.btnImportConfiguration")) : null);
         return read;
     }

@@ -197,7 +197,7 @@ public class testRouteInventory
 
         if (bundle != null)
         {
-            int filled = session.importBundle("probe", new JSONObject(
+            int filled = session.imports().importBundle("probe", new JSONObject(
                 new String(Files.readAllBytes(bundle.toPath()), StandardCharsets.UTF_8)));
 
             System.out.println("  imported " + filled + " values from " + bundle.getName());

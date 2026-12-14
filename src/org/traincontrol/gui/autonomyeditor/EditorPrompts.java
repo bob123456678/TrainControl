@@ -147,7 +147,7 @@ final class EditorPrompts
             // caption square is often real track (`mayCarryACaption` allows one on a feedback square, and importLegacy
             // captions every imported station WITH ITSELF).  Unless already stored: the filters are about what may be
             // CHOSEN, and hiding an earlier choice makes it permanent.
-            if (station.equals(editor.session.getCaptionTarget(tile)) && !already.contains(tile)) continue;
+            if (station.equals(editor.session.captions().getCaptionTarget(tile)) && !already.contains(tile)) continue;
 
             choices.add(tile);
         }

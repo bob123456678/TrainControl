@@ -1777,7 +1777,7 @@ public class testMassAssignLengths
         assertEquals(beside, 6, "the track either side of the route tile measures " + beside + " rather than the 2 + 1 +"
             + " 3 the piece measured - the route tile's unit was dropped rather than folded");
 
-        assertEquals(session.getFoldedRouteTiles().keySet(), java.util.Collections.singleton(key(3, 1)),
+        assertEquals(session.migration().getFoldedRouteTiles().keySet(), java.util.Collections.singleton(key(3, 1)),
             "the fold does not say which route tile it moved");
     }
 
@@ -1844,8 +1844,8 @@ public class testMassAssignLengths
                 new TileKey("2 - Bottom", 19, 3), new TileKey("2 - Bottom", 4, 11), new TileKey("1 - Main", 6, 7),
                 new TileKey("1 - Main", 16, 12), new TileKey("1 - Main", 15, 13)));
 
-            assertEquals(new java.util.LinkedHashSet<>(his.getFoldedRouteTiles().keySet()), expected,
-                "opening his railway folded " + his.getFoldedRouteTiles() + " rather than his five route tiles");
+            assertEquals(new java.util.LinkedHashSet<>(his.migration().getFoldedRouteTiles().keySet()), expected,
+                "opening his railway folded " + his.migration().getFoldedRouteTiles() + " rather than his five route tiles");
 
             for (TileKey routeTile : expected)
             {

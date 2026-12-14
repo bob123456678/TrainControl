@@ -159,10 +159,10 @@ public class testControlNAsksTheMenusQuestion
             session.setStation(other, true);
 
             // The other station's name on this station's square, and nowhere else - as a drag leaves it
-            session.setCaption(here, other);
+            session.captions().setCaption(here, other);
 
-            assertEquals(session.captionsFor(other), java.util.Collections.singleton(here),
-                "precondition: the other station is not named on this square alone: " + session.captionsFor(other));
+            assertEquals(session.captions().captionsFor(other), java.util.Collections.singleton(here),
+                "precondition: the other station is not named on this square alone: " + session.captions().captionsFor(other));
 
             AutonomyEditorPanel panel = new AutonomyEditorPanel(session, "main", () -> { });
 
@@ -173,7 +173,7 @@ public class testControlNAsksTheMenusQuestion
 
             panel.showStationNameFor(here);
 
-            assertEquals(session.getCaptionTarget(here), other, "Show a Station Name Here took the only name another"
+            assertEquals(session.captions().getCaptionTarget(here), other, "Show a Station Name Here took the only name another"
                 + " station had off the diagram without asking, or after being answered No (GSE-C5)");
 
             // And it says the station is left off the diagram, which Yes does: this is its only name anywhere (OB-341)
@@ -186,7 +186,7 @@ public class testControlNAsksTheMenusQuestion
 
             panel.showStationNameFor(here);
 
-            assertEquals(session.getCaptionTarget(here), here, "answered Yes, the station square still does not show its"
+            assertEquals(session.captions().getCaptionTarget(here), here, "answered Yes, the station square still does not show its"
                 + " own name - the question became a refusal, which SVV-C6 and SVX-B2 ruled out");
         }
         finally
@@ -218,7 +218,7 @@ public class testControlNAsksTheMenusQuestion
             session.getStore().setCaption(here, other);
             session.getStore().setCaption(new TileKey("second", 3, 2), other);
 
-            assertEquals(session.captionsFor(other).size(), 2, "precondition: " + session.captionsFor(other));
+            assertEquals(session.captions().captionsFor(other).size(), 2, "precondition: " + session.captions().captionsFor(other));
 
             AutonomyEditorPanel panel = new AutonomyEditorPanel(session, "main", () -> { });
 
@@ -226,7 +226,7 @@ public class testControlNAsksTheMenusQuestion
 
             panel.showStationNameFor(here);
 
-            assertEquals(session.getCaptionTarget(here), other, "Show a Station Name Here took the only name another station"
+            assertEquals(session.captions().getCaptionTarget(here), other, "Show a Station Name Here took the only name another station"
                 + " had on this page off it without asking, because it is named on another page as well");
 
             // And it says only this page, since the station stays shown on the other (OB-341)
@@ -239,10 +239,10 @@ public class testControlNAsksTheMenusQuestion
 
             panel.showStationNameFor(here);
 
-            assertEquals(session.getCaptionTarget(here), here, "the question was asked, and answered No, about a name the"
+            assertEquals(session.captions().getCaptionTarget(here), here, "the question was asked, and answered No, about a name the"
                 + " station has on another square of this page as well");
 
-            assertTrue(session.captionsFor(other).contains(new TileKey("second", 3, 2)),
+            assertTrue(session.captions().captionsFor(other).contains(new TileKey("second", 3, 2)),
                 "showing this station's name took the other station's caption on the other page off");
         }
         finally
@@ -278,7 +278,7 @@ public class testControlNAsksTheMenusQuestion
 
             assertFalse(panel.moveCaption(here, new TileKey("second", 3, 3), null), "a label was moved onto another page");
 
-            assertEquals(session.captionsFor(station), new java.util.LinkedHashSet<>(Arrays.asList(here, there)),
+            assertEquals(session.captions().captionsFor(station), new java.util.LinkedHashSet<>(Arrays.asList(here, there)),
                 "a refused drop changed the captions");
 
             // On its own page it moves, and the other page's is left alone
@@ -287,7 +287,7 @@ public class testControlNAsksTheMenusQuestion
             assertTrue(panel.canDropCaption(here, free, null), "a label cannot be dropped on a free square of its own page");
             assertTrue(panel.moveCaption(here, free, null), "the label did not move on its own page");
 
-            assertEquals(session.captionsFor(station), new java.util.LinkedHashSet<>(Arrays.asList(free, there)),
+            assertEquals(session.captions().captionsFor(station), new java.util.LinkedHashSet<>(Arrays.asList(free, there)),
                 "moving the label took the other page's caption of the station off");
         }
     }
@@ -342,14 +342,14 @@ public class testControlNAsksTheMenusQuestion
 
             panel.showStationNameFor(outside);
 
-            assertTrue(session.getCaptionTarget(outside) == null, "Control+N put a caption on a square the diagram does not draw");
+            assertTrue(session.captions().getCaptionTarget(outside) == null, "Control+N put a caption on a square the diagram does not draw");
 
             assertFalse(panel.canDropCaption(new TileKey("main", 5, 2), outside, null),
                 "a label can be dropped on a square the diagram does not draw");
 
             assertFalse(panel.moveCaption(new TileKey("main", 5, 2), outside, null), "a label was moved off the diagram");
 
-            assertEquals(session.getCaptionTarget(new TileKey("main", 5, 2)), station, "a refused drop took the caption off");
+            assertEquals(session.captions().getCaptionTarget(new TileKey("main", 5, 2)), station, "a refused drop took the caption off");
         }
     }
 
@@ -532,7 +532,7 @@ public class testControlNAsksTheMenusQuestion
 
             stopOnTheSignal.doClick();
 
-            assertEquals(session.getCaptionTarget(signal), null, "the menu's Stop Showing left the caption on the signal");
+            assertEquals(session.captions().getCaptionTarget(signal), null, "the menu's Stop Showing left the caption on the signal");
 
             // A caption on plain track on a page left out of autonomy
             session.getStore().setCaption(track, station);
@@ -550,7 +550,7 @@ public class testControlNAsksTheMenusQuestion
 
             stopOnTheTrack.doClick();
 
-            assertEquals(session.getCaptionTarget(track), null, "the menu's Stop Showing left the caption on the ignored page");
+            assertEquals(session.captions().getCaptionTarget(track), null, "the menu's Stop Showing left the caption on the ignored page");
         }
     }
 

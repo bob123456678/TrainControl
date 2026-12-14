@@ -515,7 +515,7 @@ public class testLocomotiveExclusions
 
             legacy.put("edges", new org.json.JSONArray());
 
-            s.importLegacy(legacy);
+            s.imports().importLegacy(legacy);
 
             s.rebuild();
 

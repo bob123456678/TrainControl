@@ -35,6 +35,7 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomyChecks;
 import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.SessionImport;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.util.Preference;
 import org.traincontrol.gui.util.OnMouse;
@@ -575,7 +576,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         if (name == null || name.trim().isEmpty()) return;
 
         // The rule lives on AutonomySession, where it can be tested (it says why something running is loaded AGAIN).
-        String toLoad = AutonomySession.configurationToLoadAfterImport(
+        String toLoad = SessionImport.configurationToLoadAfterImport(
             ui.getActiveDiagramConfiguration(), name);
 
         if (toLoad == null) return;
@@ -889,7 +890,7 @@ public class AutonomyConfigurationsPanel extends JPanel
 
         // BEFORE anything is derived or loaded, so the pages that cannot be told apart are out when the first graph is
         // built.
-        List<String> shut = session().excludeRepeatedSensorPages();
+        List<String> shut = session().imports().excludeRepeatedSensorPages();
 
         if (!shut.isEmpty())
         {
@@ -982,7 +983,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         // name, an old autonomy.json fills in what that configuration does not already say (MT-298).
         JSONObject file;
 
-        AutonomySession.ImportFormat format;
+        SessionImport.ImportFormat format;
 
         try
         {
@@ -991,7 +992,7 @@ public class AutonomyConfigurationsPanel extends JPanel
             file = new JSONObject(new String(bytes, StandardCharsets.UTF_8));
 
             // Told apart by shape, not by where it came from or what it is called: a user has one Import.
-            format = AutonomySession.detectImportFormat(file);
+            format = SessionImport.detectImportFormat(file);
         }
         catch (IOException | RuntimeException e)
         {
@@ -1002,7 +1003,7 @@ public class AutonomyConfigurationsPanel extends JPanel
             return;
         }
 
-        if (format == AutonomySession.ImportFormat.UNKNOWN)
+        if (format == SessionImport.ImportFormat.UNKNOWN)
         {
             JOptionPane.showMessageDialog(ui.frame(), I18n.t("autosetup.ui.errorImportUnrecognised"));
             return;
@@ -1016,7 +1017,7 @@ public class AutonomyConfigurationsPanel extends JPanel
 
         final boolean intoTheOneInUse = inUse != null && inUse.equals(name.trim());
 
-        if (intoTheOneInUse && format != AutonomySession.ImportFormat.LEGACY_GRAPH)
+        if (intoTheOneInUse && format != SessionImport.ImportFormat.LEGACY_GRAPH)
         {
             JOptionPane.showMessageDialog(ui.frame(), I18n.f("autosetup.ui.errorImportIntoConfigurationInUse", inUse,
                 I18n.t("autosetup.ui.menuAutonomy") + " > " + I18n.f("autosetup.ui.menuConfigurations", inUse)));
@@ -1028,7 +1029,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         // into the configuration in use an old file places none of its trains, which its question says
         if (session().getStore().getConfigurationNames().contains(name.trim()))
         {
-            String question = format != AutonomySession.ImportFormat.LEGACY_GRAPH ? "autosetup.ui.confirmImportOverwrites"
+            String question = format != SessionImport.ImportFormat.LEGACY_GRAPH ? "autosetup.ui.confirmImportOverwrites"
                 : intoTheOneInUse ? "autosetup.ui.confirmImportFillsGapsInUse" : "autosetup.ui.confirmImportFillsGaps";
 
             // What counts as not set (a default, a home taken off, an emptied list) is Automation.md's, not the question's.
@@ -1042,7 +1043,7 @@ public class AutonomyConfigurationsPanel extends JPanel
 
         try
         {
-            if (format == AutonomySession.ImportFormat.LEGACY_GRAPH)
+            if (format == SessionImport.ImportFormat.LEGACY_GRAPH)
             {
                 // Into the configuration just named: a layout that has never had autonomy has no active configuration,
                 // so the load would be asked for null (OB-106).
@@ -1050,14 +1051,14 @@ public class AutonomyConfigurationsPanel extends JPanel
                 return;
             }
 
-            int filled = session().importBundle(name.trim(), file);
+            int filled = session().imports().importBundle(name.trim(), file);
 
             // AND THE SQUARES IT BROUGHT TO THEIR ARROWS, said as opening a setup says them (OB-351)
             sayWhatWasBroughtToItsArrows();
 
             // AND WHICH PAGES WERE LEFT OUT, said before the save: an export describes the railway it came from, and a
             // page the setup knows about and cannot load stops every later save from tidying anything.
-            List<String> notHere = session().getPagesLeftOutOfLastImport();
+            List<String> notHere = session().imports().getPagesLeftOutOfLastImport();
 
             if (!notHere.isEmpty())
             {
@@ -1095,7 +1096,7 @@ public class AutonomyConfigurationsPanel extends JPanel
     /** Logs the squares a door brought to their arrows since they were last said, once each (OB-351). */
     private void sayWhatWasBroughtToItsArrows()
     {
-        for (String line : session().takeSquaresBroughtToTheirArrows())
+        for (String line : session().migration().takeSquaresBroughtToTheirArrows())
         {
             if (ui.getModel() != null) ui.getModel().log(line);
         }
@@ -1181,7 +1182,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         // First, because an s88 on two squares stops an import deciding anything (those points are refused and listed):
         // shut the repeats before reading the file, and before the snapshot below (OB-302), since an exclusion is the
         // setup's shared half and a later failure is no reason to undo it.
-        List<String> shut = session().excludeRepeatedSensorPages();
+        List<String> shut = session().imports().excludeRepeatedSensorPages();
 
         if (!shut.isEmpty())
         {
@@ -1265,10 +1266,10 @@ public class AutonomyConfigurationsPanel extends JPanel
                 }
             }
 
-            AutonomySession.LegacyImport result = session().importLegacy(file, known, !intoTheOneRunning);
+            SessionImport.LegacyImport result = session().imports().importLegacy(file, known, !intoTheOneRunning);
 
             // Read to its end before anything is saved, so a file that throws here has changed nothing.
-            List<String> left = session().whatALegacyImportLeaves(file);
+            List<String> left = session().imports().whatALegacyImportLeaves(file);
 
             // THE LOCOMOTIVES THIS DATABASE DOES NOT HOLD (OB-349): the trains the file stands that were not placed, and
             // whatever else the configuration now names of them - a home, a name on a list - taken out of it, in one list
@@ -1279,7 +1280,7 @@ public class AutonomyConfigurationsPanel extends JPanel
             // AND THE CONFIGURATION RUNNING CHOSEN AGAIN, BEFORE THE SAVE: the save writes the imported one as the
             // configuration the next start resumes, so "No" to stopping the trains, or a refused reload, would leave
             // that start loading it.
-            String inUse = AutonomySession.configurationToLoadAfterImport(ui.getActiveDiagramConfiguration(), into);
+            String inUse = SessionImport.configurationToLoadAfterImport(ui.getActiveDiagramConfiguration(), into);
 
             if (inUse != null) session().getStore().setActiveConfiguration(inUse);
 
@@ -1343,7 +1344,7 @@ public class AutonomyConfigurationsPanel extends JPanel
                     I18n.f("layout.ui.menuPlaceLocomotive", String.valueOf((char) 0x2026))));
             }
 
-            // What it did not bring (MT-257): four things are dropped on purpose (`AutonomySession.importLegacy`).  The
+            // What it did not bring (MT-257): four things are dropped on purpose (`SessionImport.importLegacy`).  The
             // list goes to the log because it is a list and this is a dialog, which says it is there.
             if (!left.isEmpty() && ui.getModel() != null)
             {

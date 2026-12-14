@@ -759,7 +759,7 @@ public class testATrainDragsFromStationToStation
         {
             for (TileKey from : session.getReducer().getPoints().keySet())
             {
-                if (!PAGE.equals(from.getPage()) || session.getCaptionTarget(from) == null
+                if (!PAGE.equals(from.getPage()) || session.captions().getCaptionTarget(from) == null
                     || session.getLocomotiveNameAt(from) != null || drawnLabel(gridOf(), from) == null) continue;
 
                 for (TileKey to : session.getGraph().getTiles().keySet())
@@ -820,7 +820,7 @@ public class testATrainDragsFromStationToStation
 
         for (TileKey tile : session.getReducer().getPoints().keySet())
         {
-            if (PAGE.equals(tile.getPage()) && session.getCaptionTarget(tile) != null
+            if (PAGE.equals(tile.getPage()) && session.captions().getCaptionTarget(tile) != null
                 && session.getLocomotiveNameAt(tile) == null && labelOf(tile) != null)
             {
                 captioned = labelOf(tile);

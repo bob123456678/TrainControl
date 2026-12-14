@@ -149,10 +149,10 @@ public class testTheArrowsTellTheWholeStory
 
             assertNull(hidden(read, turnout), "the switch read from the file still hides a move from its arrows");
 
-            assertEquals(read.getSquaresBroughtToTheirArrows().keySet(), Collections.singleton(turnout), "the squares"
+            assertEquals(read.migration().getSquaresBroughtToTheirArrows().keySet(), Collections.singleton(turnout), "the squares"
                 + " said to have been brought to their arrows are not the switch alone");
 
-            String said = read.getSquaresBroughtToTheirArrows().get(turnout);
+            String said = read.migration().getSquaresBroughtToTheirArrows().get(turnout);
 
             assertTrue(said.contains("5,3") && said.contains(scenario.getPages().get(0).getName()), "what is logged does"
                 + " not say where the switch is: " + said);
@@ -181,8 +181,8 @@ public class testTheArrowsTellTheWholeStory
 
             again.open(scenario.getPages());
 
-            assertTrue(again.getSquaresBroughtToTheirArrows().isEmpty(), "reading the saved setup again said again: "
-                + again.getSquaresBroughtToTheirArrows());
+            assertTrue(again.migration().getSquaresBroughtToTheirArrows().isEmpty(), "reading the saved setup again said again: "
+                + again.migration().getSquaresBroughtToTheirArrows());
         }
         finally
         {
@@ -559,7 +559,7 @@ public class testTheArrowsTellTheWholeStory
         try
         {
             // OPENED AND SAID, then drained as the window does after it says them
-            session.takeSquaresBroughtToTheirArrows();
+            session.migration().takeSquaresBroughtToTheirArrows();
 
             assertFalse(session.isDirty(), "precondition: the setup is already unsaved");
 
@@ -569,7 +569,7 @@ public class testTheArrowsTellTheWholeStory
 
             session.rebuild();
 
-            List<String> said = session.takeSquaresBroughtToTheirArrows();
+            List<String> said = session.migration().takeSquaresBroughtToTheirArrows();
 
             assertEquals(said.size(), 1, "the roads opened by a rebuild were said " + said.size() + " times, not once: " + said);
 
@@ -580,13 +580,13 @@ public class testTheArrowsTellTheWholeStory
             // ONCE: the squares are written back, so another rebuild has nothing more to say
             session.rebuild();
 
-            assertTrue(session.takeSquaresBroughtToTheirArrows().isEmpty(), "the same square was said again by the next rebuild");
+            assertTrue(session.migration().takeSquaresBroughtToTheirArrows().isEmpty(), "the same square was said again by the next rebuild");
         }
         finally
         {
             session.restoreSetup(was);
 
-            session.takeSquaresBroughtToTheirArrows();
+            session.migration().takeSquaresBroughtToTheirArrows();
         }
     }
 
@@ -616,11 +616,11 @@ public class testTheArrowsTellTheWholeStory
             session.getStore().setTileDirection(turnout, spur, null);
 
             session.rebuild();
-            session.takeSquaresBroughtToTheirArrows();
+            session.migration().takeSquaresBroughtToTheirArrows();
 
-            session.importBundle("imported for the arrows", bundle);
+            session.imports().importBundle("imported for the arrows", bundle);
 
-            List<String> said = session.takeSquaresBroughtToTheirArrows();
+            List<String> said = session.migration().takeSquaresBroughtToTheirArrows();
 
             assertEquals(said.size(), 1, "importing a bundle that opens a road said " + said.size() + " lines: " + said);
 
@@ -632,7 +632,7 @@ public class testTheArrowsTellTheWholeStory
         {
             session.restoreSetup(was);
 
-            session.takeSquaresBroughtToTheirArrows();
+            session.migration().takeSquaresBroughtToTheirArrows();
         }
     }
 
@@ -660,21 +660,21 @@ public class testTheArrowsTellTheWholeStory
 
             read.open(scenario.getPages());
 
-            String said = read.getSquaresBroughtToTheirArrows().get(turnout);
+            String said = read.migration().getSquaresBroughtToTheirArrows().get(turnout);
 
             assertNotNull(said, "precondition: opening the setup brought no square to its arrows");
 
             assertFalse(said.contains(I18n.t("autosetup.log.followsItsArrowsSaved")), "a setup that could not be saved was"
                 + " said to have been saved: " + said);
 
-            List<String> lines = read.takeSquaresBroughtToTheirArrows();
+            List<String> lines = read.migration().takeSquaresBroughtToTheirArrows();
 
             assertEquals(lines.size(), 2, "the failed save is not said as a line of its own: " + lines);
 
-            assertTrue(lines.get(1).equals(I18n.f("autosetup.log.followsItsArrowsNotSaved", read.getArrowsSaveFailure())),
+            assertTrue(lines.get(1).equals(I18n.f("autosetup.log.followsItsArrowsNotSaved", read.migration().getArrowsSaveFailure())),
                 "the failed save is said without its reason: " + lines);
 
-            assertNotNull(read.getArrowsSaveFailure(), "the session keeps no reason the save failed");
+            assertNotNull(read.migration().getArrowsSaveFailure(), "the session keeps no reason the save failed");
         }
         finally
         {

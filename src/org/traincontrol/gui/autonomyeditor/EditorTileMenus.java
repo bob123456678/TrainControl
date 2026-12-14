@@ -133,11 +133,11 @@ final class EditorTileMenus
 
             // AND TAKING A CAPTION OFF, which the setup check names wherever it sits - on a page left out of
             // autonomy too (OB-341).
-            if (!editor.menuOnly && editor.session.getCaptionTarget(tile) != null)
+            if (!editor.menuOnly && editor.session.captions().getCaptionTarget(tile) != null)
             {
                 editor.menuTarget = tile;
 
-                addCaptionItems(only, tile, onPage, "", editor.session.getCaptionTarget(tile), true);
+                addCaptionItems(only, tile, onPage, "", editor.session.captions().getCaptionTarget(tile), true);
                 only.addSeparator();
             }
 
@@ -406,15 +406,15 @@ final class EditorTileMenus
 
             String text = here == null || here.getLabel() == null ? "" : here.getLabel();
 
-            addCaptionItems(menu, tile, here, text, editor.session.getCaptionTarget(tile), false);
+            addCaptionItems(menu, tile, here, text, editor.session.captions().getCaptionTarget(tile), false);
         }
-        else if (!editor.menuOnly && editor.session.getCaptionTarget(tile) != null)
+        else if (!editor.menuOnly && editor.session.captions().getCaptionTarget(tile) != null)
         {
             // A caption sits on this square all the same (a switch or signal built where one was already shown, or a
             // setup edited by hand) and the setup check names it (OB-341), so it has to be possible to take it off here.
             menu.addSeparator();
 
-            addCaptionItems(menu, tile, here, "", editor.session.getCaptionTarget(tile), true);
+            addCaptionItems(menu, tile, here, "", editor.session.captions().getCaptionTarget(tile), true);
         }
 
         // Bulk tools last (MT-257): they are about the WHOLE SETUP rather than this square, so they sit at the bottom
@@ -533,7 +533,7 @@ final class EditorTileMenus
 
         // What the square is showing: a station's caption, the user's own text, or nothing.  The caption is an autonomy
         // object drawn here, not text on the diagram, so it is asked for rather than read off the label.
-        TileKey captioned = editor.session.getCaptionTarget(tile);
+        TileKey captioned = editor.session.captions().getCaptionTarget(tile);
 
         editor.title(menu, captioned != null ? editor.describeTile(captioned)
             : label.trim().isEmpty() ? I18n.t("autosetup.ui.titleEmptyText") : label);
@@ -590,7 +590,7 @@ final class EditorTileMenus
                 () -> editor.promptStationLabel(tile, component));
 
             // Grayed, with the reason, on a square the running diagram does not draw
-            boolean inTheDrawnArea = editor.session.isInTheDrawnArea(tile);
+            boolean inTheDrawnArea = editor.session.captions().isInTheDrawnArea(tile);
 
             name.setEnabled(!showsItself && inTheDrawnArea);
 

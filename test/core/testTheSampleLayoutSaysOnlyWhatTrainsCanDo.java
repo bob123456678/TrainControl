@@ -252,13 +252,13 @@ public class testTheSampleLayoutSaysOnlyWhatTrainsCanDo
                 + " stored one way");
         }
 
-        assertTrue(first.getSquaresBroughtToTheirArrows().isEmpty(), "opening the sample brought a run into line, so it"
-            + " ships disagreeing with itself: " + first.getSquaresBroughtToTheirArrows());
+        assertTrue(first.migration().getSquaresBroughtToTheirArrows().isEmpty(), "opening the sample brought a run into line, so it"
+            + " ships disagreeing with itself: " + first.migration().getSquaresBroughtToTheirArrows());
 
         AutonomySession again = openOn(folder);
 
-        assertTrue(again.getSquaresBroughtToTheirArrows().isEmpty(), "opening the sample again brought a run into line: "
-            + again.getSquaresBroughtToTheirArrows());
+        assertTrue(again.migration().getSquaresBroughtToTheirArrows().isEmpty(), "opening the sample again brought a run into line: "
+            + again.migration().getSquaresBroughtToTheirArrows());
 
         assertEquals(again.getStore().getTileDirection(square(10, 3), new RouteId(0, 0)), Direction.TOWARD_A, "10,3 was"
             + " not saved one way");
@@ -347,7 +347,7 @@ public class testTheSampleLayoutSaysOnlyWhatTrainsCanDo
 
         AutonomySession fresh = openOn(folder);
 
-        fresh.takeSquaresBroughtToTheirArrows();
+        fresh.migration().takeSquaresBroughtToTheirArrows();
 
         assertTrue(fresh.directions().setOneWayRun(square(10, 3), square(5, 1)) > 0, "precondition: no track from 10,3 to 5,1");
 
@@ -364,7 +364,7 @@ public class testTheSampleLayoutSaysOnlyWhatTrainsCanDo
             }
         }
 
-        assertTrue(fresh.takeSquaresBroughtToTheirArrows().isEmpty(), "the One-Way tool left a run for the correction to"
+        assertTrue(fresh.migration().takeSquaresBroughtToTheirArrows().isEmpty(), "the One-Way tool left a run for the correction to"
             + " bring into line");
     }
 
@@ -379,7 +379,7 @@ public class testTheSampleLayoutSaysOnlyWhatTrainsCanDo
     {
         AutonomySession fresh = openOn(unpackTheSample());
 
-        fresh.takeSquaresBroughtToTheirArrows();
+        fresh.migration().takeSquaresBroughtToTheirArrows();
 
         assertEquals(fresh.getStore().getTileDirection(square(10, 3), new RouteId(0, 0)), Direction.TOWARD_A,
             "precondition: 10,3 is not one way as the sample opens");
@@ -389,7 +389,7 @@ public class testTheSampleLayoutSaysOnlyWhatTrainsCanDo
         assertEquals(fresh.getStore().getTileDirection(square(10, 3), new RouteId(0, 0)), Direction.TOWARD_A, "10,3,"
             + " built over, did not keep the direction of the run it is part of");
 
-        assertTrue(fresh.takeSquaresBroughtToTheirArrows().isEmpty(), "a square built over taking its run's direction"
+        assertTrue(fresh.migration().takeSquaresBroughtToTheirArrows().isEmpty(), "a square built over taking its run's direction"
             + " was said as a correction");
     }
 

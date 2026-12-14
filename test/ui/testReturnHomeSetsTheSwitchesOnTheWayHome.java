@@ -84,7 +84,7 @@ public class testReturnHomeSetsTheSwitchesOnTheWayHome
         {
             TileKey station = new TileKey(page, square[0], square[1]);
 
-            ui.getAutonomySession().setCaption(station, station);
+            ui.getAutonomySession().captions().setCaption(station, station);
         }
 
         final String active = ui.getActiveDiagramConfiguration();
