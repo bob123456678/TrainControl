@@ -274,7 +274,7 @@ final class LayoutStandingRules
             if (!owner.isSendableDestination(stop))
             {
                 // Autonomy's own reason, except a square it leaves alone, which is this window's tick
-                here = stop.isAutoDestination() ? new Cell(Answer.NO, owner.whyBarredFromAutonomy(stop))
+                here = stop.isAutoDestination() ? new Cell(Answer.NO, owner.explanations().whyBarredFromAutonomy(stop))
                     : cell(Answer.NO, "autolayout.rules.notChosen");
             }
             else if (!stop.isTerminus())
@@ -405,7 +405,7 @@ final class LayoutStandingRules
     /** `Layout.autonomyMayEndAt` for any reversible train, asked once a question. */
     private boolean mayEndAt(Point end)
     {
-        return endings.computeIfAbsent(end, at -> owner.autonomyMayEndAt(at, null));
+        return endings.computeIfAbsent(end, at -> owner.explanations().autonomyMayEndAt(at, null));
     }
 
     private static boolean runsOver(List<Edge> path, Point copy, String side)

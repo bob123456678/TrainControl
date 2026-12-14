@@ -716,7 +716,7 @@ public final class SetupDump
                     seed(loc.getName() + from.getName());
 
                     offerLines.println(loc.getName() + " at " + from.getName() + " cannot start: "
-                        + railway.explainCannotStart(loc) + " / by hand " + railway.explainCannotStart(loc, true));
+                        + railway.explainCannotStart(loc) + " / by hand " + railway.explanations().explainCannotStart(loc, true));
 
                     offerLines.println("  autonomy " + railway.explainDestinations(loc, false));
                     offerLines.println("  by hand " + railway.explainDestinations(loc, true));

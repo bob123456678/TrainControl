@@ -158,7 +158,7 @@ public final class StandingTrains
             // THE PATH IT IS TAKING, WHICHEVER MAP HOLDS IT YET: `configureAndLockPath` reserves every Point before
             // `activeLocomotives` is written, so in that window the locomotive holds several Points and has no path
             // here (`getActiveAccs` has the same union).  The claims first, see `pathHeldBy`.
-            List<Edge> running = owner.pathHeldBy(loc);
+            List<Edge> running = owner.explanations().pathHeldBy(loc);
 
             if (running != null && !running.isEmpty())
             {
@@ -817,7 +817,7 @@ public final class StandingTrains
     private List<Point> stationsAheadItHolds(Locomotive loc, Point from)
     {
         List<Point> ahead = new ArrayList<>();
-        List<Edge> path = owner.pathHeldBy(loc);
+        List<Edge> path = owner.explanations().pathHeldBy(loc);
 
         if (path == null) return ahead;
 

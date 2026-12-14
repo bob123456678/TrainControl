@@ -5749,7 +5749,7 @@ public class testStationSettingsWindow
     /** The sides the railway as built sends a train out of a station by (the window's table); on the event thread. */
     private static Set<String> railwayWaysOut(TileKey square)
     {
-        return model.getAutoLayoutIfLoaded().standingRulesAt(new java.util.ArrayList<>(session.getStationIndex()
+        return model.getAutoLayoutIfLoaded().explanations().standingRulesAt(new java.util.ArrayList<>(session.getStationIndex()
             .pointNamesAt(square))).waysOut();
     }
 
@@ -7259,7 +7259,7 @@ public class testStationSettingsWindow
                     StationSettingsWindow window = StationDoors.open(onPanel, square);
 
                     // The railway the window asked
-                    StandingRules rules = model.getAutoLayoutIfLoaded().standingRulesAt(copies);
+                    StandingRules rules = model.getAutoLayoutIfLoaded().explanations().standingRulesAt(copies);
 
                     assertNotNull(rules, square + ": precondition: its copies are on the railway");
 

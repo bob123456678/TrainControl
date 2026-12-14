@@ -406,7 +406,7 @@ public class testTrainsBySide
         String why = org.traincontrol.util.I18n.f("autolayout.why.startMayNotRunThroughNorTurn", "Approach");
 
         assertEquals(railway.explainCannotStart(plain), why, "autonomy's reason the train that cannot reverse waits");
-        assertEquals(railway.explainCannotStart(plain, true), why, "the reason by hand");
+        assertEquals(railway.explanations().explainCannotStart(plain, true), why, "the reason by hand");
 
         List<Edge> trip = null;
 
@@ -868,7 +868,7 @@ public class testTrainsBySide
         }
 
         // Sent out east by hand: a train that turned there leaves whatever the run-through cell from the east says
-        StandingRules.Cell out = railway.standingRulesAt(session.getStationIndex().pointNamesAt(approach))
+        StandingRules.Cell out = railway.explanations().standingRulesAt(session.getStationIndex().pointNamesAt(approach))
             .cells(StandingRules.Row.SENT_FROM, true).get("E");
 
         assertEquals(out.getAnswer(), StandingRules.Answer.YES, "sent out east: " + out.getWhy());
@@ -887,7 +887,7 @@ public class testTrainsBySide
 
         Layout railway = build();
 
-        StandingRules rules = railway.standingRulesAt(session.getStationIndex().pointNamesAt(approach));
+        StandingRules rules = railway.explanations().standingRulesAt(session.getStationIndex().pointNamesAt(approach));
 
         for (boolean byHand : new boolean[] {true, false})
         {
@@ -923,7 +923,7 @@ public class testTrainsBySide
 
         assertEquals(endsFrom(railway, q, "MainPlatform"), Collections.emptyList(), "Q may stop at Approach");
 
-        StandingRules rules = railway.standingRulesAt(session.getStationIndex().pointNamesAt(approach));
+        StandingRules rules = railway.explanations().standingRulesAt(session.getStationIndex().pointNamesAt(approach));
 
         for (boolean byHand : new boolean[] {true, false})
         {

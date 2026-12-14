@@ -760,7 +760,7 @@ public class testWhyStuck
             "WS9 Platform"), "a train on the copy of WS9 Platform that reaches no station autonomy may choose is not told"
             + " so - Why not Moving? lists the stations' reasons, not the copy's (OB-299)");
 
-        assertNull(turnable.explainCannotStart(loc, true), "by hand, reaching no station autonomy may choose is given as a"
+        assertNull(turnable.explanations().explainCannotStart(loc, true), "by hand, reaching no station autonomy may choose is given as a"
             + " reason not to move - a train sent by hand may go where autonomy never sends one");
 
         turnable.moveLocomotive(loc.getName(), "WS9 Platform (westbound)", false);

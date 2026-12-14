@@ -88,7 +88,7 @@ public class testStandingRulesForChosenTrains
 
     private static StandingRules rules(Layout railway, Locomotive... trains)
     {
-        return railway.standingRulesAt(session.getStationIndex().pointNamesAt(approach), Arrays.asList(trains));
+        return railway.explanations().standingRulesAt(session.getStationIndex().pointNamesAt(approach), Arrays.asList(trains));
     }
 
     /** The first side that Sent Here, Automatically, says Some trains on for any train. */
@@ -116,7 +116,7 @@ public class testStandingRulesForChosenTrains
     public void testOneOtherTrainIsWordedInTheSingular() throws Exception
     {
         Layout railway = station(WhichTrains.WHITELIST, Arrays.asList(shortOne, longOne), false);
-        String side = someSide(railway.standingRulesAt(session.getStationIndex().pointNamesAt(approach)));
+        String side = someSide(railway.explanations().standingRulesAt(session.getStationIndex().pointNamesAt(approach)));
         Cell mixed = sentHere(rules(railway, shortOne, longOne), side);
 
         assertEquals(mixed.getAnswer(), Answer.SOME, "one of two may stop: " + mixed.getWhy());
@@ -136,7 +136,7 @@ public class testStandingRulesForChosenTrains
     {
         Layout railway = station(WhichTrains.WHITELIST, Arrays.asList(shortOne, longOne, stuck), false);
 
-        StandingRules general = railway.standingRulesAt(session.getStationIndex().pointNamesAt(approach));
+        StandingRules general = railway.explanations().standingRulesAt(session.getStationIndex().pointNamesAt(approach));
         String side = someSide(general);
 
         Cell fits = sentHere(rules(railway, shortOne), side);
@@ -196,7 +196,7 @@ public class testStandingRulesForChosenTrains
     {
         Layout railway = station(WhichTrains.BLACKLIST, Collections.singletonList(longOne), false);
 
-        String side = someSide(railway.standingRulesAt(session.getStationIndex().pointNamesAt(approach)));
+        String side = someSide(railway.explanations().standingRulesAt(session.getStationIndex().pointNamesAt(approach)));
 
         Cell barred = sentHere(rules(railway, longOne), side);
 
@@ -217,7 +217,7 @@ public class testStandingRulesForChosenTrains
     {
         Layout railway = station(WhichTrains.WHITELIST, Arrays.asList(shortOne, longOne, stuck), true);
 
-        StandingRules general = railway.standingRulesAt(session.getStationIndex().pointNamesAt(approach));
+        StandingRules general = railway.explanations().standingRulesAt(session.getStationIndex().pointNamesAt(approach));
         StandingRules forStuck = rules(railway, stuck);
         StandingRules forShort = rules(railway, shortOne);
 
