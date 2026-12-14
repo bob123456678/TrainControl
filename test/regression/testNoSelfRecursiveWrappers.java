@@ -188,14 +188,19 @@ public class testNoSelfRecursiveWrappers
     }
 
     /**
-     * A part of the session never reaches itself through the session, and no two parts call each other for ever
-     * (FR-343): the same loop the compiler accepts, one hop further.
+     * A part of the session never reaches itself through the session, and no calls between the session and its parts
+     * come back round for ever (FR-343): one call graph over them all, so a loop through three of them is seen too.
      *
-     * MUTATION: make SetupLengths' `tilesWithALength` return `owner.lengths().tilesWithALength()`, and this fails.
+     * MUTATION: make SetupLengths' `tilesWithALength` return `owner.lengths().tilesWithALength()`, and this fails; so
+     * does SetupChecks' `reachesNoStation` calling `owner.lengths().tilesWithALength()` while that calls
+     * `owner.directionMarks(..)`, which asks `checks().reachesNoStation(..)`.
      */
     @Test
     public void testAPartDoesNotCallItselfOrAPartThatCallsItBack() throws Exception
     {
+        // `Class.name/arguments` to the methods of the session or another part that it calls
+        java.util.Map<String, java.util.Set<String>> graph = new java.util.HashMap<>();
+        List<String> session = Files.readAllLines(new File(SESSION).toPath(), StandardCharsets.UTF_8);
         int betweenParts = 0;
 
         for (String[] part : SESSION_PARTS)
@@ -205,16 +210,70 @@ public class testNoSelfRecursiveWrappers
             assertEquals(callsThrough(lines, "owner." + part[0] + ".").toString(), "{}",
                 part[1] + " reaches itself through owner." + part[0] + " instead of calling its own method");
 
+            addCalls(graph, "AutonomySession", callsThrough(session, part[0] + "."), part[1]);
+            addCalls(graph, part[1], callsThrough(lines, "owner."), "AutonomySession");
+
             for (String[] other : SESSION_PARTS)
             {
-                if (other == part) continue;
-
-                betweenParts += loopsBetween(callsThrough(lines, "owner." + other[0] + "."),
-                    callsThrough(partSource(other), "owner." + part[0] + "."), part[1], other[1]);
+                if (other != part) betweenParts += addCalls(graph, part[1], callsThrough(lines, "owner." + other[0] + "."), other[1]);
             }
         }
 
         assertTrue(SESSION_PARTS.length < 2 || betweenParts > 0, "no part asks another, so this checks no loop between them");
+
+        java.util.Set<String> finished = new java.util.HashSet<>();
+
+        for (String from : graph.keySet())
+        {
+            List<String> loop = loopFrom(graph, from, finished, new ArrayList<>());
+
+            assertNull(loop, "calls between the session and its parts go round for ever: " + loop);
+        }
+    }
+
+    /** Adds one class's calls into another to the graph; returns how many it added. */
+    private static int addCalls(java.util.Map<String, java.util.Set<String>> graph, String fromClass,
+        java.util.Map<String, java.util.Set<String>> calls, String toClass)
+    {
+        int added = 0;
+
+        for (java.util.Map.Entry<String, java.util.Set<String>> each : calls.entrySet())
+        {
+            for (String called : each.getValue())
+            {
+                graph.computeIfAbsent(fromClass + "." + each.getKey(), k -> new java.util.HashSet<>()).add(toClass + "." + called);
+                added++;
+            }
+        }
+
+        return added;
+    }
+
+    /** A path of calls from a method that comes back to a method already on it, or null (a depth-first walk). */
+    private static List<String> loopFrom(java.util.Map<String, java.util.Set<String>> graph, String at,
+        java.util.Set<String> finished, List<String> path)
+    {
+        if (path.contains(at))
+        {
+            List<String> loop = new ArrayList<>(path.subList(path.indexOf(at), path.size()));
+            loop.add(at);
+            return loop;
+        }
+
+        if (finished.contains(at)) return null;
+
+        path.add(at);
+
+        for (String next : graph.getOrDefault(at, java.util.Collections.emptySet()))
+        {
+            List<String> loop = loopFrom(graph, next, finished, path);
+
+            if (loop != null) return loop;
+        }
+
+        path.remove(path.size() - 1);
+        finished.add(at);
+        return null;
     }
 
     /** The source of one of the session's parts. */
