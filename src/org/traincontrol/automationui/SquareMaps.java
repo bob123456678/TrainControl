@@ -260,7 +260,7 @@ final class SquareMaps
         if (was != null) into.addAll(was);
     }
 
-    /** Follows dragged squares (FR-013) in two passes, so an entry moving ONTO a vacated square wins. */
+    /** Follows dragged squares (FR-013): moved entries win over ones that stayed, in two passes. */
     static <K extends SquareKeyed<K>, T> void moveKeys(Map<K, T> map,
         Map<TileKey, TileKey> moves)
     {
