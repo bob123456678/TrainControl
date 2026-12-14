@@ -2817,9 +2817,9 @@ public class testStationSettingsWindow
         TileKey square = aStation();
         Components.onTheEventThread(() ->
         {
-            assertNull(session.addGuard(square, false, new org.traincontrol.automationui.AutonomyCompanionStore.GuardSignal(
+            assertNull(session.guards().addGuard(square, false, new org.traincontrol.automationui.AutonomyCompanionStore.GuardSignal(
                 81, null, null)), "precondition: exit guard 81 refused");
-            assertNull(session.addGuard(square, true, new org.traincontrol.automationui.AutonomyCompanionStore.GuardSignal(
+            assertNull(session.guards().addGuard(square, true, new org.traincontrol.automationui.AutonomyCompanionStore.GuardSignal(
                 107, null, null)), "precondition: entry guard 107 refused");
             return null;
         });
@@ -2831,7 +2831,7 @@ public class testStationSettingsWindow
                 + " 81 and 107");
             Components.onTheEventThread(() ->
             {
-                session.setEntrySignals(square, java.util.Collections.emptyList());
+                session.guards().setEntrySignals(square, java.util.Collections.emptyList());
                 panel.refresh();
                 return null;
             });
@@ -2845,7 +2845,7 @@ public class testStationSettingsWindow
             {
                 for (int address : new int[] {107, 200, 300})
                 {
-                    assertNull(session.addGuard(square, true, new org.traincontrol.automationui.AutonomyCompanionStore
+                    assertNull(session.guards().addGuard(square, true, new org.traincontrol.automationui.AutonomyCompanionStore
                         .GuardSignal(address, null, null)), "precondition: entry guard " + address + " refused");
                 }
                 panel.refresh();
@@ -2860,8 +2860,8 @@ public class testStationSettingsWindow
         {
             Components.onTheEventThread(() ->
             {
-                session.setProtectingSignals(square, java.util.Collections.emptyList());
-                session.setEntrySignals(square, java.util.Collections.emptyList());
+                session.guards().setProtectingSignals(square, java.util.Collections.emptyList());
+                session.guards().setEntrySignals(square, java.util.Collections.emptyList());
                 return null;
             });
             StationDoors.close(window);
@@ -2914,9 +2914,9 @@ public class testStationSettingsWindow
     {
         Components.onTheEventThread(() ->
         {
-            session.setProtectingSignals(square, java.util.Collections.emptyList());
-            session.setEntrySignals(square, java.util.Collections.emptyList());
-            if (address != null) assertNull(session.addGuard(square, false, new AutonomyCompanionStore.GuardSignal(
+            session.guards().setProtectingSignals(square, java.util.Collections.emptyList());
+            session.guards().setEntrySignals(square, java.util.Collections.emptyList());
+            if (address != null) assertNull(session.guards().addGuard(square, false, new AutonomyCompanionStore.GuardSignal(
                 address, protocol, null)), "precondition: exit guard " + address + " refused");
             return null;
         });
@@ -6469,8 +6469,8 @@ public class testStationSettingsWindow
                 if (each.getValue() != null && each.getValue().isSignal()) everySignal.add(each.getKey());
             }
 
-            session.setProtectingSignals(square, everySignal);
-            session.setEntrySignals(square, everySignal);
+            session.guards().setProtectingSignals(square, everySignal);
+            session.guards().setEntrySignals(square, everySignal);
             session.getStore().setBlockingPoints(square, everyPoint);
             session.setWhichTrains(square, AutonomySession.WhichTrains.BLACKLIST, Arrays.asList("A train", "Another train"));
 
@@ -9706,8 +9706,8 @@ public class testStationSettingsWindow
         Components.onTheEventThread(() ->
         {
             session.setPointProperty(square, "home", null);
-            session.setProtectingSignals(square, java.util.Collections.emptyList());
-            session.setEntrySignals(square, java.util.Collections.emptyList());
+            session.guards().setProtectingSignals(square, java.util.Collections.emptyList());
+            session.guards().setEntrySignals(square, java.util.Collections.emptyList());
             session.getStore().setBlockingPoints(square, java.util.Collections.emptyList());
             session.setPointProperty(square, org.traincontrol.automation.Point.TRAINS_BY_SIDE, null);
             session.setWhichTrains(square, WhichTrains.ALL, java.util.Collections.emptyList());
@@ -9739,8 +9739,8 @@ public class testStationSettingsWindow
 
             assertTrue(signals.size() >= 2, "precondition: fewer than two signals");
 
-            session.setProtectingSignals(square, signals.subList(0, 1));
-            session.setEntrySignals(square, signals.subList(1, 2));
+            session.guards().setProtectingSignals(square, signals.subList(0, 1));
+            session.guards().setEntrySignals(square, signals.subList(1, 2));
             session.getStore().setBlockingPoints(square, java.util.Collections.singletonList(blocker));
             session.setWhichTrains(square, WhichTrains.BLACKLIST, java.util.Collections.singletonList(train));
             panel.refresh();
@@ -9777,8 +9777,8 @@ public class testStationSettingsWindow
     {
         Components.onTheEventThread(() ->
         {
-            assertTrue(in.getProtectingSignals(square).isEmpty(), where + ": an exit guard is left");
-            assertTrue(in.getEntrySignals(square).isEmpty(), where + ": an entry guard is left");
+            assertTrue(in.guards().getProtectingSignals(square).isEmpty(), where + ": an exit guard is left");
+            assertTrue(in.guards().getEntrySignals(square).isEmpty(), where + ": an entry guard is left");
             assertTrue(in.getStore().getBlockingPoints(square).isEmpty(), where + ": Unavailable while is left");
             assertEquals(in.getWhichTrains(square), WhichTrains.ALL, where + ": a list is in force");
             assertTrue(in.getTrainList(square).isEmpty(), where + ": the list is kept");
@@ -9789,8 +9789,8 @@ public class testStationSettingsWindow
     /** What each pencil's choice holds on a square. */
     private static String choices(TileKey square)
     {
-        return Components.onTheEventThread(() -> Arrays.asList(session.getProtectingSignals(square),
-            session.getEntrySignals(square), session.getStore().getBlockingPoints(square), session.getWhichTrains(square),
+        return Components.onTheEventThread(() -> Arrays.asList(session.guards().getProtectingSignals(square),
+            session.guards().getEntrySignals(square), session.getStore().getBlockingPoints(square), session.getWhichTrains(square),
             session.getTrainList(square)).toString());
     }
 
@@ -9995,8 +9995,8 @@ public class testStationSettingsWindow
     public void testTheGuardWindowStoresNothingOnceARunBegins() throws Exception
     {
         TileKey square = aStation();
-        Components.onTheEventThread(() -> session.addGuard(square, false, session.typedGuard(97, null)));
-        final int guards = Components.onTheEventThread(() -> session.getGuards(square, false).size());
+        Components.onTheEventThread(() -> session.guards().addGuard(square, false, session.guards().typedGuard(97, null)));
+        final int guards = Components.onTheEventThread(() -> session.guards().getGuards(square, false).size());
         StationSettingsWindow settings = Components.onTheEventThread(() -> panel.openStationSettings(square));
         String why = I18n.t(ControlHints.NO_EDITS_WHILE_RUNNING);
 
@@ -10024,7 +10024,7 @@ public class testStationSettingsWindow
             assertEquals(answering.asked().get(0), why, "the X during a run did not say why");
             assertSame(answering.questions().get(0).owner, window, "the X's refusal does not hang off the guard window");
             assertEquals(answering.asked().get(2), why, "Enter Its Address... during a run did not say why");
-            assertEquals(Components.onTheEventThread(() -> session.getGuards(square, false).size()), Integer.valueOf(guards),
+            assertEquals(Components.onTheEventThread(() -> session.guards().getGuards(square, false).size()), Integer.valueOf(guards),
                 "a guard was added or removed during a run");
         }
         finally
@@ -10049,10 +10049,10 @@ public class testStationSettingsWindow
         TileKey square = aStation();
         TileKey other = Components.onTheEventThread(() -> session.getReducer().getPoints().keySet().stream().filter(k ->
             !k.equals(square) && session.getStore().isStation(k) && session.getStore().getPointName(k) != null).findFirst().get());
-        Components.onTheEventThread(() -> session.addGuard(other, false, session.typedGuard(97, null)));
+        Components.onTheEventThread(() -> session.guards().addGuard(other, false, session.guards().typedGuard(97, null)));
         StationSettingsWindow settings = Components.onTheEventThread(() -> panel.openStationSettings(square));
         String also = Components.onTheEventThread(() -> I18n.f("autosetup.ui.signalAlsoGuards",
-            session.typedGuard(97, null).label(), session.describeTile(other)));
+            session.guards().typedGuard(97, null).label(), session.describeTile(other)));
 
         try (Answering answering = Answering.start(message -> Answering.type("97")))
         {
@@ -10060,8 +10060,8 @@ public class testStationSettingsWindow
             Object pairing = Reflect.get(AutonomyEditorPanel.class, panel, "signalPairing");
             Class<?> guard = Class.forName(AutonomyEditorPanel.class.getName() + "$Guard");
             Components.onTheEventThread(() -> Reflect.method(pairing.getClass(), "addGuardSignal", guard, TileKey.class,
-                session.typedGuard(96, null).getClass(), boolean.class).invoke(pairing, guard.getEnumConstants()[0], other,
-                session.typedGuard(96, null), true));
+                session.guards().typedGuard(96, null).getClass(), boolean.class).invoke(pairing, guard.getEnumConstants()[0], other,
+                session.guards().typedGuard(96, null), true));
             assertEquals(StationDoors.said(settings, "station.strip"), "", "the strip after another station's add");
 
             Components.press(StationDoors.part(settings, "station.exitGuardChange", AbstractButton.class));
@@ -10381,8 +10381,8 @@ public class testStationSettingsWindow
 
             out.put("name", session.getStore().getPointName(square));
             out.put("barred", String.valueOf(session.getBarredArrivals(square)));
-            out.put("exit", String.valueOf(session.getProtectingSignals(square)));
-            out.put("entry", String.valueOf(session.getEntrySignals(square)));
+            out.put("exit", String.valueOf(session.guards().getProtectingSignals(square)));
+            out.put("entry", String.valueOf(session.guards().getEntrySignals(square)));
 
             return out;
         });

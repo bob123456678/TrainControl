@@ -821,7 +821,7 @@ public final class SetupChecks
 
         Map<String, TileKey> namesForInspection = inspected == null ? null : owner.builder(null).tilesByName();
 
-        AutonomySession.GuardNotices guards = owner.guardNotices(inspected, namesForInspection);
+        SetupGuards.GuardNotices guards = owner.guards().guardNotices(inspected, namesForInspection);
 
         // and each copy's arrival side, which names a trapped arrival (OB-201)
         Map<String, Side> arrivalsForInspection = inspected == null ? null : owner.builder(null).arrivalByName();
@@ -855,11 +855,11 @@ public final class SetupChecks
 
         List<AutonomyChecks.Finding> found = AutonomyChecks.run(owner.graph, owner.reducer, termini, owner.getLabelledStationTiles(), pointless,
             trapped, arrivalsClosableAt(trapped), covered, owner.placedLocomotives(), owner.shutStations(),
-            owner.mayTurnTiles(), owner.mandatoryTurnTiles(), owner.homeTiles(), owner.signalsThatAreGone(),
-            owner.stationsWithNoSignal(), owner.facingsThatCannotBeHeld(),
+            owner.mayTurnTiles(), owner.mandatoryTurnTiles(), owner.homeTiles(), owner.guards().signalsThatAreGone(),
+            owner.guards().stationsWithNoSignal(), owner.guards().facingsThatCannotBeHeld(),
             // Where trains can get to, off the same build, red arrows (OB-120) and shut squares included
             reachForInspection(inspected, namesForInspection),
-            owner.shutTiles(),
+            owner.guards().shutTiles(),
             // The length rule's two halves (FR-046), and their disagreements
             owner.lengths().placedTrainsWithoutLength(), owner.lengths().stationsWithoutMaxLength(), runIns, givenNoRoom,
             owner.lengths().stationsWithAHalfMeasuredApproach(),
@@ -873,10 +873,10 @@ public final class SetupChecks
             destinationCopiesWithNoWayOut(inspected, namesForInspection),
             destinationCopiesWithNoWayIn(inspected, namesForInspection),
             destinationCopiesReachingNoStation(inspected, namesForInspection),
-            owner.guardsOnBothLists(), guards.entryOffTheWayIn, guards.exitOnNoRoute, guards.exitCrossed, guards.exitOnTheWayIn,
+            owner.guards().guardsOnBothLists(), guards.entryOffTheWayIn, guards.exitOnNoRoute, guards.exitCrossed, guards.exitOnTheWayIn,
             restrictionsToList());
 
-        found.addAll(owner.guardsNotOnTheDiagram());
+        found.addAll(owner.guards().guardsNotOnTheDiagram());
 
         // Said, not refused
         found.addAll(AutonomyChecks.checkTrainsFacingTrackTowardsThem(owner.reducer, trainsFacingTrackTowardsThem()));

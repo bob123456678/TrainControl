@@ -9,6 +9,7 @@ import org.traincontrol.automation.Edge;
 import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomyCompanionStore.GuardSignal;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.SetupGuards;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.route.RouteListPanel;
@@ -43,7 +44,7 @@ public final class Narrowed
 
     public static void setGuards(AutonomySession session, TileKey station, boolean entry, List<?> guards)
     {
-        call(AutonomySession.class, session, "setGuards", new Class<?>[] {TileKey.class, boolean.class, List.class},
+        call(SetupGuards.class, session.guards(), "setGuards", new Class<?>[] {TileKey.class, boolean.class, List.class},
             station, entry, guards);
     }
 

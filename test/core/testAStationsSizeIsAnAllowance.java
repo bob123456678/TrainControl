@@ -29,7 +29,7 @@ import org.traincontrol.automation.TrainFit;
  * own square.
  *
  * The rule: every measured square a train lies over is spent, the square it stands on first.  Three walks read it and
- * must agree - `StandingTrains.walkStandingTrains`, `TrainFit.whyABerthCannotHoldIt` and `AutonomySession.walkBackFrom` - and
+ * must agree - `StandingTrains.walkStandingTrains`, `TrainFit.whyABerthCannotHoldIt` and `CoveredSquares.walkBackFrom` - and
  * this class asks each of them.
  *
  * On a sandbox copy of the frozen `live-snapshot`; where Adam has not measured the squares a claim needs, they are set
@@ -289,7 +289,7 @@ public class testAStationsSizeIsAnAllowance
     /**
      * The orange line stops where the train does (OB-278): the third walk, which has to agree with the other two.
      *
-     * MUTATION: leaving the standing square unspent in `AutonomySession.walkBackFrom` draws 10,10 behind a two-unit
+     * MUTATION: leaving the standing square unspent in `CoveredSquares.walkBackFrom` draws 10,10 behind a two-unit
      * train at TunnelLongPark.
      */
     @Test(dependsOnMethods = "testTheParkIsMeasuredTheWayHeMeasuredIt")

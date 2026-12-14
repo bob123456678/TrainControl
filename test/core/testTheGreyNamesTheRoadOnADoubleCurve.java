@@ -105,7 +105,7 @@ public class testTheGreyNamesTheRoadOnADoubleCurve
 
         berth.setArrivedFrom("W");
 
-        Map<TileKey, Set<RouteId>> greyed = session.routesBlockedByStandingTrains(layout);
+        Map<TileKey, Set<RouteId>> greyed = session.covered().routesBlockedByStandingTrains(layout);
 
         assertTrue(greyed.containsKey(CURVE), "precondition: a two-unit train in ParkingTrack7 does not reach the double"
             + " curve at " + CURVE + " - greyed: " + greyed.keySet());

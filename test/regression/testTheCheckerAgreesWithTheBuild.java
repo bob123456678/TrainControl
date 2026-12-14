@@ -671,7 +671,7 @@ public class testTheCheckerAgreesWithTheBuild
 
                 for (TileKey station : stations)
                 {
-                    if (opened.shutTiles().contains(station)) continue;
+                    if (opened.guards().shutTiles().contains(station)) continue;
 
                     boolean leaves = false;
                     boolean reached = false;
@@ -739,7 +739,7 @@ public class testTheCheckerAgreesWithTheBuild
 
         for (TileKey station : stations)
         {
-            if (session.shutTiles().contains(station)) out.add(station);
+            if (session.guards().shutTiles().contains(station)) out.add(station);
         }
 
         return out;

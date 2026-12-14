@@ -1050,20 +1050,20 @@ public class testTheTrackEditorByHand
         assertNotNull(session, "precondition: the window has no autonomy setup");
 
         TileKey station = new TileKey(PAGE, 1, 3);
-        List<AutonomyCompanionStore.GuardSignal> before = session.getGuards(station, false);
+        List<AutonomyCompanionStore.GuardSignal> before = session.guards().getGuards(station, false);
         LayoutEditor editor = open();
 
         try
         {
-            session.setProtectingSignals(station, Arrays.asList(new TileKey(PAGE, SWITCH_X, SWITCH_Y)));
+            session.guards().setProtectingSignals(station, Arrays.asList(new TileKey(PAGE, SWITCH_X, SWITCH_Y)));
 
-            assertNotNull(session.protectingSignalNames().get(station), "precondition: the turnout's square is no guard");
+            assertNotNull(session.guards().protectingSignalNames().get(station), "precondition: the turnout's square is no guard");
 
             String warning = I18n.f("autosetup.ui.warnGuardFollowsASwitch", "52");
 
             assertTrue(editAddress(editor, SWITCH_X, SWITCH_Y, "52", warning).contains(warning), "no warning that the"
                 + " guard follows a switch's address");
-            assertEquals(session.protectingSignalNames().get(station), Arrays.asList("Signal 52"),
+            assertEquals(session.guards().protectingSignalNames().get(station), Arrays.asList("Signal 52"),
                 "the guard did not follow the address the track editor gave its square");
         }
         finally

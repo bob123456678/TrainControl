@@ -233,7 +233,7 @@ Part of the behavior reference: [`../behaviour.md`](../behaviour.md) is the inde
   claimed squares, not every tile of every covered edge: the whole square where the place is the square (a train on one
   leg of a turnout blocks the other), one road where the place names a road (a double curve or an overpass), and the
   fade follows the gray's roads. A train that fits on its berth grays that square and nothing behind it.
-  `AutonomySession.routesBlockedByStandingTrains`, `ui.testTheGreyAppearsAtIdleToo.testTheGreyIsWhatTheRailwayClaims`.
+  `CoveredSquares.routesBlockedByStandingTrains`, `ui.testTheGreyAppearsAtIdleToo.testTheGreyIsWhatTheRailwayClaims`.
 
   **What is still not drawn**, and is explained in the "why not moving" view instead:
 

@@ -42,22 +42,22 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         TileKey signal = onMain(2, 1);
 
         session.setStation(station, true);
-        session.setProtectingSignal(station, signal);
+        session.guards().setProtectingSignal(station, signal);
 
-        assertEquals(session.getProtectingSignal(station), signal);
+        assertEquals(session.guards().getProtectingSignal(station), signal);
 
         session.save();
 
         AutonomySession reopened = new AutonomySession(layout);
         reopened.open(Arrays.asList(pageOnDisk()));
 
-        assertEquals(reopened.getProtectingSignal(station), signal,
+        assertEquals(reopened.guards().getProtectingSignal(station), signal,
             "the pairing did not survive the file");
 
         // and a square that stops being a station is not somewhere trains are held out of
         reopened.setStation(station, false);
 
-        assertNull(reopened.getProtectingSignal(station),
+        assertNull(reopened.guards().getProtectingSignal(station),
             "a plain point kept a signal protecting it");
     }
 
@@ -75,18 +75,18 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         TileKey south = onMain(3, 1);
 
         session.setStation(station, true);
-        session.setProtectingSignals(station, Arrays.asList(north, south));
+        session.guards().setProtectingSignals(station, Arrays.asList(north, south));
 
         session.save();
 
         AutonomySession reopened = new AutonomySession(layout);
         reopened.open(Arrays.asList(pageOnDisk()));
 
-        assertEquals(reopened.getProtectingSignals(station), Arrays.asList(north, south),
+        assertEquals(reopened.guards().getProtectingSignals(station), Arrays.asList(north, south),
             "the second signal did not survive the file");
 
         // and the singular call, which older code uses, still answers
-        assertEquals(reopened.getProtectingSignal(station), north);
+        assertEquals(reopened.guards().getProtectingSignal(station), north);
     }
 
     /**
@@ -104,7 +104,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         TileKey station = onMain(1, 1);
         TileKey signal = onMain(2, 1);
 
-        assertEquals(session.getProtectingSignals(station), Arrays.asList(signal),
+        assertEquals(session.guards().getProtectingSignals(station), Arrays.asList(signal),
             "a pairing written as a bare string was not read at all, which would silently unprotect "
             + "every platform on an existing railway");
     }
@@ -137,7 +137,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         TileKey signal = new TileKey("second", 1, 1);
 
         session.setStation(station, true);
-        session.setProtectingSignal(station, signal);
+        session.guards().setProtectingSignal(station, signal);
         session.rebuild();
 
         assertFalse(hasFinding(org.traincontrol.automationui.AutonomyChecks.SIGNAL_GONE),
@@ -148,7 +148,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         session.setPageExcluded("second", true);
         session.rebuild();
 
-        assertEquals(session.protectingSignalNames().get(station), Arrays.asList("Signal 31"),
+        assertEquals(session.guards().protectingSignalNames().get(station), Arrays.asList("Signal 31"),
             "the guard on a switched-off page is no longer commanded by its address");
         assertFalse(hasFinding(org.traincontrol.automationui.AutonomyChecks.SIGNAL_GONE),
             "a guard still commanded by its address is reported gone");
@@ -165,7 +165,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         TileKey station = onMain(1, 1);
 
         session.setStation(station, true);
-        session.setProtectingSignal(station, new TileKey("main", 2, 1));
+        session.guards().setProtectingSignal(station, new TileKey("main", 2, 1));
 
         session.save();
 
@@ -180,7 +180,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
             + ", which the version before this one cannot read");
 
         // and two are written as an array
-        session.setProtectingSignals(station,
+        session.guards().setProtectingSignals(station,
             Arrays.asList(new TileKey("main", 2, 1), new TileKey("main", 3, 1)));
 
         session.save();
@@ -202,10 +202,10 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         TileKey station = onMain(1, 1);
 
         session.setStation(station, true);
-        session.setProtectingSignals(station,
+        session.guards().setProtectingSignals(station,
             Arrays.asList(new TileKey("main", 2, 1), new TileKey("main", 3, 1)));
 
-        assertEquals(session.protectingSignalNames().get(station).size(), 2,
+        assertEquals(session.guards().protectingSignalNames().get(station).size(), 2,
             "one of the two signals was lost on the way to the accessory names");
 
         org.json.JSONObject built = new org.json.JSONObject(session.buildConfiguration());
@@ -246,21 +246,21 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         TileKey south = onMain(3, 1);
 
         session.setStation(station, true);
-        session.setEntrySignals(station, Arrays.asList(north, south));
+        session.guards().setEntrySignals(station, Arrays.asList(north, south));
 
         session.save();
 
         AutonomySession reopened = new AutonomySession(layout);
         reopened.open(Arrays.asList(pageOnDisk()));
 
-        assertEquals(reopened.getEntrySignals(station), Arrays.asList(north, south), "the entry guard did not survive the file");
+        assertEquals(reopened.guards().getEntrySignals(station), Arrays.asList(north, south), "the entry guard did not survive the file");
 
-        assertTrue(reopened.getProtectingSignals(station).isEmpty(),
+        assertTrue(reopened.guards().getProtectingSignals(station).isEmpty(),
             "the entry guard came back as protecting signals - two lists thrown at different moments");
 
         reopened.setStation(station, false);
 
-        assertTrue(reopened.getEntrySignals(station).isEmpty(), "a plain point kept an entry guard");
+        assertTrue(reopened.guards().getEntrySignals(station).isEmpty(), "a plain point kept an entry guard");
     }
 
     /** Every entry-guard signal reaches the built configuration, under its own key (FR-096). */
@@ -272,9 +272,9 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         TileKey station = onMain(1, 1);
 
         session.setStation(station, true);
-        session.setEntrySignals(station, Arrays.asList(new TileKey("main", 2, 1), new TileKey("main", 3, 1)));
+        session.guards().setEntrySignals(station, Arrays.asList(new TileKey("main", 2, 1), new TileKey("main", 3, 1)));
 
-        assertEquals(session.entrySignalNames().get(station).size(), 2,
+        assertEquals(session.guards().entrySignalNames().get(station).size(), 2,
             "one of the two entry-guard signals was lost on the way to the accessory names");
 
         org.json.JSONArray points = new org.json.JSONObject(session.buildConfiguration()).getJSONArray("points");
@@ -313,15 +313,15 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         TileKey second = onMain(3, 1);
 
         session.setStation(station, true);
-        session.setProtectingSignals(station, Arrays.asList(first));
-        session.setEntrySignals(station, Arrays.asList(first, second));
+        session.guards().setProtectingSignals(station, Arrays.asList(first));
+        session.guards().setEntrySignals(station, Arrays.asList(first, second));
 
-        assertEquals(session.getEntrySignals(station), Arrays.asList(second), "the station's exit guard was paired as"
+        assertEquals(session.guards().getEntrySignals(station), Arrays.asList(second), "the station's exit guard was paired as"
             + " its entry guard too (AUT-C2)");
 
-        session.setProtectingSignals(station, Arrays.asList(first, second));
+        session.guards().setProtectingSignals(station, Arrays.asList(first, second));
 
-        assertEquals(session.getProtectingSignals(station), Arrays.asList(first), "the station's entry guard was paired"
+        assertEquals(session.guards().getProtectingSignals(station), Arrays.asList(first), "the station's entry guard was paired"
             + " as its exit guard too (AUT-C2)");
     }
 
@@ -340,13 +340,13 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         TileKey signal = onMain(2, 1);
 
         session.setStation(station, true);
-        session.setProtectingSignals(station, Arrays.asList(signal));
+        session.guards().setProtectingSignals(station, Arrays.asList(signal));
 
         // As a loaded file has it, past the setter.
         java.lang.reflect.Field field =
             Reflect.field(org.traincontrol.automationui.AutonomyCompanionStore.class, "entrySignals");
         ((java.util.Map<TileKey, java.util.List<Object>>) field.get(session.getStore()))
-            .put(station, new java.util.ArrayList<>(session.getGuards(station, false)));
+            .put(station, new java.util.ArrayList<>(session.guards().getGuards(station, false)));
 
         boolean warned = false;
 
@@ -380,7 +380,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         int errorsBefore = session.checks().errorCount();
         boolean brokenBefore = session.checks().hasErrors();
 
-        session.setEntrySignals(station, Arrays.asList(new TileKey("main", 2, 3)));
+        session.guards().setEntrySignals(station, Arrays.asList(new TileKey("main", 2, 3)));
 
         assertTrue(noticesAGuardOffTheWayIn(session), "an entry guard on track no train reaching the station runs over"
             + " is not noticed (AUT-C2)");
@@ -404,13 +404,13 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
 
         assertEquals(session.checks().hasErrors(), brokenBefore, "an entry guard off the way in stops the setup running (MT-505)");
 
-        session.setEntrySignals(station, Arrays.asList(new TileKey("main", 2, 1)));
+        session.guards().setEntrySignals(station, Arrays.asList(new TileKey("main", 2, 1)));
 
         assertFalse(noticesAGuardOffTheWayIn(session), "an entry guard on the station's own approach is noticed as"
             + " off the way in");
 
-        session.setEntrySignals(station, null);
-        session.setProtectingSignals(station, Arrays.asList(new TileKey("main", 2, 3)));
+        session.guards().setEntrySignals(station, null);
+        session.guards().setProtectingSignals(station, Arrays.asList(new TileKey("main", 2, 3)));
 
         assertTrue(noticesAnExitGuardOffTheWay(session), "an exit guard on track no train reaching or leaving the station"
             + " runs over is not noticed (AUT-C2, RSA41-C2)");
@@ -431,13 +431,13 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         // One way, from the far station to this one: the signal is on its way in and on no way out
         oneWay(onMain(4, 1), station, pageWithAGuardOffTheLine());
 
-        session.setProtectingSignals(station, Arrays.asList(signal));
+        session.guards().setProtectingSignals(station, Arrays.asList(signal));
 
         assertTrue(notices(session, "autosetup.ui.checkExitGuardOnTheWayIn"), "an exit guard on the station's way in is"
             + " not named for the entry guard, where the arriving route turns it green (RSA42-C1)");
 
-        session.setProtectingSignals(station, null);
-        session.setEntrySignals(station, Arrays.asList(signal));
+        session.guards().setProtectingSignals(station, null);
+        session.guards().setEntrySignals(station, Arrays.asList(signal));
 
         assertFalse(noticesAGuardOffTheWayIn(session), "an entry guard on the way in - where it belongs - is noticed");
     }
@@ -453,7 +453,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
     {
         // The guarded line, its far station now in the middle with a signal and a station beyond it
         TileKey station = aTwoSidedStation();
-        session.setProtectingSignals(station, Arrays.asList(onMain(3, 1), onMain(5, 1)));
+        session.guards().setProtectingSignals(station, Arrays.asList(onMain(3, 1), onMain(5, 1)));
 
         assertEquals(session.arrivalSides(station).size(), 2, "precondition: the station takes arrivals from both sides");
 
@@ -495,7 +495,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         session.setStation(onMain(1, 1), true);
         assertTrue(session.setOneWayRun(onMain(1, 1), station) > 0, "precondition: the line could not be made one way");
         session.rebuild();
-        session.setProtectingSignals(station, Arrays.asList(onMain(2, 1)));
+        session.guards().setProtectingSignals(station, Arrays.asList(onMain(2, 1)));
 
         assertEquals(session.arrivalSides(station).size(), 2, "precondition: the station takes arrivals from both sides");
         assertFalse(notices(session, "autosetup.ui.checkExitGuardOffTheWay"), "a guard only an arriving route commands is"
@@ -521,13 +521,13 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         // One way, from the station to the far one: the signal is on its way out and on no way in
         oneWay(station, onMain(4, 1), pageWithAGuardOffTheLine());
 
-        session.setProtectingSignals(station, Arrays.asList(signal));
+        session.guards().setProtectingSignals(station, Arrays.asList(signal));
 
         assertFalse(noticesAGuardOffTheWayIn(session) || noticesAnExitGuardOffTheWay(session), "an exit guard on the"
             + " station's way out - its exit signal - is noticed as misplaced (RSA41-C3)");
 
-        session.setProtectingSignals(station, null);
-        session.setEntrySignals(station, Arrays.asList(signal));
+        session.guards().setProtectingSignals(station, null);
+        session.guards().setEntrySignals(station, Arrays.asList(signal));
 
         assertTrue(noticesAGuardOffTheWayIn(session), "an entry guard on the way out alone, which no train arriving"
             + " passes, is no longer noticed");
@@ -558,7 +558,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         TileKey station = onMain(1, 1);
         TileKey signal = onMain(2, 3);
 
-        session.setEntrySignals(station, Arrays.asList(signal));
+        session.guards().setEntrySignals(station, Arrays.asList(signal));
 
         final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel =
             new org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel(session, "main", () -> { });
@@ -610,7 +610,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         TileKey signal = onMain(2, 3);
         TileKey elsewhere = onMain(4, 1);
 
-        session.setEntrySignals(station, Arrays.asList(signal));
+        session.guards().setEntrySignals(station, Arrays.asList(signal));
 
         final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel =
             new org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel(session, "main", () -> { });
@@ -649,7 +649,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         TileKey station = onMain(1, 1);
         TileKey signal = onMain(2, 3);
 
-        session.setEntrySignals(station, Arrays.asList(signal));
+        session.guards().setEntrySignals(station, Arrays.asList(signal));
 
         final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel =
             new org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel(session, "main", () -> { });
@@ -679,7 +679,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         TileKey station = onMain(1, 1);
         TileKey signal = onMain(2, 3);
 
-        session.setEntrySignals(station, Arrays.asList(signal));
+        session.guards().setEntrySignals(station, Arrays.asList(signal));
 
         final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel =
             new org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel(session, "far", () -> { });
@@ -821,9 +821,9 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         AutonomySession third = new AutonomySession(layout);
         third.open(Arrays.asList(pageWithoutSignals()));
 
-        assertEquals(third.protectingSignalNames().get(station), Arrays.asList("Signal 21"),
+        assertEquals(third.guards().protectingSignalNames().get(station), Arrays.asList("Signal 21"),
             "the exit guard whose square was deleted is gone from the run, or did not survive the file");
-        assertEquals(third.entrySignalNames().get(station), Arrays.asList("Signal 22"),
+        assertEquals(third.guards().entrySignalNames().get(station), Arrays.asList("Signal 22"),
             "the entry guard whose square was deleted is gone from the run, or did not survive the file");
 
         String built = third.buildConfiguration();
@@ -855,16 +855,16 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         TileKey station = onMain(1, 1);
 
         session.setStation(station, true);
-        session.setProtectingSignal(station, onMain(2, 1));
+        session.guards().setProtectingSignal(station, onMain(2, 1));
         session.forgetTiles(Arrays.asList(onMain(2, 1)));
 
         Diagrams.put(page, componentType.SIGNAL, 2, 1, 0, 50, 0);
         wire(page, 2, 1, 50);
         session.rebuild();
 
-        assertEquals(session.protectingSignalNames().get(station), Arrays.asList("Signal 21"),
+        assertEquals(session.guards().protectingSignalNames().get(station), Arrays.asList("Signal 21"),
             "the guard did not keep its own address once a new signal was drawn on its old square");
-        assertFalse(session.getProtectingSignals(station).contains(onMain(2, 1)),
+        assertFalse(session.guards().getProtectingSignals(station).contains(onMain(2, 1)),
             "the new signal's square is shown as the guard's");
     }
 
@@ -872,7 +872,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
      * One address on two squares and on a second page: every square is the guard's, and the run names it once
      * (FR-326).
      *
-     * MUTATION: `AutonomySession.squaresOf` returning only the square the guard was picked on.
+     * MUTATION: `SetupGuards.squaresOf` returning only the square the guard was picked on.
      */
     @Test
     public void testOneAddressOnSeveralSquaresIsShownEverywhereAndThrownOnce() throws Exception
@@ -887,12 +887,12 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         TileKey station = onMain(1, 1);
 
         session.setStation(station, true);
-        session.setProtectingSignals(station, Arrays.asList(onMain(2, 1), onMain(3, 1)));
+        session.guards().setProtectingSignals(station, Arrays.asList(onMain(2, 1), onMain(3, 1)));
 
-        assertEquals(session.squaresOfAll(session.getGuards(station, false)),
+        assertEquals(session.guards().squaresOfAll(session.guards().getGuards(station, false)),
             Arrays.asList(onMain(2, 1), onMain(3, 1), new TileKey("far", 2, 1)),
             "not every square carrying the guard's address is shown as the guard");
-        assertEquals(session.protectingSignalNames().get(station), Arrays.asList("Signal 21"),
+        assertEquals(session.guards().protectingSignalNames().get(station), Arrays.asList("Signal 21"),
             "one address on several squares is sent more than once");
     }
 
@@ -918,14 +918,14 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         TileKey station = onMain(1, 1);
 
         session.setStation(station, true);
-        session.setProtectingSignal(station, onMain(3, 1));
+        session.guards().setProtectingSignal(station, onMain(3, 1));
         session.save();
 
         AutonomySession reopened = new AutonomySession(layout);
         reopened.open(Arrays.asList(pageWithoutSignals()));
         reopened.save();
 
-        assertEquals(reopened.protectingSignalNames().get(station), Arrays.asList("Signal 88 DCC"),
+        assertEquals(reopened.guards().protectingSignalNames().get(station), Arrays.asList("Signal 88 DCC"),
             "the DCC guard is not DCC after the file, with its square gone");
     }
 
@@ -967,7 +967,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
 
         session.open(Arrays.asList(pageWithTwoSignals()));
 
-        assertEquals(session.protectingSignalNames().get(onMain(1, 1)), Arrays.asList("Signal 22", "Signal 99"),
+        assertEquals(session.guards().protectingSignalNames().get(onMain(1, 1)), Arrays.asList("Signal 22", "Signal 99"),
             "the guard an older build changed was not taken, or the guard on no square, which it cannot see, was lost");
     }
 
@@ -984,7 +984,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
 
         session.open(Arrays.asList(pageWithTwoSignals()));
 
-        assertEquals(session.protectingSignalNames().get(onMain(1, 1)), Arrays.asList("Signal 21"),
+        assertEquals(session.guards().protectingSignalNames().get(onMain(1, 1)), Arrays.asList("Signal 21"),
             "the guard kept the address or protocol its square no longer carries");
     }
 
@@ -1004,14 +1004,13 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         TileKey station = onMain(1, 1);
 
         session.setStation(station, true);
-        session.setProtectingSignal(station, onMain(2, 1));
+        session.guards().setProtectingSignal(station, onMain(2, 1));
 
         page.getComponent(2, 1).setLogicalAddress(77, accessoryDecoderType.DCC, false);
         page.getComponent(2, 1).setProtocol(accessoryDecoderType.DCC);
-        AutonomySession.class.getMethod("signalReaddressed", TileKey.class, int.class, accessoryDecoderType.class)
-            .invoke(session, onMain(2, 1), 77, accessoryDecoderType.DCC);
+        session.guards().signalReaddressed(onMain(2, 1), 77, accessoryDecoderType.DCC);
 
-        assertEquals(session.protectingSignalNames().get(station), Arrays.asList("Signal 77 DCC"),
+        assertEquals(session.guards().protectingSignalNames().get(station), Arrays.asList("Signal 77 DCC"),
             "the guard did not follow its signal's new address");
     }
 
@@ -1025,7 +1024,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
     {
         openTheGuardedLine(farWith(23), pageWithAGuardOffTheLine());
 
-        session.setEntrySignals(onMain(1, 1), Arrays.asList(onMain(2, 3)));
+        session.guards().setEntrySignals(onMain(1, 1), Arrays.asList(onMain(2, 3)));
 
         assertEquals(squaresTheGuardNoticeNames(session), Arrays.asList(onMain(2, 3)),
             "the guard notice names another square carrying the address, not the one picked");
@@ -1045,13 +1044,13 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
 
         // One way in, from a station 2,1 is the exit guard of: no route commands 2,1 for this station
         oneWay(far, station, pageWithAGuardOffTheLine(), farWith(21));
-        session.setProtectingSignals(far, Arrays.asList(onMain(2, 1)));
-        session.setProtectingSignals(station, Arrays.asList(onMain(2, 1)));
+        session.guards().setProtectingSignals(far, Arrays.asList(onMain(2, 1)));
+        session.guards().setProtectingSignals(station, Arrays.asList(onMain(2, 1)));
 
         assertFalse(noticesAnExitGuardOffTheWay(session), "precondition: an exit guard on its station's own track is"
             + " noticed");
 
-        session.setProtectingSignals(station, Arrays.asList(new TileKey("far", 2, 1)));
+        session.guards().setProtectingSignals(station, Arrays.asList(new TileKey("far", 2, 1)));
 
         assertFalse(noticesAnExitGuardOffTheWay(session), "an exit guard whose address is on its station's own track is"
             + " noticed, because it was picked on another page");
@@ -1066,8 +1065,8 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         session.forgetTiles(Arrays.asList(station, onMain(2, 1), onMain(3, 1)));
         session.setStation(station, true);
 
-        assertNull(session.protectingSignalNames().get(station), "a deleted station kept its exit guard");
-        assertNull(session.entrySignalNames().get(station), "a deleted station kept its entry guard");
+        assertNull(session.guards().protectingSignalNames().get(station), "a deleted station kept its exit guard");
+        assertNull(session.guards().entrySignalNames().get(station), "a deleted station kept its entry guard");
     }
 
     /** The station at 1,1 of `pageWithTwoSignals`, opened, with 2,1 its exit guard and 3,1 its entry guard. */
@@ -1078,8 +1077,8 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         TileKey station = onMain(1, 1);
 
         session.setStation(station, true);
-        session.setProtectingSignal(station, onMain(2, 1));
-        session.setEntrySignals(station, Arrays.asList(onMain(3, 1)));
+        session.guards().setProtectingSignal(station, onMain(2, 1));
+        session.guards().setEntrySignals(station, Arrays.asList(onMain(3, 1)));
 
         return station;
     }
@@ -1210,7 +1209,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
             TileKey station = onMain(1, 1);
             source.getStore().setStation(station, true);
             source.setPointName(station, "Ashby");
-            assertNull(source.addGuard(station, false, source.typedGuard(99, null)), "precondition: the typed guard was refused");
+            assertNull(source.guards().addGuard(station, false, source.guards().typedGuard(99, null)), "precondition: the typed guard was refused");
             source.getStore().createConfiguration("Adam 1", null);
             source.save();
             org.json.JSONObject bundle = source.getStore().exportBundle("Adam 1");
@@ -1218,7 +1217,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
 
             session.importBundle("Adam 1", new org.json.JSONObject(bundle.toString()));
 
-            assertEquals(session.protectingSignalNames().get(station), Arrays.asList("Signal 99"),
+            assertEquals(session.guards().protectingSignalNames().get(station), Arrays.asList("Signal 99"),
                 "the imported guard on no square is not there");
         }
         finally
@@ -1239,15 +1238,15 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         LayoutDiagram page = pageWithTwoSignals();
         session.open(Arrays.asList(page));
         TileKey station = ashby(session);
-        assertNull(session.addGuard(station, false, session.typedGuard(99, null)), "precondition");
+        assertNull(session.guards().addGuard(station, false, session.guards().typedGuard(99, null)), "precondition");
         String mineBefore = guardsOf(session, station);
-        org.json.JSONObject bundle = exportedWithAGuard(page, false, source -> source.guardAt(onMain(2, 1)));
+        org.json.JSONObject bundle = exportedWithAGuard(page, false, source -> source.guards().guardAt(onMain(2, 1)));
 
         session.importBundle("Adam 1", bundle);
 
         String mineAfter = guardsOf(session, station);
         assertEquals(mineAfter, mineBefore, "the import changed a working station's guards; names now "
-            + session.protectingSignalNames().get(station) + "; bundle " + bundle);
+            + session.guards().protectingSignalNames().get(station) + "; bundle " + bundle);
     }
 
     /**
@@ -1262,16 +1261,16 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
     {
         LayoutDiagram page = pageWithTwoSignals();
         session.open(Arrays.asList(page));
-        GuardSignal there = session.guardAt(onMain(2, 1));
+        GuardSignal there = session.guards().guardAt(onMain(2, 1));
         assertNotNull(there, "precondition: 2,1 holds a signal");
         TileKey station = ashby(session);
-        assertNull(session.addGuard(station, false, Narrowed.at(there, null)), "precondition");
+        assertNull(session.guards().addGuard(station, false, Narrowed.at(there, null)), "precondition");
 
-        session.importBundle("Adam 1", exportedWithAGuard(page, true, source -> source.guardAt(onMain(2, 1))));
+        session.importBundle("Adam 1", exportedWithAGuard(page, true, source -> source.guards().guardAt(onMain(2, 1))));
 
-        assertEquals(session.getGuards(station, false).size(), 1,
+        assertEquals(session.guards().getGuards(station, false).size(), 1,
             "the exit guard here was not kept: " + guardsOf(session, station));
-        assertTrue(session.getGuards(station, true).stream().noneMatch(each -> Narrowed.sameDecoder(there, each)),
+        assertTrue(session.guards().getGuards(station, true).stream().noneMatch(each -> Narrowed.sameDecoder(there, each)),
             "the import put the exit guard's decoder on the entry list too: " + guardsOf(session, station));
     }
 
@@ -1284,7 +1283,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         {
             AutonomySession source = new AutonomySession(folder);
             source.open(Arrays.asList(page));
-            assertNull(source.addGuard(ashby(source), entry, guard.apply(source)), "precondition: the file's guard");
+            assertNull(source.guards().addGuard(ashby(source), entry, guard.apply(source)), "precondition: the file's guard");
             source.getStore().createConfiguration("Adam 1", null);
             source.save();
             return new org.json.JSONObject(source.getStore().exportBundle("Adam 1").toString());
@@ -1310,7 +1309,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         List<String> out = new ArrayList<>();
         for (boolean entry : new boolean[] {false, true})
         {
-            for (GuardSignal guard : session.getGuards(station, entry))
+            for (GuardSignal guard : session.guards().getGuards(station, entry))
             {
                 out.add((entry ? "entry " : "exit ") + guard.label() + "@" + guard.square);
             }

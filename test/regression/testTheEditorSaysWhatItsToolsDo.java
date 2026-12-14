@@ -310,9 +310,9 @@ public class testTheEditorSaysWhatItsToolsDo
 
                 if (!hisOwn) pickTheGuard(panel, his, station, signal, false, new java.util.ArrayList<>());
 
-                final java.util.List<TileKey> exitGuards = new java.util.ArrayList<>(his.getProtectingSignals(station));
+                final java.util.List<TileKey> exitGuards = new java.util.ArrayList<>(his.guards().getProtectingSignals(station));
 
-                final java.util.List<TileKey> entryGuards = new java.util.ArrayList<>(his.getEntrySignals(station));
+                final java.util.List<TileKey> entryGuards = new java.util.ArrayList<>(his.guards().getEntrySignals(station));
 
                 assertTrue(exitGuards.contains(signal) && !entryGuards.contains(signal), "precondition: " + signal + " is"
                     + " not the exit guard of " + station + " alone: exit " + exitGuards + ", entry " + entryGuards);
@@ -329,10 +329,10 @@ public class testTheEditorSaysWhatItsToolsDo
                 // AND IN A POPUP, in front of the guard window that comes back (MT-505)
                 assertEquals(popups, Arrays.asList(plain(said)), "the refusal is not said in a popup (MT-505)");
 
-                assertEquals(his.getEntrySignals(station), entryGuards, "the exit guard was made the entry guard as well"
+                assertEquals(his.guards().getEntrySignals(station), entryGuards, "the exit guard was made the entry guard as well"
                     + " (MT-504)");
 
-                assertEquals(his.getProtectingSignals(station), exitGuards, "the refusal changed the exit guards");
+                assertEquals(his.guards().getProtectingSignals(station), exitGuards, "the refusal changed the exit guards");
             }
             finally
             {
@@ -367,7 +367,7 @@ public class testTheEditorSaysWhatItsToolsDo
             pickTheGuard(panel, his, SIGNALLED, SIGNAL_86, false, popups);
 
             assertTrue(popups.isEmpty(), "precondition: pairing a signal nothing refuses raised a popup: " + popups);
-            assertEquals(his.getProtectingSignals(SIGNALLED), Arrays.asList(SIGNAL_86), "precondition: the exit guard was"
+            assertEquals(his.guards().getProtectingSignals(SIGNALLED), Arrays.asList(SIGNAL_86), "precondition: the exit guard was"
                 + " not paired");
 
             // ALREADY ON THE LIST
@@ -377,7 +377,7 @@ public class testTheEditorSaysWhatItsToolsDo
                 privately(panel, "addressOf", SIGNAL_86)))), "a signal already on the exit guard list is not refused in a"
                 + " popup (MT-505)");
 
-            assertEquals(his.getProtectingSignals(SIGNALLED), Arrays.asList(SIGNAL_86), "the refusal changed the list");
+            assertEquals(his.guards().getProtectingSignals(SIGNALLED), Arrays.asList(SIGNAL_86), "the refusal changed the list");
 
             // THE STATION'S OTHER GUARD
             popups.clear();
@@ -388,7 +388,7 @@ public class testTheEditorSaysWhatItsToolsDo
                 privately(panel, "addressOf", SIGNAL_86), privately(panel, "describeTile", SIGNALLED)))), "the station's"
                 + " exit guard, clicked as its entry guard, is not refused in a popup (MT-505)");
 
-            assertTrue(his.getEntrySignals(SIGNALLED).isEmpty(), "the exit guard was made the entry guard as well");
+            assertTrue(his.guards().getEntrySignals(SIGNALLED).isEmpty(), "the exit guard was made the entry guard as well");
         }
         finally
         {
@@ -423,14 +423,14 @@ public class testTheEditorSaysWhatItsToolsDo
             assertEquals(plain(support.Components.onTheEventThread(() -> hintOf(panel))), plain(I18n.t("autosetup.ui.errorNotASignal")),
                 "the hint line does not say why the square is no signal");
             assertTrue(support.Components.onTheEventThread(panel::isFocusedOnSignals), "the pick ended at a non-signal click");
-            assertTrue(his.getEntrySignals(SIGNALLED).isEmpty(), "the refusal paired something");
+            assertTrue(his.guards().getEntrySignals(SIGNALLED).isEmpty(), "the refusal paired something");
 
             // THE NEXT CLICK, on a signal, pairs it and brings the window back
             clickTheSquare(panel, his, SIGNAL_87);
 
             javax.swing.JDialog back = awaitWindowTitled(title, null);
 
-            assertEquals(his.getEntrySignals(SIGNALLED), Arrays.asList(SIGNAL_87), "the pick kept on does not pair a signal");
+            assertEquals(his.guards().getEntrySignals(SIGNALLED), Arrays.asList(SIGNAL_87), "the pick kept on does not pair a signal");
 
             javax.swing.SwingUtilities.invokeAndWait(buttonIn(back, I18n.t("autosetup.ui.optionSignalsDone"))::doClick);
         }
@@ -657,8 +657,8 @@ public class testTheEditorSaysWhatItsToolsDo
 
         final AutonomySession his = withTwoSignals();
 
-        his.setProtectingSignals(SIGNALLED, Arrays.asList(SIGNAL_86));
-        his.setEntrySignals(SIGNALLED, Arrays.asList(SIGNAL_87));
+        his.guards().setProtectingSignals(SIGNALLED, Arrays.asList(SIGNAL_86));
+        his.guards().setEntrySignals(SIGNALLED, Arrays.asList(SIGNAL_87));
 
         final AutonomyEditorPanel panel = support.StationDoors.inAWindow(his, "main");
 
@@ -680,7 +680,7 @@ public class testTheEditorSaysWhatItsToolsDo
                 "addressOf", SIGNAL_87), privately(panel, "describeTile", SIGNALLED)))), "the popup does not say why each"
                 + " signal was refused (MT-505): " + said);
 
-            assertEquals(his.getProtectingSignals(SIGNALLED), Arrays.asList(SIGNAL_86), "the refusals changed the list");
+            assertEquals(his.guards().getProtectingSignals(SIGNALLED), Arrays.asList(SIGNAL_86), "the refusals changed the list");
         }
         finally
         {
@@ -704,8 +704,8 @@ public class testTheEditorSaysWhatItsToolsDo
 
         his.setStation(other, true);
         his.rebuild();
-        his.setProtectingSignals(other, Arrays.asList(SIGNAL_86));
-        his.setEntrySignals(other, Arrays.asList(SIGNAL_87));
+        his.guards().setProtectingSignals(other, Arrays.asList(SIGNAL_86));
+        his.guards().setEntrySignals(other, Arrays.asList(SIGNAL_87));
 
         final AutonomyEditorPanel panel = support.StationDoors.inAWindow(his, "main");
 
@@ -721,7 +721,7 @@ public class testTheEditorSaysWhatItsToolsDo
             assertTrue(said.endsWith(plain(I18n.f("autosetup.ui.signalAlsoGuards", privately(panel, "addressOf", SIGNAL_86),
                 name))), "the notice does not end saying the guard also guards " + name + ": " + said);
             assertTrue(popups.isEmpty(), "a shared guard was refused: " + popups);
-            assertEquals(his.getProtectingSignals(SIGNALLED), Arrays.asList(SIGNAL_86), "the shared guard was not taken");
+            assertEquals(his.guards().getProtectingSignals(SIGNALLED), Arrays.asList(SIGNAL_86), "the shared guard was not taken");
 
             // TYPED: the other station's entry guard, by its address
             javax.swing.JDialog window = openTheGuardWindow(panel, SIGNALLED, I18n.t("autosetup.ui.menuPairSignal"));
@@ -731,7 +731,7 @@ public class testTheEditorSaysWhatItsToolsDo
             said = plain(support.Components.onTheEventThread(() -> hintOf(panel)));
             assertTrue(said.endsWith(plain(I18n.f("autosetup.ui.signalAlsoGuards", privately(panel, "addressOf", SIGNAL_87),
                 name))), "the notice does not end saying the typed guard also guards " + name + ", and only it: " + said);
-            assertEquals(his.getProtectingSignals(SIGNALLED), Arrays.asList(SIGNAL_86, SIGNAL_87), "the typed guard was not taken");
+            assertEquals(his.guards().getProtectingSignals(SIGNALLED), Arrays.asList(SIGNAL_86, SIGNAL_87), "the typed guard was not taken");
         }
         finally
         {
@@ -782,7 +782,7 @@ public class testTheEditorSaysWhatItsToolsDo
 
             said = plain(support.Components.onTheEventThread(() -> hintOf(panel)));
 
-            assertEquals(his.getProtectingSignals(SIGNALLED), Arrays.asList(SIGNAL_87), "precondition: the first row was not removed");
+            assertEquals(his.guards().getProtectingSignals(SIGNALLED), Arrays.asList(SIGNAL_87), "precondition: the first row was not removed");
             assertTrue(said.contains(n86), "the notice of a guard removed does not name signal " + n86 + ": " + said);
 
             done(window, title);
@@ -1109,16 +1109,16 @@ public class testTheEditorSaysWhatItsToolsDo
 
         for (TileKey key : his.getStore().getNamedTiles())
         {
-            if (his.getStore().isStation(key) && !his.getProtectingSignals(key).isEmpty()) stations.add(key);
+            if (his.getStore().isStation(key) && !his.guards().getProtectingSignals(key).isEmpty()) stations.add(key);
         }
 
         stations.sort(java.util.Comparator.comparing(TileKey::toString));
 
         for (TileKey station : stations)
         {
-            for (TileKey signal : his.getProtectingSignals(station))
+            for (TileKey signal : his.guards().getProtectingSignals(station))
             {
-                if (!his.getEntrySignals(station).contains(signal)) return new TileKey[] {station, signal};
+                if (!his.guards().getEntrySignals(station).contains(signal)) return new TileKey[] {station, signal};
             }
         }
 
@@ -1707,14 +1707,14 @@ public class testTheEditorSaysWhatItsToolsDo
             assertNotNull(mainA, "precondition: the frozen railway has no BottomMainA");
 
             // CROSSED ONLY ELSEWHERE, past a sensor the reduction's walk turned back at
-            railway.setProtectingSignals(mainA, Arrays.asList(signalNamed(railway, "Signal 39")));
+            railway.guards().setProtectingSignals(mainA, Arrays.asList(signalNamed(railway, "Signal 39")));
 
             assertTrue(exitGuardNotices(railway).contains("autosetup.ui.checkExitGuardCrossed BottomMainA Signal 39"), "Signal 39"
                 + " as BottomMainA's exit guard is not noticed, though only routes to other stations set it: "
                 + exitGuardNotices(railway));
 
             // NO ROUTE COMMANDS IT: told so, not that routes turn it green
-            railway.setProtectingSignals(mainA, Arrays.asList(signalNamed(railway, "Signal 85")));
+            railway.guards().setProtectingSignals(mainA, Arrays.asList(signalNamed(railway, "Signal 85")));
 
             assertTrue(exitGuardNotices(railway).contains("autosetup.ui.checkExitGuardOffTheWay BottomMainA Signal 85"),
                 "Signal 85, which no route sets, is not told it only shows whether the station is occupied: "

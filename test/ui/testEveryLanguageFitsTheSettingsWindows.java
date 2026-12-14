@@ -292,8 +292,8 @@ public class testEveryLanguageFitsTheSettingsWindows
         TileKey other = railway.session.getStore().getNamedTiles().stream()
             .filter(each -> !each.equals(station) && railway.session.getStore().isStation(each)).findFirst().get();
 
-        railway.session.setProtectingSignals(station, signals.subList(0, 1));
-        railway.session.setEntrySignals(station, signals.subList(1, 2));
+        railway.session.guards().setProtectingSignals(station, signals.subList(0, 1));
+        railway.session.guards().setEntrySignals(station, signals.subList(1, 2));
         railway.session.getStore().setBlockingPoints(station, java.util.Collections.singletonList(other));
         railway.session.setWhichTrains(station, org.traincontrol.automationui.AutonomySession.WhichTrains.BLACKLIST,
             java.util.Collections.singletonList(railway.model.getLocList().stream()

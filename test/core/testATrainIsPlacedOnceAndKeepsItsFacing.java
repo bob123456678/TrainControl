@@ -1318,10 +1318,10 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
         assertEquals(session.getBarredArrivals(station), barred, "the sides the station barred arrivals by did not come"
             + " back with it (GSE-C4)");
 
-        assertEquals(session.getProtectingSignals(station), Arrays.asList(new TileKey("main", 2, 1)), "the station's"
+        assertEquals(session.guards().getProtectingSignals(station), Arrays.asList(new TileKey("main", 2, 1)), "the station's"
             + " exit guard did not come back with it (GSE-C4)");
 
-        assertEquals(session.getEntrySignals(station), Arrays.asList(new TileKey("main", 4, 1)), "the station's entry"
+        assertEquals(session.guards().getEntrySignals(station), Arrays.asList(new TileKey("main", 4, 1)), "the station's entry"
             + " guard did not come back with it (GSE-C4)");
 
         assertEquals(session.getPointProperty(station, "terminus"), Boolean.TRUE, "the station's turn flag did not come"
@@ -1409,18 +1409,18 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
         namedStationInSession(station, "Platform");
         session.setCaption(caption, station);
         session.setBarredArrivals(station, new LinkedHashSet<>(Arrays.asList(session.arrivalSides(station).get(0))));
-        session.setProtectingSignal(station, exit);
-        session.setEntrySignals(station, Arrays.asList(entry));
+        session.guards().setProtectingSignal(station, exit);
+        session.guards().setEntrySignals(station, Arrays.asList(entry));
         session.setPointProperty(station, "terminus", Boolean.TRUE);
 
         assertEquals(session.getCaptionTarget(caption), station, "precondition: the caption was not set");
 
         assertFalse(session.getBarredArrivals(station).isEmpty(), "precondition: no arrival side was barred");
 
-        assertEquals(session.getProtectingSignals(station), Arrays.asList(exit), "precondition: the exit guard was not"
+        assertEquals(session.guards().getProtectingSignals(station), Arrays.asList(exit), "precondition: the exit guard was not"
             + " paired");
 
-        assertEquals(session.getEntrySignals(station), Arrays.asList(entry), "precondition: the entry guard was not"
+        assertEquals(session.guards().getEntrySignals(station), Arrays.asList(entry), "precondition: the entry guard was not"
             + " paired");
 
         assertEquals(session.getPointProperty(station, "terminus"), Boolean.TRUE, "precondition: the turn flag was not"
@@ -1531,14 +1531,14 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
         assertFalse(session.barredArrivals().containsKey(station), "the build and the checks are given a plain point's"
             + " kept arrival restriction");
 
-        assertNull(session.getProtectingSignal(station), "a plain point has an exit guard");
+        assertNull(session.guards().getProtectingSignal(station), "a plain point has an exit guard");
 
-        assertTrue(session.getEntrySignals(station).isEmpty(), "a plain point has an entry guard");
+        assertTrue(session.guards().getEntrySignals(station).isEmpty(), "a plain point has an entry guard");
 
-        assertFalse(session.protectingSignalNames().containsKey(station), "the build is given a plain point's kept exit"
+        assertFalse(session.guards().protectingSignalNames().containsKey(station), "the build is given a plain point's kept exit"
             + " guard, and throws it red");
 
-        assertFalse(session.entrySignalNames().containsKey(station), "the build is given a plain point's kept entry"
+        assertFalse(session.guards().entrySignalNames().containsKey(station), "the build is given a plain point's kept entry"
             + " guard, and throws it red");
 
         assertFalse(session.isTurnAround(station), "a plain point's kept turn flag turns trains round there");

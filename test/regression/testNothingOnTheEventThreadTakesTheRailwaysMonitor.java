@@ -150,7 +150,7 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
             "OFF THE EVENT THREAD: this method bounces itself onto a thread when it finds itself on the"
             + " event thread, and takes the monitor only after that");
 
-        ALLOWED.put("AutonomySession.java#routesCoveredByStandingTrains",
+        ALLOWED.put("CoveredSquares.java#routesCoveredByStandingTrains",
             "OFF THE EVENT THREAD: reached only from CoveredTrackView.workOutCoveredTrack, on"
             + " CoveredTrackRenderer");
 
@@ -167,11 +167,11 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
 
         // THE GRAY'S OWN ANSWER (OB-208).  Adam: *"orange shows where the train is, gray shows what's blocked"*, so the
         // railway is asked by `routesBlockedByStandingTrains`, on the same worker, for the places it claims (OB-280).
-        ALLOWED.put("AutonomySession.java#routesBlockedByStandingTrains",
+        ALLOWED.put("CoveredSquares.java#routesBlockedByStandingTrains",
             "OFF THE EVENT THREAD: reached only from CoveredTrackView.workOutCoveredTrack, on"
             + " CoveredTrackRenderer - the covered set's sibling, asked in the same pass");
 
-        ALLOWED.put("AutonomySession.java#drawTheTrainsThatCoverNoEdge",
+        ALLOWED.put("CoveredSquares.java#drawTheTrainsThatCoverNoEdge",
             "OFF THE EVENT THREAD: private, and called only from routesCoveredByStandingTrains above, on"
             + " CoveredTrackRenderer (OB-290)");
 

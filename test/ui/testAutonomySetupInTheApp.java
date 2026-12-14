@@ -17,6 +17,7 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomyCompanionStore.GuardSignal;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.AutonomySetup;
+import org.traincontrol.automationui.SetupGuards;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.gui.TrainControlUI;
@@ -1789,8 +1790,8 @@ public class testAutonomySetupInTheApp
             for (LayoutDiagramComponent each : model.getLayout(page).getAll())
             {
                 String label = new GuardSignal(each.getAddress(), each.getProtocol(), null).label();
-                if (signal == null && AutonomySession.isPairableSignal(each) && each.getAddress() > 0
-                    && session.squaresOf(new GuardSignal(each.getAddress(), each.getProtocol(), null)).size() == 1
+                if (signal == null && SetupGuards.isPairableSignal(each) && each.getAddress() > 0
+                    && session.guards().squaresOf(new GuardSignal(each.getAddress(), each.getProtocol(), null)).size() == 1
                     && !c.getExitGuards().contains(label) && !c.getEntryGuards().contains(label))
                 {
                     signal = new TileKey(page, each.getX(), each.getY());
@@ -1812,7 +1813,7 @@ public class testAutonomySetupInTheApp
         }
 
         boolean onTheSquare = false;
-        for (GuardSignal each : session.getGuards(tile, false)) onTheSquare |= signal.equals(each.square);
+        for (GuardSignal each : session.guards().getGuards(tile, false)) onTheSquare |= signal.equals(each.square);
         assertTrue(onTheSquare, "the window's session has no guard on " + signal + ": " + c.getExitGuards());
 
         for (String copy : session.pointNamesFor("BottomMainC"))

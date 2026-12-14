@@ -30,7 +30,7 @@ import org.traincontrol.marklin.MarklinLocomotive;
  * BottomMainA on the frozen `live-snapshot`, with this class's own four-unit train standing there, come in from the
  * west.
  *
- * MUTATION: take the claimed-places drawing out of `AutonomySession.routesCoveredByStandingTrains` and the first claim
+ * MUTATION: take the claimed-places drawing out of `CoveredSquares.routesCoveredByStandingTrains` and the first claim
  * fails; draw every road seen on a square rather than the one they agree on, and the second does.
  *
  * @author Adam
@@ -110,7 +110,7 @@ public class testTheOrangeIsDrawnWhereTheTailStopsAtTheSwitch
                 + " OB-290 is about");
         }
 
-        Map<TileKey, Set<RouteId>> orange = session.routesCoveredByStandingTrains(layout);
+        Map<TileKey, Set<RouteId>> orange = session.covered().routesCoveredByStandingTrains(layout);
 
         assertTrue(orange.containsKey(PLATFORM) && !orange.get(PLATFORM).isEmpty(), "a four-unit train standing at"
             + " BottomMainA, in from the west with no road, is not drawn on its own square - OB-290, \"75 407 DB gets no"
@@ -146,7 +146,7 @@ public class testTheOrangeIsDrawnWhereTheTailStopsAtTheSwitch
 
         try
         {
-            Map<TileKey, Set<RouteId>> orange = session.routesCoveredByStandingTrains(layout);
+            Map<TileKey, Set<RouteId>> orange = session.covered().routesCoveredByStandingTrains(layout);
 
             boolean unnamed = false;
 
@@ -265,7 +265,7 @@ public class testTheOrangeIsDrawnWhereTheTailStopsAtTheSwitch
                         assertTrue(built.edgesCoveredByStandingTrains().get(rail) == probe, "precondition: the train"
                             + " standing at the end of the " + road + " road does not cover it");
 
-                        Map<TileKey, Set<RouteId>> orange = loop.routesCoveredByStandingTrains(built);
+                        Map<TileKey, Set<RouteId>> orange = loop.covered().routesCoveredByStandingTrains(built);
 
                         for (TileKey square : other)
                         {
@@ -403,7 +403,7 @@ public class testTheOrangeIsDrawnWhereTheTailStopsAtTheSwitch
     {
         String square = place.indexOf('/') >= 0 ? place.substring(0, place.indexOf('/')) : place;
 
-        for (TileKey key : session.routesCoveredByStandingTrains(layout).keySet())
+        for (TileKey key : session.covered().routesCoveredByStandingTrains(layout).keySet())
         {
             if (key.toString().equals(square)) return key;
         }

@@ -3332,6 +3332,8 @@ public class testEditorSurfaceRules
             { "public class AutonomySession\n", "session." },
             { "public final class SetupLengths\n", "session.lengths()." },
             { "public final class SetupChecks\n", "session.checks()." },
+            { "public final class SetupGuards\n", "session.guards()." },
+            { "public final class CoveredSquares\n", "session.covered()." },
         };
 
         java.util.List<String> out = new java.util.ArrayList<>();
