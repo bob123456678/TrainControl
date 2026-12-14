@@ -16,7 +16,7 @@ import org.traincontrol.base.Locomotive;
  * of a one-line method there, or a private helper only these call.  Nothing here takes a lock: the walks run under
  * the railway's monitor where their callers hold it, and a call back into the railway re-enters it.
  */
-final class StandingTrains
+public final class StandingTrains
 {
     private final Layout owner;
 

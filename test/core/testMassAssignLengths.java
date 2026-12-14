@@ -26,6 +26,7 @@ import support.Narrowed;
 import support.Reflect;
 import support.SourceOf;
 import support.Trees;
+import org.traincontrol.automation.TrainFit;
 
 /**
  * Mass Assign Lengths and the Unmeasured Track display: which squares they ask for, and how a piece's whole length is
@@ -3045,13 +3046,13 @@ public class testMassAssignLengths
                 {
                     train.setTrainLength(2);
 
-                    assertNull(org.traincontrol.automation.Layout.whyABerthCannotHoldIt(java.util.Arrays.asList(in), train),
+                    assertNull(org.traincontrol.automation.TrainFit.whyABerthCannotHoldIt(java.util.Arrays.asList(in), train),
                         "the berth rule refused a two-unit train, which is spent on the berth's own square and the one"
                         + " before the crossing");
 
                     train.setTrainLength(3);
 
-                    assertNotNull(org.traincontrol.automation.Layout.whyABerthCannotHoldIt(java.util.Arrays.asList(in),
+                    assertNotNull(org.traincontrol.automation.TrainFit.whyABerthCannotHoldIt(java.util.Arrays.asList(in),
                         train), "the berth rule held a three-unit train whose spending reaches the crossing - the two"
                         + " notices say it refuses there, and it does not (TDA3-C2)");
                 }

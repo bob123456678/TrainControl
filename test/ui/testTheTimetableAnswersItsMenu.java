@@ -685,7 +685,7 @@ public class testTheTimetableAnswersItsMenu
 
         final AbstractButton execute = executeButton();
 
-        assertTrue(!railway().unmeasuredTrackThatCouldBeReleased().isEmpty(), "precondition: every track has a length,"
+        assertTrue(!railway().fit().unmeasuredTrackThatCouldBeReleased().isEmpty(), "precondition: every track has a length,"
             + " so the gate has nothing to say");
 
         logger.addHandler(failing);

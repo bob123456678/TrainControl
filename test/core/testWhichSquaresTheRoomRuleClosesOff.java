@@ -24,6 +24,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.marklin.file.CS2File;
+import org.traincontrol.automation.TrainFit;
 
 /**
  * The route-wide room rule leaves no train with nowhere to go (MT-333): this asks the door the operator asks,
@@ -179,9 +180,9 @@ public class testWhichSquaresTheRoomRuleClosesOff
 
                         seen.add(route);
 
-                        if (Layout.whyTooLongForThisRoute(route, train) == null) routeFits = true;
+                        if (TrainFit.whyTooLongForThisRoute(route, train) == null) routeFits = true;
 
-                        Integer atTheBerth = Layout.measuredRoomAtTheEndOf(route, train);
+                        Integer atTheBerth = TrainFit.measuredRoomAtTheEndOf(route, train);
 
                         if (to.validateTrainLength(train)
                             && (atTheBerth == null || train.getTrainLength() <= atTheBerth))

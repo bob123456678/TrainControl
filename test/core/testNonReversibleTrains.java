@@ -13,6 +13,7 @@ import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 import support.SourceOf;
 import static org.traincontrol.marklin.MarklinControlStation.init;
+import org.traincontrol.automation.TrainFit;
 
 /**
  * A train that cannot reverse is only turned around where nobody would call that service, and a platform caption shows
@@ -893,7 +894,7 @@ public class testNonReversibleTrains
             // WHICH BOUND, ONE AT A TIME.  A long approach, so only the berth can object.
             layout.getEdge("BACK_start", "BACK_mid").setLength(9);
 
-            String atTheBerth = Layout.whyTooLongForThisRoute(pathThrough(layout), loc);
+            String atTheBerth = TrainFit.whyTooLongForThisRoute(pathThrough(layout), loc);
 
             assertNotNull(atTheBerth, "a four-unit train was admitted to a three-unit berth because "
                 + "the nine units of approach behind the reversal were counted towards it. The train "
@@ -906,7 +907,7 @@ public class testNonReversibleTrains
             layout.getEdge("BACK_start", "BACK_mid").setLength(2);
             layout.getEdge("BACK_mid", "BACK_end").setLength(9);
 
-            String atTheTurn = Layout.whyTooLongForThisRoute(pathThrough(layout), loc);
+            String atTheTurn = TrainFit.whyTooLongForThisRoute(pathThrough(layout), loc);
 
             assertNotNull(atTheTurn, "a four-unit train was sent to change direction on two units of "
                 + "track. It stands still at BACK_mid with its body stretched back over the approach, "
@@ -977,7 +978,7 @@ public class testNonReversibleTrains
                 + "behind it, and nine units is neither stretch");
 
             // Which stretch objects first: the approach, because the route reaches it first.
-            String why = Layout.whyTooLongForThisRoute(longPath(layout), loc);
+            String why = TrainFit.whyTooLongForThisRoute(longPath(layout), loc);
 
             assertTrue(why != null && why.contains("LONG_mid"),
                 "the refusal should name the square the train waits to turn on, whose approach is the "

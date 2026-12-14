@@ -25,6 +25,7 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import support.Reflect;
 import support.SourceOf;
+import org.traincontrol.automation.TrainFit;
 
 /**
  * Home stations and the "return to home" planner.
@@ -446,19 +447,19 @@ public class testHomeStaging
             route.add(layout.getEdge("HS A", "HS D"));
 
             // THE FIXTURE REALLY IS THE CASE: the room refuses and the approach allows.
-            assertEquals(Layout.measuredRoomAtTheEndOf(route, train), Integer.valueOf(3),
+            assertEquals(TrainFit.measuredRoomAtTheEndOf(route, train), Integer.valueOf(3),
                 "the room after the last switch is not 3 on this fixture, so nothing refuses this"
                 + " arrival and the claim below cannot fail");
 
-            assertTrue(Layout.theApproachItselfHoldsIt(route, train),
+            assertTrue(TrainFit.theApproachItselfHoldsIt(route, train),
                 "the approach does not hold the train on this fixture, so there is no relaxation to"
                 + " buy and the claim below would pass on a planner that never had one");
 
             // THE RUNTIME ACCEPTS IT, which is the half Adam ruled on.
-            assertNull(Layout.whyTooLongForThisRoute(route, train),
+            assertNull(TrainFit.whyTooLongForThisRoute(route, train),
                 "the railway refuses a six-unit train at a platform whose approach measures six,"
                 + " which is the arrival Adam's relaxation of 2026-09-12 exists to allow: "
-                + Layout.whyTooLongForThisRoute(route, train));
+                + TrainFit.whyTooLongForThisRoute(route, train));
 
             // AND SO DOES THE PLANNER.
             HomeStaging.Plan plan = layout.planReturnToHome();
@@ -507,7 +508,7 @@ public class testHomeStaging
             route.add(layout.getEdge("HS A", "HS D"));
 
             // THE RUNTIME REFUSES IT, and says so in the sentence about the stated length.
-            assertNotNull(Layout.whyTooLongForThisRoute(route, train),
+            assertNotNull(TrainFit.whyTooLongForThisRoute(route, train),
                 "the railway accepts a six-unit train at a platform the operator limited to four, so"
                 + " there is nothing here for the planner to agree with");
 

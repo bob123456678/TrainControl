@@ -18,6 +18,7 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.automation.TrainFit;
 
 /**
  * A train may overhang the points at a station, and may not at a parking berth (Adam: "we need a clear rule to
@@ -198,13 +199,13 @@ public class testABerthAndAPlatformJudgeAnOverhangDifferently
 
         train.setTrainLength(toThePlatform.getLength());
 
-        assertNull(Layout.whyTooLongForThisRoute(justTheApproach(toThePlatform), train),
+        assertNull(TrainFit.whyTooLongForThisRoute(justTheApproach(toThePlatform), train),
             "a " + toThePlatform.getLength() + "-unit train was refused " + toThePlatform.getEnd().getName()
             + ", which has " + toThePlatform.getRoomAtTheEnd() + " units past its switch and whose approach"
             + " measures " + toThePlatform.getLength() + ". Adam, 2026-09-12: \"the 6 units would be"
             + " between bottommainapre and bottommaina... we need a clear rule to govern that this is"
             + " OK\". Refused with: "
-            + Layout.whyTooLongForThisRoute(justTheApproach(toThePlatform), train));
+            + TrainFit.whyTooLongForThisRoute(justTheApproach(toThePlatform), train));
     }
 
     /**
@@ -218,7 +219,7 @@ public class testABerthAndAPlatformJudgeAnOverhangDifferently
 
         train.setTrainLength(toThePlatform.getLength() + 1);
 
-        assertNotNull(Layout.whyTooLongForThisRoute(justTheApproach(toThePlatform), train),
+        assertNotNull(TrainFit.whyTooLongForThisRoute(justTheApproach(toThePlatform), train),
             "a train one unit longer than the measured route in (here the whole approach) was accepted at "
             + toThePlatform.getEnd().getName() + ", so the relaxation is unbounded and a train of any"
             + " length may stop at a station");
@@ -232,7 +233,7 @@ public class testABerthAndAPlatformJudgeAnOverhangDifferently
 
         train.setTrainLength(toTheBerth.getRoomAtTheEnd() + 1);
 
-        assertNotNull(Layout.whyTooLongForThisRoute(justTheApproach(toTheBerth), train),
+        assertNotNull(TrainFit.whyTooLongForThisRoute(justTheApproach(toTheBerth), train),
             "a " + train.getTrainLength() + "-unit train was accepted at " + toTheBerth.getEnd().getName()
             + ", whose approach measures " + toTheBerth.getLength() + " and which has "
             + toTheBerth.getRoomAtTheEnd() + " units past its last switch. Adam: \"make a rule that"
@@ -248,11 +249,11 @@ public class testABerthAndAPlatformJudgeAnOverhangDifferently
 
         train.setTrainLength(toTheBerth.getRoomAtTheEnd());
 
-        assertNull(Layout.whyTooLongForThisRoute(justTheApproach(toTheBerth), train),
+        assertNull(TrainFit.whyTooLongForThisRoute(justTheApproach(toTheBerth), train),
             "a " + train.getTrainLength() + "-unit train was refused " + toTheBerth.getEnd().getName() + ", which has "
             + toTheBerth.getRoomAtTheEnd() + " units past its last switch, so the claim above is"
             + " satisfied by a berth that takes nothing at all. Refused with: "
-            + Layout.whyTooLongForThisRoute(justTheApproach(toTheBerth), train));
+            + TrainFit.whyTooLongForThisRoute(justTheApproach(toTheBerth), train));
     }
 
     /**
@@ -269,7 +270,7 @@ public class testABerthAndAPlatformJudgeAnOverhangDifferently
 
         train.setTrainLength(room + 1);
 
-        String fouled = Layout.whyABerthCannotHoldIt(justTheApproach(toTheBerth), train);
+        String fouled = TrainFit.whyABerthCannotHoldIt(justTheApproach(toTheBerth), train);
 
         assertNotNull(fouled,
             "a " + (room + 1) + "-unit train at " + toTheBerth.getEnd().getName() + " lies back past the"
@@ -278,10 +279,10 @@ public class testABerthAndAPlatformJudgeAnOverhangDifferently
 
         train.setTrainLength(room);
 
-        assertNull(Layout.whyABerthCannotHoldIt(justTheApproach(toTheBerth), train),
+        assertNull(TrainFit.whyABerthCannotHoldIt(justTheApproach(toTheBerth), train),
             "a " + room + "-unit train at " + toTheBerth.getEnd().getName() + " fits inside the berth and the"
             + " berth rule refused it anyway, which would make every berth on the layout unusable:"
-            + " " + Layout.whyABerthCannotHoldIt(justTheApproach(toTheBerth), train));
+            + " " + TrainFit.whyABerthCannotHoldIt(justTheApproach(toTheBerth), train));
     }
 
     /**
@@ -324,7 +325,7 @@ public class testABerthAndAPlatformJudgeAnOverhangDifferently
 
             train.setTrainLength(1);
 
-            String refused = Layout.whyABerthCannotHoldIt(justTheApproach(approach), train);
+            String refused = TrainFit.whyABerthCannotHoldIt(justTheApproach(approach), train);
 
             assertNotNull(refused,
                 "one square of the approach is measured and the rest are not, and the berth was offered to"
@@ -347,11 +348,11 @@ public class testABerthAndAPlatformJudgeAnOverhangDifferently
 
             approach.setPlaces(approach.getPlaceIds(), measured);
 
-            assertNull(Layout.whyABerthCannotHoldIt(justTheApproach(approach), train),
+            assertNull(TrainFit.whyABerthCannotHoldIt(justTheApproach(approach), train),
                 "with every square of the approach measured at three, a one-unit train is still refused the"
                 + " berth - so the refusal above was not about the unmeasured piece after all, and the"
                 + " sentence this adds would be pointing the operator at the wrong thing.  Said: "
-                + Layout.whyABerthCannotHoldIt(justTheApproach(approach), train));
+                + TrainFit.whyABerthCannotHoldIt(justTheApproach(approach), train));
         }
         finally
         {
@@ -392,14 +393,14 @@ public class testABerthAndAPlatformJudgeAnOverhangDifferently
 
             train.setTrainLength(3);
 
-            assertNull(Layout.whyABerthCannotHoldIt(justTheApproach(approach), train),
+            assertNull(TrainFit.whyABerthCannotHoldIt(justTheApproach(approach), train),
                 "no tile on the approach to " + approach.getEnd().getName() + " has been measured,"
                 + " and the berth rule refused a three-unit train anyway. The claim walk spends the"
                 + " train's length over the places and stops when it runs out; against all zeroes it"
                 + " never runs out, claims the whole approach, and then refuses on any road that"
                 + " shares any of it. Nothing is known here, so nothing can be refused - which is the"
                 + " answer the room rule gives at the other end of the same question. Said: "
-                + Layout.whyABerthCannotHoldIt(justTheApproach(approach), train));
+                + TrainFit.whyABerthCannotHoldIt(justTheApproach(approach), train));
 
             // AND ONE MEASUREMENT IS ENOUGH TO JUDGE AGAIN, the other half of the ruling.  NOT THE LAST PLACE: that is
             // the BERTH ITSELF, which the walk does not spend since the allowance ruling, so measuring it left the walk
@@ -415,7 +416,7 @@ public class testABerthAndAPlatformJudgeAnOverhangDifferently
 
             approach.setPlaces(approach.getPlaceIds(), some);
 
-            assertNotNull(Layout.whyABerthCannotHoldIt(justTheApproach(approach), train),
+            assertNotNull(TrainFit.whyABerthCannotHoldIt(justTheApproach(approach), train),
                 "the tile behind the berth measures 1 and the train is 3, so the rule can see track"
                 + " this train hangs back over - and it said nothing. A stretch is indeterminate only"
                 + " when ALL of it is zero (Adam, MT-364); one measurement is something to reason"
@@ -434,13 +435,13 @@ public class testABerthAndAPlatformJudgeAnOverhangDifferently
 
             approach.setPlaces(approach.getPlaceIds(), berthOnly);
 
-            assertNull(Layout.whyABerthCannotHoldIt(justTheApproach(approach), train),
+            assertNull(TrainFit.whyABerthCannotHoldIt(justTheApproach(approach), train),
                 "the berth itself measures 5 and nothing behind it is measured, and the rule refused"
                 + " the train anyway. A station's measurement is an allowance - how much train it may"
                 + " hold (Adam, 2026-09-13) - so measuring it says nothing about where this train's"
                 + " back end is. Reading it as track brings PRW-B1's invented refusal back for every"
                 + " berth somebody has measured, which is the first thing the manual asks them to do."
-                + " Said: " + Layout.whyABerthCannotHoldIt(justTheApproach(approach), train));
+                + " Said: " + TrainFit.whyABerthCannotHoldIt(justTheApproach(approach), train));
         }
         finally
         {

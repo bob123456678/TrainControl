@@ -30,6 +30,7 @@ import org.traincontrol.base.RouteCommand;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinRoute;
 import support.Reflect;
+import org.traincontrol.automation.TrainFit;
 
 /**
  *
@@ -721,17 +722,17 @@ public class testAutoLayout
             adjacent.setPlaces(java.util.Arrays.asList("AZ:2", "AZ:3"), java.util.Arrays.asList(0, 0));
         }
 
-        assertEquals(layout.unmeasuredTrackThatCouldBeReleased().size(), 1, "CONTROL: the rail between AZ_A and AZ_B"
+        assertEquals(layout.fit().unmeasuredTrackThatCouldBeReleased().size(), 1, "CONTROL: the rail between AZ_A and AZ_B"
             + " has no length and nobody answered it, so it is the one piece a non-atomic run could release under a"
-            + " train - counted: " + layout.unmeasuredTrackThatCouldBeReleased());
+            + " train - counted: " + layout.fit().unmeasuredTrackThatCouldBeReleased());
 
         // ANSWERED 0 ON PURPOSE - his adjacent tracks.
         ab.setAnsweredPlaces(java.util.Arrays.asList("AZ:2", "AZ:3"));
         ba.setAnsweredPlaces(java.util.Arrays.asList("AZ:2", "AZ:3"));
 
-        assertEquals(layout.unmeasuredTrackThatCouldBeReleased().size(), 0, "the rail was answered 0 on purpose - Adam,"
+        assertEquals(layout.fit().unmeasuredTrackThatCouldBeReleased().size(), 0, "the rail was answered 0 on purpose - Adam,"
             + " 2026-09-24, TDU-C6: \"0 lengths count as measures, so non-atomic should be allowed\" - and Atomic Routes"
-            + " is still held on for it: " + layout.unmeasuredTrackThatCouldBeReleased());
+            + " is still held on for it: " + layout.fit().unmeasuredTrackThatCouldBeReleased());
 
         // THE ESCAPE AGREES, or the gate lets through a railway the runtime then releases under a train.
         java.lang.reflect.Method unmeasured = Reflect.method(Layout.class, "pathIsUnmeasured", List.class);
@@ -750,7 +751,7 @@ public class testAutoLayout
 
         java.util.List<Edge> road = java.util.Arrays.asList(ca, ab, bp);
 
-        assertEquals(Layout.measuredRouteIn(road), 5, "the route in stops at a leg answered 0, so a train the 5 measured"
+        assertEquals(TrainFit.measuredRouteIn(road), 5, "the route in stops at a leg answered 0, so a train the 5 measured"
             + " end to end holds is refused - Adam, 2026-09-25: \"allow trains in ... if the total track lengths allow\"");
 
         org.traincontrol.marklin.MarklinLocomotive loc = model.getLocByName("Test loc 1");
@@ -764,11 +765,11 @@ public class testAutoLayout
             loc.setTrainLength(4);
 
             // THE ROOM WALK TOO: no switch on this road, so the room is the whole of it, over the 0.
-            assertEquals(Layout.measuredRoomAtTheEndOf(road, loc), Integer.valueOf(5), "the room walk stops at a leg"
+            assertEquals(TrainFit.measuredRoomAtTheEndOf(road, loc), Integer.valueOf(5), "the room walk stops at a leg"
                 + " answered 0 as if nobody had measured it");
 
             // AND A ROOM OF 0 IS A ROOM, not an unknown: the leg alone, answered 0, holds nothing.
-            assertEquals(Layout.measuredRoomAtTheEndOf(java.util.Arrays.asList(ab), loc), Integer.valueOf(0), "a leg"
+            assertEquals(TrainFit.measuredRoomAtTheEndOf(java.util.Arrays.asList(ab), loc), Integer.valueOf(0), "a leg"
                 + " answered 0 is read as a room nobody measured, so nothing is judged there");
 
             // AND WHERE THE WALK STOPS AT A LEG NOBODY MEASURED, the answered 0 it counted first is still a room of 0.
@@ -778,15 +779,15 @@ public class testAutoLayout
 
             da.setPlaces(java.util.Arrays.asList("AZ:6"), java.util.Arrays.asList(0));
 
-            assertEquals(Layout.measuredRoomAtTheEndOf(java.util.Arrays.asList(da, ab), loc), Integer.valueOf(0), "the room"
+            assertEquals(TrainFit.measuredRoomAtTheEndOf(java.util.Arrays.asList(da, ab), loc), Integer.valueOf(0), "the room"
                 + " walk counted a leg answered 0, stopped at one nobody measured, and called the room unknown");
 
             // A LEG NOBODY ANSWERED STILL ENDS BOTH.
             ab.setAnsweredPlaces(java.util.Collections.<String>emptyList());
 
-            assertEquals(Layout.measuredRouteIn(road), 2, "CONTROL: the route in counts on past a leg nobody answered");
+            assertEquals(TrainFit.measuredRouteIn(road), 2, "CONTROL: the route in counts on past a leg nobody answered");
 
-            assertEquals(Layout.measuredRoomAtTheEndOf(road, loc), Integer.valueOf(2), "CONTROL: the room walk counts on"
+            assertEquals(TrainFit.measuredRoomAtTheEndOf(road, loc), Integer.valueOf(2), "CONTROL: the room walk counts on"
                 + " past a leg nobody answered");
         }
         finally
@@ -890,18 +891,18 @@ public class testAutoLayout
         cd.setLength(2);
 
         // BOTH DIRECTIONS OF ONE RAIL, neither measured: one piece of track, not two.
-        assertEquals(layout.unmeasuredTrackThatCouldBeReleased().size(), 1,
+        assertEquals(layout.fit().unmeasuredTrackThatCouldBeReleased().size(), 1,
             "UE_B and UE_C are joined by one rail written as two edges, and neither has a length, so"
             + " this railway has ONE unmeasured piece of track - it counts "
-            + layout.unmeasuredTrackThatCouldBeReleased() + ".  Telling the operator 2 about one piece is a number"
+            + layout.fit().unmeasuredTrackThatCouldBeReleased() + ".  Telling the operator 2 about one piece is a number"
             + " that means nothing to him");
 
         // THE CONTROL: measured end to end, so nothing is in the way of running non-atomic.
         bc.setLength(1);
         cb.setLength(1);
 
-        assertEquals(layout.unmeasuredTrackThatCouldBeReleased().size(), 0,
-            "every rail has a length and the railway still reports " + layout.unmeasuredTrackThatCouldBeReleased()
+        assertEquals(layout.fit().unmeasuredTrackThatCouldBeReleased().size(), 0,
+            "every rail has a length and the railway still reports " + layout.fit().unmeasuredTrackThatCouldBeReleased()
             + " without one - so a setup that is measured end to end would have non-atomic mode taken"
             + " away from it at every load");
 
@@ -909,11 +910,11 @@ public class testAutoLayout
         cd.setLength(0);
         layout.getPoint("UE_D").setActive(false);
 
-        assertEquals(layout.unmeasuredTrackThatCouldBeReleased().size(), 0,
+        assertEquals(layout.fit().unmeasuredTrackThatCouldBeReleased().size(), 0,
             "the rail into UE_D has no length, but UE_D is switched off - `isPathClear` refuses a path"
             + " whose destination or intermediate point is inactive, so no train can ever be driven"
             + " over it and it must not hold the setting back.  Counted: "
-            + layout.unmeasuredTrackThatCouldBeReleased());
+            + layout.fit().unmeasuredTrackThatCouldBeReleased());
 
         // AND AN UNMEASURED RAIL WITH MEASURED TRACK BETWEEN IT AND EVERY DESTINATION: the three above are about rails
         // whose far end IS an active destination, so replacing the reachability walk with "every unmeasured edge" would
@@ -929,27 +930,27 @@ public class testAutoLayout
 
         ef.setLength(4);
 
-        assertEquals(layout.unmeasuredTrackThatCouldBeReleased().size(), 0,
+        assertEquals(layout.fit().unmeasuredTrackThatCouldBeReleased().size(), 0,
             "UE_C - UE_E has no length, but UE_E is not a destination, the rail is one-way, and the"
             + " only way on from UE_E is measured - so no path over that rail can be an unmeasured"
             + " one and no train can be released onto it.  Counted: "
-            + layout.unmeasuredTrackThatCouldBeReleased());
+            + layout.fit().unmeasuredTrackThatCouldBeReleased());
 
         // AND IT COUNTS THE MOMENT THERE IS AN UNMEASURED WAY ON, including the reverse of itself: UE_E -> UE_C is a
         // complete unmeasured path to the destination UE_C.
         Edge ec = layout.createEdge("UE_E", "UE_C");
 
-        assertEquals(layout.unmeasuredTrackThatCouldBeReleased().size(), 1,
+        assertEquals(layout.fit().unmeasuredTrackThatCouldBeReleased().size(), 1,
             "with the reverse direction added and unmeasured, UE_E -> UE_C is itself a path with no"
             + " measurement anywhere on it, ending at the destination UE_C - so the rail CAN be"
             + " released under a train and has to be counted.  Counted: "
-            + layout.unmeasuredTrackThatCouldBeReleased());
+            + layout.fit().unmeasuredTrackThatCouldBeReleased());
 
         ec.setLength(5);
 
-        assertEquals(layout.unmeasuredTrackThatCouldBeReleased().size(), 0,
+        assertEquals(layout.fit().unmeasuredTrackThatCouldBeReleased().size(), 0,
             "the way back from UE_E is measured again, so the rail is once more one a train can only"
-            + " be sent along.  Counted: " + layout.unmeasuredTrackThatCouldBeReleased());
+            + " be sent along.  Counted: " + layout.fit().unmeasuredTrackThatCouldBeReleased());
 
         // AND THE WALK IS A CHAIN, not one hop back from each destination: UE_H reaches a destination only through
         // UE_G, which reaches one only through UE_E, and the rail into UE_G is counted only if the walk got that far.
@@ -961,10 +962,10 @@ public class testAutoLayout
 
         ef.setLength(0);
 
-        assertEquals(layout.unmeasuredTrackThatCouldBeReleased().size(), 4,
+        assertEquals(layout.fit().unmeasuredTrackThatCouldBeReleased().size(), 4,
             "UE_H -> UE_G -> UE_E -> UE_F has no measurement anywhere on it and ends at a"
             + " destination, so every one of its rails would be handed back under the train, and so"
-            + " would UE_C - UE_E.  Counted: " + layout.unmeasuredTrackThatCouldBeReleased()
+            + " would UE_C - UE_E.  Counted: " + layout.fit().unmeasuredTrackThatCouldBeReleased()
             + " - a walk that marks only the direct predecessors of a destination finds three of"
             + " them, and one that asks whether a rail's far end IS a destination finds one");
 
@@ -975,10 +976,10 @@ public class testAutoLayout
 
         layout.createEdge("UE_I", "UE_H");
 
-        assertEquals(layout.unmeasuredTrackThatCouldBeReleased().size(), 5,
+        assertEquals(layout.fit().unmeasuredTrackThatCouldBeReleased().size(), 5,
             "UE_I - UE_H is four unmeasured rails from the destination UE_F, and a train on it would"
             + " be handed its own track back like any other.  Counted: "
-            + layout.unmeasuredTrackThatCouldBeReleased() + " - a walk that stops two marks deep"
+            + layout.fit().unmeasuredTrackThatCouldBeReleased() + " - a walk that stops two marks deep"
             + " finds four");
 
         // AND A POINT THAT IS SWITCHED OFF IS NOT A WAY THROUGH.  The walk's `isActive` test needs an inactive point
@@ -992,16 +993,16 @@ public class testAutoLayout
         layout.createEdge("UE_J", "UE_E");
         layout.createEdge("UE_K", "UE_J");
 
-        assertEquals(layout.unmeasuredTrackThatCouldBeReleased().size(), 6,
+        assertEquals(layout.fit().unmeasuredTrackThatCouldBeReleased().size(), 6,
             "UE_J - UE_E ends at a square the walk has marked, so it counts; UE_K - UE_J does not,"
             + " because UE_J is switched off and no path may run through it - a train cannot be"
             + " driven from UE_K to any destination over unmeasured track.  Counted: "
-            + layout.unmeasuredTrackThatCouldBeReleased() + " - seven means the walk marks squares"
+            + layout.fit().unmeasuredTrackThatCouldBeReleased() + " - seven means the walk marks squares"
             + " that are off, and a railway is refused non-atomic mode over track nothing can reach");
 
         // AND IN ALPHABETICAL ORDER: `this.edges` is a HashMap, the message names only the first three, and three
         // arbitrary names that move between runs are no list to work down.
-        java.util.List<String> named = layout.unmeasuredTrackThatCouldBeReleased();
+        java.util.List<String> named = layout.fit().unmeasuredTrackThatCouldBeReleased();
 
         java.util.List<String> sorted = new java.util.ArrayList<>(named);
 

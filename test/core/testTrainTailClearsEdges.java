@@ -17,6 +17,7 @@ import java.util.Arrays;
 import java.util.List;
 import support.Reflect;
 import support.SourceOf;
+import org.traincontrol.automation.TrainFit;
 
 /**
  * When an edge behind a train may be handed back, at several train lengths.
@@ -77,24 +78,24 @@ public class testTrainTailClearsEdges
     {
         for (int length : new int[] { 40, 60, 150, 400 })
         {
-            assertFalse(Layout.tailHasProvablyPassed(false, length - 1, length),
+            assertFalse(TrainFit.tailHasProvablyPassed(false, length - 1, length),
                 "an edge one unit short of a " + length + " train's length is handed back, so the "
                 + "tail is still on it while another route is offered its turnouts");
 
-            assertTrue(Layout.tailHasProvablyPassed(false, length, length),
+            assertTrue(TrainFit.tailHasProvablyPassed(false, length, length),
                 "an edge exactly a " + length + " train's length behind is still held - the tail "
                 + "ends at the join, which is past it");
 
-            assertTrue(Layout.tailHasProvablyPassed(false, length + 1, length),
+            assertTrue(TrainFit.tailHasProvablyPassed(false, length + 1, length),
                 "an edge more than a " + length + " train's length behind is still held");
         }
 
         // No length set is the ordinary case, and it must not hold anything.
-        assertTrue(Layout.tailHasProvablyPassed(false, 0, 0),
+        assertTrue(TrainFit.tailHasProvablyPassed(false, 0, 0),
             "a locomotive with no length recorded holds every edge it passes, which is every "
             + "locomotive on a railway nobody has measured");
 
-        assertTrue(Layout.tailHasProvablyPassed(false, 0, null),
+        assertTrue(TrainFit.tailHasProvablyPassed(false, 0, null),
             "a null train length holds every edge it passes");
     }
 
@@ -107,7 +108,7 @@ public class testTrainTailClearsEdges
     {
         for (Integer length : new Integer[] { null, 0, 60, 150, 400 })
         {
-            assertTrue(Layout.tailHasProvablyPassed(true, 0, length),
+            assertTrue(TrainFit.tailHasProvablyPassed(true, 0, length),
                 "a path with no measured lengths anywhere holds its edges for a train of "
                 + length + ", so on the ordinary unmeasured railway every edge of every route is "
                 + "held until the route ends - a heavier regression than the one being fixed");
@@ -125,14 +126,14 @@ public class testTrainTailClearsEdges
     {
         // Edges [100, 100, 0], train of 250: when the head finishes the unmeasured third edge, edge 0 has 100 behind
         // it.
-        assertFalse(Layout.tailHasProvablyPassed(false, 100, 250),
+        assertFalse(TrainFit.tailHasProvablyPassed(false, 100, 250),
             "100 measured units behind a 250 train counts as the tail having passed, so a route may "
             + "throw a turnout on an edge the train is still standing on");
 
         // Some distance banked, still short, then the head runs on over unmeasured track: the distance stays put.
         for (int length : new int[] { 60, 150, 400 })
         {
-            assertFalse(Layout.tailHasProvablyPassed(false, 40, length),
+            assertFalse(TrainFit.tailHasProvablyPassed(false, 40, length),
                 "an edge with 40 measured units behind it is handed back to a " + length + " train, "
                 + "on a path where some edges are measured and some are not - which is Adam's "
                 + "railway, and every run on it");
@@ -140,13 +141,13 @@ public class testTrainTailClearsEdges
 
         // The unmeasured first edge: the head has covered nothing at the start of every run, so the escape must not
         // read "how much has the head covered so far" (edges [0, 100, 100], a 250 train).
-        assertFalse(Layout.tailHasProvablyPassed(false, 0, 250),
+        assertFalse(TrainFit.tailHasProvablyPassed(false, 0, 250),
             "a path that has measured edges is treated as unmeasured because the head has not reached "
             + "one yet, so the first edge is handed back with the whole train on it - which on a "
             + "railway with lengths on its platforms and nowhere else is most runs (VAL-A1)");
 
         // And the edge the head has only just left, where nothing has accrued yet.
-        assertFalse(Layout.tailHasProvablyPassed(false, 0, 150),
+        assertFalse(TrainFit.tailHasProvablyPassed(false, 0, 150),
             "the edge the head has only just left is handed back immediately to a 150 train");
     }
 

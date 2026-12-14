@@ -21,6 +21,7 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
+import org.traincontrol.automation.TrainFit;
 
 /**
  * The station's size is an allowance; the squares a train stands on are track, its own square included (OB-278).
@@ -210,15 +211,15 @@ public class testAStationsSizeIsAnAllowance
         {
             standing.setTrainLength(units);
 
-            assertNull(Layout.whyABerthCannotHoldIt(Arrays.asList(approach), standing),
+            assertNull(TrainFit.whyABerthCannotHoldIt(Arrays.asList(approach), standing),
                 "a " + units + "-unit train was refused TunnelLongPark, which measures 2 on its own square and 1 behind"
                 + " it.  Adam: \"up to length 3 should be allowed\".  Refused: "
-                + Layout.whyABerthCannotHoldIt(Arrays.asList(approach), standing));
+                + TrainFit.whyABerthCannotHoldIt(Arrays.asList(approach), standing));
         }
 
         standing.setTrainLength(4);
 
-        assertNotNull(Layout.whyABerthCannotHoldIt(Arrays.asList(approach), standing),
+        assertNotNull(TrainFit.whyABerthCannotHoldIt(Arrays.asList(approach), standing),
             "a four-unit train was accepted by the berth rule at TunnelLongPark, whose squares measure 3 before the"
             + " switch - its tail lies on the road to BottomMainAPre, and the berth rule no longer refuses anything");
     }
@@ -425,9 +426,9 @@ public class testAStationsSizeIsAnAllowance
 
             standing.setTrainLength(2);
 
-            assertNull(Layout.whyABerthCannotHoldIt(Arrays.asList(approach), standing),
+            assertNull(TrainFit.whyABerthCannotHoldIt(Arrays.asList(approach), standing),
                 "a two-unit train was refused a berth measured 2 with nothing measured behind it: "
-                + Layout.whyABerthCannotHoldIt(Arrays.asList(approach), standing));
+                + TrainFit.whyABerthCannotHoldIt(Arrays.asList(approach), standing));
         }
         finally
         {
@@ -454,7 +455,7 @@ public class testAStationsSizeIsAnAllowance
 
         assertFalse(park.validateTrainLength(standing), "TunnelLongPark, which holds 3, took a four-unit train");
 
-        assertNotNull(Layout.whyTooLongForThisRoute(route, standing),
+        assertNotNull(TrainFit.whyTooLongForThisRoute(route, standing),
             "a four-unit train was not refused TunnelLongPark, which holds 3");
     }
 

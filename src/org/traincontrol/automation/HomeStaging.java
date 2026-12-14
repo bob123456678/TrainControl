@@ -940,7 +940,7 @@ public final class HomeStaging
 
         final Map<String, Integer> ownBody = this.layout == null ? null
             : this.bodies.computeIfAbsent(java.util.Arrays.asList(from, loc, cameAlong),
-                key -> this.layout.bodyOfATrainAt(from, loc, (List<Edge>) key.get(2)));
+                key -> this.layout.fit().bodyOfATrainAt(from, loc, (List<Edge>) key.get(2)));
 
         Deque<Candidate> queue = new ArrayDeque<>();
         Map<String, List<Map<String, Accessory.accessorySetting>>> seen = new HashMap<>();
@@ -1015,7 +1015,7 @@ public final class HomeStaging
                 if (walksItsBody) this.spent += places;
 
                 // And not round a loop into its own tail (OB-294), as `Layout.isPathClear` asks; prefix-closed.
-                if (Layout.whyItWouldMeetItsOwnTail(route, loc, ownBody) != null) continue;
+                if (TrainFit.whyItWouldMeetItsOwnTail(route, loc, ownBody) != null) continue;
 
                 // Room is asked before the arrival is recorded: `alreadyReached` is a DOMINANCE test, so a short
                 // arrival recorded first would drop a longer one unmeasured.  Asked only where the runtime asks
@@ -1025,10 +1025,10 @@ public final class HomeStaging
                     // At the destination, the berth rule as well as the room (`Layout.whyABerthCannotHoldIt`, OB-073);
                     // the room as `measuredRoomAtTheEndOf`, not `whyTooLongForThisRoute`, which would be stricter
                     // (FR-087).
-                    Integer room = Layout.measuredRoomAtTheEndOf(route, loc);
+                    Integer room = TrainFit.measuredRoomAtTheEndOf(route, loc);
 
                     if (room != null && loc.getTrainLength() > room
-                        && !Layout.theApproachItselfHoldsIt(route, loc))
+                        && !TrainFit.theApproachItselfHoldsIt(route, loc))
                     {
                         continue;
                     }
@@ -1036,12 +1036,12 @@ public final class HomeStaging
                     // The station's stated capacity is not asked here: `canRest` ends with
                     // `at.validateTrainLength(loc)`.
 
-                    if (Layout.whyABerthCannotHoldIt(route, loc) != null) continue;
+                    if (TrainFit.whyABerthCannotHoldIt(route, loc) != null) continue;
                 }
                 else if (next.isReversing())
                 {
                     // Only a square the train turns at, as the runtime judges it (MT-333).
-                    Integer room = Layout.measuredRoomAtTheEndOf(route, loc);
+                    Integer room = TrainFit.measuredRoomAtTheEndOf(route, loc);
 
                     if (room != null && loc.getTrainLength() > room) continue;
                 }

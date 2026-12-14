@@ -102,9 +102,9 @@ public class testTheSuppliedManualTestFilesAreWhatTheySay
             "MT-470-legacy-measured.json has Atomic Routes ON, so loading it does not put the railway"
             + " in the state step 7 is about");
 
-        List<String> hasSome = unmeasured.unmeasuredTrackThatCouldBeReleased();
+        List<String> hasSome = unmeasured.fit().unmeasuredTrackThatCouldBeReleased();
 
-        List<String> hasNone = measured.unmeasuredTrackThatCouldBeReleased();
+        List<String> hasNone = measured.fit().unmeasuredTrackThatCouldBeReleased();
 
         assertFalse(hasSome.isEmpty(),
             "MT-470-legacy-unmeasured.json has nothing left unmeasured, so step 7's refusing half"

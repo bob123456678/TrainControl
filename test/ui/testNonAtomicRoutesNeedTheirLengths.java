@@ -131,7 +131,7 @@ public class testNonAtomicRoutesNeedTheirLengths
 
         try
         {
-            List<String> named = layout.unmeasuredTrackThatCouldBeReleased();
+            List<String> named = layout.fit().unmeasuredTrackThatCouldBeReleased();
 
             assertEquals(named.size(), 1,
                 "taking the length off " + rail.getName() + " should leave exactly one rail that could"
@@ -181,9 +181,9 @@ public class testNonAtomicRoutesNeedTheirLengths
         {
             train.setTrainLength(0);
 
-            assertEquals(layout.trainsWithNoLength(), java.util.Arrays.asList(train.getName()),
+            assertEquals(layout.fit().trainsWithNoLength(), java.util.Arrays.asList(train.getName()),
                 "the railway does not report " + train.getName() + " as having no train length: "
-                + layout.trainsWithNoLength());
+                + layout.fit().trainsWithNoLength());
 
             String why = ui.whyNonAtomicRoutesAreRefused();
 

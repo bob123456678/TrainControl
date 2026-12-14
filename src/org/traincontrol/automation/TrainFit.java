@@ -8,19 +8,28 @@ import java.util.Map;
 import java.util.Set;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.util.I18n;
+import java.util.LinkedHashMap;
 
 /**
  * Whether a train fits a route: the room at its end, a berth that would leave it across another road, and a loop
- * that would run it into its own tail (FR-136).  Every method is static and takes no lock.
+ * that would run it into its own tail (FR-136).  It takes no lock.
  */
-final class TrainFit
+public final class TrainFit
 {
-    private TrainFit()
+    private final Layout owner;
+
+    TrainFit(Layout owner)
     {
+        this.owner = owner;
     }
 
-    /** The body of `Layout.whyABerthCannotHoldIt`. */
-    static String whyABerthCannotHoldIt(List<Edge> path, Locomotive loc)
+    /**
+     * Why a parking berth cannot hold this train: it would lie across somebody else's road (Adam: "make a rule that
+     * parking berths cant block any other edges, but not make that check for active stations.").  The places claimed
+     * use the tail walk's arithmetic, written separately, so a change to one must check the other.  Shared metal only;
+     * null when it can, and where the build gave no places.  Pure, so the staging planner asks it too.
+     */
+    public static String whyABerthCannotHoldIt(List<Edge> path, Locomotive loc)
     {
         if (path == null || path.isEmpty() || loc == null) return null;
 
@@ -108,7 +117,11 @@ final class TrainFit
         return null;
     }
 
-    /** The body of `Layout.whyItWouldMeetItsOwnTail(List, Locomotive, Map)`. */
+    /**
+     * Why this train would run into its own tail on this route, given where its body lies (OB-294; Adam: "the check
+     * should pass if the train would be gone").  The head may come back to a place only once the tail has left it;
+     * only measured track binds.
+     */
     static String whyItWouldMeetItsOwnTail(List<Edge> path, Locomotive loc, Map<String, Integer> reach)
     {
         if (path == null || path.isEmpty() || loc == null || loc.getTrainLength() == null || loc.getTrainLength() <= 0)
@@ -333,8 +346,12 @@ final class TrainFit
         return keys.size();
     }
 
-    /** The body of `Layout.whyTooLongForThisRoute`. */
-    static String whyTooLongForThisRoute(List<Edge> path, Locomotive loc)
+    /**
+     * Why this train does not fit anywhere this path would put it to rest, or null (MT-262): the destination and any
+     * square it turns at (MT-333).  The one predicate for "it does not fit", over the station's stated capacity and
+     * the measured track into it.
+     */
+    public static String whyTooLongForThisRoute(List<Edge> path, Locomotive loc)
     {
         if (path == null || path.isEmpty() || loc == null) return null;
 
@@ -378,14 +395,14 @@ final class TrainFit
 
             // A station autonomy may choose takes a train its measured route in holds (FR-087; OB-207): it only ever
             // ALLOWS, the room rule above having already refused.  `whyABerthCannotHoldIt` is the other half.
-            if (berth && Layout.theApproachItselfHoldsIt(ordered.subList(0, i + 1), loc)) continue;
+            if (berth && TrainFit.theApproachItselfHoldsIt(ordered.subList(0, i + 1), loc)) continue;
 
             if (here == null || berth)
             {
                 // THE BOUND THAT REFUSED: at a station autonomy may choose, the route in was asked too, and it is the
                 // larger of the two; quoting the room past the switch said the square holds less than it does.
                 int refusedAt = berth && ending != null && ending.isAutoDestination()
-                    ? Math.max(room, Layout.measuredRouteIn(ordered)) : room;
+                    ? Math.max(room, TrainFit.measuredRouteIn(ordered)) : room;
 
                 return I18n.f("autolayout.errorTrainTooLongForBerth", loc.getName(),
                     Layout.placeNameOf(ending), refusedAt, loc.getTrainLength());
@@ -398,8 +415,11 @@ final class TrainFit
         return null;
     }
 
-    /** The body of `Layout.measuredRoomAtTheEndOf`. */
-    static Integer measuredRoomAtTheEndOf(List<Edge> path, Locomotive loc)
+    /**
+     * The measured room a train has to stand in at the end of this path (MT-262), prefixes included, so a mid-route
+     * turn is asked by the same walk.  Pure.  Null where the question does not arise: unmeasured is unknown, not zero.
+     */
+    public static Integer measuredRoomAtTheEndOf(List<Edge> path, Locomotive loc)
     {
         if (loc == null || loc.getTrainLength() == null || loc.getTrainLength() <= 0) return null;
 
@@ -457,5 +477,228 @@ final class TrainFit
 
         // No switch anywhere on the route, so nothing bounds where the train may stand except the route itself.
         return room;
+    }
+
+    /**
+     * The length of the square an edge arrives on, which its sensor reports the head entering: the edge's last place,
+     * 0 where it records none, never more than the edge.
+     */
+    static int arrivingSquare(Edge edge)
+    {
+        List<Integer> lengths = edge == null ? null : edge.getPlaceLengths();
+
+        if (lengths == null || lengths.isEmpty()) return 0;
+
+        Integer last = lengths.get(lengths.size() - 1);
+
+        return last == null ? 0 : Math.max(0, Math.min(last, edge.getLength()));
+    }
+
+    /**
+     * Whether an edge the head has passed may be handed back: reported clear, and unlocked.  Neither may rest on a
+     * guess about the tail: "cannot be known" means "the train is still there", except on a path with nothing measured.
+     *
+     * @param pathIsUnmeasured whether nothing on this path is measured (`pathIsUnmeasured`), computed over the whole
+     *        path before the run
+     * @param behind how far the head has traveled since the END of the edge in question
+     * @param trainLength the train's length, or null
+     * @return whether the tail is provably clear of it
+     */
+    public static boolean tailHasProvablyPassed(boolean pathIsUnmeasured, int behind,
+        Integer trainLength)
+    {
+        // A property of the whole path, asked once: a running total would read unmeasured until the first measured
+        // edge.
+        if (pathIsUnmeasured) return true;
+
+        int length = trainLength == null ? 0 : trainLength;
+
+        return behind >= length;
+    }
+
+    /**
+     * Whether nothing on this path is measured (Edge.isMeasured), so such a path holds its edges, the safe direction.
+     */
+    static boolean pathIsUnmeasured(List<Edge> path)
+    {
+        for (Edge edge : path)
+        {
+            if (edge != null && edge.isMeasured()) return false;
+        }
+
+        return true;
+    }
+
+    /**
+     * The track non-atomic mode could release under a train: the atomic-routes gate's question.  Non-atomic mode is
+     * unsafe only where a whole path is unmeasured, so these are the unmeasured rails from whose far end an active
+     * destination is reachable over unmeasured track alone.  An answered 0 is a measure (Adam: "0 lengths count as
+     * measures, so non-atomic should be allowed").  Relies on every path ending at a destination (bfs,
+     * HomeStaging.firstClearRoute).  Returns the rails named by the two places each joins,
+     */
+    public java.util.List<String> unmeasuredTrackThatCouldBeReleased()
+    {
+        java.util.List<Edge> unmeasured = new java.util.ArrayList<>();
+
+        for (Edge edge : owner.edges.values())
+        {
+            if (edge == null || edge.getStart() == null || edge.getEnd() == null) continue;
+
+            if (edge.isMeasured()) continue;
+
+            unmeasured.add(edge);
+        }
+
+        // The points from which an active destination is reachable over unmeasured track, walked back from each
+        // destination.
+        Set<String> reaches = new LinkedHashSet<>();
+
+        java.util.List<Point> frontier = new java.util.ArrayList<>();
+
+        for (Point p : owner.points.values())
+        {
+            if (p != null && p.isDestination() && p.isActive() && reaches.add(p.getName())) frontier.add(p);
+        }
+
+        while (!frontier.isEmpty())
+        {
+            Point here = frontier.remove(frontier.size() - 1);
+
+            for (Edge edge : unmeasured)
+            {
+                if (edge.getEnd() != here) continue;
+
+                Point back = edge.getStart();
+
+                // Not through a point a path may not run through.
+                if (back == null || !back.isActive()) continue;
+
+                if (reaches.add(back.getName())) frontier.add(back);
+            }
+        }
+
+        Set<String> rails = new LinkedHashSet<>();
+
+        for (Edge edge : unmeasured)
+        {
+            // The rail can be released only if the rest of the way to a destination is unmeasured too.
+            if (!reaches.contains(edge.getEnd().getName())) continue;
+
+            String from = Layout.placeNameOf(edge.getStart());
+            String to = Layout.placeNameOf(edge.getEnd());
+
+            rails.add(from.compareTo(to) <= 0 ? from + " - " + to : to + " - " + from);
+        }
+
+        java.util.List<String> out = new java.util.ArrayList<>(rails);
+
+        java.util.Collections.sort(out);
+
+        return out;
+    }
+
+    /**
+     * Every locomotive autonomy would run, with its train length, 0 where it has none (MT-533); by name,
+     * alphabetically.
+     */
+    public java.util.Map<String, Integer> trainLengths()
+    {
+        java.util.Map<String, Integer> out = new java.util.TreeMap<>();
+
+        for (Locomotive loc : owner.getLocomotivesToRun())
+        {
+            if (loc == null) continue;
+
+            out.put(loc.getName(), loc.getTrainLength() == null ? 0 : loc.getTrainLength());
+        }
+
+        return new java.util.LinkedHashMap<>(out);
+    }
+
+    /**
+     * The locomotives autonomy would run that have no train length: the other half of what makes non-atomic mode
+     * unsafe, since with a length of 0 an edge is handed back with the whole train on it.  Names, alphabetically.
+     */
+    public java.util.List<String> trainsWithNoLength()
+    {
+        java.util.List<String> out = new java.util.ArrayList<>();
+
+        for (Locomotive loc : owner.getLocomotivesToRun())
+        {
+            if (loc == null) continue;
+
+            if (loc.getTrainLength() == null || loc.getTrainLength() <= 0) out.add(loc.getName());
+        }
+
+        java.util.Collections.sort(out);
+
+        return out;
+    }
+
+    /**
+     * Whether a station autonomy may choose takes this train because the measured route in holds it (FR-087).  It only
+     * allows, where the room rule refused, never beyond measuredRouteIn.  `path` ends at the square the train rests on.
+     */
+    public static boolean theApproachItselfHoldsIt(List<Edge> path, Locomotive loc)
+    {
+        if (path == null || path.isEmpty() || loc == null) return false;
+
+        if (loc.getTrainLength() == null || loc.getTrainLength() <= 0) return false;
+
+        Point ending = path.get(path.size() - 1).getEnd();
+
+        // isAutoDestination is "Can Be Chosen In Full Autonomy".
+        if (ending == null || !ending.isAutoDestination()) return false;
+
+        return loc.getTrainLength() <= measuredRouteIn(path);
+    }
+
+    /**
+     * How much measured track the route in holds, counted back from where it ends (FR-087): leg by leg while each is
+     * measured, an answered 0 counting nothing (Adam: "we can't possibly have positive lengths everywhere because the
+     * tracks just aren't that long."), and never back past a square the train turns at.  0 for none.
+     */
+    public static int measuredRouteIn(List<Edge> path)
+    {
+        if (path == null) return 0;
+
+        int held = 0;
+
+        for (int i = path.size() - 1; i >= 0; i--)
+        {
+            if (i < path.size() - 1 && path.get(i).getEnd() != null && path.get(i).getEnd().isReversing()) break;
+
+            int leg = path.get(i).getLength();
+
+            if (leg <= 0 && !path.get(i).isMeasured()) break;
+
+            held += Math.max(0, leg);
+        }
+
+        return held;
+    }
+
+    /**
+     * Where a train's body lies at a Point, with how far behind the head each place begins (OB-294): along the road
+     * given (a Return Home plan's), else what the Point records.
+     */
+    Map<String, Integer> bodyOfATrainAt(Point standing, Locomotive loc, List<Edge> road)
+    {
+        Map<String, Integer> reach = new LinkedHashMap<>();
+
+        if (standing == null || loc == null || loc.getTrainLength() == null || loc.getTrainLength() <= 0) return reach;
+
+        if (road != null && !road.isEmpty())
+        {
+            owner.walkOneTail(standing, loc, owner.entrySideOf(road.get(road.size() - 1), standing), road,
+                new LinkedHashMap<Edge, Locomotive>(), new LinkedHashMap<String, Locomotive>(), reach);
+        }
+        else
+        {
+            owner.walkOneTail(standing, loc, standing.getArrivedFrom(), standing.getArrivedAlong(),
+                new LinkedHashMap<Edge, Locomotive>(), new LinkedHashMap<String, Locomotive>(), reach);
+        }
+
+        return reach;
     }
 }

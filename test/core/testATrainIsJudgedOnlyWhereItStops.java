@@ -17,6 +17,7 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.marklin.MarklinLocomotive;
+import org.traincontrol.automation.TrainFit;
 
 /**
  * A train is judged for room where it stops, and not at a square it only passes (MT-333): one measured unit past the
@@ -109,7 +110,7 @@ public class testATrainIsJudgedOnlyWhereItStops
             + " units rather than the one this class sets, so the train is not too long for it and"
             + " the refusal below would be testing nothing");
 
-        Integer atTheBerth = Layout.measuredRoomAtTheEndOf(route, train);
+        Integer atTheBerth = TrainFit.measuredRoomAtTheEndOf(route, train);
 
         assertNotNull(atTheBerth, "the berth at WestEnd is not measured at all, so the refusal below"
             + " could be the guard declining to judge rather than the route rule");
@@ -136,9 +137,9 @@ public class testATrainIsJudgedOnlyWhereItStops
             + " at Approach, where it does not stop.  Adam, MT-333: 'this switch blocking should only affect"
             + " berthes'");
 
-        assertNull(Layout.whyTooLongForThisRoute(theRouteFromBranchPlatformToWestEnd(), train),
+        assertNull(TrainFit.whyTooLongForThisRoute(theRouteFromBranchPlatformToWestEnd(), train),
             "the room rule refuses the route to WestEnd: '"
-            + Layout.whyTooLongForThisRoute(theRouteFromBranchPlatformToWestEnd(), train) + "'");
+            + TrainFit.whyTooLongForThisRoute(theRouteFromBranchPlatformToWestEnd(), train) + "'");
     }
 
     /**
@@ -158,7 +159,7 @@ public class testATrainIsJudgedOnlyWhereItStops
                 "a one-unit train is refused a route across one measured unit, so the rule is not"
                 + " comparing the train against the room - it is refusing the square");
 
-            assertNull(Layout.whyTooLongForThisRoute(theRouteFromBranchPlatformToWestEnd(), train),
+            assertNull(TrainFit.whyTooLongForThisRoute(theRouteFromBranchPlatformToWestEnd(), train),
                 "the rule refuses a train that exactly fits every stretch on its route, so the"
                 + " comparison is >= where Adam's is >");
         }

@@ -246,7 +246,7 @@ public class testTheRunDoorsShareOneStart
         assertNotNull(rail, "precondition: no rail of his railway reaches a station");
         rail.setLength(0);
         railway.setAtomicRoutes(false);
-        assertFalse(railway.unmeasuredTrackThatCouldBeReleased().isEmpty(), "precondition: every rail has a length, so"
+        assertFalse(railway.fit().unmeasuredTrackThatCouldBeReleased().isEmpty(), "precondition: every rail has a length, so"
             + " the gate has nothing to say");
 
         final String key = I18n.t("autolayout.warnAtomicRoutesKeptOn");

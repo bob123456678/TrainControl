@@ -12,7 +12,7 @@ import org.traincontrol.util.I18n;
  * Nothing here takes a lock: a caller holding the railway's monitor still holds it.  A call from one of these methods
  * to another stays here, never out through the railway's delegator, which would come straight back.
  */
-final class LayoutExplanations
+public final class LayoutExplanations
 {
     private final Layout owner;
 
@@ -195,9 +195,9 @@ final class LayoutExplanations
                 // `isPathClear` and the staging planner ask both; asking only the first reported a berth refused on the
                 // second as "Set not to be chosen automatically".  The berth rule is asked only of a route the train
                 // fits down, because the length refusal is the blunter fact.
-                String tooLong = Layout.whyTooLongForThisRoute(path, loc);
+                String tooLong = TrainFit.whyTooLongForThisRoute(path, loc);
 
-                String foulsARoad = tooLong == null ? Layout.whyABerthCannotHoldIt(path, loc) : null;
+                String foulsARoad = tooLong == null ? TrainFit.whyABerthCannotHoldIt(path, loc) : null;
 
                 // AND THE THIRD: round a loop into its own tail (OB-294), as physical as the other two.
                 String ownTail = tooLong == null && foulsARoad == null ? owner.whyItWouldMeetItsOwnTail(path, loc) : null;
