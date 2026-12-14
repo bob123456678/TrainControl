@@ -8,8 +8,9 @@ import java.util.Map;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.base.Accessory.accessoryDecoderType;
 import org.traincontrol.base.LayoutDiagram;
-import support.Diagrams;
+import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import static org.testng.Assert.*;
 
 /**
@@ -27,10 +28,10 @@ public class testSetupLengths
         folder.deleteOnExit();
 
         LayoutDiagram page = new LayoutDiagram("main", 9, 4, null, null);
-        Diagrams.feedback(page, 1, 1, 5, 11);
-        Diagrams.straight(page, 2, 1);
-        Diagrams.straight(page, 3, 1);
-        Diagrams.feedback(page, 4, 1, 6, 12);
+        page.addComponent(componentType.FEEDBACK, 1, 1, 0, 0, 5, 11, accessoryDecoderType.MM2, null);
+        page.addComponent(componentType.STRAIGHT, 2, 1, 0, 0, 0, 0, accessoryDecoderType.MM2, null);
+        page.addComponent(componentType.STRAIGHT, 3, 1, 0, 0, 0, 0, accessoryDecoderType.MM2, null);
+        page.addComponent(componentType.FEEDBACK, 4, 1, 0, 0, 6, 12, accessoryDecoderType.MM2, null);
         page.setPageId("1");
 
         session = new AutonomySession(folder);
