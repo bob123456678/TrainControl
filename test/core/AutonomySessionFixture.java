@@ -278,7 +278,7 @@ abstract class AutonomySessionFixture
     {
         java.util.List<String> subjects = new java.util.ArrayList<>();
 
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.check())
+        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
         {
             if (finding.getMessageKey().equals(messageKey)) subjects.add(finding.getSubject());
         }
@@ -288,7 +288,7 @@ abstract class AutonomySessionFixture
 
     boolean hasFinding(String messageKey)
     {
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.check())
+        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
         {
             if (finding.getMessageKey().equals(messageKey)) return true;
         }
@@ -389,7 +389,7 @@ abstract class AutonomySessionFixture
     {
         int seen = 0;
 
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.check())
+        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
         {
             if (finding.getMessageKey().equals(messageKey) && square.equals(finding.getTile())) seen++;
         }
@@ -413,7 +413,7 @@ abstract class AutonomySessionFixture
 
     org.traincontrol.automationui.AutonomyChecks.Finding findingFor(String messageKey)
     {
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.check())
+        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
         {
             if (finding.getMessageKey().equals(messageKey)) return finding;
         }
@@ -540,7 +540,7 @@ abstract class AutonomySessionFixture
         session.setPointFlag(far, AutonomyBuilder.CAN_REVERSE, true);
         session.rebuild();
 
-        assertFalse(session.check().stream().anyMatch(f -> "autosetup.ui.checkStationAtTheEndOfALine".equals(f.getMessageKey())),
+        assertFalse(session.checks().check().stream().anyMatch(f -> "autosetup.ui.checkStationAtTheEndOfALine".equals(f.getMessageKey())),
             "precondition: trains still may not turn at the line's ends, so the built railway has no route to read");
     }
 

@@ -286,7 +286,7 @@ final class EditorClicks
         TileKey target = panel.annotations.leaderOf(tile);
 
         // An s88 square's click opens Station Settings (OB-472); nor a link, nor stationless track (OB-353)
-        if (panel.session.isSensorSquare(target) || isALink(target) || panel.session.reachesNoStation(target)) return false;
+        if (panel.session.isSensorSquare(target) || isALink(target) || panel.session.checks().reachesNoStation(target)) return false;
 
         Map<RouteId, TilePorts.Route> routes = panel.session.getRoutes(target);
 
@@ -335,7 +335,7 @@ final class EditorClicks
         }
 
         // Nor stationless track (OB-353), which draws no arrows
-        if (panel.session.reachesNoStation(target))
+        if (panel.session.checks().reachesNoStation(target))
         {
             panel.say(panel.hint, I18n.t("autosetup.ui.infoNoStationHasNoDirection"));
             return;

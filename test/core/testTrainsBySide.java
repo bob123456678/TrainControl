@@ -1005,7 +1005,7 @@ public class testTrainsBySide
     {
         List<String> out = new ArrayList<>();
 
-        for (AutonomyChecks.Finding finding : session.check())
+        for (AutonomyChecks.Finding finding : session.checks().check())
         {
             if (AutonomyChecks.TRAINS_CANNOT_TURN.equals(finding.getMessageKey()) && approach.equals(finding.getTile()))
             {
@@ -1020,7 +1020,7 @@ public class testTrainsBySide
     {
         int out = 0;
 
-        for (AutonomyChecks.Finding finding : session.check())
+        for (AutonomyChecks.Finding finding : session.checks().check())
         {
             if (AutonomyChecks.TRAINS_CANNOT_TURN.equals(finding.getMessageKey())) out++;
         }

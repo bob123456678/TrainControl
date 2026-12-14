@@ -1623,7 +1623,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         boolean reported = false;
 
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.check())
+        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
         {
             if (!org.traincontrol.automationui.AutonomyChecks.DUPLICATE_LOCOMOTIVE
                 .equals(finding.getMessageKey())) continue;
@@ -1663,7 +1663,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         session.rebuild();
 
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.check())
+        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
         {
             assertFalse(org.traincontrol.automationui.AutonomyChecks.DUPLICATE_LOCOMOTIVE
                 .equals(finding.getMessageKey()),

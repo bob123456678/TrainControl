@@ -92,7 +92,7 @@ public class testAMovedTileCarriesItsSetup
 
         assertNotEquals(from, to, "the move has to go somewhere else");
 
-        int errorsBefore = session.errorCount();
+        int errorsBefore = session.checks().errorCount();
 
         Set<String> reportedBefore = errors(session);
 
@@ -202,7 +202,7 @@ public class testAMovedTileCarriesItsSetup
 
         if (isolated)
         {
-            assertEquals(finished.errorCount(), errorsBefore,
+            assertEquals(finished.checks().errorCount(), errorsBefore,
                 "the round trip left the setup with errors it did not start with");
         }
         else
@@ -232,7 +232,7 @@ public class testAMovedTileCarriesItsSetup
     {
         Set<String> out = new LinkedHashSet<>();
 
-        for (AutonomyChecks.Finding finding : session.check())
+        for (AutonomyChecks.Finding finding : session.checks().check())
         {
             if (finding.getSeverity() == AutonomyChecks.Severity.ERROR)
             {

@@ -450,7 +450,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
         points.put(new TileKey(first.getName(), 1, 1).toString(),
             new org.json.JSONObject().put("loc", new org.json.JSONObject().put("name", "BR 218")));
 
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.check())
+        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
         {
             assertFalse("other".equals(finding.getTile() == null ? null : finding.getTile().getPage()),
                 "a page the user switched off raised " + finding.getSeverity() + " "
@@ -470,7 +470,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
 
         boolean refused = false;
 
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.check())
+        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
         {
             if (org.traincontrol.automationui.AutonomyChecks.DUPLICATE_LOCOMOTIVE.equals(
                 finding.getMessageKey()))

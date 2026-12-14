@@ -366,7 +366,7 @@ public class testTheHomeLabelIsDrawnOnce
         // WHAT THE CHECK SAYS: the station drawn twice, once, and nothing else
         List<org.traincontrol.automationui.AutonomyChecks.Finding> reported = new ArrayList<>();
 
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.check())
+        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
         {
             if (org.traincontrol.automationui.AutonomyChecks.STATION_NAMED_TWICE.equals(finding.getMessageKey()))
             {

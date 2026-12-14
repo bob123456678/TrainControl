@@ -1079,7 +1079,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
         // OUT, AS THE MENU DOES IT
         session.setPageExcluded("second", true);
         session.save();
-        session.check();
+        session.checks().check();
         session.captureFromLayout(running.toString());
 
         // BACK IN, AS THE EDITOR'S BOX DOES IT: the page, and the rebuild

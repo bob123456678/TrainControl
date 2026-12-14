@@ -405,7 +405,7 @@ public class testTheArrowsTellTheWholeStory
      */
     static String hidden(AutonomySession on, TileKey square)
     {
-        if (on.getGraph().crossingPartner(square) != null || on.reachesNoStation(square)) return null;
+        if (on.getGraph().crossingPartner(square) != null || on.checks().reachesNoStation(square)) return null;
 
         Set<Side> green = arrows(on, square);
 

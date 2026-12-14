@@ -910,7 +910,7 @@ public final class SetupLengths
      */
     Map<TileKey, int[]> runInsShorterThanTheBerth()
     {
-        return runInFigures(null, owner.builtForInspection(), null);
+        return runInFigures(null, owner.checks().builtForInspection(), null);
     }
 
     /**

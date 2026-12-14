@@ -292,7 +292,7 @@ public class testThePlatformNoticeKnowsWhatATrainIsRefusedAt extends AutonomySes
         org.traincontrol.automationui.AutonomyChecks.Finding notice = findingFor(RUN_IN_AT_A_PLATFORM_REFUSED);
 
         assertNotNull(notice, "the platform is set to 6 and the way in from the station behind it measures 4, so a train"
-            + " of 5 from there is refused - and the notice does not say so: " + session.check());
+            + " of 5 from there is refused - and the notice does not say so: " + session.checks().check());
 
         assertEquals(notice.getDetail(), 2, "the room past the switch is still the notice's {3}");
 
@@ -336,11 +336,11 @@ public class testThePlatformNoticeKnowsWhatATrainIsRefusedAt extends AutonomySes
         session.rebuild();
 
         assertNotNull(runInNotice(), "precondition: the room past the switch is 2 and the maximum 6, so a run-in notice"
-            + " is due: " + session.check());
+            + " is due: " + session.checks().check());
 
         assertNull(findingFor(RUN_IN_AT_A_PLATFORM_REFUSED), "no train is started at the copy of the station behind"
             + " that heads for the platform - trains may not arrive at it from the west - and the notice gives a figure"
-            + " for a train setting off from it: " + session.check());
+            + " for a train setting off from it: " + session.checks().check());
 
         // THE CONTROL: the west side open, that copy is a station, and a train set off from it is refused above 4.
         session.setBarredArrivals(behind, java.util.EnumSet.noneOf(org.traincontrol.automationui.TilePorts.Side.class));
@@ -349,7 +349,7 @@ public class testThePlatformNoticeKnowsWhatATrainIsRefusedAt extends AutonomySes
         org.traincontrol.automationui.AutonomyChecks.Finding refused = findingFor(RUN_IN_AT_A_PLATFORM_REFUSED);
 
         assertTrue(refused != null && refused.getThird() == 4, "with the west side open a train set off from the station"
-            + " behind is refused above 4, the way in from it, and the notice does not say so: " + session.check());
+            + " behind is refused above 4, the way in from it, and the notice does not say so: " + session.checks().check());
     }
 
     /**
@@ -380,12 +380,12 @@ public class testThePlatformNoticeKnowsWhatATrainIsRefusedAt extends AutonomySes
         session.rebuild();
 
         assertNotNull(runInNotice(), "precondition: the room past the switch is 2 and the maximum 6, so a run-in notice"
-            + " is due: " + session.check());
+            + " is due: " + session.checks().check());
 
         org.traincontrol.automationui.AutonomyChecks.Finding refused = findingFor(RUN_IN_AT_A_PLATFORM_REFUSED);
 
         assertTrue(refused != null && refused.getThird() == 5, "a train set off from the station two sensors back is"
-            + " refused above 5 - 2, then 1, the switch and 2 - and the notice does not say so: " + session.check());
+            + " refused above 5 - 2, then 1, the switch and 2 - and the notice does not say so: " + session.checks().check());
     }
 
     /**
@@ -897,7 +897,7 @@ public class testThePlatformNoticeKnowsWhatATrainIsRefusedAt extends AutonomySes
 
         for (String[] edge : edges) edgeList.put(new org.json.JSONObject().put("start", edge[0]).put("end", edge[1]));
 
-        java.util.Set<TileKey> squares = org.traincontrol.automationui.AutonomySession.berthsATrainCanBackInto(
+        java.util.Set<TileKey> squares = org.traincontrol.automationui.SetupChecks.berthsATrainCanBackInto(
             new org.json.JSONObject().put("points", pointList).put("edges", edgeList), tiles);
 
         java.util.Set<String> names = new java.util.HashSet<>();

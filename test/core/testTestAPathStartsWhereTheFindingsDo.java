@@ -41,7 +41,7 @@ public class testTestAPathStartsWhereTheFindingsDo extends AutonomySessionFixtur
         session.rebuild();
 
         assertTrue(subjectsOf(AutonomyChecks.STATION_REACHES_NOTHING).contains("Middle"),
-            "precondition: the check does not say Middle reaches nothing: " + session.check());
+            "precondition: the check does not say Middle reaches nothing: " + session.checks().check());
 
         String[] legs = testAPath(middle, west);
 
@@ -84,7 +84,7 @@ public class testTestAPathStartsWhereTheFindingsDo extends AutonomySessionFixtur
         assertEquals(session.arrivalSides(middle), Arrays.asList(Side.E), "precondition: Middle is not reached from the east only");
 
         assertTrue(subjectsOf(AutonomyChecks.STATION_REACHES_NOTHING).contains("Middle"),
-            "precondition: the check does not say Middle reaches nothing: " + session.check());
+            "precondition: the check does not say Middle reaches nothing: " + session.checks().check());
 
         String[] legs = testAPath(middle, east);
 
@@ -144,7 +144,7 @@ public class testTestAPathStartsWhereTheFindingsDo extends AutonomySessionFixtur
 
         assertTrue(subjectsOf(AutonomyChecks.STATION_REACHES_NOTHING).contains("WestEnd"),
             "the check does not say WestEnd reaches nothing, though its only way on throws a switch both ways: "
-                + session.check());
+                + session.checks().check());
     }
 
     /**
@@ -173,7 +173,7 @@ public class testTestAPathStartsWhereTheFindingsDo extends AutonomySessionFixtur
         assertFalse(nothing.contains("Middle"), "control: the check says Middle reaches nothing: " + nothing);
 
         assertTrue(nothing.contains("WestEnd"), "the check does not say WestEnd reaches nothing, though its only way to"
-            + " Middle passes another copy of Middle: " + session.check());
+            + " Middle passes another copy of Middle: " + session.checks().check());
     }
 
     /**
@@ -432,7 +432,7 @@ public class testTestAPathStartsWhereTheFindingsDo extends AutonomySessionFixtur
                 new org.json.JSONObject(frozen.buildConfigurationForInspection()), frozen.builder(null).tilesByName())
                 .bySquare();
 
-            java.util.Map<TileKey, java.util.Set<Side>> arrivals = frozen.startingArrivals();
+            java.util.Map<TileKey, java.util.Set<Side>> arrivals = frozen.checks().startingArrivals();
 
             java.util.List<TileKey> stations = new java.util.ArrayList<>();
 

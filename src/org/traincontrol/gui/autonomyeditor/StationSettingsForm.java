@@ -981,7 +981,7 @@ final class StationSettingsForm
 
             // The last way in cannot be shut: unticking one at a time is the same as barring a single-sided station
             allow.setEnabled(live && ways.size() > 1 && (barred.contains(side)
-                || session.arrivalsCanBeClosed(window.tile, Collections.singleton(side))));
+                || session.checks().arrivalsCanBeClosed(window.tile, Collections.singleton(side))));
 
             allow.setToolTipText(ways.size() != 1 ? null : TooltipText.wrapped(I18n.f("autosetup.ui.hintOneWayIn", sideName)));
 

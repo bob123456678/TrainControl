@@ -3331,6 +3331,7 @@ public class testEditorSurfaceRules
         String[][] parts = {
             { "public class AutonomySession\n", "session." },
             { "public final class SetupLengths\n", "session.lengths()." },
+            { "public final class SetupChecks\n", "session.checks()." },
         };
 
         java.util.List<String> out = new java.util.ArrayList<>();

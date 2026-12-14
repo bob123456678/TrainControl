@@ -312,7 +312,7 @@ final class EditorWhy extends SettledQuestion
     {
         int count = 0;
 
-        for (AutonomyChecks.Finding finding : editor.session.check())
+        for (AutonomyChecks.Finding finding : editor.session.checks().check())
         {
             if (finding.getSeverity() == AutonomyChecks.Severity.ERROR) count++;
         }
@@ -574,7 +574,7 @@ final class EditorWhy extends SettledQuestion
         }
 
         // Autonomy's route each way, else one only a hand send can take, drawn purple (FR-221)
-        Map<TileKey, Set<org.traincontrol.automationui.TilePorts.Side>> arrivals = editor.session.startingArrivals();
+        Map<TileKey, Set<org.traincontrol.automationui.TilePorts.Side>> arrivals = editor.session.checks().startingArrivals();
 
         List<GraphReducer.ReducedEdge> there = editor.session.testPathForAutonomy(editor.testFrom, tile, arrivals);
         List<GraphReducer.ReducedEdge> back = editor.session.testPathForAutonomy(tile, editor.testFrom, arrivals);

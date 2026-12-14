@@ -55,7 +55,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
         assertEquals(session.getCaptionTarget(tile), tile,
             "the imported station is not labelled on its own square");
 
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.check())
+        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
         {
             assertFalse(org.traincontrol.automationui.AutonomyChecks.UNLABELLED_STATION
                 .equals(finding.getMessageKey()) && tile.equals(finding.getTile()),
@@ -80,7 +80,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
 
         boolean found = false;
 
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.check())
+        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
         {
             if (!org.traincontrol.automationui.AutonomyChecks.UNLABELLED_STATION
                 .equals(finding.getMessageKey())) continue;
@@ -130,7 +130,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
         once.open(Arrays.asList(page));
         once.rebuild();
 
-        assertTrue(shownTwice(once).isEmpty(), "a station shown once is reported as shown twice: " + once.check());
+        assertTrue(shownTwice(once).isEmpty(), "a station shown once is reported as shown twice: " + once.checks().check());
 
         // THE EDIT: a second caption for the station, written into the file by hand
         File setup = new File(layout, "config/autonomy/setup.json");
@@ -155,7 +155,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
 
         List<org.traincontrol.automationui.AutonomyChecks.Finding> found = shownTwice(edited);
 
-        assertEquals(found.size(), 1, "a station shown in two places is not reported exactly once: " + edited.check());
+        assertEquals(found.size(), 1, "a station shown in two places is not reported exactly once: " + edited.checks().check());
 
         org.traincontrol.automationui.AutonomyChecks.Finding finding = found.get(0);
 
@@ -177,13 +177,13 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
         assertFalse(said.contains("Nebenbahnhof"), "the sentence names a station that is shown once: " + said);
 
         // and it is one more thing to fix before the setup runs, not just a line in a list
-        assertEquals(edited.errorCount(), once.errorCount() + 1, "the setup is not refused for it");
+        assertEquals(edited.checks().errorCount(), once.checks().errorCount() + 1, "the setup is not refused for it");
 
         // A square that is no station now is not drawn, so it is not shown twice
         edited.getStore().setStation(station, false);
 
         assertTrue(shownTwice(edited).isEmpty(), "captions kept for a square that is no station are reported as shown"
-            + " twice, though nothing is drawn: " + edited.check());
+            + " twice, though nothing is drawn: " + edited.checks().check());
     }
 
     /**
@@ -223,7 +223,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
 
         List<org.traincontrol.automationui.AutonomyChecks.Finding> found = shownTwice(session);
 
-        assertEquals(found.size(), 2, "not one finding for each station named twice: " + session.check());
+        assertEquals(found.size(), 2, "not one finding for each station named twice: " + session.checks().check());
 
         for (org.traincontrol.automationui.AutonomyChecks.Finding finding : found)
         {
@@ -239,7 +239,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
         session.setCaption(second, null);
 
         assertEquals(shownTwice(session).size(), 1, "stopping the extra captions did not clear the station: "
-            + session.check());
+            + session.checks().check());
 
         assertEquals(shownTwice(session).get(0).getAbout(), other, "it cleared the wrong station's finding");
 
@@ -247,7 +247,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
         session.setCaption(new TileKey("main", 4, 3), other);
 
         assertTrue(shownTwice(session).isEmpty(), "showing the station on one square did not take it off the others: "
-            + session.check());
+            + session.checks().check());
     }
 
     /**
@@ -272,7 +272,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
         session.rebuild();
 
         assertTrue(session.isCaptionDrawn(station), "a station's only caption, on its own square, is not drawn");
-        assertTrue(shownTwice(session).isEmpty(), "precondition: " + session.check());
+        assertTrue(shownTwice(session).isEmpty(), "precondition: " + session.checks().check());
 
         // AND BESIDE IT: drawn once, beside, and no error
         session.getStore().setCaption(beside, station);
@@ -284,13 +284,13 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
         assertEquals(session.drawnCaptionsFor(station), Arrays.asList(beside), "the station is not drawn exactly once");
 
         assertTrue(shownTwice(session).isEmpty(), "a station named on its own square and beside it is drawn once, and is"
-            + " reported as drawn twice: " + session.check());
+            + " reported as drawn twice: " + session.checks().check());
 
         // A SECOND ONE BESIDE IT: two names, drawn twice, and the station's own square is not one of the places
         session.getStore().setCaption(further, station);
         session.rebuild();
 
-        assertEquals(shownTwice(session).size(), 1, "two captions beside the station are not reported: " + session.check());
+        assertEquals(shownTwice(session).size(), 1, "two captions beside the station are not reported: " + session.checks().check());
 
         assertEquals(new LinkedHashSet<>(shownTwice(session).get(0).getRelated()),
             new LinkedHashSet<>(Arrays.asList(beside, further)), "the places are not the two beside the station");
@@ -315,13 +315,13 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
         session.getStore().setCaption(new TileKey("gone", 1, 1), station);
         session.rebuild();
 
-        assertTrue(shownTwice(session).isEmpty(), "a caption on a page that is gone is reported: " + session.check());
+        assertTrue(shownTwice(session).isEmpty(), "a caption on a page that is gone is reported: " + session.checks().check());
 
         // THE CONTROL: the same station with a second caption that is on a page, is reported
         session.getStore().setCaption(new TileKey("main", 1, 3), station);
         session.rebuild();
 
-        assertEquals(shownTwice(session).size(), 1, "precondition: a second real caption is not reported: " + session.check());
+        assertEquals(shownTwice(session).size(), 1, "precondition: a second real caption is not reported: " + session.checks().check());
         assertEquals(shownTwice(session).get(0).getAbout(), station, "it was reported for the wrong station");
         assertEquals(shownTwice(session).get(0).getCount(), 2, "the caption on the page that is gone was counted");
     }
@@ -368,10 +368,10 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
         List<org.traincontrol.automationui.AutonomyChecks.Finding> found = shownTwice(session);
 
         assertNotNull(findingFor(found, alone), "a sensor with no track, marked a station and drawn twice, is not reported: "
-            + session.check());
+            + session.checks().check());
 
         assertNotNull(findingFor(found, left), "a station on a page left out of autonomy, drawn twice on a page that is drawn,"
-            + " is not reported: " + session.check());
+            + " is not reported: " + session.checks().check());
     }
 
     /**
@@ -410,17 +410,17 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
         List<org.traincontrol.automationui.AutonomyChecks.Finding> found = shownTwice(session);
 
         assertNull(findingFor(found, shut), "a station unnamed and out of service is reported for a name nothing draws: "
-            + session.check());
+            + session.checks().check());
 
         assertNotNull(findingFor(found, open), "an unnamed station in service, drawing its dash twice, is not reported: "
-            + session.check());
+            + session.checks().check());
 
         // NAMED, it keeps its caption however it is switched
         session.setPointName(shut, "Gesperrt");
         session.rebuild();
 
         assertNotNull(findingFor(shownTwice(session), shut), "a named station out of service is not reported: "
-            + session.check());
+            + session.checks().check());
     }
 
     /**
@@ -447,7 +447,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
 
         List<org.traincontrol.automationui.AutonomyChecks.Finding> found = shownTwice(session);
 
-        assertEquals(found.size(), 1, "precondition: " + session.check());
+        assertEquals(found.size(), 1, "precondition: " + session.checks().check());
 
         org.traincontrol.automationui.AutonomyChecks.Finding finding = found.get(0);
 
@@ -476,12 +476,12 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
         session.getStore().setCaption(new TileKey("second", 1, 3), station);
         session.rebuild();
 
-        assertEquals(shownTwice(session).size(), 1, "precondition: the station named twice is not reported: " + session.check());
+        assertEquals(shownTwice(session).size(), 1, "precondition: the station named twice is not reported: " + session.checks().check());
 
         session.setPageExcluded("second", true);
         session.rebuild();
 
-        assertTrue(shownTwice(session).isEmpty(), "a station on a page left out of autonomy is reported: " + session.check());
+        assertTrue(shownTwice(session).isEmpty(), "a station on a page left out of autonomy is reported: " + session.checks().check());
     }
 
     /**
@@ -515,7 +515,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
         assertEquals(session.drawnCaptionsFor(station).size(), 2, "the station is not drawn on both pages: "
             + session.drawnCaptionsFor(station));
 
-        assertTrue(shownTwice(session).isEmpty(), "a station drawn once on each of two pages is reported: " + session.check());
+        assertTrue(shownTwice(session).isEmpty(), "a station drawn once on each of two pages is reported: " + session.checks().check());
 
         // THE OTHER PAGE LEFT OUT OF AUTONOMY: nothing there is drawn, and the own caption is
         session.setPageExcluded("second", true);
@@ -561,7 +561,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
 
         assertEquals(session.drawnCaptionsFor(station).size(), 2, "precondition: the station is not drawn on both pages");
         assertTrue(shownTwice(session).isEmpty(), "a caption beside the station on each of two pages is reported: "
-            + session.check());
+            + session.checks().check());
 
         // TWO ON ITS OWN PAGE, ONE ON THE OTHER
         session.getStore().setCaption(hereTwo, station);
@@ -569,7 +569,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
 
         List<org.traincontrol.automationui.AutonomyChecks.Finding> found = shownTwice(session);
 
-        assertEquals(found.size(), 1, "two on the station's page and one on another are not one finding: " + session.check());
+        assertEquals(found.size(), 1, "two on the station's page and one on another are not one finding: " + session.checks().check());
         assertEquals(found.get(0).getCount(), 2, "the finding counts the lone caption on the other page");
 
         assertEquals(found.get(0).getRelated(), Arrays.asList(hereOne, hereTwo),
@@ -582,7 +582,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
 
         found = shownTwice(session);
 
-        assertEquals(found.size(), 1, "two on the other page and one on the station's are not one finding: " + session.check());
+        assertEquals(found.size(), 1, "two on the other page and one on the station's are not one finding: " + session.checks().check());
 
         assertEquals(found.get(0).getRelated(), Arrays.asList(thereOne, thereTwo),
             "the finding does not name exactly the other page's two");
@@ -599,7 +599,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
         session.setPageExcluded("second", true);
         session.rebuild();
 
-        assertTrue(shownTwice(session).isEmpty(), "two captions on a page left out of autonomy are reported: " + session.check());
+        assertTrue(shownTwice(session).isEmpty(), "two captions on a page left out of autonomy are reported: " + session.checks().check());
 
         session.setPageExcluded("second", false);
         session.getStore().setCaption(thereOne, null);
@@ -608,7 +608,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
         session.getStore().setCaption(new TileKey("gone", 1, 2), station);
         session.rebuild();
 
-        assertTrue(shownTwice(session).isEmpty(), "two captions on a page that is gone are reported: " + session.check());
+        assertTrue(shownTwice(session).isEmpty(), "two captions on a page that is gone are reported: " + session.checks().check());
     }
 
     /**
@@ -642,7 +642,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
 
         List<org.traincontrol.automationui.AutonomyChecks.Finding> found = shownTwice(session);
 
-        assertEquals(found.size(), 2, "precondition: " + session.check());
+        assertEquals(found.size(), 2, "precondition: " + session.checks().check());
 
         assertEquals(found.get(0).getAbout(), early, "the stations are not listed in reading order: " + found);
 
@@ -700,7 +700,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
             assertEquals(session.captionsFor(notShown), new LinkedHashSet<>(Arrays.asList(new TileKey("main", 4, 2))),
                 "the import did not give a station shown nowhere the file's caption");
 
-            assertTrue(shownTwice(session).isEmpty(), "the import left the setup with an error: " + session.check());
+            assertTrue(shownTwice(session).isEmpty(), "the import left the setup with an error: " + session.checks().check());
         }
         finally
         {
@@ -795,7 +795,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
                 new LinkedHashSet<>(Arrays.asList(new TileKey("main", 1, 3), new TileKey("second", 3, 2))),
                 "the import did not keep the other page's caption and skip the second on the station's page");
 
-            assertTrue(shownTwice(session).isEmpty(), "the import left the setup with an error: " + session.check());
+            assertTrue(shownTwice(session).isEmpty(), "the import left the setup with an error: " + session.checks().check());
         }
         finally
         {
@@ -984,7 +984,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
     {
         List<org.traincontrol.automationui.AutonomyChecks.Finding> out = new ArrayList<>();
 
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : from.check())
+        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : from.checks().check())
         {
             if (org.traincontrol.automationui.AutonomyChecks.STATION_NAMED_TWICE.equals(finding.getMessageKey()))
             {

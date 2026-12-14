@@ -185,7 +185,7 @@ public class testReturnHomeSetsTheSwitchesOnTheWayHome
 
         final org.traincontrol.automationui.AutonomySession session = ((TrainControlUI) model.getGUI()).getAutonomySession();
 
-        assertTrue(!session.hasErrors(), "precondition: the setup cannot be run: " + session.check());
+        assertTrue(!session.checks().hasErrors(), "precondition: the setup cannot be run: " + session.checks().check());
 
         if (!model.getPowerState()) model.go();
 

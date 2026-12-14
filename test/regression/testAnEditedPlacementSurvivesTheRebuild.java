@@ -1605,7 +1605,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
             boolean reported = false;
 
-            for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.check())
+            for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
             {
                 if (org.traincontrol.automationui.AutonomyChecks.FACING_IMPOSSIBLE.equals(finding.getMessageKey())
                     && beta.equals(finding.getTile())
@@ -1616,7 +1616,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
             }
 
             assertTrue(reported, "the train recorded on Beta, which no copy of it can hold, is not reported as an error: "
-                + session.check());
+                + session.checks().check());
         }
         finally
         {
@@ -1649,7 +1649,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
             directBothRoadsBesideBeta(session, org.traincontrol.automationui.TileGraph.Direction.TOWARD_A);
 
-            for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.check())
+            for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
             {
                 assertFalse(org.traincontrol.automationui.AutonomyChecks.FACING_IMPOSSIBLE.equals(finding.getMessageKey())
                     && beta.equals(finding.getTile()), "an error about Beta, where the setup's record says " + MOVED
@@ -1765,7 +1765,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
             directBothRoadsBesideBeta(session, org.traincontrol.automationui.TileGraph.Direction.TOWARD_B);
 
-            for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.check())
+            for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
             {
                 assertFalse(org.traincontrol.automationui.AutonomyChecks.FACING_IMPOSSIBLE.equals(finding.getMessageKey())
                     && beta.equals(finding.getTile()), "an error about the facing the setup recorded for " + MOVED
@@ -1851,7 +1851,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
             String named = null;
 
-            for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.check())
+            for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
             {
                 if (org.traincontrol.automationui.AutonomyChecks.NO_TRAIN_LENGTH.equals(finding.getMessageKey())
                     && gamma.equals(finding.getTile()))

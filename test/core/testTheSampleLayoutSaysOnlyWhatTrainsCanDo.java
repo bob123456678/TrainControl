@@ -129,7 +129,7 @@ public class testTheSampleLayoutSaysOnlyWhatTrainsCanDo
 
         List<String> said = new ArrayList<>();
 
-        for (AutonomyChecks.Finding finding : session.check())
+        for (AutonomyChecks.Finding finding : session.checks().check())
         {
             if (AutonomyChecks.EXIT_GUARD_ON_THE_WAY_IN.equals(finding.getMessageKey())) said.add(finding.toString());
         }
@@ -165,7 +165,7 @@ public class testTheSampleLayoutSaysOnlyWhatTrainsCanDo
 
         List<String> said = new ArrayList<>();
 
-        for (AutonomyChecks.Finding finding : session.check())
+        for (AutonomyChecks.Finding finding : session.checks().check())
         {
             if (AutonomyChecks.isArrivalTrapped(finding.getMessageKey())) said.add(finding.toString());
         }
@@ -447,7 +447,7 @@ public class testTheSampleLayoutSaysOnlyWhatTrainsCanDo
     {
         List<AutonomyChecks.Finding> shared = new ArrayList<>();
 
-        for (AutonomyChecks.Finding finding : session.check())
+        for (AutonomyChecks.Finding finding : session.checks().check())
         {
             if (AutonomyChecks.SENSOR_ADDRESS_SHARED.equals(finding.getMessageKey())) shared.add(finding);
         }

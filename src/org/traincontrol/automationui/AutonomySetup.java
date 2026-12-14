@@ -534,7 +534,7 @@ public final class AutonomySetup
                 refuse(!s.getStore().isStation(tile(s)) ? I18n.t("autolayout.rules.notAStation")
                     : !s.arrivalSides(tile(s)).contains(side) ? I18n.t("autosetup.ui.stationPicCannot")
                     : allowed || s.getBarredArrivals(tile(s)).contains(side)
-                        || s.arrivalsCanBeClosed(tile(s), Collections.singleton(side)) ? null
+                        || s.checks().arrivalsCanBeClosed(tile(s), Collections.singleton(side)) ? null
                     : I18n.f("autosetup.ui.hintOneWayIn", I18n.t("autosetup.ui.side" + side.name())));
                 s.setArrivalAllowed(tile(s), side, allowed);
             });

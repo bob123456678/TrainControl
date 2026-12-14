@@ -144,6 +144,7 @@ public class testNoSelfRecursiveWrappers
     /** The session's parts (FR-343), each with the accessor call that stands for its field: rows of COLLABORATORS. */
     private static final String[][] SESSION_PARTS = {
         { "lengths()", "SetupLengths" },
+        { "checks()", "SetupChecks" },
     };
 
     /**
