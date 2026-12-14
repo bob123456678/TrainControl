@@ -3750,7 +3750,7 @@ public class testEditorSurfaceRules
                 - 1;
         }
 
-        assertTrue(old <= pin, old + " JOptionPane.show and new JOptionPane calls outside gui.util.Dialogs, over the pin"
+        assertTrue(old <= pin, old + " calls of JOptionPane's show methods and new JOptionPane outside gui.util.Dialogs, over the pin"
             + " of " + pin + ": open a new dialog with Dialogs, which hangs it off the window the operator works in");
     }
 
