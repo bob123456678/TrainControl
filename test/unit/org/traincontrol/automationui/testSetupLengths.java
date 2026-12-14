@@ -28,10 +28,15 @@ public class testSetupLengths
         folder.deleteOnExit();
 
         LayoutDiagram page = new LayoutDiagram("main", 9, 4, null, null);
-        page.addComponent(componentType.FEEDBACK, 1, 1, 0, 0, 5, 11, accessoryDecoderType.MM2, null);
-        page.addComponent(componentType.STRAIGHT, 2, 1, 0, 0, 0, 0, accessoryDecoderType.MM2, null);
-        page.addComponent(componentType.STRAIGHT, 3, 1, 0, 0, 0, 0, accessoryDecoderType.MM2, null);
-        page.addComponent(componentType.FEEDBACK, 4, 1, 0, 0, 6, 12, accessoryDecoderType.MM2, null);
+
+        for (int x = 1; x <= 4; x++)
+        {
+            boolean sensor = x == 1 || x == 4;
+
+            page.addComponent(sensor ? componentType.FEEDBACK : componentType.STRAIGHT, x, 1, 0, 0, sensor ? x + 4 : 0,
+                sensor ? x + 10 : 0, accessoryDecoderType.MM2, null);
+        }
+
         page.setPageId("1");
 
         session = new AutonomySession(folder);

@@ -102,9 +102,6 @@ public class testNoSelfRecursiveWrappers
             "AutonomySession", "owner." },
         { "sessionRuns", "src/org/traincontrol/automationui/SessionRuns.java", "SessionRuns", SESSION,
             "AutonomySession", "owner." },
-        // The session's parts are reached through their accessor (FR-343), so the accessor's call stands for the field
-        { "lengths()", "src/org/traincontrol/automationui/SetupLengths.java", "SetupLengths", SESSION,
-            "AutonomySession", "owner." },
         { "selectionOps", "src/org/traincontrol/gui/layouteditor/LayoutEditorSelection.java", "LayoutEditorSelection", EDITOR,
             "LayoutEditor", "editor." },
         { "reshapeOps", "src/org/traincontrol/gui/layouteditor/LayoutEditorReshape.java", "LayoutEditorReshape", EDITOR,
@@ -144,6 +141,11 @@ public class testNoSelfRecursiveWrappers
             "TrainControlUI", "ui." },
     };
 
+    /** The session's parts (FR-343), each with the accessor call that stands for its field: rows of COLLABORATORS. */
+    private static final String[][] SESSION_PARTS = {
+        { "lengths()", "SetupLengths" },
+    };
+
     /**
      * A delegator and the collaborator it hands to do not call each other for ever (FR-136): a StackOverflowError the
      * compiler accepts.  Methods are told apart by name AND number of arguments.
@@ -155,7 +157,15 @@ public class testNoSelfRecursiveWrappers
     @Test
     public void testADelegatorAndItsCollaboratorDoNotCallEachOtherForEver() throws Exception
     {
-        for (String[] each : COLLABORATORS)
+        List<String[]> rows = new ArrayList<>(java.util.Arrays.asList(COLLABORATORS));
+
+        for (String[] part : SESSION_PARTS)
+        {
+            rows.add(new String[] { part[0], "src/org/traincontrol/automationui/" + part[1] + ".java", part[1], SESSION,
+                "AutonomySession", "owner." });
+        }
+
+        for (String[] each : rows)
         {
             assertTrue(new File(each[3]).isFile(), "cannot find " + new File(each[3]).getAbsolutePath());
 
