@@ -3452,9 +3452,9 @@ public class testAutonomyDiagramMonitor
 
     /**
      * A double-curve sensor's arrival chevrons keep off its direction arrows and each other (MT-714): each is pushed
-     * away from its OWN curve, two sharing a free corner nearer the middles of their sides.
+     * away from its OWN curve.  Its ways in are its contact curve's two ends (D487 A), open, barred or mixed.
      *
-     * MUTATION: push the chevrons the fixed way round again; or as far along as on any other square.
+     * MUTATION: push the chevrons the fixed way round again, and this fails.
      */
     @Test
     public void testADoubleCurvesArrivalArrowsKeepOffItsArrowsAndEachOther()
@@ -3466,11 +3466,13 @@ public class testAutonomyDiagramMonitor
                 List<org.traincontrol.automationui.TilePorts.Route> roads = org.traincontrol.automationui.TilePorts.ports(
                     componentType.FEEDBACK_DOUBLE_CURVE, orientation, 0);
 
-                for (boolean allowed : new boolean[] {true, false})
-                {
-                    List<TileAnnotation.Arrival> every = new ArrayList<>();
+                org.traincontrol.automationui.TilePorts.Route contact = org.traincontrol.automationui.TilePorts.contactRoad(
+                    componentType.FEEDBACK_DOUBLE_CURVE, orientation);
 
-                    for (Side side : Side.values()) every.add(new TileAnnotation.Arrival(side, allowed));
+                for (int open = 0; open < 4; open++)
+                {
+                    List<TileAnnotation.Arrival> every = Arrays.asList(new TileAnnotation.Arrival(contact.getA(),
+                        (open & 1) == 1), new TileAnnotation.Arrival(contact.getB(), (open & 2) == 2));
 
                     // the arrows: every side's, both ways shown; the chevrons: drawn over roads that say nothing
                     boolean[][] arrows = ink(new TileAnnotation(marksOf(roads, TileGraph.Direction.TOWARD_A), -1, false,
@@ -3495,9 +3497,9 @@ public class testAutonomyDiagramMonitor
                     assertTrue(chevronInk > 0, "precondition: no chevrons drawn at " + size + " pixels");
 
                     assertTrue(over <= chevronInk / 50, "the double curve's arrival chevrons, turned " + orientation + ", "
-                        + (allowed ? "open" : "barred") + ", at " + size + " pixels lie over its direction arrows: " + over
-                        + " of their " + chevronInk + " pixels - Adam: \"when a double curve with a s88 has arrival"
-                        + " directions set, the arrow icons may overlap\"");
+                        + every + ", at " + size + " pixels lie over its direction arrows: " + over + " of their "
+                        + chevronInk + " pixels (D487 A: its station is its contact curve only) - Adam: \"when a double"
+                        + " curve with a s88 has arrival directions set, the arrow icons may overlap\"");
 
                     int alone = 0;
 
@@ -3508,9 +3510,9 @@ public class testAutonomyDiagramMonitor
                         for (boolean[] column : single) for (boolean on : column) if (on) alone++;
                     }
 
-                    assertTrue(chevronInk >= alone * 0.97, "two of the double curve's arrival chevrons, turned "
-                        + orientation + ", " + (allowed ? "open" : "barred") + ", at " + size + " pixels lie over each other: "
-                        + chevronInk + " pixels drawn together against " + alone + " one at a time");
+                    assertTrue(chevronInk >= alone * 0.97, "the double curve's two arrival chevrons, turned " + orientation
+                        + ", " + every + ", at " + size + " pixels lie over each other: " + chevronInk + " pixels drawn"
+                        + " together against " + alone + " one at a time (D487 A: its station is its contact curve only)");
                 }
             }
         }
@@ -3554,5 +3556,378 @@ public class testAutonomyDiagramMonitor
         }
 
         return on;
+    }
+
+    /**
+     * A side trains may arrive by is marked as large as one they may not (OB-607): the yellow triangle reaches as far
+     * as the gray chevron's stroke, on a diagram square and in the station picture, at every size and at 150%.  Strokes
+     * are left unsnapped (`STROKE_PURE`), so the renderer's rounding of the gray stroke is not what is measured.
+     *
+     * MUTATION: in `TileAnnotation.paintArrival`, fill and edge the bare triangle again and this fails.
+     */
+    @Test
+    public void testAnAllowedArrivalIsAsLargeAsABarredOne()
+    {
+        for (double scale : new double[] {1, 1.5})
+        {
+            for (int size = 20; size <= 60; size += 4)
+            {
+                final int span = size;
+
+                for (Side side : Side.values())
+                {
+                    double[][] marks = new double[2][];
+
+                    for (int i = 0; i < 2; i++)
+                    {
+                        TileAnnotation square = new TileAnnotation(null, -1, false, null, false, false, false, null, false,
+                            Arrays.asList(new TileAnnotation.Arrival(side, i == 0)));
+
+                        marks[i] = extent(scale, span, g -> square.paint(g, span, span));
+                    }
+
+                    assertSameSize(marks, "on a " + size + "-pixel square at " + scale + "x, side " + side);
+
+                    double[] heading = {side == Side.W ? 1 : side == Side.E ? -1 : 0,
+                        side == Side.N ? 1 : side == Side.S ? -1 : 0};
+
+                    for (int i = 0; i < 2; i++)
+                    {
+                        boolean allowed = i == 0;
+
+                        marks[i] = extent(scale, span, g -> TileAnnotation.paintArrival(g,
+                            TileAnnotation.arrivalShape(span / 2.0, span / 2.0, heading,
+                                new double[] {-heading[1], heading[0]}, span), allowed, span));
+                    }
+
+                    assertSameSize(marks, "in the station picture at " + size + " at " + scale + "x, from " + side);
+                }
+            }
+        }
+    }
+
+    /** Allowed (first) and barred arrival marks' widths and heights agree within a pixel. */
+    private static void assertSameSize(double[][] marks, String where)
+    {
+        assertTrue(marks[1][0] > 0, "precondition: no barred arrival mark drawn " + where);
+
+        assertTrue(Math.abs(marks[0][0] - marks[1][0]) <= 1 && Math.abs(marks[0][1] - marks[1][1]) <= 1,
+            String.format("the allowed arrival is %.1f x %.1f pixels and the barred one %.1f x %.1f %s - Adam: \"can we"
+            + " make the yellow (incoming trains allowed) arrow be the same size as the gray one?\"", marks[0][0],
+            marks[0][1], marks[1][0], marks[1][1], where));
+    }
+
+    /**
+     * How wide and high a painting on a clear square is, to a fraction of a pixel: each column's (row's) most covered
+     * pixel counts its coverage.
+     */
+    private static double[] extent(double scale, int size, java.util.function.Consumer<java.awt.Graphics2D> painting)
+    {
+        int side = (int) Math.ceil(size * scale);
+
+        java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(side, side,
+            java.awt.image.BufferedImage.TYPE_INT_ARGB);
+
+        java.awt.Graphics2D g = image.createGraphics();
+
+        try
+        {
+            g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+            g.setRenderingHint(java.awt.RenderingHints.KEY_STROKE_CONTROL, java.awt.RenderingHints.VALUE_STROKE_PURE);
+            g.scale(scale, scale);
+
+            painting.accept(g);
+        }
+        finally
+        {
+            g.dispose();
+        }
+
+        double[] extent = new double[2];
+
+        for (int a = 0; a < side; a++)
+        {
+            int column = 0, row = 0;
+
+            for (int b = 0; b < side; b++)
+            {
+                column = Math.max(column, image.getRGB(a, b) >>> 24);
+                row = Math.max(row, image.getRGB(b, a) >>> 24);
+            }
+
+            extent[0] += column / 255.0;
+            extent[1] += row / 255.0;
+        }
+
+        return extent;
+    }
+
+    /**
+     * Each way into a station is marked at its own end of the track (OB-607, Adam on D487: "can we rearrange arrows so
+     * that the confusing view of G and H isn't possible?"): in a quarter of the square on that side, no two in one
+     * quarter or over each other, and none over the station's mark.  Every station shape and turn (a double curve's
+     * station is its contact curve, D487 A), every way in open or barred alone and both, at 30 and 60 pixels, with no
+     * direction arrows (the editor's Arrivals and None views), every road's arrows (Show All) and the track diagram's.
+     *
+     * MUTATION: in `TileAnnotation.offsetCollidesWithTrack`, know the track from the arrows alone again, and this fails.
+     */
+    @Test
+    public void testEachWayInIsMarkedAtItsOwnEnd() throws Exception
+    {
+        List<String> wrong = new ArrayList<>();
+
+        for (StationSquare square : StationSquare.every())
+        {
+            boolean[][] badge = square.badgeInk();
+
+            for (int view = 0; view < 3; view++)
+            {
+                for (List<TileAnnotation.Arrival> ways : square.waysIn())
+                {
+                    int alone = 0, over = 0;
+                    List<String> quarters = new ArrayList<>();
+
+                    for (TileAnnotation.Arrival way : ways)
+                    {
+                        double[] middle = new double[3];
+                        boolean[][] ink = square.ink(view, Arrays.asList(way));
+
+                        for (int x = 0; x < square.size; x++)
+                        {
+                            for (int y = 0; y < square.size; y++)
+                            {
+                                if (!ink[x][y]) continue;
+
+                                middle[0] += x;
+                                middle[1] += y;
+                                middle[2]++;
+
+                                if (badge[x][y]) over++;
+                            }
+                        }
+
+                        alone += (int) middle[2];
+
+                        String quarter = (middle[1] / middle[2] < square.size / 2.0 ? "N" : "S")
+                            + (middle[0] / middle[2] < square.size / 2.0 ? "W" : "E");
+
+                        if (!quarter.contains(way.getSide().name()) || quarters.contains(quarter))
+                        {
+                            wrong.add(square + ", view " + view + ", " + ways + ": " + way + " in the " + quarter
+                                + " quarter, after " + quarters);
+                        }
+
+                        quarters.add(quarter);
+                    }
+
+                    int together = count(square.ink(view, ways));
+
+                    if (over > 0) wrong.add(square + ", view " + view + ", " + ways + ": " + over + " pixels over the badge");
+
+                    if (together < alone * 0.97)
+                    {
+                        wrong.add(square + ", view " + view + ", " + ways + ": " + together + " pixels together against "
+                            + alone + " one at a time");
+                    }
+                }
+            }
+        }
+
+        assertTrue(wrong.isEmpty(), "a way in is not marked at its own end of the track, apart from the others and the"
+            + " station's mark - Adam: \"can we rearrange arrows so that the confusing view of G and H isn't possible?\"\n  "
+            + String.join("\n  ", wrong.subList(0, Math.min(8, wrong.size()))) + "\n  (" + wrong.size() + " in all)");
+    }
+
+    /**
+     * No way into a station lies on its rail (OB-607, D490 A: arrows step off the rail in every view), on the same
+     * squares, ways in and views as `testEachWayInIsMarkedAtItsOwnEnd`: none visibly changes a pixel inside the track
+     * art (one whose neighbors are all track too), so touching the rail's edge is allowed and lying on it is not.
+     *
+     * MUTATION: put a straight's way in a quarter of the square from its middle again, and this fails.
+     */
+    @Test
+    public void testNoWayInLiesOnItsRail() throws Exception
+    {
+        List<String> wrong = new ArrayList<>();
+
+        for (StationSquare square : StationSquare.every())
+        {
+            for (int view = 0; view < 3; view++)
+            {
+                for (List<TileAnnotation.Arrival> ways : square.waysIn())
+                {
+                    boolean[][] ink = square.ink(view, ways);
+                    int on = 0;
+
+                    for (int x = 0; x < square.size; x++)
+                    {
+                        for (int y = 0; y < square.size; y++) if (ink[x][y] && square.insideTheRail(x, y)) on++;
+                    }
+
+                    if (on > 0) wrong.add(square + ", view " + view + ", " + ways + ": " + on + " pixels");
+                }
+            }
+        }
+
+        assertTrue(wrong.isEmpty(), "a way in lies on its station's rail - Adam's ruling D490 A: arrows step off the"
+            + " rail in every view\n  " + String.join("\n  ", wrong.subList(0, Math.min(8, wrong.size()))) + "\n  ("
+            + wrong.size() + " in all)");
+    }
+
+    private static int count(boolean[][] pixels)
+    {
+        int n = 0;
+
+        for (boolean[] column : pixels) for (boolean on : column) if (on) n++;
+
+        return n;
+    }
+
+    /** A station square drawn over its own track art, as a station of its contact road (D487 A). */
+    private static final class StationSquare
+    {
+        final int size;
+        final String name;
+        final List<org.traincontrol.automationui.TilePorts.Route> roads;
+        final org.traincontrol.automationui.TilePorts.Route road;
+        final TileAnnotation.Badge badge;
+        final boolean curved;
+        final java.awt.image.BufferedImage art;
+
+        StationSquare(componentType type, int orientation, int size) throws java.io.IOException
+        {
+            this.size = size;
+            this.name = type + " turned " + orientation + " at " + size;
+            this.roads = org.traincontrol.automationui.TilePorts.ports(type, orientation, 0);
+            this.road = type == componentType.FEEDBACK_DOUBLE_CURVE
+                ? org.traincontrol.automationui.TilePorts.contactRoad(type, orientation) : roads.get(0);
+            this.badge = new TileAnnotation.Badge(true, false, false, false, true, road.getA(), road.getB());
+            this.curved = type != componentType.FEEDBACK;
+            this.art = org.traincontrol.base.LayoutDiagramComponent.toBufferedImage(
+                new org.traincontrol.base.LayoutDiagramComponent(type, 2, 3, orientation, 0, 12, 11,
+                    org.traincontrol.base.Accessory.accessoryDecoderType.MM2).getImage(size, true));
+        }
+
+        /** Straight, curve and double curve, each turned every way, at 30 and 60 pixels. */
+        static List<StationSquare> every() throws java.io.IOException
+        {
+            List<StationSquare> all = new ArrayList<>();
+
+            for (componentType type : new componentType[] {componentType.FEEDBACK, componentType.FEEDBACK_CURVE,
+                componentType.FEEDBACK_DOUBLE_CURVE})
+            {
+                for (int orientation = 0; orientation < 4; orientation++)
+                {
+                    for (int size : new int[] {30, 60}) all.add(new StationSquare(type, orientation, size));
+                }
+            }
+
+            return all;
+        }
+
+        /** Each end of the road alone, open and barred, and both together, open, barred and mixed. */
+        List<List<TileAnnotation.Arrival>> waysIn()
+        {
+            List<List<TileAnnotation.Arrival>> all = new ArrayList<>();
+
+            for (int open = 0; open < 4; open++)
+            {
+                TileAnnotation.Arrival a = new TileAnnotation.Arrival(road.getA(), (open & 1) == 1);
+                TileAnnotation.Arrival b = new TileAnnotation.Arrival(road.getB(), (open & 2) == 2);
+
+                all.add(Arrays.asList(a, b));
+
+                // each end alone: A open and barred, then B
+                all.add(Arrays.asList(new TileAnnotation.Arrival(open < 2 ? road.getA() : road.getB(), open % 2 == 1)));
+            }
+
+            return all;
+        }
+
+        /**
+         * The square as a view draws it: 0 with no arrows (the editor's Arrivals and None views), 1 every road's
+         * arrows (Show All), 2 the track diagram's, which draws only what is restricted.
+         */
+        java.awt.image.BufferedImage drawn(int view, List<TileAnnotation.Arrival> ways)
+        {
+            TileAnnotation annotation = new TileAnnotation(view == 0 ? null : marksOf(roads, view == 1
+                ? TileGraph.Direction.TOWARD_A : TileGraph.Direction.BOTH), -1, false, badge, false, curved, false, null,
+                view == 2, ways);
+
+            return onWhite(size, size, g ->
+            {
+                g.drawImage(art, 0, 0, null);
+                annotation.paint(g, size, size);
+            });
+        }
+
+        /** The pixels these ways in visibly change, by more than a quarter in a color. */
+        boolean[][] ink(int view, List<TileAnnotation.Arrival> ways)
+        {
+            java.awt.image.BufferedImage with = drawn(view, ways), without = drawn(view, null);
+            boolean[][] on = new boolean[size][size];
+
+            for (int x = 0; x < size; x++)
+            {
+                for (int y = 0; y < size; y++)
+                {
+                    int a = with.getRGB(x, y), b = without.getRGB(x, y);
+
+                    for (int shift = 0; shift < 24; shift += 8)
+                    {
+                        on[x][y] |= Math.abs((a >> shift & 0xFF) - (b >> shift & 0xFF)) > 64;
+                    }
+                }
+            }
+
+            return on;
+        }
+
+        /** The station's own mark: its blue pixels, drawn alone. */
+        boolean[][] badgeInk()
+        {
+            java.awt.image.BufferedImage drawn = onWhite(size, size, g -> new TileAnnotation(null, -1, false, badge,
+                false, curved, false, null, false, null).paint(g, size, size));
+            boolean[][] on = new boolean[size][size];
+
+            for (int x = 0; x < size; x++)
+            {
+                for (int y = 0; y < size; y++)
+                {
+                    java.awt.Color c = new java.awt.Color(drawn.getRGB(x, y));
+
+                    on[x][y] = c.getBlue() > c.getRed() + 60;
+                }
+            }
+
+            return on;
+        }
+
+        /** Whether this pixel and the eight round it are track: dark and solid in the art. */
+        boolean insideTheRail(int x, int y)
+        {
+            for (int i = x - 1; i <= x + 1; i++)
+            {
+                for (int j = y - 1; j <= y + 1; j++)
+                {
+                    if (i < 0 || j < 0 || i >= size || j >= size) continue;
+
+                    int rgb = art.getRGB(i, j);
+
+                    if (rgb >>> 24 < 128 || Math.max(rgb >> 16 & 0xFF, Math.max(rgb >> 8 & 0xFF, rgb & 0xFF)) >= 200)
+                    {
+                        return false;
+                    }
+                }
+            }
+
+            return true;
+        }
+
+        @Override
+        public String toString()
+        {
+            return name;
+        }
     }
 }

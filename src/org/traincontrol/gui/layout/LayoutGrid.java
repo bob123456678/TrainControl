@@ -536,6 +536,22 @@ public class LayoutGrid
             {
                 super.paintChildren(g);
 
+                // The ways into a station over the captions (OB-607), under the trains as on their own squares.
+                List<java.awt.Rectangle> pills = new ArrayList<>();
+                for (java.awt.Component child : getComponents())
+                {
+                    StationCaption caption = child instanceof StationCaption ? (StationCaption) child : null;
+                    java.awt.Rectangle pill = caption == null || !caption.isVisible() || "".equals(caption.getText())
+                        ? null : caption.drawnBounds();
+                    if (pill == null) continue;
+                    pill.translate(child.getX(), child.getY());
+                    pills.add(pill);
+                }
+
+                for (java.awt.Component child : getComponents())
+                {
+                    if (child instanceof LayoutLabel) ((LayoutLabel) child).paintArrivalsOverCaptions(g, pills);
+                }
                 for (java.awt.Component child : getComponents())
                 {
                     if (child instanceof LayoutLabel) ((LayoutLabel) child).paintTrainOverCaptions(g);

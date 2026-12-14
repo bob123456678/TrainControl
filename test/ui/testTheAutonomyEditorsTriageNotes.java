@@ -1093,7 +1093,7 @@ public class testTheAutonomyEditorsTriageNotes
 
             java.util.Set<String> editors = new java.util.TreeSet<>();
 
-            for (org.traincontrol.automationui.TileAnnotation.Arrival arrival : Components.onTheEventThread(() -> session.arrivalMarks(square, false)))
+            for (org.traincontrol.automationui.TileAnnotation.Arrival arrival : Components.onTheEventThread(() -> session.arrivalMarks(square)))
             {
                 editors.add(arrival.getSide().name());
             }

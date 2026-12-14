@@ -9225,7 +9225,7 @@ public class AutonomySession
             // Restricted only: open both ways is the default and nearly every square
             arrows,
             // Ingress arrows follow the same switch; `false` means only where something is restricted.
-            arrivals ? arrivalMarks(tile, false)
+            arrivals ? arrivalMarks(tile)
                 : new ArrayList<TileAnnotation.Arrival>());
     }
 
@@ -9289,10 +9289,10 @@ public class AutonomySession
     }
 
     /**
-     * A station's arrival marks in the order the build emits the copies, or none where there is nothing to say: with
-     * `always`, every arrival side of every station (the editor's view), else only stations that restrict something.
+     * A station's arrival marks in the order the build emits the copies, or none where there is nothing to say: only
+     * stations that restrict something, in every view (D488 A).
      */
-    public List<TileAnnotation.Arrival> arrivalMarks(TileKey tile, boolean always)
+    public List<TileAnnotation.Arrival> arrivalMarks(TileKey tile)
     {
         List<TileAnnotation.Arrival> out = new ArrayList<>();
 
@@ -9300,7 +9300,7 @@ public class AutonomySession
 
         Set<Side> barred = getBarredArrivals(tile);
 
-        if (!always && barred.isEmpty()) return out;
+        if (barred.isEmpty()) return out;
 
         for (Side side : arrivalSides(tile)) out.add(new TileAnnotation.Arrival(side, !barred.contains(side)));
 

@@ -666,6 +666,64 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
         }
     }
 
+    /**
+     * The editor's Station Arrivals view marks no way in at a station with nothing barred, as every other view (D488
+     * A); with a side barred it marks every side, and the station still offers every side under May arrive from.
+     *
+     * MUTATION: have the editor's Arrivals view mark every way in of every station again, and this fails.
+     */
+    @Test
+    public void testTheArrivalsViewMarksNoWayInWhereNothingIsBarred() throws Exception
+    {
+        final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel = anEditorOverATwoEndedStation();
+        final TileKey station = onMain(3, 1);
+
+        namedStationInSession(station, "Platform");
+        session.rebuild();
+
+        final List<Side> ways = session.arrivalSides(station);
+
+        assertTrue(ways.size() > 1, "precondition: the station has fewer than two ways in");
+
+        java.util.prefs.Preferences prefs =
+            org.traincontrol.util.Util.preferencesFor(org.traincontrol.gui.TrainControlUI.class);
+
+        final String key = "autonomyEditorDirections";
+
+        boolean had = prefs.get(key, null) != null;
+        int was = prefs.getInt(key, 1);
+
+        try
+        {
+            final List<List<TileAnnotation.Arrival>> drawn = new ArrayList<>();
+
+            for (Set<Side> barred : Arrays.asList(java.util.EnumSet.noneOf(Side.class), java.util.EnumSet.of(ways.get(0))))
+            {
+                session.setBarredArrivals(station, barred);
+
+                javax.swing.SwingUtilities.invokeAndWait(() ->
+                {
+                    panel.getShowDirections().setSelectedItem(org.traincontrol.util.I18n.t("autosetup.ui.directionsArrivals"));
+                    drawn.add(panel.annotationFor(station).getArrivals());
+                });
+            }
+
+            assertEquals(drawn.get(0), new ArrayList<TileAnnotation.Arrival>(), "the editor's Station Arrivals view"
+                + " marks the ways into a station with nothing barred - Adam's ruling D488 A: no arrival arrows at a"
+                + " station with nothing barred, like every other view");
+
+            assertEquals(drawn.get(1).size(), ways.size(), "control: with a side barred the Arrivals view does not mark"
+                + " every way in");
+
+            assertEquals(session.arrivalSides(station), ways, "the station no longer offers every side to bar");
+        }
+        finally
+        {
+            if (had) prefs.putInt(key, was);
+            else prefs.remove(key);
+        }
+    }
+
     /** A fresh autonomy editor panel on the main page, built on the event thread. */
     private org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel aPanel() throws Exception
     {

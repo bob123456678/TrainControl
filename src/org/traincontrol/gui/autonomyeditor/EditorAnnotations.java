@@ -119,8 +119,7 @@ final class EditorAnnotations
             new TileAnnotation(marks, length, outlined,
             badgeFor(tile), shaded, panel.session.isCurveSquare(tile), isPairedPortal(tile),
             panel.traces.get(tile), panel.directionsView() == 1,
-            ignored ? null
-                : panel.session.arrivalMarks(tile, panel.directionsView() == AutonomyEditorPanel.VIEW_ARRIVALS));
+            ignored ? null : panel.session.arrivalMarks(tile));
 
         // Unticked, a square autonomy ignores is left empty; picking a signal still grays the rest (FR-197).  A page left
         // out of autonomy stays drawn, so the user sees the page to put back (OB-500).

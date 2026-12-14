@@ -12,6 +12,8 @@ import org.testng.annotations.Test;
 import org.traincontrol.gui.layout.DiagramExport;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.base.LayoutDiagram;
+import org.traincontrol.base.LayoutDiagramComponent.componentType;
+import org.traincontrol.automationui.TileAnnotation;
 import org.traincontrol.marklin.MarklinControlStation;
 import support.Components;
 import support.Diagrams;
@@ -214,6 +216,9 @@ public class testDiagramLooksRight
                 onTheRun.add(tile.getX() + "," + tile.getY());
             }
 
+            // The export lays its grid out in a plain panel, whose flow layout sets it in by its gaps (OB-607)
+            java.awt.FlowLayout flow = (java.awt.FlowLayout) new javax.swing.JPanel().getLayout();
+
             for (int y = 0; y < drawn.getHeight(); y++)
             {
                 for (int x = 0; x < drawn.getWidth(); x++)
@@ -222,7 +227,7 @@ public class testDiagramLooksRight
 
                     if (now == bare.getRGB(x, y) || !isRunInk(now)) continue;
 
-                    String square = (x / 60) + "," + (y / 60);
+                    String square = Math.floorDiv(x - flow.getHgap(), 60) + "," + Math.floorDiv(y - flow.getVgap(), 60);
 
                     if (!onTheRun.contains(square)) strayed++;
 
@@ -5012,5 +5017,174 @@ public class testDiagramLooksRight
                     + " (FR-135)");
             }
         }
+    }
+
+    /**
+     * No caption hides a way into a station (OB-607): a straight and a curve station turned every way, at 30 and 60
+     * pixels, each end alone and both, open, barred and mixed, drawn as the editor's Arrivals view (no arrows), its
+     * Show All (every road's arrows) and the track diagram (its own) draw them, under a caption flat or on end on the
+     * station's square or any square round it.  Every pixel a way in paints solid keeps its color.
+     *
+     * MUTATION: drop the pass in `LayoutGrid.newDiagramContainer` that draws the ways in over the captions, and this
+     * fails.
+     */
+    @Test(timeOut = 240000)
+    public void testNoCaptionHidesAWayIn() throws Exception
+    {
+        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("painting a diagram needs a display");
+
+        java.util.List<String> hidden = new java.util.ArrayList<>();
+
+        for (componentType type : new componentType[] {componentType.FEEDBACK, componentType.FEEDBACK_CURVE})
+        {
+            for (int turned : new int[] {0, 1, 2, 3})
+            {
+                for (int size : new int[] {30, 60})
+                {
+                    org.traincontrol.base.LayoutDiagramComponent c = new org.traincontrol.base.LayoutDiagramComponent(
+                        type, 2, 2, turned, 0, 12, 11, org.traincontrol.base.Accessory.accessoryDecoderType.MM2);
+                    org.traincontrol.gui.layout.LayoutLabel.imageCache().putIfAbsent(c.getImageKey(size, false),
+                        c.getImage(size, false));
+
+                    org.traincontrol.gui.layout.LayoutLabel station = Components.onTheEventThread(() ->
+                        new org.traincontrol.gui.layout.LayoutLabel(c, null, size, null, false));
+
+                    // its picture is set in an invokeLater
+                    Components.drain(5);
+
+                    hidden.addAll(Components.onTheEventThread(() -> hiddenWaysIn(c, station, size)));
+                }
+            }
+        }
+
+        assertTrue(hidden.isEmpty(), "a caption hides part of a way into a station - the yellow arrow under"
+            + " TopMainR1Inter's name (OB-607)\n  " + String.join("\n  ", hidden.subList(0, Math.min(8, hidden.size())))
+            + "\n  (" + hidden.size() + " in all)");
+    }
+
+    /** What each caption hides of this station's ways in, as one line a case; a case with no solid pixel says so. */
+    private static java.util.List<String> hiddenWaysIn(org.traincontrol.base.LayoutDiagramComponent c,
+        org.traincontrol.gui.layout.LayoutLabel station, int size)
+    {
+        java.util.List<String> out = new java.util.ArrayList<>();
+        java.util.List<org.traincontrol.automationui.TilePorts.Route> roads =
+            org.traincontrol.automationui.TilePorts.ports(c.getType(), c.getOrientation(), 0);
+        org.traincontrol.automationui.TilePorts.Route road = roads.get(0);
+        TileAnnotation.Badge badge =
+            new TileAnnotation.Badge(true, false, false, false, true, road.getA(), road.getB());
+
+        javax.swing.JPanel grid = org.traincontrol.gui.layout.LayoutGrid.newDiagramContainer();
+        grid.setLayout(null);
+        grid.setSize(5 * size, 5 * size);
+        station.setBounds(2 * size, 2 * size, size, size);
+        grid.add(station);
+
+        org.traincontrol.gui.layout.StationCaption caption = new org.traincontrol.gui.layout.StationCaption();
+        caption.setFont(new java.awt.Font(org.traincontrol.gui.layout.StationCaption.LABEL_FONT, java.awt.Font.PLAIN,
+            size / 2));
+        caption.setText("TopMainR1Inter");
+        caption.setPill(true);
+        caption.setBackground(org.traincontrol.gui.layout.StationCaption.restingFill());
+        caption.setFont(caption.getFont().deriveFont(
+            caption.getFont().getSize2D() * org.traincontrol.gui.layout.StationCaption.FONT_SCALE));
+
+        for (int view = 0; view < 3; view++)
+        {
+            java.util.List<TileAnnotation.Mark> marks = new java.util.ArrayList<>();
+
+            for (org.traincontrol.automationui.TilePorts.Route each : roads)
+            {
+                marks.add(new TileAnnotation.Mark(each.getA(), each.getB(), view == 1
+                    ? org.traincontrol.automationui.TileGraph.Direction.TOWARD_A
+                    : org.traincontrol.automationui.TileGraph.Direction.BOTH));
+            }
+
+            for (int open = 0; open < 8; open++)
+            {
+                // both ends, open, barred and mixed; then each end alone, open and barred
+                java.util.List<TileAnnotation.Arrival> ways = open < 4
+                    ? java.util.Arrays.asList(new TileAnnotation.Arrival(road.getA(), (open & 1) == 1),
+                        new TileAnnotation.Arrival(road.getB(), (open & 2) == 2))
+                    : java.util.Collections.singletonList(
+                        new TileAnnotation.Arrival(open < 6 ? road.getA() : road.getB(), open % 2 == 1));
+
+                String name = c.getType() + " turned " + c.getOrientation() + " at " + size + ", view " + view + ", "
+                    + ways;
+
+                station.setAutonomyAnnotation(new TileAnnotation(view == 0 ? null : marks, -1, false, badge, false,
+                    c.getType() != componentType.FEEDBACK, false, null, view == 2, null));
+                BufferedImage bare = paintedOn(java.awt.Color.WHITE, grid, 5 * size, 5 * size);
+
+                station.setAutonomyAnnotation(new TileAnnotation(view == 0 ? null : marks, -1, false, badge, false,
+                    c.getType() != componentType.FEEDBACK, false, null, view == 2, ways));
+                BufferedImage drawn = paintedOn(java.awt.Color.WHITE, grid, 5 * size, 5 * size);
+
+                // the pixels a way in paints solid: in one of its colors, where the square alone is not
+                java.util.List<java.awt.Point> solid = new java.util.ArrayList<>();
+
+                for (int x = 2 * size; x < 3 * size; x++)
+                {
+                    for (int y = 2 * size; y < 3 * size; y++)
+                    {
+                        int rgb = drawn.getRGB(x, y);
+                        boolean mark = false;
+
+                        for (int colour : new int[] {0xFFCD00, 0x3C2D00, 0x8C8C8C}) mark |= within(rgb, colour, 8);
+
+                        if (mark && !within(rgb, bare.getRGB(x, y), 64)) solid.add(new java.awt.Point(x, y));
+                    }
+                }
+
+                if (solid.isEmpty()) out.add("precondition: no solid pixel of a way in, " + name);
+
+                for (int square = 0; square < 18; square++)
+                {
+                    int cx = 1 + square % 3, cy = 1 + square / 3 % 3;
+                    boolean onEnd = square >= 9;
+
+                    // placed as LayoutGrid places a caption on the square (cx, cy)
+                    int back = onEnd ? 0 : size, up = onEnd ? size : 0;
+
+                    caption.setRotated(onEnd);
+                    caption.setTileGeometry(size, back, up,
+                        org.traincontrol.gui.layout.StationCaption.captionOffset(size, caption.lineHeight()));
+
+                    java.awt.Dimension wide = caption.getPreferredSize();
+
+                    caption.setBounds(cx * size - back, cy * size - up, wide.width, wide.height);
+                    grid.add(caption, 0);
+
+                    BufferedImage under = paintedOn(java.awt.Color.WHITE, grid, 5 * size, 5 * size);
+
+                    grid.remove(caption);
+
+                    int lost = 0;
+
+                    for (java.awt.Point at : solid)
+                    {
+                        if (!within(under.getRGB(at.x, at.y), drawn.getRGB(at.x, at.y), 16)) lost++;
+                    }
+
+                    if (lost > 0)
+                    {
+                        out.add(name + ": " + lost + " of " + solid.size() + " pixels under a caption "
+                            + (onEnd ? "on end" : "flat") + " on the square " + (cx - 2) + "," + (cy - 2) + " from it");
+                    }
+                }
+            }
+        }
+
+        return out;
+    }
+
+    /** Whether two colors are within this many levels of each other in every channel. */
+    private static boolean within(int one, int other, int levels)
+    {
+        for (int shift = 0; shift < 24; shift += 8)
+        {
+            if (Math.abs((one >> shift & 0xFF) - (other >> shift & 0xFF)) > levels) return false;
+        }
+
+        return true;
     }
 }

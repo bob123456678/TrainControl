@@ -1,6 +1,7 @@
 package ui;
 
 import java.awt.Color;
+import java.awt.geom.Path2D;
 import java.awt.image.BufferedImage;
 import java.nio.file.Files;
 import java.util.Arrays;
@@ -36,11 +37,13 @@ import org.traincontrol.automationui.AutonomySession.WhichTrains;
 import org.traincontrol.automationui.TileGraph.Direction;
 import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.automationui.TileAnnotation;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.automationui.StationPreset;
 import org.traincontrol.gui.autonomyeditor.StationSettingsWindow;
+import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.gui.widgets.SegmentedControl;
@@ -6956,6 +6959,223 @@ public class testStationSettingsWindow
     private static String arrowSides(BufferedImage image, java.awt.Rectangle at)
     {
         return "G" + sidesIn(image, at, ONE_WAY_GREEN) + " R" + sidesIn(image, at, CLOSED_RED);
+    }
+
+    /**
+     * A way in trains may take, grown to the barred chevron's size, covers no more of the track's outline than it did
+     * (OB-607): on TopMainR1Inter and TopMainR2Inter, whose curves run beside it, on the track diagram at 30 and 60
+     * pixels and in Station Settings' picture.  The old mark is drawn here as it was, the triangle filled and edged
+     * with a span/22 stroke, where the unchanged barred chevron is drawn.
+     *
+     * MUTATION: in `TileAnnotation.paintArrival`, leave the allowed mark where the barred one is, and this fails.
+     */
+    @Test(timeOut = 240000)
+    public void testAWayInCoversNoMoreTrackThanItDid() throws Exception
+    {
+        List<String> more = new java.util.ArrayList<>();
+
+        for (String name : new String[] {"TopMainR1Inter", "TopMainR2Inter"})
+        {
+            TileKey square = Components.onTheEventThread(() -> support.AskingWindows.stationNamed(session, name));
+
+            List<TileAnnotation.Mark> roads = new java.util.ArrayList<>();
+            List<TilePorts.Side> sides = Components.onTheEventThread(() ->
+            {
+                for (TilePorts.Route road : session.getRoutes(square).values())
+                {
+                    roads.add(new TileAnnotation.Mark(road.getA(), road.getB(), Direction.BOTH));
+                }
+
+                return session.arrivalSides(square);
+            });
+
+            for (int size : new int[] {30, 60})
+            {
+                BufferedImage art = trackArt(square, size);
+
+                for (TilePorts.Side side : sides)
+                {
+                    Path2D head = whereTheBarredOneIs(roads, side, size);
+
+                    more.add(newlyCovered(art, arrivalOn(roads, side, true, size), oldWayIn(head, size, size, size),
+                        name + " at " + size + " pixels, side " + side));
+                }
+            }
+
+            Components.onTheEventThread(() ->
+            {
+                session.setBarredArrivals(square, java.util.EnumSet.of(sides.get(0)));
+                return null;
+            });
+
+            StationSettingsWindow window = StationDoors.open(panel, square);
+            JComponent block = StationDoors.part(window, "station.picture.ways", JComponent.class);
+            Class<?> type = Class.forName("org.traincontrol.gui.autonomyeditor.StationPicture");
+            Object picture = Reflect.get(StationSettingsWindow.class, window, "picture");
+
+            more.add(Components.onTheEventThread(() ->
+            {
+                // the art alone: the picture draws no way in without the rules
+                Object rules = Reflect.get(type, picture, "rules");
+                Reflect.set(type, picture, "rules", null);
+                BufferedImage art = drawnOn(block);
+                Reflect.set(type, picture, "rules", rules);
+
+                StringBuilder each = new StringBuilder();
+                int ways = 0;
+
+                for (Map.Entry<String, java.awt.Shape> mark : window.pictureMarksForTest().entrySet())
+                {
+                    if (!mark.getKey().startsWith("IN.")) continue;
+
+                    Path2D head = (Path2D) mark.getValue();
+                    BufferedImage drawn = painted(art.getWidth(), art.getHeight(),
+                        g -> TileAnnotation.paintArrival(g, new Path2D.Double(head), true, 52));
+
+                    each.append(newlyCovered(art, drawn, oldWayIn(head, 52, art.getWidth(), art.getHeight()),
+                        name + "'s picture, " + mark.getKey()));
+                    ways++;
+                }
+
+                assertTrue(ways > 0, "precondition: " + name + "'s picture draws no way in");
+                return each.toString();
+            }));
+
+            StationDoors.close(window);
+        }
+
+        assertEquals(String.join("", more), "", "an open way in, grown to the barred one's size, now covers more of the"
+            + " track's outline - Adam: \"B: As built, off the track\"");
+    }
+
+    /** The station's track art on the diagram at this size, nothing drawn over it. */
+    private static BufferedImage trackArt(TileKey square, int size) throws Exception
+    {
+        LayoutLabel tile = Components.onTheEventThread(() ->
+        {
+            org.traincontrol.base.LayoutDiagramComponent c = session.getGraph().getTiles().get(square);
+            LayoutLabel.imageCache().putIfAbsent(c.getImageKey(size, false), c.getImage(size, false));
+            LayoutLabel label = new LayoutLabel(c, null, size, ui, false);
+            label.setBounds(0, 0, size, size);
+            return label;
+        });
+
+        // its picture is set in an invokeLater
+        return Components.onTheEventThread(() -> painted(size, size, g ->
+        {
+            g.setColor(Color.WHITE);
+            g.fillRect(0, 0, size, size);
+            tile.paint(g);
+        }));
+    }
+
+    /**
+     * The head the diagram puts the barred chevron of this side on, from the places `paintArrivals` may: 5/16 of the
+     * square along the edge (a fifth where two share a corner), to either side; the one drawn as the diagram does.
+     */
+    private static Path2D whereTheBarredOneIs(List<TileAnnotation.Mark> roads, TilePorts.Side side, int size)
+    {
+        BufferedImage barred = arrivalOn(roads, side, false, size);
+
+        int[] at = TileAnnotation.midpoint(side, size, size);
+        double[] in = {Math.signum(size / 2.0 - at[0]), Math.signum(size / 2.0 - at[1])};
+
+        Path2D best = null;
+        int fewest = Integer.MAX_VALUE;
+
+        for (double along : new double[] {size * 5 / 16.0, -size * 5 / 16.0, size / 5.0, -size / 5.0})
+        {
+            double[] aside = {-in[1] * Math.signum(along), in[0] * Math.signum(along)};
+            Path2D head = TileAnnotation.arrivalShape(at[0] + in[0] * 1.5 + aside[0] * Math.abs(along),
+                at[1] + in[1] * 1.5 + aside[1] * Math.abs(along), in, aside, size);
+
+            BufferedImage here = painted(size, size,
+                g -> TileAnnotation.paintArrival(g, new Path2D.Double(head), false, size));
+
+            int differ = 0;
+
+            for (int x = 0; x < size; x++)
+            {
+                for (int y = 0; y < size; y++) if (barred.getRGB(x, y) != here.getRGB(x, y)) differ++;
+            }
+
+            if (differ < fewest)
+            {
+                fewest = differ;
+                best = head;
+            }
+        }
+
+        assertEquals(fewest, 0, "precondition: nowhere draws side " + side + "'s barred chevron at " + size);
+        return best;
+    }
+
+    /** An open way in as it was drawn before OB-607: the triangle filled and edged with a span/22 stroke. */
+    private static BufferedImage oldWayIn(Path2D head, int span, int width, int height)
+    {
+        Path2D closed = new Path2D.Double(head);
+
+        closed.closePath();
+
+        return painted(width, height, g ->
+        {
+            g.fill(closed);
+            g.setStroke(new java.awt.BasicStroke(Math.max(1.2f, span / 22f), java.awt.BasicStroke.CAP_ROUND,
+                java.awt.BasicStroke.JOIN_ROUND));
+            g.draw(closed);
+        });
+    }
+
+    /** Only this arrival's mark on a square of these roads, as the diagram draws it. */
+    private static BufferedImage arrivalOn(List<TileAnnotation.Mark> roads, TilePorts.Side side, boolean allowed,
+        int size)
+    {
+        return painted(size, size, g -> new TileAnnotation(roads, -1, false, null, false, true, false, null, true,
+            Arrays.asList(new TileAnnotation.Arrival(side, allowed))).paint(g, size, size));
+    }
+
+    /** How much more of a pixel a way in may cover than it did, an eighth: smoothing alone, 16 of 255 at most here. */
+    private static final int MORE = 32;
+
+    /** The outline's dark pixels a mark now covers more of than the old one did, by more than `MORE`, or "". */
+    private static String newlyCovered(BufferedImage art, BufferedImage drawn, BufferedImage old, String where)
+    {
+        StringBuilder at = new StringBuilder();
+
+        for (int x = 0; x < art.getWidth(); x++)
+        {
+            for (int y = 0; y < art.getHeight(); y++)
+            {
+                int rgb = art.getRGB(x, y);
+                boolean outline = Math.max((rgb >> 16) & 0xFF, Math.max((rgb >> 8) & 0xFF, rgb & 0xFF)) < 80;
+
+                int was = old.getRGB(x, y) >>> 24, is = drawn.getRGB(x, y) >>> 24;
+
+                if (outline && is > was + MORE) at.append(" (" + x + "," + y + ") " + was + " to " + is + " of 255");
+            }
+        }
+
+        return at.length() == 0 ? "" : "\n  " + where + ":" + at;
+    }
+
+    /** A clear picture of this size, painted with the diagram's smoothing on. */
+    private static BufferedImage painted(int width, int height,
+        java.util.function.Consumer<java.awt.Graphics2D> painting)
+    {
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        java.awt.Graphics2D g = image.createGraphics();
+
+        try
+        {
+            g.setRenderingHint(java.awt.RenderingHints.KEY_ANTIALIASING, java.awt.RenderingHints.VALUE_ANTIALIAS_ON);
+            painting.accept(g);
+        }
+        finally
+        {
+            g.dispose();
+        }
+
+        return image;
     }
 
     /**
