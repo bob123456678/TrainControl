@@ -541,8 +541,9 @@ public class LayoutGrid
 
                 for (java.awt.Component child : getComponents())
                 {
-                    java.awt.Rectangle pill = child instanceof StationCaption && child.isVisible()
-                        ? ((StationCaption) child).drawnBounds() : null;
+                    StationCaption caption = child instanceof StationCaption ? (StationCaption) child : null;
+                    java.awt.Rectangle pill = caption == null || !caption.isVisible() || "".equals(caption.getText())
+                        ? null : caption.drawnBounds();
 
                     if (pill == null) continue;
 
