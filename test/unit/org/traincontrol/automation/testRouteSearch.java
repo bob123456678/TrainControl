@@ -55,7 +55,7 @@ public class testRouteSearch
     /**
      * The history goes out by name and comes back by name; a name the new layout lacks is dropped.
      *
-     * MUTATION: drop `if (here != null)` in RouteSearch.restoreVisitHistory and this fails on the missing name.
+     * MUTATION: drop `if (last != null)` in RouteSearch.getVisitHistory and this fails: unvisited squares come back.
      */
     @Test
     public void testTheVisitHistoryComesBackByName() throws Exception
