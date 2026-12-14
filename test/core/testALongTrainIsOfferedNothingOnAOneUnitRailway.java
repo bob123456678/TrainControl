@@ -129,7 +129,7 @@ public class testALongTrainIsOfferedNothingOnAOneUnitRailway
      * With every section one unit, the nine-unit train is offered nothing at all, from ANY square: not just "no berth",
      * because on a railway measured this tightly there is nowhere the train fits.
      *
-     * MUTATION: `>=` in place of `>` at `Layout.whyTooLongForThisRoute`'s comparison does not move this (nine is never
+     * MUTATION: `>=` in place of `>` at `TrainFit.whyTooLongForThisRoute`'s comparison does not move this (nine is never
      * two); measuring the fixture at nine units a square does, and the control below asserts that from the other side.
      */
     @Test

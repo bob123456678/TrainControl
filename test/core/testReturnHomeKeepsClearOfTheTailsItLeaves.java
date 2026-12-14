@@ -290,9 +290,9 @@ public class testReturnHomeKeepsClearOfTheTailsItLeaves
     /**
      * The tail of a train that never moves closes the roads over its metal, locked or not (OB-184): A is already home,
      * so its tail is the one it left at the START of the plan, seen only by `liesAcross` through
-     * `Layout.tailLiesOn`.
+     * `StandingTrains.tailLiesOn`.
      *
-     * MUTATION: make `Layout.tailLiesOn` return false. Both refusals go READY (the planner offers a move
+     * MUTATION: make `StandingTrains.tailLiesOn` return false. Both refusals go READY (the planner offers a move
      * `Layout.isPathClear` refuses at dispatch, OB-073's shape), and the control stays READY.
      */
     @Test

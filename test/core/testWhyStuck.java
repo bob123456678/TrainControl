@@ -602,7 +602,7 @@ public class testWhyStuck
 
     /**
      * THE DASH AND THE RULE, swept limb by limb: `AutonomyLocomotiveStatus.notChosenByAutonomy` is a deliberate lock-free
-     * copy of `Layout.barredFromAutonomy` (the rule takes the Layout monitor, this runs on the event thread three times
+     * copy of `LayoutExplanations.barredFromAutonomy` (the rule takes the Layout monitor, this runs on the event thread three times
      * per repaint), so only a test that compares both ANSWERS over every case keeps them together.  Both are reached by
      * reflection.
      *

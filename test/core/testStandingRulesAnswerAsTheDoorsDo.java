@@ -25,7 +25,7 @@ import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.base.Locomotive;
 
 /**
- * Station Settings' matrix (FR-111) against the real doors: every cell `Layout.standingRulesAt` gives, for every
+ * Station Settings' matrix (FR-111) against the real doors: every cell `LayoutExplanations.standingRulesAt` gives, for every
  * combination of the settings that decide it, compared with what the railway does with two trains, one that can reverse
  * and one that cannot.  On `single-switch`: `Approach` lies between `WestEnd` and the switch to the platforms, so a train
  * from WestEnd arrives by its west side and one from `MainPlatform` by its east.
@@ -910,7 +910,7 @@ public class testStandingRulesAnswerAsTheDoorsDo
      * switch-setting preview, another thread takes the railway's monitor, the one `configureAndLockPath` locks a route
      * under.  The search runs over every station, so a hold for all of it stops every train at its next milestone.
      *
-     * MUTATION: put `synchronized` back on `Layout.standingRulesAt`, and this fails.
+     * MUTATION: put `synchronized` back on `LayoutExplanations.standingRulesAt`, and this fails.
      */
     @Test(timeOut = 60000)
     public void testATrainClaimingItsRouteDoesNotWaitForTheSearch() throws Exception

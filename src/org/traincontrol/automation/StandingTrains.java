@@ -83,7 +83,7 @@ public final class StandingTrains
 
             if (other == null || !other.isSamePlaceAs(roadBack)) continue;
 
-            String cameInBy = owner.standingTrains().entrySideOf(candidate, here);
+            String cameInBy = entrySideOf(candidate, here);
 
             if (cameInBy != null && arrivedFrom.equalsIgnoreCase(cameInBy)) return roadBack;
         }
@@ -196,7 +196,7 @@ public final class StandingTrains
             return new AbstractMap.SimpleImmutableEntry<>(head.getArrivedFrom(), head.getArrivedAlong());
         }
 
-        return new AbstractMap.SimpleImmutableEntry<>(owner.standingTrains().entrySideOf(driven.get(driven.size() - 1), head), driven);
+        return new AbstractMap.SimpleImmutableEntry<>(entrySideOf(driven.get(driven.size() - 1), head), driven);
     }
 
     /**
@@ -205,7 +205,7 @@ public final class StandingTrains
      */
     private Point theHeadOfTheRun(Locomotive loc, List<Edge> path)
     {
-        Point reached = owner.standingTrains().lastMilestone(loc);
+        Point reached = lastMilestone(loc);
 
         // ITS OWN FALLBACK, not `whereTheTrainIs`'s, which would hand back one of the reservations the path just took.
         return reached != null ? reached : path.get(0).getStart();
@@ -320,7 +320,7 @@ public final class StandingTrains
                     // come from the same place.
                     if (roadBack != null && !other.isSamePlaceAs(roadBack)) continue;
 
-                    String cameInBy = owner.standingTrains().entrySideOf(candidate, here);
+                    String cameInBy = entrySideOf(candidate, here);
 
                     if (cameInBy == null
                         || !arrivedFrom.equalsIgnoreCase(cameInBy))
@@ -370,7 +370,7 @@ public final class StandingTrains
                     {
                         if (candidate.getEnd() != here || candidate.getStart() == null) continue;
 
-                        String cameInBy = owner.standingTrains().entrySideOf(candidate, here);
+                        String cameInBy = entrySideOf(candidate, here);
 
                         if (cameInBy != null && arrivedFrom.equalsIgnoreCase(cameInBy)) arrivingBySide.add(candidate);
                     }
@@ -583,7 +583,7 @@ public final class StandingTrains
 
         if (road == null || road.isEmpty()) return;
 
-        walkOneTail(standing, loc, owner.standingTrains().entrySideOf(road.get(road.size() - 1), standing), road, covered, places);
+        walkOneTail(standing, loc, entrySideOf(road.get(road.size() - 1), standing), road, covered, places);
     }
 
     /**
@@ -1042,7 +1042,7 @@ public final class StandingTrains
         {
             Point at = queue.poll();
 
-            List<Edge> away = owner.getNeighbors(at);
+            List<Edge> away = this.owner.getNeighbors(at);
 
             if (away == null) continue;
 

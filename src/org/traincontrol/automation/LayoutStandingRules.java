@@ -17,7 +17,7 @@ import org.traincontrol.base.Locomotive;
 import org.traincontrol.util.I18n;
 
 /**
- * The body of `Layout.standingRulesAt` (FR-111): which copies of a square the build emitted, read with the clauses the
+ * The body of `LayoutExplanations.standingRulesAt` (FR-111): which copies of a square the build emitted, read with the clauses the
  * real doors ask (`isSendableDestination`, `autonomyMayEndAt`, `strandsATrainThatCannotReverse`, the start rules) and,
  * for ways on and out, the path search (`anyStandingRoute`), so it holds no rule of its own.  Occupancy is left out.  A
  * length or list limit turns a Yes into Some trains, or No for an empty whitelist (`limited`): for a trip ending here,
@@ -402,7 +402,7 @@ final class LayoutStandingRules
         return false;
     }
 
-    /** `Layout.autonomyMayEndAt` for any reversible train, asked once a question. */
+    /** `LayoutExplanations.autonomyMayEndAt` for any reversible train, asked once a question. */
     private boolean mayEndAt(Point end)
     {
         return endings.computeIfAbsent(end, at -> owner.explanations().autonomyMayEndAt(at, null));

@@ -311,7 +311,7 @@ public class testLocomotiveIdentityPropagates
         text = text.replace(SourceOf.withoutComments(SourceOf.fileDeclaring("public final class HomeStaging")), "");
 
         // And the standing rules' question (FR-325), whose trains are the caller's, made for one question and dropped
-        // with its answer (`Layout.standingRulesAt`); asked the same way.
+        // with its answer (`LayoutExplanations.standingRulesAt`); asked the same way.
         assertFalse(keepsInAField(text, "LayoutStandingRules"),
             "a field of the automation package now keeps a standing-rules question, so its trains outlive the answer"
             + " and are holders the deletion sweep has to name");

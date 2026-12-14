@@ -193,7 +193,7 @@ public class testHomeStaging
         // AND THE RUNTIME STILL ASKS IT THE SAME WAY.  The pairing is the point: if `isPathClear` moves
         // to a different rule, this planner silently goes back to disagreeing with it.
         String layout = SourceOf.declaration(
-            "private boolean isPathClear(List<Edge> path, Locomotive loc, boolean logFailures, boolean byHand, boolean goingHome,");
+            "boolean isPathClear(List<Edge> path, Locomotive loc, boolean logFailures, boolean byHand, boolean goingHome,");
 
         assertTrue(layout.contains("if (!sharing.getLockEdges().contains(e)) continue;"),
             "the runtime's covered-track rule has changed shape, so the planner above is now mirroring"
@@ -202,7 +202,7 @@ public class testHomeStaging
 
         // AND THE BY-PLACE QUESTION, on both sides: the runtime refuses every copy of a rail a tail lies
         // across, and a planner that asked only the Edge would plan onto the turning copy the runtime then refuses.
-        assertTrue(layout.contains("lyingAcross = anotherTailOn(e, loc, coveredPlaces);"),
+        assertTrue(layout.contains("lyingAcross = StandingTrains.anotherTailOn(e, loc, coveredPlaces);"),
             "the runtime no longer asks whether another train's tail lies on the metal an edge runs over (AUT-B1)");
 
         assertTrue(SourceOf.declaration("private boolean passesTheTailsOfTrainsItHasMoved(")
@@ -211,7 +211,7 @@ public class testHomeStaging
             + " pinned below, so it can plan onto a copy of the rail the runtime refuses (AUT-B1)");
 
         // EVERY TRAIN on those places, not the first, each asked against its own record.
-        assertTrue(atStart.contains("return Layout.tailLiesOn(edge, train, places);"),
+        assertTrue(atStart.contains("return StandingTrains.tailLiesOn(edge, train, places);"),
             "the planner's check of the tails of trains that have not moved does not ask by place, for every train"
             + " lying there (AUT-B1, AUT2-C2)");
     }
@@ -421,7 +421,7 @@ public class testHomeStaging
     }
     /**
      * The planner offers a platform whose approach holds the train, as the railway does:
-     * `Layout.theApproachItselfHoldsIt` is the relaxation and both sides ask it (MT-333).  A planner stricter than the
+     * `TrainFit.theApproachItselfHoldsIt` is the relaxation and both sides ask it (MT-333).  A planner stricter than the
      * runtime would leave a train standing with nothing said.
      *
      * MUTATION: dropping `theApproachItselfHoldsIt` from the planner's destination test fails this; dropping it
@@ -5210,7 +5210,7 @@ public class testHomeStaging
      * The parity audit is silent about a station FR-001 holds back: both sides apply it in every tier, by
      * `Point.heldBackBy`.
      *
-     * MUTATION: make `Layout.blockingOccupantOf` answer null, or take FR-001 out of both the path search and
+     * MUTATION: make `LayoutExplanations.blockingOccupantOf` answer null, or take FR-001 out of both the path search and
      * `canRest`; out of `canRest` alone does not fail (the path search already refuses the square).
      */
     @Test

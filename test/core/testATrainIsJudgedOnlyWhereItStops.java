@@ -124,7 +124,7 @@ public class testATrainIsJudgedOnlyWhereItStops
     /**
      * One measured unit past the switch at a square the train only passes does not refuse it (MT-333).
      *
-     * MUTATION: judge a passed square again - drop the `if (!comesToRest) continue;` in `Layout.whyTooLongForThisRoute`
+     * MUTATION: judge a passed square again - drop the `if (!comesToRest) continue;` in `TrainFit.whyTooLongForThisRoute`
      * - and WestEnd is refused and this fails.
      */
     @Test

@@ -178,7 +178,7 @@ public class testTheLengthGuardsOnTheRealLayout
      * lengths are set anywhere, and if those lengths are set to 9."**  `1 - Main:22,7` is the last unswitched square
      * before BottomMainPost, so its measure is the room a train has coming to rest there.
      *
-     * MUTATION: `>=` for `>` at `Layout.whyTooLongForThisRoute` fails the third case; widening the comparison by any
+     * MUTATION: `>=` for `>` at `TrainFit.whyTooLongForThisRoute` fails the third case; widening the comparison by any
      * constant fails the second.
      */
     @Test
@@ -271,7 +271,7 @@ public class testTheLengthGuardsOnTheRealLayout
      * train only passes is not judged for room.  The route comes from `bfs`, and edge counts are asserted rather than
      * names, since the road taken varies with what is measured.
      *
-     * MUTATION: removing `if (!comesToRest) continue;` from `Layout.whyTooLongForThisRoute` refuses RampDown and
+     * MUTATION: removing `if (!comesToRest) continue;` from `TrainFit.whyTooLongForThisRoute` refuses RampDown and
      * fails the offer assertion.
      */
     @Test

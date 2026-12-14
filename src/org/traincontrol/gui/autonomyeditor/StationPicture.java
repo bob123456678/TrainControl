@@ -48,7 +48,7 @@ import org.traincontrol.util.I18n;
 
 /**
  * The station and the track squares its track meets, as the track diagram draws them at 60 pixels (FR-111): the station
- * with every arrow, whatever the diagram's options, and its ways in to stop, from `Layout.standingRulesAt`; the next
+ * with every arrow, whatever the diagram's options, and its ways in to stop, from `LayoutExplanations.standingRulesAt`; the next
  * squares with the arrows in effect on them.  A click on a mark goes to the window, which presses the control that owns it.  Holds no rule.
  */
 final class StationPicture extends JPanel

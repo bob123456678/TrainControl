@@ -7223,7 +7223,7 @@ public class testStationSettingsWindow
 
     /**
      * Every station on the frozen railway, on every page: the ways in drawn open are the sides where Sent Here or Turned
-     * Round of `Layout.standingRulesAt` is not No.  One side of each station with two is barred first, so its ways are
+     * Round of `LayoutExplanations.standingRulesAt` is not No.  One side of each station with two is barred first, so its ways are
      * drawn (OB-494); a station with one way in bars none and wears none.
      *
      * MUTATION: have `StationPicture.wayIn` draw every way in open, and this fails.

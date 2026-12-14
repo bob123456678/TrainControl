@@ -638,7 +638,7 @@ final class EditorTileMenus
         if (point.getCurrentLocomotive() == null) return null;
 
         // THE BUILD'S SIDES, which the model reads as well (OB-182): the entry side travels in the configuration, and
-        // `Layout.entrySideOf` is what both the arrival write and the tail walk consult, so offering it here stores a
+        // `StandingTrains.entrySideOf` is what both the arrival write and the tail walk consult, so offering it here stores a
         // value they can match.
         List<String> sides = new ArrayList<>(
             // UNBARRED (OB-204): this records where a train CAME FROM, which a side nothing may arrive by is not.

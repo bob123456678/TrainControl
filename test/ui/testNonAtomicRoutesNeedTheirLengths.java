@@ -27,9 +27,9 @@ import support.SourceOf;
  * when unmeasured segments are walkable via the autonomy editor, and for a setup loaded from a file the setting is
  * enabled with a warning in the log.
  *
- * `Layout.tailHasProvablyPassed` hands an edge back when `pathIsUnmeasured` OR `behind >= trainLength`, and a train's
+ * `TrainFit.tailHasProvablyPassed` hands an edge back when `pathIsUnmeasured` OR `behind >= trainLength`, and a train's
  * length is 0 until set, so an unmeasured TRAIN releases the whole railway.  The track half is narrower than "any
- * unmeasured edge" (`Layout.unmeasuredTrackThatCouldBeReleased` walks back from active destinations).  Controls: each
+ * unmeasured edge" (`TrainFit.unmeasuredTrackThatCouldBeReleased` walks back from active destinations).  Controls: each
  * half is asked with the railway put right first, and the door must be OPEN.
  *
  * MUTATION: make `whyNonAtomicRoutesAreRefused` return a sentence unconditionally (the two controls) or null (the two

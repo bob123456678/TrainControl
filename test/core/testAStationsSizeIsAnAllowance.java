@@ -29,7 +29,7 @@ import org.traincontrol.automation.TrainFit;
  * own square.
  *
  * The rule: every measured square a train lies over is spent, the square it stands on first.  Three walks read it and
- * must agree - `Layout.walkStandingTrains`, `Layout.whyABerthCannotHoldIt` and `AutonomySession.walkBackFrom` - and
+ * must agree - `StandingTrains.walkStandingTrains`, `TrainFit.whyABerthCannotHoldIt` and `AutonomySession.walkBackFrom` - and
  * this class asks each of them.
  *
  * On a sandbox copy of the frozen `live-snapshot`; where Adam has not measured the squares a claim needs, they are set
@@ -169,7 +169,7 @@ public class testAStationsSizeIsAnAllowance
     /**
      * The square with the sensor consumes its own length of the train (OB-278).
      *
-     * MUTATION: leaving the standing square unspent in `Layout.walkOneTail` claims 10,10 for the two-unit train and the
+     * MUTATION: leaving the standing square unspent in `StandingTrains.walkOneTail` claims 10,10 for the two-unit train and the
      * switch for the three-unit one.
      */
     @Test(dependsOnMethods = "testTheParkIsMeasuredTheWayHeMeasuredIt")
@@ -200,7 +200,7 @@ public class testAStationsSizeIsAnAllowance
     /**
      * The berth rule takes what the berth measures (OB-278).
      *
-     * MUTATION: leaving the berth's own span unspent in `Layout.whyABerthCannotHoldIt` refuses two units here.
+     * MUTATION: leaving the berth's own span unspent in `TrainFit.whyABerthCannotHoldIt` refuses two units here.
      */
     @Test(dependsOnMethods = "testTheParkIsMeasuredTheWayHeMeasuredIt")
     public void testTheBerthTakesWhatItMeasures()

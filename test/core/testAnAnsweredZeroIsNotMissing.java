@@ -178,7 +178,7 @@ public class testAnAnsweredZeroIsNotMissing
 
     /**
      * The refusing figures on his frozen railway are the railway's own refusals, each asked (MT-583): a train that long
-     * is admitted on a route in and one a unit longer refused (`Layout.whyTooLongForThisRoute`), over every route.
+     * is admitted on a route in and one a unit longer refused (`TrainFit.whyTooLongForThisRoute`), over every route.
      *
      * MUTATION: give the figure a unit high, or give it at a platform where it is not under the maximum, and this
      * fails.

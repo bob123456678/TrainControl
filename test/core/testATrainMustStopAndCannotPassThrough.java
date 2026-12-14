@@ -770,8 +770,8 @@ public class testATrainMustStopAndCannotPassThrough
      * Why Not Moving? says why, in both tiers, naming the station; and a train with nothing else to choose is told it
      * can reach no station rather than left looking able to start.
      *
-     * MUTATION: take the stop-only sentence out of `Layout.firstClearOrWhyNot`, or the `isStopOnly` test out of
-     * `Layout.canReachAnyDestination`, and this fails.
+     * MUTATION: take the stop-only sentence out of `LayoutExplanations.firstClearOrWhyNot`, or the `isStopOnly` test out of
+     * `StandingTrains.canReachAnyDestination`, and this fails.
      */
     @Test
     public void testWhyNotMovingSaysWhy() throws Exception

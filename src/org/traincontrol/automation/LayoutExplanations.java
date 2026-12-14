@@ -171,7 +171,7 @@ public final class LayoutExplanations
     {
         return (end.isTerminus() || end.isReversing())
             && end.isAutoDestination()
-            && (!owner.explanations().hasAWayThrough(end) || owner.noCopyFacesOnFromAnyWayIn(end));
+            && (!hasAWayThrough(end) || owner.noCopyFacesOnFromAnyWayIn(end));
     }
 
     /**

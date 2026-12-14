@@ -25,6 +25,7 @@ import org.traincontrol.base.Accessory;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.automation.Point;
+import org.traincontrol.automation.StandingTrains;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.base.RouteCommand;
 import org.traincontrol.gui.TrainControlUI;
@@ -735,7 +736,7 @@ public class testAutoLayout
             + " is still held on for it: " + layout.fit().unmeasuredTrackThatCouldBeReleased());
 
         // THE ESCAPE AGREES, or the gate lets through a railway the runtime then releases under a train.
-        java.lang.reflect.Method unmeasured = Reflect.method(Layout.class, "pathIsUnmeasured", List.class);
+        java.lang.reflect.Method unmeasured = Reflect.method(TrainFit.class, "pathIsUnmeasured", List.class);
 
         assertEquals(unmeasured.invoke(null, java.util.Arrays.asList(ab)), Boolean.FALSE, "a path over track answered 0"
             + " is still taken for one with nothing measured, so `tailHasProvablyPassed` hands its edges back at once -"
@@ -2838,7 +2839,7 @@ public class testAutoLayout
 
             Map<String, List<Point>> kept = blockIndex(layout);
 
-            Reflect.method(Layout.class, "reindexBlocks").invoke(layout);
+            Reflect.method(StandingTrains.class, "reindexBlocks").invoke(layout.standingTrains());
             assertEquals(blockIndex(layout).keySet(), kept.keySet(), "the rebuild found other blocks");
 
             for (Map.Entry<String, List<Point>> e : blockIndex(layout).entrySet())

@@ -2364,7 +2364,7 @@ public class testMassAssignLengths
 
         assertTrue(SourceOf.declaration("public java.util.List<String> trainsWithoutALength()\n    {")
             .contains("trainsWithNoLength()"),
-            "TrainControlUI.trainsWithoutALength no longer asks Layout.trainsWithNoLength, the refusal's own list");
+            "TrainControlUI.trainsWithoutALength no longer asks TrainFit.trainsWithNoLength, the refusal's own list");
 
         assertFalse(SourceOf.declaration("    void massAssignTrainLengths()").contains("setTrainLength("),
             "the walk sets a length itself, past applyTrainLength");

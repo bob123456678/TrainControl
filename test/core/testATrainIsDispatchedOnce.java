@@ -357,7 +357,7 @@ public class testATrainIsDispatchedOnce
 
     /**
      * A train under way is last known where it set off, or at the last station on its path whose sensor it has tripped,
-     * not at a sensor-less point it has only passed into.  `Layout.getLastPointsReached` is that choice.
+     * not at a sensor-less point it has only passed into.  `StandingTrains.getLastPointsReached` is that choice.
      *
      * MUTATION: keep it at its last milestone whatever that is, and this fails.
      */

@@ -1220,7 +1220,7 @@ public class Point
             jsonObj.put("arrivedFrom", this.arrivedFrom);
         }
 
-        // And the road it came in on, which the side cannot say past a junction: name pairs (`Layout.roadNamed`).
+        // And the road it came in on, which the side cannot say past a junction: name pairs (`StandingTrains.roadNamed`).
         String road = Layout.namesOfRoad(this.arrivedAlong);
 
         if (road != null && standing != null && standing == this.currentLoc)

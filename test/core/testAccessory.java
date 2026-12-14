@@ -68,7 +68,7 @@ public class testAccessory
     @Test
     public void testTheEdgeConfigurationUsesThatOrdering() throws Exception
     {
-        String source = SourceOf.declaration("private boolean configureEdge(");
+        String source = SourceOf.declaration("boolean configureEdge(Edge e, EdgeConfigurationState preConfigure)");
 
         assertTrue(source.replaceAll("\\s+", " ").contains(
             "return releasesBeforeThrows(aThrows, bThrows, a, b);"),

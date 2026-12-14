@@ -37,7 +37,7 @@ import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.util.I18n;
 
 /**
- * "What's allowed here" (FR-111): draws what `Layout.standingRulesAt` answered, and holds no rule itself.  A cell names a
+ * "What's allowed here" (FR-111): draws what `LayoutExplanations.standingRulesAt` answered, and holds no rule itself.  A cell names a
  * side only where the sides differ; Sent Through Here is one cell, as automatic and manual trips ask it alike.
  */
 final class StationMatrixPanel extends JPanel
@@ -207,7 +207,7 @@ final class StationMatrixPanel extends JPanel
         return table.getInsets().left + table.getInsets().right + widths[0] + widths[1] + widths[2];
     }
 
-    /** Room for the lines each row may draw (`Layout.standingLinesAt`), so no answer grows the window (D367). */
+    /** Room for the lines each row may draw (`LayoutExplanations.standingLinesAt`), so no answer grows the window (D367). */
     void keepRoomFor(Map<Row, Integer> lines)
     {
         int[] heights = new int[1 + Row.values().length];

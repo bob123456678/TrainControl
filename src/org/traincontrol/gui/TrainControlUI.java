@@ -2862,7 +2862,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     /**
      * Why Atomic Routes may not be switched off, or null when it may.  Non-atomic mode hands an edge back once
-     * `Layout.tailHasProvablyPassed` says the tail cleared it, which is wrongly true over unmeasured track and for a
+     * `TrainFit.tailHasProvablyPassed` says the tail cleared it, which is wrongly true over unmeasured track and for a
      * train of length 0; the checkbox and the load door both ask the railway, and the message names the remedy.
      */
     public String whyNonAtomicRoutesAreRefused()
@@ -3198,7 +3198,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         if (layout == null) return standing;
 
-        // A train under way is where `Layout.getLastPointsReached` says: its locked path holds every point on it, so a
+        // A train under way is where `StandingTrains.getLastPointsReached` says: its locked path holds every point on it, so a
         // point-by-point read put it in several places.  A reload confirmed during a run releases nothing.
         Map<Locomotive, Point> underWay = layout.standingTrains().getLastPointsReached();
 

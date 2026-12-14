@@ -1022,7 +1022,7 @@ public final class HomeStaging
                 // (MT-333).
                 if (next.equals(to))
                 {
-                    // At the destination, the berth rule as well as the room (`Layout.whyABerthCannotHoldIt`, OB-073);
+                    // At the destination, the berth rule as well as the room (`TrainFit.whyABerthCannotHoldIt`, OB-073);
                     // the room as `measuredRoomAtTheEndOf`, not `whyTooLongForThisRoute`, which would be stricter
                     // (FR-087).
                     Integer room = TrainFit.measuredRoomAtTheEndOf(route, loc);
@@ -1255,7 +1255,7 @@ public final class HomeStaging
 
             if (!sharing.getLockEdges().contains(edge)) continue;
 
-            // Only over the part of the edge the train lies on (OB-207), as `Layout.tailLiesOn` with the same fallback:
+            // Only over the part of the edge the train lies on (OB-207), as `StandingTrains.tailLiesOn` with the same fallback:
             // both sides must be described in places or nothing narrows.
             if (!edge.getPlaceIds().isEmpty() && !sharing.getPlaceIds().isEmpty()
                 && !StandingTrains.tailLiesOn(edge, train, places))
@@ -1367,7 +1367,7 @@ public final class HomeStaging
 
                 if (end == null || end.getS88() == null) continue;
 
-                // Only the end the tail reached: `Layout.tailLiesOn` answers for the whole edge, which would free the
+                // Only the end the tail reached: `StandingTrains.tailLiesOn` answers for the whole edge, which would free the
                 // far point of a long edge too.  With no places, the edge is claimed whole.
                 if (!places.isEmpty())
                 {

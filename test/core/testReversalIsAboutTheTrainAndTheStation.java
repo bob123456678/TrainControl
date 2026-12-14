@@ -13,6 +13,7 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.LayoutExplanations;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
@@ -29,7 +30,7 @@ import support.Reflect;
  * nor turned at such a square; the copy a turned train stands on is the one the station allows; and `flipFacing`
  * follows the train's real direction whether or not it is reversible, since reversing points are for every locomotive.
  *
- * MUTATION: ignore `isReversible` in `Layout.autonomyMayEndAt` and the offering claim fails; take the turn rule's
+ * MUTATION: ignore `isReversible` in `LayoutExplanations.autonomyMayEndAt` and the offering claim fails; take the turn rule's
  * `!loc.isReversible()` out of `turnsOnArrival` and the non-reversible claim fails; swap the two ranks in
  * `copyAfterTheTurn` and the copy claim fails; make `flipFacing` decline the probe and the flip claim fails.
  */
@@ -117,8 +118,8 @@ public class testReversalIsAboutTheTrainAndTheStation
 
     private static boolean mayEndAt(Layout rail, Point end, Locomotive loc) throws Exception
     {
-        return (Boolean) Reflect.method(Layout.class, "autonomyMayEndAt", Point.class, Locomotive.class)
-            .invoke(rail, end, loc);
+        return (Boolean) Reflect.method(LayoutExplanations.class, "autonomyMayEndAt", Point.class, Locomotive.class)
+            .invoke(rail.explanations(), end, loc);
     }
 
     /**
