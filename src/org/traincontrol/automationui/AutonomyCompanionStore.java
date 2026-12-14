@@ -31,6 +31,14 @@ import org.traincontrol.automationui.TileGraph.DirectionKey;
 import org.traincontrol.automationui.TileGraph.SquareKeyed;
 import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.automationui.StoreCollections.DirectionMapKept;
+import org.traincontrol.automationui.StoreCollections.GuardMapKept;
+import org.traincontrol.automationui.StoreCollections.Kept;
+import org.traincontrol.automationui.StoreCollections.ListMapKept;
+import org.traincontrol.automationui.StoreCollections.MapKept;
+import org.traincontrol.automationui.StoreCollections.PageSetKept;
+import org.traincontrol.automationui.StoreCollections.PairMapKept;
+import org.traincontrol.automationui.StoreCollections.SquareSetKept;
 import org.traincontrol.marklin.file.CS2File;
 import org.traincontrol.util.Util;
 import org.json.JSONException;
@@ -40,16 +48,10 @@ import org.traincontrol.base.Accessory;
 /**
  * What the diagram cannot say: names, stations, lengths, directions, and where the locomotives go.  Geometry is
  * re-derived from the track on every build, so this holds only the decisions a person made that reading the diagram
- * would not recover.
- *
- * The files live inside the track diagram folder, so the setup travels with its layout:
- *
- *   config/autonomy/setup.json                 one per layout: names, stations, lengths, directions,
- *                                              portal pairings, excluded pages, the active configuration
- *   config/autonomy/configuration-<name>.json  one per configuration: point properties, placements,
- *                                              homes, exclusions, globals, timetable
- *
- * One file per configuration makes duplicating one a file copy and lets it be handed on alone.
+ * would not recover.  The files live in the track diagram folder, so the setup travels with its layout:
+ * config/autonomy/setup.json (one per layout: names, stations, lengths, directions, portal pairings, excluded pages,
+ * the active configuration) and config/autonomy/configuration-<name>.json (one per configuration, so duplicating one is
+ * a file copy and it can be handed on alone: point properties, placements, homes, exclusions, globals, timetable).
  *
  * @author Adam
  */
@@ -62,10 +64,7 @@ public class AutonomyCompanionStore
     public static final String ERROR_NOT_LOCAL = "autosetup.ui.errorAutonomyNeedsLocalLayout";
     public static final String ERROR_NAME_IN_USE = "autosetup.ui.errorNameInUse";
 
-    /**
-     * What to tell somebody whose configuration name the store refused (a name another configuration has, or one saved
-     * in another's file), or `otherwise` for any other failure.
-     */
+    /** The message for a refused configuration name (in use, or saved in another's file), else `otherwise`. */
     public static String nameRefused(Exception e, String name, String otherwise)
     {
         String typed = name == null ? "" : name.trim();
@@ -219,17 +218,15 @@ public class AutonomyCompanionStore
     private final Map<TileKey, TileKey> portals = new LinkedHashMap<>();
 
     /**
-     * The signals protecting each station, paired by hand (the nearest signal is not always the protecting one); several
-     * per station, kept by address so a guard outlives its square (FR-326).
+     * The signals protecting each station, paired by hand (the nearest is not always the protecting one); several per
+     * station, kept by address so a guard outlives its square (FR-326).
      */
     private final Map<TileKey, List<GuardSignal>> stationSignals = new LinkedHashMap<>();
 
     /** Squares whose occupancy makes a station unavailable (FR-001), resolved to a Point name only when built. */
     private final Map<TileKey, List<TileKey>> blockedPoints = new LinkedHashMap<>();
 
-    /**
-     * Signals thrown red when a train ARRIVES at a station ending its journey (FR-096); only the next route clears one.
-     */
+    /** Signals set red as a train ARRIVES at a station ending its journey (FR-096); only the next route clears one. */
     private final Map<TileKey, List<GuardSignal>> entrySignals = new LinkedHashMap<>();
 
     /** How a square's signal is found on the diagram, for guards known by square alone; null until the diagram is. */
@@ -244,8 +241,8 @@ public class AutonomyCompanionStore
     /** Replaces the squares that hold a station back; empty or null clears the restriction. */
     public void setBlockingPoints(TileKey station, List<TileKey> blockers)
     {
-        // De-duplicated here rather than in the picker, and never the station itself: standing at a station already
-        // decides whether it is free, so watching it from itself would leave nothing able to be sent there.
+        // De-duplicated here, not in the picker, and never the station itself: standing at a station already decides
+        // whether it is free, so watching itself would leave nothing to send there.
         SquareMaps.putList(blockedPoints, station, blockers, blocker -> blocker.equals(station));
     }
 
@@ -256,8 +253,8 @@ public class AutonomyCompanionStore
     }
 
     /**
-     * A guard signal (FR-326): its address and protocol say which decoder is thrown; the square it was picked on is shown,
-     * and gives the address where none is recorded.
+     * A guard signal (FR-326): address and protocol pick the decoder; the square it was picked on is shown, and gives
+     * the address where none is recorded.
      */
     public static final class GuardSignal
     {
@@ -403,7 +400,7 @@ public class AutonomyCompanionStore
     }
 
     /** Maps every guard, then keeps each decoder once and drops lists left empty; true if any guard changed. */
-    private static boolean eachGuard(Map<TileKey, List<GuardSignal>> map, UnaryOperator<GuardSignal> to)
+    static boolean eachGuard(Map<TileKey, List<GuardSignal>> map, UnaryOperator<GuardSignal> to)
     {
         boolean any = false;
         for (Iterator<Map.Entry<TileKey, List<GuardSignal>>> entries = map.entrySet().iterator(); entries.hasNext();)
@@ -418,19 +415,19 @@ public class AutonomyCompanionStore
     }
 
     /** Clears a guard's square where `gone` names it: the guard keeps its address (FR-326), and goes if it has none. */
-    private static UnaryOperator<GuardSignal> clearing(Predicate<TileKey> gone)
+    static UnaryOperator<GuardSignal> clearing(Predicate<TileKey> gone)
     {
         return guard -> guard.square != null && gone.test(guard.square) ? guard.at(null) : guard;
     }
 
     /** The squares guards were picked on, each once, without the guards on none. */
-    private static List<TileKey> squaresOf(List<GuardSignal> guards)
+    static List<TileKey> squaresOf(List<GuardSignal> guards)
     {
         return guards.stream().map(guard -> guard.square).filter(java.util.Objects::nonNull).distinct()
             .collect(Collectors.toList());
     }
 
-    private static Map<TileKey, List<TileKey>> squaresOf(Map<TileKey, List<GuardSignal>> map)
+    static Map<TileKey, List<TileKey>> squaresOf(Map<TileKey, List<GuardSignal>> map)
     {
         Map<TileKey, List<TileKey>> out = new LinkedHashMap<>();
         map.forEach((station, guards) ->
@@ -441,7 +438,7 @@ public class AutonomyCompanionStore
     }
 
     /** Squares as guards, each with the address the diagram gives it, or none yet. */
-    private List<GuardSignal> guardsAt(List<TileKey> squares)
+    List<GuardSignal> guardsAt(List<TileKey> squares)
     {
         return squares == null ? new ArrayList<>()
             : squares.stream().map(this::guardAt).collect(Collectors.toCollection(ArrayList::new));
@@ -454,7 +451,7 @@ public class AutonomyCompanionStore
     }
 
     /** Each decoder once, the first kept, without a guard that has neither address nor square. */
-    private static List<GuardSignal> distinct(List<GuardSignal> guards)
+    static List<GuardSignal> distinct(List<GuardSignal> guards)
     {
         List<GuardSignal> out = new ArrayList<>();
         for (GuardSignal guard : guards)
@@ -471,10 +468,7 @@ public class AutonomyCompanionStore
         return member instanceof JSONObject ? ((JSONObject) member).optString("square", null) : String.valueOf(member);
     }
 
-    /**
-     * Caption square to the sensor square it is about; kept here because a label bound to a Point BY NAME broke on
-     * rename.
-     */
+    /** Caption square to its sensor square; kept here as a label bound to a Point BY NAME broke on rename. */
     private final Map<TileKey, TileKey> captions = new LinkedHashMap<>();
     private final Map<TileKey, String> linkNames = new LinkedHashMap<>();
     private final Set<String> excludedPages = new LinkedHashSet<>();
@@ -484,14 +478,12 @@ public class AutonomyCompanionStore
 
     private String activeConfiguration = null;
 
-    // Anything a newer version wrote that this one does not understand, kept so a round trip through an
-    // older TrainControl does not quietly delete it
+    // Fields a newer version wrote that this one does not understand, kept so a round trip here does not delete them.
     private final Map<String, Object> unknownSharedFields = new LinkedHashMap<>();
 
     private final Map<String, JSONObject> configurations = new LinkedHashMap<>();
 
-    // Pages are keyed on disk by the id the Central Station gave them, not by name, so a rename does not orphan every
-    // entry on the page.
+    // Pages are keyed on disk by the Central Station's page id, not name, so a rename orphans no entry on the page.
     private final Map<String, String> pageNameToId = new LinkedHashMap<>();
     private final Map<String, String> pageIdToName = new LinkedHashMap<>();
 
@@ -508,9 +500,7 @@ public class AutonomyCompanionStore
     private final Map<String, String> pageNamesWhenWritten = new LinkedHashMap<>();
     private final Map<String, String> pageIdConflicts = new LinkedHashMap<>();
 
-    /**
-     * Entries for pages the index cannot resolve, held as the JSON they arrived as and merged back on save (OB-067).
-     */
+    /** Entries for pages the index cannot resolve, held as the JSON they came as and merged back on save (OB-067). */
     private final Map<String, Object> heldForAbsentPages = new LinkedHashMap<>();
 
     /** @param layoutFolder the local layout folder, the one holding config/gleisbilder */
@@ -520,8 +510,8 @@ public class AutonomyCompanionStore
     }
 
     /**
-     * Tells the store which page id belongs to which page name.  Entries are stored against the id, which alone is not
-     * trusted (a reorder could reattach settings), so the name each id had is recorded and a mismatch reported at load.
+     * Tells the store each page name's id.  Entries are stored against the id, not trusted alone (a reorder could
+     * reattach settings), so each id's name is recorded and a mismatch reported at load.
      */
     public void setPageIds(Map<String, String> nameToId)
     {
@@ -539,9 +529,7 @@ public class AutonomyCompanionStore
         }
     }
 
-    /**
-     * The highest page id ever recorded, live or absent, so a new page never reuses a retired one (OB-067); 0 if none.
-     */
+    /** The highest page id ever recorded, live or absent, so no new page reuses a retired one (OB-067); 0 if none. */
     public int highestPageIdSeen()
     {
         int highest = 0;
@@ -590,8 +578,7 @@ public class AutonomyCompanionStore
     }
 
     /**
-     * Drops everything held for pages the operator said are gone for good (FR-018), never inferred (OB-067); returns
-     * the count.
+     * Drops all held for pages the operator called gone for good (FR-018), never inferred (OB-067); returns the count.
      */
     public int forgetHeldPages(Collection<String> goneByName)
     {
@@ -679,18 +666,15 @@ public class AutonomyCompanionStore
         return parts.contains(colon < 0 ? stored : stored.substring(0, colon));
     }
 
-    /**
-     * Whether keys can be trusted to mean the pages they name; false while a renumber is outstanding: nothing may
-     * delete.
-     */
+    /** Whether keys mean the pages they name; false while a renumber is outstanding, when nothing may delete. */
     public boolean isPageNumberingSuspect()
     {
         return !pageIdConflicts.isEmpty();
     }
 
     /**
-     * Pages whose id now belongs to a different name than when the setup was written, recorded name to current name.
-     * Empty in normal use: a rename keeps the id; only a renumbered page appears.
+     * Pages whose id now has a different name than when written, old name to current: only a renumbered page, as a
+     * rename keeps the id.
      */
     public Map<String, String> getPageIdConflicts()
     {
@@ -747,8 +731,7 @@ public class AutonomyCompanionStore
 
         if (version > VERSION) throw new IOException(ERROR_VERSION + " (" + version + " > " + VERSION + ")");
 
-        // Parsed before anything is thrown away too; a bare JSONException is unchecked and would escape the IOException
-        // catches.
+        // Parsed before anything is dropped too; a bare JSONException is unchecked and escapes the IOException catches.
         Map<String, JSONObject> loaded = new LinkedHashMap<>();
 
         File[] files = folder().listFiles();
@@ -996,9 +979,7 @@ public class AutonomyCompanionStore
         return pointNames.get(tile);
     }
 
-    /**
-     * Every named square, in naming order, for pickers of POINTS (an unnamed square cannot be recognized in a list).
-     */
+    /** Every named square, in naming order, for POINT pickers (an unnamed square cannot be recognized in a list). */
     public List<TileKey> getNamedTiles()
     {
         List<TileKey> out = new ArrayList<>();
@@ -1098,8 +1079,8 @@ public class AutonomyCompanionStore
     }
 
     /**
-     * Records that a square's length was answered 0 on purpose (OB-274): unlike `setTileLength` the 0 is KEPT, and the
-     * reducer reads it as measured track of no length (OB-300).
+     * Records a square's length answered 0 on purpose (OB-274): unlike `setTileLength` the 0 is KEPT, read by the
+     * reducer as measured track of no length (OB-300).
      */
     public void answerTileLengthZero(TileKey tile)
     {
@@ -1311,8 +1292,8 @@ public class AutonomyCompanionStore
         AutonomyCompanionStore store = new AutonomyCompanionStore(layoutFolder);
         store.shareLacking(lacking);
 
-        // Nothing is created for a layout that has never had a setup; one out of reach now is left, by its
-        // configurations when read before, or by its folder when none was read this run (it may hold one)
+        // Nothing is created for a layout that never had a setup; one out of reach now is left, by its configurations
+        // if read before, or by its folder if none was read this run (it may hold one)
         if (!store.exists())
         {
             List<String> held = store.lacking.read.get(store.folder());
@@ -1360,10 +1341,7 @@ public class AutonomyCompanionStore
         return out;
     }
 
-    /**
-     * Follows a locomotive's new name into every configuration, inactive ones too; a stale name voids the layout in
-     * parseAuto.
-     */
+    /** Carries a locomotive rename into every configuration, inactive too: a stale name voids parseAuto's layout. */
     public void locomotiveRenamed(String from, String to)
     {
         if (from == null || to == null || from.equals(to)) return;
@@ -1371,9 +1349,7 @@ public class AutonomyCompanionStore
         repairLocomotive(from, to);
     }
 
-    /**
-     * Takes a deleted locomotive out of every configuration (placement, home, exclusion), as each would name nothing.
-     */
+    /** Takes a deleted locomotive out of every configuration (placement, home, exclusion): each would name nothing. */
     public void locomotiveDeleted(String name)
     {
         if (name == null) return;
@@ -1390,7 +1366,7 @@ public class AutonomyCompanionStore
     }
 
     /**
-     * Follows a route's new id into every configuration's activation list (OB-577); the pre-edit note is
+     * Follows a route's new id into each configuration's activation list (OB-577); for the note:
      * `routeRenumberedInTheNote`.
      *
      * @return whether a configuration here named the route
@@ -1437,8 +1413,7 @@ public class AutonomyCompanionStore
     }
 
     /**
-     * Whether a rewrite of the pre-edit note failed since it was last asked, so a later revert would restore a stale
-     * name or route id; no logger here.
+     * Whether a note rewrite failed since last asked: a revert would restore a stale name or route id; no logger here.
      */
     private final java.util.concurrent.atomic.AtomicBoolean noteRepairFailed =
         new java.util.concurrent.atomic.AtomicBoolean();
@@ -1514,8 +1489,7 @@ public class AutonomyCompanionStore
     }
 
     /**
-     * The same repair over the editor's Cancel snapshot (snapshotSetup's shape); public and static because the holder
-     * is in another package.
+     * The same repair on the Cancel snapshot (snapshotSetup's shape); public static for a holder in another package.
      *
      * @param setup changed in place
      */
@@ -1535,9 +1509,7 @@ public class AutonomyCompanionStore
         }
     }
 
-    /**
-     * `AutonomySession.updateStoredRecord`'s write over a snapshot in snapshotSetup's shape, in place; true if changed.
-     */
+    /** `AutonomySession.updateStoredRecord`'s write on a snapshotSetup-shaped snapshot, in place; true if changed. */
     public static boolean updateRecordInSetup(JSONObject setup, String locomotive, String key, Object value)
     {
         JSONObject copies = setup == null ? null : setup.optJSONObject("configurations");
@@ -1574,8 +1546,7 @@ public class AutonomyCompanionStore
     }
 
     /**
-     * Puts `value` under `key` in each standing-train record of `points` naming `locomotive` that already stores that
-     * key; null removes it.
+     * Sets `key` to `value` in each `points` standing-train record naming `locomotive` and holding `key`; null removes.
      */
     public static boolean updateRecordInPoints(JSONObject points, String locomotive, String key, Object value)
     {
@@ -1620,17 +1591,14 @@ public class AutonomyCompanionStore
     }
 
     /**
-     * The fifth holder of a locomotive's name: paused trains in "globals" (FR-117); rename carries across, delete
-     * removes.
+     * Fifth holder of a locomotive's name: paused trains in "globals" (FR-117); rename carries over, delete removes.
      */
     private static void repairLocomotiveInPausedTrains(JSONObject configuration, String from, String to)
     {
         repairLocomotiveInPausedList(configuration.optJSONObject("globals"), from, to);
     }
 
-    /**
-     * The same for any settings holding the list: a configuration's "globals" or the window's record of them (OB-343).
-     */
+    /** The same for any settings with the list: a configuration's "globals" or the window's record of them (OB-343). */
     public static void repairLocomotiveInPausedList(JSONObject globals, String from, String to)
     {
         JSONArray list = globals == null ? null : globals.optJSONArray(Layout.PAUSED_LOCOMOTIVES);
@@ -1662,8 +1630,8 @@ public class AutonomyCompanionStore
     }
 
     /**
-     * The fourth holder: the captured timetable in "globals".  A rename is carried across every entry (OB-069), a
-     * delete removes it; POINT names in entries are not repaired here.
+     * The fourth holder: the captured timetable in "globals"; a rename is carried across every entry (OB-069), a delete
+     * removes it; POINT names are not repaired here.
      */
     private static void repairLocomotiveInTimetable(JSONObject configuration, String from, String to)
     {
@@ -1698,10 +1666,7 @@ public class AutonomyCompanionStore
         globals.put("timetable", kept);
     }
 
-    /**
-     * Follows a rename into one page snapshot (the editor's undo holds it): the holder that reaches DISK, as Ctrl+Z
-     * saves.
-     */
+    /** Follows a rename into a page snapshot (the editor's undo): the holder that reaches DISK, as Ctrl+Z saves. */
     @SuppressWarnings("unchecked")
     public static void repairLocomotiveInPageSnapshot(Map<String, Object> snapshot, String from,
         String to)
@@ -1829,10 +1794,7 @@ public class AutonomyCompanionStore
         return configurations.get(name);
     }
 
-    /**
-     * Everything this setup holds that is not one configuration: the decisions about the TRACK; exporting needs the
-     * same set.
-     */
+    /** All the setup holds outside its configurations: the decisions about the TRACK; exporting needs the same set. */
     private JSONObject sharedFields()
     {
         JSONObject root = new JSONObject();
@@ -1844,8 +1806,7 @@ public class AutonomyCompanionStore
 
         for (Map.Entry<String, String> entry : pageIdToName.entrySet()) pages.put(entry.getKey(), entry.getValue());
 
-        // Also what the file knew about ids NOT in the index now, never over a live id, or a renumber looks like a
-        // rename.
+        // Also what the file knew of ids NOT in the index now, never over a live id, or a renumber looks like a rename.
         for (Map.Entry<String, String> entry : pageNamesWhenWritten.entrySet())
         {
             if (!pages.containsKey(entry.getKey())) pages.put(entry.getKey(), entry.getValue());
@@ -1933,9 +1894,9 @@ public class AutonomyCompanionStore
 
         if (incoming == null) return 0;
 
-        // THEIR PAGE IDS, TRANSLATED INTO MINE BY NAME, before merging: an export keys squares by the EXPORTER's ids,
-        // so their "Yard" (1) would land on my "Main" (1).  A name not here maps to nothing.  Only when both sides have
-        // a numbering (a OneDrive start has an empty index).
+        // THEIR PAGE IDS, mapped to mine BY NAME before merging (an export keys squares by the EXPORTER's ids, so their
+        // "Yard" (1) would land on my "Main" (1)); a name not here maps to nothing.  Only when both sides have ids (a
+        // OneDrive start has none).
         JSONObject theirPages = incoming.optJSONObject("pages");
 
         boolean iKnowMyPages = !pageIdToName.isEmpty() || !pageNamesWhenWritten.isEmpty();
@@ -2111,12 +2072,12 @@ public class AutonomyCompanionStore
     }
 
     /**
-     * One incoming shared field, rewritten from the exporter's page ids into this layout's, with only the PIECES naming
-     * a page this layout lacks taken out.  Read by the field's shape in `HELD_FIELDS` (a station named "2" is not a
-     * page id): keyed fields drop an entry with a foreign KEY; square and page lists translate each member and drop a
-     * foreign one.  A square whose page the file's record does not name is left as is.
+     * One incoming shared field in this layout's page ids, only the PIECES naming a page not here taken out, read by
+     * its shape in `HELD_FIELDS` (a station named "2" is not a page id): keyed fields drop an entry with a foreign KEY;
+     * square and page lists translate each member, dropping a foreign one.  A square on a page the file's record does
+     * not name stays.
      *
-     * @param theirIdToMine their id to this layout's, a null value for a page not here; null to translate nothing
+     * @param theirIdToMine their id to mine, null for a page not here; null to translate nothing
      */
     private static Object intoThisLayoutsPages(String field, Object value, Map<String, String> theirIdToMine)
     {
@@ -2242,8 +2203,7 @@ public class AutonomyCompanionStore
     {
         if (was == null) return;
 
-        // What is here now FIRST, so an unreadable snapshot (the pre-edit note may come from another build) changes
-        // nothing, as `load()` promises.
+        // Taken FIRST, so an unreadable snapshot (a note from another build) changes nothing, as `load()` promises.
         JSONObject wasThere = snapshotSetup();
 
         try
@@ -2258,9 +2218,7 @@ public class AutonomyCompanionStore
         }
     }
 
-    /**
-     * Replaces the whole setup with a snapshot; empties before it reads, so only safe beside a snapshot taken first.
-     */
+    /** Replaces the whole setup with a snapshot; empties before reading, so only safe beside a snapshot taken first. */
     private void readSnapshot(JSONObject was)
     {
         clearShared();
@@ -2331,9 +2289,7 @@ public class AutonomyCompanionStore
         configurations.put(name, copy);
     }
 
-    /**
-     * Takes every train and the timetable out of a configuration, in place, including entries an older build set aside.
-     */
+    /** Takes every train and the timetable out of a configuration, in place, with entries an older build set aside. */
     private static void withoutTrains(JSONObject configuration)
     {
         JSONObject points = configuration.optJSONObject("points");
@@ -2410,8 +2366,7 @@ public class AutonomyCompanionStore
         {
             try
             {
-                // Only when there is somewhere to move TO (File.equals is case-insensitive on Windows); the REWRITE
-                // still happens.
+                // Only if there is somewhere to go (File.equals ignores case on Windows); the REWRITE still happens.
                 if (!old.equals(now)) Files.move(old.toPath(), now.toPath(), StandardCopyOption.REPLACE_EXISTING);
 
                 writeJson(now, configuration);
@@ -2513,18 +2468,14 @@ public class AutonomyCompanionStore
 
     // keeping up with the diagram
 
-    /**
-     * Follows a page being renamed: every key begins with a page name, so it is rewritten across the shared file and
-     * every configuration.
-     */
+    /** Follows a page rename across the shared file and every configuration, as every key begins with a page name. */
     public void renamePage(String from, String to)
     {
-        // Each collection knows which of its halves name a square (a caption is keyed by its text's square AND points
-        // at a station's).
+        // Each collection knows which halves name squares (a caption: its text's square AND a station's).
         for (Kept k : kept()) k.renamePage(from, to);
 
-        // AND the numbering (OB-092): else the next save finds no id and writes the bare NAME into excludedPages, which
-        // reads back as an ID.  A rename moves the name, not the number.
+        // AND the numbering (OB-092), or the next save finds no id and writes the bare NAME into excludedPages, read
+        // back as an ID; a rename moves the name, not the number.
         String renamedId = pageNameToId.remove(from);
 
         if (renamedId != null)
@@ -2532,8 +2483,7 @@ public class AutonomyCompanionStore
             pageNameToId.put(to, renamedId);
             pageIdToName.put(renamedId, to);
 
-            // And what that id was CALLED when written, or saves before the next load warn under a stale name;
-            // transient.
+            // And what that id was CALLED when written, or saves before the next load warn of a stale name; transient.
             pageNamesWhenWritten.put(renamedId, to);
         }
 
@@ -2565,8 +2515,8 @@ public class AutonomyCompanionStore
     }
 
     /**
-     * Forgets everything about a deleted page (renamePage's counterpart), including names for its squares held on OTHER
-     * pages; returns the squares forgotten.
+     * Forgets all about a deleted page (renamePage's counterpart), even names for its squares held on OTHER pages;
+     * returns the squares forgotten.
      */
     public int deletePage(String page)
     {
@@ -2574,8 +2524,7 @@ public class AutonomyCompanionStore
 
         Set<TileKey> squares = new LinkedHashSet<>();
 
-        // Every square this page names, as a key OR a value (a signal, blocker or portal far end can have no entry of
-        // its own).
+        // Every square the page names, key OR value (a signal, blocker or portal far end may have no entry of its own).
         for (Kept k : kept()) k.squaresOn(page, squares);
 
         forgetSquares(squares);
@@ -2586,12 +2535,10 @@ public class AutonomyCompanionStore
         // A page that is gone cannot be one the operator is keeping; the name would apply to the next page created.
         keptDespiteRepeats.remove(page);
 
-        // And the record of its name: `pagesNotLoaded` walks it, so a stale entry would warn on every editor save
-        // (FR-018 cannot clear it).
+        // And its name's record: `pagesNotLoaded` walks it, warning at every editor save (FR-018 cannot clear it).
         pageNamesWhenWritten.values().remove(page);
 
-        // And out of the index `sharedFields` rebuilds "pages" from; safe for the id floor, as this page's settings are
-        // forgotten.
+        // And out of the index `sharedFields` builds "pages" from; safe for the id floor: the page's settings are gone.
         String deletedId = pageNameToId.remove(page);
 
         if (deletedId != null) pageIdToName.remove(deletedId);
@@ -2614,22 +2561,17 @@ public class AutonomyCompanionStore
         return squares.size();
     }
 
-    /**
-     * Squares built over, whose setup is about track that is gone: paste, copy and palette drops (moveTiles covers
-     * moves).
-     */
+    /** Squares built over, their setup about track now gone: paste, copy and palette drops (moveTiles covers moves). */
     public void forgetTiles(Collection<TileKey> tiles)
     {
         moveTiles(null, tiles);
     }
 
     /**
-     * Follows tiles being moved: everything is keyed by SQUARE, so a moved tile would otherwise leave its setup behind.
-     *
-     * The whole set in one call: in a group dragged one square right every source lands on another source, so moving
-     * them in sequence destroys data the next read needs.  A moving square takes what is written about it; a square
-     * only NAMED by something else is repointed where it stands; a tile moved onto a non-moving square replaces what
-     * was there.
+     * Follows moved tiles, which would otherwise leave their setup behind (everything is keyed by SQUARE).  The whole
+     * set in one call: in a group dragged one square right every source lands on another, so moving them in sequence
+     * destroys data the next read needs.  A moving square takes what is written about it; a square only NAMED by
+     * something else is repointed where it stands; a tile moved onto a non-moving square replaces what was there.
      */
     public void moveTiles(Map<TileKey, TileKey> moves)
     {
@@ -2637,8 +2579,7 @@ public class AutonomyCompanionStore
     }
 
     /**
-     * One diagram edit: what moved and what was built over (either may be null) in one call, so no caller gets the
-     * ORDER wrong.
+     * One diagram edit: moves and built-over squares (either may be null) at once, so no caller gets the ORDER wrong.
      */
     public boolean moveTiles(Map<TileKey, TileKey> moves, Collection<TileKey> builtOver)
     {
@@ -2656,9 +2597,9 @@ public class AutonomyCompanionStore
             }
         }
 
-        // Every square LANDED ON that is not moving away: the arriving tile overwrites it, but the loops below only
-        // overwrite when the source had something, so plain track dragged onto a station would keep its name and
-        // signals.  A landing square that is also a source travels with its own entry.
+        // Every square LANDED ON and not moving away, which the arriving tile overwrites: the loops below overwrite
+        // only where the source had something, so plain track dragged onto a station would keep its name and signals.
+        // A landing square that is also a source travels with its entry.
         Set<TileKey> landing = new LinkedHashSet<>();
 
         for (TileKey to : byKey.values())
@@ -2672,14 +2613,14 @@ public class AutonomyCompanionStore
             if (!byKey.containsKey(over)) landing.add(over);
         }
 
-        // Sparing the labels of arriving tiles (see forgetSquares): a platform nudged down lands ON its own label.
-        // The answer is WHETHER ANYTHING WAS FOUND, for the caller's "did this change something".
+        // Sparing arriving tiles' labels (see forgetSquares): a platform nudged down lands ON its own label.  The
+        // answer is WHETHER ANYTHING WAS FOUND, for the caller's "did this change something".
         boolean changed = forgetSquares(landing, byKey);
 
         if (byKey.isEmpty()) return changed;
 
-        // Both halves follow, the value REPOINTED (a caption on a square that stayed still names the station that
-        // moved); moveKeys asks a key which square it is on (FR-013).
+        // Both halves follow, the value REPOINTED (a caption on a square that stayed names the station that moved);
+        // moveKeys asks a key its square (FR-013).
         for (Kept k : kept()) k.move(byKey);
 
         // The configurations key by tile as well (see renamePage).
@@ -2709,8 +2650,7 @@ public class AutonomyCompanionStore
             configuration.put("points", moved);
         }
 
-        // AND the names made from where a moved square was (timetable legs, a train's road): an unnamed square is "page
-        // x,y"
+        // AND names made from a moved square's place (timetable legs, a train's road): an unnamed square is "page x,y"
         for (JSONObject configuration : configurations.values())
         {
             SquareMaps.renameStoredPoints(configuration, name ->
@@ -2740,8 +2680,8 @@ public class AutonomyCompanionStore
 
         if (page == null) return out;
 
-        // Keyed by the collections' file names; a collection with nothing to snapshot (`excludedPages`) puts null.
-        // Lists are COPIED, or editing them would change the snapshot.
+        // Keyed by file name; a collection with nothing to snapshot (`excludedPages`) puts null.  Lists are COPIED, or
+        // editing them changes the snapshot.
         for (Kept k : kept()) out.put(k.json, k.snapshotOf(page));
 
         // The configurations key by tile too: a snapshot without them restores half a station.
@@ -2816,10 +2756,8 @@ public class AutonomyCompanionStore
         }
     }
 
-    /**
-     * The same for a set PAIRED ACROSS PAGES (`disabledPortals`): capture at either end, or undo restores half a pair.
-     */
-    private Set<TileKey> membersOnPageEitherEnd(Set<TileKey> from, String page)
+    /** The same for a set PAIRED ACROSS PAGES (`disabledPortals`): either end counts, or undo restores half a pair. */
+    Set<TileKey> membersOnPageEitherEnd(Set<TileKey> from, String page)
     {
         Set<TileKey> out = new LinkedHashSet<>();
 
@@ -2831,11 +2769,8 @@ public class AutonomyCompanionStore
         return out;
     }
 
-    /**
-     * Puts a paired set's page back, both ends of every pair; the pairing is read as it stands NOW, as `portals` is
-     * restored first.
-     */
-    private void putPairedMembersBack(Set<TileKey> into, String page, Set<TileKey> was)
+    /** Puts a paired set's page back, both ends of each pair, per the pairing NOW: `portals` is restored first. */
+    void putPairedMembersBack(Set<TileKey> into, String page, Set<TileKey> was)
     {
         for (Iterator<TileKey> keys = into.iterator(); keys.hasNext();)
         {
@@ -2853,10 +2788,7 @@ public class AutonomyCompanionStore
         return forgetSquares(squares, null);
     }
 
-    /**
-     * As above; `arriving` (each MOVING square and its destination) spares a label about to be built over by what it
-     * names.
-     */
+    /** As above; `arriving` (MOVING squares to their destinations) spares a label to be built over by what it names. */
     private boolean forgetSquares(Set<TileKey> squares, Map<TileKey, TileKey> arriving)
     {
         if (squares == null || squares.isEmpty()) return false;
@@ -2892,8 +2824,7 @@ public class AutonomyCompanionStore
         private final List<String> declinedBecauseAbsent = new ArrayList<>();
 
         /**
-         * A reconciliation that did not happen, with the pages that stopped it, so the missing page can be put back
-         * before its id is retired.
+         * A reconciliation not done, with the pages that stopped it: put one back before its id is retired.
          *
          * @param absent the pages the setup knows about that are not loaded; empty when a suspect numbering refused
          */
@@ -2906,10 +2837,7 @@ public class AutonomyCompanionStore
             return out;
         }
 
-        /**
-         * Pages not loaded when a save declined to reconcile; empty when nothing was declined or a suspect numbering
-         * refused.
-         */
+        /** Pages not loaded when a save declined to reconcile; empty if none was or a suspect numbering refused. */
         public List<String> getDeclinedBecauseAbsent()
         {
             return Collections.unmodifiableList(this.declinedBecauseAbsent);
@@ -2933,10 +2861,7 @@ public class AutonomyCompanionStore
             return Collections.unmodifiableList(forgottenNames);
         }
 
-        /**
-         * Names whose tile is gone but still referenced (timetable, home, placement), name to referrers; kept for a
-         * person to resolve.
-         */
+        /** Gone tiles' names still referenced (timetable, home, placement), to referrers; for a person to resolve. */
         public Map<String, List<String>> getNamesStillReferenced()
         {
             return Collections.unmodifiableMap(namesStillReferenced);
@@ -2950,8 +2875,8 @@ public class AutonomyCompanionStore
     }
 
     /**
-     * Brings the setup into line with a changed diagram: lengths and directions go with their tile; a NAME is kept only
-     * if something refers to it.  All is reported.
+     * Brings the setup into line with a changed diagram: lengths and directions go with their tile, a NAME stays only
+     * while referred to; all is reported.
      */
     public Reconciliation reconcile(Set<TileKey> existing)
     {
@@ -2964,8 +2889,7 @@ public class AutonomyCompanionStore
         report.droppedTileProperties.addAll(SquareMaps.asStrings(SquareMaps.dropMissing(tileLengths, keys)));
         report.droppedTileProperties.addAll(SquareMaps.asStrings(SquareMaps.dropMissing(tileDirections, keys)));
         report.droppedTileProperties.addAll(SquareMaps.asStrings(SquareMaps.dropMissing(barredArrivals, keys)));
-        // dropMissing tests the KEY; the VALUES are squares too, or a plain deletion leaves a pairing for whatever is
-        // drawn there next to INHERIT.
+        // dropMissing tests the KEY, but VALUES are squares too: else the next tile drawn there INHERITS the pairing.
         report.droppedTileProperties.addAll(SquareMaps.asStrings(SquareMaps.dropMissing(stationSignals, keys)));
         report.droppedTileProperties.addAll(SquareMaps.asStrings(SquareMaps.dropMissing(blockedPoints, keys)));
         report.droppedTileProperties.addAll(SquareMaps.asStrings(SquareMaps.dropMissing(entrySignals, keys)));
@@ -2977,13 +2901,11 @@ public class AutonomyCompanionStore
                 + " signal at " + guard.square)));
         eachGuard(clearing(signal -> !keys.contains(signal)));
 
-        // And the squares a station is held back by: a restriction on a gone square cannot be satisfied and would be
-        // INHERITED.
+        // And squares holding a station back: one that is gone cannot be satisfied, and would be INHERITED.
         SquareMaps.dropPointers(blockedPoints, blocker -> !keys.contains(blocker),
             blocker -> report.droppedTileProperties.add("restriction watching " + blocker));
 
-        // linkNames and disabledPortals, remembered BY SQUARE, would be INHERITED by the next link drawn there;
-        // reported.
+        // linkNames and disabledPortals, kept BY SQUARE, would be INHERITED by the next link drawn there; reported.
         report.droppedTileProperties.addAll(SquareMaps.asStrings(SquareMaps.dropMissing(linkNames, keys)));
 
         for (TileKey key : SquareMaps.dropMissingMembers(disabledPortals, keys))
@@ -3001,8 +2923,7 @@ public class AutonomyCompanionStore
             if (!keys.contains(key)) goneTiles.add(key);
         }
 
-        // Squares, not their printed form (FR-013): `pointNames.get(aString)` compiles (it takes Object) and does
-        // nothing.
+        // Squares, not printed forms (FR-013): `pointNames.get(aString)` compiles (it takes Object) and does nothing.
         for (TileKey key : goneTiles)
         {
             String name = pointNames.get(key);
@@ -3021,9 +2942,9 @@ public class AutonomyCompanionStore
             }
         }
 
-        // A station never NAMED is not covered by the loop above (it walks names).  Left behind, a sensor drawn there
-        // later is silently a station and checkNames raises a blocking UNNAMED_STATION.  Only unnamed ones: a named
-        // station is kept above while referenced.
+        // Stations never NAMED, which the loop above (over names) misses: left behind, a sensor drawn there later is
+        // silently a station and checkNames raises a blocking UNNAMED_STATION.  A named one is kept above while
+        // referenced.
         List<TileKey> orphanStations = new ArrayList<>();
 
         for (TileKey key : stations)
@@ -3058,10 +2979,7 @@ public class AutonomyCompanionStore
         return report;
     }
 
-    /**
-     * Everything in the configurations that names this Point; deliberately textual, as this class does not know those
-     * schemas.
-     */
+    /** All in the configurations naming this Point; deliberately textual, as this class does not know their schemas. */
     private List<String> whatReferences(String pointName)
     {
         List<String> out = new ArrayList<>();
@@ -3140,16 +3058,14 @@ public class AutonomyCompanionStore
             }
         }
 
-        // AND A CROSSING'S TWO HALVES AGREE: a direction stored on one square of a crossing that was once a turnout ran
-        // one way there alone
+        // AND A CROSSING'S TWO HALVES AGREE: a direction on one half of an ex-turnout crossing ran one way there alone
         graph.settleCrossingHalves();
 
-        // EVERY SQUARE RUNS AS ITS ARROWS SHOW (OB-351): a road shut where its arrow draws open is opened; the session
-        // writes changes back here.
+        // EVERY SQUARE RUNS AS ITS ARROWS SHOW (OB-351): a road shut under an open arrow opens; the session saves it.
         graph.normalizeToArms();
 
-        // EVERY RUN RUNS ONE WAY ALONG ITS LENGTH (OB-361): a square saying more than its run is given the run's
-        // narrowest direction.  Written back likewise.
+        // EVERY RUN RUNS ONE WAY ALONG ITS LENGTH (OB-361): a square saying more than its run gets the run's narrowest
+        // direction; written back likewise.
         graph.normalizeRuns();
     }
 
@@ -3163,9 +3079,8 @@ public class AutonomyCompanionStore
         new LinkedHashSet<>(Arrays.asList("version", "activeConfiguration", "pages"));
 
     /**
-     * Every shared field name this build understands, by its name in the FILE; anything else was written by a NEWER
-     * build (a LOAD keeps it, an id-translating import leaves it out).  Derived from the registry so a collection
-     * cannot be read as unknown.
+     * Every shared field name this build knows, by its name in the FILE; others are a NEWER build's (a LOAD keeps them,
+     * an id-translating import leaves them out).  Derived from the registry, so no collection reads as unknown.
      */
     private Set<String> knownShared()
     {
@@ -3196,15 +3111,14 @@ public class AutonomyCompanionStore
     }
 
     /**
-     * Every shared field that can be held for an absent page, and what its values are made of.  ONE list, read by both
-     * hold and merge, or a field in only one comes back with an ID where a NAME belongs, or is deleted by a save
-     * (OB-067).
+     * Every shared field that can be held for an absent page, and what its values are made of.  ONE list for hold and
+     * merge, or a field in only one comes back with an ID where a NAME belongs, or a save deletes it (OB-067).
      */
     private static final Map<String, Held> HELD_FIELDS = heldFields();
 
     /**
-     * Which collections are held back when their page is not loaded, and their shape in the FILE.  A METHOD so the
-     * guard can address it by name; static, so the OB-025 registry does not cover it.
+     * Collections held back while their page is not loaded, with their FILE shape; a METHOD for the guard to name;
+     * static, so the OB-025 registry does not cover it.
      */
     private static Map<String, Held> heldFields()
     {
@@ -3231,8 +3145,8 @@ public class AutonomyCompanionStore
     }
 
     /**
-     * The shared object with every entry naming an absent page taken out and held; only when the numbering is known at
-     * all (the on-disk repair path's first read knows no page).  Returns a copy safe to read into the live collections.
+     * The shared object with every entry naming an absent page taken out and held, only when any numbering is known
+     * (the on-disk repair path's first read knows no page); a copy safe to read into the live collections.
      */
     private JSONObject withoutAbsentPages(JSONObject root)
     {
@@ -3338,10 +3252,7 @@ public class AutonomyCompanionStore
         root.put(field, keep);
     }
 
-    /**
-     * Puts a field's held entries back into what is about to be written, never over a live one: a returned page is
-     * authoritative.
-     */
+    /** Puts a field's held entries into what is about to be written, never over a live one: a returned page wins. */
     private void mergeHeld(JSONObject root, String field)
     {
         Object held = heldForAbsentPages.get(field);
@@ -3413,468 +3324,6 @@ public class AutonomyCompanionStore
 
     // The kept collections (OB-025)
 
-    /**
-     * One collection of settings the store keeps, with everything the bookkeeping sites need of it.
-     * `testStoreCollectionsAreHandledEverywhere` makes an omission loud; `reconcile` and `applyTo` stay written by hand.
-     */
-    private abstract class Kept
-    {
-        /** The name this collection has in the file, which is not always its name in the code. */
-        final String json;
-
-        Kept(String json)
-        {
-            this.json = json;
-        }
-
-        abstract void clear();
-
-        /** Writes it into the shared file's root object, translated to stored keys. */
-        abstract void write(JSONObject root);
-
-        /** Reads it back out, translating as it goes. */
-        abstract void read(JSONObject root);
-
-        /** Follows a page rename, on both halves of a collection that names squares twice. */
-        abstract void renamePage(String from, String to);
-
-        /** Follows squares being dragged somewhere else. */
-        abstract void move(Map<TileKey, TileKey> byKey);
-
-        /**
-         * Drops everything about gone squares and everything POINTING at them; true if anything was removed (four
-         * callers write the setup to disk on true).
-         *
-         * @param arriving the moves in progress, so a label landed on by its own tile is spared
-         */
-        abstract boolean forget(Set<TileKey> squares, Map<TileKey, TileKey> arriving);
-
-        /** Everything on one page, in a form restore can put back. */
-        abstract Object snapshotOf(String page);
-
-        /** Puts one page back as snapshotOf found it. */
-        abstract void restoreTo(String page, Object snapshot);
-
-        /** Adds every square on this page that this collection names, as a key OR a value. */
-        abstract void squaresOn(String page, Set<TileKey> into);
-    }
-
-    private interface Reader<C>
-    {
-        void read(JSONObject root, String field, C into);
-    }
-
-    /** A map keyed by squares, written through `stored` and read through `reader`. */
-    private class MapKept<K extends SquareKeyed<K>, V> extends Kept
-    {
-        final Map<K, V> map;
-        private final Function<Map<K, V>, Map<String, ?>> stored;
-        private final Reader<Map<K, V>> reader;
-
-        MapKept(String json, Map<K, V> map, Function<Map<K, V>, Map<String, ?>> stored, Reader<Map<K, V>> reader)
-        {
-            super(json);
-            this.map = map;
-            this.stored = stored;
-            this.reader = reader;
-        }
-
-        @Override void clear() { map.clear(); }
-
-        @Override void write(JSONObject root) { root.put(json, new JSONObject(stored.apply(map))); }
-
-        @Override void read(JSONObject root) { reader.read(root, json, map); }
-
-        /** Rewrites the squares the values name; most values name none. */
-        void followValues(UnaryOperator<TileKey> to) { }
-
-        @Override void renamePage(String from, String to)
-        {
-            followValues(square -> SquareMaps.rekeyOne(square, from, to));
-            SquareMaps.rekey(map, from, to);
-        }
-
-        @Override void move(Map<TileKey, TileKey> byKey)
-        {
-            followValues(square ->
-            {
-                TileKey moved = byKey.get(square);
-
-                return moved == null ? square : moved;
-            });
-            SquareMaps.moveKeys(map, byKey);
-        }
-
-        @Override boolean forget(Set<TileKey> squares, Map<TileKey, TileKey> arriving)
-        {
-            boolean any = false;
-
-            for (TileKey key : squares) any |= map.remove(key) != null;
-
-            return any;
-        }
-
-        @Override Object snapshotOf(String page) { return SquareMaps.onPage(map, page); }
-
-        @Override @SuppressWarnings("unchecked")
-        void restoreTo(String page, Object snapshot)
-        {
-            SquareMaps.putBack(map, page, (Map<K, V>) snapshot);
-        }
-
-        @Override void squaresOn(String page, Set<TileKey> into)
-        {
-            for (K key : new ArrayList<>(map.keySet()))
-            {
-                TileKey bare = key == null ? null : key.square();
-
-                if (SquareMaps.isOnPage(bare, page)) into.add(bare);
-            }
-        }
-    }
-
-    /**
-     * A square AND a route across it, to the way the track faces on that route; ask the key which square it is on
-     * (FR-013).
-     */
-    private class DirectionMapKept extends MapKept<DirectionKey, String>
-    {
-        DirectionMapKept(String json, Map<DirectionKey, String> map)
-        {
-            super(json, map, AutonomyCompanionStore.this::translateKeys, AutonomyCompanionStore.this::readDirectionMap);
-        }
-
-        @Override boolean forget(Set<TileKey> squares, Map<TileKey, TileKey> arriving)
-        {
-            boolean any = false;
-
-            for (Iterator<DirectionKey> keys = map.keySet().iterator(); keys.hasNext();)
-            {
-                if (squares.contains(keys.next().square()))
-                {
-                    keys.remove();
-                    any = true;
-                }
-            }
-
-            return any;
-        }
-    }
-
-    /**
-     * A square to another square (a portal to its far end, a caption to its station); both halves follow a rename and a
-     * move.
-     */
-    private class PairMapKept extends MapKept<TileKey, TileKey>
-    {
-        /** Whether a landing square keeps its entry when the arriving tile is what it points at: captions only. */
-        final boolean spareArriving;
-
-        PairMapKept(String json, Map<TileKey, TileKey> map, boolean spareArriving)
-        {
-            super(json, map, AutonomyCompanionStore.this::translateTileMap,
-                AutonomyCompanionStore.this::readSquarePairMap);
-            this.spareArriving = spareArriving;
-        }
-
-        @Override void followValues(UnaryOperator<TileKey> to) { map.replaceAll((key, value) -> to.apply(value)); }
-
-        @Override boolean forget(Set<TileKey> squares, Map<TileKey, TileKey> arriving)
-        {
-            boolean any = false;
-
-            for (TileKey key : squares)
-            {
-                if (spareArriving)
-                {
-                    TileKey names = map.get(key);
-
-                    if (names != null && arriving != null && key.equals(arriving.get(names))) continue;
-                }
-
-                any |= map.remove(key) != null;
-            }
-
-            // And anything pointing AT a gone square; no arriving exception, as a vacated square is never in this set.
-            for (Iterator<Map.Entry<TileKey, TileKey>> pairs = map.entrySet().iterator();
-                pairs.hasNext();)
-            {
-                if (squares.contains(pairs.next().getValue()))
-                {
-                    pairs.remove();
-                    any = true;
-                }
-            }
-
-            return any;
-        }
-
-        // BOTH ends: a portal's two halves are normally on different pages.
-        @Override Object snapshotOf(String page) { return SquareMaps.onPageEitherEnd(map, page); }
-
-        @Override @SuppressWarnings("unchecked")
-        void restoreTo(String page, Object snapshot)
-        {
-            SquareMaps.putBackEitherEnd(map, page, (Map<TileKey, TileKey>) snapshot);
-        }
-
-        @Override void squaresOn(String page, Set<TileKey> into)
-        {
-            super.squaresOn(page, into);
-            SquareMaps.addOnPage(map.values(), page, into);
-        }
-    }
-
-    /**
-     * A square to a list of squares (signals protecting a station, squares holding it back); the snapshot copies the
-     * lists.
-     */
-    private class ListMapKept extends MapKept<TileKey, List<TileKey>>
-    {
-        ListMapKept(String json, Map<TileKey, List<TileKey>> map)
-        {
-            super(json, map, AutonomyCompanionStore.this::translateTileListMap,
-                AutonomyCompanionStore.this::readSquareListMap);
-        }
-
-        @Override void followValues(UnaryOperator<TileKey> to)
-        {
-            map.replaceAll((key, squares) -> squares.stream().map(to).collect(Collectors.toCollection(ArrayList::new)));
-        }
-
-        @Override boolean forget(Set<TileKey> squares, Map<TileKey, TileKey> arriving)
-        {
-            boolean any = super.forget(squares, arriving);
-
-            // A pointer at track that has been built over is one nothing can satisfy or clear.
-            return SquareMaps.dropPointers(map, squares::contains, gone -> { }) | any;
-        }
-
-        // BOTH ends: a station's protecting signal and a blocking point are routinely on another page.
-        @Override Object snapshotOf(String page)
-        {
-            return SquareMaps.copyLists(SquareMaps.onPageEitherEnd(map, page, true));
-        }
-
-        @Override @SuppressWarnings("unchecked")
-        void restoreTo(String page, Object snapshot)
-        {
-            SquareMaps.putBackEitherEnd(map, page, SquareMaps.copyLists((Map<TileKey, List<TileKey>>) snapshot), true);
-        }
-
-        @Override void squaresOn(String page, Set<TileKey> into)
-        {
-            super.squaresOn(page, into);
-
-            for (List<TileKey> pointed : new ArrayList<>(map.values()))
-            {
-                for (TileKey one : pointed) if (SquareMaps.isOnPage(one, page)) into.add(one);
-            }
-        }
-    }
-
-    /** Guards (FR-326): square lists for older builds under `json`; address, protocol and square under `addresses`. */
-    private class GuardMapKept extends MapKept<TileKey, List<GuardSignal>>
-    {
-        final String addresses;
-
-        GuardMapKept(String json, String addresses, Map<TileKey, List<GuardSignal>> map)
-        {
-            super(json, map, null, null);
-            this.addresses = addresses;
-        }
-
-        @Override void write(JSONObject root)
-        {
-            root.put(json, new JSONObject(translateTileListMap(squaresOf(map))));
-            JSONObject out = new JSONObject();
-            map.forEach((station, guards) -> out.put(toStored(station.toString()), new JSONArray(guards.stream()
-                .map(guard -> new JSONObject().put("address", guard.address > 0 ? (Object) guard.address : null)
-                    .put("protocol", guard.address > 0 ? guard.protocol.name() : null)
-                    .put("square", guard.square == null ? null : toStored(guard.square.toString())))
-                .collect(Collectors.toList()))));
-            root.put(addresses, out);
-        }
-
-        @Override void read(JSONObject root)
-        {
-            Map<TileKey, List<TileKey>> lists = new LinkedHashMap<>();
-            Map<TileKey, List<GuardSignal>> recorded = new LinkedHashMap<>();
-            JSONObject object = root.optJSONObject(addresses);
-            readSquareListMap(root, json, lists);
-            for (String key : object == null ? Collections.<String>emptySet() : object.keySet())
-            {
-                TileKey station = parseTileKey(fromStored(key));
-                JSONArray guards = object.optJSONArray(key);
-                if (station == null || guards == null) continue;
-                List<GuardSignal> read = new ArrayList<>();
-                for (int at = 0; at < guards.length(); at++)
-                {
-                    JSONObject one = guards.optJSONObject(at);
-                    String square = one == null ? null : one.optString("square", null);
-                    if (one != null) read.add(new GuardSignal(one.optInt("address", 0), Accessory
-                        .determineAccessoryDecoderType(one.optString("protocol", null)), square == null ? null
-                        : parseTileKey(fromStored(square))));
-                }
-                recorded.put(station, read);
-            }
-            Set<TileKey> stations = new LinkedHashSet<>(lists.keySet());
-            stations.addAll(recorded.keySet());
-            for (TileKey station : stations)
-            {
-                List<TileKey> squares = lists.getOrDefault(station, Collections.<TileKey>emptyList());
-                List<GuardSignal> guards = recorded.get(station);
-                // Unrecorded (an older setup) or changed by an older build: the square list, plus the guards on no square
-                if (guards == null || !squaresOf(guards).equals(squares))
-                {
-                    List<GuardSignal> rebuilt = guardsAt(squares);
-                    if (guards != null) guards.stream().filter(guard -> guard.square == null).forEach(rebuilt::add);
-                    guards = rebuilt;
-                }
-                if (!distinct(guards).isEmpty()) map.put(station, distinct(guards));
-            }
-        }
-
-        @Override void followValues(UnaryOperator<TileKey> to)
-        {
-            map.replaceAll((key, guards) -> guards.stream().map(guard -> guard.square == null ? guard
-                : guard.at(to.apply(guard.square))).collect(Collectors.toCollection(ArrayList::new)));
-        }
-
-        @Override boolean forget(Set<TileKey> squares, Map<TileKey, TileKey> arriving)
-        {
-            return super.forget(squares, arriving) | eachGuard(map, clearing(squares::contains));
-        }
-
-        // BOTH ends, as `ListMapKept`: a guard is routinely on another page.  Lists are replaced, never changed in place.
-        @Override Object snapshotOf(String page)
-        {
-            Map<TileKey, List<GuardSignal>> out = new LinkedHashMap<>(map);
-            out.entrySet().removeIf(entry -> !SquareMaps.mentionsPage(entry.getKey(), squaresOf(entry.getValue()),
-                page));
-            return out;
-        }
-
-        @Override @SuppressWarnings("unchecked")
-        void restoreTo(String page, Object snapshot)
-        {
-            map.entrySet().removeIf(entry -> SquareMaps.mentionsPage(entry.getKey(), squaresOf(entry.getValue()),
-                page));
-            if (snapshot != null) map.putAll((Map<TileKey, List<GuardSignal>>) snapshot);
-        }
-
-        @Override void squaresOn(String page, Set<TileKey> into)
-        {
-            super.squaresOn(page, into);
-            map.values().forEach(guards -> squaresOf(guards).stream().filter(one -> SquareMaps.isOnPage(one, page))
-                .forEach(into::add));
-        }
-    }
-
-    /** A set the store keeps; subclasses say what its members are. */
-    private abstract class SetKept<T> extends Kept
-    {
-        final Set<T> set;
-
-        SetKept(String json, Set<T> set)
-        {
-            super(json);
-            this.set = set;
-        }
-
-        @Override void clear() { set.clear(); }
-    }
-
-    /** A plain set of squares: which are stations, which links are switched off. */
-    private class SquareSetKept extends SetKept<TileKey>
-    {
-        /** Whether the members are paired across pages, which only `disabledLinks` is. */
-        final boolean paired;
-
-        SquareSetKept(String json, Set<TileKey> set)
-        {
-            this(json, set, false);
-        }
-
-        SquareSetKept(String json, Set<TileKey> set, boolean paired)
-        {
-            super(json, set);
-            this.paired = paired;
-        }
-
-        @Override void write(JSONObject root) { root.put(json, new JSONArray(translateSet(set))); }
-
-        @Override void read(JSONObject root) { readSquareSet(root, json, set); }
-
-        @Override void renamePage(String from, String to)
-        {
-            Set<TileKey> renamed = new LinkedHashSet<>();
-
-            for (TileKey key : set) renamed.add(SquareMaps.rekeyOne(key, from, to));
-
-            set.clear();
-            set.addAll(renamed);
-        }
-
-        @Override void move(Map<TileKey, TileKey> byKey) { SquareMaps.moveMembers(set, byKey); }
-
-        @Override boolean forget(Set<TileKey> squares, Map<TileKey, TileKey> arriving)
-        {
-            return set.removeAll(squares);
-        }
-
-        @Override Object snapshotOf(String page)
-        {
-            return paired ? membersOnPageEitherEnd(set, page) : SquareMaps.membersOnPage(set, page);
-        }
-
-        @Override @SuppressWarnings("unchecked")
-        void restoreTo(String page, Object snapshot)
-        {
-            if (paired) putPairedMembersBack(set, page, (Set<TileKey>) snapshot);
-
-            else SquareMaps.putMembersBack(set, page, (Set<TileKey>) snapshot);
-        }
-
-        @Override void squaresOn(String page, Set<TileKey> into)
-        {
-            SquareMaps.addOnPage(set, page, into);
-        }
-    }
-
-    /**
-     * A set of whole PAGES (which pages autonomy ignores); square-level sites do nothing here, by decision.  Translated
-     * by page id on write.
-     */
-    private class PageSetKept extends SetKept<String>
-    {
-        PageSetKept(String json, Set<String> set) { super(json, set); }
-
-        @Override void write(JSONObject root) { root.put(json, new JSONArray(translatePages(set))); }
-
-        @Override void read(JSONObject root)
-        {
-            // Read raw and translated afterwards: it holds page names, not squares.
-            readStringSet(root, json, set);
-            untranslatePages(set);
-        }
-
-        @Override void renamePage(String from, String to)
-        {
-            if (set.remove(from)) set.add(to);
-        }
-
-        @Override void move(Map<TileKey, TileKey> byKey) { }
-
-        @Override boolean forget(Set<TileKey> squares, Map<TileKey, TileKey> arriving) { return false; }
-
-        @Override Object snapshotOf(String page) { return null; }
-
-        @Override void restoreTo(String page, Object snapshot) { }
-
-        @Override void squaresOn(String page, Set<TileKey> into) { }
-    }
-
     /** Built on first use: a field initializer would hold nulls for the collections declared below it. */
     private List<Kept> kept;
 
@@ -3885,23 +3334,23 @@ public class AutonomyCompanionStore
 
         List<Kept> all = new ArrayList<>();
 
-        all.add(new MapKept<>("pointNames", pointNames, this::translateKeys, this::readSquareMap));
-        all.add(new SquareSetKept("stations", stations));
-        all.add(new MapKept<>("tileLengths", tileLengths, this::translateLengths, this::readSquareIntMap));
-        all.add(new DirectionMapKept("tileDirections", tileDirections));
-        all.add(new MapKept<>("barredArrivals", barredArrivals, this::translateKeys, this::readSquareMap));
-        all.add(new GuardMapKept("stationSignals", "stationSignalAddresses", stationSignals));
-        all.add(new GuardMapKept("entrySignals", "entrySignalAddresses", entrySignals));
-        all.add(new ListMapKept("blockedPoints", blockedPoints));
-        all.add(new PairMapKept("portals", portals, false));
-        all.add(new PairMapKept("captions", captions, true));
-        all.add(new MapKept<>("linkNames", linkNames, this::translateKeys, this::readSquareMap));
-        all.add(new PageSetKept("excludedPages", excludedPages));
+        all.add(new MapKept<>(this, "pointNames", pointNames, this::translateKeys, this::readSquareMap));
+        all.add(new SquareSetKept(this, "stations", stations));
+        all.add(new MapKept<>(this, "tileLengths", tileLengths, this::translateLengths, this::readSquareIntMap));
+        all.add(new DirectionMapKept(this, "tileDirections", tileDirections));
+        all.add(new MapKept<>(this, "barredArrivals", barredArrivals, this::translateKeys, this::readSquareMap));
+        all.add(new GuardMapKept(this, "stationSignals", "stationSignalAddresses", stationSignals));
+        all.add(new GuardMapKept(this, "entrySignals", "entrySignalAddresses", entrySignals));
+        all.add(new ListMapKept(this, "blockedPoints", blockedPoints));
+        all.add(new PairMapKept(this, "portals", portals, false));
+        all.add(new PairMapKept(this, "captions", captions, true));
+        all.add(new MapKept<>(this, "linkNames", linkNames, this::translateKeys, this::readSquareMap));
+        all.add(new PageSetKept(this, "excludedPages", excludedPages));
 
         // Page NAMES, translated on write like `excludedPages`, so a rename carries the decision with it.
-        all.add(new PageSetKept("keptDespiteRepeats", keptDespiteRepeats));
+        all.add(new PageSetKept(this, "keptDespiteRepeats", keptDespiteRepeats));
         // Called disabledLinks in the file and disabledPortals in the code.  Named once, here.
-        all.add(new SquareSetKept("disabledLinks", disabledPortals, true));
+        all.add(new SquareSetKept(this, "disabledLinks", disabledPortals, true));
 
         kept = all;
 
@@ -3933,8 +3382,8 @@ public class AutonomyCompanionStore
     }
 
     /**
-     * Writes down the setup as it was before the layout editor started changing it (OB-108), so a dying process loses
-     * nothing; put back if still there next time.  Returns whether it reached disk.
+     * Writes down the setup as it was before the layout editor changed it (OB-108), so a dying process loses nothing;
+     * put back if still there next time; returns whether it reached disk.
      */
     public boolean rememberBeforeEdit(JSONObject was)
     {
@@ -3956,8 +3405,8 @@ public class AutonomyCompanionStore
     }
 
     /**
-     * Forgets the pre-edit snapshot when the editing session ended properly (Save, or Cancel after the editor put the
-     * setup back); "still here" means the last session did not finish.  Returns whether the note is gone.
+     * Forgets the pre-edit snapshot when editing ended properly (Save, or Cancel after the editor put the setup back);
+     * one still here means the last session did not finish.  Returns whether the note is gone.
      */
     public boolean forgetBeforeEdit()
     {
@@ -3972,10 +3421,9 @@ public class AutonomyCompanionStore
     {
         File was = beforeEditFile();
         if (!was.isFile() || was.delete()) return Note.GONE;
-        // The delete failed (not exotic under OneDrive), and a note that cannot be removed will be APPLIED, undoing the
-        // saved work.  So it is overwritten with the current setup IN PLACE, not through writeAtomically (its move
-        // needs the DELETE access that just failed); a torn write fails unfinishedEdit's shape check and is kept and
-        // reported.
+        // The delete failed (not exotic under OneDrive); a note left would be APPLIED, undoing the saved work.  So it
+        // is overwritten with the current setup IN PLACE, not by writeAtomically (its move needs the DELETE access that
+        // failed); a torn write fails unfinishedEdit's shape check and is kept and reported.
         try (FileOutputStream out = new FileOutputStream(was))
         {
             out.write(snapshotSetup().toString(2).getBytes(StandardCharsets.UTF_8));
@@ -3990,8 +3438,8 @@ public class AutonomyCompanionStore
     }
 
     /**
-     * Whether a pre-edit note is on disk, whatever this build makes of it: `unfinishedEdit` returns null for none or an
-     * unusable one, and the latter deserves a log line.
+     * Whether a pre-edit note is on disk, usable or not; `unfinishedEdit`'s null means none or unusable, and the latter
+     * deserves a log line.
      */
     public boolean hasUnfinishedEditNote()
     {
@@ -4018,9 +3466,8 @@ public class AutonomyCompanionStore
             return null;
         }
 
-        // The same checks `load()` makes: `restoreSetup` is safe for snapshotSetup's output, not for a note off disk
-        // from another run or build (`{}`, version 99).  Refused and KEPT, as it may belong to the newer build run
-        // next.
+        // The checks `load()` makes: `restoreSetup` is safe for snapshotSetup's output, not a note off disk from
+        // another run or build (`{}`, version 99).  Refused and KEPT, as it may belong to the newer build run next.
         if (!(note.opt("shared") instanceof JSONObject)
             || !(note.opt("configurations") instanceof JSONObject)
             || note.getJSONObject("shared").optInt("version", VERSION) > VERSION)
@@ -4056,9 +3503,8 @@ public class AutonomyCompanionStore
     }
 
     /**
-     * Whether another configuration would be written to the same file as this name (sanitizing is many to one: "Night:
-     * Yard" and "Night_ Yard"); checked at create, import and rename.  Returns the owner of that file or null; `except`
-     * may share it.
+     * The configuration (other than `except`) whose file this name would be written to, or null; sanitizing is many to
+     * one ("Night: Yard" and "Night_ Yard").  Checked at create, import and rename.
      */
     private String fileNameTaken(String name, String except)
     {
@@ -4075,8 +3521,7 @@ public class AutonomyCompanionStore
     }
 
     /**
-     * Refuses a name that would be saved in another configuration's file, naming it (not `ERROR_NAME_IN_USE`, which
-     * would mislead).
+     * Refuses a name saved in another configuration's file, naming it (not `ERROR_NAME_IN_USE`, which would mislead).
      *
      * @throws IOException a `NameSharesAFile`, naming the configuration that already owns that file
      */
@@ -4105,10 +3550,9 @@ public class AutonomyCompanionStore
      * A key as it is stored: the page id where known, else the name, so a page added since the index was read still
      * round trips.  A page NAME equal to another's ID misroutes this and pageOf (OB-067); FR-013 replaces these keys.
      */
-    private String toStored(String key)
+    String toStored(String key)
     {
-        // The LAST colon, as parseTileKey, isOnPage and rekeyOne do (OB-071): a page name may contain one ("Yard:
-        // Upper").
+        // The LAST colon, as in parseTileKey, isOnPage and rekeyOne (OB-071): a page may be called "Yard: Upper".
         int colon = key.lastIndexOf(':');
 
         if (colon < 0) return key;
@@ -4119,7 +3563,7 @@ public class AutonomyCompanionStore
         return id == null ? key : id + key.substring(colon);
     }
 
-    private String fromStored(String key)
+    String fromStored(String key)
     {
         // The LAST colon - see toStored above.
         int colon = key.lastIndexOf(':');
@@ -4129,10 +3573,7 @@ public class AutonomyCompanionStore
         return pageOf(key.substring(0, colon)) + key.substring(colon);
     }
 
-    /**
-     * The page a stored key's page part (an id, or an old file's name) names, or null; the ONE place that answers
-     * "which page is this".
-     */
+    /** The page a stored key's page part (an id or old file's name) names, or null; the ONE answer to "which page". */
     private String resolvePage(String stored)
     {
         String whenWritten = pageNamesWhenWritten.get(stored);
@@ -4145,9 +3586,8 @@ public class AutonomyCompanionStore
     }
 
     /**
-     * What page a stored id means: if the name this id used to carry still exists (see pageIdConflicts) the page was
-     * RENUMBERED and the NAME is followed; otherwise renamed and the index is right.  Returns the id when nothing is
-     * known.
+     * What page a stored id means: if its old name still exists (see pageIdConflicts) the page was RENUMBERED and the
+     * NAME is followed; else renamed, and the index is right.  The id when nothing is known.
      */
     private String pageOf(String id)
     {
@@ -4157,10 +3597,7 @@ public class AutonomyCompanionStore
         return resolved == null ? id : resolved;
     }
 
-    /**
-     * Whether a stored page part names a page that is here, which `pageOf` cannot say by return value (an id is a legal
-     * page name).
-     */
+    /** Whether a stored page part names a page here; `pageOf`'s return cannot say (an id is a legal page name). */
     private boolean pageIsHere(String stored)
     {
         if (resolvePage(stored) != null) return true;
@@ -4172,10 +3609,7 @@ public class AutonomyCompanionStore
         return true;
     }
 
-    /**
-     * Whether every square a stored entry names (`parts`) is on a page that is here; the VALUE side matters as much as
-     * the key.
-     */
+    /** Whether each square a stored entry names (`parts`) is on a page here: VALUES matter as much as the key. */
     private boolean allHere(String... parts)
     {
         for (String part : parts)
@@ -4191,7 +3625,7 @@ public class AutonomyCompanionStore
     }
 
     /** A collection's keys as they go on disk (page ID, not name); generic over {@link SquareKeyed} (FR-013). */
-    private <K extends SquareKeyed<K>> Map<String, String> translateKeys(Map<K, String> map)
+    <K extends SquareKeyed<K>> Map<String, String> translateKeys(Map<K, String> map)
     {
         Map<String, String> out = new LinkedHashMap<>();
 
@@ -4204,11 +3638,10 @@ public class AutonomyCompanionStore
     }
 
     /**
-     * Reads the directions in, translating each key as it is read: the one collection keyed by a square AND a route.
-     * One pass, since `Map.get` takes Object and a stored key in a memory-keyed field silently misses; a key that will
-     * not parse is dropped.
+     * Reads the directions, translating each key as read: the one collection keyed by a square AND a route.  One pass,
+     * as `Map.get` takes Object and a stored key in a memory-keyed field silently misses; an unparsable key is dropped.
      */
-    private void readDirectionMap(JSONObject root, String field, Map<DirectionKey, String> into)
+    void readDirectionMap(JSONObject root, String field, Map<DirectionKey, String> into)
     {
         JSONObject object = root.optJSONObject(field);
 
@@ -4243,7 +3676,7 @@ public class AutonomyCompanionStore
         }
     }
 
-    private Map<String, Object> translateTileListMap(Map<TileKey, List<TileKey>> map)
+    Map<String, Object> translateTileListMap(Map<TileKey, List<TileKey>> map)
     {
         Map<String, Object> out = new LinkedHashMap<>();
 
@@ -4260,7 +3693,7 @@ public class AutonomyCompanionStore
         return out;
     }
 
-    private Map<String, String> translateTileMap(Map<TileKey, TileKey> map)
+    Map<String, String> translateTileMap(Map<TileKey, TileKey> map)
     {
         Map<String, String> out = new LinkedHashMap<>();
 
@@ -4272,10 +3705,8 @@ public class AutonomyCompanionStore
         return out;
     }
 
-    /**
-     * The same for a set of whole PAGES; a bare page name passes unchanged, as does a page the index has not heard of.
-     */
-    private Set<String> translatePages(Set<String> pages)
+    /** The same for a set of whole PAGES; a bare page name passes unchanged, as does a page the index does not know. */
+    Set<String> translatePages(Set<String> pages)
     {
         Set<String> out = new LinkedHashSet<>();
 
@@ -4289,13 +3720,13 @@ public class AutonomyCompanionStore
         return out;
     }
 
-    private void untranslatePages(Set<String> pages)
+    void untranslatePages(Set<String> pages)
     {
         Set<String> out = new LinkedHashSet<>();
 
         for (String stored : pages)
         {
-            // As fromStored: excluded pages are named by id, but ONLY when the file recorded that id (OB-092), as
+            // As fromStored: excluded pages are named by id ONLY when the file recorded that id (OB-092), as
             // `translatePages` falls back to a bare NAME that may look like a number.
             out.add(pageNamesWhenWritten.containsKey(stored) ? pageOf(stored) : stored);
         }
@@ -4304,7 +3735,7 @@ public class AutonomyCompanionStore
         pages.addAll(out);
     }
 
-    private Set<String> translateSet(Set<TileKey> set)
+    Set<String> translateSet(Set<TileKey> set)
     {
         Set<String> out = new LinkedHashSet<>();
 
@@ -4313,10 +3744,7 @@ public class AutonomyCompanionStore
         return out;
     }
 
-    /**
-     * Takes the map rather than reaching for the field, so a second int-valued collection is not written under the
-     * first one's name.
-     */
+    /** Takes the map, not the field, so a second int-valued collection is not written under the first one's name. */
     private Map<String, Integer> translateLengths(Map<TileKey, Integer> lengths)
     {
         Map<String, Integer> out = new LinkedHashMap<>();
@@ -4363,8 +3791,7 @@ public class AutonomyCompanionStore
 
         if (stationTile == null) return out;
 
-        // Compared as SQUARES (FR-013): `wanted.equals(entry.getValue())` on printed forms compiles and is always
-        // false.
+        // As SQUARES (FR-013): `wanted.equals(entry.getValue())` on printed forms compiles and is always false.
         for (Map.Entry<TileKey, TileKey> entry : captions.entrySet())
         {
             if (stationTile.equals(entry.getValue()))
@@ -4394,10 +3821,7 @@ public class AutonomyCompanionStore
         return out;
     }
 
-    /**
-     * Forgets every caption whose station or page is gone, returning which; the square the text sits on is NOT required
-     * to hold anything.
-     */
+    /** Forgets each caption whose station or page went, returning which; its text's square need NOT hold anything. */
     private List<String> reconcileCaptions(Set<TileKey> existing)
     {
         Set<String> pagesLeft = new LinkedHashSet<>();
@@ -4424,8 +3848,8 @@ public class AutonomyCompanionStore
         return dropped;
     }
 
-    // Public: the session prunes stale point data by tile, and has to be able to read the page out of a stored key to tell
-    // "this square is gone" from "this square is on a page autonomy was told to ignore".
+    // Public: the session prunes stale point data by tile and must read a stored key's page to tell "this square is
+    // gone" from "this square is on a page autonomy ignores".
     public static TileKey parseTileKey(String key)
     {
         if (key == null) return null;
@@ -4447,10 +3871,7 @@ public class AutonomyCompanionStore
         }
     }
 
-    /**
-     * Reads a square-keyed field, translating each key as it arrives (FR-013, OB-067); a key that will not parse is
-     * dropped.
-     */
+    /** Reads a square-keyed field, translating each key on arrival (FR-013, OB-067); an unparsable key is dropped. */
     private void readSquareMap(JSONObject root, String field, Map<TileKey, String> into)
     {
         readSquareValues(root, field, into, JSONObject::getString);
@@ -4480,7 +3901,7 @@ public class AutonomyCompanionStore
     }
 
     /** The same for a square VALUE, dropped where it will not parse; read even under a bad key, as it always was. */
-    private void readSquarePairMap(JSONObject root, String field, Map<TileKey, TileKey> into)
+    void readSquarePairMap(JSONObject root, String field, Map<TileKey, TileKey> into)
     {
         JSONObject object = root.optJSONObject(field);
 
@@ -4496,7 +3917,7 @@ public class AutonomyCompanionStore
     }
 
     /** The same where the value is one square or an array; a bad member is dropped and the rest kept. */
-    private void readSquareListMap(JSONObject root, String field, Map<TileKey, List<TileKey>> into)
+    void readSquareListMap(JSONObject root, String field, Map<TileKey, List<TileKey>> into)
     {
         readSquareValues(root, field, into, (object, key) ->
         {
@@ -4522,14 +3943,13 @@ public class AutonomyCompanionStore
                 if (only != null) values.add(only);
             }
 
-            // An entry whose members ALL failed is dropped, not stored empty: `"key": []` is the array form gained at
-            // version 2.
+            // An entry whose members ALL failed is dropped, not stored empty: `"key": []` is version 2's array form.
             return values.isEmpty() ? null : values;
         });
     }
 
     /** A set of squares, translated as it is read. */
-    private void readSquareSet(JSONObject root, String field, Set<TileKey> into)
+    void readSquareSet(JSONObject root, String field, Set<TileKey> into)
     {
         JSONArray array = root.optJSONArray(field);
 
@@ -4552,7 +3972,7 @@ public class AutonomyCompanionStore
         for (String key : object.keySet()) into.put(key, object.getString(key));
     }
 
-    private static void readStringSet(JSONObject root, String field, Set<String> into)
+    static void readStringSet(JSONObject root, String field, Set<String> into)
     {
         JSONArray array = root.optJSONArray(field);
 
@@ -4562,8 +3982,8 @@ public class AutonomyCompanionStore
     }
 
     /**
-     * Folds the timetable entries an earlier build set aside back into the timetable, each after the entry it followed
-     * (first if none, last if that is gone), and forgets the list.
+     * Folds the timetable entries an earlier build set aside back in, each after the entry it followed (first if none,
+     * last if that is gone); forgets the list.
      */
     static void bringBackTheEntriesSetAside(JSONObject configuration)
     {

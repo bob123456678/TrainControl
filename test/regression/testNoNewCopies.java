@@ -37,14 +37,13 @@ public class testNoNewCopies
      * The tokens standing in a second or later copy in `test/`, summed over its groups: an upper bound, so a commit that
      * removes copies need not touch it.  Never raise it; `docs/tools/codesize.py` prints the figure now, to lower it to.
      */
-    private static final long TEST_COPIED_TOKENS_ALLOWED = 138579;
+    private static final long TEST_COPIED_TOKENS_ALLOWED = 138557;
 
     /** Each group: the classes holding its copies with how many each, and the tokens of its longest copy. */
     private static final String[] GROUPS = {
         "ApplicationLook:2 (209)",
         "AutonomyBuilder:1,AutonomyChecks:1 (75)",
         "AutonomyCompanionStore:2 (65)",
-        "AutonomyCompanionStore:2 (64)",
         "AutonomyEditorPanel:2 (66)",
         "AutonomySession:2 (76)",
         "AutonomySession:2 (70)",
@@ -66,6 +65,7 @@ public class testNoNewCopies
         "RowIcons:2 (64)",
         "SetupLengths:2 (64)",
         "SetupLengths:2 (63)",
+        "StoreCollections:2 (64)", // moved from the companion store (FR-343 C2)
         "TileAnnotation:1,TileOverlay:1 (101)",
         "TileAnnotation:3,TileOverlay:1 (86)",
         "TileGraph:1,TilePorts:1 (80)",
