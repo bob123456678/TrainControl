@@ -1094,56 +1094,158 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
     }
 
     /**
-     * THE TWO ARCS OF A DOUBLE CURVE ARE TWO PIECES OF METAL (OB-238): occupancy is keyed per ROAD, not by the tile
-     * alone, so a train on one arc does not make the other read occupied.
+     * THE TWO ARCS OF A DOUBLE CURVE ARE TWO PIECES OF METAL (OB-238): the station is the arc with the contact, and the
+     * other arc is plain track past it (OB-609), run without stopping and locked against nothing of the station's.
      *
-     * MUTATION: key `blockFor` by the tile alone and this finds one name where it wants two.
+     * MUTATION: in `GraphReducer.continueWalk`, stop at the double curve by either arc again, and this fails.
      */
     @Test
     public void testEachArcOfADoubleCurveIsItsOwnPieceOfMetal() throws IOException
     {
         session.open(Arrays.asList(doubleCurveCrossroads()));
+        session.initialize("OB-609");
 
-        TileKey curve = onMain(2, 2);
-
-        session.rebuild();
+        TileKey curve = aStationAmongTurningStations();
+        TileKey north = onMain(2, 1);
+        TileKey west = onMain(1, 2);
 
         org.json.JSONObject built = new org.json.JSONObject(session.buildConfiguration());
 
-        java.util.Map<String, Integer> blocks = new java.util.LinkedHashMap<>();
+        Set<String> past = new LinkedHashSet<>();
 
-        int copies = 0;
-
-        for (Object o : built.getJSONArray("points"))
+        for (Object o : built.getJSONArray("edges"))
         {
-            org.json.JSONObject point = (org.json.JSONObject) o;
+            org.json.JSONObject edge = (org.json.JSONObject) o;
 
-            // FOUND BY THE BLOCK ITSELF, the only thing in the emitted point that names the square: the bare tile
-            // before the fix, the tile plus its road after it.
-            String block = point.optString("block", null);
+            Set<TileKey> ends = new LinkedHashSet<>(Arrays.asList(session.tileForPointName(edge.getString("start")),
+                session.tileForPointName(edge.getString("end"))));
 
-            if (block == null || !block.startsWith(curve.toString())) continue;
+            assertFalse(ends.contains(curve) && (ends.contains(north) || ends.contains(west)), "a train on the arc"
+                + " without the contact still stops at the station, where no sensor can see it: " + edge);
 
-            copies++;
+            // Start first: the two ways past are told apart by order
+            if (!ends.equals(new LinkedHashSet<>(Arrays.asList(north, west)))) continue;
 
-            blocks.put(block, blocks.containsKey(block) ? blocks.get(block) + 1 : 1);
+            past.add(String.valueOf(ends));
+
+            org.json.JSONArray locks = edge.optJSONArray("lockedges");
+
+            for (int i = 0; locks != null && i < locks.length(); i++)
+            {
+                org.json.JSONObject lock = locks.getJSONObject(i);
+
+                assertFalse(curve.equals(session.tileForPointName(lock.getString("start")))
+                    || curve.equals(session.tileForPointName(lock.getString("end"))), "the way past on the other arc is"
+                    + " locked against the station's own track, though a train on one arc does not stand on the other: "
+                    + edge);
+            }
         }
 
-        assertTrue(copies > 1,
-            "precondition: the double curve must be emitted as several copies carrying a block, or"
-            + " there is nothing here to group - found " + copies);
+        assertEquals(past.size(), 2, "the arc without the contact is not run past the station both ways: " + built);
+    }
 
-        assertEquals(blocks.size(), 2,
-            "the two arcs of a double curve came back as " + blocks.size() + " piece(s) of metal: "
-            + blocks + ".  They are two arcs in opposite corners that never touch, so a train on one"
-            + " does not stand on the other - grouping them refuses a second train track that is"
-            + " physically free");
-
-        for (java.util.Map.Entry<String, Integer> entry : blocks.entrySet())
+    /**
+     * A station on a double-curve sensor is its curve with the contact (OB-609): with track on all four sides, trains
+     * arrive only by that curve's two ends, read off the art, in every orientation.
+     *
+     * MUTATION: in `GraphReducer.continueWalk`, stop at the double curve by either arc again, and this fails.
+     */
+    @Test
+    public void testADoubleCurveStationIsArrivedAtByItsContactCurveOnly() throws Exception
+    {
+        for (int orientation = 0; orientation < 4; orientation++)
         {
-            assertNotEquals(entry.getKey(), curve.toString(),
-                "an arc is still grouped under the bare tile, which is the grouping this is about");
+            session = new AutonomySession(layout);
+
+            LayoutDiagram page = doubleCurveCrossroads(orientation);
+
+            session.open(Arrays.asList(page));
+            session.initialize("ways in " + orientation);
+
+            TileKey curve = onMain(2, 2);
+
+            session.setStation(curve, true);
+
+            assertEquals(new LinkedHashSet<>(session.arrivalSides(curve)),
+                new LinkedHashSet<>(contactRoadOnTheArt(page.getComponent(2, 2), orientation)), "a double-curve station"
+                + " turned " + orientation + " is arrived at by other sides than its curve with the contact");
         }
+    }
+
+    /**
+     * And a train sent to it along its curve with the contact still arrives, by the side it came in by, in every
+     * orientation (OB-609).
+     *
+     * MUTATION: have `TilePorts.passesTheSensor` pass a double curve by every side, and this fails.
+     */
+    @Test
+    public void testADoubleCurveStationIsStillReachedAlongItsContactCurve() throws Exception
+    {
+        for (int orientation = 0; orientation < 4; orientation++)
+        {
+            session = new AutonomySession(layout);
+
+            LayoutDiagram page = doubleCurveCrossroads(orientation);
+
+            session.open(Arrays.asList(page));
+            session.initialize("reached " + orientation);
+
+            TileKey curve = aStationAmongTurningStations();
+
+            for (Side side : contactRoadOnTheArt(page.getComponent(2, 2), orientation))
+            {
+                List<org.traincontrol.automationui.GraphReducer.ReducedEdge> path =
+                    session.testPathForAutonomy(curve.beside(side), curve);
+
+                assertNotNull(path, "a train beside the contact's curve turned " + orientation + " at " + side
+                    + " cannot be sent to the station");
+
+                assertEquals(path.get(path.size() - 1).getEntrySide(), side, "a train sent to the double-curve station"
+                    + " turned " + orientation + " from " + side + " does not arrive by that side");
+            }
+        }
+    }
+
+    /**
+     * A setup saved with a double-curve station's arrivals barred on its curve without the contact loads, says so in
+     * the log and ignores the bar (OB-609): the station's ways in are its contact curve's, both open.
+     *
+     * MUTATION: drop the sentence `AutonomySession.open` makes for it, and this fails.
+     */
+    @Test
+    public void testABarOnADoubleCurvesOtherCurveIsIgnoredOnLoad() throws Exception
+    {
+        LayoutDiagram page = doubleCurveCrossroads(0);
+
+        session.open(Arrays.asList(page));
+        session.initialize("barred");
+
+        TileKey curve = onMain(2, 2);
+
+        session.setStation(curve, true);
+
+        Set<Side> contact = contactRoadOnTheArt(page.getComponent(2, 2), 0);
+
+        assertFalse(contact.contains(Side.W), "precondition: the west side is on the contact's curve");
+
+        // As an older version saved it, straight to the file: the session's own save drops sides that no longer exist
+        session.getStore().setBarredArrivals(curve, java.util.EnumSet.of(Side.W));
+        session.getStore().save();
+
+        AutonomySession reopened = new AutonomySession(layout);
+
+        reopened.open(Arrays.asList(page));
+
+        List<String> said = reopened.takeSquaresBroughtToTheirArrows();
+
+        assertTrue(reopened.getBarredArrivals(curve).isEmpty(), "the bar on the curve without the contact is still"
+            + " counted: " + reopened.getBarredArrivals(curve));
+
+        assertEquals(new LinkedHashSet<>(reopened.arrivalSides(curve)), contact, "the station's ways in are not its"
+            + " contact curve's");
+
+        assertTrue(said.contains(org.traincontrol.util.I18n.f("autosetup.log.arrivalOffTheContact",
+            reopened.describeTile(curve), "2,2", "main")), "the load does not say the bar is ignored: " + said);
     }
 
     /**
@@ -1315,6 +1417,22 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
             case S: return new double[] {size / 2.0, size};
             default: return new double[] {0, size / 2.0};
         }
+    }
+
+    /** The double curve made a station, among four stations trains may turn at, so that every way round it is run. */
+    private TileKey aStationAmongTurningStations()
+    {
+        TileKey curve = onMain(2, 2);
+
+        session.setStation(curve, true);
+
+        for (Side side : Side.values())
+        {
+            session.setStation(curve.beside(side), true);
+            session.setPointFlag(curve.beside(side), org.traincontrol.automationui.AutonomyBuilder.CAN_REVERSE, true);
+        }
+
+        return curve;
     }
 
     /** A double-curve sensor with track on both of its arcs: north, west, east and south all reachable. */
