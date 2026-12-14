@@ -1294,10 +1294,11 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
 
     /**
      * Trains listed by a side of a double-curve station's other curve (FR-260), as an older version saved them: the load
-     * says so once, and the next save drops them (OB-609).
+     * says so once, in the station's sentence alone, and the next save drops them and keeps the contact curve's (OB-609,
+     * OB-611).
      *
-     * MUTATION: leave the lists out of `AutonomySession.arrivalsOffTheContact`, or keep their rows in
-     * `forgetArrivalsThatNoLongerExist`, and this fails.
+     * MUTATION: leave the lists out of `AutonomySession.arrivalsOffTheContact`, keep their rows in
+     * `forgetArrivalsThatNoLongerExist`, or drop the contact curve's rows there instead, and this fails.
      */
     @Test
     public void testTrainsListedOnADoubleCurvesOtherCurveAreSaidOnceAndDroppedOnSave() throws Exception
@@ -1305,6 +1306,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
         AutonomySession reopened = reopenedAfter(doubleCurveCrossroads(0), curve ->
         {
             session.setStation(curve, true);
+            session.setWhichTrains(curve, Side.E, false, AutonomySession.WhichTrains.WHITELIST, Arrays.asList("Kept"));
             session.setWhichTrains(curve, Side.W, false, AutonomySession.WhichTrains.WHITELIST, Arrays.asList("Somebody"));
 
             assertTrue(session.hasTrainsBySide(curve), "precondition: the station has no trains listed by side");
@@ -1312,14 +1314,105 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
 
         TileKey curve = onMain(2, 2);
 
-        assertEquals(said(reopened, "arrivalOffTheContact"), 1, "the load does not say once that the trains listed by"
-            + " the curve without the contact are ignored");
+        assertEquals(reopened.takeSquaresBroughtToTheirArrows(), Arrays.asList(sentence(reopened,
+            "arrivalOffTheContact")), "the load does not say once, in the station's sentence alone, that the trains"
+            + " listed by the curve without the contact are ignored");
         assertTrue(reopened.takeSquaresBroughtToTheirArrows().isEmpty(), "the load says it twice");
 
         reopened.save();
 
-        assertFalse(reopened.hasTrainsBySide(curve), "the save keeps the trains listed by the curve without the contact: "
-            + reopened.getPointProperty(curve, org.traincontrol.automation.Point.TRAINS_BY_SIDE));
+        Object rows = reopened.getPointProperty(curve, org.traincontrol.automation.Point.TRAINS_BY_SIDE);
+
+        assertNotEquals(reopened.getTrainList(curve, Side.W, false), Arrays.asList("Somebody"), "the save keeps the"
+            + " trains listed by the curve without the contact: " + rows);
+        assertEquals(reopened.getTrainList(curve, Side.E, false), Arrays.asList("Kept"), "the save drops the trains"
+            + " listed by the contact curve: " + rows);
+    }
+
+    /**
+     * An s88 double curve that is no station, switched out of service and with trains listed by its other curve, as an
+     * older version saved it: the load says each once (OB-611, Adam's D492 A: the other curve is plain track).
+     *
+     * MUTATION: leave either sentence out of `AutonomySession.arrivalsOffTheContact`, and this fails.
+     */
+    @Test
+    public void testADoubleCurveOutOfServiceOrListedByItsOtherCurveIsSaidOnLoad() throws Exception
+    {
+        AutonomySession reopened = reopenedAfter(doubleCurveCrossroads(0), curve ->
+        {
+            session.setPointProperty(curve, "active", Boolean.FALSE);
+            session.setWhichTrains(curve, Side.W, true, AutonomySession.WhichTrains.WHITELIST, Arrays.asList("Somebody"));
+        });
+
+        assertEquals(reopened.takeSquaresBroughtToTheirArrows(), Arrays.asList(sentence(reopened, "listsOffTheContact"),
+            sentence(reopened, "outOfServiceOffTheContact")), "the load does not say once that the lists by the curve"
+            + " without the contact are ignored and that out of service closes the contact curve alone");
+    }
+
+    /**
+     * A configuration made active after the setup opened, as the Auto tab's load does (made active, rebuilt, saved),
+     * says what it holds on a double curve's other curve before its save drops it (OB-611).
+     *
+     * MUTATION: leave `describeTheOtherCurves` out of `AutonomySession.forgetArrivalsThatNoLongerExist`, and this fails.
+     */
+    @Test
+    public void testAConfigurationMadeActiveSaysItsOtherCurveBeforeItsSave() throws Exception
+    {
+        AutonomySession reopened = reopenedAfter(doubleCurveCrossroads(0), curve ->
+        {
+            session.setStation(curve, true);
+            try
+            {
+                session.getStore().createConfiguration("B", null);
+            }
+            catch (IOException e)
+            {
+                throw new java.io.UncheckedIOException(e);
+            }
+            session.getStore().setActiveConfiguration("B");
+            session.setStation(curve, true);
+            session.setWhichTrains(curve, Side.W, false, AutonomySession.WhichTrains.WHITELIST, Arrays.asList("Somebody"));
+            session.getStore().setActiveConfiguration("older");
+        });
+
+        assertTrue(reopened.takeSquaresBroughtToTheirArrows().isEmpty(), "precondition: the load said something");
+
+        reopened.getStore().setActiveConfiguration("B");
+        reopened.rebuild();
+        reopened.save();
+
+        assertEquals(said(reopened, "arrivalOffTheContact"), 1, "B's list on the curve without the contact was dropped"
+            + " by its save with nothing said: " + reopened.getPointProperty(onMain(2, 2),
+            org.traincontrol.automation.Point.TRAINS_BY_SIDE));
+    }
+
+    /**
+     * A train recorded facing along a double curve's other curve, as an older version placed it, still stops autonomy,
+     * with a finding that says to move it, not to turn it (OB-611).
+     *
+     * MUTATION: report it as `FACING_IMPOSSIBLE` in `AutonomyChecks.checkFacings`, and this fails.
+     */
+    @Test
+    public void testATrainRecordedAlongADoubleCurvesOtherCurveIsToldToMove() throws Exception
+    {
+        aStationAmongTurningStationsTurned(0);
+
+        TileKey curve = onMain(2, 2);
+
+        session.placeLocomotive(curve, "Along the other curve");
+        session.setFacing(curve, Side.N);
+        session.rebuild();
+
+        List<String> found = new ArrayList<>();
+
+        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.check())
+        {
+            if (curve.equals(finding.getTile())) found.add(finding.getSeverity() + " " + finding.getMessageKey());
+        }
+
+        assertTrue(found.contains("ERROR " + org.traincontrol.automationui.AutonomyChecks.FACING_OFF_THE_CONTACT)
+            && !found.contains("ERROR " + org.traincontrol.automationui.AutonomyChecks.FACING_IMPOSSIBLE), "a train facing"
+            + " along the curve without the contact is not refused with the finding that says to move it: " + found);
     }
 
     /**
@@ -1391,10 +1484,14 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
     /** How often the load said its `autosetup.log.` sentence of this name for the double curve at 2,2. */
     private static int said(AutonomySession reopened, String name)
     {
-        List<String> said = reopened.takeSquaresBroughtToTheirArrows();
+        return java.util.Collections.frequency(reopened.takeSquaresBroughtToTheirArrows(), sentence(reopened, name));
+    }
 
-        return java.util.Collections.frequency(said, org.traincontrol.util.I18n.f("autosetup.log." + name,
-            reopened.describeTile(new TileKey("main", 2, 2)), "2,2", "main"));
+    /** The `autosetup.log.` sentence of this name for the double curve at 2,2. */
+    private static String sentence(AutonomySession reopened, String name)
+    {
+        return org.traincontrol.util.I18n.f("autosetup.log." + name, reopened.describeTile(new TileKey("main", 2, 2)),
+            "2,2", "main");
     }
 
     /**
