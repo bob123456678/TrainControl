@@ -301,7 +301,6 @@ public class AutonomySession
         store.load();
 
         rebuild();
-
         offTheContact = arrivalsOffTheContact();
 
         // Every square runs as its arrows show (OB-351), every run one way (OB-361); saved at once so each is said once
@@ -342,27 +341,20 @@ public class AutonomySession
     }
 
     private Map<TileKey, String> broughtToTheirArrows = new LinkedHashMap<>();
-
     private List<String> offTheContact = new ArrayList<>();
 
     /** A sentence per station with arrivals barred on its double curve's road without the contact, ignored (OB-609). */
     private List<String> arrivalsOffTheContact()
     {
         List<String> out = new ArrayList<>();
-
-        for (Map.Entry<TileKey, Set<Side>> barred : barredArrivals().entrySet())
+        barredArrivals().forEach((square, sides) ->
         {
-            TileKey square = barred.getKey();
-            LayoutDiagramComponent part = graph.getTiles().get(square);
-
-            if (part != null && barred.getValue().stream()
-                .anyMatch(side -> TilePorts.passesTheSensor(part.getType(), part.getOrientation(), side)))
+            if (sides.stream().anyMatch(side -> TilePorts.passesTheSensor(graph.getTiles().get(square), side)))
             {
                 out.add(I18n.f("autosetup.log.arrivalOffTheContact", describeTile(square),
                     square.getX() + "," + square.getY(), square.getPage()));
             }
-        }
-
+        });
         return out;
     }
 
@@ -386,7 +378,6 @@ public class AutonomySession
     public List<String> takeSquaresBroughtToTheirArrows()
     {
         List<String> out = new ArrayList<>(broughtToTheirArrows.values());
-
         out.addAll(offTheContact);
         offTheContact = new ArrayList<>();
 

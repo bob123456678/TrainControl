@@ -744,14 +744,13 @@ public class GraphReducer
 
     /**
      * Whether anything at all adjoins this tile: physical connection, not traversability, so a one-way-away sensor is
-     * still a Point.
+     * still a Point; on a double curve, by its contact's road.
      */
-
     private boolean hasAnyConnection(TileKey tile, LayoutDiagramComponent component)
     {
         for (Side side : Side.values())
         {
-            if (!passes(component, side) && graph.landing(tile, side) != null) return true;
+            if (!TilePorts.passesTheSensor(component, side) && graph.landing(tile, side) != null) return true;
         }
 
         return false;
@@ -782,7 +781,7 @@ public class GraphReducer
             // entering by the other side of that route.
             for (Side entry : Side.values())
             {
-                for (Exit exit : passes(graph.getTiles().get(start), entry)
+                for (Exit exit : TilePorts.passesTheSensor(graph.getTiles().get(start), entry)
                     ? Collections.<Exit>emptyList() : graph.exits(start, entry))
                 {
                     List<TileStep> path = new ArrayList<>();
@@ -795,12 +794,6 @@ public class GraphReducer
                 }
             }
         }
-    }
-
-    /** Whether a train coming in by this side passes the sensor square as plain track: a double curve's other road. */
-    private static boolean passes(LayoutDiagramComponent component, Side side)
-    {
-        return component != null && TilePorts.passesTheSensor(component.getType(), component.getOrientation(), side);
     }
 
     /** Follows one route out of a Point until it reaches the next Point, forking at every switch. */
@@ -829,7 +822,7 @@ public class GraphReducer
         TileKey tile = landing.getTile();
 
         // Reached the next Point: the edge is everything between the two
-        if (points.containsKey(tile) && !passes(graph.getTiles().get(tile), landing.getEntrySide()))
+        if (points.containsKey(tile) && !TilePorts.passesTheSensor(graph.getTiles().get(tile), landing.getEntrySide()))
         {
             // An edge's identity in the autonomy model is its pair of Point NAMES, so two routes between the same two
             // sensors (a passing loop, double track) cannot both be emitted: createEdge throws and parseAuto

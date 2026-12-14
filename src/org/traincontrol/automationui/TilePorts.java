@@ -308,11 +308,10 @@ public class TilePorts
     }
 
     /** Whether a train entering a sensor square by this side passes it as plain track: off a double curve's contact. */
-    static boolean passesTheSensor(componentType type, int orientation, Side side)
+    static boolean passesTheSensor(LayoutDiagramComponent square, Side side)
     {
-        Route contact = type == componentType.FEEDBACK_DOUBLE_CURVE ? contactRoad(type, orientation) : null;
-
-        return contact != null && !contact.touches(side);
+        return square != null && square.getType() == componentType.FEEDBACK_DOUBLE_CURVE
+            && !contactRoad(square.getType(), square.getOrientation()).touches(side);
     }
 
     /** The accessory settings that select the given state; empty for tiles with nothing to command. */
