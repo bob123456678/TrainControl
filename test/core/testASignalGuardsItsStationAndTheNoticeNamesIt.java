@@ -1008,8 +1008,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
 
         page.getComponent(2, 1).setLogicalAddress(77, accessoryDecoderType.DCC, false);
         page.getComponent(2, 1).setProtocol(accessoryDecoderType.DCC);
-        AutonomySession.class.getMethod("signalReaddressed", TileKey.class, int.class, accessoryDecoderType.class)
-            .invoke(session, onMain(2, 1), 77, accessoryDecoderType.DCC);
+        session.guards().signalReaddressed(onMain(2, 1), 77, accessoryDecoderType.DCC);
 
         assertEquals(session.guards().protectingSignalNames().get(station), Arrays.asList("Signal 77 DCC"),
             "the guard did not follow its signal's new address");

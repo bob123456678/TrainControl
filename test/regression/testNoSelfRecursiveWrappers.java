@@ -168,6 +168,8 @@ public class testNoSelfRecursiveWrappers
 
         for (String[] part : SESSION_PARTS)
         {
+            // The session hands covered() nothing; testAPartDoesNotCallItselfOrAPartThatCallsItBack holds its loops
+            if (part[0].equals("covered()")) continue;
             rows.add(new String[] { part[0], "src/org/traincontrol/automationui/" + part[1] + ".java", part[1], SESSION,
                 "AutonomySession", "owner." });
         }
@@ -323,9 +325,7 @@ public class testNoSelfRecursiveWrappers
 
         int checked = loopsBetween(ownerCalls, helperCalls, ownerClass, helperClass);
 
-        // A part only callers outside the session ask (CoveredSquares) is read for its names alone, once the session has it
-        assertTrue(checked > 0 || field.endsWith("()") && owner.stream().anyMatch(l -> l.trim().equals("public " + helperClass + " " + field)),
-            ownerClass + " hands nothing to " + field + ", so this checks nothing");
+        assertTrue(checked > 0, ownerClass + " hands nothing to " + field + ", so this checks nothing");
 
         // And a delegator that calls its own name, bare or through `this.`, instead of the collaborator's.  Every method of
         // the owner named like one of the collaborator's is read, since a delegator rewritten that way names the

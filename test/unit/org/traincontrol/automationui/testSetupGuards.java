@@ -7,9 +7,11 @@ import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomyCompanionStore.GuardSignal;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Accessory.accessoryDecoderType;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
+import org.traincontrol.marklin.MarklinAccessory;
 import static org.testng.Assert.*;
 
 /**
@@ -35,12 +37,19 @@ public class testSetupGuards
         // type, x, y and the two addresses (0: none)
         Object[][] squares = { { componentType.FEEDBACK, 2, 2, 3, 9 }, { componentType.STRAIGHT, 3, 2, 0, 0 },
             { componentType.FEEDBACK, 4, 2, 7, 13 }, { componentType.SIGNAL, 6, 2, 20, 0 },
-            { componentType.SIGNAL, 6, 4, 0, 0 } };
+            { componentType.SIGNAL, 6, 4, 0, 0 }, { componentType.LAMP, 2, 4, 30, 0 } };
 
         for (Object[] at : squares)
         {
             page.addComponent((componentType) at[0], (Integer) at[1], (Integer) at[2], 0, 0, (Integer) at[3],
                 (Integer) at[4], accessoryDecoderType.MM2, null);
+        }
+
+        // The accessory a control station links to a square drawn at an address: the signal at 20 and the lamp at 30
+        for (int[] at : new int[][] { { 6, 2, 20 }, { 2, 4, 30 } })
+        {
+            page.getComponent(at[0], at[1]).setAccessory(new MarklinAccessory(null, at[2], Accessory.accessoryType.SIGNAL,
+                accessoryDecoderType.MM2, "Signal " + at[2], false, 0));
         }
 
         page.setPageId("2");
@@ -111,7 +120,7 @@ public class testSetupGuards
     }
 
     /**
-     * Only a signal with an address can guard a station: not a signal without one, and not track.
+     * Only a signal with an address can guard a station: not a signal without one, not a lamp, and not track.
      *
      * MUTATION: have `isPairableSignal` accept any accessory, whatever its type, and this fails.
      */
@@ -120,6 +129,7 @@ public class testSetupGuards
     {
         assertTrue(SetupGuards.isPairableSignal(page.getComponent(6, 2)), "the signal at address 20 cannot guard");
         assertFalse(SetupGuards.isPairableSignal(page.getComponent(6, 4)), "a signal with no address can guard");
+        assertFalse(SetupGuards.isPairableSignal(page.getComponent(2, 4)), "a lamp at address 30 can guard");
         assertFalse(SetupGuards.isPairableSignal(page.getComponent(4, 2)), "a sensor can guard");
         assertFalse(SetupGuards.isPairableSignal(null), "an empty square can guard");
     }

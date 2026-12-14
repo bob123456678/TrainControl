@@ -204,7 +204,6 @@ public final class SetupGuards
         return new LinkedHashSet<>(
             owner.tilesWhere((key, point) -> Boolean.FALSE.equals(point.opt("active"))));
     }
-
     /**
      * Which accessories protect each station, by name: the running layout commands accessories by name, the store keeps
      * addresses (FR-326), on the diagram or not.  A guard with no address is left out.
