@@ -495,7 +495,7 @@ public class testAutonomyDiagramStore
         store.setPointName(other, "Second Point");
         store.createConfiguration("Mine", null);
 
-        org.json.JSONObject bundle = store.exportBundle("Mine");
+        org.json.JSONObject bundle = store.bundles().exportBundle("Mine");
 
         org.json.JSONObject names = bundle.getJSONObject("shared").getJSONObject("pointNames");
 
@@ -530,7 +530,7 @@ public class testAutonomyDiagramStore
 
         try
         {
-            store.importBundle("Theirs", bundle);
+            store.bundles().importBundle("Theirs", bundle);
         }
         catch (RuntimeException expected)
         {
@@ -680,7 +680,7 @@ public class testAutonomyDiagramStore
     /**
      * An import refused for its name keeps a page renumber reported, so a save still declines to tidy (MT-135).
      *
-     * MUTATION: in `AutonomyCompanionStore.importBundle`, drop the `putAll` that puts `pageIdConflicts` back and the
+     * MUTATION: in `SetupBundles.importBundle`, drop the `putAll` that puts `pageIdConflicts` back and the
      * renumber is forgotten.
      */
     @Test
@@ -698,7 +698,7 @@ public class testAutonomyDiagramStore
             .put("shared", new org.json.JSONObject().put("names", new org.json.JSONObject()));
         try
         {
-            reloaded.importBundle("Night_ Yard", file);
+            reloaded.bundles().importBundle("Night_ Yard", file);
             fail("precondition: the import was not refused");
         }
         catch (AutonomyCompanionStore.NameSharesAFile refused)
@@ -1560,7 +1560,7 @@ public class testAutonomyDiagramStore
 
         store.createConfiguration("Adam 1", null);
 
-        org.json.JSONObject bundle = store.exportBundle("Adam 1");
+        org.json.JSONObject bundle = store.bundles().exportBundle("Adam 1");
 
         assertNotNull(bundle, "there was no such configuration to export");
 
@@ -1572,7 +1572,7 @@ public class testAutonomyDiagramStore
             AutonomyCompanionStore fresh = new AutonomyCompanionStore(second);
             fresh.pages().setPageIds(onePage());
 
-            int filled = fresh.importBundle("Adam 1", new org.json.JSONObject(bundle.toString()));
+            int filled = fresh.bundles().importBundle("Adam 1", new org.json.JSONObject(bundle.toString()));
 
             assertTrue(filled > 0, "the import filled nothing in, so the file carried nothing to fill");
 
@@ -1612,7 +1612,7 @@ public class testAutonomyDiagramStore
 
         store.createConfiguration("Adam 1", null);
 
-        org.json.JSONObject bundle = store.exportBundle("Adam 1");
+        org.json.JSONObject bundle = store.bundles().exportBundle("Adam 1");
 
         File second = Files.createTempDirectory("tc-autonomy-store-2").toFile();
 
@@ -1624,7 +1624,7 @@ public class testAutonomyDiagramStore
             local.setStation(shared, true);
             local.setPointName(shared, "My name for it");
 
-            local.importBundle("Adam 1", new org.json.JSONObject(bundle.toString()));
+            local.bundles().importBundle("Adam 1", new org.json.JSONObject(bundle.toString()));
 
             assertEquals(local.getPointName(shared), "My name for it",
                 "importing renamed a station this setup had already named");
@@ -1658,7 +1658,7 @@ public class testAutonomyDiagramStore
             AutonomyCompanionStore fresh = new AutonomyCompanionStore(second);
             fresh.pages().setPageIds(onePage());
 
-            int filled = fresh.importBundle("Old Export", bare);
+            int filled = fresh.bundles().importBundle("Old Export", bare);
 
             assertEquals(filled, 0, "a bare configuration has no shared half, so nothing can be filled");
 
@@ -1892,7 +1892,7 @@ public class testAutonomyDiagramStore
         exporter.createConfiguration("Theirs", null);
         exporter.setPointName(new TileKey("Yard", 3, 3), "Their siding");
 
-        org.json.JSONObject bundle = exporter.exportBundle("Theirs");
+        org.json.JSONObject bundle = exporter.bundles().exportBundle("Theirs");
 
         assertNotNull(bundle, "nothing was exported, so nothing below tests anything");
 
@@ -1903,7 +1903,7 @@ public class testAutonomyDiagramStore
         store.pages().setPageIds(mine);
         store.setPointName(new TileKey("Main", 1, 1), "Mine");
 
-        store.importBundle("Imported", bundle);
+        store.bundles().importBundle("Imported", bundle);
 
         // WHERE THINGS LANDED, not whether a conflict was reported: their id 2 must not overwrite my record of id 2,
         // which would read my own Main back as Yard.
@@ -1937,7 +1937,7 @@ public class testAutonomyDiagramStore
 
         try
         {
-            store.importBundle("Broken", bundle);
+            store.bundles().importBundle("Broken", bundle);
         }
         catch (RuntimeException expected)
         {
@@ -1957,7 +1957,7 @@ public class testAutonomyDiagramStore
      * An import that fails anywhere, here at the shared half's page record after the configuration went in, leaves the
      * setup as it was: a new name is not left behind, and a configuration it would replace keeps what it held.
      *
-     * MUTATION: in `AutonomyCompanionStore.importBundle`, return `mergeBundle` without the rollback and the
+     * MUTATION: in `SetupBundles.importBundle`, return `mergeBundle` without the rollback and the
      * configuration is left half imported.
      */
     @Test
@@ -1984,7 +1984,7 @@ public class testAutonomyDiagramStore
 
             try
             {
-                store.importBundle(name, bundle);
+                store.bundles().importBundle(name, bundle);
                 fail("the forced failure did not happen, so nothing below tests anything");
             }
             catch (IllegalStateException expected)
@@ -2189,7 +2189,7 @@ public class testAutonomyDiagramStore
 
         try
         {
-            store.importBundle("Ours", bundle);
+            store.bundles().importBundle("Ours", bundle);
         }
         catch (RuntimeException expected)
         {

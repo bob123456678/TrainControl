@@ -477,7 +477,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
         assertTrue(session.buildConfigurationForInspection().contains("\"terminus\""),
             "precondition: the source setup builds a terminus");
 
-        org.json.JSONObject bundle = session.getStore().exportBundle("Adam 1");
+        org.json.JSONObject bundle = session.getStore().bundles().exportBundle("Adam 1");
 
         assertNotNull(bundle, "there was nothing to export");
 
@@ -748,7 +748,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
             source.setPointName(station, "Hauptbahnhof");
             source.getStore().createConfiguration("Adam 1", null);
 
-            org.json.JSONObject bundle = source.getStore().exportBundle("Adam 1");
+            org.json.JSONObject bundle = source.getStore().bundles().exportBundle("Adam 1");
 
             session.importBundle("Adam 1", new org.json.JSONObject(bundle.toString()));
 
@@ -798,7 +798,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
 
             source.getStore().createConfiguration("Adam 1", null);
 
-            org.json.JSONObject bundle = source.getStore().exportBundle("Adam 1");
+            org.json.JSONObject bundle = source.getStore().bundles().exportBundle("Adam 1");
 
             session.importBundle("Adam 1", new org.json.JSONObject(bundle.toString()));
 
@@ -873,7 +873,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
         // detectImportFormat).
         session.getStore().getConfiguration("Adam 1").put("globals", new org.json.JSONObject());
 
-        org.json.JSONObject bundle = session.getStore().exportBundle("Adam 1");
+        org.json.JSONObject bundle = session.getStore().bundles().exportBundle("Adam 1");
 
         assertEquals(AutonomySession.detectImportFormat(bundle),
             AutonomySession.ImportFormat.BUNDLE, "a bundle from exportBundle is not recognised");

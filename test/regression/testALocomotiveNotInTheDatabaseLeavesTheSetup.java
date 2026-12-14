@@ -271,7 +271,7 @@ public class testALocomotiveNotInTheDatabaseLeavesTheSetup
 
             AutonomySession session = ui[0].getAutonomySession();
 
-            org.json.JSONObject bundle = session.getStore().exportBundle("Main");
+            org.json.JSONObject bundle = session.getStore().bundles().exportBundle("Main");
 
             assertNotNull(bundle, "precondition: the frozen railway has no configuration Main to export");
 

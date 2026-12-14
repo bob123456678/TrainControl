@@ -681,7 +681,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
             from.setCaption(new TileKey("main", 1, 2), shown);
             from.setCaption(new TileKey("main", 4, 2), notShown);
 
-            org.json.JSONObject bundle = from.getStore().exportBundle("Evening");
+            org.json.JSONObject bundle = from.getStore().bundles().exportBundle("Evening");
 
             // This setup: one of them captioned on its own square, as the old-file import leaves it, the other not at all
             session.open(Arrays.asList(runOfTrack()));
@@ -732,7 +732,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
             from.setPointName(shown, "Hauptbahnhof");
             from.setCaption(new TileKey("main", 1, 2), shown);
 
-            org.json.JSONObject bundle = from.getStore().exportBundle("Evening");
+            org.json.JSONObject bundle = from.getStore().bundles().exportBundle("Evening");
 
             // the file names the station in five more places, by hand
             org.json.JSONObject captions = bundle.getJSONObject("shared").getJSONObject("captions");
@@ -781,7 +781,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
             from.getStore().setCaption(new TileKey("main", 1, 2), shown);
             from.getStore().setCaption(new TileKey("second", 3, 2), shown);
 
-            org.json.JSONObject bundle = from.getStore().exportBundle("Evening");
+            org.json.JSONObject bundle = from.getStore().bundles().exportBundle("Evening");
 
             // This setup: the station beside itself on its own page already
             session.open(Arrays.asList(runOfTrack(), secondPage()));

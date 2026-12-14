@@ -87,7 +87,7 @@ public class testASetupMovesToAOnePageLayout
 
                 for (org.traincontrol.base.LayoutDiagram page : session.getPages()) hisPages.add(page.getName());
 
-                org.json.JSONObject bundle = session.getStore().exportBundle(session.getStore().getActiveConfiguration());
+                org.json.JSONObject bundle = session.getStore().bundles().exportBundle(session.getStore().getActiveConfiguration());
 
                 assertNotNull(bundle, "precondition: the frozen railway's configuration in use could not be exported");
 

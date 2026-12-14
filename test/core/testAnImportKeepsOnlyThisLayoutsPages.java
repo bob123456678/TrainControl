@@ -61,7 +61,7 @@ public class testAnImportKeepsOnlyThisLayoutsPages
 
         store.setPointName(new TileKey("Page 1", 5, 5), "Already Mine");
 
-        store.importBundle("Theirs", bundle);
+        store.bundles().importBundle("Theirs", bundle);
 
         // THE QUESTION EVERY SAVE ASKS.
         List<String> missing = store.pages().pagesNotLoaded(Collections.singletonList("Page 1"));
@@ -82,7 +82,7 @@ public class testAnImportKeepsOnlyThisLayoutsPages
             "the import overwrote a name this layout already had");
 
         // AND IT SAID WHICH (the half of the ruling that is not the dropping).
-        assertEquals(store.getPagesLeftOutOfLastImport(), Collections.singletonList("2 - Bottom"),
+        assertEquals(store.bundles().getPagesLeftOutOfLastImport(), Collections.singletonList("2 - Bottom"),
             "the import did not report the page it left out, so the operator is not told the file"
             + " described a page this layout does not have - Adam: \"and alert the user\"");
 
@@ -117,7 +117,7 @@ public class testAnImportKeepsOnlyThisLayoutsPages
             "precondition: the layout's own unloaded page is not recorded as missing before the import,"
             + " so there is no protection here for the import to take away");
 
-        store.importBundle("Theirs", anExportOfTwoPages());
+        store.bundles().importBundle("Theirs", anExportOfTwoPages());
 
         List<String> missing = store.pages().pagesNotLoaded(Collections.singletonList("Page 1"));
 
@@ -129,7 +129,7 @@ public class testAnImportKeepsOnlyThisLayoutsPages
         assertFalse(missing.contains("2 - Bottom"),
             "and the exporter's foreign page was kept, so the filter did nothing here");
 
-        assertFalse(store.getPagesLeftOutOfLastImport().contains("Away"),
+        assertFalse(store.bundles().getPagesLeftOutOfLastImport().contains("Away"),
             "the layout's own unloaded page was reported as left out of the import");
     }
 
@@ -152,7 +152,7 @@ public class testAnImportKeepsOnlyThisLayoutsPages
         source.setPointName(new TileKey("Main", 1, 1), "Came Across");
         source.createConfiguration("Theirs", null);
 
-        org.json.JSONObject bundle = source.exportBundle("Theirs");
+        org.json.JSONObject bundle = source.bundles().exportBundle("Theirs");
 
         assertNotNull(bundle, "the export produced nothing");
 
@@ -160,7 +160,7 @@ public class testAnImportKeepsOnlyThisLayoutsPages
 
         store.pages().setPageIds(pages("Main", "1"));
 
-        store.importBundle("Theirs", bundle);
+        store.bundles().importBundle("Theirs", bundle);
 
         assertEquals(store.getPointName(new TileKey("Main", 1, 1)), "Came Across",
             "precondition: the setting for the page both layouts have did not come across, by name, so"
@@ -170,7 +170,7 @@ public class testAnImportKeepsOnlyThisLayoutsPages
             "the exporter's Yard shares id 1 with this layout's Main, and Yard's station name was read onto"
             + " Main's square 5,5 - a page of somebody else's names on the wrong track (TDR-B4)");
 
-        assertEquals(store.getPagesLeftOutOfLastImport(), Collections.singletonList("Yard"),
+        assertEquals(store.bundles().getPagesLeftOutOfLastImport(), Collections.singletonList("Yard"),
             "the page this layout does not have was not reported as left out");
     }
 
@@ -184,14 +184,14 @@ public class testAnImportKeepsOnlyThisLayoutsPages
 
         store.pages().setPageIds(pages("Main", "1"));
 
-        store.importBundle("Theirs", bundle);
+        store.bundles().importBundle("Theirs", bundle);
 
         assertEquals(store.getPointName(new TileKey("Main", 4, 4)), "Renumbered Elsewhere",
             "the exporter's Main, id 7, did not land on this layout's Main, id 1 - a page is matched by its"
             + " name, and an id in the file is only how that file spelled it");
 
-        assertTrue(store.getPagesLeftOutOfLastImport().isEmpty(),
-            "a page this layout has was reported as left out: " + store.getPagesLeftOutOfLastImport());
+        assertTrue(store.bundles().getPagesLeftOutOfLastImport().isEmpty(),
+            "a page this layout has was reported as left out: " + store.bundles().getPagesLeftOutOfLastImport());
     }
 
     /**
@@ -205,7 +205,7 @@ public class testAnImportKeepsOnlyThisLayoutsPages
 
         AutonomyCompanionStore store = opened(pages("Main", "1"));
 
-        store.importBundle("Theirs", theirMainUnderId7("Theirs On Main"));
+        store.bundles().importBundle("Theirs", theirMainUnderId7("Theirs On Main"));
 
         assertEquals(store.getPointName(new TileKey("Main", 4, 4)), "Theirs On Main",
             "precondition: their Main did not land on this layout's Main, so nothing below is about an import"
@@ -245,7 +245,7 @@ public class testAnImportKeepsOnlyThisLayoutsPages
         source.setPointName(new TileKey("Away", 5, 5), "Their Away");
         source.createConfiguration("Theirs", null);
 
-        store.importBundle("Theirs", source.exportBundle("Theirs"));
+        store.bundles().importBundle("Theirs", source.bundles().exportBundle("Theirs"));
 
         assertEquals(store.getPointName(new TileKey("Main", 5, 5)), null,
             "their Away's station name was read onto this layout's Main, because their Away and this Main"
@@ -284,7 +284,7 @@ public class testAnImportKeepsOnlyThisLayoutsPages
 
         store.pages().setPageIds(pages("Main", "4"));
 
-        store.importBundle("Theirs", source.exportBundle("Theirs"));
+        store.bundles().importBundle("Theirs", source.bundles().exportBundle("Theirs"));
 
         assertEquals(store.getPointName(new TileKey("Main", 1, 1)), "2",
             "a station on Main named \"2\" was left out because a foreign page's id is also 2 - a name is"
@@ -310,7 +310,7 @@ public class testAnImportKeepsOnlyThisLayoutsPages
 
         store.load();
 
-        store.importBundle("Theirs", theirMainUnderId7("Theirs On Main"));
+        store.bundles().importBundle("Theirs", theirMainUnderId7("Theirs On Main"));
 
         store.save();
 
@@ -341,7 +341,7 @@ public class testAnImportKeepsOnlyThisLayoutsPages
 
         store.pages().setPageIds(pages("Main", "1"));
 
-        store.importBundle("Theirs", bundle);
+        store.bundles().importBundle("Theirs", bundle);
 
         assertEquals(store.getPointName(new TileKey("Main", 4, 4)), "Theirs On Main",
             "precondition: the modelled setting did not come across, so nothing below is about an import that"
@@ -373,7 +373,7 @@ public class testAnImportKeepsOnlyThisLayoutsPages
         // An export is of a named configuration, and carries the shared settings alongside it.
         source.createConfiguration("Theirs", null);
 
-        org.json.JSONObject bundle = source.exportBundle("Theirs");
+        org.json.JSONObject bundle = source.bundles().exportBundle("Theirs");
 
         assertNotNull(bundle, "the export produced nothing");
 
@@ -423,7 +423,7 @@ public class testAnImportKeepsOnlyThisLayoutsPages
         source.setPointName(new TileKey("Main", 4, 4), name);
         source.createConfiguration("Theirs", null);
 
-        return source.exportBundle("Theirs");
+        return source.bundles().exportBundle("Theirs");
     }
 
     private static Map<String, String> pages(String name, String id)
