@@ -390,7 +390,7 @@ final class StationPicture extends JPanel
         // None on a square that is no station (OB-441)
         boolean wayIn = false;
 
-        for (TileAnnotation.Arrival arrival : session.arrivalMarks(showing, false)) wayIn |= arrival.getSide() == side;
+        for (TileAnnotation.Arrival arrival : session.arrivalMarks(showing)) wayIn |= arrival.getSide() == side;
 
         if (!wayIn) return;
 

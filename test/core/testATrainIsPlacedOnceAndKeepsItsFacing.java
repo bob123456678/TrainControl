@@ -1064,7 +1064,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
         assertTrue(session.getBarredArrivals(station).isEmpty(),
             "a station nobody has restricted is carrying a restriction");
 
-        assertTrue(session.arrivalMarks(station, false).isEmpty(),
+        assertTrue(session.arrivalMarks(station).isEmpty(),
             "an unrestricted station draws marks on the running diagram, which is the clutter this "
             + "setting exists to avoid");
 
@@ -1074,7 +1074,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         namedStationInSession(restricted, "Bahnhof");
 
-        assertTrue(session.arrivalMarks(restricted, false).isEmpty(), "control: the second station is unrestricted too");
+        assertTrue(session.arrivalMarks(restricted).isEmpty(), "control: the second station is unrestricted too");
 
         org.traincontrol.automationui.TilePorts.Side shut = session.arrivalSides(restricted).get(0);
 
@@ -1082,7 +1082,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         boolean marked = false;
 
-        for (TileAnnotation.Arrival mark : session.arrivalMarks(restricted, false))
+        for (TileAnnotation.Arrival mark : session.arrivalMarks(restricted))
         {
             if (mark.getSide() == shut && !mark.isAllowed()) marked = true;
         }

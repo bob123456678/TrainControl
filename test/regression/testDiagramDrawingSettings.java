@@ -177,10 +177,8 @@ public class testDiagramDrawingSettings
 
     /**
      * The EDITOR's arrival chevrons are not touched by the viewer's setting (*"Be careful not to disturb their behavior
-     * in the editor."*). The editor governs its arrivals with its own four-way control, one mode of which shows EVERY
-     * side of EVERY station so the setting can be read (the reason `arrivalMarks` takes an `always` flag). It must go
-     * on passing its own answer and never read this preference; coupling the two windows would be easy to do by
-     * accident and impossible to see afterwards.
+     * in the editor."*). The editor asks the session for its arrivals as every view does (D488 A), and never reads
+     * this preference; coupling the two windows would be easy to do by accident and impossible to see afterwards.
      *
      * MUTATION: having the editor ask `diagramShowsRestrictionArrows` fails this.
      */
@@ -188,9 +186,7 @@ public class testDiagramDrawingSettings
     public void testTheEditorsArrivalsAreNotCoupledToTheViewersSetting() throws Exception
     {
         assertTrue(SourceOf.allCode().contains(
-            "panel.session.arrivalMarks(tile, panel.directionsView() == AutonomyEditorPanel.VIEW_ARRIVALS)"),
-            "the editor no longer asks its own directions control about arrivals, so the mode whose "
-            + "whole purpose is showing every side of every station has lost its answer");
+            "panel.session.arrivalMarks(tile)"), "the editor no longer asks the session for its arrivals");
 
         // The editor's code is not one file, so the claim asks the whole program: the accessor is named by its
         // declaration and the drawing's own read in TrainControlUI (the session's static annotation reads the
