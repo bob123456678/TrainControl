@@ -326,7 +326,7 @@ public class AutonomyChecks
 
     /**
      * The same finding at a station autonomy may choose, where the train is not refused (MT-555):
-     * `Layout.whyTooLongForThisRoute` admits a longer train there as far as the measured route in holds (FR-087).
+     * `TrainFit.whyTooLongForThisRoute` admits a longer train there as far as the measured route in holds (FR-087).
      */
     public static final String RUN_IN_SHORTER_THAN_THE_PLATFORM = "autosetup.ui.checkRunInShorterThanThePlatform";
 

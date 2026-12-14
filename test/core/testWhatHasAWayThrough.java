@@ -72,7 +72,7 @@ public class testWhatHasAWayThrough
         assertFalse(plain.isTerminus() || plain.isReversing(),
             "precondition: WT Plain turns trains, so it is not the shape this claim is about");
 
-        assertTrue(layout.hasAWayThrough(plain),
+        assertTrue(layout.explanations().hasAWayThrough(plain),
             "a plain square - one that turns nobody - was reported as having no way through it. It is"
             + " itself the way through: a train stands there and leaves the way it was going. Skipping"
             + " the copy being asked about is what produced this answer, and it is the defect SEV-C1"
@@ -96,7 +96,7 @@ public class testWhatHasAWayThrough
             "precondition: WT Terminus is not built as a terminus, so this claim is about some other"
             + " square");
 
-        assertFalse(layout.hasAWayThrough(terminus),
+        assertFalse(layout.explanations().hasAWayThrough(terminus),
             "a terminus was reported as having a way through it. Every copy of it turns the train"
             + " round, which is what a terminus IS - and a train that cannot reverse is stranded"
             + " there, which is the whole reason this question is asked (MT-367).");
@@ -125,13 +125,13 @@ public class testWhatHasAWayThrough
             "precondition: the turning copy does not turn trains, so there is nothing here to tell"
             + " from a compulsory turn");
 
-        assertTrue(layout.hasAWayThrough(turning),
+        assertTrue(layout.explanations().hasAWayThrough(turning),
             "asked about the TURNING copy of a square trains may turn at, the railway said there is no"
             + " way through - and there is: the other copy of that square turns nobody. The builder"
             + " emits this copy with terminus:true exactly as it emits a real terminus, so reading the"
             + " flag on one copy is what MT-367 was reported against.");
 
-        assertTrue(layout.hasAWayThrough(plainCopy),
+        assertTrue(layout.explanations().hasAWayThrough(plainCopy),
             "and asked about the plain copy of the same square it said no as well, which is the first"
             + " claim in this class arriving by a different road");
     }

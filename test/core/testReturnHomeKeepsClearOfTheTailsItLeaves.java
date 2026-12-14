@@ -290,9 +290,9 @@ public class testReturnHomeKeepsClearOfTheTailsItLeaves
     /**
      * The tail of a train that never moves closes the roads over its metal, locked or not (OB-184): A is already home,
      * so its tail is the one it left at the START of the plan, seen only by `liesAcross` through
-     * `Layout.tailLiesOn`.
+     * `StandingTrains.tailLiesOn`.
      *
-     * MUTATION: make `Layout.tailLiesOn` return false. Both refusals go READY (the planner offers a move
+     * MUTATION: make `StandingTrains.tailLiesOn` return false. Both refusals go READY (the planner offers a move
      * `Layout.isPathClear` refuses at dispatch, OB-073's shape), and the control stays READY.
      */
     @Test
@@ -386,7 +386,7 @@ public class testReturnHomeKeepsClearOfTheTailsItLeaves
         Edge intoHome = layout.getEdge("RS_T", "RS_HA");
         Point home = layout.getPoint("RS_HA");
 
-        home.setArrivedFrom(layout.entrySideOf(intoHome, home));
+        home.setArrivedFrom(layout.standingTrains().entrySideOf(intoHome, home));
         home.setArrivedAlong(java.util.Collections.singletonList(intoHome));
 
         layout.setHomeLocomotive("RS_HA", trainA.getName());
@@ -502,7 +502,7 @@ public class testReturnHomeKeepsClearOfTheTailsItLeaves
             assertTrue(layout.moveLocomotive(move.getLocomotive().getName(), end.getName(), false),
                 "could not replay " + move.getLocomotive().getName() + " -> " + end.getName());
 
-            end.setArrivedFrom(layout.entrySideOf(last, end));
+            end.setArrivedFrom(layout.standingTrains().entrySideOf(last, end));
             end.setArrivedAlong(move.getPath());
 
             run.add(move.getLocomotive().getName() + " -> " + end.getName());

@@ -602,7 +602,7 @@ public class testWhyStuck
 
     /**
      * THE DASH AND THE RULE, swept limb by limb: `AutonomyLocomotiveStatus.notChosenByAutonomy` is a deliberate lock-free
-     * copy of `Layout.barredFromAutonomy` (the rule takes the Layout monitor, this runs on the event thread three times
+     * copy of `LayoutExplanations.barredFromAutonomy` (the rule takes the Layout monitor, this runs on the event thread three times
      * per repaint), so only a test that compares both ANSWERS over every case keeps them together.  Both are reached by
      * reflection.
      *
@@ -623,7 +623,7 @@ public class testWhyStuck
         java.lang.reflect.Method dash = Reflect.method(org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus.class,
             "notChosenByAutonomy", org.traincontrol.automation.Point.class, org.traincontrol.base.Locomotive.class);
 
-        java.lang.reflect.Method rule = Reflect.method(Layout.class,
+        java.lang.reflect.Method rule = Reflect.method(org.traincontrol.automation.LayoutExplanations.class,
             "barredFromAutonomy", org.traincontrol.automation.Point.class, org.traincontrol.base.Locomotive.class);
 
         // Each case names itself, sets ONE thing, and puts it back.
@@ -661,7 +661,7 @@ public class testWhyStuck
 
                 try
                 {
-                    boolean barred = rule.invoke(layout, end, loc) != null;
+                    boolean barred = rule.invoke(layout.explanations(), end, loc) != null;
                     boolean marked = " -".equals(dash.invoke(null, end, loc));
 
                     assertEquals(marked, barred,
@@ -760,7 +760,7 @@ public class testWhyStuck
             "WS9 Platform"), "a train on the copy of WS9 Platform that reaches no station autonomy may choose is not told"
             + " so - Why not Moving? lists the stations' reasons, not the copy's (OB-299)");
 
-        assertNull(turnable.explainCannotStart(loc, true), "by hand, reaching no station autonomy may choose is given as a"
+        assertNull(turnable.explanations().explainCannotStart(loc, true), "by hand, reaching no station autonomy may choose is given as a"
             + " reason not to move - a train sent by hand may go where autonomy never sends one");
 
         turnable.moveLocomotive(loc.getName(), "WS9 Platform (westbound)", false);
@@ -878,7 +878,7 @@ public class testWhyStuck
         assertTrue(layout.isABarredCopyOfAStation(barred), "precondition: the westbound copy is not a copy of the station"
             + " trains may not arrive at");
 
-        assertTrue(layout.canReachAnyDestination(barred), "precondition: the westbound copy reaches no station");
+        assertTrue(layout.standingTrains().canReachAnyDestination(barred), "precondition: the westbound copy reaches no station");
 
         layout.moveLocomotive(loc.getName(), "WS13 Platform (eastbound)", false);
 

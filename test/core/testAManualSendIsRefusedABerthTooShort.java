@@ -18,6 +18,7 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 import static org.traincontrol.marklin.MarklinControlStation.init;
+import org.traincontrol.automation.TrainFit;
 
 /**
  * A train is refused a berth it does not fit in, whether or not it has to back into it (MT-262).  The room rule
@@ -236,13 +237,13 @@ public class testAManualSendIsRefusedABerthTooShort
         otherRoad.addLockEdge(run);
 
         // THE PRECONDITIONS, so that neither half of this can pass for the other's reason.
-        String foulsARoad = Layout.whyABerthCannotHoldIt(fouling.path, fouling.loc);
+        String foulsARoad = TrainFit.whyABerthCannotHoldIt(fouling.path, fouling.loc);
 
         assertNotNull(foulsARoad,
             "precondition: the berth rule does not refuse this berth at all, so the window has nothing to report and"
             + " this fixture shows nothing");
 
-        assertNull(Layout.whyTooLongForThisRoute(fouling.path, fouling.loc),
+        assertNull(TrainFit.whyTooLongForThisRoute(fouling.path, fouling.loc),
             "precondition: the length rule refuses this route as well, so the window could report the right sentence"
             + " through the arm that was already there");
 

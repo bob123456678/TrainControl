@@ -71,7 +71,7 @@ public class testEveryCandidateRouteIsJudgedAsBefore
         {
             if (in.getStart() == null) continue;
 
-            at.setArrivedFrom(layout.entrySideOf(in, at));
+            at.setArrivedFrom(layout.standingTrains().entrySideOf(in, at));
             at.setArrivedAlong(Arrays.asList(in));
 
             return;

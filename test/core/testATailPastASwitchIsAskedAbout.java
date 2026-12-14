@@ -450,7 +450,7 @@ public class testATailPastASwitchIsAskedAbout
 
         for (Edge rail : layout.getIncomingEdges(platform))
         {
-            if (rail.getEnd() == platform && rail.getStart() != null && "E".equalsIgnoreCase(layout.entrySideOf(rail, platform)))
+            if (rail.getEnd() == platform && rail.getStart() != null && "E".equalsIgnoreCase(layout.standingTrains().entrySideOf(rail, platform)))
             {
                 rails.add(rail);
             }

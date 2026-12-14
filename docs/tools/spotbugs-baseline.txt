@@ -147,9 +147,9 @@ BC_VACUOUS_INSTANCEOF	org.traincontrol.marklin.MarklinSimpleComponent	getAccesso
 BC_VACUOUS_INSTANCEOF	org.traincontrol.marklin.MarklinSimpleComponent	getConditions		1
 BC_VACUOUS_INSTANCEOF	org.traincontrol.marklin.MarklinSimpleComponent	getTrainLength		1
 BC_VACUOUS_INSTANCEOF	org.traincontrol.marklin.file.CS2File	parseRoutesCS3		1
-BX_UNBOXING_IMMEDIATELY_REBOXED	org.traincontrol.automation.Layout	trainLengths		1
 BX_UNBOXING_IMMEDIATELY_REBOXED	org.traincontrol.automation.Point	setMaxTrainLength		1
 BX_UNBOXING_IMMEDIATELY_REBOXED	org.traincontrol.automation.Point	setPriority		1
+BX_UNBOXING_IMMEDIATELY_REBOXED	org.traincontrol.automation.TrainFit	trainLengths		1
 CT_CONSTRUCTOR_THROW	org.traincontrol.automation.Point	<init>		1
 CT_CONSTRUCTOR_THROW	org.traincontrol.base.LayoutDiagramComponent	<init>		2
 CT_CONSTRUCTOR_THROW	org.traincontrol.gui.autonomy.JsonExportPanel	<init>		1
@@ -209,6 +209,7 @@ EI_EXPOSE_REP	org.traincontrol.automation.Layout	getActivateRouteIDs	activateRou
 EI_EXPOSE_REP	org.traincontrol.automation.Layout	getActiveLocomotives	activeLocomotives	1
 EI_EXPOSE_REP	org.traincontrol.automation.Layout	getLocomotivesToRun	locomotivesToRun	1
 EI_EXPOSE_REP	org.traincontrol.automation.Layout	getTimetable	timetable	1
+EI_EXPOSE_REP	org.traincontrol.automation.Layout	standingTrains	standingTrains	1
 EI_EXPOSE_REP	org.traincontrol.automation.Layout$Destinations	getBarred	barred	1
 EI_EXPOSE_REP	org.traincontrol.automation.Layout$Destinations	getReasons	reasons	1
 EI_EXPOSE_REP	org.traincontrol.automation.Layout$Destinations	getRoutes	routes	1
@@ -548,7 +549,7 @@ NS_DANGEROUS_NON_SHORT_CIRCUIT	org.traincontrol.gui.layout.LayoutMenus	guardLayo
 OBL_UNSATISFIED_OBLIGATION_EXCEPTION_EDGE	org.traincontrol.gui.layout.LayoutFileActions	copyResource		1
 OS_OPEN_STREAM_EXCEPTION_PATH	org.traincontrol.gui.layout.LayoutFileActions	copyResource		1
 PA_PUBLIC_PRIMITIVE_ATTRIBUTE	org.traincontrol.gui.app.UpdateFlow		updateQuestionForTests	1
-PZLA_PREFER_ZERO_LENGTH_ARRAYS	org.traincontrol.automation.Layout	heldBackAlong		1
+PZLA_PREFER_ZERO_LENGTH_ARRAYS	org.traincontrol.automation.LayoutExplanations	heldBackAlong		1
 PZLA_PREFER_ZERO_LENGTH_ARRAYS	org.traincontrol.automationui.TileAnnotation	centreOf		1
 PZLA_PREFER_ZERO_LENGTH_ARRAYS	org.traincontrol.automationui.TileAnnotation	midpoint		1
 PZLA_PREFER_ZERO_LENGTH_ARRAYS	org.traincontrol.automationui.TileAnnotation	trackCentreOf		1
@@ -568,7 +569,7 @@ PZLA_PREFER_ZERO_LENGTH_ARRAYS	org.traincontrol.marklin.MarklinRoute	conflicting
 PZLA_PREFER_ZERO_LENGTH_ARRAYS	org.traincontrol.marklin.MarklinRoute	heldReason		1
 PZLA_PREFER_ZERO_LENGTH_ARRAYS	org.traincontrol.util.SelfUpdate	takeRollbackNote		1
 RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE	org.traincontrol.automation.Layout	canReachAnyDestination		1
-RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE	org.traincontrol.automation.Layout	firstClearOrWhyNot		1
+RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE	org.traincontrol.automation.LayoutExplanations	firstClearOrWhyNot		1
 RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE	org.traincontrol.automation.LayoutExplanations	whyNoRouteFitsTo		1
 RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE	org.traincontrol.automation.StandingTrains	walkOneTail		1
 RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE	org.traincontrol.automation.TrainFit	whyTooLongForThisRoute		1
@@ -792,6 +793,7 @@ SIO_SUPERFLUOUS_INSTANCEOF	org.traincontrol.marklin.MarklinLocomotive	isSimultan
 SIO_SUPERFLUOUS_INSTANCEOF	org.traincontrol.marklin.file.CS2File	parseRoutesCS3		1
 SKIPPED_CLASS_TOO_BIG	org.traincontrol.gui.TrainControlUI			1
 SS_SHOULD_BE_STATIC	org.traincontrol.marklin.MarklinLocomotive		resourcePath	1
+ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD	org.traincontrol.automation.Layout	configureEdge	lastError	1
 ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD	org.traincontrol.automation.Layout	invalidate	lastError	1
 ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD	org.traincontrol.automation.Layout	logPathError	lastError	1
 ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD	org.traincontrol.automation.Layout	makeCurrent	layoutVersion	1

@@ -343,7 +343,7 @@ public class testTheTurnAtTheDestinationReachesTheDiagram
 
                 if (path == null || path.isEmpty()) { count(why, "no route"); continue; }
 
-                String side = layout.entrySideOf(path.get(path.size() - 1), plain);
+                String side = layout.standingTrains().entrySideOf(path.get(path.size() - 1), plain);
 
                 if (side == null) { count(why, "no entry side"); continue; }
 

@@ -26,6 +26,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.marklin.file.CS2File;
+import org.traincontrol.automation.TrainFit;
 
 /**
  * The section 5c census (`behaviour/tail.md`) as something that can be run: across every ordered station pair and each
@@ -298,7 +299,7 @@ public class testTheRoomRuleCensusOnTheRealLayout
 
                     for (List<Edge> route : routes)
                     {
-                        Integer atTheBerth = Layout.measuredRoomAtTheEndOf(route, train);
+                        Integer atTheBerth = TrainFit.measuredRoomAtTheEndOf(route, train);
 
                         if (atTheBerth == null || train.getTrainLength() <= atTheBerth)
                         {
@@ -324,7 +325,7 @@ public class testTheRoomRuleCensusOnTheRealLayout
                             // A square it only passes is not asked at all (MT-333), as in production.
                             if (!comesToRest) continue;
 
-                            Integer here = Layout.measuredRoomAtTheEndOf(prefix, train);
+                            Integer here = TrainFit.measuredRoomAtTheEndOf(prefix, train);
 
                             if (here == null || train.getTrainLength() <= here) continue;
 
@@ -345,7 +346,7 @@ public class testTheRoomRuleCensusOnTheRealLayout
                         for (int i = 0; i < route.size() - 1; i++)
                         {
                             Integer loose =
-                                Layout.measuredRoomAtTheEndOf(route.subList(0, i + 1), train);
+                                TrainFit.measuredRoomAtTheEndOf(route.subList(0, i + 1), train);
 
                             if (loose == null || train.getTrainLength() <= loose) continue;
 
@@ -577,7 +578,7 @@ public class testTheRoomRuleCensusOnTheRealLayout
 
                     Point ending = path.get(path.size() - 1).getEnd();
 
-                    Integer room = Layout.measuredRoomAtTheEndOf(path, train);
+                    Integer room = TrainFit.measuredRoomAtTheEndOf(path, train);
 
                     census.berths.put(ending.getName(), room);
                 }
@@ -594,7 +595,7 @@ public class testTheRoomRuleCensusOnTheRealLayout
 
         if (ending.isTerminus() || ending.isReversing()) return false;
 
-        Integer room = Layout.measuredRoomAtTheEndOf(path, loc);
+        Integer room = TrainFit.measuredRoomAtTheEndOf(path, loc);
 
         return room != null && loc.getTrainLength() != null && loc.getTrainLength() > room;
     }

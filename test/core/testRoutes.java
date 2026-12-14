@@ -2268,6 +2268,42 @@ public class testRoutes
         runAndAsk(rail, x, new String[] {"O250 B", "O250 Q", "O250 P", "O250 A"}, new int[] {b, q, p, a});
     }
 
+    /**
+     * During a run, the sensor the run last reached answers "X at T" first (OB-250), even where nothing records the
+     * train standing anywhere yet.
+     *
+     * MUTATION: drop the last-milestone line from `ViewListener.trainStandsAt`, and this fails.
+     */
+    @Test
+    public void testTheLastMilestoneAnswersFirst()
+    {
+        org.traincontrol.automation.Layout running = new org.traincontrol.automation.Layout(null)
+        {
+            @Override
+            public void waitForTheRunToRecord(org.traincontrol.base.Locomotive l, long atMostMs)
+            {
+            }
+
+            @Override
+            public String getLatestMilestoneS88(org.traincontrol.base.Locomotive loc)
+            {
+                return "12";
+            }
+
+            @Override
+            public org.traincontrol.automation.Point whereTheTrainIs(org.traincontrol.base.Locomotive loc)
+            {
+                return null;
+            }
+        };
+
+        assertTrue(org.traincontrol.model.ViewListener.trainStandsAt(running, null, "12"),
+            "a train whose run last reached sensor 12 is not at 12: the run's milestone is not asked");
+
+        assertFalse(org.traincontrol.model.ViewListener.trainStandsAt(running, null, "13"),
+            "control: a train is at a sensor its run has not reached");
+    }
+
     /** Creates each of the feedbacks, new to the station, and sets it clear. */
     private static void newClearFeedbacks(int... sensors)
     {

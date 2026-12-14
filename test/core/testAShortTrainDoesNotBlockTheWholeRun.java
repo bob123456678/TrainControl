@@ -142,7 +142,7 @@ public class testAShortTrainDoesNotBlockTheWholeRun
         // - refuses to guess where three runs meet, so without the side the train covers nothing at all.
         park.setLocomotive(standing);
 
-        park.setArrivedFrom(layout.entrySideOf(shared, park));
+        park.setArrivedFrom(layout.standingTrains().entrySideOf(shared, park));
 
         java.util.Map<Edge, Locomotive> covered = layout.edgesCoveredByStandingTrains();
 

@@ -1,9 +1,13 @@
 package org.traincontrol.automation;
 
+import java.util.Collections;
 import java.util.LinkedList;
 import java.util.List;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.util.I18n;
+import java.util.Map;
+import java.util.HashMap;
+import java.util.ArrayList;
 
 /**
  * Why a train cannot start, and why a station is not offered to it or cannot be reached: the sentences Why not Moving?
@@ -12,7 +16,7 @@ import org.traincontrol.util.I18n;
  * Nothing here takes a lock: a caller holding the railway's monitor still holds it.  A call from one of these methods
  * to another stays here, never out through the railway's delegator, which would come straight back.
  */
-final class LayoutExplanations
+public final class LayoutExplanations
 {
     private final Layout owner;
 
@@ -21,8 +25,8 @@ final class LayoutExplanations
         this.owner = owner;
     }
 
-    /** The body of `Layout.explainCannotStart(Locomotive, boolean)`. */
-    String explainCannotStart(Locomotive loc, boolean byHand)
+    /** Why this locomotive cannot leave, for the tier asking (null when it is free to be given a route). */
+    public String explainCannotStart(Locomotive loc, boolean byHand)
     {
         if (!byHand) return explainCannotStart(loc);
 
@@ -67,7 +71,7 @@ final class LayoutExplanations
      */
     String whyItReachesNoStation(Point at)
     {
-        if (at == null || owner.canReachAnyDestination(at)) return null;
+        if (at == null || owner.standingTrains().canReachAnyDestination(at)) return null;
 
         // THE OTHER WAY, where it reaches a station: turn it round where a train may be started there; otherwise say
         // why not, and only what would help.
@@ -75,7 +79,7 @@ final class LayoutExplanations
 
         for (Point other : owner.getPoints())
         {
-            if (other == at || !other.isSamePlaceAs(at) || !owner.canReachAnyDestination(other)) continue;
+            if (other == at || !other.isSamePlaceAs(at) || !owner.standingTrains().canReachAnyDestination(other)) continue;
 
             // The start rules asked of the square a train stands on (`whyNoTrainIsStartedFrom`)
             if (whyNoTrainIsStartedFrom(other) == null) return I18n.f("autolayout.why.startReachesNoStation", Layout.placeNameOf(at));
@@ -144,7 +148,7 @@ final class LayoutExplanations
         return null;
     }
 
-    /** The body of `Layout.whyNotOfferedToOperator`. */
+    /** Why the right-click menu leaves this station out for this train, or null; Why Not Moving? asks the same. */
     String whyNotOfferedToOperator(Point end, Locomotive loc)
     {
         if (end == null || !end.isActive()) return I18n.t("autolayout.why.inactive");
@@ -167,10 +171,13 @@ final class LayoutExplanations
     {
         return (end.isTerminus() || end.isReversing())
             && end.isAutoDestination()
-            && (!owner.hasAWayThrough(end) || owner.noCopyFacesOnFromAnyWayIn(end));
+            && (!hasAWayThrough(end) || owner.noCopyFacesOnFromAnyWayIn(end));
     }
 
-    /** The body of `Layout.whyNoRouteFitsTo`. */
+    /**
+     * Why no route from start to end can hold this train, or null when one can (MT-262): the one refusal that is a
+     * fact about the railway, tried over every alternative route.  Free on a railway with no lengths.
+     */
     String whyNoRouteFitsTo(Locomotive loc, Point start, Point end)
     {
         if (loc == null || loc.getTrainLength() == null || loc.getTrainLength() <= 0) return null;
@@ -195,9 +202,9 @@ final class LayoutExplanations
                 // `isPathClear` and the staging planner ask both; asking only the first reported a berth refused on the
                 // second as "Set not to be chosen automatically".  The berth rule is asked only of a route the train
                 // fits down, because the length refusal is the blunter fact.
-                String tooLong = Layout.whyTooLongForThisRoute(path, loc);
+                String tooLong = TrainFit.whyTooLongForThisRoute(path, loc);
 
-                String foulsARoad = tooLong == null ? Layout.whyABerthCannotHoldIt(path, loc) : null;
+                String foulsARoad = tooLong == null ? TrainFit.whyABerthCannotHoldIt(path, loc) : null;
 
                 // AND THE THIRD: round a loop into its own tail (OB-294), as physical as the other two.
                 String ownTail = tooLong == null && foulsARoad == null ? owner.whyItWouldMeetItsOwnTail(path, loc) : null;
@@ -218,5 +225,378 @@ final class LayoutExplanations
         }
 
         return why;
+    }
+
+    /**
+     * What a square's standing rules let a train do (FR-111), from its copies on this railway (`copies` as
+     * `StationIndex.pointNamesAt` gives them); null when none is on it.  Takes no lock, since holding the monitor for a
+     * search over every station would stop every running train; never on the event thread.
+     */
+    public StandingRules standingRulesAt(java.util.Collection<String> copies)
+    {
+        return standingRulesAt(copies, java.util.Collections.<Locomotive>emptyList());
+    }
+
+    /**
+     * `standingRulesAt` for these trains (FR-325): each Some trains is settled by their length, the train lists and
+     * reversing, not by their routes; none is any train.
+     */
+    public StandingRules standingRulesAt(java.util.Collection<String> copies, java.util.Collection<Locomotive> trains)
+    {
+        List<Point> found = pointsNamed(copies);
+        return found.isEmpty() ? null : new LayoutStandingRules(owner, this, trains).at(found);
+    }
+
+    /**
+     * How many lines each row of `standingRulesAt` may draw, for any trains chosen, read from these copies' settings
+     * without a route search (D367); none where no copy is on this railway.
+     */
+    public Map<StandingRules.Row, Integer> standingLinesAt(java.util.Collection<String> copies)
+    {
+        List<Point> found = pointsNamed(copies);
+        return found.isEmpty() ? new HashMap<>()
+            : new LayoutStandingRules(owner, this, java.util.Collections.<Locomotive>emptyList()).lines(found);
+    }
+
+    private List<Point> pointsNamed(java.util.Collection<String> names)
+    {
+        List<Point> found = new ArrayList<>();
+        for (String name : names)
+        {
+            if (owner.getPoint(name) != null) found.add(owner.getPoint(name));
+        }
+        return found;
+    }
+
+    /** The standing bar on this square, for no train in particular, or null. */
+    String whyBarredFromAutonomy(Point end)
+    {
+        return barredFromAutonomy(end, null);
+    }
+
+    /**
+     * Whether a train can stand on this square without being turned around (MT-367): a plain copy answers true about
+     * itself, every copy of a compulsory turn false, a may-turn square true from either copy.  False with no block.
+     */
+    public boolean hasAWayThrough(Point square)
+    {
+        if (square == null) return false;
+
+        // The copy asked about counts: a plain copy is itself the way through.
+        for (Point copy : owner.points.values())
+        {
+            if (!square.isSamePlaceAs(copy)) continue;
+
+            if (!copy.isTerminus() && !copy.isReversing()) return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * pickPath's clauses on where a trip may end, but for the list; a null `loc` is a reversible train of no length
+     * (FR-111).
+     */
+    boolean autonomyMayEndAt(Point end, Locomotive loc)
+    {
+        return owner.isSendableDestination(end)
+            && (!end.isTerminus() || ((loc == null || loc.isReversible()) && this.leavesForAStationItFits(end, loc)));
+    }
+
+    /**
+     * Whether a train at this terminus could be sent on again by autonomy, to a station it fits; else a reversible
+     * train sent to turn there never moves again.  Standing clauses only, one hop, true on doubt; a null `loc` is a
+     * reversible train of no length.
+     */
+    boolean leavesForAStationItFits(Point from, Locomotive loc)
+    {
+        for (Point d : owner.points.values())
+        {
+            if (d.equals(from) || !owner.isSendableDestination(d) || d.excludes(loc)) continue;
+
+            if (loc != null && d.isTerminus() && !loc.isReversible()) continue;
+
+            // Another copy of the square it is standing on is not somewhere else
+            if (from.getBlock() != null && from.getBlock().equals(d.getBlock())) continue;
+
+            try
+            {
+                List<List<Edge>> seenPaths = new LinkedList<>();
+                List<Edge> path;
+
+                while ((path = owner.bfs(from, d, seenPaths)) != null)
+                {
+                    seenPaths.add(path);
+
+                    if (owner.reversesAlongTheWay(path) || TrainFit.whyTooLongForThisRoute(path, loc) != null) continue;
+
+                    boolean switchedOff = false;
+
+                    for (Edge e : path)
+                    {
+                        if (!e.getStart().isActive() || !e.getEnd().isActive()) switchedOff = true;
+                    }
+
+                    if (switchedOff) continue;
+
+                    // The same preview isPathClear makes: no command is sent
+                    Layout.EdgeConfigurationState validity = owner.new EdgeConfigurationState();
+
+                    for (Edge e : path) owner.configureEdge(e, validity);
+
+                    if (validity.configIsValid) return true;
+                }
+            }
+            catch (Exception e)
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Why autonomy will never choose this point for this locomotive, or null: the standing bars only, not what is
+     * happening this minute.  The one list, so the window's grouping and its reasons cannot disagree.
+     */
+    String barredFromAutonomy(Point end, Locomotive loc)
+    {
+        if (!end.isActive()) return I18n.t("autolayout.why.inactive");
+
+        if (end.isReversing()) return I18n.t("autolayout.why.reversing");
+
+        if (!end.isAutoDestination()) return I18n.t("autolayout.why.notAutoDestination");
+
+        // A terminus this locomotive could not leave: standing, and the one list pickPath filters by too.
+        if (loc != null && end.isTerminus() && !loc.isReversible())
+        {
+            return I18n.f("autolayout.errorTerminusNotAllowedForNonReversibleLoc", loc.getName());
+        }
+
+        // And one a reversible train could not leave at its length, pickPath's clause through the same method.
+        if (loc != null && end.isTerminus() && !this.leavesForAStationItFits(end, loc))
+        {
+            return I18n.f("autolayout.why.terminusItCouldNotLeave", loc.getName());
+        }
+
+        if (loc != null && end.excludes(loc)) return I18n.f("autolayout.why.excluded", loc.getName());
+
+        return null;
+    }
+
+    /** The same, also filling `routes`, when given, with the route each available point was found by. */
+    java.util.Map<String, String> explainDestinations(Locomotive loc, boolean byHand,
+        java.util.Map<String, List<Edge>> routes)
+    {
+        java.util.Map<String, String> out = new java.util.LinkedHashMap<>();
+
+        if (loc == null) return out;
+
+        Point start = owner.setsOffFrom(owner.getLocomotiveLocation(loc), loc);
+
+        if (start == null) return out;
+
+        // The same order pickPath walks, so the first available entry here is the one it would have
+        // taken - which makes this readable as "what it decided" and not merely "what is true"
+        List<Point> ends = new LinkedList<>(owner.points.values());
+
+        Collections.sort(ends, (Point p1, Point p2) ->
+            p1.getPriority() == p2.getPriority() ? 0 : (p2.getPriority() < p1.getPriority() ? -1 : 1));
+
+        for (Point end : ends)
+        {
+            // Not a station: not a candidate.  Nor any copy of the square this train already stands on.
+            if (!end.isDestination() || end.equals(start)) continue;
+
+            if (start.getBlock() != null && start.getBlock().equals(end.getBlock())) continue;
+
+            // The standing bar first, so a station autonomy never chooses is not reported "occupied" (FR-017).  By
+            // hand, the menu's own reasons instead, so the button and its explanation agree (OB-057).
+            String reason = byHand ? whyNotOfferedToOperator(end, loc) : barredFromAutonomy(end, loc);
+
+            if (reason == null && end.getBlockLocomotive() != null)
+            {
+                // The BLOCK, not the point: a train on another arrival-side copy of this square is
+                // standing on this platform, and naming the copy would be telling the user about the
+                // model rather than about their railway
+                reason = I18n.f("autolayout.why.occupied", end.getBlockLocomotive().getName());
+            }
+            else if (reason == null)
+            {
+                // Every alternative is tried, as pickPath does: the first being blocked says nothing about the second.
+                List<List<Edge>> accepted = routes == null ? null : new LinkedList<>();
+
+                reason = firstClearOrWhyNot(loc, start, end, byHand, accepted);
+
+                if (reason == null && routes != null && !accepted.isEmpty()) routes.put(end.getName(), accepted.get(0));
+            }
+            else
+            {
+                // A physical refusal outranks a preference (MT-262): a too-long train sent to a parking berth must be
+                // told the length.  Not by hand, where the station is not offered at all.
+                String cannotFit = byHand ? null : whyNoRouteFitsTo(loc, start, end);
+
+                if (cannotFit != null) reason = cannotFit;
+            }
+            out.put(end.getName(), reason);
+        }
+
+        return out;
+    }
+
+    /**
+     * The square holding this destination back right now, or null (FR-001): the runtime's live-occupancy name for
+     * Point.heldBackBy, shared by isPathClear and the explanation.  No tier fence.
+     */
+    private Point blockingOccupantOf(Point destination, Locomotive loc)
+    {
+        return Point.heldBackBy(destination, loc);
+    }
+
+    /**
+     * The first square this route arrives at that is held back by an occupied one, with the square holding it, or null
+     * (FR-001, OB-295).  Every square, not only the destination.
+     */
+    Point[] heldBackAlong(List<Edge> path, Locomotive loc)
+    {
+        for (Edge edge : path)
+        {
+            Point watched = edge == null ? null : blockingOccupantOf(edge.getEnd(), loc);
+
+            if (watched != null) return new Point[] {edge.getEnd(), watched};
+        }
+
+        return null;
+    }
+
+    /**
+     * Whether this rail is held by the asking train's own path (OB-269): a train never blocks itself (behaviour/tail.md
+     * 5c), and occupancy counters record no owner.
+     */
+    boolean railHeldByThisTrain(Edge rail, Locomotive loc)
+    {
+        if (rail == null || loc == null) return false;
+
+        List<Edge> mine = this.pathHeldBy(loc);
+
+        return mine != null && mine.contains(rail);
+    }
+
+    /**
+     * The path a train is under way on or still claiming.  Claims first: the hand-over writes the journey before
+     * dropping the claim, so readers of the two maps as a union read them in this order.
+     */
+    List<Edge> pathHeldBy(Locomotive loc)
+    {
+        List<Edge> path = owner.takingPath.get(loc);
+
+        return path != null && !path.isEmpty() ? path : owner.activeLocomotives.get(loc);
+    }
+
+    /**
+     * Null when some route from start to end is clear, and otherwise why the last one was not.  Where `accepted` is
+     * given, the route taken goes into it: the first clear one by hand, else the one `pickPath` would run.
+     *
+     * The reason comes from isPathClear itself, through lastError, which it sets whether or not it is
+     * logging.  Enumerating the alternatives matters: a layout with a train parked across one way
+     * round is the ordinary case, and reporting that first blocked route as though it were the only
+     * one would tell the user their railway is broken when it is merely busy.
+     */
+    private String firstClearOrWhyNot(Locomotive loc, Point start, Point end, boolean byHand,
+        List<List<Edge>> accepted)
+    {
+        List<Edge> path;
+        List<List<Edge>> seenPaths = new LinkedList<>();
+
+        String why = null;
+
+        try
+        {
+            do
+            {
+                path = owner.bfs(start, end, seenPaths);
+
+                if (path == null) break;
+
+                seenPaths.add(path);
+
+                // Autonomy's rule, not a hand send's: isPathClear does not ask reversesAlongTheWay.
+                if (!byHand && owner.reversesAlongTheWay(path))
+                {
+                    why = I18n.t("autolayout.why.throughReversing");
+                    continue;
+                }
+
+                // lastError is static, written by every train's pickPath, so the decision comes from the return value.
+                if (owner.isPathClear(path, loc, false, byHand, false, owner.new OnePass(loc)))
+                {
+                    if (accepted != null) accepted.add(byHand ? path : owner.rankedFrom(path, loc, start, end, seenPaths));
+
+                    return null;
+                }
+
+                // FR-001 asked directly, not read from the static: while autonomy runs the wording would say "blocked
+                // while running".  The same rule isPathClear refuses on, in every tier (OB-295).
+                Point[] held = heldBackAlong(path, loc);
+
+                if (held != null)
+                {
+                    why = I18n.f("autolayout.errorDestinationBlockedByPoint",
+                        Layout.placeNameOf(held[0]), Layout.placeNameOf(held[1]));
+
+                    continue;
+                }
+
+                why = owner.isAutoRunning()
+                    ? I18n.t("autolayout.why.blockedWhileRunning") : Layout.getLastError();
+
+            } while (path != null);
+        }
+        catch (Exception e)
+        {
+            return String.valueOf(e.getMessage());
+        }
+
+        // No route at all is a different answer from every route blocked.  But the search above never passes a
+        // terminus or a copy of either end, so ask the track once more: if a route exists that way, name what is in it.
+        if (why == null)
+        {
+            try
+            {
+                List<Edge> anyTrack = owner.bfs(start, end, null, true, true);
+
+                if (anyTrack != null)
+                {
+                    boolean passesATerminus = false;
+                    boolean passesACopy = false;
+
+                    for (int at = 0; at + 1 < anyTrack.size(); at++)
+                    {
+                        Point midway = anyTrack.get(at).getEnd();
+
+                        if (midway.isTerminus()) passesATerminus = true;
+
+                        if (midway.isSamePlaceAs(start) || midway.isSamePlaceAs(end)) passesACopy = true;
+                    }
+
+                    // The terminus first: it has a remedy on the diagram.
+                    if (passesATerminus) return I18n.t("autolayout.errorIntermediateTerminusStation");
+
+                    // And the station the operator asked trains to stop at (FR-111)
+                    Point mustStopAt = owner.stopOnlyStationRunThrough(anyTrack);
+
+                    if (mustStopAt != null) return Layout.whyNotThroughStopOnly(mustStopAt);
+
+                    if (passesACopy) return I18n.t("autolayout.why.onlyALapLeadsThere");
+                }
+            }
+            catch (Exception unsearchable)
+            {
+                return String.valueOf(unsearchable.getMessage());
+            }
+        }
+
+        return why == null ? I18n.t("autolayout.why.noRoute") : why;
     }
 }

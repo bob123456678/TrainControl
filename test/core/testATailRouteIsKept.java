@@ -166,7 +166,7 @@ public class testATailRouteIsKept
         path.add(built.getEdge("TK_A", "TK_J"));
         path.add(built.getEdge("TK_J", "TK_S"));
 
-        s.setArrivedFrom(built.entrySideOf(built.getEdge("TK_J", "TK_S"), s));
+        s.setArrivedFrom(built.standingTrains().entrySideOf(built.getEdge("TK_J", "TK_S"), s));
         s.setArrivedAlong(path);
 
         loc.setTrainLength(3);

@@ -14,6 +14,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
+import org.traincontrol.automation.TrainFit;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
@@ -143,7 +144,7 @@ public class testATrainDoesNotRunIntoItsOwnTail
         train.setTrainLength(length);
 
         atBottomSecondary.setLocomotive(train);
-        atBottomSecondary.setArrivedFrom(layout.entrySideOf(downRampDown, atBottomSecondary));
+        atBottomSecondary.setArrivedFrom(layout.standingTrains().entrySideOf(downRampDown, atBottomSecondary));
         atBottomSecondary.setArrivedAlong(Arrays.asList(intoRampDown, downRampDown));
     }
 
@@ -380,7 +381,7 @@ public class testATrainDoesNotRunIntoItsOwnTail
     public void testALoopAnsweredZeroThroughoutIsJudged() throws Exception
     {
         java.lang.reflect.Method rule =
-            Reflect.method(Layout.class, "whyItWouldMeetItsOwnTail", List.class, Locomotive.class, Map.class);
+            Reflect.method(TrainFit.class, "whyItWouldMeetItsOwnTail", List.class, Locomotive.class, Map.class);
 
         Map<String, Integer> body = new java.util.LinkedHashMap<>();
 
@@ -559,7 +560,7 @@ public class testATrainDoesNotRunIntoItsOwnTail
         train.setTrainLength(5);
 
         atTunnel.setLocomotive(train);
-        atTunnel.setArrivedFrom(layout.entrySideOf(fromTunnelPre, atTunnel));
+        atTunnel.setArrivedFrom(layout.standingTrains().entrySideOf(fromTunnelPre, atTunnel));
         atTunnel.setArrivedAlong(Arrays.asList(fromTunnelPre));
 
         try

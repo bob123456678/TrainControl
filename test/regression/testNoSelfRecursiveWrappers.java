@@ -428,7 +428,8 @@ public class testNoSelfRecursiveWrappers
     private static final String[][] LAYOUT_HELPERS = {
         { "layoutExplanations", "src/org/traincontrol/automation/LayoutExplanations.java", "LayoutExplanations" },
         { "standingTrains", "src/org/traincontrol/automation/StandingTrains.java", "StandingTrains" },
-        // All static, so no field: the railway hands to it as `TrainFit.`
+        // Static, handed to as `TrainFit.`; the members that read the railway through its field
+        { "trainFit", "src/org/traincontrol/automation/TrainFit.java", "TrainFit" },
         { "TrainFit", "src/org/traincontrol/automation/TrainFit.java", "TrainFit" },
         { "LayoutFile", "src/org/traincontrol/automation/LayoutFile.java", "LayoutFile" },
     };
@@ -439,7 +440,7 @@ public class testNoSelfRecursiveWrappers
      * hand-offs are all read.
      *
      * MUTATION: make LayoutExplanations.explainCannotStart(Locomotive) end `return owner.explainCannotStart(loc);`, or
-     * make Layout.whyNoRouteFitsTo call `whyNoRouteFitsTo(loc, start, end)`, and this fails.
+     * make Layout.explainCannotStart(Locomotive) call `explainCannotStart(loc)`, and this fails.
      */
     @Test
     public void testARailwayDelegatorAndItsHelperDoNotCallEachOtherForEver() throws Exception

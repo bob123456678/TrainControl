@@ -25,7 +25,7 @@ import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.base.Locomotive;
 
 /**
- * Station Settings' matrix (FR-111) against the real doors: every cell `Layout.standingRulesAt` gives, for every
+ * Station Settings' matrix (FR-111) against the real doors: every cell `LayoutExplanations.standingRulesAt` gives, for every
  * combination of the settings that decide it, compared with what the railway does with two trains, one that can reverse
  * and one that cannot.  On `single-switch`: `Approach` lies between `WestEnd` and the switch to the platforms, so a train
  * from WestEnd arrives by its west side and one from `MainPlatform` by its east.
@@ -85,7 +85,7 @@ public class testStandingRulesAnswerAsTheDoorsDo
 
     private static StandingRules rules(Layout railway)
     {
-        return railway.standingRulesAt(session.getStationIndex().pointNamesAt(approach));
+        return railway.explanations().standingRulesAt(session.getStationIndex().pointNamesAt(approach));
     }
 
     private static void clearTrains(Layout railway)
@@ -226,7 +226,7 @@ public class testStandingRulesAnswerAsTheDoorsDo
 
             // Autonomy's own trip, from a square it starts the train from
             boolean chosen = reaches(railway, reversible, from, over.and(chosenBy(railway, reversible)))
-                && railway.explainCannotStart(reversible, false) == null;
+                && railway.explanations().explainCannotStart(reversible, false) == null;
 
             assertEquals(rules.cells(Row.SENT_THROUGH, false).get(side).getAnswer() == Answer.YES, chosen,
                 say + ": Sent through by autonomy from " + trip[0]);
@@ -253,7 +253,7 @@ public class testStandingRulesAnswerAsTheDoorsDo
                 anyHand |= sends;
 
                 // Autonomy's own question of the square it starts from, and somewhere to go
-                anyAuto |= sends && railway.explainCannotStart(reversible, false) == null;
+                anyAuto |= sends && railway.explanations().explainCannotStart(reversible, false) == null;
             }
 
             assertEquals(hand.get(side).getAnswer() == Answer.YES, anyHand, say + ": Sent from by hand to " + side);
@@ -418,7 +418,7 @@ public class testStandingRulesAnswerAsTheDoorsDo
                     Predicate<List<Edge>> offered = offeredTo(railway, train);
                     Predicate<List<Edge>> chosen = chosenBy(railway, train);
 
-                    boolean starts = railway.explainCannotStart(train, false) == null;
+                    boolean starts = railway.explanations().explainCannotStart(train, false) == null;
 
                     note(seen, "from " + start.getName(), "hand" + who);
 
@@ -463,7 +463,7 @@ public class testStandingRulesAnswerAsTheDoorsDo
             {
                 List<String> copies = index.pointNamesAt(square);
 
-                StandingRules rules = railway.standingRulesAt(copies);
+                StandingRules rules = railway.explanations().standingRulesAt(copies);
 
                 if (rules == null) continue;
 
@@ -550,7 +550,7 @@ public class testStandingRulesAnswerAsTheDoorsDo
             {
                 if (!setup.getStore().isStation(square)) continue;
 
-                StandingRules rules = railway.standingRulesAt(new ArrayList<>(setup.getStationIndex().pointNamesAt(square)));
+                StandingRules rules = railway.explanations().standingRulesAt(new ArrayList<>(setup.getStationIndex().pointNamesAt(square)));
                 java.util.Set<String> sent = new java.util.TreeSet<>();
 
                 for (Map.Entry<String, StandingRules.Cell> cell : rules.cells(Row.SENT_FROM, true).entrySet())
@@ -786,9 +786,9 @@ public class testStandingRulesAnswerAsTheDoorsDo
     @SafeVarargs
     private static void assertRoomFor(Layout railway, List<String> copies, String where, List<Locomotive>... sets)
     {
-        Map<Row, Integer> kept = railway.standingLinesAt(copies);
-        List<StandingRules> asked = new ArrayList<>(java.util.Collections.singletonList(railway.standingRulesAt(copies)));
-        for (List<Locomotive> trains : sets) asked.add(railway.standingRulesAt(copies, trains));
+        Map<Row, Integer> kept = railway.explanations().standingLinesAt(copies);
+        List<StandingRules> asked = new ArrayList<>(java.util.Collections.singletonList(railway.explanations().standingRulesAt(copies)));
+        for (List<Locomotive> trains : sets) asked.add(railway.explanations().standingRulesAt(copies, trains));
         for (StandingRules rules : asked)
         {
             for (Row row : Row.values())
@@ -910,7 +910,7 @@ public class testStandingRulesAnswerAsTheDoorsDo
      * switch-setting preview, another thread takes the railway's monitor, the one `configureAndLockPath` locks a route
      * under.  The search runs over every station, so a hold for all of it stops every train at its next milestone.
      *
-     * MUTATION: put `synchronized` back on `Layout.standingRulesAt`, and this fails.
+     * MUTATION: put `synchronized` back on `LayoutExplanations.standingRulesAt`, and this fails.
      */
     @Test(timeOut = 60000)
     public void testATrainClaimingItsRouteDoesNotWaitForTheSearch() throws Exception

@@ -13,6 +13,7 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.marklin.MarklinLocomotive;
+import org.traincontrol.automation.TrainFit;
 
 /**
  * A train is refused for standing across the points only where it stops (MT-333): a square the train only PASSES is not
@@ -106,8 +107,8 @@ public class testAPassingTrainMayStandAcrossThePoints
 
         assertTrue(built.moveLocomotive(STANDING, tunnel.getName(), false), "could not stand the train at " + tunnel.getName());
 
-        assertNull(Layout.whyTooLongForThisRoute(route, standing),
-            "a two-unit train is refused Tunnel -> BottomMainA: '" + Layout.whyTooLongForThisRoute(route, standing)
+        assertNull(TrainFit.whyTooLongForThisRoute(route, standing),
+            "a two-unit train is refused Tunnel -> BottomMainA: '" + TrainFit.whyTooLongForThisRoute(route, standing)
             + "'.  It only PASSES the square after the one-unit run and stops at BottomMainA, whose approach holds"
             + " it.  Adam, MT-333: 'this SHOULD be allowed per the standing rule that this switch blocking should"
             + " only affect berthes'");
@@ -143,14 +144,14 @@ public class testAPassingTrainMayStandAcrossThePoints
 
         standing.setTrainLength(3);
 
-        assertNull(Layout.whyTooLongForThisRoute(route, standing),
+        assertNull(TrainFit.whyTooLongForThisRoute(route, standing),
             "three units are refused BottomMainA, a station autonomy may choose, though the route in measures three and the"
             + " tail lying on it is tracked.  Adam, MT-431: 'BottomMainA should be allowed at length 3'.  Refused: "
-            + Layout.whyTooLongForThisRoute(route, standing));
+            + TrainFit.whyTooLongForThisRoute(route, standing));
 
         standing.setTrainLength(4);
 
-        String why = Layout.whyTooLongForThisRoute(route, standing);
+        String why = TrainFit.whyTooLongForThisRoute(route, standing);
 
         assertNotNull(why, "four units are accepted at BottomMainA, and the route in measures three - the tail would lie on"
             + " track nothing has measured");
@@ -187,7 +188,7 @@ public class testAPassingTrainMayStandAcrossThePoints
 
         assertTrue(built.moveLocomotive(STANDING, mainA.getName(), false), "could not stand the train at BottomMainA");
 
-        mainA.setArrivedFrom(built.entrySideOf(route.get(route.size() - 1), mainA));
+        mainA.setArrivedFrom(built.standingTrains().entrySideOf(route.get(route.size() - 1), mainA));
         mainA.setArrivedAlong(route);
 
         assertTrue(built.moveLocomotive(OTHER, tunnel.getName(), false), "could not stand the other train at Tunnel");
@@ -384,7 +385,7 @@ public class testAPassingTrainMayStandAcrossThePoints
 
         assertTrue(built.moveLocomotive(STANDING, mainA.getName(), false), "could not stand the train at BottomMainA");
 
-        mainA.setArrivedFrom(built.entrySideOf(route.get(route.size() - 1), mainA));
+        mainA.setArrivedFrom(built.standingTrains().entrySideOf(route.get(route.size() - 1), mainA));
         mainA.setArrivedAlong(route);
 
         assertTrue(built.moveLocomotive(OTHER, tunnel.getName(), false), "could not stand the other train at Tunnel");

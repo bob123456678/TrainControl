@@ -611,7 +611,7 @@ public class Point
         // One locomotive, one place, enforced at this only door: swept off every other Point BEFORE this Point's
         // monitor is taken (holding two Point locks can deadlock).  Sweep and assignment are not atomic; if that
         // matters, add a placement lock, not a wider monitor.
-        if (l != null && this.layout != null) this.layout.clearLocomotiveExcept(l, this);
+        if (l != null && this.layout != null) this.layout.standingTrains().clearLocomotiveExcept(l, this);
 
         assign(l);
 
@@ -886,7 +886,7 @@ public class Point
      */
     public Point setBlock(String block)
     {
-        if (this.layout != null) this.layout.reblock(this, this.block, block);
+        if (this.layout != null) this.layout.standingTrains().reblock(this, this.block, block);
         this.block = block;
 
         return this;
@@ -905,7 +905,7 @@ public class Point
 
         if (this.block == null || this.layout == null) return null;
 
-        return this.layout.locomotiveInBlock(this.block);
+        return this.layout.standingTrains().locomotiveInBlock(this.block);
     }
 
     /** The layout this Point belongs to, set as the layout takes it; null on a Point built and not added. */
@@ -1220,7 +1220,7 @@ public class Point
             jsonObj.put("arrivedFrom", this.arrivedFrom);
         }
 
-        // And the road it came in on, which the side cannot say past a junction: name pairs (`Layout.roadNamed`).
+        // And the road it came in on, which the side cannot say past a junction: name pairs (`StandingTrains.roadNamed`).
         String road = Layout.namesOfRoad(this.arrivedAlong);
 
         if (road != null && standing != null && standing == this.currentLoc)

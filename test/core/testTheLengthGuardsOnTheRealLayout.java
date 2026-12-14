@@ -27,6 +27,7 @@ import org.traincontrol.marklin.file.CS2File;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import static support.Diagrams.wireAccessories;
 import static support.Diagrams.accessory;
+import org.traincontrol.automation.TrainFit;
 
 /**
  * The length guards, on the real railway, with lengths set deliberately small.
@@ -177,7 +178,7 @@ public class testTheLengthGuardsOnTheRealLayout
      * lengths are set anywhere, and if those lengths are set to 9."**  `1 - Main:22,7` is the last unswitched square
      * before BottomMainPost, so its measure is the room a train has coming to rest there.
      *
-     * MUTATION: `>=` for `>` at `Layout.whyTooLongForThisRoute` fails the third case; widening the comparison by any
+     * MUTATION: `>=` for `>` at `TrainFit.whyTooLongForThisRoute` fails the third case; widening the comparison by any
      * constant fails the second.
      */
     @Test
@@ -270,7 +271,7 @@ public class testTheLengthGuardsOnTheRealLayout
      * train only passes is not judged for room.  The route comes from `bfs`, and edge counts are asserted rather than
      * names, since the road taken varies with what is measured.
      *
-     * MUTATION: removing `if (!comesToRest) continue;` from `Layout.whyTooLongForThisRoute` refuses RampDown and
+     * MUTATION: removing `if (!comesToRest) continue;` from `TrainFit.whyTooLongForThisRoute` refuses RampDown and
      * fails the offer assertion.
      */
     @Test
@@ -348,14 +349,14 @@ public class testTheLengthGuardsOnTheRealLayout
             + " have run all the way back and 22,7 would have bound the berth even under the old rule."
             + " It runs: " + namesOf(route));
 
-        assertNull(Layout.measuredRoomAtTheEndOf(route, ourTrain),
-            "the berth walk now measures " + Layout.measuredRoomAtTheEndOf(route, ourTrain) + " units"
+        assertNull(TrainFit.measuredRoomAtTheEndOf(route, ourTrain),
+            "the berth walk now measures " + TrainFit.measuredRoomAtTheEndOf(route, ourTrain) + " units"
             + " at RampDown where it used to decline to judge, so the offer above depends on the"
             + " destination and this test would no longer be about the square the train only passes");
 
         // AND THE RULE ITSELF GIVES NO REASON, so the offer above is the room rule's answer and not luck.
-        assertNull(Layout.whyTooLongForThisRoute(route, ourTrain),
-            "the room rule refuses the route to RampDown: '" + Layout.whyTooLongForThisRoute(route, ourTrain)
+        assertNull(TrainFit.whyTooLongForThisRoute(route, ourTrain),
+            "the room rule refuses the route to RampDown: '" + TrainFit.whyTooLongForThisRoute(route, ourTrain)
             + "' - it is still judging BottomMainPost, a square the train only passes");
 
         // AND ADAM'S TWO CASES: unmeasured and at nine, the route is offered again.
@@ -688,7 +689,7 @@ public class testTheLengthGuardsOnTheRealLayout
                 // square it turns at, not one it only passes.
                 if (i < path.size() - 1 && !path.get(i).getEnd().isReversing()) continue;
 
-                Integer room = Layout.measuredRoomAtTheEndOf(path.subList(0, i + 1), loc);
+                Integer room = TrainFit.measuredRoomAtTheEndOf(path.subList(0, i + 1), loc);
 
                 if (room != null) tightest = Math.min(tightest, room);
             }
@@ -778,7 +779,7 @@ public class testTheLengthGuardsOnTheRealLayout
                 "precondition: the route over the track to TunnelLongPark passes no terminus, so the railway's own"
                 + " search should still find it - this claim's reason for searching the track itself is wrong");
 
-            Integer room = Layout.measuredRoomAtTheEndOf(route, train);
+            Integer room = TrainFit.measuredRoomAtTheEndOf(route, train);
 
             assertNotNull(room,
                 "the room walk declines to judge the route to TunnelLongPark, so neither of the two"
@@ -789,7 +790,7 @@ public class testTheLengthGuardsOnTheRealLayout
                 "the walk measures " + room + " units on the way to TunnelLongPark with only Adam's"
                 + " two one-unit tiles set, so it is counting track those two numbers are not on");
 
-            String why = Layout.whyTooLongForThisRoute(route, train);
+            String why = TrainFit.whyTooLongForThisRoute(route, train);
 
             assertNotNull(why,
                 "the room rule admits a four-unit train over the two one-unit segments Adam named, so"

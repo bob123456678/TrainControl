@@ -62,7 +62,7 @@ Part of the behavior reference: [`../behaviour.md`](../behaviour.md) is the inde
   `core.testHomeStaging.testATrainThatCannotReverseIsNotTurnedMidMoveAndSentOn`.
 - **It knows where the tails of the trains it moves will lie** (OB-228; Adam: *"the path
   stayed blocked"*). A train the plan has moved stands at the end of the route the plan gave it, having come in along
-  that route, so its tail is walked by the runtime's own code (`Layout.walkOneTail`, through `edgesATailWouldCover`) and
+  that route, so its tail is walked by the runtime's own code (`StandingTrains.walkOneTail`, through `edgesATailWouldCover`) and
   no later move is routed over it. A train that has not moved is judged by the tail it has on the railway (OB-184),
   **every such train on a piece of track, not the first one found**: track two tails lie across stays shut until both
   have moved. Making every move it can in the order it meets the trains can leave a tail across the run another train

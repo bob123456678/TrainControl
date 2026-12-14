@@ -21,6 +21,7 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
+import org.traincontrol.automation.TrainFit;
 
 /**
  * The station's size is an allowance; the squares a train stands on are track, its own square included (OB-278).
@@ -28,7 +29,7 @@ import org.traincontrol.marklin.MarklinLocomotive;
  * own square.
  *
  * The rule: every measured square a train lies over is spent, the square it stands on first.  Three walks read it and
- * must agree - `Layout.walkStandingTrains`, `Layout.whyABerthCannotHoldIt` and `AutonomySession.walkBackFrom` - and
+ * must agree - `StandingTrains.walkStandingTrains`, `TrainFit.whyABerthCannotHoldIt` and `AutonomySession.walkBackFrom` - and
  * this class asks each of them.
  *
  * On a sandbox copy of the frozen `live-snapshot`; where Adam has not measured the squares a claim needs, they are set
@@ -160,7 +161,7 @@ public class testAStationsSizeIsAnAllowance
             "the run into " + park.getName() + " does not cross " + SWITCH_BEHIND_PARK + ", so the switch the claims"
             + " below keep the tail off is not on it: " + edgeInto(park).getPlaceIds());
 
-        assertNotNull(layout.entrySideOf(edgeInto(park), park),
+        assertNotNull(layout.standingTrains().entrySideOf(edgeInto(park), park),
             "the run into " + park.getName() + " does not say which side it comes in by, so a train stood there has"
             + " no recorded arrival and the tail walk stops at the fork before it claims anything");
     }
@@ -168,7 +169,7 @@ public class testAStationsSizeIsAnAllowance
     /**
      * The square with the sensor consumes its own length of the train (OB-278).
      *
-     * MUTATION: leaving the standing square unspent in `Layout.walkOneTail` claims 10,10 for the two-unit train and the
+     * MUTATION: leaving the standing square unspent in `StandingTrains.walkOneTail` claims 10,10 for the two-unit train and the
      * switch for the three-unit one.
      */
     @Test(dependsOnMethods = "testTheParkIsMeasuredTheWayHeMeasuredIt")
@@ -199,7 +200,7 @@ public class testAStationsSizeIsAnAllowance
     /**
      * The berth rule takes what the berth measures (OB-278).
      *
-     * MUTATION: leaving the berth's own span unspent in `Layout.whyABerthCannotHoldIt` refuses two units here.
+     * MUTATION: leaving the berth's own span unspent in `TrainFit.whyABerthCannotHoldIt` refuses two units here.
      */
     @Test(dependsOnMethods = "testTheParkIsMeasuredTheWayHeMeasuredIt")
     public void testTheBerthTakesWhatItMeasures()
@@ -210,15 +211,15 @@ public class testAStationsSizeIsAnAllowance
         {
             standing.setTrainLength(units);
 
-            assertNull(Layout.whyABerthCannotHoldIt(Arrays.asList(approach), standing),
+            assertNull(TrainFit.whyABerthCannotHoldIt(Arrays.asList(approach), standing),
                 "a " + units + "-unit train was refused TunnelLongPark, which measures 2 on its own square and 1 behind"
                 + " it.  Adam: \"up to length 3 should be allowed\".  Refused: "
-                + Layout.whyABerthCannotHoldIt(Arrays.asList(approach), standing));
+                + TrainFit.whyABerthCannotHoldIt(Arrays.asList(approach), standing));
         }
 
         standing.setTrainLength(4);
 
-        assertNotNull(Layout.whyABerthCannotHoldIt(Arrays.asList(approach), standing),
+        assertNotNull(TrainFit.whyABerthCannotHoldIt(Arrays.asList(approach), standing),
             "a four-unit train was accepted by the berth rule at TunnelLongPark, whose squares measure 3 before the"
             + " switch - its tail lies on the road to BottomMainAPre, and the berth rule no longer refuses anything");
     }
@@ -341,7 +342,7 @@ public class testAStationsSizeIsAnAllowance
 
         berth.setLocomotive(standing);
 
-        berth.setArrivedFrom(layout.entrySideOf(approach, berth));
+        berth.setArrivedFrom(layout.standingTrains().entrySideOf(approach, berth));
 
         standing.setTrainLength(first + 2);
 
@@ -374,7 +375,7 @@ public class testAStationsSizeIsAnAllowance
 
         berth.setLocomotive(standing);
 
-        berth.setArrivedFrom(layout.entrySideOf(approach, berth));
+        berth.setArrivedFrom(layout.standingTrains().entrySideOf(approach, berth));
 
         standing.setTrainLength(2);
 
@@ -425,9 +426,9 @@ public class testAStationsSizeIsAnAllowance
 
             standing.setTrainLength(2);
 
-            assertNull(Layout.whyABerthCannotHoldIt(Arrays.asList(approach), standing),
+            assertNull(TrainFit.whyABerthCannotHoldIt(Arrays.asList(approach), standing),
                 "a two-unit train was refused a berth measured 2 with nothing measured behind it: "
-                + Layout.whyABerthCannotHoldIt(Arrays.asList(approach), standing));
+                + TrainFit.whyABerthCannotHoldIt(Arrays.asList(approach), standing));
         }
         finally
         {
@@ -454,7 +455,7 @@ public class testAStationsSizeIsAnAllowance
 
         assertFalse(park.validateTrainLength(standing), "TunnelLongPark, which holds 3, took a four-unit train");
 
-        assertNotNull(Layout.whyTooLongForThisRoute(route, standing),
+        assertNotNull(TrainFit.whyTooLongForThisRoute(route, standing),
             "a four-unit train was not refused TunnelLongPark, which holds 3");
     }
 
@@ -467,7 +468,7 @@ public class testAStationsSizeIsAnAllowance
 
         // Which way it came in, as a train that really arrived would have recorded: the park is reached by more than
         // one road and the walk stops at the fork without it.
-        park.setArrivedFrom(layout.entrySideOf(edgeInto(park), park));
+        park.setArrivedFrom(layout.standingTrains().entrySideOf(edgeInto(park), park));
 
         standing.setTrainLength(units);
 
@@ -511,7 +512,7 @@ public class testAStationsSizeIsAnAllowance
         for (Edge edge : layout.getEdges())
         {
             if (edge.getEnd() == point && edge.getPlaceIds().contains(via.toString())
-                && layout.entrySideOf(edge, point) != null)
+                && layout.standingTrains().entrySideOf(edge, point) != null)
             {
                 return edge;
             }

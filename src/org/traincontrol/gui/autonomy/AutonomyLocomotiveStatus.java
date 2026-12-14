@@ -128,7 +128,7 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
      * A TERMINUS THIS TRAIN CANNOT BACK INTO IS THE THIRD REASON (the rule lives in `pickPath`,
      * `hasAutonomousDestination` and `barredFromAutonomy`).
      *
-     * Why this is a copy at all: `Layout.barredFromAutonomy` is the rule, but every public way in is `synchronized` on
+     * Why this is a copy at all: `LayoutExplanations.barredFromAutonomy` is the rule, but every public way in is `synchronized` on
      * the Layout and this runs on the event thread, three times per repaint, so the copy is deliberate and lock-free;
      * `testTheDashAgreesWithTheRule` keeps it honest.
      */

@@ -39,6 +39,7 @@ import support.AskingWindows;
 import support.Components;
 import support.Mouse;
 import support.Reflect;
+import org.traincontrol.automation.TrainFit;
 
 /**
  * The track diagram's right-click menu and paste key, in a page's own window, ask over that window (OB-324): the run
@@ -909,7 +910,7 @@ public class testAPageWindowsMenuAsksOverIt
 
             train.setTrainLength(9999);
 
-            String said = Layout.whyTooLongForThisRoute(path, train);
+            String said = TrainFit.whyTooLongForThisRoute(path, train);
 
             assertNotNull(said, "precondition: a train 9999 long fits the path to " + destination.getText());
 

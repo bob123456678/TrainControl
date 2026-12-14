@@ -167,7 +167,7 @@ public class testATurnedTrainIsNotSentIntoAnotherTail
         parked.setTrainLength(length);
 
         inThePark.setLocomotive(parked);
-        inThePark.setArrivedFrom(layout.entrySideOf(parkApproach, inThePark));
+        inThePark.setArrivedFrom(layout.standingTrains().entrySideOf(parkApproach, inThePark));
         inThePark.setArrivedAlong(Arrays.asList(parkApproach));
     }
 

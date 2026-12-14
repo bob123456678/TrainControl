@@ -616,7 +616,7 @@ public class TailCrossedPrompt
         if (landing == null) return;
 
         landing.setArrivedAlong(landing == asked || road == null || running == null ? road
-            : running.roadNamed(Layout.namesOfRoad(road)));
+            : running.standingTrains().roadNamed(Layout.namesOfRoad(road)));
     }
 
     /** The railway running now, or null where autonomy has none - asked without making one, as `getAutoLayout` does. */
@@ -954,7 +954,7 @@ public class TailCrossedPrompt
         {
             if (candidate.getEnd() != at || candidate.getStart() == null) continue;
 
-            String cameInBy = layout.entrySideOf(candidate, at);
+            String cameInBy = layout.standingTrains().entrySideOf(candidate, at);
 
             if (cameInBy == null || !arrivedFrom.equalsIgnoreCase(cameInBy)) continue;
 

@@ -12,6 +12,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
+import org.traincontrol.automation.TrainFit;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
@@ -21,9 +22,9 @@ import support.Reflect;
 /**
  * The own-tail rule's arithmetic, on routes built by hand (OB-294).
  *
- * `Layout.whyItWouldMeetItsOwnTail` asked with a body and a route written out square by square, so each claim is about
- * the arithmetic alone.  The body lies behind the head on X (the standing square), A and B, measured 1, 2 and 1: A
- * begins 1 unit behind the head and B 3.
+ * `TrainFit.whyItWouldMeetItsOwnTail` asked with a body and a route written out square by square, so each claim is
+ * about the arithmetic alone.  The body lies behind the head on X (the standing square), A and B, measured 1, 2 and 1:
+ * A begins 1 unit behind the head and B 3.
  *
  * MUTATION: judge a return whose way round has nothing measured on it, and `testAWayRoundWithNothingMeasuredIsNotJudged`
  * fails; refuse at the first return rather than the tightest, and `testTheRefusalNamesTheTightestReturn` does; leave
@@ -141,7 +142,8 @@ public class testTheOwnTailArithmetic
     /** The rule, asked of this route for a train of this length whose body lies on these places. */
     private static String ask(List<Edge> route, int length, Map<String, Integer> body) throws Exception
     {
-        Method rule = Reflect.method(Layout.class, "whyItWouldMeetItsOwnTail", List.class, Locomotive.class, Map.class);
+        Method rule =
+            Reflect.method(TrainFit.class, "whyItWouldMeetItsOwnTail", List.class, Locomotive.class, Map.class);
 
         train.setTrainLength(length);
 

@@ -294,7 +294,7 @@ public final class DiagramTrainKeys
             ui.getModel() == null ? null : ui.getModel().getAutoLayout(), point,
             this.facingAtTheLanding == null ? null : this.facingAtTheLanding.name(),
         // The build's sides, which the model reads too (OB-182): the geometric answer names where the neighboring
-        // POINT lies, and a reduced run turns corners.  `Layout.entrySideOf` is what both writes and the walk read.
+        // POINT lies, and a reduced run turns corners.  `StandingTrains.entrySideOf` is what both writes and the walk read.
             mayTurnHere(aimed) && !dropping, ui.dialogParent(),
             ui.getAutonomySession() == null ? null : ui.getAutonomySession().unbarredArrivalSides(aimed));
 
@@ -419,7 +419,7 @@ public final class DiagramTrainKeys
         for (String name : placeableFacings(square).keySet())
         {
             Point copy = running.getPoint(name);
-            boolean sent = running.canReachAnyDestination(copy);
+            boolean sent = running.standingTrains().canReachAnyDestination(copy);
 
             if (sent && copy.isDestination()) return copy;
 

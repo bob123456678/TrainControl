@@ -1117,7 +1117,7 @@ public final class StationSettingsWindow extends StationWindowBase
         final Layout railway = editor.builtRailway();
         final List<String> copies = new ArrayList<>(editor.session.getStationIndex().pointNamesAt(tile));
         final String error = editor.whyTheSetupStopsThisSquare(tile);
-        matrix.keepRoomFor(error != null || railway == null ? Collections.<StandingRules.Row, Integer>emptyMap() : railway.standingLinesAt(copies));
+        matrix.keepRoomFor(error != null || railway == null ? Collections.<StandingRules.Row, Integer>emptyMap() : railway.explanations().standingLinesAt(copies));
         final String stuck = editor.whyTrainsCannotLeave(tile);
         final List<org.traincontrol.base.Locomotive> trains = new ArrayList<>();
         final List<String> named = new ArrayList<>();
@@ -1137,8 +1137,8 @@ public final class StationSettingsWindow extends StationWindowBase
             try
             {
                 // The picture always shows any train (D339); the table, the trains chosen
-                general = error == null && railway != null ? railway.standingRulesAt(copies) : null;
-                answer = general == null || trains.isEmpty() ? general : railway.standingRulesAt(copies, trains);
+                general = error == null && railway != null ? railway.explanations().standingRulesAt(copies) : null;
+                answer = general == null || trains.isEmpty() ? general : railway.explanations().standingRulesAt(copies, trains);
             }
             finally
             {

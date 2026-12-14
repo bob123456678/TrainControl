@@ -638,7 +638,7 @@ public final class SetupDump
             points.add(String.join(" ", "point", canonical(p.toJSON()), "terminus=" + p.isTerminus(),
                 "reversing=" + p.isReversing(), "active=" + p.isActive(), "auto=" + p.isAutoDestination(),
                 "block=" + p.getBlock(), "sendable=" + railway.isSendableDestination(p),
-                "stationSquare=" + railway.isAStationSquare(p), "reach=" + railway.canReachAnyDestination(p)));
+                "stationSquare=" + railway.isAStationSquare(p), "reach=" + railway.standingTrains().canReachAnyDestination(p)));
         }
 
         lines.addAll(points);
@@ -716,7 +716,7 @@ public final class SetupDump
                     seed(loc.getName() + from.getName());
 
                     offerLines.println(loc.getName() + " at " + from.getName() + " cannot start: "
-                        + railway.explainCannotStart(loc) + " / by hand " + railway.explainCannotStart(loc, true));
+                        + railway.explainCannotStart(loc) + " / by hand " + railway.explanations().explainCannotStart(loc, true));
 
                     offerLines.println("  autonomy " + railway.explainDestinations(loc, false));
                     offerLines.println("  by hand " + railway.explainDestinations(loc, true));

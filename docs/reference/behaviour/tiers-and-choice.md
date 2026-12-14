@@ -103,7 +103,7 @@ Each locomotive on the run list loops: choose a journey, drive it, pause, choose
 journeys the rules of this reference already admit.** A candidate is a station autonomy may send a train to
 (`Layout.isSendableDestination`: active, a destination, choosable in full autonomy, not a reversing point), with nothing
 standing in its block; not a terminus for a train that cannot reverse, nor, for one that can, a terminus from which no
-station it fits is reachable again (`Layout.leavesForAStationItFits`, asked by the Why Not Moving? reasons too); and not
+station it fits is reachable again (`LayoutExplanations.leavesForAStationItFits`, asked by the Why Not Moving? reasons too); and not
 a station that excludes this train (`Point.excludes`: one its list names or, where the list names the only locomotives
 allowed, FR-121's `excludedLocsMode: whitelist`, any it does not, a locomotive added later included). A route to it is
 used only if it turns the train nowhere on the way and `isPathClear` passes it.

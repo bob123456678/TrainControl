@@ -204,7 +204,7 @@ public final class LayoutFile
             file.readTimetable();
             file.resolve();
         }
-        layout.reindexBlocks();
+        layout.standingTrains().reindexBlocks();
 
         return layout;
     }
@@ -701,7 +701,7 @@ public final class LayoutFile
                             Point placeOn = layout.getPoint(point.getString("name"));
 
                             // And with anything on the same square, or every load reinstates two trains on one track.
-                            layout.clearBlockExcept(placeOn);
+                            layout.standingTrains().clearBlockExcept(placeOn);
 
                             placeOn.setLocomotive(l);
                             // Not reset: a function set in the locomotive window survives.
@@ -1102,7 +1102,7 @@ public final class LayoutFile
 
                 if (landed != null && landed.getCurrentLocomotive() != null)
                 {
-                    landed.setArrivedAlong(layout.roadNamed(entry.getValue()));
+                    landed.setArrivedAlong(layout.standingTrains().roadNamed(entry.getValue()));
                 }
             }
 

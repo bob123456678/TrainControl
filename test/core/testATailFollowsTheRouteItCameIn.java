@@ -140,7 +140,7 @@ public class testATailFollowsTheRouteItCameIn
         assertTrue(placed.moveLocomotive(loc.getName(), s.getName(), false),
             "could not place the train at TF_S");
 
-        s.setArrivedFrom(placed.entrySideOf(placed.getEdge("TF_J", "TF_S"), s));
+        s.setArrivedFrom(placed.standingTrains().entrySideOf(placed.getEdge("TF_J", "TF_S"), s));
 
         loc.setTrainLength(3);
 
@@ -264,7 +264,7 @@ public class testATailFollowsTheRouteItCameIn
      * Two units, and the milestone measures two, so nothing is left to reach `MR_B>MR_A` with.  The first claim makes
      * the second one about the rule: a walk that produced nothing would satisfy a negative claim on its own.
      *
-     * MUTATION: leaving the square a train stands on unspent in `Layout.walkOneTail` fails the second and third claims,
+     * MUTATION: leaving the square a train stands on unspent in `StandingTrains.walkOneTail` fails the second and third claims,
      * each naming `MR_B>MR_A`.
      */
     @Test

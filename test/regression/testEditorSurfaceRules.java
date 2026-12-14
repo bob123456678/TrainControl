@@ -1010,14 +1010,14 @@ public class testEditorSurfaceRules
             + " (Adam: \"only the track diagram viewer\")");
 
         // AND WHAT IS DRAWN IS WHAT IS REFUSED.
-        assertTrue(codeOf("private boolean isPathClear(").contains("for (Edge sharing : e.getLockEdges())"),
+        assertTrue(codeOf("boolean isPathClear(List<Edge> path, Locomotive loc, boolean logFailures, boolean byHand").contains("for (Edge sharing : e.getLockEdges())"),
             "a path over track that SHARES metal with a covered edge is still allowed. Coverage is"
             + " recorded per edge and drawn per square, and at a switch those differ - so the picture"
             + " protected more than the railway did, and a train could run onto a shaded switch");
     }
 
     /**
-     * The arrival side is written and read in ONE vocabulary, the BUILD's (OB-182): `Layout.entrySideOf` is the one
+     * The arrival side is written and read in ONE vocabulary, the BUILD's (OB-182): `StandingTrains.entrySideOf` is the one
      * definition the writers and the walk blocking the track behind a standing train call, not `Layout.sideTowards`.
      *
      * MUTATION: pointing either reader back at `sideTowards`, or handing either door `null` for the arrival sides.
@@ -1034,11 +1034,11 @@ public class testEditorSurfaceRules
             + " the tail walk are each working it out again - which is the state that blocked no track"
             + " on any curve (OB-182)");
 
-        assertTrue(layout.contains("arrived.setArrivedFrom(entrySideOf(path.get(path.size() - 1), arrived));"),
+        assertTrue(layout.contains("arrived.setArrivedFrom(standingTrains.entrySideOf(path.get(path.size() - 1), arrived));"),
             "the arrival no longer writes the shared answer, so what it stores and what the walk looks"
             + " for can differ again");
 
-        assertTrue(layout.contains("String cameInBy = owner.entrySideOf(candidate, here);"),
+        assertTrue(layout.contains("String cameInBy = entrySideOf(candidate, here);"),
             "the tail walk no longer reads the shared answer, so a side written correctly by the"
             + " arrival matches nothing and the track behind the train stays open");
 
@@ -3443,10 +3443,10 @@ public class testEditorSurfaceRules
         java.util.Map<String, String> excused = new java.util.LinkedHashMap<>();
 
         excused.put("automation/Layout.java",
-            "the rule itself, and `barredFromAutonomy` which decomposes it into named reasons");
+            "the rule itself");
 
         excused.put("automation/LayoutExplanations.java",
-            "the body of Layout's `whyNotOfferedToOperator` (FR-136), which asks a DIFFERENT question of the clause: a"
+            "`barredFromAutonomy`, which decomposes the rule into named reasons; and `whyNotOfferedToOperator` (FR-136), which asks a DIFFERENT question of the clause: a"
             + " terminus a train that cannot reverse would be stranded at is kept out of the menu only where autonomy"
             + " may choose it, since a square it never chooses is a berth the operator puts trains away in (OB-205)");
 
@@ -3454,6 +3454,10 @@ public class testEditorSurfaceRules
             "the bodies of Layout's length rules (FR-136), which ask a DIFFERENT question of the clause: whether a train"
             + " stays (a berth, refused across another road) or passes (a station autonomy may choose, which its"
             + " measured route in may hold) - FR-087");
+
+        excused.put("automation/StandingTrains.java",
+            "`isParkingSquare` asks a DIFFERENT question of the clause: whether a square is a parking berth, by Adam's"
+            + " ruling on FR-060 (anything with autodestination=false and only one way in or out)");
 
         excused.put("automation/Point.java", "the accessor");
 

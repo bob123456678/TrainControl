@@ -58,8 +58,8 @@ public final class DestinationTable
         // One hold of the railway's monitor, so no dispatch moves a train between the tiers' answers
         synchronized (layout)
         {
-            cannotStart = layout.explainCannotStart(loc, true);
-            autonomyWillNotStart = cannotStart == null ? layout.explainCannotStart(loc, false) : null;
+            cannotStart = layout.explanations().explainCannotStart(loc, true);
+            autonomyWillNotStart = cannotStart == null ? layout.explanations().explainCannotStart(loc, false) : null;
             auto = layout.explainDestinationsGrouped(loc, false);
             hand = layout.explainDestinationsGrouped(loc, true);
 

@@ -345,14 +345,14 @@ public class testATrainCoversTheTrackBehindIt
         String flat = SourceOf.declaration("private boolean executePathInternal(").replaceAll("\\s+", " ");
 
         assertTrue(flat.contains(
-            "arrived.setArrivedFrom(entrySideOf(path.get(path.size() - 1), arrived));"),
+            "arrived.setArrivedFrom(standingTrains.entrySideOf(path.get(path.size() - 1), arrived));"),
             "the arrival no longer records which way the train came in, so nothing knows where any"
             + " tail lies until somebody sets it by hand");
 
         // AND IT IS THE SAME RULE THE WALK READS BACK (OB-182).  The walk and the operator doors share `entrySideOf`,
         // not `sideTowards`, which names where the neighboring POINT lies: a reduced run turns corners, so on a curve
         // that is not the side the track comes in by.
-        assertTrue(SourceOf.allCode().replaceAll("\\s+", " ").contains("String cameInBy = owner.entrySideOf(candidate, here);"),
+        assertTrue(SourceOf.allCode().replaceAll("\\s+", " ").contains("String cameInBy = entrySideOf(candidate, here);"),
             "the tail walk works out the arrival side its own way again, so it can disagree with what"
             + " the arrival wrote - and on a curve it will, which blocks nothing while looking correct");
 

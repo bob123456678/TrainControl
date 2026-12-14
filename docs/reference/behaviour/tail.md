@@ -255,7 +255,7 @@ Part of the behavior reference: [`../behaviour.md`](../behaviour.md) is the inde
 
 **Known limits, deliberately.** A tail that really reaches past a fork, or across unmeasured track, is not blocked; nor
 is the tail of a train whose recorded arrival side names a side no track now leaves its square by (a value left stale by
-a diagram edit: the walk claims nothing, `Layout.walkOneTail`, OB-264). All three under-claim: blocking on a guess is
+a diagram edit: the walk claims nothing, `StandingTrains.walkOneTail`, OB-264). All three under-claim: blocking on a guess is
 still a refusal, and stops trains that could have run.
 
 #### Two rulings about the room sum
@@ -283,7 +283,7 @@ still a refusal, and stops trains that could have run.
    | the berth, after turning | back from the berth to the reversal, or to the last switch, whichever is met first |
    | the reversing point, while it changes direction | back from the reversal to the last switch, or to the start of the route |
 
-   The first is the walk's own stop (`Layout.measuredRoomAtTheEndOf`); the second is a square the train **comes to rest
+   The first is the walk's own stop (`TrainFit.measuredRoomAtTheEndOf`); the second is a square the train **comes to rest
    on**, so `whyTooLongForThisRoute` judges it as a berth. Where nothing on the route turns the train the sum is the
    whole run in: *"if the train isn't
    reversing, then it should be accepted as long as the berth is long enough."* `core.testNonReversibleTrains` holds
@@ -301,7 +301,7 @@ understood."* `maxTrainLength` is what somebody typed and the measured room is w
 smaller the typed maximum never binds.
 
 - It fires per STATION, on the SMALLEST room any of its approaches has, with both numbers, the maximum first.
-- The room is `ReducedEdge.getRoomAtTheEnd()`, what `Layout.measuredRoomAtTheEndOf` counts. **A notice quoting a number
+- The room is `ReducedEdge.getRoomAtTheEnd()`, what `TrainFit.measuredRoomAtTheEndOf` counts. **A notice quoting a number
   the refusal would not quote sends the reader to measure the wrong stretch.** So for a parking berth the number is the
   berth rule's where that stops first (at a crossing between the berth and its switch, or on a leg with no switch), and
   only where the rule refuses: something on the leg is measured, and another road runs over the square it stops at.
@@ -366,7 +366,7 @@ layout with lengths over more of its track would be a different answer, found by
 back as the tail clears it.** Adam runs with `"atomicRoutes": false`, so this is his railway's ordinary behavior.
 
 Giving an edge back early lets a second train follow a first down the same road. The question is only *has the tail
-passed this edge*, and `Layout.tailHasProvablyPassed` answers it from how far the head has traveled since the end of
+passed this edge*, and `TrainFit.tailHasProvablyPassed` answers it from how far the head has traveled since the end of
 the edge and how long the train is.
 
 **How far the head has traveled is counted to where the sensor that last answered saw it**: the edge whose sensor

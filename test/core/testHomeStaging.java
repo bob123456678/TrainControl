@@ -25,6 +25,7 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import support.Reflect;
 import support.SourceOf;
+import org.traincontrol.automation.TrainFit;
 
 /**
  * Home stations and the "return to home" planner.
@@ -192,7 +193,7 @@ public class testHomeStaging
         // AND THE RUNTIME STILL ASKS IT THE SAME WAY.  The pairing is the point: if `isPathClear` moves
         // to a different rule, this planner silently goes back to disagreeing with it.
         String layout = SourceOf.declaration(
-            "private boolean isPathClear(List<Edge> path, Locomotive loc, boolean logFailures, boolean byHand, boolean goingHome,");
+            "boolean isPathClear(List<Edge> path, Locomotive loc, boolean logFailures, boolean byHand, boolean goingHome,");
 
         assertTrue(layout.contains("if (!sharing.getLockEdges().contains(e)) continue;"),
             "the runtime's covered-track rule has changed shape, so the planner above is now mirroring"
@@ -201,7 +202,7 @@ public class testHomeStaging
 
         // AND THE BY-PLACE QUESTION, on both sides: the runtime refuses every copy of a rail a tail lies
         // across, and a planner that asked only the Edge would plan onto the turning copy the runtime then refuses.
-        assertTrue(layout.contains("lyingAcross = anotherTailOn(e, loc, coveredPlaces);"),
+        assertTrue(layout.contains("lyingAcross = StandingTrains.anotherTailOn(e, loc, coveredPlaces);"),
             "the runtime no longer asks whether another train's tail lies on the metal an edge runs over (AUT-B1)");
 
         assertTrue(SourceOf.declaration("private boolean passesTheTailsOfTrainsItHasMoved(")
@@ -210,7 +211,7 @@ public class testHomeStaging
             + " pinned below, so it can plan onto a copy of the rail the runtime refuses (AUT-B1)");
 
         // EVERY TRAIN on those places, not the first, each asked against its own record.
-        assertTrue(atStart.contains("return Layout.tailLiesOn(edge, train, places);"),
+        assertTrue(atStart.contains("return StandingTrains.tailLiesOn(edge, train, places);"),
             "the planner's check of the tails of trains that have not moved does not ask by place, for every train"
             + " lying there (AUT-B1, AUT2-C2)");
     }
@@ -420,7 +421,7 @@ public class testHomeStaging
     }
     /**
      * The planner offers a platform whose approach holds the train, as the railway does:
-     * `Layout.theApproachItselfHoldsIt` is the relaxation and both sides ask it (MT-333).  A planner stricter than the
+     * `TrainFit.theApproachItselfHoldsIt` is the relaxation and both sides ask it (MT-333).  A planner stricter than the
      * runtime would leave a train standing with nothing said.
      *
      * MUTATION: dropping `theApproachItselfHoldsIt` from the planner's destination test fails this; dropping it
@@ -446,19 +447,19 @@ public class testHomeStaging
             route.add(layout.getEdge("HS A", "HS D"));
 
             // THE FIXTURE REALLY IS THE CASE: the room refuses and the approach allows.
-            assertEquals(Layout.measuredRoomAtTheEndOf(route, train), Integer.valueOf(3),
+            assertEquals(TrainFit.measuredRoomAtTheEndOf(route, train), Integer.valueOf(3),
                 "the room after the last switch is not 3 on this fixture, so nothing refuses this"
                 + " arrival and the claim below cannot fail");
 
-            assertTrue(Layout.theApproachItselfHoldsIt(route, train),
+            assertTrue(TrainFit.theApproachItselfHoldsIt(route, train),
                 "the approach does not hold the train on this fixture, so there is no relaxation to"
                 + " buy and the claim below would pass on a planner that never had one");
 
             // THE RUNTIME ACCEPTS IT, which is the half Adam ruled on.
-            assertNull(Layout.whyTooLongForThisRoute(route, train),
+            assertNull(TrainFit.whyTooLongForThisRoute(route, train),
                 "the railway refuses a six-unit train at a platform whose approach measures six,"
                 + " which is the arrival Adam's relaxation of 2026-09-12 exists to allow: "
-                + Layout.whyTooLongForThisRoute(route, train));
+                + TrainFit.whyTooLongForThisRoute(route, train));
 
             // AND SO DOES THE PLANNER.
             HomeStaging.Plan plan = layout.planReturnToHome();
@@ -507,7 +508,7 @@ public class testHomeStaging
             route.add(layout.getEdge("HS A", "HS D"));
 
             // THE RUNTIME REFUSES IT, and says so in the sentence about the stated length.
-            assertNotNull(Layout.whyTooLongForThisRoute(route, train),
+            assertNotNull(TrainFit.whyTooLongForThisRoute(route, train),
                 "the railway accepts a six-unit train at a platform the operator limited to four, so"
                 + " there is nothing here for the planner to agree with");
 
@@ -3259,7 +3260,7 @@ public class testHomeStaging
                 Edge approach = layout.getEdge(berth[0], berth[1]);
                 Point at = layout.getPoint(berth[1]);
 
-                at.setArrivedFrom(layout.entrySideOf(approach, at));
+                at.setArrivedFrom(layout.standingTrains().entrySideOf(approach, at));
                 at.setArrivedAlong(Arrays.asList(approach));
             }
 
@@ -3362,7 +3363,7 @@ public class testHomeStaging
             // The tail: it came in from TB_B, along that approach, which is how a run leaves a train.
             Edge approach = layout.getEdge("TB_B", "TB_A");
 
-            berth.setArrivedFrom(layout.entrySideOf(approach, berth));
+            berth.setArrivedFrom(layout.standingTrains().entrySideOf(approach, berth));
             berth.setArrivedAlong(java.util.Arrays.asList(approach));
 
             assertTrue(layout.edgesCoveredByStandingTrains().containsKey(approach),
@@ -5209,7 +5210,7 @@ public class testHomeStaging
      * The parity audit is silent about a station FR-001 holds back: both sides apply it in every tier, by
      * `Point.heldBackBy`.
      *
-     * MUTATION: make `Layout.blockingOccupantOf` answer null, or take FR-001 out of both the path search and
+     * MUTATION: make `LayoutExplanations.blockingOccupantOf` answer null, or take FR-001 out of both the path search and
      * `canRest`; out of `canRest` alone does not fail (the path search already refuses the square).
      */
     @Test

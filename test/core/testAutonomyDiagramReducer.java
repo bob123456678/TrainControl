@@ -605,7 +605,7 @@ public class testAutonomyDiagramReducer
     }
 
     /**
-     * How much length lies after the last switch, the room a train has to stop in: `Layout.measuredRoomAtTheEndOf`
+     * How much length lies after the last switch, the room a train has to stop in: `TrainFit.measuredRoomAtTheEndOf`
      * bounds the train by the stretch beyond the last switch on each edge; the switch tile itself is not counted.
      * Three states: no switch bounds nothing (`crossesASwitch` false), a switch with full lengths gives a number, a gap
      * gives `-1` (bounded but unknown; zero would refuse every train on an unmeasured layout).

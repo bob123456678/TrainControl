@@ -1166,7 +1166,7 @@ public class testTheArrivalHonoursTheAnswer
         {
             x.setReversible(false);
 
-            assertTrue(rail.hasAWayThrough(rail.getPoint("NOT")), "precondition: the square has no way through, so the"
+            assertTrue(rail.explanations().hasAWayThrough(rail.getPoint("NOT")), "precondition: the square has no way through, so the"
                 + " square's own rule would bar it and this asks nothing new");
 
             assertFalse(rail.isOfferableToOperator(rail.getPoint("NOT"), x), "a train that cannot reverse is offered the"

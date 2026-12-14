@@ -1048,7 +1048,7 @@ public class testThePlaceDoorsKeepTheHeading
         {
             Point each = railway.getPoint(copy);
 
-            if (expected == null && each.isDestination() && railway.canReachAnyDestination(each)) expected = each;
+            if (expected == null && each.isDestination() && railway.standingTrains().canReachAnyDestination(each)) expected = each;
         }
 
         boolean tailAsked = ArrivalSidePrompt.wouldAsk(railway, paste ? speaker : expected, session.isMayTurn(square),

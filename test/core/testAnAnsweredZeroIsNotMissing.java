@@ -18,6 +18,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
 import support.Reflect;
+import org.traincontrol.automation.TrainFit;
 
 /**
  * A square answered 0 on purpose is not called unmeasured when a berth is refused.
@@ -177,7 +178,7 @@ public class testAnAnsweredZeroIsNotMissing
 
     /**
      * The refusing figures on his frozen railway are the railway's own refusals, each asked (MT-583): a train that long
-     * is admitted on a route in and one a unit longer refused (`Layout.whyTooLongForThisRoute`), over every route.
+     * is admitted on a route in and one a unit longer refused (`TrainFit.whyTooLongForThisRoute`), over every route.
      *
      * MUTATION: give the figure a unit high, or give it at a platform where it is not under the maximum, and this
      * fails.
@@ -359,17 +360,17 @@ public class testAnAnsweredZeroIsNotMissing
 
                         found.add(way);
 
-                        if (Layout.measuredRouteIn(way) != figure) continue;
+                        if (TrainFit.measuredRouteIn(way) != figure) continue;
 
                         measuring++;
 
                         train.setTrainLength(figure);
 
-                        boolean admitted = Layout.whyTooLongForThisRoute(way, train) == null;
+                        boolean admitted = TrainFit.whyTooLongForThisRoute(way, train) == null;
 
                         train.setTrainLength(figure + 1);
 
-                        if (admitted && Layout.whyTooLongForThisRoute(way, train) != null) held = true;
+                        if (admitted && TrainFit.whyTooLongForThisRoute(way, train) != null) held = true;
                     }
                 }
             }
@@ -456,11 +457,11 @@ public class testAnAnsweredZeroIsNotMissing
                 + " end to end");
 
             // The route in, over the 0.
-            assertEquals(Layout.measuredRouteIn(road), 8, "the route in into Tunnel stops at the hop answered 0");
+            assertEquals(TrainFit.measuredRouteIn(road), 8, "the route in into Tunnel stops at the hop answered 0");
 
             train.setTrainLength(5);
 
-            org.testng.Assert.assertNull(Layout.whyTooLongForThisRoute(road, train), "a train of 5 from RampDown is refused"
+            org.testng.Assert.assertNull(TrainFit.whyTooLongForThisRoute(road, train), "a train of 5 from RampDown is refused"
                 + " at Tunnel, where 8 is measured end to end and the platform takes 5");
 
             // The tail, claimed over the 0 and onto the leg behind it.
@@ -485,7 +486,7 @@ public class testAnAnsweredZeroIsNotMissing
 
             for (org.traincontrol.gui.autonomy.TailCrossedPrompt.Choice choice
                 : org.traincontrol.gui.autonomy.TailCrossedPrompt.choicesFor(layout, road.get(2).getEnd(),
-                    layout.entrySideOf(road.get(2), road.get(2).getEnd()), 6, null))
+                    layout.standingTrains().entrySideOf(road.get(2), road.get(2).getEnd()), 6, null))
             {
                 offered.append(choice.getFarthest().getName()).append(choice.isReached() ? " (crossed)" : "").append("; ");
 
@@ -536,7 +537,7 @@ public class testAnAnsweredZeroIsNotMissing
 
             train.setTrainLength(1);
 
-            assertNotNull(Layout.whyABerthCannotHoldIt(Arrays.asList(zeroed), train), "TunnelLongPark's approach was"
+            assertNotNull(TrainFit.whyABerthCannotHoldIt(Arrays.asList(zeroed), train), "TunnelLongPark's approach was"
                 + " answered 0 throughout - it holds nothing - and the berth rule admits a train of 1 as though nothing"
                 + " were known about it");
         }
@@ -617,7 +618,7 @@ public class testAnAnsweredZeroIsNotMissing
     /** The berth rule's answer for this class's train at TunnelLongPark, on a freshly built railway. */
     private static String whyTheBerthRefuses() throws Exception
     {
-        return Layout.whyABerthCannotHoldIt(Arrays.asList(approach(layoutNow())), train);
+        return TrainFit.whyABerthCannotHoldIt(Arrays.asList(approach(layoutNow())), train);
     }
 
     private static Layout layoutNow() throws Exception

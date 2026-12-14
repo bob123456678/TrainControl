@@ -245,6 +245,7 @@ import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.file.CS2File;
+import org.traincontrol.automation.TrainFit;
 
 /**
  * UI for controlling trains and switches using the keyboard
@@ -2861,7 +2862,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     /**
      * Why Atomic Routes may not be switched off, or null when it may.  Non-atomic mode hands an edge back once
-     * `Layout.tailHasProvablyPassed` says the tail cleared it, which is wrongly true over unmeasured track and for a
+     * `TrainFit.tailHasProvablyPassed` says the tail cleared it, which is wrongly true over unmeasured track and for a
      * train of length 0; the checkbox and the load door both ask the railway, and the message names the remedy.
      */
     public String whyNonAtomicRoutesAreRefused()
@@ -2910,7 +2911,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     {
         Layout layout = railwayToAsk();
 
-        return layout == null ? new ArrayList<>() : layout.unmeasuredTrackThatCouldBeReleased();
+        return layout == null ? new ArrayList<>() : layout.fit().unmeasuredTrackThatCouldBeReleased();
     }
 
     /** Every locomotive autonomy would run, name to train length (MT-533); empty with no railway to ask. */
@@ -2918,7 +2919,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     {
         Layout layout = railwayToAsk();
 
-        return layout == null ? new LinkedHashMap<>() : layout.trainLengths();
+        return layout == null ? new LinkedHashMap<>() : layout.fit().trainLengths();
     }
 
     /** Names of the locomotives autonomy would run that have no train length; empty when none or no railway to ask. */
@@ -2926,7 +2927,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     {
         Layout layout = railwayToAsk();
 
-        return layout == null ? new ArrayList<>() : layout.trainsWithNoLength();
+        return layout == null ? new ArrayList<>() : layout.fit().trainsWithNoLength();
     }
 
     /** The autonomy layout, or null when there is no railway to ask. */
@@ -3064,9 +3065,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      */
     private static String whyThisPathCannotBeTaken(Layout railway, List<Edge> path, Locomotive train)
     {
-        String why = Layout.whyTooLongForThisRoute(path, train);
+        String why = TrainFit.whyTooLongForThisRoute(path, train);
 
-        if (why == null) why = Layout.whyABerthCannotHoldIt(path, train);
+        if (why == null) why = TrainFit.whyABerthCannotHoldIt(path, train);
 
         if (why == null) why = railway.whyItWouldMeetItsOwnTail(path, train);
 
@@ -3197,9 +3198,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         if (layout == null) return standing;
 
-        // A train under way is where `Layout.getLastPointsReached` says: its locked path holds every point on it, so a
+        // A train under way is where `StandingTrains.getLastPointsReached` says: its locked path holds every point on it, so a
         // point-by-point read put it in several places.  A reload confirmed during a run releases nothing.
-        Map<Locomotive, Point> underWay = layout.getLastPointsReached();
+        Map<Locomotive, Point> underWay = layout.standingTrains().getLastPointsReached();
 
         for (Point point : layout.getPoints())
         {
