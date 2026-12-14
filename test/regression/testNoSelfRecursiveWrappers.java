@@ -168,8 +168,6 @@ public class testNoSelfRecursiveWrappers
 
         for (String[] part : SESSION_PARTS)
         {
-            // The session hands covered() nothing; testAPartDoesNotCallItselfOrAPartThatCallsItBack holds its loops
-            if (part[0].equals("covered()")) continue;
             rows.add(new String[] { part[0], "src/org/traincontrol/automationui/" + part[1] + ".java", part[1], SESSION,
                 "AutonomySession", "owner." });
         }

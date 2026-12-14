@@ -410,7 +410,7 @@ public class testTheShadingFollowsTheTrain
         // event thread has run.  invokeAndWait behind them is the queue emptying, not a sleep.
         pumpTheEventThread();
 
-        return session.covered().tilesCoveredByStandingTrains(layout);
+        return session.tilesCoveredByStandingTrains(layout);
     }
 
     /**

@@ -165,7 +165,7 @@ public class testTheShadingIsRedrawnWhenATrainMoves
 
             Set<TileKey> markedHere = new LinkedHashSet<>();
 
-            for (TileKey square : session.covered().tilesCoveredByStandingTrains(built))
+            for (TileKey square : session.tilesCoveredByStandingTrains(built))
             {
                 if (page.getName().equals(square.getPage())) markedHere.add(square);
             }
@@ -270,7 +270,7 @@ public class testTheShadingIsRedrawnWhenATrainMoves
 
                 ui.updateVisiblePoints();
 
-                for (TileKey square : session.covered().tilesCoveredByStandingTrains(built))
+                for (TileKey square : session.tilesCoveredByStandingTrains(built))
                 {
                     if (page == null || page.getName().equals(square.getPage())) return square;
                 }
@@ -278,7 +278,7 @@ public class testTheShadingIsRedrawnWhenATrainMoves
 
             ui.updateVisiblePoints();
 
-            for (TileKey square : session.covered().tilesCoveredByStandingTrains(built))
+            for (TileKey square : session.tilesCoveredByStandingTrains(built))
             {
                 // A null page means "anywhere" - the first pass does not know which page to look at.
                 if (page == null || page.getName().equals(square.getPage())) return square;

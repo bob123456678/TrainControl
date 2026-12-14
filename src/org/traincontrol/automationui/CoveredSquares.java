@@ -27,23 +27,7 @@ public final class CoveredSquares
         this.owner = owner;
     }
 
-    /**
-     * The diagram tiles a standing train is lying across, for graying out.
-     *
-     * Asked of the railway: `Layout` decides which edges a train covers, joined back by square, both directions, end
-     * squares excluded (the points are technically unoccupied).  Walked only as far as the train's length reaches
-     * (MT-309), a subset of what the railway holds, the safe direction.  Where the train IS, not what is unavailable
-     * (`tilesBlockedByStandingTrains`).
-     *
-     * @param running the layout, which is what knows where the trains are
-     * @return the squares to draw as covered, empty when nothing is
-     */
-    public Set<TileKey> tilesCoveredByStandingTrains(Layout running)
-    {
-        return routesCoveredByStandingTrains(running).keySet();
-    }
-
-    /** The same, saying which road of each square the train is on (MT-309): a line is drawn, not the whole tile. */
+    /** The session's covered squares with the road of each the train is on (MT-309): a line is drawn, not the tile. */
     public Map<TileKey, Set<RouteId>> routesCoveredByStandingTrains(
         Layout running)
     {

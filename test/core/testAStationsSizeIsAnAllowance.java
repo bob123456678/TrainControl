@@ -297,7 +297,7 @@ public class testAStationsSizeIsAnAllowance
     {
         standAtThePark(2);
 
-        java.util.Set<TileKey> drawn = session.covered().tilesCoveredByStandingTrains(layout);
+        java.util.Set<TileKey> drawn = session.tilesCoveredByStandingTrains(layout);
 
         assertTrue(drawn.contains(PARK),
             "a two-unit train stands at TunnelLongPark and its own square is not drawn orange: " + drawn);
@@ -308,7 +308,7 @@ public class testAStationsSizeIsAnAllowance
 
         standAtThePark(3);
 
-        drawn = session.covered().tilesCoveredByStandingTrains(layout);
+        drawn = session.tilesCoveredByStandingTrains(layout);
 
         assertTrue(drawn.contains(BEHIND_PARK),
             "a three-unit train at TunnelLongPark reaches " + BEHIND_PARK + " and it is not drawn: " + drawn);

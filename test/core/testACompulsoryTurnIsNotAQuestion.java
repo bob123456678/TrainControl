@@ -297,7 +297,7 @@ public class testACompulsoryTurnIsNotAQuestion
             built.edgesCoveredByStandingTrains();
 
         java.util.Set<org.traincontrol.automationui.TileGraph.TileKey> squares =
-            session.covered().tilesCoveredByStandingTrains(built);
+            session.tilesCoveredByStandingTrains(built);
 
         // MEASURED: on the snapshot three edges are covered by the standing trains (FR-136 1b, H0004), so the join
         // below runs for real.  The empty branch stays for a layout with no recorded lengths, where nothing can be covered.

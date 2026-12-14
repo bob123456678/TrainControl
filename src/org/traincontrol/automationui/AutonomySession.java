@@ -5209,6 +5209,22 @@ public class AutonomySession
     }
 
     /**
+     * The diagram tiles a standing train is lying across, for graying out.
+     *
+     * Asked of the railway: `Layout` decides which edges a train covers, joined back by square, both directions, end
+     * squares excluded (the points are technically unoccupied).  Walked only as far as the train's length reaches
+     * (MT-309), a subset of what the railway holds, the safe direction.  Where the train IS, not what is unavailable
+     * (`tilesBlockedByStandingTrains`).
+     *
+     * @param running the layout, which is what knows where the trains are
+     * @return the squares to draw as covered, empty when nothing is
+     */
+    public Set<TileKey> tilesCoveredByStandingTrains(Layout running)
+    {
+        return covered().routesCoveredByStandingTrains(running).keySet();
+    }
+
+    /**
      * Whether a train standing anywhere on this square could move at all.
      *
      * About the SQUARE, not one copy: a dead copy beside a live one must not decide it
