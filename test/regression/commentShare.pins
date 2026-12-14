@@ -28,7 +28,7 @@ src/org/traincontrol/automationui/GraphReducer.java	405	16
 src/org/traincontrol/automationui/LayoutPageEdit.java	542	0
 src/org/traincontrol/automationui/SessionImport.java	-	5
 src/org/traincontrol/automationui/SetupChecks.java	-	8
-src/org/traincontrol/automationui/SetupDirections.java	-	5
+src/org/traincontrol/automationui/SetupDirections.java	-	4
 src/org/traincontrol/automationui/SetupGuards.java	-	4
 src/org/traincontrol/automationui/SetupLengths.java	-	10
 src/org/traincontrol/automationui/StationIndex.java	429	1

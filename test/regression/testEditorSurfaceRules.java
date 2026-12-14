@@ -1293,7 +1293,7 @@ public class testEditorSurfaceRules
     {
         String pass = codeOf("public void showStaticAutonomyLayer(boolean show)");
 
-        int loop = pass.indexOf("session.staticAnnotations(marked, ");
+        int loop = pass.indexOf("session.directions().staticAnnotations(marked, ");
 
         assertTrue(loop > 0, "the marks are no longer asked of the session for the railway's squares, so this checked"
             + " nothing");
@@ -1307,7 +1307,7 @@ public class testEditorSurfaceRules
                 + " of the Windows settings, several passes a click");
         }
 
-        assertTrue(pass.substring(loop).startsWith("session.staticAnnotations(marked, arrows, allowedToo)"), "the marks"
+        assertTrue(pass.substring(loop).startsWith("session.directions().staticAnnotations(marked, arrows, allowedToo)"), "the marks"
             + " are asked for without the options, so they are read again for each square");
 
         // The session's pass is SetupDirections' (FR-343), read whole

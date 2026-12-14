@@ -186,7 +186,7 @@ public class testDiagramDrawingSettings
     public void testTheEditorsArrivalsAreNotCoupledToTheViewersSetting() throws Exception
     {
         assertTrue(SourceOf.allCode().contains(
-            "panel.session.arrivalMarks(tile)"), "the editor no longer asks the session for its arrivals");
+            "panel.session.directions().arrivalMarks(tile)"), "the editor no longer asks the session for its arrivals");
 
         // The editor's code is not one file, so the claim asks the whole program: the accessor is named by its
         // declaration and the drawing's own read in TrainControlUI (the session's static annotation reads the

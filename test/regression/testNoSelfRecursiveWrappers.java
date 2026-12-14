@@ -494,10 +494,17 @@ public class testNoSelfRecursiveWrappers
     @Test
     public void testASessionDelegatorDoesNotCallItself() throws Exception
     {
-        List<String> lines = java.util.Arrays.asList(
-            support.SourceOf.declaration("public class AutonomySession\n").split("\n"));
+        List<String> lines = new ArrayList<>(java.util.Arrays.asList(
+            support.SourceOf.declaration("public class AutonomySession\n").split("\n")));
 
-        List<String> collaborators = new ArrayList<>(java.util.Arrays.asList("sessionImport.", "SessionImport."));
+        // And the parts' (FR-343): an overload handing to another of its name recurses on a slip as a delegator does
+        for (String[] part : SESSION_PARTS)
+        {
+            lines.addAll(java.util.Arrays.asList(
+                support.SourceOf.declaration("public final class " + part[1] + "\n").split("\n")));
+        }
+
+        List<String> collaborators = new ArrayList<>(java.util.Arrays.asList("sessionImport.", "SessionImport.", ""));
 
         // A part (FR-343) took the bodies the session handed away: a one-statement call into one is a hand-off too
         for (String[] part : SESSION_PARTS) collaborators.add(part[0] + ".");

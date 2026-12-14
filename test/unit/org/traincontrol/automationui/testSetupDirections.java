@@ -1,6 +1,5 @@
 package org.traincontrol.automationui;
 
-import java.io.File;
 import java.nio.file.Files;
 import java.util.Collections;
 import java.util.HashSet;
@@ -27,24 +26,22 @@ public class testSetupDirections
 
         for (int x = 1; x <= 5; x++)
         {
-            boolean sensor = x == 1 || x == 5;
+            componentType type = x % 4 == 1 ? componentType.FEEDBACK : componentType.STRAIGHT;
 
-            page.addComponent(sensor ? componentType.FEEDBACK : componentType.STRAIGHT, x, 2, 0, 0, sensor ? x : 0,
-                sensor ? x + 6 : 0, accessoryDecoderType.MM2, null);
+            page.addComponent(type, x, 2, 0, 0, type == componentType.FEEDBACK ? x : 0,
+                type == componentType.FEEDBACK ? x + 6 : 0, accessoryDecoderType.MM2, null);
         }
 
         page.setPageId("2");
 
-        File folder = Files.createTempDirectory("fr343d").toFile();
-        AutonomySession session = new AutonomySession(folder);
+        AutonomySession session = new AutonomySession(Files.createTempDirectory("fr343d").toFile());
 
-        folder.deleteOnExit();
-        session.open(Collections.singletonList(page));
+        session.open(java.util.Arrays.asList(page));
         session.initialize("Directions");
-        session.setStation(new TileKey(page.getName(), 1, 2), true);
-        session.setStation(new TileKey(page.getName(), 5, 2), true);
-        session.rebuild();
 
+        for (int x : new int[] {1, 5}) session.setStation(new TileKey("only", x, 2), true);
+
+        session.save();
         return session;
     }
 

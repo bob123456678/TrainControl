@@ -51,7 +51,7 @@ public class testNoNewCopies
         "CS2Message:1,LayoutDiagramComponent:2 (101)",
         "CS2Message:2 (242)",
         "CurrentKeyRow:1,TileAnnotation:1 (89)",
-        "EditorBulkTools:3 (98)",
+        "EditorBulkTools:2 (117)",
         "FeedbackEvents:1,FullAutonomyExample:1 (60)",
         "Layout:1,TrainControlUI:1 (94)",
         "LocomotiveIconCropDialog:1,TileAnnotation:1 (95)",
