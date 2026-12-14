@@ -301,6 +301,7 @@ public class AutonomySession
         store.load();
 
         rebuild();
+        offTheContact = arrivalsOffTheContact();
 
         // Every square runs as its arrows show (OB-351), every run one way (OB-361); saved at once so each is said once
         broughtToTheirArrows = sentencesForWhatWasBrought();
@@ -340,6 +341,30 @@ public class AutonomySession
     }
 
     private Map<TileKey, String> broughtToTheirArrows = new LinkedHashMap<>();
+    private List<String> offTheContact = new ArrayList<>();
+
+    /** A sentence per double-curve station with track only, or settings, by its road without the contact (OB-609). */
+    private List<String> arrivalsOffTheContact()
+    {
+        List<String> out = new ArrayList<>();
+        graph.getTiles().forEach((square, component) ->
+        {
+            Predicate<Side> off = side -> TilePorts.passesTheSensor(component, side);
+            Object rows = getPointProperty(square, Point.TRAINS_BY_SIDE);
+            boolean listed = rows instanceof JSONObject
+                && Arrays.stream(Side.values()).anyMatch(side -> off.test(side) && ((JSONObject) rows).has(side.name()));
+            Set<Side> track = Arrays.stream(Side.values()).filter(side -> graph.landing(square, side) != null)
+                .collect(Collectors.toSet());
+            String key = !track.isEmpty() && track.stream().allMatch(off) ? "autosetup.log.stationOffTheContact"
+                : listed || store.getBarredArrivals(square).stream().anyMatch(off) ? "autosetup.log.arrivalOffTheContact"
+                : null;
+            if (key != null && store.isStation(square))
+            {
+                out.add(I18n.f(key, describeTile(square), square.getX() + "," + square.getY(), square.getPage()));
+            }
+        });
+        return out;
+    }
 
     /** The squares whose directions now run as their arrows show, each to a sentence for the log (OB-351). */
     public Map<TileKey, String> getSquaresBroughtToTheirArrows()
@@ -361,6 +386,8 @@ public class AutonomySession
     public List<String> takeSquaresBroughtToTheirArrows()
     {
         List<String> out = new ArrayList<>(broughtToTheirArrows.values());
+        out.addAll(offTheContact);
+        offTheContact = new ArrayList<>();
 
         if (arrowsSaveFailureToSay)
         {
@@ -529,6 +556,17 @@ public class AutonomySession
 
             if (live.size() != entry.getValue().size()) store.setBarredArrivals(entry.getKey(), live);
         }
+        // And trains listed by a side of a double curve's road without the contact (OB-609)
+        graph.getTiles().forEach((square, component) ->
+        {
+            Object grid = getPointProperty(square, Point.TRAINS_BY_SIDE);
+            if (!(grid instanceof JSONObject)) return;
+            JSONObject rows = new JSONObject(grid.toString());
+            for (Side side : Side.values()) if (TilePorts.passesTheSensor(component, side)) rows.remove(side.name());
+            if (rows.length() == ((JSONObject) grid).length()) return;
+            if (rows.length() == 0) setPointProperty(square, Point.TRAINS_BY_SIDE, null);
+            else storeGrid(square, rows);
+        });
     }
 
     private List<String> migrationFailures = new ArrayList<>();

@@ -65,6 +65,47 @@ public class testADirectionCarriesOnAlongTheLine
     }
 
     /**
+     * A station on a double curve, come to by its curve without the contact, is passed as a plain sensor is (OB-609):
+     * that curve is no part of the station, so the reversal carries on round it to the next station.
+     *
+     * MUTATION: have `SessionRuns.carryOn` stop at a double-curve station by either curve, and this fails.
+     */
+    @Test(timeOut = 60000)
+    public void testAReversalCarriesOnRoundADoubleCurveStationsOtherCurve() throws Exception
+    {
+        LayoutDiagram drawn = new LayoutDiagram("main", 7, 3, null, null);
+
+        Diagrams.feedback(drawn, 1, 1, 61, 61);
+        Diagrams.straight(drawn, 2, 1);
+        Diagrams.put(drawn, componentType.FEEDBACK_DOUBLE_CURVE, 3, 1, 0, 63, 63);
+        Diagrams.put(drawn, componentType.CURVE, 3, 0, 0, 0, 0);
+        Diagrams.straight(drawn, 4, 0);
+        Diagrams.feedback(drawn, 5, 0, 65, 65);
+        drawn.setPageId("1");
+
+        try (MenuPage page = new MenuPage("tc-along-double-curve", drawn))
+        {
+            AutonomySession session = page.session;
+
+            session.initialize("OB-609");
+
+            for (TileKey station : Arrays.asList(at(1), at(3), new TileKey("main", 5, 0))) session.setStation(station, true);
+
+            // Every run one way toward the double curve: west on row 1, south into it on row 0
+            for (TileKey leader : new ArrayList<>(session.runs().keySet()))
+            {
+                Side to = session.getRoutes(leader).get(roadOf(session, leader)).touches(Side.W) ? Side.W : Side.S;
+
+                session.setRunDirection(leader, roadOf(session, leader), toward(session, leader, to));
+            }
+
+            assertEquals(session.alongTheLine(at(2), roadOf(session, 2), toward(session, 2, Side.E)).keySet(),
+                new LinkedHashSet<>(Arrays.asList(new TileKey("main", 3, 0), new TileKey("main", 4, 0))), "the reversal"
+                + " stops at the double curve's station, though it came by the curve without the contact");
+        }
+    }
+
+    /**
      * Through a switch entered by a branch the walk sets the road it takes and goes on; at a switch entered by its toe,
      * where the line splits, it stops.
      *

@@ -1666,7 +1666,8 @@ public class testAutonomyDiagramReducer
 
     /**
      * Reachability does not jump between the two arms of a double curve (two independent curves, N-W and E-S): plain
-     * tile adjacency would over-report a connection.  Neither the build nor the editor's path test may.
+     * tile adjacency would over-report a connection.  Neither the build nor the editor's path test may.  B is on the
+     * arm with the contact, the station's (OB-609); A's arm runs past it.
      */
     @Test
     public void testReachDoesNotCrossADoubleCurve() throws IOException
@@ -1691,13 +1692,13 @@ public class testAutonomyDiagramReducer
         Set<TileKey> none = Collections.emptySet();
         Map<TileKey, Set<Side>> noBars = Collections.emptyMap();
 
-        assertTrue(builtReaches(reducer, a, dc, none, none, noBars, none), "A reaches the double curve on its own arm");
+        assertTrue(builtReaches(reducer, b, dc, none, none, noBars, none), "B reaches the double curve on its own arm");
         assertFalse(builtReaches(reducer, a, b, none, none, noBars, none),
             "A must NOT reach B: that jumps from the N-W arm to the E-S arm in mid-square");
 
         // and the build agrees with findPath, which the editor's path test uses
         assertNull(reducer.findPath(a, b), "findPath and the build must agree on the impossible run");
-        assertNotNull(reducer.findPath(a, dc), "and on the possible one");
+        assertNotNull(reducer.findPath(b, dc), "and on the possible one");
     }
 
     /**

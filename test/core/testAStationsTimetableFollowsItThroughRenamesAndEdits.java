@@ -1275,7 +1275,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
     /**
      * The fold finds a name's copy by the facing of the railway's own Point, not the memory's of the name (OB-345), as
      * the copy is the facing: the name has moved to a curved station, where the same words face another way, and the
-     * square it stood on has lost that copy.  The memory's facing is the wrong copy of this double-curve square.
+     * square it stood on has lost that copy.  No copy of this double-curve square faces the memory's way.
      *
      * MUTATION: in `inTheNamesNow`, pass `pointNamedNow` a null facing, and this fails.
      */
@@ -1285,12 +1285,12 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
         LayoutDiagram page = new LayoutDiagram("main", 9, 9, null, null);
 
         TileKey[] stations = {new TileKey("main", 1, 3), new TileKey("main", 3, 2), new TileKey("main", 3, 4),
-            new TileKey("main", 5, 3), new TileKey("main", 5, 6), new TileKey("main", 7, 7), new TileKey("main", 3, 3),
-            new TileKey("main", 7, 6)};
+            new TileKey("main", 5, 3), new TileKey("main", 8, 6), new TileKey("main", 6, 5), new TileKey("main", 3, 3),
+            new TileKey("main", 6, 6)};
 
-        // A DOUBLE CURVE, west to north and east to south, with a station on each road, and a curved station, west to south
+        // A DOUBLE CURVE, west to north and east to south (its contact's curve, OB-609), and a curved station, north to east
         String[] tiles = {"FEEDBACK 1 3 0", "STRAIGHT 2 3 0", "FEEDBACK_DOUBLE_CURVE 3 3 0", "FEEDBACK 3 2 1", "FEEDBACK 3 4 1",
-            "STRAIGHT 4 3 0", "FEEDBACK 5 3 0", "FEEDBACK 5 6 0", "STRAIGHT 6 6 0", "FEEDBACK_CURVE 7 6 3", "FEEDBACK 7 7 1"};
+            "STRAIGHT 4 3 0", "FEEDBACK 5 3 0", "FEEDBACK 8 6 0", "STRAIGHT 7 6 0", "FEEDBACK_CURVE 6 6 1", "FEEDBACK 6 5 1"};
 
         for (int i = 0; i < tiles.length; i++)
         {
@@ -1320,30 +1320,32 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
 
         session.setPointFlag(doubleCurve, AutonomyBuilder.CAN_REVERSE, true);
 
-        // THE RAILWAY, whose leg ends on the double curve's copy that points north
+        // THE RAILWAY, whose leg ends on the double curve's copy that points south
         org.json.JSONObject built = new org.json.JSONObject(session.buildConfiguration());
 
-        assertEquals(session.facingsFor(doubleCurve).get("Beta (eastbound)"), org.traincontrol.automationui.TilePorts.Side.N,
-            "precondition: the copy does not face north: " + session.facingsFor(doubleCurve));
+        assertEquals(session.facingsFor(doubleCurve).get("Beta (westbound)"), org.traincontrol.automationui.TilePorts.Side.S,
+            "precondition: the copy does not face south: " + session.facingsFor(doubleCurve));
 
-        built.put("timetable", aTimetableOf(new String[] {"West", "Beta (eastbound)"}));
+        built.put("timetable", aTimetableOf(new String[] {"East", "Beta (westbound)"}));
 
-        // THAT COPY GONE, and the name now the curved station's, facing south there
-        session.setDirection(new TileKey("main", 2, 3), new org.traincontrol.automationui.TileGraph.RouteId(0, 0),
-            org.traincontrol.automationui.TileGraph.Direction.TOWARD_B);
+        // THAT COPY GONE, and the name now the curved station's, facing north there
+        session.setDirection(new TileKey("main", 4, 3), new org.traincontrol.automationui.TileGraph.RouteId(0, 0),
+            org.traincontrol.automationui.TileGraph.Direction.TOWARD_A);
         session.setPointName(doubleCurve, "Bravo");
         session.setPointName(curve, "Beta");
 
-        assertEquals(session.tileForPointName("Beta (eastbound)"), curve, "precondition: the name did not move: "
+        assertEquals(session.tileForPointName("Beta (westbound)"), curve, "precondition: the name did not move: "
             + session.facingsFor(curve));
 
-        assertEquals(session.facingsFor(curve).get("Beta (eastbound)"), org.traincontrol.automationui.TilePorts.Side.S,
-            "precondition: the name does not face south on the curve: " + session.facingsFor(curve));
+        assertEquals(session.facingsFor(curve).get("Beta (westbound)"), org.traincontrol.automationui.TilePorts.Side.N,
+            "precondition: the name does not face north on the curve: " + session.facingsFor(curve));
 
-        assertTrue(session.facingsFor(doubleCurve).containsValue(org.traincontrol.automationui.TilePorts.Side.S),
-            "precondition: no copy here faces the way the memory says: " + session.facingsFor(doubleCurve));
+        assertTrue(session.facingsFor(doubleCurve).containsValue(org.traincontrol.automationui.TilePorts.Side.S)
+            && !session.facingsFor(doubleCurve).containsValue(org.traincontrol.automationui.TilePorts.Side.N),
+            "precondition: no copy here faces the railway's way, or one faces the memory's: "
+            + session.facingsFor(doubleCurve));
 
-        assertFalse(session.facingsFor(doubleCurve).containsKey("Bravo (eastbound)"), "precondition: the copy did not go: "
+        assertFalse(session.facingsFor(doubleCurve).containsKey("Bravo (westbound)"), "precondition: the copy did not go: "
             + session.facingsFor(doubleCurve));
 
         // THE FOLD
@@ -1351,7 +1353,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
 
         String taken = legOf(session, 0)[1];
 
-        assertEquals(session.facingsFor(doubleCurve).get(taken), org.traincontrol.automationui.TilePorts.Side.N, "the leg"
+        assertEquals(session.facingsFor(doubleCurve).get(taken), org.traincontrol.automationui.TilePorts.Side.S, "the leg"
             + " ends on " + taken + ", not the copy of the square that faces the way the railway's Point did: "
             + session.facingsFor(doubleCurve));
     }
