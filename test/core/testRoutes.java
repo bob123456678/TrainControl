@@ -486,8 +486,8 @@ public class testRoutes
      * NOT AT is the same question turned around (FR-141): a train on no sensor is not at this one either, and a name
      * with no locomotive behind it satisfies neither form, so a typo cannot make a condition true.
      *
-     * MUTATION: have `Route.evaluate` ignore `isAtSensor` and the first assertion fails; answer "not at" for a name
-     * with no locomotive and the last one does.
+     * MUTATION: have `ViewListener.autoLocomotiveConditionHolds` ignore `isAtSensor` and the first assertion fails;
+     * answer "not at" for a name with no locomotive and the last one does.
      */
     @Test
     public void testAutoLocomotiveConditionCanAskForATrainNotAtTheSensor() throws Exception
