@@ -974,10 +974,8 @@ public class TileAnnotation
         if (arrivals.isEmpty() || outOfService()) return;
 
         int span = Math.min(width, height);
-
         double wing = Math.max(2.5, span / 7.0);
         double depth = Math.max(3.0, span / 5.0);
-
         // About midway between a straight rail (2/15 of the square either side of its middle) and the square's edge.
         double offset = span * 5 / 16.0;
 
@@ -1036,7 +1034,6 @@ public class TileAnnotation
     public void paintArrivalsOverCaption(Graphics2D g, int width, int height)
     {
         if (ignored) return;
-
         ImageUtil.antialias(g);
         paintArrivals(g, width, height);
     }

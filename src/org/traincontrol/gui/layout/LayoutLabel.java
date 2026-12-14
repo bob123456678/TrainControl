@@ -1795,20 +1795,13 @@ public final class LayoutLabel extends JLabel implements DeviceTile
     void paintArrivalsOverCaptions(java.awt.Graphics g, java.util.List<java.awt.Rectangle> pills)
     {
         org.traincontrol.automationui.TileAnnotation annotation = autonomyAnnotation;
-
-        if (annotation == null) return;
-
         for (java.awt.Rectangle pill : pills)
         {
-            if (!pill.intersects(getBounds())) continue;
-
-            java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create();
-
+            if (annotation == null || !pill.intersects(getBounds())) continue;
+            java.awt.Graphics2D g2 = (java.awt.Graphics2D) g.create(getX(), getY(), getWidth(), getHeight());
             try
             {
-                g2.clip(pill);
-                g2.translate(getX(), getY());
-                g2.clipRect(0, 0, getWidth(), getHeight());
+                g2.clipRect(pill.x - getX(), pill.y - getY(), pill.width, pill.height);
                 annotation.paintArrivalsOverCaption(g2, getWidth(), getHeight());
             }
             finally
