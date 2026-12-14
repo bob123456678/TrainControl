@@ -734,12 +734,10 @@ public class AutonomyChecks
     private static List<Finding> checkFacings(GraphReducer reducer, Map<TileKey, Boolean> facingsImpossible)
     {
         List<Finding> findings = new ArrayList<>();
-
         // AN ERROR: the train cannot be stood on a copy facing another way, so nothing is sent until it is put right; on a
         // double curve's other road turning cannot put it right (OB-611)
         if (facingsImpossible != null) facingsImpossible.forEach((tile, offTheContact) -> findings.add(new Finding(
             Severity.ERROR, offTheContact ? FACING_OFF_THE_CONTACT : FACING_IMPOSSIBLE, nameOf(reducer, tile), tile)));
-
         return findings;
     }
 
