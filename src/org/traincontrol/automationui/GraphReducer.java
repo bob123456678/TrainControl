@@ -716,16 +716,13 @@ public class GraphReducer
             if (component == null) continue;
 
             // A sensor nothing connects to is counted and left out rather than emitted to fail validation later
-            if (!hasAnyConnection(tile))
+            if (!hasAnyConnection(tile, component))
             {
                 isolatedFeedbackTiles++;
                 continue;
             }
 
-            // A DOUBLE-CURVE SENSOR IS NOT REPORTED: the reduction makes ONE Point of its two curves, with one s88, and
-            // which curve carries the contact is not in the diagram (the .cs2 records one tile), so a check could only
-            // say "I do not know whether that matters" of every such square.
-
+            // A double-curve sensor is a Point on its contact road only; trains pass its other road (OB-609)
             String name = authored.getPointName(tile);
 
             if (name == null || name.trim().isEmpty()) name = generatedName(tile);
@@ -750,11 +747,11 @@ public class GraphReducer
      * still a Point.
      */
 
-    private boolean hasAnyConnection(TileKey tile)
+    private boolean hasAnyConnection(TileKey tile, LayoutDiagramComponent component)
     {
         for (Side side : Side.values())
         {
-            if (graph.landing(tile, side) != null) return true;
+            if (!passes(component, side) && graph.landing(tile, side) != null) return true;
         }
 
         return false;
@@ -785,7 +782,8 @@ public class GraphReducer
             // entering by the other side of that route.
             for (Side entry : Side.values())
             {
-                for (Exit exit : graph.exits(start, entry))
+                for (Exit exit : passes(graph.getTiles().get(start), entry)
+                    ? Collections.<Exit>emptyList() : graph.exits(start, entry))
                 {
                     List<TileStep> path = new ArrayList<>();
                     Map<String, accessorySetting> commands = new LinkedHashMap<>();
@@ -797,6 +795,12 @@ public class GraphReducer
                 }
             }
         }
+    }
+
+    /** Whether a train coming in by this side passes the sensor square as plain track: a double curve's other road. */
+    private static boolean passes(LayoutDiagramComponent component, Side side)
+    {
+        return component != null && TilePorts.passesTheSensor(component.getType(), component.getOrientation(), side);
     }
 
     /** Follows one route out of a Point until it reaches the next Point, forking at every switch. */
@@ -825,7 +829,7 @@ public class GraphReducer
         TileKey tile = landing.getTile();
 
         // Reached the next Point: the edge is everything between the two
-        if (points.containsKey(tile))
+        if (points.containsKey(tile) && !passes(graph.getTiles().get(tile), landing.getEntrySide()))
         {
             // An edge's identity in the autonomy model is its pair of Point NAMES, so two routes between the same two
             // sensors (a passing loop, double track) cannot both be emitted: createEdge throws and parseAuto

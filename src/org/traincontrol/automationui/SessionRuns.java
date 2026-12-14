@@ -176,9 +176,11 @@ final class SessionRuns
             {
                 next = plainTrack(entering(tile, at.getEntrySide(), null), piece, seen);
             }
-            else if (part != null && part.isFeedback() && !owner.store.isStation(tile))
+            else if (part != null && part.isFeedback() && (!owner.store.isStation(tile)
+                || TilePorts.passesTheSensor(part.getType(), part.getOrientation(), at.getEntrySide())))
             {
-                // A plain sensor is passed where it lets the way through; its own direction is its window's to set
+                // A plain sensor, or a station's road without the contact, is passed where it lets the way through; its
+                // own direction is its window's to set
                 Step through = entering(tile, at.getEntrySide(), null);
                 if (through == null || !through.lets(need)) return;
                 seen.add(tile);

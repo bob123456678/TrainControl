@@ -307,6 +307,14 @@ public class TilePorts
         return type == componentType.FEEDBACK_DOUBLE_CURVE && roads.size() == 2 ? roads.get(1) : roads.get(0);
     }
 
+    /** Whether a train entering a sensor square by this side passes it as plain track: off a double curve's contact. */
+    static boolean passesTheSensor(componentType type, int orientation, Side side)
+    {
+        Route contact = type == componentType.FEEDBACK_DOUBLE_CURVE ? contactRoad(type, orientation) : null;
+
+        return contact != null && !contact.touches(side);
+    }
+
     /** The accessory settings that select the given state; empty for tiles with nothing to command. */
     public static Map<AccessorySlot, accessorySetting> commands(componentType type, int state)
     {
