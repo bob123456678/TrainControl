@@ -419,7 +419,7 @@ public final class DiagramTrainKeys
         for (String name : placeableFacings(square).keySet())
         {
             Point copy = running.getPoint(name);
-            boolean sent = running.canReachAnyDestination(copy);
+            boolean sent = running.standingTrains().canReachAnyDestination(copy);
 
             if (sent && copy.isDestination()) return copy;
 

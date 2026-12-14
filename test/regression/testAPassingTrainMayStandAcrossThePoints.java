@@ -188,7 +188,7 @@ public class testAPassingTrainMayStandAcrossThePoints
 
         assertTrue(built.moveLocomotive(STANDING, mainA.getName(), false), "could not stand the train at BottomMainA");
 
-        mainA.setArrivedFrom(built.entrySideOf(route.get(route.size() - 1), mainA));
+        mainA.setArrivedFrom(built.standingTrains().entrySideOf(route.get(route.size() - 1), mainA));
         mainA.setArrivedAlong(route);
 
         assertTrue(built.moveLocomotive(OTHER, tunnel.getName(), false), "could not stand the other train at Tunnel");
@@ -385,7 +385,7 @@ public class testAPassingTrainMayStandAcrossThePoints
 
         assertTrue(built.moveLocomotive(STANDING, mainA.getName(), false), "could not stand the train at BottomMainA");
 
-        mainA.setArrivedFrom(built.entrySideOf(route.get(route.size() - 1), mainA));
+        mainA.setArrivedFrom(built.standingTrains().entrySideOf(route.get(route.size() - 1), mainA));
         mainA.setArrivedAlong(route);
 
         assertTrue(built.moveLocomotive(OTHER, tunnel.getName(), false), "could not stand the other train at Tunnel");

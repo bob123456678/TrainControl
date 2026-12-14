@@ -255,7 +255,7 @@ public class ArrivalSidePrompt
 
         for (Edge edge : layout.getNeighborsAndIncoming(at))
         {
-            String side = layout.entrySideOf(edge, at);
+            String side = layout.standingTrains().entrySideOf(edge, at);
 
             if (side != null) sides.add(side);
         }

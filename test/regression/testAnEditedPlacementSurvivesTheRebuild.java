@@ -750,7 +750,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
                     + " copy facing another way: the copy is the facing");
             }
 
-            session.captureWhatTheRailwayOwns(rebuilt.toJSON(rebuilt.getLastPointsReached()),
+            session.captureWhatTheRailwayOwns(rebuilt.toJSON(rebuilt.standingTrains().getLastPointsReached()),
                 session.getStore().getActiveConfiguration(), null);
 
             assertEquals(session.getLocomotiveNameAt(beta), MOVED, "the fold of a railway that cannot stand the train"
@@ -1178,7 +1178,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
             assertFalse(running.getTimetable().get(1).isRunnable(), "the entry through the page left out reads as"
                 + " runnable");
 
-            session.captureFromLayout(running.toJSON(running.getLastPointsReached()));
+            session.captureFromLayout(running.toJSON(running.standingTrains().getLastPointsReached()));
 
             assertEquals(legsOf(session), before, "the fold of the railway built without the page changed the timetable");
 

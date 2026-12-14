@@ -486,7 +486,7 @@ public class testAnAnsweredZeroIsNotMissing
 
             for (org.traincontrol.gui.autonomy.TailCrossedPrompt.Choice choice
                 : org.traincontrol.gui.autonomy.TailCrossedPrompt.choicesFor(layout, road.get(2).getEnd(),
-                    layout.entrySideOf(road.get(2), road.get(2).getEnd()), 6, null))
+                    layout.standingTrains().entrySideOf(road.get(2), road.get(2).getEnd()), 6, null))
             {
                 offered.append(choice.getFarthest().getName()).append(choice.isReached() ? " (crossed)" : "").append("; ");
 

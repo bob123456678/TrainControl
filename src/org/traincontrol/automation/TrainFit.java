@@ -165,7 +165,7 @@ public final class TrainFit
 
         for (String place : path.get(0).getPlaceIds())
         {
-            if (!Layout.isTheSquareOf(place, path.get(0).getStart()))
+            if (!StandingTrains.isTheSquareOf(place, path.get(0).getStart()))
             {
                 firstOut = place;
 
@@ -690,12 +690,12 @@ public final class TrainFit
 
         if (road != null && !road.isEmpty())
         {
-            owner.walkOneTail(standing, loc, owner.entrySideOf(road.get(road.size() - 1), standing), road,
+            owner.standingTrains().walkOneTail(standing, loc, owner.standingTrains().entrySideOf(road.get(road.size() - 1), standing), road,
                 new LinkedHashMap<Edge, Locomotive>(), new LinkedHashMap<String, Locomotive>(), reach);
         }
         else
         {
-            owner.walkOneTail(standing, loc, standing.getArrivedFrom(), standing.getArrivedAlong(),
+            owner.standingTrains().walkOneTail(standing, loc, standing.getArrivedFrom(), standing.getArrivedAlong(),
                 new LinkedHashMap<Edge, Locomotive>(), new LinkedHashMap<String, Locomotive>(), reach);
         }
 

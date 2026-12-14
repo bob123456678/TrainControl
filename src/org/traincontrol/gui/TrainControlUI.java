@@ -3200,7 +3200,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         // A train under way is where `Layout.getLastPointsReached` says: its locked path holds every point on it, so a
         // point-by-point read put it in several places.  A reload confirmed during a run releases nothing.
-        Map<Locomotive, Point> underWay = layout.getLastPointsReached();
+        Map<Locomotive, Point> underWay = layout.standingTrains().getLastPointsReached();
 
         for (Point point : layout.getPoints())
         {

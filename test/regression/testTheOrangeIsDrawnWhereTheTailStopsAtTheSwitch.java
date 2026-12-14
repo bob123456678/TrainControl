@@ -257,7 +257,7 @@ public class testTheOrangeIsDrawnWhereTheTailStopsAtTheSwitch
                     Point end = rail.getEnd();
 
                     end.setLocomotive(probe);
-                    end.setArrivedFrom(built.entrySideOf(rail, end));
+                    end.setArrivedFrom(built.standingTrains().entrySideOf(rail, end));
                     end.setArrivedAlong(java.util.Arrays.asList(rail));
 
                     try
@@ -435,7 +435,7 @@ public class testTheOrangeIsDrawnWhereTheTailStopsAtTheSwitch
 
             for (Edge edge : layout.getEdges())
             {
-                if (edge.getEnd() == point && "W".equalsIgnoreCase(layout.entrySideOf(edge, point)))
+                if (edge.getEnd() == point && "W".equalsIgnoreCase(layout.standingTrains().entrySideOf(edge, point)))
                 {
                     roads.add(new ArrayList<>(edge.getPlaceIds()));
                 }

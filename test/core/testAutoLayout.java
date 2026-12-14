@@ -2073,14 +2073,14 @@ public class testAutoLayout
         layout.createEdge("RD_Platform (northbound)", "RD_Onward");
         layout.createEdge("RD_Platform (southbound)", "RD_PlainPoint");
 
-        assertTrue(layout.canReachAnyDestination(northbound),
+        assertTrue(layout.standingTrains().canReachAnyDestination(northbound),
             "this copy reaches a station and a train placed here can be dispatched");
 
-        assertFalse(layout.canReachAnyDestination(southbound),
+        assertFalse(layout.standingTrains().canReachAnyDestination(southbound),
             "this copy has an outgoing edge and nowhere to be SENT - a train here never moves");
 
         // and the plain point itself is a place with no destination beyond it
-        assertFalse(layout.canReachAnyDestination(deadEnd));
+        assertFalse(layout.standingTrains().canReachAnyDestination(deadEnd));
     }
 
     /**
@@ -2097,11 +2097,11 @@ public class testAutoLayout
 
         layout.createEdge("RD_From", "RD_Berth");
 
-        assertTrue(layout.canReachAnyDestination(from), "precondition: a plain station counts");
+        assertTrue(layout.standingTrains().canReachAnyDestination(from), "precondition: a plain station counts");
 
         berth.setAutoDestination(false);
 
-        assertFalse(layout.canReachAnyDestination(from),
+        assertFalse(layout.standingTrains().canReachAnyDestination(from),
             "a berth is somewhere autonomy will not send a train, so it is not somewhere to go");
     }
 

@@ -200,7 +200,7 @@ final class LayoutStandingRules
     private static String sideLeftBy(Point copy, Edge out)
     {
         String from = copy.getSquare();
-        String to = out.getPlaceIds().isEmpty() ? null : Layout.tileOf(out.getPlaceIds().get(0));
+        String to = out.getPlaceIds().isEmpty() ? null : StandingTrains.tileOf(out.getPlaceIds().get(0));
 
         int colon = from == null || to == null ? -1 : from.lastIndexOf(':');
 

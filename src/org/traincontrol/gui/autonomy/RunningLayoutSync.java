@@ -123,7 +123,7 @@ public final class RunningLayoutSync
             // Each train under way on the one point it is kept at; a railway at rest keeps none
             Layout folding = this.ui.getModel().getAutoLayout();
 
-            String railway = folding.toJSON(folding.getLastPointsReached());
+            String railway = folding.toJSON(folding.standingTrains().getLastPointsReached());
 
             // While the setup is newer, what the railway owns alone: where the trains stand, the settings, the
             // timetable.
@@ -266,7 +266,7 @@ public final class RunningLayoutSync
     {
         if (was == null || was.length < 3 || was[2] == null) return;
 
-        java.util.List<org.traincontrol.automation.Edge> road = built.roadNamed(was[2]);
+        java.util.List<org.traincontrol.automation.Edge> road = built.standingTrains().roadNamed(was[2]);
 
         if (road != null) back.setArrivedAlong(road);
     }

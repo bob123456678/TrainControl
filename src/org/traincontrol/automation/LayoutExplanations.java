@@ -67,7 +67,7 @@ public final class LayoutExplanations
      */
     String whyItReachesNoStation(Point at)
     {
-        if (at == null || owner.canReachAnyDestination(at)) return null;
+        if (at == null || owner.standingTrains().canReachAnyDestination(at)) return null;
 
         // THE OTHER WAY, where it reaches a station: turn it round where a train may be started there; otherwise say
         // why not, and only what would help.
@@ -75,7 +75,7 @@ public final class LayoutExplanations
 
         for (Point other : owner.getPoints())
         {
-            if (other == at || !other.isSamePlaceAs(at) || !owner.canReachAnyDestination(other)) continue;
+            if (other == at || !other.isSamePlaceAs(at) || !owner.standingTrains().canReachAnyDestination(other)) continue;
 
             // The start rules asked of the square a train stands on (`whyNoTrainIsStartedFrom`)
             if (whyNoTrainIsStartedFrom(other) == null) return I18n.f("autolayout.why.startReachesNoStation", Layout.placeNameOf(at));

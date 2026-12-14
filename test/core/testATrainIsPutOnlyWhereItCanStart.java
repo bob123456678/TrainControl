@@ -101,7 +101,7 @@ public class testATrainIsPutOnlyWhereItCanStart
         {
             Point copy = running.getPoint(name);
 
-            if (copy != null && copy.isDestination() && running.canReachAnyDestination(copy)) usable.add(name);
+            if (copy != null && copy.isDestination() && running.standingTrains().canReachAnyDestination(copy)) usable.add(name);
         }
 
         assertTrue(!usable.isEmpty() && !usable.contains(westbound), "precondition: the menu's list is " + usable);

@@ -638,7 +638,7 @@ public final class SetupDump
             points.add(String.join(" ", "point", canonical(p.toJSON()), "terminus=" + p.isTerminus(),
                 "reversing=" + p.isReversing(), "active=" + p.isActive(), "auto=" + p.isAutoDestination(),
                 "block=" + p.getBlock(), "sendable=" + railway.isSendableDestination(p),
-                "stationSquare=" + railway.isAStationSquare(p), "reach=" + railway.canReachAnyDestination(p)));
+                "stationSquare=" + railway.isAStationSquare(p), "reach=" + railway.standingTrains().canReachAnyDestination(p)));
         }
 
         lines.addAll(points);

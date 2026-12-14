@@ -3260,7 +3260,7 @@ public class testHomeStaging
                 Edge approach = layout.getEdge(berth[0], berth[1]);
                 Point at = layout.getPoint(berth[1]);
 
-                at.setArrivedFrom(layout.entrySideOf(approach, at));
+                at.setArrivedFrom(layout.standingTrains().entrySideOf(approach, at));
                 at.setArrivedAlong(Arrays.asList(approach));
             }
 
@@ -3363,7 +3363,7 @@ public class testHomeStaging
             // The tail: it came in from TB_B, along that approach, which is how a run leaves a train.
             Edge approach = layout.getEdge("TB_B", "TB_A");
 
-            berth.setArrivedFrom(layout.entrySideOf(approach, berth));
+            berth.setArrivedFrom(layout.standingTrains().entrySideOf(approach, berth));
             berth.setArrivedAlong(java.util.Arrays.asList(approach));
 
             assertTrue(layout.edgesCoveredByStandingTrains().containsKey(approach),

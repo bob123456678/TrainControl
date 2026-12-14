@@ -140,7 +140,7 @@ public class testATailFollowsTheRouteItCameIn
         assertTrue(placed.moveLocomotive(loc.getName(), s.getName(), false),
             "could not place the train at TF_S");
 
-        s.setArrivedFrom(placed.entrySideOf(placed.getEdge("TF_J", "TF_S"), s));
+        s.setArrivedFrom(placed.standingTrains().entrySideOf(placed.getEdge("TF_J", "TF_S"), s));
 
         loc.setTrainLength(3);
 

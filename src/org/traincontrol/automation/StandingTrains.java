@@ -2,11 +2,20 @@ package org.traincontrol.automation;
 
 import java.util.AbstractMap;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import org.traincontrol.base.Locomotive;
+import java.util.HashMap;
+import java.util.Map.Entry;
+import java.util.HashSet;
+import org.json.JSONArray;
+import org.json.JSONException;
+import java.util.LinkedList;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Where each standing train's body lies: the walk behind every standing or running train, one train's tail, and
@@ -74,7 +83,7 @@ public final class StandingTrains
 
             if (other == null || !other.isSamePlaceAs(roadBack)) continue;
 
-            String cameInBy = owner.entrySideOf(candidate, here);
+            String cameInBy = owner.standingTrains().entrySideOf(candidate, here);
 
             if (cameInBy != null && arrivedFrom.equalsIgnoreCase(cameInBy)) return roadBack;
         }
@@ -114,13 +123,15 @@ public final class StandingTrains
         return false;
     }
 
-    /** The body of `Layout.walkStandingTrains(Map, Map)`. */
+    /** The one walk behind both answers above, so the two can never disagree about where a tail is. */
     void walkStandingTrains(Map<Edge, Locomotive> covered, Map<String, Locomotive> places)
     {
         walkStandingTrains(covered, places, null);
     }
 
-    /** The body of `Layout.walkStandingTrains(Map, Map, Predicate)`. */
+    /**
+     * The same walk, over only the trains asked for: its own tail is no obstacle (behaviour/tail.md 5c).
+     */
     void walkStandingTrains(Map<Edge, Locomotive> covered, Map<String, Locomotive> places,
         java.util.function.Predicate<Locomotive> which)
     {
@@ -185,7 +196,7 @@ public final class StandingTrains
             return new AbstractMap.SimpleImmutableEntry<>(head.getArrivedFrom(), head.getArrivedAlong());
         }
 
-        return new AbstractMap.SimpleImmutableEntry<>(owner.entrySideOf(driven.get(driven.size() - 1), head), driven);
+        return new AbstractMap.SimpleImmutableEntry<>(owner.standingTrains().entrySideOf(driven.get(driven.size() - 1), head), driven);
     }
 
     /**
@@ -194,7 +205,7 @@ public final class StandingTrains
      */
     private Point theHeadOfTheRun(Locomotive loc, List<Edge> path)
     {
-        Point reached = owner.lastMilestone(loc);
+        Point reached = owner.standingTrains().lastMilestone(loc);
 
         // ITS OWN FALLBACK, not `whereTheTrainIs`'s, which would hand back one of the reservations the path just took.
         return reached != null ? reached : path.get(0).getStart();
@@ -256,7 +267,10 @@ public final class StandingTrains
         walkOneTail(standing, loc, arrivedFrom, arrivedAlong, covered, places, null);
     }
 
-    /** The body of `Layout.walkOneTail(Point, Locomotive, String, List, Map, Map, Map)`. */
+    /**
+     * One standing train's tail walk, also recording how far behind the head each claimed place begins (OB-294), for
+     * whyItWouldMeetItsOwnTail.
+     */
     void walkOneTail(Point standing, Locomotive loc, String arrivedFrom, List<Edge> arrivedAlong,
         Map<Edge, Locomotive> covered, Map<String, Locomotive> places, Map<String, Integer> reach)
     {
@@ -306,7 +320,7 @@ public final class StandingTrains
                     // come from the same place.
                     if (roadBack != null && !other.isSamePlaceAs(roadBack)) continue;
 
-                    String cameInBy = owner.entrySideOf(candidate, here);
+                    String cameInBy = owner.standingTrains().entrySideOf(candidate, here);
 
                     if (cameInBy == null
                         || !arrivedFrom.equalsIgnoreCase(cameInBy))
@@ -356,7 +370,7 @@ public final class StandingTrains
                     {
                         if (candidate.getEnd() != here || candidate.getStart() == null) continue;
 
-                        String cameInBy = owner.entrySideOf(candidate, here);
+                        String cameInBy = owner.standingTrains().entrySideOf(candidate, here);
 
                         if (cameInBy != null && arrivedFrom.equalsIgnoreCase(cameInBy)) arrivingBySide.add(candidate);
                     }
@@ -471,7 +485,7 @@ public final class StandingTrains
 
                     String own = in.get(in.size() - 1);
 
-                    if (!Layout.isTheSquareOf(own, here)) continue;
+                    if (!StandingTrains.isTheSquareOf(own, here)) continue;
 
                     reachedAt(reach, own, loc.getTrainLength() - remaining);
 
@@ -562,10 +576,6 @@ public final class StandingTrains
         }
     }
 
-    /**
-     * The tail a train would leave standing at the end of this road, walked with the road's last rail as its side
-     * (OB-228).
-     */
     void tailAlong(Point standing, Locomotive loc, List<Edge> road, Map<Edge, Locomotive> covered,
         Map<String, Locomotive> places)
     {
@@ -573,10 +583,13 @@ public final class StandingTrains
 
         if (road == null || road.isEmpty()) return;
 
-        walkOneTail(standing, loc, owner.entrySideOf(road.get(road.size() - 1), standing), road, covered, places);
+        walkOneTail(standing, loc, owner.standingTrains().entrySideOf(road.get(road.size() - 1), standing), road, covered, places);
     }
 
-    /** The body of `Layout.anotherTailOn`. */
+    /**
+     * The train, other than the one being routed, whose tail lies over metal this edge runs on, or null: by place, so
+     * every copy and both directions of a rail answer alike.
+     */
     static Locomotive anotherTailOn(Edge edge, Locomotive mover, Map<String, Locomotive> claimed)
     {
         for (String place : edge.getPlaceIds())
@@ -589,7 +602,7 @@ public final class StandingTrains
         return null;
     }
 
-    /** The body of `Layout.tailLiesOn`. */
+    /** Whether a named locomotive's tail lies over any of the metal this edge runs on (OB-207). */
     static boolean tailLiesOn(Edge edge, Locomotive who, Map<String, Locomotive> claimed)
     {
         for (String place : edge.getPlaceIds())
@@ -660,5 +673,439 @@ public final class StandingTrains
     private static boolean isPlainCopy(Point point)
     {
         return point != null && !point.isTerminus() && !point.isReversing();
+    }
+
+    /**
+     * Where each train under way is last known to be: the last station on its path whose sensor it tripped, or where it
+     * set off.  No two trains are kept on one square (keptApart).  Read without the railway's monitor: the maps are
+     * concurrent.
+     *
+     * @return each train under way, or still locking its path, against that point; a copy
+     */
+    public Map<Locomotive, Point> getLastPointsReached()
+    {
+        Map<Locomotive, Point> out = new HashMap<>();
+
+        // Still locking its path: points reserved, none reached
+        for (Entry<Locomotive, List<Edge>> taking : owner.takingPath.entrySet())
+        {
+            if (taking.getValue() != null && !taking.getValue().isEmpty())
+            {
+                out.put(taking.getKey(), taking.getValue().get(0).getStart());
+            }
+        }
+
+        for (Entry<Locomotive, List<Edge>> running : owner.activeLocomotives.entrySet())
+        {
+            Point known = this.lastKnownPoint(owner.locomotiveMilestones.get(running.getKey()), running.getValue());
+
+            if (known != null) out.put(running.getKey(), known);
+        }
+
+        return this.keptApart(out);
+    }
+
+    /**
+     * Keeps trains under way apart: none on a standing train's square, no two on one square (any copy).  A train that
+     * cannot keep its point takes the first station ahead it holds that is free, or one whose holder can itself move
+     * on, along the chain; with nothing left it stays.  Ties go by name, not map order.
+     */
+    private Map<Locomotive, Point> keptApart(Map<Locomotive, Point> read)
+    {
+        Set<Object> standing = new HashSet<>();
+
+        for (Point p : owner.getPoints())
+        {
+            Locomotive there = p.getCurrentLocomotive();
+
+            if (there != null && !read.containsKey(there)) standing.add(placeOf(p));
+        }
+
+        List<Locomotive> order = new ArrayList<>(read.keySet());
+
+        order.sort((x, y) ->
+        {
+            boolean xOwn = read.get(x).getCurrentLocomotive() == x;
+            boolean yOwn = read.get(y).getCurrentLocomotive() == y;
+
+            if (xOwn != yOwn) return xOwn ? -1 : 1;
+
+            return String.valueOf(x.getName()).compareTo(String.valueOf(y.getName()));
+        });
+
+        Map<Locomotive, Point> out = new HashMap<>();
+        Map<Object, Locomotive> keptThere = new HashMap<>();
+        List<Locomotive> goingOn = new ArrayList<>();
+
+        for (Locomotive loc : order)
+        {
+            Object place = placeOf(read.get(loc));
+
+            if (standing.contains(place) || keptThere.containsKey(place))
+            {
+                goingOn.add(loc);
+            }
+            else
+            {
+                out.put(loc, read.get(loc));
+                keptThere.put(place, loc);
+            }
+        }
+
+        for (Locomotive loc : goingOn)
+        {
+            if (!this.movedOn(loc, read.get(loc), standing, keptThere, out, new HashSet<Locomotive>()))
+            {
+                out.put(loc, read.get(loc));
+            }
+        }
+
+        return out;
+    }
+
+    /**
+     * Moves a train on to a station ahead that it holds, if the whole chain of kept trains can move; `moving` stops
+     * loops.
+     */
+    private boolean movedOn(Locomotive loc, Point from, Set<Object> standing, Map<Object, Locomotive> keptThere,
+        Map<Locomotive, Point> out, Set<Locomotive> moving)
+    {
+        if (!moving.add(loc)) return false;
+
+        List<Point> ahead = this.stationsAheadItHolds(loc, from);
+
+        Point chosen = null;
+
+        for (Point station : ahead)
+        {
+            Object place = placeOf(station);
+
+            if (chosen == null && !standing.contains(place) && !keptThere.containsKey(place)) chosen = station;
+        }
+
+        for (Point station : chosen != null ? Collections.<Point>emptyList() : ahead)
+        {
+            Object place = placeOf(station);
+            Locomotive other = keptThere.get(place);
+
+            if (chosen == null && other != null && !standing.contains(place)
+                && this.movedOn(other, out.get(other), standing, keptThere, out, moving))
+            {
+                chosen = station;
+            }
+        }
+
+        if (chosen == null) return false;
+
+        Point was = out.get(loc);
+
+        if (was != null && keptThere.get(placeOf(was)) == loc) keptThere.remove(placeOf(was));
+
+        out.put(loc, chosen);
+        keptThere.put(placeOf(chosen), loc);
+
+        return true;
+    }
+
+    /** The square a point is part of: the block its copies share, or the point itself where it has none. */
+    private static Object placeOf(Point point)
+    {
+        return point.getBlock() != null ? "block:" + point.getBlock() : point;
+    }
+
+    /** The stations after this point on the train's held path that it still holds, in path order, destination last. */
+    private List<Point> stationsAheadItHolds(Locomotive loc, Point from)
+    {
+        List<Point> ahead = new ArrayList<>();
+        List<Edge> path = owner.pathHeldBy(loc);
+
+        if (path == null) return ahead;
+
+        boolean past = false;
+
+        for (Edge e : path)
+        {
+            if (e.getStart() == from) past = true;
+
+            if (!past) continue;
+
+            Point end = e.getEnd();
+
+            if (end.getCurrentLocomotive() == loc && (end.isDestination() || owner.isABarredCopyOfAStation(end)))
+            {
+                ahead.add(end);
+            }
+        }
+
+        return ahead;
+    }
+
+    /** The last milestone after the start that is a station whose sensor was tripped, else the start; may be null. */
+    private Point lastKnownPoint(List<Point> milestones, List<Edge> path)
+    {
+        if (milestones != null && !milestones.isEmpty())
+        {
+            for (int i = milestones.size() - 1; i > 0; i--)
+            {
+                Point reached = milestones.get(i);
+
+                if (reached.hasS88() && (reached.isDestination() || owner.isABarredCopyOfAStation(reached)))
+                {
+                    return reached;
+                }
+            }
+
+            return milestones.get(0);
+        }
+
+        return path == null || path.isEmpty() ? null : path.get(0).getStart();
+    }
+
+    /** The last Point a run has reported reaching, or null (MT-438). */
+    Point lastMilestone(Locomotive loc)
+    {
+        if (loc == null) return null;
+
+        // Through the accessor, not the field: DiagramMonitor's test double overrides getReachedMilestones.
+        List<Point> milestones = owner.getReachedMilestones(loc);
+
+        if (milestones == null || milestones.isEmpty()) return null;
+
+        return milestones.get(milestones.size() - 1);
+    }
+
+    /**
+     * A road written by namesOfRoad, looked up on this layout (a JSON array of [start, end] point-name pairs, its
+     * string form, or null).  All or nothing: an unknown edge drops the whole road (null).  Null for none.
+     */
+    public List<Edge> roadNamed(Object named)
+    {
+        if (named == null) return null;
+
+        JSONArray pairs;
+
+        try
+        {
+            pairs = named instanceof JSONArray ? (JSONArray) named : new JSONArray(named.toString());
+        }
+        catch (JSONException notARoad)
+        {
+            return null;
+        }
+
+        List<Edge> road = new java.util.ArrayList<>();
+
+        for (int i = 0; i < pairs.length(); i++)
+        {
+            JSONArray pair = pairs.optJSONArray(i);
+
+            if (pair == null || pair.length() != 2) return null;
+
+            Edge edge;
+
+            try
+            {
+                edge = owner.getEdge(pair.optString(0, null), pair.optString(1, null));
+            }
+            catch (RuntimeException noSuchEdge)
+            {
+                return null;
+            }
+
+            if (edge == null) return null;
+
+            road.add(edge);
+        }
+
+        return road.isEmpty() ? null : road;
+    }
+
+    /**
+     * Which side of its end point an edge comes in by, for the arrival that writes it and the tail walk that reads it:
+     * the build's recorded side, else the compass direction of the neighboring point; null when neither can say.
+     */
+    public String entrySideOf(Edge edge, Point at)
+    {
+        if (edge == null || at == null) return null;
+
+        // The stored side describes the END of the edge, so it only answers for a train arriving.
+        if (edge.getEnd() == at && edge.getEntrySide() != null) return edge.getEntrySide();
+
+        Point other = edge.getStart() == at ? edge.getEnd() : edge.getStart();
+
+        return other == null ? null : owner.sideTowards(at, other);
+    }
+
+    /**
+     * Whether a place an edge runs over is the square a Point stands on, compared by tile.  A Point with no block
+     * cannot say, so nothing is.
+     */
+    static boolean isTheSquareOf(String placeId, Point point)
+    {
+        String block = point == null ? null : point.getBlock();
+
+        if (placeId == null || block == null) return false;
+
+        return tileOf(placeId).equals(tileOf(block));
+    }
+
+    /** The tile part of a place or block id; looked for after the last colon, as a page name may contain a slash. */
+    static String tileOf(String id)
+    {
+        int slash = id.indexOf('/', Math.max(0, id.lastIndexOf(':')));
+
+        return slash < 0 ? id : id.substring(0, slash);
+    }
+
+    /**
+     * Whether this square is a parking berth, by Adam's ruling on FR-060: "For now, we consider anything with
+     * autodestination=false and only one way in/out as a parking square."  Ways are counted in squares, not copies.
+     * Not the berth rule's gate, which whyABerthCannotHoldIt applies more widely.
+     */
+    public boolean isParkingSquare(Point square)
+    {
+        if (square == null || square.isAutoDestination()) return false;
+
+        List<Point> ways = new LinkedList<>();
+
+        for (Point copy : owner.points.values())
+        {
+            if (!copy.isSamePlaceAs(square)) continue;
+
+            for (Edge touching : owner.getNeighborsAndIncoming(copy))
+            {
+                Point other = touching.getStart() == copy
+                    ? touching.getEnd() : touching.getStart();
+
+                if (other == null || other.isSamePlaceAs(square)) continue;
+
+                boolean known = false;
+
+                for (Point already : ways)
+                {
+                    if (already.isSamePlaceAs(other)) known = true;
+                }
+
+                if (!known) ways.add(other);
+            }
+        }
+
+        return ways.size() == 1;
+    }
+
+    /** Rebuilds the copies from the points in one pass and swaps them in whole, so a missed hook lasts until then. */
+    void reindexBlocks()
+    {
+        Map<String, List<Point>> copies = new ConcurrentHashMap<>();
+        for (Point p : owner.points.values()) if (p.getBlock() != null) copies.computeIfAbsent(p.getBlock(),
+            b -> new CopyOnWriteArrayList<>()).add(p);
+        owner.copiesByBlock = copies;
+    }
+
+    /** Moves a Point of this layout from one block's copies to another's; either block may be null. */
+    void reblock(Point p, String from, String to)
+    {
+        if (from != null) owner.copiesByBlock.computeIfPresent(from, (b, copies) ->
+            copies.removeIf(c -> c == p) && copies.isEmpty() ? null : copies);
+        if (to != null) owner.copiesByBlock.computeIfAbsent(to, b -> new CopyOnWriteArrayList<>()).add(p);
+    }
+
+    /** Whoever is standing on a copy of this block, or null. */
+    Locomotive locomotiveInBlock(String block)
+    {
+        if (block == null) return null;
+
+        for (Point other : owner.copiesByBlock.getOrDefault(block, Collections.emptyList()))
+        {
+            Locomotive there = other.getCurrentLocomotive();
+
+            if (there != null) return there;
+        }
+        return null;
+    }
+
+    /**
+     * Whether a train standing here could be sent anywhere at all: some destination is reachable by edges.  A copy of
+     * a split square can have somewhere to go and nowhere to be sent.  Occupancy and locking are not considered.
+     */
+    public boolean canReachAnyDestination(Point from)
+    {
+        if (from == null) return false;
+
+        Set<Point> seen = new HashSet<>();
+        java.util.ArrayDeque<Point> queue = new java.util.ArrayDeque<>();
+
+        seen.add(from);
+        queue.add(from);
+
+        while (!queue.isEmpty())
+        {
+            Point at = queue.poll();
+
+            List<Edge> away = owner.getNeighbors(at);
+
+            if (away == null) continue;
+
+            for (Edge e : away)
+            {
+                Point end = e.getEnd();
+
+                if (end == null || !seen.add(end)) continue;
+
+                // Somewhere a train can be sent, by the shared clauses only: no locomotive here to ask the rest of.
+                if (!end.equals(from) && owner.isSendableDestination(end)) return true;
+
+                // No further than a station trips must end at (FR-111).
+                if (!end.isStopOnly()) queue.add(end);
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * Takes every other locomotive off the square this Point belongs to, so two trains are never in one place.  Only
+     * from hand placement and the file load: in the shared setter it would sweep a locked path's reservations.
+     */
+    void clearBlockExcept(Point claiming)
+    {
+        if (claiming == null) return;
+
+        String block = claiming.getBlock();
+
+        if (block == null) return;
+
+        for (Point other : owner.points.values())
+        {
+            if (other == claiming) continue;
+
+            if (!block.equals(other.getBlock())) continue;
+
+            Locomotive displaced = other.getCurrentLocomotive();
+
+            if (displaced == null) continue;
+
+            other.setLocomotive(null);
+
+            // Said out loud: the displaced train may now be nowhere on the graph.
+            owner.control.logf("autolayout.infoLocomotiveDisplacedFromSquare",
+                displaced.getName(), claiming.getName());
+        }
+    }
+
+    /**
+     * Takes a locomotive off every Point except the one claiming it, every copy included.  Not synchronized:
+     * setLocomotive holds the Point's monitor, and taking the layout's here would invert the lock order.
+     */
+    void clearLocomotiveExcept(Locomotive l, Point claiming)
+    {
+        if (l == null) return;
+
+        for (Point other : owner.points.values())
+        {
+            if (other == claiming) continue;
+
+            if (l.equals(other.getCurrentLocomotive())) other.setLocomotive(null);
+        }
     }
 }

@@ -392,7 +392,7 @@ public class testATrainIsDispatchedOnce
             waitUntil(() -> layout.getReachedMilestones(train) != null
                 && layout.getReachedMilestones(train).contains(layout.getPoint("LS_j")), "the train to pass LS_j");
 
-            assertEquals(layout.getLastPointsReached().get(train), layout.getPoint("LS_a"), "a train that has only passed"
+            assertEquals(layout.standingTrains().getLastPointsReached().get(train), layout.getPoint("LS_a"), "a train that has only passed"
                 + " into LS_j, which has no sensor, is last known there rather than at LS_a, where it set off (RLV7-C1)");
 
             // AND PAST LS_m, whose sensor it trips but which is no station
@@ -401,7 +401,7 @@ public class testATrainIsDispatchedOnce
             waitUntil(() -> layout.getReachedMilestones(train).contains(layout.getPoint("LS_m")),
                 "the train to trip LS_m's sensor");
 
-            assertEquals(layout.getLastPointsReached().get(train), layout.getPoint("LS_a"), "a train past LS_m, a sensor"
+            assertEquals(layout.standingTrains().getLastPointsReached().get(train), layout.getPoint("LS_a"), "a train past LS_m, a sensor"
                 + " that is no station, is last known there - nothing could put it back on it (RLV7-C1)");
 
             // AND AT LS_c, a station whose sensor it trips: last known there
@@ -410,7 +410,7 @@ public class testATrainIsDispatchedOnce
             waitUntil(() -> layout.getReachedMilestones(train).contains(layout.getPoint("LS_c")),
                 "the train to trip LS_c's sensor");
 
-            assertEquals(layout.getLastPointsReached().get(train), layout.getPoint("LS_c"), "a train that has tripped the"
+            assertEquals(layout.standingTrains().getLastPointsReached().get(train), layout.getPoint("LS_c"), "a train that has tripped the"
                 + " sensor of LS_c, a station on its way, is not last known there (RLV7-C1)");
         }
         finally
@@ -525,7 +525,7 @@ public class testATrainIsDispatchedOnce
 
         try
         {
-            assertEquals(layout.getLastPointsReached().get(first), layout.getPoint("RC_x"), "precondition: the first"
+            assertEquals(layout.standingTrains().getLastPointsReached().get(first), layout.getPoint("RC_x"), "precondition: the first"
                 + " train is not last known at RC_x, the station whose sensor it tripped");
 
             String[] read = org.traincontrol.gui.TrainControlUI.whereTheTrainsAre(layout).get(first.getName());
@@ -536,7 +536,7 @@ public class testATrainIsDispatchedOnce
             java.lang.reflect.Method kept = Layout.class.getMethod("toJSON", java.util.Map.class);
 
             org.json.JSONObject written = new org.json.JSONObject((String) kept.invoke(layout,
-                layout.getLastPointsReached()));
+                layout.standingTrains().getLastPointsReached()));
 
             java.util.Map<String, String> standing = new java.util.HashMap<>();
 
@@ -613,7 +613,7 @@ public class testATrainIsDispatchedOnce
 
         try
         {
-            assertEquals(layout.getLastPointsReached().get(first), layout.getPoint("RK_x"), "the first train, last seen"
+            assertEquals(layout.standingTrains().getLastPointsReached().get(first), layout.getPoint("RK_x"), "the first train, last seen"
                 + " where it set off - where the second has since stopped - is not kept on RK_x, the first station ahead"
                 + " it holds (RLV9-C4)");
 
@@ -628,7 +628,7 @@ public class testATrainIsDispatchedOnce
             java.lang.reflect.Method kept = Layout.class.getMethod("toJSON", java.util.Map.class);
 
             java.util.Map<Locomotive, org.traincontrol.automation.Point> keptAt =
-                new java.util.HashMap<>(layout.getLastPointsReached());
+                new java.util.HashMap<>(layout.standingTrains().getLastPointsReached());
 
             // A TRAIN THE RAILWAY SHOWS NOWHERE, kept at an empty station
             keptAt.put(third, layout.getPoint("RK_e"));
@@ -723,7 +723,7 @@ public class testATrainIsDispatchedOnce
 
                 pairs++;
 
-                java.util.Map<Locomotive, org.traincontrol.automation.Point> keptAt = layout.getLastPointsReached();
+                java.util.Map<Locomotive, org.traincontrol.automation.Point> keptAt = layout.standingTrains().getLastPointsReached();
 
                 java.util.Map<String, String[]> read = org.traincontrol.gui.TrainControlUI.whereTheTrainsAre(layout);
 
@@ -879,7 +879,7 @@ public class testATrainIsDispatchedOnce
 
                 pairs++;
 
-                java.util.Map<Locomotive, org.traincontrol.automation.Point> keptAt = layout.getLastPointsReached();
+                java.util.Map<Locomotive, org.traincontrol.automation.Point> keptAt = layout.standingTrains().getLastPointsReached();
 
                 java.util.Map<String, String[]> read = org.traincontrol.gui.TrainControlUI.whereTheTrainsAre(layout);
 
@@ -972,7 +972,7 @@ public class testATrainIsDispatchedOnce
 
             orders++;
 
-            java.util.Map<Locomotive, org.traincontrol.automation.Point> keptAt = layout.getLastPointsReached();
+            java.util.Map<Locomotive, org.traincontrol.automation.Point> keptAt = layout.standingTrains().getLastPointsReached();
             java.util.Map<String, String[]> read = org.traincontrol.gui.TrainControlUI.whereTheTrainsAre(layout);
             java.util.Map<String, String> written = foldOf(layout, keptAt);
 
@@ -1027,7 +1027,7 @@ public class testATrainIsDispatchedOnce
 
             pairs++;
 
-            java.util.Map<Locomotive, org.traincontrol.automation.Point> keptAt = layout.getLastPointsReached();
+            java.util.Map<Locomotive, org.traincontrol.automation.Point> keptAt = layout.standingTrains().getLastPointsReached();
             java.util.Map<String, String[]> read = org.traincontrol.gui.TrainControlUI.whereTheTrainsAre(layout);
             java.util.Map<String, String> written = foldOf(layout, keptAt);
 
@@ -1086,7 +1086,7 @@ public class testATrainIsDispatchedOnce
 
             pairs++;
 
-            java.util.Map<Locomotive, org.traincontrol.automation.Point> keptAt = layout.getLastPointsReached();
+            java.util.Map<Locomotive, org.traincontrol.automation.Point> keptAt = layout.standingTrains().getLastPointsReached();
             java.util.Map<String, String[]> read = org.traincontrol.gui.TrainControlUI.whereTheTrainsAre(layout);
             java.util.Map<String, String> written = foldOf(layout, keptAt);
 
@@ -1166,7 +1166,7 @@ public class testATrainIsDispatchedOnce
 
             pairs++;
 
-            java.util.Map<Locomotive, org.traincontrol.automation.Point> keptAt = layout.getLastPointsReached();
+            java.util.Map<Locomotive, org.traincontrol.automation.Point> keptAt = layout.standingTrains().getLastPointsReached();
 
             if (!"OP".equals(nameOf(keptAt.get(x))) || !"OU".equals(nameOf(keptAt.get(y))))
             {
@@ -1279,7 +1279,7 @@ public class testATrainIsDispatchedOnce
     private static String keptReadAndWritten(Layout layout, java.lang.reflect.Method kept, String nameA, String nameB,
         String nameC) throws Exception
     {
-        java.util.Map<Locomotive, org.traincontrol.automation.Point> keptAt = layout.getLastPointsReached();
+        java.util.Map<Locomotive, org.traincontrol.automation.Point> keptAt = layout.standingTrains().getLastPointsReached();
 
         java.util.Map<String, String[]> read = org.traincontrol.gui.TrainControlUI.whereTheTrainsAre(layout);
 

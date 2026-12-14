@@ -878,7 +878,7 @@ public class testWhyStuck
         assertTrue(layout.isABarredCopyOfAStation(barred), "precondition: the westbound copy is not a copy of the station"
             + " trains may not arrive at");
 
-        assertTrue(layout.canReachAnyDestination(barred), "precondition: the westbound copy reaches no station");
+        assertTrue(layout.standingTrains().canReachAnyDestination(barred), "precondition: the westbound copy reaches no station");
 
         layout.moveLocomotive(loc.getName(), "WS13 Platform (eastbound)", false);
 

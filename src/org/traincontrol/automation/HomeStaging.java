@@ -1258,7 +1258,7 @@ public final class HomeStaging
             // Only over the part of the edge the train lies on (OB-207), as `Layout.tailLiesOn` with the same fallback:
             // both sides must be described in places or nothing narrows.
             if (!edge.getPlaceIds().isEmpty() && !sharing.getPlaceIds().isEmpty()
-                && !Layout.tailLiesOn(edge, train, places))
+                && !StandingTrains.tailLiesOn(edge, train, places))
             {
                 continue;
             }
@@ -1268,7 +1268,7 @@ public final class HomeStaging
 
         // AND EVERY OTHER COPY OF THE SAME METAL, as `Layout.isPathClear` asks it: the rail into a turning copy
         // runs over the places of the rail into its plain twin, and is no lock partner of it.
-        return Layout.tailLiesOn(edge, train, places);
+        return StandingTrains.tailLiesOn(edge, train, places);
     }
 
     /**

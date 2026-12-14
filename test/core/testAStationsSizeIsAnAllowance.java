@@ -161,7 +161,7 @@ public class testAStationsSizeIsAnAllowance
             "the run into " + park.getName() + " does not cross " + SWITCH_BEHIND_PARK + ", so the switch the claims"
             + " below keep the tail off is not on it: " + edgeInto(park).getPlaceIds());
 
-        assertNotNull(layout.entrySideOf(edgeInto(park), park),
+        assertNotNull(layout.standingTrains().entrySideOf(edgeInto(park), park),
             "the run into " + park.getName() + " does not say which side it comes in by, so a train stood there has"
             + " no recorded arrival and the tail walk stops at the fork before it claims anything");
     }
@@ -342,7 +342,7 @@ public class testAStationsSizeIsAnAllowance
 
         berth.setLocomotive(standing);
 
-        berth.setArrivedFrom(layout.entrySideOf(approach, berth));
+        berth.setArrivedFrom(layout.standingTrains().entrySideOf(approach, berth));
 
         standing.setTrainLength(first + 2);
 
@@ -375,7 +375,7 @@ public class testAStationsSizeIsAnAllowance
 
         berth.setLocomotive(standing);
 
-        berth.setArrivedFrom(layout.entrySideOf(approach, berth));
+        berth.setArrivedFrom(layout.standingTrains().entrySideOf(approach, berth));
 
         standing.setTrainLength(2);
 
@@ -468,7 +468,7 @@ public class testAStationsSizeIsAnAllowance
 
         // Which way it came in, as a train that really arrived would have recorded: the park is reached by more than
         // one road and the walk stops at the fork without it.
-        park.setArrivedFrom(layout.entrySideOf(edgeInto(park), park));
+        park.setArrivedFrom(layout.standingTrains().entrySideOf(edgeInto(park), park));
 
         standing.setTrainLength(units);
 
@@ -512,7 +512,7 @@ public class testAStationsSizeIsAnAllowance
         for (Edge edge : layout.getEdges())
         {
             if (edge.getEnd() == point && edge.getPlaceIds().contains(via.toString())
-                && layout.entrySideOf(edge, point) != null)
+                && layout.standingTrains().entrySideOf(edge, point) != null)
             {
                 return edge;
             }

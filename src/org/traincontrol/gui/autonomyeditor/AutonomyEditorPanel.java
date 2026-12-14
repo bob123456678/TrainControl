@@ -2316,7 +2316,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         {
             org.traincontrol.automation.Point on = pointOnTheLayout(now, target);
 
-            if (on != null) on.setArrivedAlong(names == null ? null : now.roadNamed(names));
+            if (on != null) on.setArrivedAlong(names == null ? null : now.standingTrains().roadNamed(names));
         }
 
         setupChanged();

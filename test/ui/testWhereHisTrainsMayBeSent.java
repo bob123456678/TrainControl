@@ -1062,7 +1062,7 @@ public class testWhereHisTrainsMayBeSent
         SwingUtilities.invokeAndWait(() ->
         {
             copy.setLocomotive(parked);
-            copy.setArrivedFrom(railway().entrySideOf(cameIn, copy));
+            copy.setArrivedFrom(railway().standingTrains().entrySideOf(cameIn, copy));
             copy.setArrivedAlong(java.util.Arrays.asList(cameIn));
         });
 

@@ -143,7 +143,7 @@ public class testATrainDoesNotRunIntoItsOwnTail
         train.setTrainLength(length);
 
         atBottomSecondary.setLocomotive(train);
-        atBottomSecondary.setArrivedFrom(layout.entrySideOf(downRampDown, atBottomSecondary));
+        atBottomSecondary.setArrivedFrom(layout.standingTrains().entrySideOf(downRampDown, atBottomSecondary));
         atBottomSecondary.setArrivedAlong(Arrays.asList(intoRampDown, downRampDown));
     }
 
@@ -559,7 +559,7 @@ public class testATrainDoesNotRunIntoItsOwnTail
         train.setTrainLength(5);
 
         atTunnel.setLocomotive(train);
-        atTunnel.setArrivedFrom(layout.entrySideOf(fromTunnelPre, atTunnel));
+        atTunnel.setArrivedFrom(layout.standingTrains().entrySideOf(fromTunnelPre, atTunnel));
         atTunnel.setArrivedAlong(Arrays.asList(fromTunnelPre));
 
         try
