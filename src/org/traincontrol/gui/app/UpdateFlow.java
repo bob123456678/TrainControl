@@ -3,14 +3,18 @@ package org.traincontrol.gui.app;
 import java.awt.Component;
 import java.awt.Dialog;
 import java.awt.Window;
+import java.io.BufferedReader;
 import java.io.File;
+import java.io.IOException;
 import java.lang.reflect.InvocationTargetException;
 import java.nio.file.Files;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.SwingUtilities;
 import javax.swing.Timer;
+import org.json.JSONObject;
 import static org.traincontrol.marklin.MarklinControlStation.RAW_VERSION;
+import org.traincontrol.marklin.file.CS2File;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.SelfUpdate;
 import org.traincontrol.util.Util;
@@ -61,6 +65,32 @@ public final class UpdateFlow
     {
         this.ui = ui;
         this.downloadUpdateMenuItem = downloadUpdateMenuItem;
+    }
+
+    /**
+     * Fetches the latest release info from github
+     * @param repo "username/repo_name"
+     * @throws java.io.IOException
+     */
+    public static JSONObject getLatestReleaseInfo(String repo) throws IOException, Exception
+    {
+        String apiUrl = "https://api.github.com/repos/" + repo + "/releases/latest";
+
+        StringBuilder content = new StringBuilder();
+
+        // Try-with-resources, so a bad response does not keep the connection (readLine can throw before a plain close).
+        try (BufferedReader in = CS2File.fetchURL(apiUrl))
+        {
+            String inputLine;
+
+            while ((inputLine = in.readLine()) != null)
+            {
+                content.append(inputLine);
+            }
+        }
+
+        // Parse the JSON response to get the tag_name
+        return new JSONObject(content.toString());
     }
 
     /**

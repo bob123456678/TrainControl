@@ -32,7 +32,7 @@ public class testASlowStationCannotHangTheWindow
 
     /** The station and network reads a window can call, and the window's own methods that reach one. */
     private static final Pattern STATION_READ = Pattern.compile(
-        "\\b(?:Util\\s*\\.\\s*(?:downloadFile|getLatestReleaseInfo)|CS2File\\s*\\.\\s*(?:fetchURL|fetchText|readPicture"
+        "\\b(?:Util\\s*\\.\\s*downloadFile|UpdateFlow\\s*\\.\\s*getLatestReleaseInfo|CS2File\\s*\\.\\s*(?:fetchURL|fetchText|readPicture"
         + "|ping)|CSDetect\\s*\\.\\s*\\w+)\\s*\\("
         + "|\\b(?:model|getModel\\(\\))\\s*\\.\\s*(?:syncWithCS2|getRenameProposals|getLocomotivesToRenameFromImport"
         + "|syncLayouts|refreshLayouts)\\s*\\(|(?<![\\w])(" + String.join("|", REACHES_A_READ) + ")\\s*\\(");
@@ -47,6 +47,7 @@ public class testASlowStationCannotHangTheWindow
         "LayoutFileActions.java#combineOnAWorker = OFF THE EVENT THREAD: its worker",
         "TrainControlUI.java#renderActiveLoc = OFF THE EVENT THREAD: the ImageLoaderLoc executor",
         "UpdateFlow.java#downloadTheUpdate = OFF THE EVENT THREAD: its own thread",
+        "UpdateFlow.java#getLatestReleaseInfo = OFF THE EVENT THREAD: its one caller, checkForUpdate's own thread",
         "LocomotiveIconActions.java#cropTheCentralStationPicture = OFF THE EVENT THREAD: BusyDialog.run's worker",
         "ManualSync.java#askAndApply = OFF THE EVENT THREAD: the pressed Sync's thread, since it answers through"
             + " invokeAndWait",

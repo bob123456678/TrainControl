@@ -2,7 +2,6 @@ package org.traincontrol.util;
 
 import java.awt.Desktop;
 import java.io.BufferedInputStream;
-import java.io.BufferedReader;
 import java.io.File;
 import java.io.FileOutputStream;
 import java.io.IOException;
@@ -24,7 +23,6 @@ import java.util.Locale;
 import java.util.Set;
 import java.util.function.IntConsumer;
 import org.json.JSONObject;
-import org.traincontrol.marklin.file.CS2File;
 
 /**
  * Helper functions
@@ -695,32 +693,6 @@ public class Util
     public static String parseReleaseURL(JSONObject gitHubReleaseInfo)
     {
         return gitHubReleaseInfo.getString("html_url");
-    }
-    
-    /**
-     * Fetches the latest release info from github
-     * @param repo "username/repo_name"
-     * @throws java.io.IOException 
-     */
-    public static JSONObject getLatestReleaseInfo(String repo) throws IOException, Exception
-    {
-        String apiUrl = "https://api.github.com/repos/" + repo + "/releases/latest";
-
-        StringBuilder content = new StringBuilder();
-
-        // Try-with-resources, so a bad response does not keep the connection (readLine can throw before a plain close).
-        try (BufferedReader in = CS2File.fetchURL(apiUrl))
-        {
-            String inputLine;
-
-            while ((inputLine = in.readLine()) != null)
-            {
-                content.append(inputLine);
-            }
-        }
-
-        // Parse the JSON response to get the tag_name
-        return new JSONObject(content.toString());
     }
     
     /**
