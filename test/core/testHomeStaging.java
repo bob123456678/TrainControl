@@ -935,7 +935,7 @@ public class testHomeStaging
         // The flag is set the same way, because the guard is on the RUN and not on staging: a normal
         // timetable run with capture on appended itself too, and its retries never give up, so it
         // never finished at all.  Excluding only staging fixed one of two identical entrances.
-        Method append = Layout.class.getDeclaredMethod(
+        Method append = org.traincontrol.automation.TimetableRun.class.getDeclaredMethod(
             "addTimetableEntry", Locomotive.class, List.class, long.class);
 
         Field executing = Layout.class.getDeclaredField("timetableExecuting");
@@ -946,7 +946,7 @@ public class testHomeStaging
 
         for (HomeStaging.Move move : layout.planReturnToHome().getMoves())
         {
-            append.invoke(layout, move.getLocomotive(), move.getPath(), 0L);
+            append.invoke(layout.timetable(), move.getLocomotive(), move.getPath(), 0L);
         }
 
         executing.setBoolean(layout, false);

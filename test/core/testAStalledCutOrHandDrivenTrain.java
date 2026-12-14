@@ -240,7 +240,7 @@ public class testAStalledCutOrHandDrivenTrain
             TimetablePath entry = new TimetablePath(j.train, j.path, 0);
 
             j.rail.setTimetable(Arrays.asList(entry));
-            j.rail.setTimetableSequential(oneAtATime);
+            j.rail.timetable().setTimetableSequential(oneAtATime);
 
             String waiting = I18n.f("autolayout.infoTimetableEntryNotYetExecutable", entry.toString());
 
@@ -797,7 +797,7 @@ public class testAStalledCutOrHandDrivenTrain
      * functions and the second's is under way: the first entry no longer reads as run, Start Timetable is not refused,
      * and the resumed run takes the first and third trains but not the second, whose entry has already run (FR-335).
      *
-     * MUTATION: in `Layout.executeTimetableInternal`, drop `if (!sends[i]) continue;`, and the resume sends FR330 97
+     * MUTATION: in `TimetableRun.executeTimetableInternal`, drop `if (!sends[i]) continue;`, and the resume sends FR330 97
      * again.
      */
     @Test(timeOut = 120000)
@@ -848,7 +848,7 @@ public class testAStalledCutOrHandDrivenTrain
             assertFalse(held.entry.isExecuted(), "the entry whose train never set off still reads as run, so a resume "
                 + "skips it");
 
-            TimetablePath refused = x.rail.aTrainNotAtItsStart();
+            TimetablePath refused = x.rail.timetable().aTrainNotAtItsStart();
 
             assertNull(refused, "Start Timetable is refused over " + (refused == null ? null : refused.getLoc()
                 .getName()) + ", whose entry has already run");
@@ -877,7 +877,7 @@ public class testAStalledCutOrHandDrivenTrain
      * A resumed timetable whose last two entries have already run, as a Force End inside a resume can leave it, ends
      * once the entry before them arrives, and not before: the last entry the run sends ends the run (FR-335).
      *
-     * MUTATION: in `Layout.executeTimetableInternal`, `while (!sends[last]) last--;` to `if (!sends[last]) last--;`,
+     * MUTATION: in `TimetableRun.executeTimetableInternal`, `while (!sends[last]) last--;` to `if (!sends[last]) last--;`,
      * and the run never ends.
      */
     @Test(timeOut = 120000)
@@ -912,7 +912,7 @@ public class testAStalledCutOrHandDrivenTrain
      * A one-at-a-time timetable resumed after its first entry ran runs the other two in turn, the third waiting for the
      * second to arrive, as before FR-335.
      *
-     * MUTATION: in `Layout.executeTimetableInternal`, `&& this.activeLocomotives.containsKey(previous.getLoc())` to
+     * MUTATION: in `TimetableRun.executeTimetableInternal`, `&& owner.activeLocomotives.containsKey(previous.getLoc())` to
      * `&& false`, and the third train sets off before the second arrives.
      */
     @Test(timeOut = 120000)
@@ -925,8 +925,8 @@ public class testAStalledCutOrHandDrivenTrain
      * And when the entry already run lies between the two to run, the third waits for the first to arrive, not for the
      * one skipped (FR-335).
      *
-     * MUTATION: in `Layout.executeTimetableInternal`, `containsKey(previous.getLoc())` to
-     * `containsKey(this.timetable.get(i - 1).getLoc())`, and the third train sets off before the first arrives.
+     * MUTATION: in `TimetableRun.executeTimetableInternal`, `containsKey(previous.getLoc())` to
+     * `containsKey(owner.timetable.get(i - 1).getLoc())`, and the third train sets off before the first arrives.
      */
     @Test(timeOut = 120000)
     public void testAOneAtATimeResumeSkipsAnEntryRunBetweenTheOthers() throws Exception
@@ -942,7 +942,7 @@ public class testAStalledCutOrHandDrivenTrain
             aJourney(a.rail, address + 2, "UA", "UB", "UC")));
 
         a.rail.setTimetable(Arrays.asList(all.get(0).entry, all.get(1).entry, all.get(2).entry));
-        a.rail.setTimetableSequential(true);
+        a.rail.timetable().setTimetableSequential(true);
 
         Journey skipped = all.remove(ran).ranItsEntry();
         Journey first = all.get(0);
@@ -975,7 +975,7 @@ public class testAStalledCutOrHandDrivenTrain
      * Start Timetable on a resume is refused over the first entry the run would send whose train is not at its start,
      * not over an entry already run; once every entry has run, the run starts afresh and all are judged (FR-335).
      *
-     * MUTATION: in `Layout.entriesTheRunSends`, `fresh || !this.timetable.get(i).isExecuted()` to `true`, and it is
+     * MUTATION: in `TimetableRun.entriesTheRunSends`, `fresh || !owner.timetable.get(i).isExecuted()` to `true`, and it is
      * refused over FR330 113.
      */
     @Test(timeOut = 120000)
@@ -988,13 +988,13 @@ public class testAStalledCutOrHandDrivenTrain
         x.rail.setTimetable(Arrays.asList(x.entry, y.entry, z.entry));
         z.atItsEnd();
 
-        assertSame(x.rail.aTrainNotAtItsStart(), z.entry, "Start Timetable is not refused over the third train, the "
+        assertSame(x.rail.timetable().aTrainNotAtItsStart(), z.entry, "Start Timetable is not refused over the third train, the "
             + "first the resume sends away from its start");
 
         x.entry.setExecutionTime(System.currentTimeMillis());
         z.entry.setExecutionTime(System.currentTimeMillis());
 
-        assertSame(x.rail.aTrainNotAtItsStart(), y.entry, "with every entry run, Start Timetable is not refused over "
+        assertSame(x.rail.timetable().aTrainNotAtItsStart(), y.entry, "with every entry run, Start Timetable is not refused over "
             + "the second train, away from its start");
     }
 
@@ -1002,7 +1002,7 @@ public class testAStalledCutOrHandDrivenTrain
      * Start Timetable is not refused over a train the run never sets off: the run stops at an entry through a station
      * trips must stop at, so neither that entry's train nor a later one's need stand at its start (D429).
      *
-     * MUTATION: in `Layout.entriesTheRunSends`, drop `if (sends[i] && whyEntryCannotRun(this.timetable.get(i)) !=
+     * MUTATION: in `TimetableRun.entriesTheRunSends`, drop `if (sends[i] && whyEntryCannotRun(owner.timetable.get(i)) !=
      * null) break;`, and it is refused over FR330 128.
      */
     @Test(timeOut = 120000)
@@ -1015,7 +1015,7 @@ public class testAStalledCutOrHandDrivenTrain
         x.rail.setTimetable(Arrays.asList(x.entry, y.entry, z.entry));
         x.rail.getPoint("YYB").setStopOnly(true);
 
-        TimetablePath refused = x.rail.aTrainNotAtItsStart();
+        TimetablePath refused = x.rail.timetable().aTrainNotAtItsStart();
 
         assertNull(refused, "Start Timetable is refused over " + (refused == null ? null : refused.getLoc().getName())
             + ", which the run never sets off: it stops at the entry through a stop-only station");
@@ -1034,7 +1034,7 @@ public class testAStalledCutOrHandDrivenTrain
      * A timetable built through the API that lists its two entries twice, out, home, out and home again, runs all four
      * legs: the entries a run sends are decided as it starts, not by stamps made while it runs (FR-335).
      *
-     * MUTATION: in `Layout.executeTimetableInternal`, `if (!sends[i]) continue;` to `if (ttp.isExecuted()) continue;`,
+     * MUTATION: in `TimetableRun.executeTimetableInternal`, `if (!sends[i]) continue;` to `if (ttp.isExecuted()) continue;`,
      * and the third leg is never sent.
      */
     @Test(timeOut = 120000)

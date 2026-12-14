@@ -867,9 +867,9 @@ public final class Journeys
                 loc.getName()
             );
             // And what its arrival is told, for a send by hand, so playback turns or keeps the train as recorded.
-            if (owner.addTimetableEntry(loc, path) && reversals != null && reversals != Layout.ALWAYS_REVERSE)
+            if (owner.timetable().addTimetableEntry(loc, path) && reversals != null && reversals != Layout.ALWAYS_REVERSE)
             {
-                owner.answerTheEntryRecorded(loc, path, turnsOnArrival(path.get(path.size() - 1).getEnd(), loc, reversals));
+                owner.timetable().answerTheEntryRecorded(loc, path, turnsOnArrival(path.get(path.size() - 1).getEnd(), loc, reversals));
             }
         }
 

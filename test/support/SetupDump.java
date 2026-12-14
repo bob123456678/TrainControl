@@ -366,7 +366,7 @@ public final class SetupDump
             if (!kept.isEmpty())
             {
                 stored.setTimetable(new ArrayList<>(kept));
-                stored.setTimetableSequential(true);
+                stored.timetable().setTimetableSequential(true);
 
                 lines.println(played(stored) + " " + whereTheyAre(stored, theirs));
 
@@ -420,7 +420,7 @@ public final class SetupDump
             if (!recorded.isEmpty())
             {
                 railway.setTimetable(recorded);
-                railway.setTimetableSequential(true);
+                railway.timetable().setTimetableSequential(true);
 
                 String outcome = played(railway);
 

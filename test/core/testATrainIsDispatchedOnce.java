@@ -2617,7 +2617,7 @@ public class testATrainIsDispatchedOnce
     private static void startReturnHome(Layout rail, Locomotive t, String from, String to, String thread)
     {
         rail.setTimetable(Arrays.asList(new org.traincontrol.automation.TimetablePath(t, through(rail, from, to), 0)));
-        rail.setTimetableSequential(true);
+        rail.timetable().setTimetableSequential(true);
 
         Thread executor = new Thread(rail::executeTimetable, thread);
         executor.setDaemon(true);
@@ -3068,7 +3068,7 @@ public class testATrainIsDispatchedOnce
             rail.setTimetable(Arrays.asList(entry));
 
             // ONE TRAIN AT A TIME, as Return Home's plan runs
-            rail.setTimetableSequential(true);
+            rail.timetable().setTimetableSequential(true);
 
             executor = new Thread(() -> rail.executeTimetable(), "a sequential timetable run");
             executor.setDaemon(true);

@@ -670,7 +670,7 @@ public class testADeclinedSetupEditSaysSoAndSurvivesTheExit
             // TURNED OFF ON THE RAILWAY, and a gesture on the diagram's menu rebuilds
             SwingUtilities.invokeAndWait(() ->
             {
-                railway.setTimetableSequential(false);
+                railway.timetable().setTimetableSequential(false);
                 ui.rebuildRunningLayoutFromSetup(false, null);
             });
 

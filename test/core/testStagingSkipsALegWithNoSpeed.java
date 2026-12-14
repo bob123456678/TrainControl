@@ -101,7 +101,7 @@ public class testStagingSkipsALegWithNoSpeed
         layout.setTimetable(entries);
 
         // One train at a time, as a staging run is; setTimetable clears the flag, so this comes after it.
-        layout.setTimetableSequential(true);
+        layout.timetable().setTimetableSequential(true);
 
         assertTrue(layout.isTimetableSequential(),
             "the sequential flag did not survive being set after setTimetable, so this exercises the "

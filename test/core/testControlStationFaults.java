@@ -284,7 +284,7 @@ public class testControlStationFaults
 
         assertTrue(layout.isValid(), "the fixture itself has to load: " + layout.getInvalidReason());
 
-        layout.setTimetableSequential(true);
+        layout.timetable().setTimetableSequential(true);
 
         Layout reloaded = Layout.fromJSON(layout.toJSON(), model);
 

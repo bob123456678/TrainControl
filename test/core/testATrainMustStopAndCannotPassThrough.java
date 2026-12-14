@@ -813,7 +813,7 @@ public class testATrainMustStopAndCannotPassThrough
      * The timetable: entries ending at the station and leaving it run to the end.  An entry recorded through the station
      * before it became stop-only stops the run at once and says why, with the train where it was and the entry kept.
      *
-     * MUTATION: take the rule out of `Layout.whyEntryCannotRun` and this fails: the run then spins until its stuck timer
+     * MUTATION: take the rule out of `TimetableRun.whyEntryCannotRun` and this fails: the run then spins until its stuck timer
      * and says the track is busy.
      */
     @Test

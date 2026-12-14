@@ -212,7 +212,7 @@ public class testAFailedDispatchSaysWhichKindItWas
      * claim on, and a stop pressed then counts, for full autonomy and for a timetable alike.
      *
      * MUTATION: in `Layout.takeTheClaim`, take out `this.running && `.  And: in
-     * `Layout.executeTimetableInternal`, take out the `stopLocomotives()` for no entry.
+     * `TimetableRun.executeTimetableInternal`, take out the `stopLocomotives()` for no entry.
      */
     @Test
     public void testAStopAfterTheClaimStartsNothing() throws Exception

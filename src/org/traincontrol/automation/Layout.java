@@ -182,7 +182,7 @@ public class Layout
      * Timetable entries alive, from before each thread starts until it leaves, plus the timetable's own dispatch loop.
      * Uncounted, a stopped run would read idle while an entry paused, and the entry would wake into the next run.
      */
-    private final java.util.concurrent.atomic.AtomicInteger timetableEntries =
+    final java.util.concurrent.atomic.AtomicInteger timetableEntries =
         new java.util.concurrent.atomic.AtomicInteger();
 
     /** Timetable pauses wait here so any stop wakes them.  Held only to wait or notify, never with another lock. */
@@ -193,7 +193,7 @@ public class Layout
      * the count read, so neither pair falls between the other's.  No journey takes it and neither holder waits inside
      * it except on `entryPause`, so the event thread making the Yes never waits behind a journey.
      */
-    private final Object stopLock = new Object();
+    final Object stopLock = new Object();
     
     // Volatile: set on the thread that loads or invalidates, read by every driving thread.
     private volatile boolean isValid = true;
@@ -263,7 +263,7 @@ public class Layout
     int maxLocInactiveSeconds = 0; // Locomotives that have not run for at least this many seconds will be prioritized
     // Volatile: read by every running train at every sensor, written on the event thread while trains run.
     volatile boolean atomicRoutes = true; // if false, routes will be unlocked as milestones are passed
-    private boolean timetableCapture = false;
+    boolean timetableCapture = false;
 
     // Staging plans are only valid executed one train at a time.  Set by loadReturnToHomeTimetable and
     // cleared by any other timetable load - see executeTimetable.
@@ -274,12 +274,12 @@ public class Layout
     volatile List<TimetablePath> timetableOnLoan = null;
 
     /** Why the last timetable run stopped at an entry it cannot run, or null. */
-    private volatile String timetableStoppedBecause;
+    volatile String timetableStoppedBecause;
 
     // Set for as long as executeTimetable is driving.  Capture records what the OPERATOR drives; a
     // timetable run recording itself appends to the very list being walked, and the dispatch loop
     // re-reads its own size.  Staging was only one of the two entrances into that.
-    private volatile boolean timetableExecuting = false;
+    volatile boolean timetableExecuting = false;
 
     // A staging entry that cannot run will not become runnable by waiting: nothing else is moving.  A
     // few retries ride out a sensor settling; beyond that the assumption is wrong and it must say so.
@@ -290,11 +290,11 @@ public class Layout
      */
     public static volatile long TIMETABLE_STUCK_MS = 180000;
 
-    private static final int STAGING_MAX_ATTEMPTS = 3;
-    private static final int STAGING_RETRY_PAUSE = 2000;
+    static final int STAGING_MAX_ATTEMPTS = 3;
+    static final int STAGING_RETRY_PAUSE = 2000;
 
     // How often executeTimetable checks whether the run it dispatched has actually finished
-    private static final int COMPLETION_POLL = 250;
+    static final int COMPLETION_POLL = 250;
     private int maxLatency = 0;
     int maxActiveTrains = 0;
 
@@ -388,6 +388,14 @@ public class Layout
         return journeys;
     }
 
+    private final TimetableRun timetableRun = new TimetableRun(this);
+
+    /** The timetable's run: recording its entries and sending them, each train on its own thread. */
+    public TimetableRun timetable()
+    {
+        return timetableRun;
+    }
+
     /**
      * Initialize the layout model 
      * @param control Reference to the CS2 controller
@@ -442,56 +450,6 @@ public class Layout
         }
     }
     
-    /**
-     * Adds a new locomotive to the timetable
-     */
-    boolean addTimetableEntry(Locomotive loc, List<Edge> path)
-    {
-        return addTimetableEntry(loc, path, System.currentTimeMillis());
-    }
-    
-    /**
-     * Adds a path to the history list
-     */
-    synchronized private boolean addTimetableEntry(Locomotive loc, List<Edge> path, long timestamp)
-    {
-        // Not while a timetable runs: the dispatch loop re-reads the list's size and would execute its own captures.
-        if (!path.isEmpty() && loc != null && this.timetableCapture && !this.timetableExecuting)
-        {
-            timetable.add(new TimetablePath(loc, path, timestamp)); 
-            
-            // Calculate the delay time
-            if (timetable.size() > 1)
-            {
-                TimetablePath second = timetable.get(timetable.size() - 1);
-                TimetablePath first = timetable.get(timetable.size() - 2);
-
-                // Stored on the later entry: the field is the delay BEFORE that entry runs.
-                second.setSecondsToNext(second.getExecutionTime() - first.getExecutionTime());
-            }
-            
-            return true;
-        }
-        
-        return false;
-    }
-    
-    /** Marks whether the arrival turns the train on the newest entry recorded for this train and path. */
-    synchronized void answerTheEntryRecorded(Locomotive loc, List<Edge> path, boolean turn)
-    {
-        for (int i = this.timetable.size() - 1; i >= 0; i--)
-        {
-            TimetablePath entry = this.timetable.get(i);
-
-            if (entry.getLoc() == loc && entry.getPath() == path)
-            {
-                entry.setTurnAtTheEnd(turn);
-
-                return;
-            }
-        }
-    }
-
     /**
      * Returns the timetable/path history
      */
@@ -1150,7 +1108,7 @@ public class Layout
         for (Locomotive active : this.activeLocomotives.keySet()) active.setSpeed(0);
     }
 
-    private final java.util.concurrent.atomic.AtomicInteger gracefulStops =
+    final java.util.concurrent.atomic.AtomicInteger gracefulStops =
         new java.util.concurrent.atomic.AtomicInteger();
     /** The Graceful Stop button's stop, counted under stopLock: a timetable starting sees it or is stopped by it. */
     public void stopGracefully()
@@ -1324,7 +1282,7 @@ public class Layout
      *
      * @return whether it waited, so the caller asks again whether its run still goes
      */
-    private boolean waitWhileThePowerIsOff()
+    boolean waitWhileThePowerIsOff()
     {
         boolean waited = false;
         boolean interrupted = false;
@@ -1370,7 +1328,7 @@ public class Layout
     }
 
     /** A timetable's pause between refusals, which any stop cuts short so the entry cannot wake into the next run. */
-    private void pauseUnlessStopped(long ms) throws InterruptedException
+    void pauseUnlessStopped(long ms) throws InterruptedException
     {
         final long until = System.currentTimeMillis() + ms;
 
@@ -1388,7 +1346,7 @@ public class Layout
     }
 
     /** pacedWait's pause: a random time between the operator's delays, or the poll where both are zero. */
-    private long pacedWaitMillis()
+    long pacedWaitMillis()
     {
         if (this.getMinDelay() == 0 && this.getMaxDelay() == 0) return COMPLETION_POLL;
 
@@ -2857,81 +2815,6 @@ public class Layout
     }
     
     /**
-     * Checks whether the timetable has any unfinished paths
-     */
-    private boolean timetableHasUnfinishedPaths()
-    {
-        // >= 0, matching the -1 sentinel: any non-negative index names a real unfinished entry
-        return getUnfinishedTimetablePathIndex() >= 0;
-    }
-  
-    /**
-     * Pauses between polls of a condition the dispatch loop is waiting on.
-     *
-     * Honors the operator's action delays, but never spins when both are zero.
-     *
-     * Any stop cuts it short, or the loop could live on into the next run.
-     */
-    private void pacedWait()
-    {
-        try
-        {
-            this.pauseUnlessStopped(this.pacedWaitMillis());
-        }
-        catch (InterruptedException e)
-        {
-            Thread.currentThread().interrupt();
-        }
-    }
-
-    /**
-     * Why this timetable entry can never run, or null: one the railway cannot build, or one recorded through a station
-     * trips must now stop at (FR-111).  Waiting would not help, so the run stops at it.  A leg of Return Home may pass.
-     */
-    private String whyEntryCannotRun(TimetablePath ttp)
-    {
-        if (!ttp.isRunnable()) return ttp.whyNotRunnable();
-
-        Point mustStopAt = ttp.isReturnHome() ? null : routeSearch.stopOnlyStationRunThrough(ttp.getPath());
-
-        return mustStopAt == null ? null : RouteSearch.whyNotThroughStopOnly(mustStopAt);
-    }
-
-    /** The entries a run started now sends, by index: those not yet run (all once each has), up to where it stops. */
-    private boolean[] entriesTheRunSends()
-    {
-        boolean[] sends = new boolean[this.timetable.size()];
-        boolean fresh = !this.timetableHasUnfinishedPaths();
-        for (int i = 0; i < sends.length; i++)
-        {
-            sends[i] = fresh || !this.timetable.get(i).isExecuted();
-            if (sends[i] && whyEntryCannotRun(this.timetable.get(i)) != null) break;
-        }
-
-        return sends;
-    }
-
-    /** The first entry the run would set off whose train is not at its start, or null: Start Timetable refuses it. */
-    public TimetablePath aTrainNotAtItsStart()
-    {
-        List<Locomotive> seen = new ArrayList<>();
-        boolean[] sends = entriesTheRunSends();
-
-        for (int i = 0; i < sends.length; i++)
-        {
-            TimetablePath ttp = this.timetable.get(i);
-            if (!sends[i] || seen.contains(ttp.getLoc()) || whyEntryCannotRun(ttp) != null) continue;
-
-            // Its start copy, or another copy of that square facing the same way (the entry may name the turning one)
-            if (journeys.pathFromWhereItStands(ttp.getPath(), ttp.getLoc()) == null) return ttp;
-
-            seen.add(ttp.getLoc());
-        }
-
-        return null;
-    }
-
-    /**
      * Executes the paths in the timetable.
      *
      * Blocks until every train has arrived, not merely until the last one has set off.
@@ -2970,7 +2853,7 @@ public class Layout
 
         try
         {
-            return executeTimetableInternal(stopsAtChoice, gracefulAtChoice);
+            return timetableRun.executeTimetableInternal(stopsAtChoice, gracefulAtChoice);
         }
         finally
         {
@@ -2978,320 +2861,6 @@ public class Layout
         }
     }
 
-    private boolean executeTimetableInternal(int stopsAtChoice, int gracefulAtChoice)
-    {
-        // With no entry no thread would give the claim back.
-        if (this.timetable.isEmpty())
-        {
-            this.stopLocomotives();
-            this.control.logf("autolayout.infoTimetableExecutionFinished");
-            return true;
-        }
-
-        this.timetableStoppedBecause = null;
-
-        // Not after a stop since the run was chosen: the counts are asked under stopLock, so no stop falls between.
-        synchronized (this.stopLock)
-        {
-            if (this.stopsOrdered.get() != stopsAtChoice || this.gracefulStops.get() != gracefulAtChoice)
-            {
-                this.stopLocomotives();
-
-                return true;
-            }
-        }
-
-        // No signal sweep: see runLocomotives.
-        
-        // Written from an entry's own thread, read here once they have all finished
-        final AtomicBoolean abandoned = new AtomicBoolean(false);
-
-        // Capture start time
-        long startTime = System.currentTimeMillis();
-
-        // Reset all timestamps in the timetable
-        if (!this.timetableHasUnfinishedPaths())
-        {
-            // this.control.log("Starting fresh timetable execution.");
-            
-            for (TimetablePath ttp : this.timetable)
-            {
-                ttp.setExecutionTime(0);
-            }
-        }
-        
-        // Resume after a graceful stop; clamped, since the index is -1 when nothing is unfinished.
-        int startIndex = Math.max(0, getUnfinishedTimetablePathIndex());
-
-        // Decided once here, since an entry listed twice is stamped by its first run; the last one sent ends the run.  On
-        // the run's own copy, as a deleted train's entries leave the live list (FR-335).
-        final boolean[] sends;
-        final List<TimetablePath> entries;
-        synchronized (this)
-        {
-            sends = entriesTheRunSends();
-            entries = new ArrayList<>(this.timetable);
-        }
-        int last = sends.length - 1;
-        while (!sends[last]) last--;
-        final int lastToRun = last;
-        final Runnable finish = () ->
-        {
-            synchronized (this.activeLocomotives)
-            {
-                this.stopLocomotives();
-            }
-            this.control.logf("autolayout.infoTimetableExecutionFinished");
-        };
-        TimetablePath previous = null;
-            
-        this.control.logf(
-            "autolayout.infoExecutionStartedFromIndex",
-            startIndex + 1
-        );        
-        
-        // The loop is counted while it dispatches, as each entry is (see timetableEntries).
-        this.timetableEntries.incrementAndGet();
-
-      try
-      {
-        for (int i = startIndex; i < entries.size(); i++)
-        {
-            TimetablePath ttp = entries.get(i);
-            if (!sends[i]) continue;
-            final int index = i;
-
-            // Until a graceful stop, or until this Layout is retired: nothing can stop a retired Layout after a reload.
-            while (this.running && this.isCurrentLayout())
-            {
-                // No entry started while the track power is off; the run waits, then asks again.
-                if (this.waitWhileThePowerIsOff()) continue;
-
-                if (previous != null && (System.currentTimeMillis() - startTime) < ttp.getSecondsToNext())
-                {
-                    this.control.logf(
-                        "autolayout.infoWaitingForNextTimetableEntry",
-                        (ttp.getSecondsToNext() - (System.currentTimeMillis() - startTime)) / 1000
-                    );
-                }
-                else if (previous != null && !previous.isExecuted())
-                {
-                    this.control.logf(
-                        "autolayout.infoWaitingForPreviousRouteToStart"
-                    );
-                }
-                else if (previous != null && this.timetableSequential
-                    && this.activeLocomotives.containsKey(previous.getLoc()))
-                {
-                    // Sequential mode waits for the train ahead to ARRIVE, not merely to set off
-                    this.control.logf(
-                        "autolayout.infoWaitingForPreviousRouteToFinish"
-                    );
-                }
-                else if (!this.timetable.contains(ttp))
-                {
-                    // Its train was deleted: skipped, and said as a saved entry naming a missing train is.
-                    this.control.logf("autolayout.warnTimetableEntry",
-                        I18n.f("autolayout.errorLocomotiveDoesNotExist", ttp.getLoc().getName()));
-                    if (index == lastToRun) finish.run();
-                    break;
-                }
-                else if (whyEntryCannotRun(ttp) != null)
-                {
-                    // A path through a point the railway does not have stops the run, and says why (Adam: "stop the
-                    // timetable run upon encountering an invalid path, and let the user know").
-                    this.control.logf("autolayout.errorTimetableEntryNotRun", ttp.toString(), whyEntryCannotRun(ttp));
-
-                    this.timetableStoppedBecause = whyEntryCannotRun(ttp);
-
-                    abandoned.set(true);
-
-                    synchronized (this.activeLocomotives)
-                    {
-                        this.stopLocomotives();
-                    }
-
-                    break;
-                }
-                else
-                {
-                    this.control.logf(
-                        "autolayout.infoStartingTimetableRoute",
-                        ttp.toString()
-                    );
-                    startTime = System.currentTimeMillis();
-
-                    // Counted before it starts, until it leaves (see timetableEntries).
-                    this.timetableEntries.incrementAndGet();
-
-                    new Thread(() ->
-                    {
-                      try
-                      {
-                        try
-                        {
-                            int attempts = 0;
-
-                            // When this entry first refused, so a parallel run can give up on time
-                            long refusingSince = 0;
-
-                            // The power's and the connection's epochs as this attempt began; see below.
-                            int powerAtAttempt = this.control.getPowerEpoch();
-                            int replacementsAtAttempt = this.control.getReplacementEpoch();
-
-                            while (this.running && !this.journeys.executePath(ttp.getPath(), ttp.getLoc(),
-                                ttp.getLoc().getPreferredSpeed(), ttp, journeys.playedBack(ttp), stopsAtChoice))
-                            {
-                                // A bad speed is not a busy track: skip this locomotive and say so, as runLocomotives
-                                // does.
-                                if (ttp.getLoc().getPreferredSpeed() < 1
-                                    || ttp.getLoc().getPreferredSpeed() > 100)
-                                {
-                                    this.control.logf("autolayout.errorFailedToRunLocomotive",
-                                        ttp.getLoc().getName());
-
-                                    // Stamped, or the next entry would wait forever on "the previous route has not
-                                    // started yet".
-                                    ttp.setExecutionTime(System.currentTimeMillis());
-
-                                    break;
-                                }
-
-                                // An attempt the power cut, or a connection being replaced held (FR-186), is no
-                                // refusal, nor the start of a parallel run's clock.
-                                boolean cut = this.control.getPowerEpoch() != powerAtAttempt || !this.control.getPowerState()
-                                    || this.control.isReplacingConnection()
-                                    || this.control.getReplacementEpoch() != replacementsAtAttempt;
-
-                                if (!cut)
-                                {
-                                    attempts++;
-
-                                    if (refusingSince == 0) refusingSince = System.currentTimeMillis();
-                                }
-
-                                // A parallel timetable gives up on time, a sequential one on attempts: the pause
-                                // between attempts follows the user's delay settings, so attempts would bound different
-                                // waits.
-                                boolean stuck = !cut && (this.timetableSequential
-                                    ? attempts >= STAGING_MAX_ATTEMPTS
-                                    : System.currentTimeMillis() - refusingSince >= TIMETABLE_STUCK_MS);
-
-                                if (stuck)
-                                {
-                                    // Nothing will free the path: stop and say so rather than spin.
-                                    this.control.logf(
-                                        this.timetableSequential
-                                            ? "autolayout.errorReturnToHomeEntryStuck"
-                                            : "autolayout.errorTimetableEntryStuck",
-                                        ttp.toString()
-                                    );
-
-                                    // Recorded so the caller can say so, rather than the operator
-                                    // having to notice a log line and work out that the run ended early
-                                    abandoned.set(true);
-
-                                    synchronized (this.activeLocomotives)
-                                    {
-                                        this.stopLocomotives();
-                                    }
-
-                                    break;
-                                }
-
-                                this.control.logf(
-                                    "autolayout.infoTimetableEntryNotYetExecutable",
-                                    ttp.toString()
-                                );
-
-                                // A pause any stop cuts short.  A sequential run is paced on its own, as the delay
-                                // settings may be zero.
-                                try
-                                {
-                                    this.pauseUnlessStopped(this.timetableSequential ? STAGING_RETRY_PAUSE
-                                        : this.pacedWaitMillis());
-                                }
-                                catch (InterruptedException ie)
-                                {
-                                    Thread.currentThread().interrupt();
-                                    break;
-                                }
-
-                                // Nor tried again with the power off; that wait is not refusing, so the giving-up clock
-                                // restarts.
-                                if (this.waitWhileThePowerIsOff()) refusingSince = 0;
-
-                                powerAtAttempt = this.control.getPowerEpoch();
-                                replacementsAtAttempt = this.control.getReplacementEpoch();
-                            }
-
-                            this.control.logf("autolayout.infoTimetablePathFinished");
-                        }
-                        // Throwable: an Error escaping here would skip the block below that clears `running`.
-                        catch (Throwable e)
-                        {
-                            this.control.logf(
-                                "autolayout.errorTimetableExecutionFailed",
-                                e.toString()
-                            );
-
-                            // Abandoned (OB-072), set before the trains are stopped, so the return never reports a
-                            // normal finish.
-                            abandoned.set(true);
-
-                            // Stop execution
-                            synchronized (this.activeLocomotives)
-                            {
-                                this.stopLocomotives();
-                            }
-
-                            control.log(e instanceof Exception ? (Exception) e : new Exception(e));
-                        }
-
-                        // When we are done, exit in this thread to avoid disrupting the final path
-                        if (index == lastToRun) finish.run();
-                      }
-                      finally
-                      {
-                        this.timetableEntries.decrementAndGet();
-                      }
-                    }).start();
-
-                    previous = ttp;
-                    break;
-                }  
-
-                this.pacedWait();
-            }                
-        }
-      }
-      finally
-      {
-        this.timetableEntries.decrementAndGet();
-      }
-
-        // Wait for every train to finish before returning, since callers re-enable their buttons on return.
-        // isCurrentLayout too: a fence-abandoned path leaves its entry on a retired Layout on purpose.
-        while (this.isRunning() && this.isCurrentLayout())
-        {
-            try
-            {
-                Thread.sleep(COMPLETION_POLL);
-            }
-            catch (InterruptedException e)
-            {
-                Thread.currentThread().interrupt();
-                break;
-            }
-        }
-
-        // Now the railway is idle, so say so: a turn recorded on a Return Home arrival would otherwise never be
-        // reconciled into the setup.  Not gated on `abandoned`: a run that gave up part way still moved trains.
-        announceRunFinished();
-
-        return !abandoned.get();
-    }
-    
     /**
      * If targetS88 is the nextS88 for the given locomotive, this method will wait until it isn't
      */
@@ -4165,15 +3734,6 @@ public class Layout
         return plan;
     }
         
-    /**
-     * Says whether the timetable's entries must run one at a time (each waits for the one before to arrive).
-     * setTimetable clears it; the application does not call this; tests use it to set the flag by hand.
-     */
-    public void setTimetableSequential(boolean sequential)
-    {
-        this.timetableSequential = sequential;
-    }
-
     /**
      * Whether the loaded timetable must run one train at a time: true only for a staging plan, built on a model in
      * which nothing else moves.

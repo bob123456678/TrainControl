@@ -16411,7 +16411,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                     return;
                 }
 
-                TimetablePath notThere = this.model.getAutoLayout().aTrainNotAtItsStart();
+                TimetablePath notThere = this.model.getAutoLayout().timetable().aTrainNotAtItsStart();
 
                 if (notThere != null)
                 {
