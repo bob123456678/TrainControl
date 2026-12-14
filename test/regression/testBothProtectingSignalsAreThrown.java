@@ -9,6 +9,7 @@ import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.PathLocks;
 import org.traincontrol.automation.Point;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Locomotive;
@@ -83,7 +84,7 @@ public class testBothProtectingSignalsAreThrown
 
         layout.getPoint("PLATFORM").setLocomotive(loc);
 
-        layout.refreshAllProtectingSignals();
+        layout.locks().refreshAllProtectingSignals();
 
         assertTrue(near.isSwitched(),
             "the first signal protecting an occupied platform was not thrown");
@@ -95,7 +96,7 @@ public class testBothProtectingSignalsAreThrown
         // And back, because a rule that only closes is half a rule
         layout.getPoint("PLATFORM").setLocomotive(null);
 
-        layout.refreshAllProtectingSignals();
+        layout.locks().refreshAllProtectingSignals();
 
         assertFalse(near.isSwitched(), "the first signal stayed red over an empty platform");
 
@@ -764,7 +765,7 @@ public class testBothProtectingSignalsAreThrown
 
         try
         {
-            layout.refreshAllProtectingSignals();
+            layout.locks().refreshAllProtectingSignals();
 
             assertTrue(exit.isSwitched(), "the created exit guard was not thrown over the occupied platform");
         }
@@ -831,8 +832,8 @@ public class testBothProtectingSignalsAreThrown
      * the protecting signal of the platform it left: both would be set from a railway no longer in use, over platforms
      * the new one may hold.  Retired by the arrival's own repaint callback, which runs after that check.
      *
-     * MUTATION: in `Layout.throwEntryGuard`, take out `|| !this.isCurrentLayout()`.  And: the same in
-     * `Layout.refreshProtectingSignal`.
+     * MUTATION: in `PathLocks.throwEntryGuard`, take out `|| !owner.isCurrentLayout()`.  And: the same in
+     * `PathLocks.refreshProtectingSignal`.
      */
     @Test
     public void testARailwayRetiredAsATrainArrivesThrowsNoSignal() throws Exception
@@ -1042,7 +1043,7 @@ public class testBothProtectingSignalsAreThrown
         {
             atDeparture[0] = aspectOver(layout, "TX T", loc, near);
 
-            heldAt[0] = layout.getActiveAccSettings().get(near);
+            heldAt[0] = layout.locks().getActiveAccSettings().get(near);
         });
 
         // The first start is the run being registered; the second, the train at TX M
@@ -1050,7 +1051,7 @@ public class testBothProtectingSignalsAreThrown
         {
             onTheWay[0] = aspectOver(layout, "TX T", loc, near);
 
-            heldAfter[0] = layout.getActiveAccSettings().get(near);
+            heldAfter[0] = layout.locks().getActiveAccSettings().get(near);
         });
 
         List<Edge> path = edgesAlong(layout, "TX T", "TX M", "TX B");
@@ -1174,7 +1175,7 @@ public class testBothProtectingSignalsAreThrown
         {
             atDeparture[0] = aspects();
 
-            farHeld[0] = layout.getActiveAccSettings().get(far);
+            farHeld[0] = layout.locks().getActiveAccSettings().get(far);
         });
 
         readAtTheSecondStart(layout, "OB-340 through watcher", () ->
@@ -1182,7 +1183,7 @@ public class testBothProtectingSignalsAreThrown
             onTheWay[0] = aspects();
 
             // every guard asked again, the journey still holding the platform
-            layout.refreshAllProtectingSignals();
+            layout.locks().refreshAllProtectingSignals();
 
             farAskedAgain[0] = far.isSwitched() ? "RED" : "GREEN";
         });
@@ -1245,9 +1246,9 @@ public class testBothProtectingSignalsAreThrown
         final java.util.function.Consumer<Locomotive> startWas = readAtRouteStart(loc, l ->
         {
             // Asked again while the route holds its edges, as another train's change would
-            layout.refreshAllProtectingSignals();
+            layout.locks().refreshAllProtectingSignals();
 
-            read[0] = aspects() + (Boolean.FALSE.equals(layout.getActiveAccSettings().get(far)) ? ", far held" : "");
+            read[0] = aspects() + (Boolean.FALSE.equals(layout.locks().getActiveAccSettings().get(far)) ? ", far held" : "");
         });
 
         try
@@ -1514,7 +1515,7 @@ public class testBothProtectingSignalsAreThrown
      * train's exit guard RED after the departure has set it GREEN, with Atomic Routes off (OB-340): the refresh reads
      * the holds and commands the signal as one step.
      *
-     * MUTATION: take the signal's lock out of `Layout.refreshOneSignal`, or out of the departure's GREEN in
+     * MUTATION: take the signal's lock out of `PathLocks.refreshOneSignal`, or out of the departure's GREEN in
      * `configureAndLockPath`, and the forced reading goes RED after the refresh.
      */
     @Test
@@ -1546,7 +1547,7 @@ public class testBothProtectingSignalsAreThrown
      * The same where the first edge out commands the shared guard GREEN itself, with Atomic Routes off (OB-340): the
      * edge's own command is sent under the signal's lock once the edge is taken.
      *
-     * MUTATION: take the signal's lock out of `Layout.configureEdge`'s command, and the forced reading goes RED after
+     * MUTATION: take the signal's lock out of `PathLocks.configureEdge`'s command, and the forced reading goes RED after
      * the refresh.
      */
     @Test
@@ -1651,7 +1652,7 @@ public class testBothProtectingSignalsAreThrown
         {
             handedOver.set(true);
 
-            java.util.Map<Accessory, Boolean> holds = layout.getActiveAccSettings();
+            java.util.Map<Accessory, Boolean> holds = layout.locks().getActiveAccSettings();
 
             read[0] = aspectOver(layout, "RR S", leaving, near) + ", " + (!holds.containsKey(near) ? "not held"
                 : holds.get(near) == null ? "held both ways" : holds.get(near) ? "held RED" : "held GREEN");
@@ -1701,7 +1702,7 @@ public class testBothProtectingSignalsAreThrown
             if (!Integer.valueOf(CS2Message.CMD_ACC_SWITCH).equals(m.getCommand()) || m.extractUID() != near.getUID()
                 || m.getData().length < 5 || m.getData()[4] != 1) return;
 
-            greens.add(Boolean.FALSE.equals(layout.getActiveAccSettings().get(near)) ? "held" : "not yet held");
+            greens.add(Boolean.FALSE.equals(layout.locks().getActiveAccSettings().get(near)) ? "held" : "not yet held");
         });
 
         Thread watcher = null;
@@ -1793,8 +1794,8 @@ public class testBothProtectingSignalsAreThrown
         try
         {
             java.lang.reflect.Method refresh =
-                Reflect.method(Layout.class, "refreshProtectingSignal", org.traincontrol.automation.Point.class);
-            refresh.invoke(layout, layout.getPoint(point));
+                Reflect.method(PathLocks.class, "refreshProtectingSignal", org.traincontrol.automation.Point.class);
+            refresh.invoke(layout.locks(), layout.getPoint(point));
 
             return "refreshed";
         }
@@ -1868,7 +1869,7 @@ public class testBothProtectingSignalsAreThrown
         final java.util.function.Consumer<Locomotive> startWas = readAtRouteStart(loc, l ->
         {
             read[0] = near.isSwitched() ? "RED" : "GREEN";
-            read[1] = layout.getActiveAccSettings().get(near);
+            read[1] = layout.locks().getActiveAccSettings().get(near);
         });
 
         List<Edge> path = edgesAlong(layout, "TX T", "TX M", "TX B");

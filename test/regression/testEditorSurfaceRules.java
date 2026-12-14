@@ -619,12 +619,12 @@ public class testEditorSurfaceRules
             "the route no longer asks the shared rule, so the two doors are working from different "
             + "definitions of the same question again.  Body: " + held);
 
-        // The rule the doors delegate to, declared once in the program, on Layout, where the doors reach it
+        // The rule the doors delegate to, declared once in the program, on PathLocks, where the doors reach it
         SourceOf.declaration("public boolean protectsAnOccupiedSquare(Accessory accessory)");
 
-        assertNotNull(org.traincontrol.automation.Layout.class.getMethod("protectsAnOccupiedSquare",
+        assertNotNull(org.traincontrol.automation.PathLocks.class.getMethod("protectsAnOccupiedSquare",
                 org.traincontrol.base.Accessory.class),
-            "the rule the doors delegate to is not on Layout, so one of them is carrying a copy");
+            "the rule the doors delegate to is not on PathLocks, so one of them is carrying a copy");
 
         // AND THE ASPECT IS PART OF THE RULE, not of one caller, so the keyboard can ask it without copying it:
         // dropping the direction would let every door warn about a click that sets a signal to danger.

@@ -575,7 +575,7 @@ public class testTrainsBySide
      * A set-off by turning whose switch does not confirm during the wait sends no turn: on a railway that switches
      * for real, Q stands back on the plain copy, unturned, its tail and route with it.
      *
-     * MUTATION: take `standBack` out of `Layout.handleMisconfiguredPath` and Q is left on the turning copy, unturned.
+     * MUTATION: take `standBack` out of `PathLocks.handleMisconfiguredPath` and Q is left on the turning copy, unturned.
      */
     @Test(timeOut = 120000)
     public void testASetOffWhoseSwitchDoesNotConfirmSendsNoTurn() throws Exception

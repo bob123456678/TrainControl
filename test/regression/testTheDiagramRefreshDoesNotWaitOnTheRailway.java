@@ -12,6 +12,7 @@ import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.PathLocks;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.gui.TrainControlUI;
@@ -168,7 +169,7 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
     {
         final Accessory accessory = anAccessoryAPathCommands();
 
-        final Object signalLock = Reflect.method(Layout.class, "signalLock", Accessory.class).invoke(layout, accessory);
+        final Object signalLock = Reflect.method(PathLocks.class, "signalLock", Accessory.class).invoke(layout.locks(), accessory);
 
         final CountDownLatch driverIsIn = new CountDownLatch(1);
         final CountDownLatch driverIsOut = new CountDownLatch(1);

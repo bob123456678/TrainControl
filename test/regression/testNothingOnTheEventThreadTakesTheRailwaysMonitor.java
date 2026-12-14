@@ -33,6 +33,9 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
     /** The railway, whose monitor this is about. */
     private static final File LAYOUT = new File("src/org/traincontrol/automation/Layout.java");
 
+    /** Layout's lock code, whose `synchronized (owner)` blocks take the same monitor. */
+    private static final File PATH_LOCKS = new File("src/org/traincontrol/automation/PathLocks.java");
+
     /**
      * The packages that draw the application: `gui` is where the event thread lives, and `automationui` is included
      * because the window asks the session constantly and from the event thread.
@@ -400,6 +403,17 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
         while (declared.find()) out.add(declared.group(1));
 
         for (String reaches : REACHES_THE_MONITOR) out.add(reaches);
+
+        // The members of PathLocks that take the railway's monitor, as a block on `owner` or as a declaration.
+        String locks = withoutComments(read(PATH_LOCKS));
+
+        Matcher owned = Pattern.compile("synchronized\\s*\\(\\s*owner\\s*\\)").matcher(locks);
+
+        while (owned.find()) out.add(memberAround(locks, owned.start()));
+
+        Matcher declaredThere = declared.pattern().matcher(locks);
+
+        while (declaredThere.find()) out.add(declaredThere.group(1));
 
         return out;
     }

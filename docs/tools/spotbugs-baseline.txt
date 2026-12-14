@@ -169,8 +169,8 @@ DE_MIGHT_IGNORE	org.traincontrol.gui.app.AboutPanel	linkLabelMouseClicked		2
 DE_MIGHT_IGNORE	org.traincontrol.gui.layout.DiagramExport	awaitTiles		1
 DM_BOXED_PRIMITIVE_FOR_COMPARE	org.traincontrol.gui.locomotive.LocomotiveStats	lambda$null		1
 DM_CONVERT_CASE	org.traincontrol.automation.Edge	validateConfigCommand		1
-DM_CONVERT_CASE	org.traincontrol.automation.Layout	configureEdge		1
-DM_CONVERT_CASE	org.traincontrol.automation.Layout	handleMisconfiguredPath		1
+DM_CONVERT_CASE	org.traincontrol.automation.PathLocks	configureEdge		1
+DM_CONVERT_CASE	org.traincontrol.automation.PathLocks	handleMisconfiguredPath		1
 DM_CONVERT_CASE	org.traincontrol.base.Accessory	accessoryTypeToPrettyString		1
 DM_CONVERT_CASE	org.traincontrol.base.Accessory	stringToAccessoryDecoderType		1
 DM_CONVERT_CASE	org.traincontrol.base.CommandRow	oneOf		1
@@ -209,6 +209,7 @@ EI_EXPOSE_REP	org.traincontrol.automation.Layout	getActivateRouteIDs	activateRou
 EI_EXPOSE_REP	org.traincontrol.automation.Layout	getActiveLocomotives	activeLocomotives	1
 EI_EXPOSE_REP	org.traincontrol.automation.Layout	getLocomotivesToRun	locomotivesToRun	1
 EI_EXPOSE_REP	org.traincontrol.automation.Layout	getTimetable	timetable	1
+EI_EXPOSE_REP	org.traincontrol.automation.Layout	locks	pathLocks	1
 EI_EXPOSE_REP	org.traincontrol.automation.Layout	standingTrains	standingTrains	1
 EI_EXPOSE_REP	org.traincontrol.automation.Layout$Destinations	getBarred	barred	1
 EI_EXPOSE_REP	org.traincontrol.automation.Layout$Destinations	getReasons	reasons	1
@@ -753,7 +754,7 @@ SE_NO_SUITABLE_CONSTRUCTOR	org.traincontrol.marklin.MarklinLocomotive			1
 SE_NO_SUITABLE_CONSTRUCTOR	org.traincontrol.marklin.MarklinRoute			1
 SE_TRANSIENT_FIELD_NOT_RESTORED	org.traincontrol.gui.autonomyeditor.StationPicture		next	1
 SE_TRANSIENT_FIELD_NOT_RESTORED	org.traincontrol.gui.autonomyeditor.StationPicture		nextMarks	1
-SIC_INNER_SHOULD_BE_STATIC	org.traincontrol.automation.Layout$EdgeConfigurationState			1
+SIC_INNER_SHOULD_BE_STATIC	org.traincontrol.automation.PathLocks$EdgeConfigurationState			1
 SIC_INNER_SHOULD_BE_STATIC	org.traincontrol.automation.RouteSearch$PointPath			1
 SIC_INNER_SHOULD_BE_STATIC	org.traincontrol.gui.autonomy.TimetableContextMenu$RightClickMenu			1
 SIC_INNER_SHOULD_BE_STATIC	org.traincontrol.gui.layout.LayoutLabel$EmptyIcon			1
@@ -795,9 +796,9 @@ SIO_SUPERFLUOUS_INSTANCEOF	org.traincontrol.marklin.MarklinLocomotive	isSimultan
 SIO_SUPERFLUOUS_INSTANCEOF	org.traincontrol.marklin.file.CS2File	parseRoutesCS3		1
 SKIPPED_CLASS_TOO_BIG	org.traincontrol.gui.TrainControlUI			1
 SS_SHOULD_BE_STATIC	org.traincontrol.marklin.MarklinLocomotive		resourcePath	1
-ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD	org.traincontrol.automation.Layout	configureEdge	lastError	1
 ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD	org.traincontrol.automation.Layout	invalidate	lastError	1
 ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD	org.traincontrol.automation.Layout	makeCurrent	layoutVersion	1
+ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD	org.traincontrol.automation.PathLocks	configureEdge	lastError	1
 ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD	org.traincontrol.automation.RouteSearch	logPathError	lastError	1
 ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD	org.traincontrol.marklin.MarklinAccessory	parseMessage	echoes	1
 ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD	org.traincontrol.marklin.MarklinAccessory	parseMessage	lastEchoed	1
@@ -857,9 +858,9 @@ THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.model.ViewListener	
 THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.model.ViewListener	exportRoutes		1
 THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.model.ViewListener	getLocomotivesToRenameFromImport		1
 THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.model.ViewListener	getRenameProposals		1
-THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.automation.Layout	configureAndLockPath		1
 THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.automation.Layout	executePath		1
 THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.automation.LayoutFile$ConfigurationFile	lambda$readEdge		1
+THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.automation.PathLocks	configureAndLockPath		1
 THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.automationui.AutonomyCompanionStore	load		1
 THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.automationui.AutonomyCompanionStore	restoreSetup		1
 THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.gui.Startup	onTheEventThread		1
