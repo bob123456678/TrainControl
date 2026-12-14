@@ -978,7 +978,7 @@ public class TileAnnotation
         double wing = Math.max(2.5, span / 7.0);
         double depth = Math.max(3.0, span / 5.0);
 
-        // Midway between a straight rail (2/15 of the square either side of its middle) and the square's edge (OB-607).
+        // About midway between a straight rail (2/15 of the square either side of its middle) and the square's edge.
         double offset = span * 5 / 16.0;
 
         // Nearer the middle where two share a corner (MT-714), so chevrons on a double curve do not touch, and not

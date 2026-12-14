@@ -214,6 +214,9 @@ public class testDiagramLooksRight
                 onTheRun.add(tile.getX() + "," + tile.getY());
             }
 
+            // The export lays its grid out in a plain panel, whose flow layout sets it in by its gaps (OB-607)
+            java.awt.FlowLayout flow = (java.awt.FlowLayout) new javax.swing.JPanel().getLayout();
+
             for (int y = 0; y < drawn.getHeight(); y++)
             {
                 for (int x = 0; x < drawn.getWidth(); x++)
@@ -222,7 +225,7 @@ public class testDiagramLooksRight
 
                     if (now == bare.getRGB(x, y) || !isRunInk(now)) continue;
 
-                    String square = (x / 60) + "," + (y / 60);
+                    String square = Math.floorDiv(x - flow.getHgap(), 60) + "," + Math.floorDiv(y - flow.getVgap(), 60);
 
                     if (!onTheRun.contains(square)) strayed++;
 
