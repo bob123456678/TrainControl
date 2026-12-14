@@ -44,7 +44,6 @@ public class testNoNewCopies
         "ApplicationLook:2 (209)",
         "AutonomyBuilder:1,AutonomyChecks:1 (75)",
         "AutonomyCompanionStore:2 (65)",
-        "AutonomyCompanionStore:2 (64)",
         "AutonomyEditorPanel:2 (66)",
         "AutonomySession:2 (76)",
         "AutonomySession:2 (70)",
@@ -66,6 +65,7 @@ public class testNoNewCopies
         "NodeAnd:1,NodeOr:1 (80)",
         "RouteCommand:2 (105)",
         "RowIcons:2 (64)",
+        "StoreCollections:2 (64)", // moved from the companion store (FR-343 C2)
         "TileAnnotation:1,TileOverlay:1 (101)",
         "TileAnnotation:3,TileOverlay:1 (86)",
         "TileGraph:1,TilePorts:1 (80)",
