@@ -419,7 +419,7 @@ public class testAutonomyPathValidation
         assertFalse(result, "configureAndLockPath must return false when the path cannot be confirmed");
 
         // On time: the path's own switches answering in the wrong state do not count as a busy station (OB-425).
-        // MUTATION: in `Layout.validatePathActuation`, extend the deadline for every echo; this waits out the cap.
+        // MUTATION: in `PathLocks.validatePathActuation`, extend the deadline for every echo; this waits out the cap.
         assertTrue(System.currentTimeMillis() - start < 3000,
             "a path switched back by someone else must fail at its first deadline, not after the busy-station cap");
 
@@ -438,7 +438,7 @@ public class testAutonomyPathValidation
      * A station still answering is waited for (OB-425): a CS3 switches one accessory at a time, about a second each,
      * so a path's three switches come back one by one after another train's backlog, long after
      * PATH_VALIDATION_MS * (switches + 1).
-     * MUTATION: in `Layout.validatePathActuation`, extend the deadline only for echoes of accessories not on the path;
+     * MUTATION: in `PathLocks.validatePathActuation`, extend the deadline only for echoes of accessories not on the path;
      * the third switch lands after it.
      */
     @Test
@@ -455,7 +455,7 @@ public class testAutonomyPathValidation
 
     /**
      * The wait has an end: a station busy for good with other accessories fails the path at PATH_VALIDATION_BUSY_MAX.
-     * MUTATION: drop the `Math.min` with the cap in `Layout.validatePathActuation`; it waits as long as the station
+     * MUTATION: drop the `Math.min` with the cap in `PathLocks.validatePathActuation`; it waits as long as the station
      * is busy.
      */
     @Test
@@ -472,7 +472,7 @@ public class testAutonomyPathValidation
      * A path that gave up behind a busy station (OB-425) leaves its switch command queued there, and the station still
      * carries it out later.  A path needing that switch the other way must not start on the switch's old echo, nor on
      * the late one, but only on the echo of its own command (OB-567).
-     * MUTATION: drop `acc.forgetConfirmation()` in `Layout.handleMisconfiguredPath`; path B starts at once.
+     * MUTATION: drop `acc.forgetConfirmation()` in `PathLocks.handleMisconfiguredPath`; path B starts at once.
      */
     @Test
     public void testALateSwitchCommandCannotThrowATurnoutUnderALaterTrain() throws Exception
@@ -545,7 +545,7 @@ public class testAutonomyPathValidation
     /**
      * A path whose own echo never comes still gives up at the cap, and its switches lose their confirmation too, even
      * one an older echo had confirmed at the position it asked for (OB-567).
-     * MUTATION: drop `acc.forgetConfirmation()` in `Layout.handleMisconfiguredPath`; the old echo still counts.
+     * MUTATION: drop `acc.forgetConfirmation()` in `PathLocks.handleMisconfiguredPath`; the old echo still counts.
      */
     @Test
     public void testAPathThatGivesUpLeavesItsSwitchesUnconfirmed() throws Exception
@@ -673,7 +673,7 @@ public class testAutonomyPathValidation
 
     /**
      * A failed path names only its switches really unconfirmed, not a confirmed one it commands on two edges (OB-567).
-     * MUTATION: in `Layout.handleMisconfiguredPath`, forget each switch inside the naming loop; the repeated switch is
+     * MUTATION: in `PathLocks.handleMisconfiguredPath`, forget each switch inside the naming loop; the repeated switch is
      * named for having been forgotten at its first edge.
      */
     @Test
@@ -707,7 +707,7 @@ public class testAutonomyPathValidation
     /**
      * A Stop at the station ends the wait at once, rather than after the station's backlog, and the train goes back
      * unrun without counting against the accessories.
-     * MUTATION: in `Layout.validatePathActuation`, take `this.control.getPowerEpoch() != power` out of the loop's test;
+     * MUTATION: in `PathLocks.validatePathActuation`, take `owner.control.getPowerEpoch() != power` out of the loop's test;
      * the wait runs on.  Or call `handleMisconfiguredPath` whatever ended the wait; the failure is counted.
      */
     @Test
@@ -728,7 +728,7 @@ public class testAutonomyPathValidation
 
     /**
      * And so does stopping every train where it is, as a reload or an Unload does.
-     * MUTATION: in `Layout.validatePathActuation`, take `this.stopsOrdered.get() != stops` out of the loop's test.
+     * MUTATION: in `PathLocks.validatePathActuation`, take `owner.stopsOrdered.get() != stops` out of the loop's test.
      */
     @Test
     public void testStoppingEveryTrainEndsTheWait() throws Exception

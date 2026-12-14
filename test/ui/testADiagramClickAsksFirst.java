@@ -424,7 +424,7 @@ public class testADiagramClickAsksFirst
 
         assertTrue(model.isAutonomyRunning(), "precondition: autonomy is running");
 
-        assertTrue(layout.clearsProtection(signal, true), "precondition: green would clear the protection");
+        assertTrue(layout.locks().clearsProtection(signal, true), "precondition: green would clear the protection");
 
         return signal;
     }

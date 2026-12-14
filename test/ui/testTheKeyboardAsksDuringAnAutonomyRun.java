@@ -311,7 +311,7 @@ public class testTheKeyboardAsksDuringAnAutonomyRun
         if (!model.isAutonomyRunning()) layout.runLocomotives();
 
         assertTrue(model.isAutonomyRunning(), "precondition: autonomy is not running");
-        assertTrue(layout.clearsProtection(accessory(PROTECTING), true), "precondition: green would clear a protection");
+        assertTrue(layout.locks().clearsProtection(accessory(PROTECTING), true), "precondition: green would clear a protection");
     }
 
     @SuppressWarnings("rawtypes")

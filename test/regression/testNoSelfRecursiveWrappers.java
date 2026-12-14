@@ -475,6 +475,8 @@ public class testNoSelfRecursiveWrappers
      * name - for the static delegators, which reach it as `Class.method(`.
      */
     private static final String[][] LAYOUT_HELPERS = {
+        { "pathLocks", "src/org/traincontrol/automation/PathLocks.java",
+            org.traincontrol.automation.PathLocks.class.getSimpleName() },
         { "layoutExplanations", "src/org/traincontrol/automation/LayoutExplanations.java", "LayoutExplanations" },
         { "standingTrains", "src/org/traincontrol/automation/StandingTrains.java", "StandingTrains" },
         // Static, handed to as `TrainFit.`; the members that read the railway through its field

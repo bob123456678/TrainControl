@@ -547,7 +547,7 @@ public final class LayoutLabel extends JLabel implements DeviceTile
                                             return;
                                         }
 
-                                        // And ask again, here, where the command goes: `Layout.refreshOneSignal` can
+                                        // And ask again, here, where the command goes: `PathLocks.refreshOneSignal` can
                                         // drive the same accessory from an occupancy change between the dialog and this
                                         // thread (a train arrives, protection sets the signal red, this sets it green
                                         // over an occupied platform).  Refused rather than re-asked, as asking would
@@ -1953,7 +1953,7 @@ public final class LayoutLabel extends JLabel implements DeviceTile
         if (!tcUI.getModel().isAutonomyRunning()) return false;
 
         // A tile toggles, so the click is about to command green exactly when the accessory is not straight now.  The
-        // rest of the question lives on `Layout.clearsProtection`, which the switch keyboard asks too.
-        return running.clearsProtection(accessory, !accessory.isStraight());
+        // rest of the question lives on `PathLocks.clearsProtection`, which the switch keyboard asks too.
+        return running.locks().clearsProtection(accessory, !accessory.isStraight());
     }
 }

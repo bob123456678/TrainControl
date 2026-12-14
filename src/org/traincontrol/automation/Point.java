@@ -617,7 +617,7 @@ public class Point
 
         // The signal follows the platform through this one door: red while claimed (OB-315, `Layout.onlyPassing`), green
         // when not, never red while an active path holds it green (OB-340).
-        if (this.layout != null) this.layout.refreshProtectingSignal(this);
+        if (this.layout != null) this.layout.locks().refreshProtectingSignal(this);
 
         // AND THE TAIL BELONGS TO THE TRAIN THAT LEFT.
         //
@@ -644,7 +644,7 @@ public class Point
     {
         assign(l);
 
-        if (this.layout != null) this.layout.refreshProtectingSignal(this);
+        if (this.layout != null) this.layout.locks().refreshProtectingSignal(this);
 
         return this;
     }

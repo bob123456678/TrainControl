@@ -1479,11 +1479,11 @@ public class testAutoLayout
 
         // THE CONTROL, and step 4 of the manual test: with the platform EMPTY, neither direction is a
         // question.  Without this, "asked when green" passes on a rule that asks about everything.
-        assertFalse(layout.clearsProtection(signal, true),
+        assertFalse(layout.locks().clearsProtection(signal, true),
             "control: with no train at the platform, turning its signal green was still a question - "
             + "so the rule is not about occupancy at all");
 
-        assertFalse(layout.clearsProtection(signal, false),
+        assertFalse(layout.locks().clearsProtection(signal, false),
             "control: with no train at the platform, turning its signal red was a question");
 
         layout.getPoint("MT256_PLATFORM").setLocomotive(train);
@@ -1491,19 +1491,19 @@ public class testAutoLayout
         try
         {
             // Step 3: green, with a train standing there.
-            assertTrue(layout.clearsProtection(signal, true),
+            assertTrue(layout.locks().clearsProtection(signal, true),
                 "turning a protecting signal GREEN with a train standing at the platform it protects "
                 + "was not a question.  That is the command that takes protection off, and it is the "
                 + "one the operator has to be asked about (MT-256)");
 
             // Step 2: red, with the same train standing there.
-            assertFalse(layout.clearsProtection(signal, false),
+            assertFalse(layout.locks().clearsProtection(signal, false),
                 "turning a protecting signal RED was a question.  That is doing what the protection "
                 + "mechanism would do anyway - the over-strictness WK3-B1 removed from the route door "
                 + "and this rule must not put back");
 
             // AND AN ACCESSORY THAT PROTECTS NOTHING is never a question, whichever way it is sent.
-            assertFalse(layout.clearsProtection(borrowedAccessory(1), true),
+            assertFalse(layout.locks().clearsProtection(borrowedAccessory(1), true),
                 "an accessory that protects no platform was treated as one, so every hand-switched "
                 + "turnout on the railway would raise a dialog");
         }
@@ -1513,7 +1513,7 @@ public class testAutoLayout
         }
 
         // And it stops asking the moment the train leaves.
-        assertFalse(layout.clearsProtection(signal, true),
+        assertFalse(layout.locks().clearsProtection(signal, true),
             "the train left and the signal is still protected, so the question outlives the train it "
             + "was about");
     }
@@ -1773,7 +1773,7 @@ public class testAutoLayout
         // And now the run begins.  No occupancy CHANGE is coming for this train - it was already
         // standing there - so the signal is only protected if starting a run asks every signal again.
         running(layout);
-        layout.refreshAllProtectingSignals();
+        layout.locks().refreshAllProtectingSignals();
 
         assertTrue(signal.isRed(),
             "the run started with a train already standing at the platform and its signal stayed "

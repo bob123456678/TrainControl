@@ -453,13 +453,13 @@ public class MarklinRoute extends Route
 
         // Each with the setting its path holds it at.  Adam: "make sure the code allows switching to the correct (same)
         // setting that autonomy is using"
-        java.util.Map<Accessory, Boolean> locked = railway.getActiveAccSettings();
+        java.util.Map<Accessory, Boolean> locked = railway.locks().getActiveAccSettings();
 
         if (locked == null) return null;
 
         // The signals protecting squares somebody is standing on, which getActiveAccs cannot see: a protecting signal
         // is usually driven separately, by occupancy, so a route could turn a platform's signal green with a train
-        // standing at it.  The rule lives in `Layout.protectsAnOccupiedSquare`.
+        // standing at it.  The rule lives in `PathLocks.protectsAnOccupiedSquare`.
 
         // By address AND protocol, which is how the route names it and how the station resolves it -
         // a bare address is ambiguous across decoder types on this railway.
@@ -485,11 +485,11 @@ public class MarklinRoute extends Route
         // protection may have set it red for a train standing beside another path's.
         boolean heldGreenAndShowing = Boolean.FALSE.equals(locked.get(accessory)) && !accessory.isSwitched();
 
-        if (!rc.getSetting() && railway.protectsAnOccupiedSquare(accessory) && !heldGreenAndShowing)
+        if (!rc.getSetting() && railway.locks().protectsAnOccupiedSquare(accessory) && !heldGreenAndShowing)
         {
             // Standing, or only reserved: a locked path reserves every point along it, so a platform holds this signal
             // red before any train is at it.  The refusal is the same either way; only what it says differs.
-            return new String[] {accessory.getName(), railway.protectsAStandingTrain(accessory)
+            return new String[] {accessory.getName(), railway.locks().protectsAStandingTrain(accessory)
                 ? "route.refusedSignalProtectingOccupiedPlatform" : "route.refusedSignalProtectingReservedPlatform"};
         }
 

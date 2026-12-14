@@ -40,24 +40,24 @@ public class testAccessory
     public void testReleasesAreOrderedBeforeThrows()
     {
         // A throw sorts AFTER a release, whatever the names say.
-        assertTrue(org.traincontrol.automation.Layout.releasesBeforeThrows(true, false, "A", "Z") > 0,
+        assertTrue(org.traincontrol.automation.PathLocks.releasesBeforeThrows(true, false, "A", "Z") > 0,
             "a throw sorted before a release, so a three-way could be driven into its diverging "
             + "position before the other half was released - a combination that routes nowhere");
 
-        assertTrue(org.traincontrol.automation.Layout.releasesBeforeThrows(false, true, "Z", "A") < 0,
+        assertTrue(org.traincontrol.automation.PathLocks.releasesBeforeThrows(false, true, "Z", "A") < 0,
             "a release sorted after a throw even with the names reversed, so the ordering is "
             + "following the name rather than the command");
 
         // WITHIN a group the name decides, so the order is stable rather than whatever the map
         // happened to iterate - two runs of the same path must issue the same commands in the same
         // sequence or a fault is reproducible only sometimes.
-        assertTrue(org.traincontrol.automation.Layout.releasesBeforeThrows(true, true, "A", "Z") < 0,
+        assertTrue(org.traincontrol.automation.PathLocks.releasesBeforeThrows(true, true, "A", "Z") < 0,
             "two throws are not ordered by name, so the sequence is not stable");
 
-        assertTrue(org.traincontrol.automation.Layout.releasesBeforeThrows(false, false, "Z", "A") > 0,
+        assertTrue(org.traincontrol.automation.PathLocks.releasesBeforeThrows(false, false, "Z", "A") > 0,
             "two releases are not ordered by name");
 
-        assertEquals(org.traincontrol.automation.Layout.releasesBeforeThrows(true, true, "A", "A"), 0,
+        assertEquals(org.traincontrol.automation.PathLocks.releasesBeforeThrows(true, true, "A", "A"), 0,
             "the same accessory does not compare equal to itself");
     }
 

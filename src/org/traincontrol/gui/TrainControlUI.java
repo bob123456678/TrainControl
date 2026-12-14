@@ -14332,7 +14332,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     /**
      * Whether a click on the switch keyboard may go to the railway, asking the operator when it may not: the same two
-     * questions the diagram tile and the route door ask (`getActiveAccs`, `Layout.clearsProtection`).  The direction
+     * questions the diagram tile and the route door ask (`getActiveAccs`, `PathLocks.clearsProtection`).  The direction
      * supplied is the half clicked, not the accessory's: a key SETS an absolute state (red is thrown), so the green
      * command is the one that leaves it clear.
      */
@@ -14398,7 +14398,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         boolean onAPath = layout.getActiveAccs().contains(accessory);
 
-        boolean protecting = layout.clearsProtection(accessory, !red);
+        boolean protecting = layout.locks().clearsProtection(accessory, !red);
 
         if (!onAPath && !protecting) return true;
 

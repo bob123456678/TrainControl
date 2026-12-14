@@ -340,9 +340,9 @@ public final class LayoutExplanations
                     if (switchedOff) continue;
 
                     // The same preview isPathClear makes: no command is sent
-                    Layout.EdgeConfigurationState validity = owner.new EdgeConfigurationState();
+                    PathLocks.EdgeConfigurationState validity = owner.locks().new EdgeConfigurationState();
 
-                    for (Edge e : path) owner.configureEdge(e, validity);
+                    for (Edge e : path) owner.locks().configureEdge(e, validity);
 
                     if (validity.configIsValid) return true;
                 }

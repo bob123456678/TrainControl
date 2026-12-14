@@ -18,6 +18,7 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.PathLocks;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 import support.Reflect;
@@ -138,11 +139,11 @@ public class testATrainIsDispatchedOnce
 
         Reflect.set(Layout.class, layout, "takingPath", claims);
 
-        java.lang.reflect.Method lock = Reflect.method(Layout.class,
+        java.lang.reflect.Method lock = Reflect.method(PathLocks.class,
             "configureAndLockPath", List.class, Locomotive.class, Layout.ReversalPolicy.class,
             org.traincontrol.automation.Point.class);
 
-        boolean locked = (boolean) lock.invoke(layout, theRoute(layout), train, thisRuns, null);
+        boolean locked = (boolean) lock.invoke(layout.locks(), theRoute(layout), train, thisRuns, null);
 
         try
         {

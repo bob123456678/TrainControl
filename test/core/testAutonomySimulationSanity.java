@@ -622,7 +622,7 @@ public class testAutonomySimulationSanity
             Accessory acc = model.getAccessoryByName(name);
             assertTrue(acc != null, "Accessory " + name + " should exist");
 
-            // MUTATION this catches: remove the accessory-command loop from Layout.configureEdge so autonomy never
+            // MUTATION this catches: remove the accessory-command loop from PathLocks.configureEdge so autonomy never
             // throws a switch.  A baseline of 0 (or a DB carried-over count instead of a delta) would stay >=
             // MIN_TOTAL_ACTUATIONS from whatever the operator's own restored LocDB already had at this address; the
             // delta since setUpClass does not.

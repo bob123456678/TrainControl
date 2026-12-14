@@ -288,11 +288,11 @@ public final class RouteSearch
     }
 
     /** The switch settings this route would set, previewed: no command is sent. */
-    private Layout.EdgeConfigurationState previewConfiguration(List<Edge> path)
+    private PathLocks.EdgeConfigurationState previewConfiguration(List<Edge> path)
     {
-        Layout.EdgeConfigurationState validity = owner.new EdgeConfigurationState();
+        PathLocks.EdgeConfigurationState validity = owner.locks().new EdgeConfigurationState();
 
-        for (Edge e : path) owner.configureEdge(e, validity);
+        for (Edge e : path) owner.locks().configureEdge(e, validity);
 
         return validity;
     }
@@ -567,7 +567,7 @@ public final class RouteSearch
             }
         }
 
-        Layout.EdgeConfigurationState validity = previewConfiguration(path);
+        PathLocks.EdgeConfigurationState validity = previewConfiguration(path);
 
         // Conflicting commands, or an accessory we lack: the path would not work, so it is not offered.
         if (!validity.configIsValid)
