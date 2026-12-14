@@ -67,15 +67,16 @@ public class testTheArchitectureDocNamesEveryPackage
 
     /**
      * The reading itself, on a fixture: only the Packages section's list lines count as listed, and a named package is
-     * the lower-case start of a code span whose first segment is a top package of `src/`.
+     * the lower-case start of a code span, on one line outside a fence, whose first segment is a top package of `src/`.
      *
-     * MUTATION: stop `listed` at a `### ` heading, or let `named` keep a capitalized segment, and this fails.
+     * MUTATION: stop `listed` at a `### ` heading, let `named` keep a capitalized segment, or read the spans of the
+     * lines joined, and this fails.
      */
     @Test
     public void testTheReadingOfTheDoc()
     {
-        List<String> fixture = Arrays.asList("## 1. Layers", "- `util` above", "## 2. Packages", "### Layer 1",
-            "- `base`: devices", "- `gui.util` (2 files)", "## 3. Doors", "- `model` below",
+        List<String> fixture = Arrays.asList("## 1. Layers", "```", "gui", "```", "- `util` above", "## 2. Packages",
+            "### Layer 1", "- `base`: devices", "- `gui.util` (2 files)", "## 3. Doors", "- `model` below",
             "`gui.util.Dialogs.owner` `org.traincontrol.base.DeviceTile` `core.testX` `docs/x.md` `gui.gone.Thing`");
 
         assertEquals(listed(fixture), new TreeSet<>(Arrays.asList("base", "gui.util")));
@@ -120,28 +121,32 @@ public class testTheArchitectureDocNamesEveryPackage
         return listed;
     }
 
-    /** Every code span's leading lower-case segments, `org.traincontrol.` dropped, when it starts with a top package. */
+    /** Each code span's leading lower-case segments, `org.traincontrol.` dropped, if it starts with a top package. */
     private static Set<String> named(List<String> doc, Set<String> folders)
     {
         Set<String> tops = folders.stream().map(name -> name.split("\\.")[0]).collect(Collectors.toSet());
         Set<String> named = new TreeSet<>();
-        Matcher span = CODE.matcher(String.join("\n", doc));
 
-        while (span.find())
+        for (String line : doc)
         {
-            String text = span.group(1).replaceFirst("^org\\.traincontrol\\.", "");
+            Matcher span = CODE.matcher(line.startsWith("```") ? "" : line);
 
-            if (!text.matches("[a-z]\\w*(\\.\\w+)*(\\(\\))?")) continue;
-
-            StringBuilder pkg = new StringBuilder();
-
-            for (String segment : text.split("\\."))
+            while (span.find())
             {
-                if (!Character.isLowerCase(segment.charAt(0))) break;
-                pkg.append(pkg.length() == 0 ? "" : ".").append(segment);
-            }
+                String text = span.group(1).replaceFirst("^org\\.traincontrol\\.", "");
 
-            if (tops.contains(pkg.toString().split("\\.")[0])) named.add(pkg.toString());
+                if (!text.matches("[a-z]\\w*(\\.\\w+)*(\\(\\))?")) continue;
+
+                StringBuilder pkg = new StringBuilder();
+
+                for (String segment : text.split("\\."))
+                {
+                    if (!Character.isLowerCase(segment.charAt(0))) break;
+                    pkg.append(pkg.length() == 0 ? "" : ".").append(segment);
+                }
+
+                if (tops.contains(pkg.toString().split("\\.")[0])) named.add(pkg.toString());
+            }
         }
 
         return named;
