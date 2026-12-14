@@ -9,7 +9,7 @@ must use.  Line counts were measured with `wc -l` on 2026-12-14 (about 170,000 l
 `regression.testThePackagesKeepTheirLayers` holds these layers, top to bottom:
 
 ```
-entry     TrainControl (the default package)                       may use everything
+entry     TrainControl (the default package)                       may use all but examples
 layer 6   gui                                                      the main window
 layer 5   gui.autonomy  gui.autonomyeditor  gui.layouteditor       the features
           gui.route  gui.locomotive  gui.accessory  gui.app
@@ -154,11 +154,11 @@ Only what the code or its comments say.
 | A message dialog | `gui.util.Dialogs`, called from the feature | `regression.testEveryDialogHasARealParent`, the feature's own test |
 | A menu item | the feature's menu class (`gui.autonomy.AutonomyMenu`, `gui.layout.LayoutMenus`, `gui.locomotive.LocomotiveMenuItems`); the menu bar itself is in the `.form` | `regression.testTheMenuBarIsWired`, `regression.testTheAutonomyAndRoutesMenusKeepTheirWiring` |
 | A bundle text in nine languages | `src/org/traincontrol/resources/messages*.properties` through `docs/tools/bundles.py` | `core.testMessageBundles`, `regression.testEveryMessageKeyIsAskedFor`, `core.testMessagesStayShort` |
-| A diagram arrow or badge | `automationui.TileAnnotation`, drawn by `gui.layout.LayoutLabel` | `core.testTheArrowsTellTheWholeStory`, `regression.testTheArrowsKeepTheirAim`, `ui.testDiagramLooksRight` |
+| A diagram arrow or badge | `automationui.TileAnnotation`, drawn by `gui.layout.LayoutLabel` | `core.testTheArrowsTellTheWholeStory`, `ui.testDiagramLooksRight` |
 | Station Settings | `gui.autonomyeditor.StationSettingsWindow`, `StationSettingsForm` | `ui.testStationSettingsWindow` (by methods, never whole), unit `testStationSettingsForm` |
 | The autonomy editor | `gui.autonomyeditor.AutonomyEditorPanel`, `EditorAutonomyMode`, `EditorTileMenus` | `ui.testTheAutonomyEditorWearsTheStandard`, `ui.testTheAutonomyEditorsBulkDoors`, unit `testEditorClicks` |
 | The track editor | `gui.layouteditor.LayoutEditor` | `ui.testTheTrackEditorByHand`, `ui.testTheEditorNamesItsShortcuts` |
-| Routing and path finding | `automation.Layout` (`pickPath`, `isPathClear`) | `core.testLayoutPickPath`, `regression.testFindRoute` |
+| Routing and path finding | `automation.Layout` (`pickPath`, `isPathClear`) | `core.testLayoutPickPath`, `core.testARouteIsFoundPastATerminus` |
 | Timetables | `automation.Layout`, `gui.autonomy.TimetableTab` | `core.testLayoutTimetable`, `regression.testTimetableCapture` |
 | Return Home | `automation.HomeStaging`, `gui.autonomy.ReturnHomeController` | `core.testHomeStaging`, `ui.testReturnHomeShowsItIsWorking` |
 | Starting and stopping autonomy | `gui.autonomy.AutonomyLifecycle` | `ui.testStartingAutonomyFromTheWindow` (by methods, never whole) |
@@ -170,7 +170,7 @@ Only what the code or its comments say.
 | A keyboard shortcut | the window or editor that owns the key | `regression.testNoTwoShortcutsShareAKey` |
 | Backup and restore | `gui.app.BackupAction`, `gui.app.RestoreAction` | `regression.testBackupArchiveNamesTheLayout` |
 | A public API method | `automation.Layout`, `automation.Edge`, `base.Locomotive`, `marklin.MarklinControlStation` (keep every public method: docs/refactoring.md) | `core.testTheApiExamplesRun`, a sample in `src/org/traincontrol/examples` |
-| A window test | `test/ui`, with the helpers in `test/support`; `docs/tools/newtest.py` does the bookkeeping | `regression.testEveryTestIsInTheBattery`, `regression.testSwitchingToACentralStationLayout` |
+| A window test | `test/ui`, with the helpers in `test/support`; `docs/tools/newtest.py` does the bookkeeping | `regression.testEveryTestIsInTheBattery` |
 | A unit test | `test/unit`, in the class's package folder for package-private members | `regression.testEveryTestIsInTheBattery` (what a unit test may not use) |
 | A new package | `src/org/traincontrol/...`, then a layer in `LAYERS` and a line in section 2 | `regression.testThePackagesKeepTheirLayers`, `regression.testTheArchitectureDocNamesEveryPackage` |
 
