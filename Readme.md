@@ -470,6 +470,8 @@ Tab icons provided by Freepik.
     - New Features
         - Autonomy
             - Ctrl+H over a station in the autonomy editor now opens its `Station Settings` with `Home locomotive` open; its `Another Locomotive...` row opens a list of all your locomotives with `Find`.
+            - The arrows showing which ways trains may arrive at a station are now all one size, sit at their own end of the track clear of the rails, and show on top of station names.  The autonomy editor's `Station Arrivals` view now shows them only at stations where a way in is closed, as the track diagram does.
+            - On an s88 double curve, only the curve with the sensor contact is now a station: trains on the other curve pass through without stopping.  Closed ways in and allowed trains saved for that other curve are ignored, with a note in the log, and removed the next time the setup is saved.
     - Bug Fixes
         - Autonomy
             - Fixed a bug where the first locomotive was already chosen, so `OK` used it, when you opened `Another Locomotive...` in the `Train` list on the `Train Placement` tab of `Station Settings`.
