@@ -623,7 +623,7 @@ public class testWhyStuck
         java.lang.reflect.Method dash = Reflect.method(org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus.class,
             "notChosenByAutonomy", org.traincontrol.automation.Point.class, org.traincontrol.base.Locomotive.class);
 
-        java.lang.reflect.Method rule = Reflect.method(Layout.class,
+        java.lang.reflect.Method rule = Reflect.method(org.traincontrol.automation.LayoutExplanations.class,
             "barredFromAutonomy", org.traincontrol.automation.Point.class, org.traincontrol.base.Locomotive.class);
 
         // Each case names itself, sets ONE thing, and puts it back.
@@ -661,7 +661,7 @@ public class testWhyStuck
 
                 try
                 {
-                    boolean barred = rule.invoke(layout, end, loc) != null;
+                    boolean barred = rule.invoke(layout.explanations(), end, loc) != null;
                     boolean marked = " -".equals(dash.invoke(null, end, loc));
 
                     assertEquals(marked, barred,
