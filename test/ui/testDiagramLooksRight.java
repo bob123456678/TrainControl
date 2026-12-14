@@ -5079,14 +5079,7 @@ public class testDiagramLooksRight
         station.setBounds(2 * size, 2 * size, size, size);
         grid.add(station);
 
-        org.traincontrol.gui.layout.StationCaption caption = new org.traincontrol.gui.layout.StationCaption();
-        caption.setFont(new java.awt.Font(org.traincontrol.gui.layout.StationCaption.LABEL_FONT, java.awt.Font.PLAIN,
-            size / 2));
-        caption.setText("TopMainR1Inter");
-        caption.setPill(true);
-        caption.setBackground(org.traincontrol.gui.layout.StationCaption.restingFill());
-        caption.setFont(caption.getFont().deriveFont(
-            caption.getFont().getSize2D() * org.traincontrol.gui.layout.StationCaption.FONT_SCALE));
+        org.traincontrol.gui.layout.StationCaption caption = aLongCaption(size);
 
         for (int view = 0; view < 3; view++)
         {
@@ -5142,16 +5135,7 @@ public class testDiagramLooksRight
                     int cx = 1 + square % 3, cy = 1 + square / 3 % 3;
                     boolean onEnd = square >= 9;
 
-                    // placed as LayoutGrid places a caption on the square (cx, cy)
-                    int back = onEnd ? 0 : size, up = onEnd ? size : 0;
-
-                    caption.setRotated(onEnd);
-                    caption.setTileGeometry(size, back, up,
-                        org.traincontrol.gui.layout.StationCaption.captionOffset(size, caption.lineHeight()));
-
-                    java.awt.Dimension wide = caption.getPreferredSize();
-
-                    caption.setBounds(cx * size - back, cy * size - up, wide.width, wide.height);
+                    placeCaption(caption, size, square);
                     grid.add(caption, 0);
 
                     BufferedImage under = paintedOn(java.awt.Color.WHITE, grid, 5 * size, 5 * size);
@@ -5175,6 +5159,160 @@ public class testDiagramLooksRight
         }
 
         return out;
+    }
+
+    /**
+     * A train on a station's square is drawn over its ways in where a caption lies over both (OB-610): trains cover
+     * arrows, also over a caption.  Every pixel where the train's solid ink meets a solid arrow under the pill keeps
+     * the train's color.
+     *
+     * MUTATION: swap the arrivals-over-captions and trains-over-captions loops in `LayoutGrid.newDiagramContainer`,
+     * and this fails.
+     */
+    @Test(timeOut = 240000)
+    public void testATrainCoversTheWaysInUnderACaption() throws Exception
+    {
+        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("painting a diagram needs a display");
+
+        int[] counts = new int[2];
+
+        // a straight station: on a curve the icon meets no arrow
+        for (int turned : new int[] {0, 1, 2, 3})
+        {
+            for (int size : new int[] {30, 60})
+            {
+                org.traincontrol.base.LayoutDiagramComponent c = new org.traincontrol.base.LayoutDiagramComponent(
+                    componentType.FEEDBACK, 2, 2, turned, 0, 12, 11,
+                    org.traincontrol.base.Accessory.accessoryDecoderType.MM2);
+                org.traincontrol.gui.layout.LayoutLabel.imageCache().putIfAbsent(c.getImageKey(size, false),
+                    c.getImage(size, false));
+
+                org.traincontrol.gui.layout.LayoutLabel station = Components.onTheEventThread(() ->
+                    new org.traincontrol.gui.layout.LayoutLabel(c, null, size, null, false));
+
+                // its picture is set in an invokeLater
+                Components.drain(5);
+
+                int[] each = Components.onTheEventThread(() -> arrowsOverTheTrain(c, station, size));
+                counts[0] += each[0];
+                counts[1] += each[1];
+            }
+        }
+
+        assertTrue(counts[0] > 0, "precondition: no caption placement put the train's ink on an arrow under the pill,"
+            + " so nothing below can mean anything");
+        assertEquals(counts[1], 0, "an arrow into the station is drawn over the train where a caption lies over both:"
+            + " " + counts[1] + " of " + counts[0] + " pixels lost the train's color (OB-610)");
+    }
+
+    /**
+     * For a train parked facing either way or running on a station with one way in barred, under the caption on each
+     * square round it: {pixels where the train's ink meets an arrow under the pill, those not in the train's color}.
+     */
+    private static int[] arrowsOverTheTrain(org.traincontrol.base.LayoutDiagramComponent c,
+        org.traincontrol.gui.layout.LayoutLabel station, int size)
+    {
+        org.traincontrol.automationui.TilePorts.Route road =
+            org.traincontrol.automationui.TilePorts.ports(c.getType(), c.getOrientation(), 0).get(0);
+        TileAnnotation.Badge badge =
+            new TileAnnotation.Badge(true, false, false, false, true, road.getA(), road.getB());
+        java.util.List<TileAnnotation.Arrival> ways = java.util.Arrays.asList(
+            new TileAnnotation.Arrival(road.getA(), true), new TileAnnotation.Arrival(road.getB(), false));
+
+        javax.swing.JPanel grid = org.traincontrol.gui.layout.LayoutGrid.newDiagramContainer();
+        grid.setLayout(null);
+        grid.setSize(5 * size, 5 * size);
+        station.setBounds(2 * size, 2 * size, size, size);
+        grid.add(station);
+
+        org.traincontrol.gui.layout.StationCaption caption = aLongCaption(size);
+        int[] counts = new int[2];
+        org.traincontrol.automationui.TileOverlay[] trains = {
+            org.traincontrol.automationui.TileOverlay.parked(road.getA()),
+            org.traincontrol.automationui.TileOverlay.parked(road.getB()),
+            new org.traincontrol.automationui.TileOverlay(org.traincontrol.automationui.TileOverlay.State.ACTIVE, true,
+                true, null)};
+
+        for (int square = 0; square < 18 * trains.length; square++)
+        {
+            placeCaption(caption, size, square % 18);
+            grid.add(caption, 0);
+
+            // none, arrows only, train only, both
+            BufferedImage[] shots = new BufferedImage[4];
+
+            for (int shot = 0; shot < 4; shot++)
+            {
+                station.setAutonomyAnnotation(new TileAnnotation(null, -1, false, badge, false, false, false, null,
+                    false, (shot & 1) == 1 ? ways : null));
+                station.setAutonomyOverlay((shot & 2) == 2 ? trains[square / 18] : null);
+                shots[shot] = paintedOn(java.awt.Color.WHITE, grid, 5 * size, 5 * size);
+            }
+
+            grid.remove(caption);
+
+            // the train alone, as the container draws it over the captions
+            BufferedImage icon = new BufferedImage(5 * size, 5 * size, BufferedImage.TYPE_INT_ARGB);
+            java.awt.Graphics2D g = icon.createGraphics();
+            station.paintTrainOverCaptions(g);
+            g.dispose();
+
+            java.awt.Rectangle pill = caption.drawnBounds();
+            pill.translate(caption.getX(), caption.getY());
+            pill = pill.intersection(station.getBounds());
+
+            for (int x = pill.x; x < pill.x + pill.width; x++)
+            {
+                for (int y = pill.y; y < pill.y + pill.height; y++)
+                {
+                    int none = shots[0].getRGB(x, y), arrow = shots[1].getRGB(x, y), train = shots[2].getRGB(x, y);
+                    boolean mark = false;
+
+                    for (int colour : new int[] {0xFFCD00, 0x3C2D00, 0x8C8C8C}) mark |= within(arrow, colour, 8);
+
+                    // the icon's solid ink, not a wash or an edge an arrow shows through
+                    boolean ink = icon.getRGB(x, y) >>> 24 >= 220;
+
+                    if (!mark || within(arrow, none, 64) || !ink || within(arrow, train, 64)) continue;
+
+                    counts[0]++;
+                    if (!within(shots[3].getRGB(x, y), train, 32)) counts[1]++;
+                }
+            }
+        }
+
+        return counts;
+    }
+
+    /** The long resting pill caption hiddenWaysIn puts round a station, at this square size. */
+    private static org.traincontrol.gui.layout.StationCaption aLongCaption(int size)
+    {
+        org.traincontrol.gui.layout.StationCaption caption = new org.traincontrol.gui.layout.StationCaption();
+        caption.setFont(new java.awt.Font(org.traincontrol.gui.layout.StationCaption.LABEL_FONT, java.awt.Font.PLAIN,
+            size / 2));
+        caption.setText("TopMainR1Inter");
+        caption.setPill(true);
+        caption.setBackground(org.traincontrol.gui.layout.StationCaption.restingFill());
+        caption.setFont(caption.getFont().deriveFont(
+            caption.getFont().getSize2D() * org.traincontrol.gui.layout.StationCaption.FONT_SCALE));
+
+        return caption;
+    }
+
+    /** Places the caption as LayoutGrid places one on a square round (2, 2): 0-8 flat, 9-17 on end, row by row. */
+    private static void placeCaption(org.traincontrol.gui.layout.StationCaption caption, int size, int square)
+    {
+        int cx = 1 + square % 3, cy = 1 + square / 3 % 3;
+        boolean onEnd = square >= 9;
+        int back = onEnd ? 0 : size, up = onEnd ? size : 0;
+
+        caption.setRotated(onEnd);
+        caption.setTileGeometry(size, back, up,
+            org.traincontrol.gui.layout.StationCaption.captionOffset(size, caption.lineHeight()));
+
+        java.awt.Dimension wide = caption.getPreferredSize();
+
+        caption.setBounds(cx * size - back, cy * size - up, wide.width, wide.height);
     }
 
     /** Whether two colors are within this many levels of each other in every channel. */
