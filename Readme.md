@@ -474,8 +474,8 @@ Tab icons provided by Freepik.
             - On an s88 double curve, only the curve with the sensor contact is now a station.  The other curve is plain track that trains pass along without stopping.
             - On an s88 double curve, switching the square out of service, its lists of which trains may run through, and letting trains turn around there now cover only the curve with the sensor contact.  Trains may run along the other curve.
             - A station on an s88 double curve whose track joins only the other curve is no longer a stop.
-            - Closed ways in and lists of trains saved for the other curve of an s88 double curve are ignored, and removed the next time the setup is saved.  A note in the log says so, and names each double curve switched out of service with track on its other curve, when the setup is opened or another configuration is made active.
-            - A train recorded on the other curve of an s88 double curve must be moved or placed again before autonomy sends anything, and a timetable step ending there is skipped.
+            - Closed ways in and lists of trains saved for the other curve of an s88 double curve are ignored, and removed the next time the setup is saved.  A note in the log says so, and names each double curve switched out of service with track at both ends of its other curve, when the setup is opened or another configuration is made active.
+            - A train recorded on the other curve of an s88 double curve must be moved or placed again before autonomy sends anything.  A timetable stops at a step ending there and says why in the log.
     - Bug Fixes
         - Autonomy
             - Fixed a bug where the first locomotive was already chosen, so `OK` used it, when you opened `Another Locomotive...` in the `Train` list on the `Train Placement` tab of `Station Settings`.
