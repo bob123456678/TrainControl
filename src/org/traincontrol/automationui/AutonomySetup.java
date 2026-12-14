@@ -1010,9 +1010,14 @@ public final class AutonomySetup
     /** As `configure`, then logs what the step's save queued (OB-611); without the window, not what its open queued. */
     private void configureAndSay(String named, Configure step) throws IOException
     {
+        configureAndSay(named, step, false);
+    }
+    /** Import keeps logging what the open queued, as before OB-611. */
+    private void configureAndSay(String named, Configure step, boolean saysTheOpen) throws IOException
+    {
         configure(named, s ->
         {
-            if (!(host instanceof Window)) s.takeSquaresBroughtToTheirArrows();
+            if (!saysTheOpen && !(host instanceof Window)) s.takeSquaresBroughtToTheirArrows();
             step.on(s);
             if (host.model() != null) for (String line : s.takeSquaresBroughtToTheirArrows()) host.model().log(line);
         });
@@ -1139,7 +1144,7 @@ public final class AutonomySetup
             String toLoad = AutonomySession.configurationToLoadAfterImport(inUse, typed);
             s.getStore().setActiveConfiguration(toLoad);
             if (!host.load(toLoad, true)) s.save();
-        });
+        }, true);
         return filled[0];
     }
     /** A file the Import takes; one unreadable or of another kind is refused, and an old autonomy.json is the menu's. */
