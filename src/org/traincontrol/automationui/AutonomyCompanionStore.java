@@ -1895,7 +1895,8 @@ public class AutonomyCompanionStore
         if (incoming == null) return 0;
 
         // THEIR PAGE IDS, mapped to mine BY NAME before merging (an export keys squares by the EXPORTER's ids, so their
-        // "Yard" (1) would land on my "Main" (1)); a name not here maps to nothing.  Only when both sides have ids.
+        // "Yard" (1) would land on my "Main" (1)); a name not here maps to nothing.  Only when both sides have ids (a
+        // OneDrive start has none).
         JSONObject theirPages = incoming.optJSONObject("pages");
 
         boolean iKnowMyPages = !pageIdToName.isEmpty() || !pageNamesWhenWritten.isEmpty();
