@@ -513,7 +513,7 @@ public class testLocomotiveIdentityPropagates
 
         // The timetable holds locomotives inside its entries rather than being keyed by one, so the shape above misses
         // it.
-        if (withoutComments(text).contains("private final List<TimetablePath> timetable"))
+        if (withoutComments(text).contains("final List<TimetablePath> timetable"))
         {
             out.add("timetable");
         }

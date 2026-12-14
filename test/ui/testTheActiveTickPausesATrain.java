@@ -11,6 +11,7 @@ import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.LayoutFile;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
@@ -514,8 +515,8 @@ public class testTheActiveTickPausesATrain
         assertEquals(who.isAutonomyPaused(), paused, name + ", " + word + " from its card's button, is not " + word + " "
             + after + " - the rebuild took the setup's older answer for a train nobody asked about (OB-343)");
 
-        assertEquals(Layout.pausedNamesOf(model).contains(name), paused, name + " is not " + word + " in the railway's list "
-            + after + ": " + Layout.pausedNamesOf(model));
+        assertEquals(LayoutFile.pausedNamesOf(model).contains(name), paused, name + " is not " + word + " in the railway's list "
+            + after + ": " + LayoutFile.pausedNamesOf(model));
 
         assertEquals(session.getPausedLocomotives().contains(name), paused, name + " is not " + word + " in the setup "
             + after + ": " + session.getPausedLocomotives());
@@ -2197,9 +2198,9 @@ public class testTheActiveTickPausesATrain
             assertFalse(session.getPausedLocomotives().contains(LISTED_TRAIN), activate + " left " + LISTED_TRAIN
                 + ", which is going, listed as paused in the setup: " + session.getPausedLocomotives());
 
-            assertTrue(session.getPausedLocomotives().isEmpty() && Layout.pausedNamesOf(model).isEmpty(), "trains are still"
+            assertTrue(session.getPausedLocomotives().isEmpty() && LayoutFile.pausedNamesOf(model).isEmpty(), "trains are still"
                 + " paused after " + activate + ": the setup lists " + session.getPausedLocomotives() + ", the railway "
-                + Layout.pausedNamesOf(model));
+                + LayoutFile.pausedNamesOf(model));
         }
         finally
         {

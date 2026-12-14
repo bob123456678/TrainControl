@@ -197,7 +197,7 @@ DM_EXIT	TrainControl	failed		1
 DM_EXIT	org.traincontrol.gui.app.RestoreAction	closeWithoutSaving		1
 DM_EXIT	org.traincontrol.marklin.MarklinControlStation	init		1
 DM_INVALID_MIN_MAX	org.traincontrol.gui.layouteditor.LayoutEditor	scrollable		1
-DM_STRING_TOSTRING	org.traincontrol.automation.Layout$ConfigurationFile	placeLocomotive		1
+DM_STRING_TOSTRING	org.traincontrol.automation.LayoutFile$ConfigurationFile	placeLocomotive		1
 DP_DO_INSIDE_DO_PRIVILEGED	org.traincontrol.util.Util	orderedJSON		1
 EI_EXPOSE_REP	org.traincontrol.automation.Edge	getConfigCommands	configCommands	1
 EI_EXPOSE_REP	org.traincontrol.automation.Edge	getEnd	end	1
@@ -582,7 +582,7 @@ RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE	org.traincontrol.gui.widgets.QuickFileC
 RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE	org.traincontrol.marklin.MarklinControlStation	parseAuto		1
 RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE	org.traincontrol.marklin.MarklinControlStation	parseAuto	autoLayout	1
 RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE	org.traincontrol.marklin.MarklinRoute	heldReason		1
-RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE	org.traincontrol.automation.Layout$ConfigurationFile	readPoint		1
+RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE	org.traincontrol.automation.LayoutFile$ConfigurationFile	readPoint		1
 RCN_REDUNDANT_NULLCHECK_WOULD_HAVE_BEEN_A_NPE	org.traincontrol.gui.layouteditor.LayoutEditor	editAddress	layout	1
 RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN	org.traincontrol.gui.TrainControlUI$KeyShortcuts$Row	stroke	alt	1
 RC_REF_COMPARISON_BAD_PRACTICE_BOOLEAN	org.traincontrol.gui.TrainControlUI$KeyShortcuts$Row	stroke	control	1
@@ -856,7 +856,7 @@ THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.model.ViewListener	
 THROWS_METHOD_THROWS_CLAUSE_BASIC_EXCEPTION	org.traincontrol.model.ViewListener	getRenameProposals		1
 THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.automation.Layout	configureAndLockPath		1
 THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.automation.Layout	executePath		1
-THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.automation.Layout$ConfigurationFile	lambda$readEdge		1
+THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.automation.LayoutFile$ConfigurationFile	lambda$readEdge		1
 THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.automationui.AutonomyCompanionStore	load		1
 THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.automationui.AutonomyCompanionStore	restoreSetup		1
 THROWS_METHOD_THROWS_RUNTIMEEXCEPTION	org.traincontrol.gui.Startup	onTheEventThread		1

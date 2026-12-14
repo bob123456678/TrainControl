@@ -23,6 +23,7 @@ import java.util.regex.Pattern;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.LayoutFile;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.model.ViewListener;
@@ -939,7 +940,7 @@ public final class AutonomySetup
             if (host.running() && host.model() != null)
             {
                 paused.removeIf(name -> host.model().getLocByName(name) != null);
-                paused.addAll(Layout.pausedNamesOf(host.model()));
+                paused.addAll(LayoutFile.pausedNamesOf(host.model()));
             }
             return paused;
         });
