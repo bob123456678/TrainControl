@@ -288,7 +288,8 @@ public class testThePackagesKeepTheirLayers
 
                 if (layer(to) == 0) unlisted.add(where + ": " + to);
                 else if (layer(pkg) > 0 && !allowed(pkg, to))
-                    edges.putIfAbsent(from + " -> " + to + "." + token.group(2), where + " (" + rule(pkg) + ")");
+                    edges.putIfAbsent(from + " -> " + to + "." + token.group(2), where + " (" + (CLOSED_LOOPS.contains(
+                        pkg + " " + to) ? pkg + " -> " + to + " is a loop FR-343 cut" : rule(pkg)) + ")");
             }
         }
     }

@@ -179,7 +179,7 @@ public interface ViewListener
     }
 
     /**
-     * Whether autonomy has this train at this sensor, : its last milestone, or where it stands.
+     * Whether autonomy has this train at this sensor: its last milestone, or where it stands.
      */
     static boolean trainStandsAt(Layout layout, Locomotive loc, String s88)
     {
