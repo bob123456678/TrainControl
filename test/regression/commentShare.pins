@@ -5,10 +5,11 @@
 src/TrainControl.java	406	1
 src/org/traincontrol/automation/Edge.java	390	4
 src/org/traincontrol/automation/HomeStaging.java	367	24
-src/org/traincontrol/automation/Layout.java	356	49
+src/org/traincontrol/automation/Layout.java	360	36
 src/org/traincontrol/automation/LayoutExplanations.java	402	12
 src/org/traincontrol/automation/LayoutStandingRules.java	-	5
 src/org/traincontrol/automation/Point.java	427	10
+src/org/traincontrol/automation/RouteSearch.java	327	13
 src/org/traincontrol/automation/StandingRules.java	338	0
 src/org/traincontrol/automation/StandingTrains.java	385	16
 src/org/traincontrol/automation/TrainFit.java	412	6

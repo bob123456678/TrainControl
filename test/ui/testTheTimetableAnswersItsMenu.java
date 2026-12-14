@@ -439,7 +439,7 @@ public class testTheTimetableAnswersItsMenu
 
         assertEquals((int) train.getNumPaths(), journeys + 1, "the statistics did not count the timetable's journey");
 
-        assertTrue(railway().getVisitHistory().containsKey(way.get(way.size() - 1).getEnd().getName()), "the"
+        assertTrue(railway().routes().getVisitHistory().containsKey(way.get(way.size() - 1).getEnd().getName()), "the"
             + " statistics did not record the visit to where the journey ended");
     }
 

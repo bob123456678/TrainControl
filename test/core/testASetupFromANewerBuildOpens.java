@@ -235,7 +235,7 @@ public class testASetupFromANewerBuildOpens
      * ordinary station: a train offered what it is offered with the setting gone, and it runs through to the end.  No
      * worse than with the feature off, and that is what the owner accepted.
      *
-     * MUTATION: take the `isStopOnly` line out of `Layout.bfsBySettings` and this fails here.
+     * MUTATION: take the `isStopOnly` line out of `RouteSearch.bfsBySettings` and this fails here.
      */
     @Test
     public void testAStopOnlyStationIsSafeWhereItIsNotKnown() throws Exception

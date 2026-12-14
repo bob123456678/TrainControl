@@ -583,7 +583,7 @@ public class testATrainDoesNotRunIntoItsOwnTail
 
                 turning++;
 
-                assertNull(layout.whyItWouldMeetItsOwnTail(route, train), "a 5-unit train turning at RampDown on its way"
+                assertNull(layout.routes().whyItWouldMeetItsOwnTail(route, train), "a 5-unit train turning at RampDown on its way"
                     + " from Tunnel to BottomSecondary was refused for running into its own tail - after the turn its"
                     + " body is ahead of it, and the track it drives back over is track it is leaving: " + route);
             }
@@ -650,7 +650,7 @@ public class testATrainDoesNotRunIntoItsOwnTail
 
             if (planned == null) continue;
 
-            assertNull(layout.whyItWouldMeetItsOwnTail(planned, train), "Return Home planned a 20-unit train from"
+            assertNull(layout.routes().whyItWouldMeetItsOwnTail(planned, train), "Return Home planned a 20-unit train from"
                 + " BottomSecondary to LowerFront round into its own tail, which the railway refuses at the first move: "
                 + planned);
         }

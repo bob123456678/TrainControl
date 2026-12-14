@@ -9,6 +9,7 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.RouteSearch;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinFeedback;
@@ -679,7 +680,7 @@ public class testRoutePicking
      */
     private static int ratioFor(Layout layout, int length, int priority) throws Exception
     {
-        java.lang.reflect.Method ratioOf = Reflect.method(Layout.class, "ratioOf", java.util.List.class);
+        java.lang.reflect.Method ratioOf = Reflect.method(RouteSearch.class, "ratioOf", java.util.List.class);
 
         org.traincontrol.automation.Edge edge = layout.getEdge("RP_Start", "RP_ViaStation");
 
@@ -691,7 +692,7 @@ public class testRoutePicking
             edge.setLength(length);
             layout.getPoint("RP_ViaStation").setPriority(priority);
 
-            return (int) ratioOf.invoke(layout, java.util.Arrays.asList(edge));
+            return (int) ratioOf.invoke(layout.routes(), java.util.Arrays.asList(edge));
         }
         finally
         {

@@ -242,7 +242,7 @@ public class testATrainMustStopAndCannotPassThrough
     /**
      * The path search gives no route through it and still ends one there, and leaves one from it.
      *
-     * MUTATION: take the `isStopOnly` line out of `Layout.bfsBySettings` and this fails.
+     * MUTATION: take the `isStopOnly` line out of `RouteSearch.bfsBySettings` and this fails.
      */
     @Test
     public void testThePathSearchFindsNoRouteThroughIt() throws Exception
@@ -282,13 +282,13 @@ public class testATrainMustStopAndCannotPassThrough
 
         assertEquals(Layout.getLastError(), sentence("Approach"), "refused, but not for the reason");
 
-        assertEquals(railway.stopOnlyStationRunThrough(theWayThrough(railway)).isStopOnly(), true,
+        assertEquals(railway.routes().stopOnlyStationRunThrough(theWayThrough(railway)).isStopOnly(), true,
             "the rule the matrix asks does not name the station");
 
-        assertNull(railway.stopOnlyStationRunThrough(theWayThrough(railway).subList(0, 1)),
+        assertNull(railway.routes().stopOnlyStationRunThrough(theWayThrough(railway).subList(0, 1)),
             "a route ending at the station was called running through it");
 
-        assertNull(railway.stopOnlyStationRunThrough(theWayThrough(railway).subList(1, 2)),
+        assertNull(railway.routes().stopOnlyStationRunThrough(theWayThrough(railway).subList(1, 2)),
             "a route leaving the station was called running through it");
     }
 
@@ -327,7 +327,7 @@ public class testATrainMustStopAndCannotPassThrough
     /**
      * An automatic run stops at the station, then a later trip goes on, and no trip it records ever passes the station.
      *
-     * MUTATION: take the rule out of both `Layout.bfsBySettings` and `Layout.isPathClear` and this fails.
+     * MUTATION: take the rule out of both `RouteSearch.bfsBySettings` and `RouteSearch.isPathClear` and this fails.
      */
     @Test
     public void testAnAutomaticRunStopsThereAndNeverPasses() throws Exception
@@ -603,7 +603,7 @@ public class testATrainMustStopAndCannotPassThrough
 
         List<Edge> planned = plan.getMoves().get(0).getPath();
 
-        assertNotNull(railway.stopOnlyStationRunThrough(planned), "the plan does not run through the station");
+        assertNotNull(railway.routes().stopOnlyStationRunThrough(planned), "the plan does not run through the station");
 
         try (Watched watched = new Watched(railway, train))
         {

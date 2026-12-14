@@ -1060,7 +1060,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
         // AND WHERE THE TRAINS HAVE BEEN: `lastArrival` (read by LEAST_RECENTLY_VISITED) lives on the Layout, and the
         // history belongs to the session, not to a Layout.
         java.util.Map<String, Long> wasVisited =
-            this.autoLayout != null ? this.autoLayout.getVisitHistory() : null;
+            this.autoLayout != null ? this.autoLayout.routes().getVisitHistory() : null;
 
         if (this.autoLayout != null)
         {
@@ -1084,7 +1084,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
         if (this.autoLayout != null)
         {
             this.autoLayout.setTimetableCapture(wasCapturing);
-            this.autoLayout.restoreVisitHistory(wasVisited);
+            this.autoLayout.routes().restoreVisitHistory(wasVisited);
         }
 
         this.applyAutonomyRouteActivations();

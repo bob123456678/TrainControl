@@ -1734,7 +1734,7 @@ public class testAutonomyDiagramReducer
 
 
     /**
-     * A ---- X ---- R, R a reversing point: no walk runs past another copy of either end, as `Layout.bfsBySettings`
+     * A ---- X ---- R, R a reversing point: no walk runs past another copy of either end, as `RouteSearch.bfsBySettings`
      * never does (`testNoRoutePassesAnotherCopyOfItsDestination`).  X refusing arrivals from A's side is not reached
      * by running past it to R and turning, and a train on X facing R does not reach A by turning at R and passing X.
      *

@@ -1004,7 +1004,7 @@ public class Point
     
     /**
      * Whether a trip may end here but not run through (FR-111).  Every copy of a square says the same; nothing turns a
-     * train round here.  Return Home alone is exempt: `Layout.stopOnlyStationRunThrough`.
+     * train round here.  Return Home alone is exempt: `RouteSearch.stopOnlyStationRunThrough`.
      */
     public boolean isStopOnly()
     {
