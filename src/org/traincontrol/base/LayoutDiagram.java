@@ -527,10 +527,10 @@ public class LayoutDiagram
     /** Deletes the page's file once `list` has taken it off the page list of the layout at `path` (OB-616). */
     public void deleteLayoutFile(String path, FileEdit list) throws URISyntaxException, IOException
     {
-        Path file = this.getFilePath();
+        Path file = this.getFilePath(), folder = file.resolveSibling("");
         // With its folder away the page is not deleted, and the list would be the start of a second layout
-        if (!Files.isDirectory(file.getParent())) throw new java.nio.file.NoSuchFileException(
-            file.getParent().toString(), null, I18n.t("autosetup.ui.folderNotFound"));
+        if (!Files.isDirectory(folder)) throw new java.nio.file.NoSuchFileException(folder.toString(), null,
+            I18n.t("autosetup.ui.folderNotFound"));
         listThenDelete(path, list, file);
     }
 
