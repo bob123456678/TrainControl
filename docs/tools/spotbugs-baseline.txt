@@ -233,6 +233,7 @@ EI_EXPOSE_REP	org.traincontrol.automationui.AutonomySession	getGraph	graph	1
 EI_EXPOSE_REP	org.traincontrol.automationui.AutonomySession	getStore	store	1
 EI_EXPOSE_REP	org.traincontrol.automationui.AutonomySession	guards	setupGuards	1
 EI_EXPOSE_REP	org.traincontrol.automationui.AutonomySession	lengths	setupLengths	1
+EI_EXPOSE_REP	org.traincontrol.automationui.AutonomySession	stations	setupStations	1
 EI_EXPOSE_REP	org.traincontrol.automationui.GraphReducer	getGraph	graph	1
 EI_EXPOSE_REP	org.traincontrol.automationui.TileOverlay	getSegments	segments	1
 EI_EXPOSE_REP	org.traincontrol.base.ConditionOutline$Row	getCommand	command	1
