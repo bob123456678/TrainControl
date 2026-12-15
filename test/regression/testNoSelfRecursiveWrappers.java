@@ -174,6 +174,17 @@ public class testNoSelfRecursiveWrappers
                 "AutonomySession", "owner.", "callers" });
         }
 
+        // The session reaches a part only through its accessor, so the accessor rows see every hand-off (vas5 C1)
+        String session = new String(Files.readAllBytes(new File(SESSION).toPath()), StandardCharsets.UTF_8);
+
+        for (String[] part : SESSION_PARTS)
+        {
+            String field = Character.toLowerCase(part[1].charAt(0)) + part[1].substring(1);
+
+            assertTrue(session.contains("return " + field + ";") && !session.contains(field + "."),
+                "AutonomySession must reach " + field + " only in " + part[0] + ", or the loop rows miss a hand-off");
+        }
+
         for (String[] each : rows)
         {
             assertTrue(new File(each[3]).isFile(), "cannot find " + new File(each[3]).getAbsolutePath());
