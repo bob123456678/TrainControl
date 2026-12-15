@@ -286,10 +286,13 @@ public class testTheArrowsKeepTheirAim
         if (!System.getProperty("os.name", "").startsWith("Windows")) throw new org.testng.SkipException(
             "an open file refuses a write only on Windows");
 
-        final support.LayoutSandbox sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+        final support.SandboxedWindow opened = new support.SandboxedWindow();
 
-        try (AutoCloseable closing = sandbox::close)
+        try (AutoCloseable closing = opened::close)
         {
+            final support.LayoutSandbox sandbox =
+                opened.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
+
             org.traincontrol.marklin.MarklinControlStation model = support.TestStation.simulated();
 
             model.stop();
@@ -373,18 +376,16 @@ public class testTheArrowsKeepTheirAim
         if (!System.getProperty("os.name", "").startsWith("Windows")) throw new org.testng.SkipException(
             "an open file refuses a write only on Windows");
 
+        final String page = "1 - Main", renamed = "9 - Main";
         final List<java.io.Closeable> held = new ArrayList<>();
+        final support.SandboxedWindow opened = new support.SandboxedWindow();
 
-        final support.LayoutSandbox sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
-
-        try (AutoCloseable closing = sandbox::close)
+        try (AutoCloseable closing = opened::close)
         {
+            final File folder = opened.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")))
+                .getFolder();
             org.traincontrol.marklin.MarklinControlStation model = support.TestStation.simulated();
 
-            model.stop();
-
-            final String page = "1 - Main", renamed = "9 - Main";
-            final File folder = sandbox.getFolder();
             final String list = support.PageWindowTest.fingerprint(folder).get("config/gleisbild.cs2");
 
             try
