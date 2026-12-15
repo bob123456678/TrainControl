@@ -70,19 +70,14 @@ public class testWhatANewUserSees
             final MarklinControlStation station = model;
             final TrainControlUI[] made = new TrainControlUI[1];
 
-            javax.swing.SwingUtilities.invokeAndWait(() ->
+            support.Components.onTheEventThread(() ->
             {
-                try
-                {
-                    made[0] = new TrainControlUI();
-                    made[0].showConnecting(I18n.t("ui.splashConnecting"));
-                    made[0].setViewListener(station, new java.util.concurrent.CountDownLatch(1));
-                    made[0].display();
-                }
-                catch (Exception e)
-                {
-                    throw new RuntimeException(e);
-                }
+                made[0] = new TrainControlUI();
+                made[0].showConnecting(I18n.t("ui.splashConnecting"));
+                support.SandboxedWindow.wire(made[0], station);
+                made[0].display();
+
+                return null;
             });
 
             final TrainControlUI ui = sandboxed.hold(made[0]);

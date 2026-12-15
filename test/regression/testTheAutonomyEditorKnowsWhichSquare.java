@@ -73,18 +73,8 @@ public class testTheAutonomyEditorKnowsWhichSquare
             final org.traincontrol.marklin.MarklinControlStation model = open.model;
             final org.traincontrol.gui.TrainControlUI[] made = new org.traincontrol.gui.TrainControlUI[1];
 
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    made[0] = new org.traincontrol.gui.TrainControlUI();
-                    made[0].setViewListener(model, new java.util.concurrent.CountDownLatch(1));
-                }
-                catch (Exception e)
-                {
-                    throw new RuntimeException(e);
-                }
-            });
+            javax.swing.SwingUtilities.invokeAndWait(() -> made[0] = new org.traincontrol.gui.TrainControlUI());
+            support.SandboxedWindow.wire(made[0], model);
 
             open.ui = made[0];
 

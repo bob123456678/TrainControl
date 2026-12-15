@@ -366,7 +366,7 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
             javax.swing.SwingUtilities.invokeAndWait(() ->
                 ui[0] = new org.traincontrol.gui.TrainControlUI());
 
-            ui[0].setViewListener(model, new java.util.concurrent.CountDownLatch(1));
+            support.SandboxedWindow.wire(ui[0], model);
 
             // The legacy path: a graph parsed straight from an autonomy.json, with no diagram configuration behind it.
             String legacy = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(
@@ -455,18 +455,8 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
     {
         final org.traincontrol.gui.TrainControlUI[] ui = new org.traincontrol.gui.TrainControlUI[1];
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                ui[0] = new org.traincontrol.gui.TrainControlUI();
-                ui[0].setViewListener(model, new java.util.concurrent.CountDownLatch(1));
-            }
-            catch (Exception e)
-            {
-                throw new RuntimeException(e);
-            }
-        });
+        javax.swing.SwingUtilities.invokeAndWait(() -> ui[0] = new org.traincontrol.gui.TrainControlUI());
+        support.SandboxedWindow.wire(ui[0], model);
 
         return ui[0];
     }

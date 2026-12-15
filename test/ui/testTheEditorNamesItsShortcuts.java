@@ -56,7 +56,7 @@ public class testTheEditorNamesItsShortcuts
 
         SwingUtilities.invokeAndWait(() -> ui = new TrainControlUI());
 
-        ui.setViewListener(model, new java.util.concurrent.CountDownLatch(1));
+        support.SandboxedWindow.wire(ui, model);
 
         session = ui.getAutonomySession();
 

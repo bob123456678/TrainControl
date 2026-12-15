@@ -63,21 +63,10 @@ public class testARouteDrivenLocomotiveIsNotEdited
 
             model = support.TestStation.simulated();
 
-            final MarklinControlStation m = model;
             final TrainControlUI[] made = new TrainControlUI[1];
 
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    made[0] = new TrainControlUI();
-                    made[0].setViewListener(m, new java.util.concurrent.CountDownLatch(1));
-                }
-                catch (Exception e)
-                {
-                    throw new RuntimeException(e);
-                }
-            });
+            SwingUtilities.invokeAndWait(() -> made[0] = new TrainControlUI());
+            support.SandboxedWindow.wire(made[0], model);
 
             ui = made[0];
 

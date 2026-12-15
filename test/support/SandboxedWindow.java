@@ -52,14 +52,33 @@ public final class SandboxedWindow
     {
         TrainControlUI opened = Components.onTheEventThread(TrainControlUI::new);
 
-        Components.onTheEventThread(() ->
-        {
-            opened.setViewListener(station, new java.util.concurrent.CountDownLatch(1));
-
-            return null;
-        });
+        wire(opened, station);
 
         return hold(opened);
+    }
+
+    /**
+     * Wires a window to its station on the event thread, as the application does: off it, the build can deadlock
+     * against a resize.  Returns once wired, and throws what `setViewListener` threw.
+     */
+    public static void wire(TrainControlUI ui, org.traincontrol.model.ViewListener station) throws java.io.IOException
+    {
+        try
+        {
+            Components.onTheEventThread(() ->
+            {
+                ui.setViewListener(station, new java.util.concurrent.CountDownLatch(1));
+
+                return null;
+            });
+        }
+        catch (IllegalStateException e)
+        {
+            if (e.getCause() instanceof java.io.IOException) throw (java.io.IOException) e.getCause();
+            if (e.getCause() instanceof Error) throw (Error) e.getCause();
+
+            throw e;
+        }
     }
 
     /** The sandbox held, or null before one is. */

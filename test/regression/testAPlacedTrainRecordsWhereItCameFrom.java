@@ -1,7 +1,6 @@
 package regression;
 
 import java.util.List;
-import java.util.concurrent.CountDownLatch;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertNotNull;
@@ -86,7 +85,7 @@ public class testAPlacedTrainRecordsWhereItCameFrom
 
         SwingUtilities.invokeAndWait(() -> ui = new TrainControlUI());
 
-        ui.setViewListener(model, new CountDownLatch(1));
+        support.SandboxedWindow.wire(ui, model);
 
         java.util.Set<Locomotive> running = model.getAutoLayout().getLocomotivesToRun();
 

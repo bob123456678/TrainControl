@@ -702,7 +702,7 @@ public class testTheRoutesImportDoorAsksByName
 
         SwingUtilities.invokeAndWait(() -> made[0] = new TrainControlUI());
 
-        made[0].setViewListener(model, new CountDownLatch(1));
+        support.SandboxedWindow.wire(made[0], model);
 
         final CountDownLatch settled = new CountDownLatch(1);
 

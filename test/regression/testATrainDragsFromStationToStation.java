@@ -96,7 +96,7 @@ public class testATrainDragsFromStationToStation
     {
         SwingUtilities.invokeAndWait(() -> ui = new TrainControlUI());
 
-        ui.setViewListener(model, new java.util.concurrent.CountDownLatch(1));
+        support.SandboxedWindow.wire(ui, model);
     }
 
     /** The locomotive list arrives with the first tiles; a configuration loaded before it forgets its trains. */

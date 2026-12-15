@@ -660,7 +660,7 @@ public class testTheAutonomyEditorsBulkDoors
 
             SwingUtilities.invokeAndWait(() -> ui = new TrainControlUI());
 
-            ui.setViewListener(model, new CountDownLatch(1));
+            support.SandboxedWindow.wire(ui, model);
 
             session = ui.getAutonomySession();
 

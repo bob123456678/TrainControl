@@ -69,7 +69,7 @@ public class testALocalLayoutNeverWritesAutonomyJson
 
         SwingUtilities.invokeAndWait(() -> ui = new TrainControlUI());
 
-        ui.setViewListener(model, new java.util.concurrent.CountDownLatch(1));
+        support.SandboxedWindow.wire(ui, model);
 
         for (int pass = 0; pass < 8; pass++) SwingUtilities.invokeAndWait(() -> { });
     }

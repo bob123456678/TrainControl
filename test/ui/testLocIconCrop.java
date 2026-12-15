@@ -1069,18 +1069,8 @@ public class testLocIconCrop
     {
         final TrainControlUI[] made = new TrainControlUI[1];
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                made[0] = new TrainControlUI();
-                made[0].setViewListener(model, new java.util.concurrent.CountDownLatch(1));
-            }
-            catch (Exception e)
-            {
-                throw new RuntimeException(e);
-            }
-        });
+        javax.swing.SwingUtilities.invokeAndWait(() -> made[0] = new TrainControlUI());
+        support.SandboxedWindow.wire(made[0], model);
 
         // Start-up's posts land first: they set the active locomotive (the database's first, or none) over a claim's
         Components.drain(4);

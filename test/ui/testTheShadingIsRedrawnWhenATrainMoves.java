@@ -80,7 +80,7 @@ public class testTheShadingIsRedrawnWhenATrainMoves
             }
         });
 
-        ui.setViewListener(model, new java.util.concurrent.CountDownLatch(1));
+        support.SandboxedWindow.wire(ui, model);
 
         OUT.mkdirs();
     }

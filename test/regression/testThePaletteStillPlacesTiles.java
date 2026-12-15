@@ -44,20 +44,8 @@ public class testThePaletteStillPlacesTiles
 
             model = support.TestStation.simulatedInDebug();
 
-            final org.traincontrol.marklin.MarklinControlStation finalModel = model;
-
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    ui[0] = new org.traincontrol.gui.TrainControlUI();
-                    ui[0].setViewListener(finalModel, new java.util.concurrent.CountDownLatch(1));
-                }
-                catch (Exception e)
-                {
-                    throw new RuntimeException(e);
-                }
-            });
+            javax.swing.SwingUtilities.invokeAndWait(() -> ui[0] = new org.traincontrol.gui.TrainControlUI());
+            support.SandboxedWindow.wire(ui[0], model);
 
             java.io.File autonomyFolder =
                 java.nio.file.Files.createTempDirectory("tc-palette").toFile();

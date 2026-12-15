@@ -2,7 +2,6 @@ package support;
 
 import java.util.LinkedHashSet;
 import java.util.Set;
-import java.util.concurrent.CountDownLatch;
 import javax.swing.AbstractButton;
 import javax.swing.SwingUtilities;
 import org.testng.Assert;
@@ -71,16 +70,7 @@ public final class FrozenEditor implements AutoCloseable
             TrainControlUI[] ui = new TrainControlUI[1];
 
             SwingUtilities.invokeAndWait(() -> ui[0] = new TrainControlUI());
-
-            // On the event thread, as the application calls it: off it, the build deadlocks against a resize.
-            final MarklinControlStation station = model;
-
-            Components.onTheEventThread(() ->
-            {
-                ui[0].setViewListener(station, new CountDownLatch(1));
-
-                return null;
-            });
+            SandboxedWindow.wire(ui[0], model);
 
             return new FrozenEditor(sandbox, model, ui[0]);
         }

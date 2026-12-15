@@ -68,7 +68,7 @@ public class testTheOldAutonomyTabIsGone
 
         SwingUtilities.invokeAndWait(() -> ui = new TrainControlUI());
 
-        ui.setViewListener(model, new java.util.concurrent.CountDownLatch(1));
+        support.SandboxedWindow.wire(ui, model);
 
         Components.drain(8);
 
