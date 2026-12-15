@@ -96,7 +96,7 @@ public class RunTrainsOnAGraph
             final String sensor = layout.getLatestMilestoneS88(loc);
 
             found.add("passed sensor " + sensor + ", sensors reached so far: " + names(layout.getReachedMilestones(loc))
-                + ", last point reached: " + layout.standingTrains().getLastPointsReached().get(loc).getName());
+                + ", last point reached: " + layout.getLastPointsReached().get(loc).getName());
 
             // waitForS88Reached waits for as long as the train is held at that sensor, and returns once it has moved on.
             // A callback runs on the train's own thread, so wait on another, or the train could never move on.

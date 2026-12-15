@@ -163,7 +163,7 @@ public final class SetupTrains
         if (copy == null) return null;
 
         // On its way, the copy it will stand on, or a train sent to turn reads backwards all journey.
-        Point standing = running.copyItWillStandOn(copy.getCurrentLocomotive());
+        Point standing = running.standingTrains().copyItWillStandOn(copy.getCurrentLocomotive());
 
         if (standing != null && standing != copy && standing.isSamePlaceAs(copy))
         {
@@ -213,7 +213,7 @@ public final class SetupTrains
         if (onto == null || train == null) return;
 
         // Not a train under way: its locked path reads as standing on every square, and a move would sweep it off.
-        if (running.isAlreadyUnderway(train)) return;
+        if (running.runs().isAlreadyUnderway(train)) return;
 
         if (onto.getCurrentLocomotive() == train) return;
 
@@ -262,7 +262,7 @@ public final class SetupTrains
         }
 
         // And not under way again, or the move would sweep it off its locked path.
-        if (running != null && running.isAlreadyUnderway(turnedAt.getCurrentLocomotive())) return null;
+        if (running != null && running.runs().isAlreadyUnderway(turnedAt.getCurrentLocomotive())) return null;
 
         String came = turnedAt.getArrivedFrom();
 
@@ -1143,7 +1143,7 @@ public final class SetupTrains
     }
 
     /**
-     * Records the road the tail of the train here lies along, as `Layout.namesOfRoad` writes it: [start, end]
+     * Records the road the tail of the train here lies along, as `StandingTrains.namesOfRoad` writes it: [start, end]
      * point-name pairs as a JSON array string, or null to forget.
      */
     public void setArrivedAlong(TileKey tile, String road)

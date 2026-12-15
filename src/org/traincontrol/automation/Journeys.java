@@ -762,7 +762,7 @@ public final class Journeys
         }
 
         // Already out, in either sense.
-        if (owner.isAlreadyUnderway(loc))
+        if (owner.runs().isAlreadyUnderway(loc))
         {
             owner.control.logf("autolayout.errorLocomotiveBusy", loc.getName());
             return false;

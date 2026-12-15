@@ -1,5 +1,6 @@
 package org.traincontrol.automation;
 
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -106,6 +107,38 @@ public final class RunControl
     public int stopsOrdered()
     {
         return owner.stopsOrdered.get();
+    }
+
+    /**
+     * Whether this locomotive is already out: running, or claiming a route it has not set off on yet.  A dispatch must
+     * refuse both, since a locomotive joins activeLocomotives only after configureAndLockPath returns, seconds later,
+     * and a second dispatch in that window would drive one train from two threads.
+     */
+    public boolean isAlreadyUnderway(Locomotive loc)
+    {
+        // Claims first: the hand-over writes the journey before dropping the claim.
+        return owner.takingPath.containsKey(loc) || owner.activeLocomotives.containsKey(loc);
+    }
+
+    /**
+     * How many distinct trains are out, counting those that have claimed a route but not set off.  Not trains sent by
+     * hand, which the cap neither counts nor refuses.
+     */
+    int trainsUnderway()
+    {
+        Set<Locomotive> both = Collections.newSetFromMap(
+            new java.util.IdentityHashMap<Locomotive, Boolean>());
+
+        // Claims first, as in isAlreadyUnderway.
+        both.addAll(owner.takingPath.keySet());
+        both.addAll(owner.activeLocomotives.keySet());
+
+        synchronized (owner.sentByHand)
+        {
+            both.removeAll(owner.sentByHand);
+        }
+
+        return both.size();
     }
 
     /**

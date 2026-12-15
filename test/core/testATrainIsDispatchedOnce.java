@@ -29,7 +29,7 @@ import static org.traincontrol.marklin.MarklinControlStation.init;
 import static support.Settle.until;
 
 /**
- * One locomotive is dispatched onto one path at a time.  The guard is `Layout.isAlreadyUnderway`, and this is its test.
+ * One locomotive is dispatched onto one path at a time.  The guard is `RunControl.isAlreadyUnderway`, and this is its test.
  *
  * A locomotive joins `activeLocomotives` only after `configureAndLockPath` RETURNS (seconds), so two states count:
  * **claiming** (route locked, nothing registered yet; reached by a race) and **running** (registered and moving;
@@ -168,7 +168,7 @@ public class testATrainIsDispatchedOnce
 
         Locomotive train = aTrainAtTheStart(layout);
 
-        assertFalse(layout.isAlreadyUnderway(train),
+        assertFalse(layout.runs().isAlreadyUnderway(train),
             "the locomotive counted as under way before anything dispatched it, so a refusal below "
             + "would prove nothing");
 
@@ -177,7 +177,7 @@ public class testATrainIsDispatchedOnce
 
         try
         {
-            assertTrue(layout.isAlreadyUnderway(train),
+            assertTrue(layout.runs().isAlreadyUnderway(train),
                 "a locomotive that has locked a route and not yet set off is not counted as under "
                 + "way. It joins activeLocomotives only after configureAndLockPath returns, and that "
                 + "is seconds of throwing accessories - the whole window a second dispatch fits in");
@@ -192,7 +192,7 @@ public class testATrainIsDispatchedOnce
             layout.unlockPath(theRoute(layout), train);
         }
 
-        assertFalse(layout.isAlreadyUnderway(train),
+        assertFalse(layout.runs().isAlreadyUnderway(train),
             "the claim outlived the path it was for. A predicate stuck at true refuses every dispatch "
             + "the railway asks for afterwards, which is worse than the defect it guards");
     }
@@ -255,7 +255,7 @@ public class testATrainIsDispatchedOnce
 
         try
         {
-            assertTrue(layout.isAlreadyUnderway(train),
+            assertTrue(layout.runs().isAlreadyUnderway(train),
                 "a registered, running locomotive is not counted as under way");
 
             assertRefusedPromptly(layout, train,
@@ -269,7 +269,7 @@ public class testATrainIsDispatchedOnce
             layout.getActiveLocomotives().remove(train);
         }
 
-        assertFalse(layout.isAlreadyUnderway(train),
+        assertFalse(layout.runs().isAlreadyUnderway(train),
             "the locomotive still counts as under way after it stopped running");
     }
 
@@ -354,7 +354,7 @@ public class testATrainIsDispatchedOnce
 
             model.setFeedbackState("195", false);
 
-            if (layout.isAlreadyUnderway(train)) layout.unlockPath(theRoute(layout), train);
+            if (layout.runs().isAlreadyUnderway(train)) layout.unlockPath(theRoute(layout), train);
         }
     }
 
@@ -435,7 +435,7 @@ public class testATrainIsDispatchedOnce
             model.setFeedbackState("197", false);
             model.setFeedbackState("198", false);
 
-            if (layout.isAlreadyUnderway(train)) layout.unlockPath(path, train);
+            if (layout.runs().isAlreadyUnderway(train)) layout.unlockPath(path, train);
         }
     }
 
@@ -1706,7 +1706,7 @@ public class testATrainIsDispatchedOnce
                 theYes(rail);
             }
 
-            assertFalse(until(() -> v.getSpeed() > 0 || rail.isAlreadyUnderway(v), 2000), "a train autonomy was"
+            assertFalse(until(() -> v.getSpeed() > 0 || rail.runs().isAlreadyUnderway(v), 2000), "a train autonomy was"
                 + " choosing a route for when the operator answered Yes was sent along it after the Yes (RSA-C1)");
         }
         finally
@@ -2037,7 +2037,7 @@ public class testATrainIsDispatchedOnce
             assertTrue(completed[0], "the timetable after the Yes reported a move abandoned, where it should have started"
                 + " nothing (RSA2-C1)");
 
-            assertFalse(r.getSpeed() > 0 || rail.isAlreadyUnderway(r), "Return Home sent a train after the operator's Yes"
+            assertFalse(r.getSpeed() > 0 || rail.runs().isAlreadyUnderway(r), "Return Home sent a train after the operator's Yes"
                 + " (RSA2-C1)");
         }
         finally
@@ -2126,7 +2126,7 @@ public class testATrainIsDispatchedOnce
             assertEquals(sent[0], Boolean.FALSE, "a journey chosen before the operator's Yes was sent after it"
                 + " (RSA2-C2)");
 
-            assertFalse(q.getSpeed() > 0 || rail.isAlreadyUnderway(q), "a journey chosen before the operator's Yes"
+            assertFalse(q.getSpeed() > 0 || rail.runs().isAlreadyUnderway(q), "a journey chosen before the operator's Yes"
                 + " claimed its route or set off after it (RSA2-C2)");
 
             // NOTHING CLAIMED AT ALL
@@ -2338,7 +2338,7 @@ public class testATrainIsDispatchedOnce
 
             assertTrue(rail.isAutoRunning(), "precondition: autonomy did not start, so nothing here is asked");
 
-            assertFalse(until(() -> v.getSpeed() > 0 || rail.isAlreadyUnderway(v), 2000), "autonomy chose a journey and"
+            assertFalse(until(() -> v.getSpeed() > 0 || rail.runs().isAlreadyUnderway(v), 2000), "autonomy chose a journey and"
                 + " sent its train with the track power off - its route's switches commanded on a railway with no power to"
                 + " move them, and the train set going the moment the power came back (GST-B1)");
 
@@ -2361,7 +2361,7 @@ public class testATrainIsDispatchedOnce
             // AND ON AGAIN, as the GO echo leaves it: the run goes on
             power.setBoolean(model, true);
 
-            assertTrue(until(() -> v.getSpeed() > 0 || rail.isAlreadyUnderway(v), 5000), "the power came back on and"
+            assertTrue(until(() -> v.getSpeed() > 0 || rail.runs().isAlreadyUnderway(v), 5000), "the power came back on and"
                 + " autonomy still sent nothing - it is to wait while the power is off, and go on once it is back");
         }
         finally
@@ -2421,7 +2421,7 @@ public class testATrainIsDispatchedOnce
 
             assertTrue(until(() -> rail.isAutoRunning(), 5000), "precondition: the timetable did not start");
 
-            assertFalse(until(() -> t.getSpeed() > 0 || rail.isAlreadyUnderway(t) || entry.getExecutionTime() != 0,
+            assertFalse(until(() -> t.getSpeed() > 0 || rail.runs().isAlreadyUnderway(t) || entry.getExecutionTime() != 0,
                 2000), "a timetable started its entry with the track power off - its route's switches commanded on a"
                 + " railway with no power to move them (GST-B1)");
 
@@ -2430,7 +2430,7 @@ public class testATrainIsDispatchedOnce
             // AND ON AGAIN: the entry starts
             power.setBoolean(model, true);
 
-            assertTrue(until(() -> t.getSpeed() > 0 || rail.isAlreadyUnderway(t), 5000), "the power came back on and the"
+            assertTrue(until(() -> t.getSpeed() > 0 || rail.runs().isAlreadyUnderway(t), 5000), "the power came back on and the"
                 + " timetable still started nothing - it is to wait while the power is off, and go on once it is back");
         }
         finally
@@ -2510,7 +2510,7 @@ public class testATrainIsDispatchedOnce
         start.run();
 
         assertTrue(until(() -> rail.isAutoRunning(), 5000), "precondition: the " + run + " did not start");
-        assertFalse(until(() -> train.getSpeed() > 0 || rail.isAlreadyUnderway(train), 2000), "the " + run
+        assertFalse(until(() -> train.getSpeed() > 0 || rail.runs().isAlreadyUnderway(train), 2000), "the " + run
             + " set a train going while the connection to the station was being replaced (FR-186)");
         assertTrue(rail.isAutoRunning(), "the " + run + " stopped for the lost connection: it is to hold new routes,"
             + " not stop");
@@ -2519,7 +2519,7 @@ public class testATrainIsDispatchedOnce
 
         replacing(false);
 
-        assertTrue(until(() -> train.getSpeed() > 0 || rail.isAlreadyUnderway(train), 5000), "the connection came back"
+        assertTrue(until(() -> train.getSpeed() > 0 || rail.runs().isAlreadyUnderway(train), 5000), "the connection came back"
             + " and the " + run + " still started nothing");
         assertTrue(until(() -> said.contains(org.traincontrol.util.I18n.t("autolayout.infoRoutesResumed")), 2000),
             "the " + run + " did not say that new routes start again: " + said);
@@ -2560,7 +2560,7 @@ public class testATrainIsDispatchedOnce
         assertEquals(answer, Boolean.FALSE, what + " went ahead (FR-186)");
         assertTrue(said.contains(org.traincontrol.util.I18n.f("autolayout.log.notSentReconnecting", train.getName())),
             what + " did not say why it was refused: " + said);
-        assertFalse(rail.isAlreadyUnderway(train) || train.getSpeed() > 0, what + " took its route or set its train"
+        assertFalse(rail.runs().isAlreadyUnderway(train) || train.getSpeed() > 0, what + " took its route or set its train"
             + " going");
     }
 
@@ -2655,7 +2655,7 @@ public class testATrainIsDispatchedOnce
 
             lost[0] = false;
 
-            assertTrue(until(() -> t.getSpeed() > 0 || rail.isAlreadyUnderway(t), 10000), "the connection came back and"
+            assertTrue(until(() -> t.getSpeed() > 0 || rail.runs().isAlreadyUnderway(t), 10000), "the connection came back and"
                 + " Return Home still started nothing");
         });
     }
@@ -2682,7 +2682,7 @@ public class testATrainIsDispatchedOnce
             lost[0] = false;
             sendOn(rail, through(rail, "DLA", "DLB"), l);
 
-            assertTrue(until(() -> l.getSpeed() > 0 || rail.isAlreadyUnderway(l), 5000), "the connection came back and"
+            assertTrue(until(() -> l.getSpeed() > 0 || rail.runs().isAlreadyUnderway(l), 5000), "the connection came back and"
                 + " the train could not be sent: its route was not given back");
         });
     }
@@ -2827,7 +2827,7 @@ public class testATrainIsDispatchedOnce
             said.clear();
             rail.runLocomotives();
 
-            assertTrue(until(() -> x.getSpeed() > 0 || rail.isAlreadyUnderway(x), 5000),
+            assertTrue(until(() -> x.getSpeed() > 0 || rail.runs().isAlreadyUnderway(x), 5000),
                 "precondition: the next run started nothing");
             assertFalse(said.contains(org.traincontrol.util.I18n.t("autolayout.infoRoutesResumed")), "the next run said"
                 + " the connection is back, though it held no route: " + said);
@@ -3372,7 +3372,7 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testATrainHandingOverIsStillUnderWay() throws Exception
     {
-        Object answer = acrossAHandOver(1911, "isAlreadyUnderway", (rail, x, y) -> rail.isAlreadyUnderway(x));
+        Object answer = acrossAHandOver(1911, "isAlreadyUnderway", (rail, x, y) -> rail.runs().isAlreadyUnderway(x));
 
         assertEquals(answer, Boolean.TRUE, "a train handing over from claim to journey reads as not under way, so a"
             + " second dispatch of it would be let through (RSA3-C1)");
@@ -3386,9 +3386,9 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testATrainHandingOverIsCounted() throws Exception
     {
-        final java.lang.reflect.Method count = Reflect.method(Layout.class, "trainsUnderway");
+        final java.lang.reflect.Method count = Reflect.method(org.traincontrol.automation.RunControl.class, "trainsUnderway");
 
-        Object answer = acrossAHandOver(1921, "trainsUnderway", (rail, x, y) -> count.invoke(rail));
+        Object answer = acrossAHandOver(1921, "trainsUnderway", (rail, x, y) -> count.invoke(rail.runs()));
 
         assertEquals(answer, 1, "a train handing over from claim to journey is not counted among the trains out"
             + " (RSA3-C1)");
@@ -4159,7 +4159,7 @@ public class testATrainIsDispatchedOnce
         {
             start[0] = from;
 
-            org.traincontrol.automation.Point at = rail.whereTheTrainIs(x);
+            org.traincontrol.automation.Point at = rail.standingTrains().whereTheTrainIs(x);
 
             return at == null ? null : at.getName();
         });

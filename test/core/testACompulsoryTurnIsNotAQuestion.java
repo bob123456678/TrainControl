@@ -784,7 +784,7 @@ public class testACompulsoryTurnIsNotAQuestion
 
             // ON ITS WAY, the copy it will stand on - which the caption's arrow and the icon read - faces the way it will
             // face once turned
-            Point will = rail.copyItWillStandOn(x);
+            Point will = rail.standingTrains().copyItWillStandOn(x);
 
             assertTrue(will != null && e.getEntrySide().equals(will.getCopyFacing()), "on its way to be turned at a plain"
                 + " copy, the train is said to be going to stand on " + will + ", facing its old heading - the caption's"
@@ -1068,7 +1068,7 @@ public class testACompulsoryTurnIsNotAQuestion
 
             Thread journey = setOffByHand(rail, x, path, answered(true, turning, asking), "turned-on-a-turning-copy");
 
-            Point will = rail.copyItWillStandOn(x);
+            Point will = rail.standingTrains().copyItWillStandOn(x);
 
             assertTrue(will == turning, "on its way to be turned on Beta's turning copy, the train is said to be going to"
                 + " stand on " + will + " - not the copy it arrives on, which already faces its new way (RSA52-B1)");

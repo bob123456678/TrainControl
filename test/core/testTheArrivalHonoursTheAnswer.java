@@ -200,8 +200,8 @@ public class testTheArrivalHonoursTheAnswer
 
             // On its way the railway already knows the copy it will stand on (OB-314), not the turning copy its path
             // ends on.
-            org.testng.Assert.assertSame(running.copyItWillStandOn(driver), plain, "on its way, the railway says the train will stand on "
-                + running.copyItWillStandOn(driver) + " - the copy its path ends on - though KEEP DIRECTION puts it on the"
+            org.testng.Assert.assertSame(running.standingTrains().copyItWillStandOn(driver), plain, "on its way, the railway says the train will stand on "
+                + running.standingTrains().copyItWillStandOn(driver) + " - the copy its path ends on - though KEEP DIRECTION puts it on the"
                 + " plain copy (OB-314)");
 
             model.setFeedbackState(turning.getS88(), true);

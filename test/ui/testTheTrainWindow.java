@@ -1245,7 +1245,7 @@ public class testTheTrainWindow
 
             for (Map.Entry<TileKey, String> each : session.lengths().trainsWhereTheyStand().entrySet())
             {
-                if (!each.getValue().equals(dispatched[0]) && !ui.getModel().getAutoLayout().isAlreadyUnderway(
+                if (!each.getValue().equals(dispatched[0]) && !ui.getModel().getAutoLayout().runs().isAlreadyUnderway(
                     model.getLocByName(each.getValue())) && session.getStore().isStation(each.getKey())
                     && each.getValue().equals(session.trains().getLocomotiveNameAt(each.getKey()))) square = each.getKey();
             }

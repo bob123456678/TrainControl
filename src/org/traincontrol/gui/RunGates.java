@@ -226,7 +226,7 @@ public final class RunGates
         org.traincontrol.base.Locomotive train)
     {
         return !ui.autonomyLifecycle().run().isStaging() && !railway.isAutoRunning() && !railway.isStagingInProgress()
-            && !railway.isAlreadyUnderway(train);
+            && !railway.runs().isAlreadyUnderway(train);
     }
 
     /**

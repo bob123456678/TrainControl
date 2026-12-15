@@ -269,7 +269,7 @@ public final class PathLocks
         synchronized (owner)
         {
             // Already out, asked again in the monitor that takes the claim: the outer check can be seconds stale.
-            if (owner.isAlreadyUnderway(loc))
+            if (owner.runs().isAlreadyUnderway(loc))
             {
                 owner.control.logf("autolayout.errorLocomotiveBusy", loc.getName());
                 return false;
@@ -648,7 +648,7 @@ public final class PathLocks
                     Locomotive holding = other.getCurrentLocomotive();
 
                     // Not by a train only passing through (OB-315, OB-316); its own start and destination still count.
-                    if (holding != null && !owner.onlyPassing(holding, other))
+                    if (holding != null && !owner.standingTrains().onlyPassing(holding, other))
                     {
                         claimed = true;
                         break;
@@ -711,7 +711,7 @@ public final class PathLocks
 
             if (holding == null || !this.isProtectedBy(point, accessory)) continue;
 
-            if (point.isSamePlaceAs(owner.whereTheTrainIs(holding))) return true;
+            if (point.isSamePlaceAs(owner.standingTrains().whereTheTrainIs(holding))) return true;
         }
 
         return false;

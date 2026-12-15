@@ -180,11 +180,11 @@ public class testNoSetupEditDuringARun
 
             final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
 
-            Settle.until(() -> railway.isAlreadyUnderway(sent), 5000);
+            Settle.until(() -> railway.runs().isAlreadyUnderway(sent), 5000);
 
             for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
 
-            assertFalse(railway.isAlreadyUnderway(sent), "the Auto tab sent " + sent.getName() + " with the editor open -"
+            assertFalse(railway.runs().isAlreadyUnderway(sent), "the Auto tab sent " + sent.getName() + " with the editor open -"
                 + " the editor then stays open through the run, and a square clicked in it edits the setup under the"
                 + " trains (RLV12-B1)");
 
@@ -489,7 +489,7 @@ public class testNoSetupEditDuringARun
         {
             org.traincontrol.base.Locomotive l = p.getCurrentLocomotive();
 
-            if (at != null || l == null || railway.isAlreadyUnderway(l)) continue;
+            if (at != null || l == null || railway.runs().isAlreadyUnderway(l)) continue;
 
             TileKey square = session.getStationIndex().squareOf(p.getName());
 
@@ -530,7 +530,7 @@ public class testNoSetupEditDuringARun
 
         Thread.sleep(1000);
 
-        assertTrue(railway.isAlreadyUnderway(train), "precondition: " + train.getName() + " did not get under way");
+        assertTrue(railway.runs().isAlreadyUnderway(train), "precondition: " + train.getName() + " did not get under way");
 
         return new Object[] {train, driving};
     }
@@ -792,7 +792,7 @@ public class testNoSetupEditDuringARun
 
             locked = railway;
 
-            assertTrue(railway.isAlreadyUnderway(train) && !railway.getActiveLocomotives().containsKey(train),
+            assertTrue(railway.runs().isAlreadyUnderway(train) && !railway.getActiveLocomotives().containsKey(train),
                 "precondition: " + train.getName() + " is not still locking its path");
 
             final int before = pointsHeldBy(railway, train);
@@ -908,11 +908,11 @@ public class testNoSetupEditDuringARun
 
             SwingUtilities.invokeAndWait(() -> item.doClick());
 
-            Settle.until(() -> railway.isAlreadyUnderway(train), 5000);
+            Settle.until(() -> railway.runs().isAlreadyUnderway(train), 5000);
 
             for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
 
-            assertFalse(railway.isAlreadyUnderway(train), "the diagram's destination " + item.getText() + ", from a menu"
+            assertFalse(railway.runs().isAlreadyUnderway(train), "the diagram's destination " + item.getText() + ", from a menu"
                 + " built before the editor opened, sent " + train.getName() + " with the editor open (RLV12-B1)");
 
             assertTrue(asked.contains(I18n.t("autosetup.ui.menuEditorOpen")), "the diagram's destination did not say why"
@@ -1007,14 +1007,14 @@ public class testNoSetupEditDuringARun
 
             long until = System.currentTimeMillis() + 10000;
 
-            while (!(ui.editorWindows().isLayoutEditorOpen() && railway.isAlreadyUnderway(sent)) && System.currentTimeMillis() < until)
+            while (!(ui.editorWindows().isLayoutEditorOpen() && railway.runs().isAlreadyUnderway(sent)) && System.currentTimeMillis() < until)
             {
                 Thread.sleep(200);
             }
 
             for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
 
-            assertFalse(ui.editorWindows().isLayoutEditorOpen() && railway.isAlreadyUnderway(sent), "a send queued ahead of the"
+            assertFalse(ui.editorWindows().isLayoutEditorOpen() && railway.runs().isAlreadyUnderway(sent), "a send queued ahead of the"
                 + " editor's build sent " + sent.getName() + ", and the editor then opened over the run - a square"
                 + " clicked in it edits the setup under the trains (RLV13-C2): asked " + asked);
         }, ui ->
@@ -2291,7 +2291,7 @@ public class testNoSetupEditDuringARun
 
                 Thread.sleep(3000);
 
-                assertFalse(railway.isAlreadyUnderway(sent), "the Auto tab sent " + sent.getName() + " by hand while"
+                assertFalse(railway.runs().isAlreadyUnderway(sent), "the Auto tab sent " + sent.getName() + " by hand while"
                     + " Return Home was planning (RSA-C2): asked " + asked);
             }
             finally
@@ -2306,9 +2306,9 @@ public class testNoSetupEditDuringARun
 
             doubleClickTheFirstPath((javax.swing.JList<?>) offered[0]);
 
-            Settle.until(() -> railway.isAlreadyUnderway(control), 15000);
+            Settle.until(() -> railway.runs().isAlreadyUnderway(control), 15000);
 
-            assertTrue(railway.isAlreadyUnderway(control), "precondition: the double-click sends nothing even at rest, so"
+            assertTrue(railway.runs().isAlreadyUnderway(control), "precondition: the double-click sends nothing even at rest, so"
                 + " this claim cannot tell a refusal from a broken door: asked " + asked);
         }, ui ->
         {

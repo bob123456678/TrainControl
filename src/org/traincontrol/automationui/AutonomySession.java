@@ -28,6 +28,7 @@ import org.json.JSONObject;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
+import org.traincontrol.automation.StandingTrains;
 
 /**
  * One layout's autonomy setup, from the files on disk to the graph a train can run on: store, tile graph, reduction
@@ -875,7 +876,7 @@ public class AutonomySession
             if (loc == null || loc.getName() == null || square == null) continue;
 
             standing.putIfAbsent(loc.getName(), new Object[] {square, facing, point.getArrivedFrom(),
-                Layout.namesOfRoad(point.getArrivedAlong())});
+                StandingTrains.namesOfRoad(point.getArrivedAlong())});
         }
 
         return standing;

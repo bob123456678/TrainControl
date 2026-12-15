@@ -406,9 +406,10 @@ public class testBothProtectingSignalsAreThrown
         taking.put(train, path);
 
         java.lang.reflect.Method passing =
-            Reflect.method(Layout.class, "onlyPassing", Locomotive.class, org.traincontrol.automation.Point.class);
+            Reflect.method(org.traincontrol.automation.StandingTrains.class, "onlyPassing", Locomotive.class,
+                org.traincontrol.automation.Point.class);
 
-        boolean passed = (boolean) passing.invoke(layout, train, layout.getPoint("HO M"));
+        boolean passed = (boolean) passing.invoke(layout.standingTrains(), train, layout.getPoint("HO M"));
 
         assertTrue(journeys.containsKey(train) || !taking.containsKey(train) || passed, "precondition: nothing happened");
 
@@ -1943,7 +1944,7 @@ public class testBothProtectingSignalsAreThrown
             @Override
             public java.util.Map<String, Accessory.accessorySetting> getConfigCommands()
             {
-                if (layout.isAlreadyUnderway(loc) && asked.compareAndSet(false, true))
+                if (layout.runs().isAlreadyUnderway(loc) && asked.compareAndSet(false, true))
                 {
                     read[0] = near.isSwitched() ? "RED" : "GREEN";
 

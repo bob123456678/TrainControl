@@ -3288,7 +3288,7 @@ public class testTheImportDoorReadsAnOldFile
 
             Thread.sleep(1000);
 
-            assertTrue(railway.isAlreadyUnderway(train), "precondition: " + train.getName() + " did not get under way");
+            assertTrue(railway.runs().isAlreadyUnderway(train), "precondition: " + train.getName() + " did not get under way");
 
             final int before = pointsHeldBy(railway, train);
 
@@ -4171,7 +4171,7 @@ public class testTheImportDoorReadsAnOldFile
         {
             org.traincontrol.base.Locomotive l = p.getCurrentLocomotive();
 
-            if (l == null || p.getArrivedFrom() == null || railway.isAlreadyUnderway(l)) continue;
+            if (l == null || p.getArrivedFrom() == null || railway.runs().isAlreadyUnderway(l)) continue;
 
             TileKey square = session.getStationIndex().squareOf(p.getName());
 

@@ -876,6 +876,94 @@ public final class StandingTrains
     }
 
     /**
+     * Where a train's body is (MT-438): its last milestone, else the start of the path it holds, else the Point
+     * holding it.  getLocomotiveLocation answers "which Point holds it", and during a run a locked path holds several.
+     * Null when nothing holds it.
+     */
+    public Point whereTheTrainIs(Locomotive loc)
+    {
+        Point reached = this.lastMilestone(loc);
+
+        if (reached != null) return reached;
+
+        // Then the start of the road it holds: a train that has locked its path has reported nothing yet.
+        List<Edge> given = owner.explanations().pathHeldBy(loc);
+
+        if (given != null && !given.isEmpty() && given.get(0).getStart() != null) return given.get(0).getStart();
+
+        return owner.getLocomotiveLocation(loc);
+    }
+
+    /**
+     * The copy of its destination a train will stand on, on its way or while its route is set (OB-314), or null for a
+     * train holding no path: a train that will not turn is moved to the plain copy only on arrival.  Changes nothing.
+     */
+    public Point copyItWillStandOn(Locomotive loc)
+    {
+        List<Edge> path = loc == null ? null : owner.explanations().pathHeldBy(loc);
+
+        if (path == null || path.isEmpty()) return null;
+
+        Point end = path.get(path.size() - 1).getEnd();
+
+        java.util.Optional<Layout.ReversalPolicy> answer = owner.runPolicies.get(loc);
+
+        Layout.ReversalPolicy policy = answer == null ? null : answer.orElse(null);
+
+        // Turned: the copy it will face on from, for a turn the operator answered; a plan's turned train stays put.
+        if (owner.journeys().turnsOnArrival(end, loc, policy))
+        {
+            if (policy == null || policy == Layout.ALWAYS_REVERSE) return end;
+
+            Point onto = owner.journeys().copyAfterTheTurn(end, entrySideOf(path.get(path.size() - 1), end));
+
+            return onto != null ? onto : end;
+        }
+
+        Point plain = owner.journeys().plainSiblingFor(end, path);
+
+        return plain != null ? plain : end;
+    }
+
+    /**
+     * Whether a locomotive holds a point only because its locked path runs through it, neither its start nor its
+     * destination (OB-315, OB-316).  Includes a path still being locked: the reservation refreshes the signal first.
+     */
+    boolean onlyPassing(Locomotive loc, Point point)
+    {
+        // Through pathHeldBy, claims first, as every reader of one train's path.
+        List<Edge> path = owner.explanations().pathHeldBy(loc);
+
+        if (path == null || path.isEmpty()) return false;
+
+        if (point == path.get(0).getStart() || point == path.get(path.size() - 1).getEnd()) return false;
+
+        for (Edge e : path)
+        {
+            if (e.getEnd() == point) return true;
+        }
+
+        return false;
+    }
+
+    /** A road as the file writes it: [start, end] point-name pairs, in the order driven; null when there is none. */
+    public static String namesOfRoad(List<Edge> road)
+    {
+        if (road == null || road.isEmpty()) return null;
+
+        JSONArray pairs = new JSONArray();
+
+        for (Edge edge : road)
+        {
+            if (edge == null || edge.getStart() == null || edge.getEnd() == null) return null;
+
+            pairs.put(new JSONArray().put(edge.getStart().getName()).put(edge.getEnd().getName()));
+        }
+
+        return pairs.toString();
+    }
+
+    /**
      * A road written by namesOfRoad, looked up on this layout (a JSON array of [start, end] point-name pairs, its
      * string form, or null).  All or nothing: an unknown edge drops the whole road (null).  Null for none.
      */

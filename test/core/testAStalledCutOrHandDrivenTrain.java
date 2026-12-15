@@ -16,6 +16,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
+import org.traincontrol.automation.StandingTrains;
 import org.traincontrol.automation.TimetablePath;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
@@ -679,8 +680,8 @@ public class testAStalledCutOrHandDrivenTrain
 
         j.failsAt("YB");
 
-        assertEquals(Layout.namesOfRoad(j.readBack("YB", "W").getPoint("YB").getArrivedAlong()),
-            Layout.namesOfRoad(j.path.subList(0, 1)), "the road did not survive the reload");
+        assertEquals(StandingTrains.namesOfRoad(j.readBack("YB", "W").getPoint("YB").getArrivedAlong()),
+            StandingTrains.namesOfRoad(j.path.subList(0, 1)), "the road did not survive the reload");
     }
 
     /**

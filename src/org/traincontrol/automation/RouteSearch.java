@@ -393,7 +393,8 @@ public final class RouteSearch
         OnePass pass)
     {
         if (!byHand && !owner.sentByHand.contains(loc)
-            && owner.maxActiveTrains > 0 && owner.isAutoRunning() && owner.trainsUnderway() >= owner.maxActiveTrains)
+            && owner.maxActiveTrains > 0 && owner.isAutoRunning()
+            && owner.runs().trainsUnderway() >= owner.maxActiveTrains)
         {
             return refuse(loc, path, logFailures, I18n.f("autolayout.errorMaxActiveTrainsExceeded",
                 owner.maxActiveTrains));

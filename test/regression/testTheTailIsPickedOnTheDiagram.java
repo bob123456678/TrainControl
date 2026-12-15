@@ -1822,7 +1822,7 @@ public class testTheTailIsPickedOnTheDiagram
     /** The names a road is written by, for comparing roads of two builds of the railway. */
     private static String named(java.util.List<org.traincontrol.automation.Edge> road)
     {
-        return org.traincontrol.automation.Layout.namesOfRoad(road);
+        return org.traincontrol.automation.StandingTrains.namesOfRoad(road);
     }
 
     /** Takes a train off every copy and out of the setup, so the next claim starts from an empty Tunnel. */

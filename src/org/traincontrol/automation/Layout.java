@@ -22,7 +22,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import org.traincontrol.model.ViewListener;
-import org.json.JSONArray;
 import org.json.JSONException;
 import org.traincontrol.util.I18n;
 
@@ -806,6 +805,11 @@ public class Layout
         return this.locomotiveMilestones.get(loc);
     }
     
+    /** Where each train under way is last known to be: its last station reached, or where it set off. */
+    public Map<Locomotive, Point> getLastPointsReached()
+    {
+        return standingTrains().getLastPointsReached();
+    }
     /**
      * Gets the S88 of the latest milestone reached by a locomotive
      * @param loc the locomotive to check.
@@ -1434,38 +1438,6 @@ public class Layout
     }
 
     /**
-     * Whether this locomotive is already out: running, or claiming a route it has not set off on yet.  A dispatch must
-     * refuse both, since a locomotive joins activeLocomotives only after configureAndLockPath returns, seconds later,
-     * and a second dispatch in that window would drive one train from two threads.
-     */
-    public boolean isAlreadyUnderway(Locomotive loc)
-    {
-        // Claims first: the hand-over writes the journey before dropping the claim.
-        return this.takingPath.containsKey(loc) || this.activeLocomotives.containsKey(loc);
-    }
-
-    /**
-     * How many distinct trains are out, counting those that have claimed a route but not set off.  Not trains sent by
-     * hand, which the cap neither counts nor refuses.
-     */
-    int trainsUnderway()
-    {
-        Set<Locomotive> both = Collections.newSetFromMap(
-            new java.util.IdentityHashMap<Locomotive, Boolean>());
-
-        // Claims first, as in isAlreadyUnderway.
-        both.addAll(this.takingPath.keySet());
-        both.addAll(this.activeLocomotives.keySet());
-
-        synchronized (this.sentByHand)
-        {
-            both.removeAll(this.sentByHand);
-        }
-
-        return both.size();
-    }
-
-    /**
      * @param logFailures false when enumerating candidate paths, where a refusal is the ordinary
      *                    answer rather than something worth a log line.  lastError is still set.
      */
@@ -2031,25 +2003,6 @@ public class Layout
         return null;
     }
 
-    /**
-     * Where a train's body is (MT-438): its last milestone, else the start of the path it holds, else the Point
-     * holding it.  getLocomotiveLocation answers "which Point holds it", and during a run a locked path holds several.
-     * Null when nothing holds it.
-     */
-    public Point whereTheTrainIs(Locomotive loc)
-    {
-        Point reached = this.standingTrains.lastMilestone(loc);
-
-        if (reached != null) return reached;
-
-        // Then the start of the road it holds: a train that has locked its path has reported nothing yet.
-        List<Edge> given = this.layoutExplanations.pathHeldBy(loc);
-
-        if (given != null && !given.isEmpty() && given.get(0).getStart() != null) return given.get(0).getStart();
-
-        return this.getLocomotiveLocation(loc);
-    }
-
     /** A clear path for the locomotive by the path preference, or null. */
     public List<Edge> pickPath(Locomotive loc)
     {
@@ -2609,23 +2562,6 @@ public class Layout
         }
     }
 
-    /** A road as the file writes it: [start, end] point-name pairs, in the order driven; null when there is none. */
-    public static String namesOfRoad(List<Edge> road)
-    {
-        if (road == null || road.isEmpty()) return null;
-
-        JSONArray pairs = new JSONArray();
-
-        for (Edge edge : road)
-        {
-            if (edge == null || edge.getStart() == null || edge.getEnd() == null) return null;
-
-            pairs.put(new JSONArray().put(edge.getStart().getName()).put(edge.getEnd().getName()));
-        }
-
-        return pairs.toString();
-    }
-
     /**
      * The edges a running train has already given back behind it under non-atomic routes (none under atomic routes),
      * for the diagram (FR-106).  A copy, taken without the monitor: the diagram's worker must not wait on a dispatch.
@@ -2995,58 +2931,6 @@ public class Layout
         {
             runControl.fireCallback(callback, new LinkedList<Edge>(), null, false);
         }
-    }
-
-    /**
-     * The copy of its destination a train will stand on, on its way or while its route is set (OB-314), or null for a
-     * train holding no path: a train that will not turn is moved to the plain copy only on arrival.  Changes nothing.
-     */
-    public Point copyItWillStandOn(Locomotive loc)
-    {
-        List<Edge> path = loc == null ? null : this.layoutExplanations.pathHeldBy(loc);
-
-        if (path == null || path.isEmpty()) return null;
-
-        Point end = path.get(path.size() - 1).getEnd();
-
-        java.util.Optional<ReversalPolicy> answer = this.runPolicies.get(loc);
-
-        ReversalPolicy policy = answer == null ? null : answer.orElse(null);
-
-        // Turned: the copy it will face on from, for a turn the operator answered; a plan's turned train stays put.
-        if (journeys.turnsOnArrival(end, loc, policy))
-        {
-            if (policy == null || policy == ALWAYS_REVERSE) return end;
-
-            Point onto = journeys.copyAfterTheTurn(end, standingTrains.entrySideOf(path.get(path.size() - 1), end));
-
-            return onto != null ? onto : end;
-        }
-
-        Point plain = journeys.plainSiblingFor(end, path);
-
-        return plain != null ? plain : end;
-    }
-
-    /**
-     * Whether a locomotive holds a point only because its locked path runs through it, neither its start nor its
-     * destination (OB-315, OB-316).  Includes a path still being locked: the reservation refreshes the signal first.
-     */
-    boolean onlyPassing(Locomotive loc, Point point)
-    {
-        // Through pathHeldBy, claims first, as every reader of one train's path.
-        List<Edge> path = this.layoutExplanations.pathHeldBy(loc);
-
-        if (path == null || path.isEmpty()) return false;
-
-        if (point == path.get(0).getStart() || point == path.get(path.size() - 1).getEnd()) return false;
-
-        for (Edge e : path)
-        {
-            if (e.getEnd() == point) return true;
-        }
-
-        return false;
     }
 
     /**
