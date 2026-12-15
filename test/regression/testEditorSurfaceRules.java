@@ -208,7 +208,9 @@ public class testEditorSurfaceRules
                 "RunningLayoutSync.java",
                 // SessionImport is the legacy import's facings, written behind AutonomyConfigurationsPanel.importLegacyGraph,
                 // which reloads the railway after.
-                "SessionImport.java"),
+                "SessionImport.java",
+                // SetupTrains holds the setup's own writes: the turn, the turn at an arrival, the train no copy can hold.
+                "SetupTrains.java"),
             "a facing is written to the setup from a file this rule has not been told about. Each of "
             + "the three known ones redraws in its own way - the menu through placementChanged(), the "
             + "diagram's right-click through updateVisiblePoints() as part of MOVING a locomotive, and "
@@ -3332,7 +3334,8 @@ public class testEditorSurfaceRules
         parts.add(new String[] { "public class AutonomySession\n", "session." });
 
         String[] each = ("SetupLengths lengths SetupChecks checks SetupGuards guards CoveredSquares covered SetupDirections"
-            + " directions SetupCaptions captions SetupMigration migration SessionImport imports SetupStations stations").split(" ");
+            + " directions SetupCaptions captions SetupMigration migration SessionImport imports SetupStations stations"
+            + " SetupTrains trains").split(" ");
 
         for (int i = 0; i < each.length; i += 2)
             parts.add(new String[] { "public final class " + each[i] + "\n", "session." + each[i + 1] + "()." });

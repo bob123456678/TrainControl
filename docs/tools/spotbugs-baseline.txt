@@ -43,7 +43,6 @@ AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.automationui.AutonomySession
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.automationui.AutonomySession	captureTheRailwaysSettings	dirty	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.automationui.AutonomySession	carryTheNamesAcross	dirty	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.automationui.AutonomySession	discardEdits	dirty	1
-AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.automationui.AutonomySession	forgetLocomotivesNotIn	dirty	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.automationui.AutonomySession	markPagesStale	pagesStale	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.automationui.AutonomySession	moveTiles	squareMovedInTheEdit	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.automationui.AutonomySession	moveTiles	squaresMoved	1
@@ -234,6 +233,7 @@ EI_EXPOSE_REP	org.traincontrol.automationui.AutonomySession	getStore	store	1
 EI_EXPOSE_REP	org.traincontrol.automationui.AutonomySession	guards	setupGuards	1
 EI_EXPOSE_REP	org.traincontrol.automationui.AutonomySession	lengths	setupLengths	1
 EI_EXPOSE_REP	org.traincontrol.automationui.AutonomySession	stations	setupStations	1
+EI_EXPOSE_REP	org.traincontrol.automationui.AutonomySession	trains	setupTrains	1
 EI_EXPOSE_REP	org.traincontrol.automationui.GraphReducer	getGraph	graph	1
 EI_EXPOSE_REP	org.traincontrol.automationui.TileOverlay	getSegments	segments	1
 EI_EXPOSE_REP	org.traincontrol.base.ConditionOutline$Row	getCommand	command	1
