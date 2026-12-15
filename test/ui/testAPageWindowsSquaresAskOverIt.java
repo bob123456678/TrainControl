@@ -487,6 +487,58 @@ public class testAPageWindowsSquaresAskOverIt
         return signal;
     }
 
+    /** The same, with the signal saved at its platform under its other name: "Switch 40" for "Signal 40". */
+    private static Accessory aRouteOverTheProtectionSavedUnderTheOtherName() throws Exception
+    {
+        Accessory signal = aRouteOverTheProtection();
+
+        String own = signal.getName();
+
+        String saved = own.startsWith("Signal") ? own.replace("Signal", "Switch") : own.replace("Switch", "Signal");
+
+        assertFalse(saved.equals(own), "precondition: " + own + " has no other name");
+        assertSame(model.getAccessoryByName(saved), signal, "precondition: " + saved + " is not this signal");
+
+        model.getAutoLayout().getPoint(PLATFORM).setProtectingSignal(saved);
+
+        return signal;
+    }
+
+    /**
+     * A platform's signal saved under its other name still protects it: setting it green over a standing train asks
+     * first, and Cancel leaves it red.
+     *
+     * MUTATION: drop `named != null && named.equals(accessory)` in `PathLocks.isProtectedBy`, and nothing is asked.
+     */
+    @Test
+    public void testASignalSavedUnderItsOtherNameIsAskedAbout() throws Exception
+    {
+        Accessory signal = aRouteOverTheProtectionSavedUnderTheOtherName();
+
+        assertTheProtectionQuestion(page, I18n.t("ui.cancel"));
+
+        switchingHasFinished();
+
+        assertTrue(signal.isSwitched(), "Cancel set the protecting signal green");
+    }
+
+    /**
+     * And a route that would set it green is held, and asks.
+     *
+     * MUTATION: the same, and the route runs and sets it green.
+     */
+    @Test
+    public void testARouteOverASignalSavedUnderItsOtherNameIsHeld() throws Exception
+    {
+        Accessory signal = aRouteOverTheProtectionSavedUnderTheOtherName();
+
+        assertTheRouteQuestion(page, signal, I18n.t("ui.cancel"));
+
+        switchingHasFinished();
+
+        assertTrue(signal.isSwitched(), "the route set the protecting signal green");
+    }
+
     private static RouteCommand commandFor(Accessory accessory)
     {
         return RouteCommand.RouteCommandAccessory(((MarklinAccessory) accessory).getAddress() + 1,
