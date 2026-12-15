@@ -32,6 +32,7 @@ import java.util.concurrent.ThreadPoolExecutor;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicLong;
 import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
 import java.util.function.Consumer;
 import java.util.function.IntFunction;
 import java.util.function.Predicate;
@@ -1568,6 +1569,9 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         return false;
     }
 
+    /** Whether the editor is between pages: the two checks below then refuse without a word, as a click is (OB-612). */
+    BooleanSupplier changingPage = () -> false;
+
     /** Whether a setup edit is refused, having said so (Adam: *"There should be no setup edit possible during a run"*):
      * a menu opened at rest can be clicked after a run begins (OB-047). */
     boolean refusedWhileRunning()
@@ -1579,7 +1583,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     boolean refusedWhileRunning(Component over)
     {
         Main window = parentWindow();
-        return window != null && window.refuseWhileARunHoldsTheSetup(over);
+        return changingPage.getAsBoolean() || window != null && window.refuseWhileARunHoldsTheSetup(over);
     }
 
     /**
@@ -1588,7 +1592,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     boolean heldByARun()
     {
         Main window = parentWindow();
-
+        if (changingPage.getAsBoolean()) return true;
         if (window == null || !window.aRunHoldsTheSetup()) return false;
 
         say(hint, I18n.t(ControlHints.NO_EDITS_WHILE_RUNNING));
