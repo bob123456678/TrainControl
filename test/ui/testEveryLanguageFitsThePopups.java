@@ -102,6 +102,47 @@ public class testEveryLanguageFitsThePopups
     }
 
     /**
+     * A popup answered late is gone once its `Answering` has closed: one still standing was taken for the next popup's
+     * question, so Clear All's stayed unanswered and the Cancel behind it had nothing to discard.  The event thread is
+     * held until the watcher ends, so the answer is posted and not yet taken as the close begins.
+     *
+     * MUTATION: in `Answering.close`, leave out the wait on `taken`, and this fails.
+     */
+    @Test(timeOut = 60000)
+    public void testAnAnsweredPopupIsGoneOnceItsAnsweringCloses() throws Exception
+    {
+        try (Answering answering = Answering.start(m ->
+        {
+            Thread watcher = Thread.currentThread();
+
+            SwingUtilities.invokeLater(() ->
+            {
+                try
+                {
+                    watcher.join(5000);
+                }
+                catch (InterruptedException e)
+                {
+                    Thread.currentThread().interrupt();
+                }
+            });
+
+            return null;
+        }))
+        {
+            SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(null, "late"));
+
+            assertTrue(answering.awaitAsked(1, 15000), "the question was not shown");
+        }
+
+        for (java.awt.Window window : java.awt.Window.getWindows())
+        {
+            assertFalse(window instanceof javax.swing.JDialog && window.isShowing(), "an answered question was still "
+                + "standing after its Answering closed, so the next popup would be taken for it");
+        }
+    }
+
+    /**
      * A long message wraps at the cap, a long path included: several sentences and an 80-character path with no spaces
      * lay out no wider than the cap plus the pane's insets, keeping the message's own line break, while short text stays
      * one line and HTML is shown as given (FR-254).
