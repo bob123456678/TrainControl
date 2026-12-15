@@ -601,7 +601,7 @@ public class testChangeRouteIdPaysWhatItCouldNotWrite extends support.ChangeRout
      * The same with the folder not held: the renumber rewrites the note, which is put back with the new id once
      * (OB-579).
      *
-     * MUTATION: leave out the note's rewrite in `SetupRepairs.routeRenumbered`, and this fails.
+     * MUTATION: leave out the note's rewrite in `SetupRepairs.renumberRouteOnDisk`, and this fails.
      */
     @Test
     public void testACrashNotePutBackAfterARenumberKeepsTheNewId() throws Exception
