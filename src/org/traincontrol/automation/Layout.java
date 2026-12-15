@@ -451,7 +451,7 @@ public class Layout
                 this.version = Layout.layoutVersion;
             }
 
-            // Every journey of a railway this retires asks whether to wait on, as `RunControl.retireEveryLayout` says.
+            // Each journey this retires asks whether to wait on (`RunControl.retireEveryLayout`).
             Locomotive.wakeEveryWait();
             Layout.lastError = "";
         }
@@ -1027,9 +1027,9 @@ public class Layout
 
     /** Journeys dispatched before this stop count are ended (`RunControl.endTheStoppedJourneys`). */
     volatile int stopsEnded;
-    /** Journeys dispatched before this stop count are taken to their destination unseen (`RunControl.endTheRunNow`). */
+    /** Journeys dispatched before this stop count arrive unseen (`RunControl.endTheRunNow`). */
     volatile int stopsArrived;
-    /** The power's epoch when `RunControl.endTheRunNow` ran: a journey whose speed went out at it never set off. */
+    /** The power's epoch when that ran: a journey whose speed went out at it never set off. */
     volatile int epochAtEnd;
 
     /**
