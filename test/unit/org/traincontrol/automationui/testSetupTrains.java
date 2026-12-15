@@ -87,6 +87,10 @@ public class testSetupTrains
         trains.placeLocomotive(WEST, "BR 103");
         assertNull(session.getArrivedFrom(WEST), "the new train took the last one's arrival side");
         assertNull(trains.getArrivedAlong(WEST), "the new train took the last one's road");
+
+        trains.setArrivedAlong(WEST, "[[\"c\",\"d\"]]");
+        trains.placeLocomotive(WEST, null);
+        assertNull(trains.getArrivedAlong(WEST), "the lifted train left its road behind");
     }
 
     /**
