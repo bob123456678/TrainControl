@@ -1155,7 +1155,7 @@ public class AutonomyCompanionStore
         // A page that is gone cannot be one the operator is keeping; the name would apply to the next page created.
         keptDespiteRepeats.remove(page);
 
-        // And its name's record: `pagesNotLoaded` walks it, warning at every editor save (FR-018 cannot clear it).
+        // And its name's record: `PageIndex.pagesNotLoaded` walks it, warning at each editor save (FR-018 cannot).
         pageNamesWhenWritten.values().remove(page);
 
         // And out of the index `sharedFields` builds "pages" from; safe for the id floor: the page's settings are gone.

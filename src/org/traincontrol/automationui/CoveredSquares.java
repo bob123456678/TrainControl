@@ -394,8 +394,8 @@ public final class CoveredSquares
     }
 
     /**
-     * The covered edge the walk goes on along, or null (OB-239): one ending here first (as `Layout.walkOneTail`), then
-     * one starting here; never back to a square walked.
+     * The covered edge the walk goes on along, or null (OB-239): one ending here first (as
+     * `StandingTrains.walkOneTail`), then one starting here; never back to a square walked.
      */
     private static GraphReducer.ReducedEdge nextCoveredEdge(List<GraphReducer.ReducedEdge> covered, TileKey at,
         Set<TileKey> walked)

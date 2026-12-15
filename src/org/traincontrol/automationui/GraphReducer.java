@@ -414,7 +414,7 @@ public class GraphReducer
      * The same, starting a train only as it can stand at `from`, and never through a stop-only station.
      *
      * @param stopOnly squares a train may stop at but never run through (FR-111), as `RouteSearch.isClearByStandingRules`
-     * @param startArrivals the sides a train standing at `from` arrived by (`AutonomySession.startingArrivals`); null
+     * @param startArrivals the sides a train standing at `from` arrived by (`SetupChecks.startingArrivals`); null
      *        to start facing every way
      */
     public List<ReducedEdge> findPath(TileKey from, TileKey to, Set<TileKey> mayTurn,

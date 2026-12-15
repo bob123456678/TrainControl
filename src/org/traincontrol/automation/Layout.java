@@ -451,7 +451,7 @@ public class Layout
                 this.version = Layout.layoutVersion;
             }
 
-            // Every journey of a railway this retires asks again whether to go on waiting, as `retireEveryLayout` says.
+            // Every journey of a railway this retires asks whether to wait on, as `RunControl.retireEveryLayout` says.
             Locomotive.wakeEveryWait();
             Layout.lastError = "";
         }
@@ -1025,16 +1025,16 @@ public class Layout
     /** Stops ordered by stopEveryTrainWhereItIs; each journey reads it at dispatch and around every speed it writes. */
     final java.util.concurrent.atomic.AtomicInteger stopsOrdered = new java.util.concurrent.atomic.AtomicInteger();
 
-    /** Journeys dispatched before this stop count are ended (`endTheStoppedJourneys`). */
+    /** Journeys dispatched before this stop count are ended (`RunControl.endTheStoppedJourneys`). */
     volatile int stopsEnded;
-    /** Journeys dispatched before this stop count are taken to their destinations unseen (`endTheRunNow`). */
+    /** Journeys dispatched before this stop count are taken to their destination unseen (`RunControl.endTheRunNow`). */
     volatile int stopsArrived;
-    /** The power's epoch when `endTheRunNow` ran: a journey whose speed went out at it never set off. */
+    /** The power's epoch when `RunControl.endTheRunNow` ran: a journey whose speed went out at it never set off. */
     volatile int epochAtEnd;
 
     /**
      * Stops every train where it is, now: the reload's and Unload's Yes.  Unlike the graceful stopLocomotives, it also
-     * counts a stop, which every journey checks around each speed it writes (`drive`).
+     * counts a stop, which every journey checks around each speed it writes (`RunControl.drive`).
      *
      * Takes only `stopLock`, never the journeys' lock or this monitor: an arrival holds the journeys' lock while it
      * waits for this monitor, so taking either here deadlocks.  The event thread calls it.

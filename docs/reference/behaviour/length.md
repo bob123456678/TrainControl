@@ -138,7 +138,7 @@ pleasing"*); the whole length on one square would also have made the tail depend
 **A length a route tile already holds is folded into the track beside it** (OB-281; Adam: *"Fold them,
 they were likely auto set during the mass assignment run."*). Opening a setup moves each onto the square beside it along
 the road it carries (plain track before a switch), so every total is unchanged.
-`AutonomySession.foldRouteTileLengths`, `core.testMassAssignLengths.testHisFiveRouteTilesAreFoldedWhenHisRailwayIsOpened`.
+`SetupMigration.foldRouteTileLengths`, `core.testMassAssignLengths.testHisFiveRouteTilesAreFoldedWhenHisRailwayIsOpened`.
 
 **A deliberate 0 is an answer** (OB-274). Adam: *"we need to allow a length of 0 as a length
 that is set deliberately, i.e. for adjacent tracks.  same meaning to the model, but this will allow

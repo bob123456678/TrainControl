@@ -79,7 +79,7 @@ treat the tracks verbatim."*
   remembered by the track too, so a run that crosses on one track and comes back over the other is not taken for going
   in circles.
 - **One direction per track.** A direction set on one square's half of a track is set on the other's, the same way along
-  the track, whichever door it comes through (`AutonomySession.record`). Halves that disagree (a setup saved while the
+  the track, whichever door it comes through (`SetupDirections.record`). Halves that disagree (a setup saved while the
   squares were turnouts, or a turnout given its partner since) are read as a turnout's, the same on both
   (`TileGraph.settleCrossingHalves`): towards the toe is both ways; towards a leg is closed.
 - **The click** steps both tracks through both ways, each track one way with the other both ways, the four ways they can

@@ -93,7 +93,7 @@ or a locked path that starts or ends there) and GREEN when it is free, except th
 leaves by holds it GREEN for that train (OB-340, below). **A train only passing through leaves it alone** (OB-315,
 OB-316; Adam: *"the exit guard signals are applied for more than just the arrival
 station"*): stations a locked path only passes do not count (`StandingTrains.onlyPassing`). An aspect DERIVED from the platform,
-asked again on every change of occupancy (`Layout.refreshProtectingSignal`), and per SIGNAL: one paired to two platforms
+asked again on every change of occupancy (`PathLocks.refreshProtectingSignal`), and per SIGNAL: one paired to two platforms
 stays red while either is claimed. Only while trains are being run, so arranging the railway by hand moves no hardware.
 
 **A route over a guard sets it as it sets any signal on it**: GREEN, with the edge's other accessories, as the route is
@@ -125,10 +125,10 @@ commands one of them itself its own setting stands.
 - The rule is general: a signal any active path holds GREEN is not turned red under it, so a home signal an edge further
   out stays GREEN through the approach, until the arrival gives its route back.
 - The guards are set GREEN before the train is given its speed, commanded, not confirmed: they are not among the
-  accessories `Layout.validatePathActuation` waits for, so a departure that fails that check leaves them green while it
+  accessories `PathLocks.validatePathActuation` waits for, so a departure that fails that check leaves them green while it
   waits and red once its route is given back.
 - A signal that is one station's entry guard and another's exit guard is thrown RED by an arrival at the first
-  (`Layout.throwEntryGuard`), whatever a path holds; the editor's notice for an exit guard that routes to other stations
+  (`PathLocks.throwEntryGuard`), whatever a path holds; the editor's notice for an exit guard that routes to other stations
   cross already points at such wiring.
 
 **The entry guard**, *Entry Guard Signal...* (FR-096; Adam: *"a signal that turns red after arrival at the
