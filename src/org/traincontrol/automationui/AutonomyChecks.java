@@ -370,7 +370,7 @@ public class AutonomyChecks
     {
     }
 
-    // ONE ENTRY POINT, no convenience overloads: the only call site is `AutonomySession.check()`, and a default that
+    // ONE ENTRY POINT, no convenience overloads: the only call site is `SetupChecks.check()`, and a default that
     // silently drops an argument is how a defect happens twice (OB-120).
 
     /**

@@ -183,6 +183,50 @@ public class testEveryCitationResolves
     }
 
     /**
+     * `Layout.x`, `AutonomySession.x` and `AutonomyCompanionStore.x` in the source, the reference and the API documents
+     * name a member that class has, as their parts hold much of what they had (FR-343).
+     *
+     * MUTATION: write `Layout.stopOnlyStationRunThrough` in behaviour.md and this fails.
+     */
+    @Test
+    public void testAMemberIsNamedInTheClassThatHasIt() throws Exception
+    {
+        // AutomationAPI.md says this one is gone
+        Set<String> members = new LinkedHashSet<>(java.util.Collections.singleton("Layout.getPossibleEdges"));
+
+        for (Class<?> owner : new Class<?>[] {org.traincontrol.automation.Layout.class,
+            org.traincontrol.automationui.AutonomySession.class,
+            org.traincontrol.automationui.AutonomyCompanionStore.class})
+        {
+            String in = owner.getSimpleName() + ".";
+
+            for (java.lang.reflect.Method each : owner.getDeclaredMethods()) members.add(in + each.getName());
+            for (java.lang.reflect.Field each : owner.getDeclaredFields()) members.add(in + each.getName());
+            for (Class<?> each : owner.getDeclaredClasses()) members.add(in + each.getSimpleName());
+        }
+
+        Pattern named = Pattern.compile(
+            "\\b(?:Layout|AutonomySession|AutonomyCompanionStore)[.#](?!(?:this|class|java|md)\\b)\\w+");
+
+        List<File> read = filesUnder(new File("src"), ".java");
+        read.addAll(filesUnder(new File("docs/reference"), ".md"));
+        read.addAll(java.util.Arrays.asList(new File("Automation.md"), new File("AutomationAPI.md")));
+
+        Set<String> gone = new LinkedHashSet<>();
+
+        for (File f : read)
+        {
+            Matcher m = named.matcher(new String(java.nio.file.Files.readAllBytes(f.toPath()),
+                java.nio.charset.StandardCharsets.UTF_8));
+
+            while (m.find())
+                if (!members.contains(m.group().replace('#', '.'))) gone.add(f.getName() + " " + m.group());
+        }
+
+        assertEquals(gone, java.util.Collections.emptySet(), "named in a class that does not have it");
+    }
+
+    /**
      * How many sub-lettered findings the catalog holds: a severity revision and a dead citation, both in deleted
      * documents.
      */

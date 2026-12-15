@@ -575,6 +575,12 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         return !changingPage && (autonomyPanel.isDirty() || undoPoint.setupChangedSince());
     }
 
+    /** Whether leaving must ask, in either mode: between pages the track's undo history was settled too. */
+    private boolean hasUnsavedWork()
+    {
+        return isAutonomyMode() ? hasUnsavedAutonomyWork() : !changingPage && canUndo();
+    }
+
     /**
      * Throws away this window's autonomy edits (MT-406), back to the undo point, or by the panel where there is none.
      * @return null when it worked, or the reason it did not
@@ -3774,10 +3780,10 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
      */
     private boolean mayLeave()
     {
+        if (!hasUnsavedWork()) return true;
+
         if (isAutonomyMode())
         {
-            if (!hasUnsavedAutonomyWork()) return true;
-
             int result = JOptionPane.showOptionDialog(
                 this,
                 undoPoint.withTheTrainsMovingBack(I18n.t("autosetup.ui.confirmExitWithoutSaving")),
@@ -3803,8 +3809,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
 
             return true;
         }
-
-        if (!canUndo()) return true;
 
         int result = JOptionPane.showOptionDialog(
             this,
@@ -3867,12 +3871,10 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
      */
     private boolean settleUnsavedWork(String question)
     {
-        boolean unsaved = isAutonomyMode() ? hasUnsavedAutonomyWork() : canUndo();
-
         // Cleared first, so no Discard from last time stands.
         this.settledByDiscarding = false;
 
-        if (unsaved)
+        if (hasUnsavedWork())
         {
             Object[] answers = {
                 I18n.t("layout.ui.switchSave"),

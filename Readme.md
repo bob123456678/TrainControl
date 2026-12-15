@@ -509,6 +509,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where the track diagram stayed empty until you pressed `Sync Database w/ Central Station` when you used `Clear Local Locomotive Icon` or reset a locomotive's functions in `Locomotive Settings` while no page was shown.
             - Fixed a bug where the track diagram jumped to another page when you used `Sync Database w/ Central Station` after a page before it was added or removed.
             - Fixed a bug where a page could go missing from the layout when you renamed or deleted it while another program was using the layout's page list.
+            - Fixed a bug where you were asked again about changes you had already answered `Discard` for when you closed TrainControl or the editor just as another page was opening in the track diagram editor.
 * v3.1.7 [12/09/2026]
     - New Features
         - Autonomy
