@@ -487,6 +487,13 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         assertFalse(preEditNote().isFile(), "the exit left the pre-edit note, which the next start would apply");
     }
 
+    /** What was asked with a choice of buttons: a notice about the setup can come up as a page refresh ends. */
+    private static List<String> choicesIn(Answering answering)
+    {
+        return answering.questions().stream().filter(question -> question.buttons.size() > 1)
+            .map(question -> question.message).collect(java.util.stream.Collectors.toList());
+    }
+
     /** Picks another page in the editor's list and closes `closed` in the same breath, before that page arrives. */
     private static void pickAPageAndClose(Watched editor, String page, java.awt.Window closed) throws Exception
     {
@@ -567,7 +574,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         {
             pickAPageAndClose(editor, other, editor.window);
 
-            assertEquals(answering.asked(), once, "closing the editor asked again about discarded work");
+            assertEquals(choicesIn(answering), once, "closing the editor asked again about discarded work");
         }
 
         assertFalse(editor.window.isDisplayable(), "the editor did not close");
@@ -591,7 +598,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
                 return null;
             });
 
-            assertEquals(answering.asked(), once, "closing TrainControl asked again about discarded work");
+            assertEquals(choicesIn(answering), once, "closing TrainControl asked again about discarded work");
         }
 
         assertEquals(guard.exits(), Collections.singletonList(0), "TrainControl did not close");
