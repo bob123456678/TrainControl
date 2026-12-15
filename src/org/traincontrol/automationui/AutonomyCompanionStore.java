@@ -1210,7 +1210,7 @@ public class AutonomyCompanionStore
         return named;
     }
 
-    /** The same into the pre-edit note; false only when its rewrite failed, which is left to the caller to say. */
+    /** A route's new id into the note; false when its rewrite failed, for the caller to say. */
     public boolean routeRenumberedInTheNote(int from, int to)
     {
         return rewroteTheNote(note -> renumberRouteInSetup(note, from, to));
@@ -1244,19 +1244,16 @@ public class AutonomyCompanionStore
         return changed;
     }
 
-    /**
-     * Whether a note rewrite failed since last asked: a revert would restore a stale name or route id; no logger here.
-     */
     private final java.util.concurrent.atomic.AtomicBoolean noteRepairFailed =
         new java.util.concurrent.atomic.AtomicBoolean();
 
-    /** Whether the pre-edit note missed a rewrite since the last call, which clears it, so each miss is logged once. */
+    /** Whether a rewrite failed since last asked (which clears it): a revert would restore a stale name or id. */
     public boolean didTheNoteRepairFail()
     {
         return noteRepairFailed.getAndSet(false);
     }
 
-    /** Follows a locomotive's new name into `config/autonomy/setup-before-edit.json`, so a crash revert keeps it. */
+    /** Follows a locomotive's new name into the note, so a crash revert keeps it. */
     private void repairTheUnfinishedEditNote(String from, String to)
     {
         if (from == null || from.equals(to)) return;
@@ -1264,19 +1261,18 @@ public class AutonomyCompanionStore
         rewriteTheUnfinishedEditNote(note -> { repairLocomotiveInSetup(note, from, to); return true; });
     }
 
-    /** Puts a value saved for a locomotive over its copies in the pre-edit note, so a revert after a crash keeps it. */
+    /** A locomotive's saved value over its copies in the note. */
     public void updateRecordInTheUnfinishedEditNote(String locomotive, String key, Object value)
     {
         rewriteTheUnfinishedEditNote(note -> updateRecordInSetup(note, locomotive, key, value));
     }
 
-    /** The same as `rewroteTheNote`, its failure recorded for `didTheNoteRepairFail`. */
     void rewriteTheUnfinishedEditNote(Predicate<JSONObject> change)
     {
         if (!rewroteTheNote(change)) noteRepairFailed.set(true);
     }
 
-    /** Applies a change to the pre-edit note, if one reads, and writes it back when the change says it changed. */
+    /** Applies a change to the note, if one reads, writing it back when the change says so. */
     private boolean rewroteTheNote(Predicate<JSONObject> change)
     {
         if (!beforeEditFile().isFile()) return true;
@@ -1285,7 +1281,7 @@ public class AutonomyCompanionStore
 
         if (note == null || !change.test(note)) return true;
 
-        // Serialized BEFORE any stream is opened, as the in-place write below truncates.
+        // Before any stream opens: the in-place write truncates
         byte[] bytes;
 
         try
@@ -1305,7 +1301,7 @@ public class AutonomyCompanionStore
         }
         catch (IOException staged)
         {
-            // In place only when the staged move is refused (a OneDrive lock withholds the DELETE access it needs)
+            // In place only when a OneDrive lock refuses the staged move
         }
 
         try (FileOutputStream out = new FileOutputStream(beforeEditFile()))
@@ -1461,10 +1457,7 @@ public class AutonomyCompanionStore
         else globals.put(Layout.PAUSED_LOCOMOTIVES, new JSONArray(names));
     }
 
-    /**
-     * The fourth holder: the captured timetable in "globals"; a rename is carried across every entry (OB-069), a delete
-     * removes it; POINT names are not repaired here.
-     */
+    /** The fourth holder, the timetable in "globals": a rename reaches every entry (OB-069); POINT names are not. */
     private static void repairLocomotiveInTimetable(JSONObject configuration, String from, String to)
     {
         if (!configuration.has("globals")) return;
@@ -1487,6 +1480,7 @@ public class AutonomyCompanionStore
 
             if (from.equals(entry.optString(AutonomyBuilder.LOCOMOTIVE, null)))
             {
+                // A delete takes the entry out
                 if (to == null) continue;
 
                 entry.put(AutonomyBuilder.LOCOMOTIVE, to);
@@ -2727,16 +2721,13 @@ public class AutonomyCompanionStore
         return new File(layoutFolder, FOLDER);
     }
 
-    /** Where the setup as it stood before an editing session is kept (OB-108); exists only during an edit. */
+    /** The note's file (OB-108), there only during an edit. */
     private File beforeEditFile()
     {
         return new File(folder(), "setup-before-edit.json");
     }
 
-    /**
-     * Writes down the setup as it was before the layout editor changed it (OB-108), so a dying process loses nothing;
-     * put back if still there next time; returns whether it reached disk.
-     */
+    /** The setup before an edit, put back at the next start if a dying process left it; true if it reached disk. */
     public boolean rememberBeforeEdit(JSONObject was)
     {
         if (!isUsable() || was == null) return false;
@@ -2751,31 +2742,26 @@ public class AutonomyCompanionStore
         }
         catch (IOException couldNotWrite)
         {
-            // The edit goes ahead either way: a safety net that cannot be written is no reason to refuse.
+            // A safety net that cannot be written is no reason to refuse the edit
             return false;
         }
     }
 
-    /**
-     * Forgets the pre-edit snapshot when editing ended properly (Save, or Cancel after the editor put the setup back);
-     * one still here means the last session did not finish.  Returns whether the note is gone.
-     */
+    /** Forgets the note when an edit ended properly (Save, or a Cancel that put the setup back). */
     public boolean forgetBeforeEdit()
     {
         return forgetTheNote() == Note.GONE;
     }
 
-    /** What is left of the note: nothing, a copy of the setup, or the old note. */
+    /** What is left: nothing, a copy of the setup, or the old note. */
     public enum Note { GONE, REWRITTEN, STALE }
 
-    /** `forgetBeforeEdit`, saying which outcome it reached. */
+    /** `forgetBeforeEdit`, saying which outcome. */
     public Note forgetTheNote()
     {
         File was = beforeEditFile();
         if (!was.isFile() || was.delete()) return Note.GONE;
-        // The delete failed (not exotic under OneDrive); a note left would be APPLIED, undoing the saved work.  So it
-        // is overwritten with the current setup IN PLACE, not by writeAtomically (its move needs the DELETE access that
-        // failed); a torn write fails unfinishedEdit's shape check and is kept and reported.
+        // Left, it would undo the saved work: rewritten in place, as writeAtomically's move needs the failed DELETE
         try (FileOutputStream out = new FileOutputStream(was))
         {
             out.write(snapshotSetup().toString(2).getBytes(StandardCharsets.UTF_8));
@@ -2789,16 +2775,13 @@ public class AutonomyCompanionStore
         return Note.REWRITTEN;
     }
 
-    /**
-     * Whether a pre-edit note is on disk, usable or not; `unfinishedEdit`'s null means none or unusable, and the latter
-     * deserves a log line.
-     */
+    /** Whether a note is on disk, usable or not: `unfinishedEdit` answers null for both. */
     public boolean hasUnfinishedEditNote()
     {
         return beforeEditFile().isFile();
     }
 
-    /** The setup as it stood before an editing session that never ended; null when the last session closed properly. */
+    /** The setup before an edit that never ended; null when the last one closed properly. */
     public JSONObject unfinishedEdit()
     {
         File was = beforeEditFile();
@@ -2814,12 +2797,10 @@ public class AutonomyCompanionStore
         }
         catch (IOException | RuntimeException unreadable)
         {
-            // Unreadable is not absent, but the answer is the same: leave the setup alone.
             return null;
         }
 
-        // The checks `load()` makes: `restoreSetup` is safe for snapshotSetup's output, not a note off disk from
-        // another run or build (`{}`, version 99).  Refused and KEPT, as it may belong to the newer build run next.
+        // load()'s checks (a note may be `{}` or version 99): refused and KEPT for a newer build
         if (!(note.opt("shared") instanceof JSONObject)
             || !(note.opt("configurations") instanceof JSONObject)
             || note.getJSONObject("shared").optInt("version", VERSION) > VERSION)
@@ -3012,10 +2993,7 @@ public class AutonomyCompanionStore
         }
     }
 
-    /**
-     * Folds the timetable entries an earlier build set aside back in, each after the entry it followed (first if none,
-     * last if that is gone); forgets the list.
-     */
+    /** Folds the timetable entries an earlier build set aside back in, each after the one it followed. */
     static void bringBackTheEntriesSetAside(JSONObject configuration)
     {
         JSONArray aside = configuration.optJSONArray(ENTRIES_SET_ASIDE);
@@ -3044,6 +3022,7 @@ public class AutonomyCompanionStore
 
             JSONObject after = item.optJSONObject("after");
 
+            // First when it followed none, last when the one it followed is gone
             int at = after == null ? 0 : kept.size();
 
             for (int j = 0; after != null && j < kept.size(); j++)
