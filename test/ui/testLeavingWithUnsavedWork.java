@@ -487,6 +487,117 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         assertFalse(preEditNote().isFile(), "the exit left the pre-edit note, which the next start would apply");
     }
 
+    /** Picks another page in the editor's list and closes `closed` in the same breath, before that page arrives. */
+    private static void pickAPageAndClose(Watched editor, String page, java.awt.Window closed) throws Exception
+    {
+        final javax.swing.JList<?> pages = Components.find(editor.window, javax.swing.JList.class,
+            list -> list.getModel().getSize() > 0 && MAIN.equals(list.getModel().getElementAt(0)));
+
+        assertNotNull(pages, "the editor has no page list");
+
+        SwingUtilities.invokeAndWait(() ->
+        {
+            int row = 0;
+
+            while (!page.equals(pages.getModel().getElementAt(row))) row++;
+
+            java.awt.Point at = pages.indexToLocation(row);
+
+            pages.dispatchEvent(new java.awt.event.MouseEvent(pages, java.awt.event.MouseEvent.MOUSE_CLICKED,
+                System.currentTimeMillis(), 0, at.x + 2, at.y + 2, 1, false, java.awt.event.MouseEvent.BUTTON1));
+
+            assertTrue(editor.shows(MAIN), "precondition: the other page has arrived already");
+
+            try
+            {
+                closed.dispatchEvent(new java.awt.event.WindowEvent(closed, java.awt.event.WindowEvent.WINDOW_CLOSING));
+            }
+            catch (SecurityException refused)
+            {
+                // the exit, refused by the guard
+            }
+        });
+
+        Components.settle();
+    }
+
+    /**
+     * Work answered Discard on the way to another page is not asked about again by closing the editor, or TrainControl,
+     * before that page arrives.  A page action that fails and leaves the page up does not silence the question: a turn
+     * made after it is asked about, and Cancel keeps it.
+     *
+     * MUTATION: drop `!changingPage &&` from `hasUnsavedWork`, and each close asks a second time; never lower the latch
+     * in `arriveAt`, and the last turn goes unasked.
+     */
+    @Test
+    public void testWorkDiscardedOnTheWayToAnotherPageIsNotAskedAboutAgain() throws Exception
+    {
+        final String other = model.getLayoutList().stream().filter(page -> !MAIN.equals(page)).findFirst().get();
+
+        final List<String> once = Collections.singletonList(I18n.t("layout.ui.confirmSwitchWithUnsavedWork"));
+
+        Watched editor = editPage(MAIN, false);
+
+        turnASquare(editor);
+
+        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("layout.ui.switchDiscard"))))
+        {
+            SwingUtilities.invokeAndWait(() -> editor.window.stepOutFor(() -> editor.window.arriveOn(null)));
+
+            Components.settle();
+
+            assertEquals(answering.asked().size(), 1, "precondition: the page action asked: " + answering.asked());
+        }
+
+        assertTrue(Components.waitFor(() -> Boolean.FALSE.equals(Components.onTheEventThread(() ->
+            Reflect.get(LayoutEditor.class, editor.window, "changingPage"))), 15000), "the page did not come back");
+
+        turnASquare(editor);
+
+        try (Answering answering = Answering.start(pressing(once.get(0), I18n.t("layout.ui.switchCancel"))))
+        {
+            assertFalse(maySettle(editor), "the exit went ahead over a turn made after a page action that failed");
+
+            assertEquals(answering.asked(), once, "the turn made after a page action that failed was not asked about");
+        }
+
+        editor.isAsItWas(MAIN);
+
+        // The editor's close box: a second question would be another sentence, and is closed unanswered
+        try (Answering answering = Answering.start(pressing(once.get(0), I18n.t("layout.ui.switchDiscard"))))
+        {
+            pickAPageAndClose(editor, other, editor.window);
+
+            assertEquals(answering.asked(), once, "closing the editor asked again about discarded work");
+        }
+
+        assertFalse(editor.window.isDisplayable(), "the editor did not close");
+
+        assertTrue(Components.waitFor(() -> Components.onTheEventThread(() ->
+            ((javax.swing.JButton) Reflect.get(TrainControlUI.class, ui, "editLayoutButton")).isEnabled()), 15000),
+            "Edit did not come back after the close");
+
+        Watched again = editPage(MAIN, false);
+
+        turnASquare(again);
+
+        support.NoExit guard;
+
+        try (Answering answering = Answering.start(pressing(once.get(0), I18n.t("layout.ui.switchDiscard"))))
+        {
+            guard = exitingWith(() ->
+            {
+                pickAPageAndClose(again, other, ui);
+
+                return null;
+            });
+
+            assertEquals(answering.asked(), once, "closing TrainControl asked again about discarded work");
+        }
+
+        assertEquals(guard.exits(), Collections.singletonList(0), "TrainControl did not close");
+    }
+
     /**
      * Closing TrainControl with an editor open and nothing to settle closes the editor too, so its pre-edit note is
      * removed and the next start does not take the setup back to before the edit.
