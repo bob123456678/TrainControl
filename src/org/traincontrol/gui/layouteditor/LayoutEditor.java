@@ -3754,6 +3754,8 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     /** Closes this window and reopens the autonomy editor by `open`, carrying the clicked square and the filter. */
     private void reopenInAutonomyEditor(Runnable open)
     {
+        if (switching || changingPage) return;
+
         layout.setEdit(false);
 
         final boolean clicked = squareClicked;
@@ -5236,7 +5238,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             // Control+Enter is Save in both modes (FR-200).
             if (evt.isControlDown() && evt.getKeyCode() == KeyEvent.VK_ENTER)
             {
-                if (!switching && !changingPage) saveButton.doClick(0);
+                saveButton.doClick(0);
 
                 return;
             }
@@ -5348,6 +5350,9 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     private void saveButtonActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_saveButtonActionPerformed
         try
         {
+            // Between pages it would write the page being left, and close the window under the action
+            if (switching || changingPage) return;
+
             if (parent.refuseWhileARunHoldsTheSetup(this)) return;
 
             // In autonomy mode Save means the setup, the only thing edited.

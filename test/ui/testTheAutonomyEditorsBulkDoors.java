@@ -493,7 +493,7 @@ public class testTheAutonomyEditorsBulkDoors
      * The action is the editor's own (`stepOutFor`), its work held by a latch: it ends where the claim calls `arriveOn`.
      *
      * MUTATION: drop `changingPage` from `refusedWhileRunning`, and the bulk item asks; drop it from `heldByARun`, and
-     * the box asks.
+     * the box asks; drop the check from `saveButtonActionPerformed` or `reopenInAutonomyEditor`, and the window closes.
      */
     @Test
     public void testNoControlWritesUntilAPageActionFails() throws Exception
@@ -593,6 +593,15 @@ public class testTheAutonomyEditorsBulkDoors
 
         assertFalse(exclude.isSelected() || session.getStore().getExcludedPages().contains(PAGE),
             "Exclude Page was taken between pages");
+
+        // And the two ways to close the window that a page action must not be left by: Save, and a finding elsewhere
+        press((AbstractButton) Reflect.get(LayoutEditor.class, editor, "saveButton"), message -> null);
+
+        assertTrue(editor.isDisplayable(), "Save closed the editor between pages");
+
+        asking(() -> editor.jumpToSquare(train.getKey()), message -> null);
+
+        assertTrue(editor.isDisplayable(), "a jump to a square closed the editor between pages");
     }
 
     /** Ends the page action under way as its work does, and waits for the editor to show the page in its setup. */
