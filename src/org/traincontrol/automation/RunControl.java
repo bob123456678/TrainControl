@@ -68,7 +68,7 @@ public final class RunControl
             owner.control.logf(java.util.logging.Level.WARNING, "autolayout.log.runNotEndedPowerOn");
             return;
         }
-        stopEveryTrainWhereItIs();
+        owner.stopEveryTrainWhereItIs();
         owner.epochAtEnd = owner.control.getPowerEpoch();
         owner.stopsArrived = owner.stopsOrdered.get();
         Locomotive.wakeEveryWait();
@@ -83,26 +83,6 @@ public final class RunControl
         if (stopsAtDispatch < owner.stopsEnded) throw new Journeys.JourneyEnded();
         if (stopsAtDispatch < owner.stopsArrived && (setOffAt < 0 || setOffAt == owner.epochAtEnd))
             throw new Journeys.JourneyNeverSetOff();
-    }
-
-    /**
-     * Stops every train where it is, now: the reload's and Unload's Yes.  Unlike the graceful stopLocomotives, it also
-     * counts a stop, which every journey checks around each speed it writes (`drive`).
-     *
-     * Takes only `stopLock`, never the journeys' lock or this monitor: an arrival holds the journeys' lock while it
-     * waits for this monitor, so taking either here deadlocks.  The event thread calls it.
-     */
-    public void stopEveryTrainWhereItIs()
-    {
-        // `running` cleared, then the stop counted, under stopLock: a timetable starting sees both or neither.
-        synchronized (owner.stopLock)
-        {
-            owner.stopLocomotives();
-
-            owner.stopsOrdered.incrementAndGet();
-        }
-
-        for (Locomotive active : owner.activeLocomotives.keySet()) active.setSpeed(0);
     }
     /** The Graceful Stop button's stop, counted under stopLock: a timetable starting sees it or is stopped by it. */
     public void stopGracefully()

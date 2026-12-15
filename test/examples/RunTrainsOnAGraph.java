@@ -159,7 +159,7 @@ public class RunTrainsOnAGraph
         }
 
         // A train still under way (a sensor that never trips, say) must not be left running when this returns.
-        if (layout.isRunning()) layout.runs().stopEveryTrainWhereItIs();
+        if (layout.isRunning()) layout.stopEveryTrainWhereItIs();
 
         for (Thread watcher : new ArrayList<>(watchers))
         {

@@ -232,7 +232,7 @@ public class testStartingAutonomyFromTheWindow
     }
 
     /**
-     * A run Start began and a program stopped with `RunControl.stopEveryTrainWhereItIs` gives the run buttons back as
+     * A run Start began and a program stopped with `Layout.stopEveryTrainWhereItIs` gives the run buttons back as
      * Graceful Stop does: Start offered, Graceful Stop grayed (D420).
      *
      * MUTATION: in `startAutonomyActionPerformed`, drop `waitWhileItRuns(starting);` after `runLocomotives(claim)`.
@@ -242,7 +242,7 @@ public class testStartingAutonomyFromTheWindow
     {
         Layout layout = startTheRun(() -> press(start(), message -> null));
 
-        layout.runs().stopEveryTrainWhereItIs();
+        layout.stopEveryTrainWhereItIs();
 
         assertRestsWithNothingHeld(layout, "a program's stopEveryTrainWhereItIs");
         assertTrue(Settle.until(() -> !gracefulStop().isEnabled(), 5000), "Graceful Stop is still offered after a"
@@ -283,7 +283,7 @@ public class testStartingAutonomyFromTheWindow
 
         try
         {
-            layout.runs().stopEveryTrainWhereItIs();
+            layout.stopEveryTrainWhereItIs();
             assertTrue(Settle.idle(layout, Settle.PATIENCE_MS), "precondition: the program's run did not stop");
             assertTheRunButtonsComeBack("once the program stopped its own run too");
         }
@@ -380,7 +380,7 @@ public class testStartingAutonomyFromTheWindow
     /** A program's stop of Start's run, waited for until Start's thread no longer waits for the run. */
     private static void stopsStartsRun(Layout layout)
     {
-        layout.runs().stopEveryTrainWhereItIs();
+        layout.stopEveryTrainWhereItIs();
         assertTrue(Settle.until(() -> !layout.isRunning() && noRunIsWaitedOut(), 20000),
             "precondition: Start's run did not end");
     }
@@ -2607,7 +2607,7 @@ public class testStartingAutonomyFromTheWindow
     {
         Layout layout = model.getAutoLayout();
 
-        layout.runs().stopEveryTrainWhereItIs();
+        layout.stopEveryTrainWhereItIs();
         layout.runs().endTheStoppedJourneys();
 
         MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;

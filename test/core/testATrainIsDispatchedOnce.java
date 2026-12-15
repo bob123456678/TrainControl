@@ -1832,7 +1832,7 @@ public class testATrainIsDispatchedOnce
     /** The reload's and Unload's Yes, as the door answers it: the railway's own stop. */
     private static void theYes(Layout railway) throws Exception
     {
-        RunControl.class.getMethod("stopEveryTrainWhereItIs").invoke(railway.runs());
+        Layout.class.getMethod("stopEveryTrainWhereItIs").invoke(railway);
     }
 
     /** The same, from a callback that cannot throw. */

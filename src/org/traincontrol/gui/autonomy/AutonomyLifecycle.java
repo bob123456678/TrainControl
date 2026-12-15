@@ -535,7 +535,7 @@ public final class AutonomyLifecycle
 
             // Counts a stop first (every dispatched journey obeys it), then autonomy stops choosing, then every train
             // stops.
-            ui.getModel().getAutoLayout().runs().stopEveryTrainWhereItIs();
+            ui.getModel().getAutoLayout().stopEveryTrainWhereItIs();
         }
 
         ui.resetLayoutStationLabels();

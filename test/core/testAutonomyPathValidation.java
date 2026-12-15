@@ -652,7 +652,7 @@ public class testAutonomyPathValidation
         model.receiveMessage(support.Packets.accessoryEcho(tp.acc1, true));
         assertTrue(waitFor(() -> tp.acc1.isConfirmedAt(true), 2000), "precondition: the old echo must land");
 
-        assertEndedUncounted(tp, behindABusyStation(tp, 235, 200, tp.layout.runs()::stopEveryTrainWhereItIs));
+        assertEndedUncounted(tp, behindABusyStation(tp, 235, 200, tp.layout::stopEveryTrainWhereItIs));
 
         // The next path: the same switch alone, the station answering nothing, then answering
         tp.path.get(0).clearConfigCommand(tp.acc2.getName());
@@ -735,7 +735,7 @@ public class testAutonomyPathValidation
     {
         TestPath tp = buildPath(170, "_halted");
 
-        assertEndedUncounted(tp, behindABusyStation(tp, 175, 200, tp.layout.runs()::stopEveryTrainWhereItIs));
+        assertEndedUncounted(tp, behindABusyStation(tp, 175, 200, tp.layout::stopEveryTrainWhereItIs));
     }
 
     /**

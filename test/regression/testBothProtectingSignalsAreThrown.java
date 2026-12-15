@@ -1949,7 +1949,7 @@ public class testBothProtectingSignalsAreThrown
 
                     if (fails) throw new IllegalStateException("the accessory went away mid-lock");
 
-                    layout.runs().stopEveryTrainWhereItIs();
+                    layout.stopEveryTrainWhereItIs();
                 }
 
                 return super.getConfigCommands();

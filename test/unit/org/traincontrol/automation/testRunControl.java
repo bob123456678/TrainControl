@@ -53,7 +53,7 @@ public class testRunControl
 
         assertTrue(runs.claimTheRun(false) > 0, "precondition: a claim after the stop was refused");
 
-        runs.stopEveryTrainWhereItIs();
+        railway.stopEveryTrainWhereItIs();
 
         assertEquals(runs.stopsOrdered(), 1, "the stop where every train stands was not counted");
         assertEquals(runs.gracefulStops(), 1, "the stop where every train stands was counted as a Graceful Stop");

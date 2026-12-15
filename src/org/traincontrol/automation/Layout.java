@@ -1028,6 +1028,26 @@ public class Layout
     /** The power's epoch when `endTheRunNow` ran: a journey whose speed went out at it never set off. */
     volatile int epochAtEnd;
 
+    /**
+     * Stops every train where it is, now: the reload's and Unload's Yes.  Unlike the graceful stopLocomotives, it also
+     * counts a stop, which every journey checks around each speed it writes (`drive`).
+     *
+     * Takes only `stopLock`, never the journeys' lock or this monitor: an arrival holds the journeys' lock while it
+     * waits for this monitor, so taking either here deadlocks.  The event thread calls it.
+     */
+    public void stopEveryTrainWhereItIs()
+    {
+        // `running` cleared, then the stop counted, under stopLock: a timetable starting sees both or neither.
+        synchronized (this.stopLock)
+        {
+            stopLocomotives();
+
+            this.stopsOrdered.incrementAndGet();
+        }
+
+        for (Locomotive active : this.activeLocomotives.keySet()) active.setSpeed(0);
+    }
+
     final java.util.concurrent.atomic.AtomicInteger gracefulStops =
         new java.util.concurrent.atomic.AtomicInteger();
 

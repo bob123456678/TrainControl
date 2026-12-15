@@ -1095,7 +1095,7 @@ public class testAStalledCutOrHandDrivenTrain
         j.rail.setTimetable(Arrays.asList(j.entry));
         j.sendHeldAtDeparture(3000);
 
-        j.rail.runs().stopEveryTrainWhereItIs();
+        j.rail.stopEveryTrainWhereItIs();
         j.rail.runs().endTheStoppedJourneys();
 
         assertEquals(j.end(), Boolean.TRUE, "Unload did not end the journey");
