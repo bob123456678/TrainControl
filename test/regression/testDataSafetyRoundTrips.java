@@ -204,7 +204,7 @@ public class testDataSafetyRoundTrips
 
         session.open(Arrays.asList(page()));
 
-        session.getStore().createConfiguration("Only", null);
+        session.getStore().configurationFiles().createConfiguration("Only", null);
         session.getStore().setActiveConfiguration("Only");
 
         TileKey sensor = new TileKey("main", 1, 1);

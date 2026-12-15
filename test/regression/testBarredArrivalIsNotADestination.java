@@ -120,7 +120,7 @@ public class testBarredArrivalIsNotADestination
     {
         session.open(Arrays.asList(runOfTrack()));
 
-        session.getStore().createConfiguration("Only", null);
+        session.getStore().configurationFiles().createConfiguration("Only", null);
         session.getStore().setActiveConfiguration("Only");
 
         TileKey platform = new TileKey("main", 2, 1);
@@ -225,7 +225,7 @@ public class testBarredArrivalIsNotADestination
     {
         session.open(java.util.Arrays.asList(threeSensors()));
 
-        session.getStore().createConfiguration("Only", null);
+        session.getStore().configurationFiles().createConfiguration("Only", null);
         session.getStore().setActiveConfiguration("Only");
 
         TileKey first = new TileKey("main", 1, 1);
@@ -258,7 +258,7 @@ public class testBarredArrivalIsNotADestination
     {
         session.open(java.util.Arrays.asList(threeSensors()));
 
-        session.getStore().createConfiguration("Only", null);
+        session.getStore().configurationFiles().createConfiguration("Only", null);
         session.getStore().setActiveConfiguration("Only");
 
         TileKey first = new TileKey("main", 1, 1);
@@ -290,7 +290,7 @@ public class testBarredArrivalIsNotADestination
     {
         session.open(java.util.Arrays.asList(threeSensors()));
 
-        session.getStore().createConfiguration("Only", null);
+        session.getStore().configurationFiles().createConfiguration("Only", null);
         session.getStore().setActiveConfiguration("Only");
 
         TileKey first = new TileKey("main", 1, 1);
@@ -342,7 +342,7 @@ public class testBarredArrivalIsNotADestination
     {
         session.open(java.util.Arrays.asList(threeSensors()));
 
-        session.getStore().createConfiguration("Only", null);
+        session.getStore().configurationFiles().createConfiguration("Only", null);
         session.getStore().setActiveConfiguration("Only");
 
         TileKey first = new TileKey("main", 1, 1);
@@ -437,7 +437,7 @@ public class testBarredArrivalIsNotADestination
 
         exporter.open(java.util.Arrays.asList(threeSensors()));
 
-        exporter.getStore().createConfiguration("Theirs", null);
+        exporter.getStore().configurationFiles().createConfiguration("Theirs", null);
         exporter.getStore().setActiveConfiguration("Theirs");
         exporter.stations().setStation(new TileKey("main", 2, 1), true);
         exporter.stations().setPointName(new TileKey("main", 2, 1), "Hauptbahnhof");

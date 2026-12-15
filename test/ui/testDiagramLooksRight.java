@@ -4204,7 +4204,7 @@ public class testDiagramLooksRight
             // SWITCHED to another configuration
             final String other = "FR-127 Yard";
 
-            ui.getAutonomySession().getStore().createConfiguration(other, first, true);
+            ui.getAutonomySession().getStore().configurationFiles().createConfiguration(other, first, true);
             ui.getAutonomySession().save();
 
             loadConfiguration(other);
@@ -4216,7 +4216,7 @@ public class testDiagramLooksRight
             // RENAMED while loaded, the way the Rename door does it
             final String renamed = "FR-127 Siding";
 
-            ui.getAutonomySession().getStore().renameConfiguration(other, renamed);
+            ui.getAutonomySession().getStore().configurationFiles().renameConfiguration(other, renamed);
 
             javax.swing.SwingUtilities.invokeAndWait(() -> ui.autonomySetupRenamed(other, renamed));
 

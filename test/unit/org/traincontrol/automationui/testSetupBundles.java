@@ -47,7 +47,7 @@ public class testSetupBundles
         for (int i = 0; i < squareThenName.length; i += 2) source.setPointName((TileKey) squareThenName[i],
             (String) squareThenName[i + 1]);
 
-        source.createConfiguration("Theirs", null);
+        source.configurationFiles().createConfiguration("Theirs", null);
 
         return source.bundles().exportBundle("Theirs");
     }
@@ -62,7 +62,7 @@ public class testSetupBundles
     @Test
     public void testAnExportIsACopyWithTheTrackDecisions() throws IOException
     {
-        store.createConfiguration("Evening", null);
+        store.configurationFiles().createConfiguration("Evening", null);
 
         assertNull(store.bundles().exportBundle("Nope"));
 

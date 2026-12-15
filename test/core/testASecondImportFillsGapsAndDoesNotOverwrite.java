@@ -61,7 +61,7 @@ public class testASecondImportFillsGapsAndDoesNotOverwrite
 
         // A configuration of its own: the import gap-fills, so importing over the setup the snapshot already carries
         // would prove nothing about gaps.
-        session.getStore().createConfiguration("MT298", null);
+        session.getStore().configurationFiles().createConfiguration("MT298", null);
         session.getStore().setActiveConfiguration("MT298");
         session.rebuild();
     }
@@ -92,7 +92,7 @@ public class testASecondImportFillsGapsAndDoesNotOverwrite
             AutonomySession bare = new AutonomySession(empty);
 
             bare.open(support.LayoutSandbox.wiredPages(model));
-            bare.getStore().createConfiguration("Shared", null);
+            bare.getStore().configurationFiles().createConfiguration("Shared", null);
             bare.getStore().setActiveConfiguration("Shared");
             bare.rebuild();
 
@@ -140,7 +140,7 @@ public class testASecondImportFillsGapsAndDoesNotOverwrite
             AutonomySession bare = new AutonomySession(empty);
 
             bare.open(support.LayoutSandbox.wiredPages(model));
-            bare.getStore().createConfiguration("Twice", null);
+            bare.getStore().configurationFiles().createConfiguration("Twice", null);
             bare.getStore().setActiveConfiguration("Twice");
             bare.rebuild();
 

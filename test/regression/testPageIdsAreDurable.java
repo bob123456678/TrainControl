@@ -158,7 +158,7 @@ public class testPageIdsAreDurable
 
         store.setPointName(doomed, "Bravo Platform");
         store.setStation(doomed, true);
-        store.createConfiguration("Only", null);
+        store.configurationFiles().createConfiguration("Only", null);
         store.save();
 
         // Bravo goes, the way the window does it: the setup is told, and then the index is rewritten
@@ -281,7 +281,7 @@ public class testPageIdsAreDurable
 
         store.setPointName(onBravo, "Bravo Platform");
         store.setStation(onBravo, true);
-        store.createConfiguration("Only", null);
+        store.configurationFiles().createConfiguration("Only", null);
         store.save();
 
         assertEquals(ids().get("Bravo"), Integer.valueOf(2), "the fixture did not take");
@@ -356,7 +356,7 @@ public class testPageIdsAreDurable
         store.pairPortals(ghost, ghostFar);
         store.setPortalDisabled(ghostFar, true);
         store.setPageExcluded("Ghost", true);
-        store.createConfiguration("Only", null);
+        store.configurationFiles().createConfiguration("Only", null);
         store.save();
 
         String before = read(setupFile());
@@ -585,7 +585,7 @@ public class testPageIdsAreDurable
         store.setStation(onTest, true);
         store.setPageExcluded("Test", true);
 
-        store.createConfiguration("Only", null);
+        store.configurationFiles().createConfiguration("Only", null);
         store.save();
 
         // THE MUTATION: rename it to a string that is also a live id.
@@ -702,7 +702,7 @@ public class testPageIdsAreDurable
 
         store.setPageExcluded("Bravo", true);
 
-        store.createConfiguration("Only", null);
+        store.configurationFiles().createConfiguration("Only", null);
         store.getConfiguration("Only").put("points", new org.json.JSONObject()
             .put("Bravo:3,4", new org.json.JSONObject().put("home", "BR 232"))
             .put("Alpha:3,4", new org.json.JSONObject().put("home", "MY 1106")));
@@ -1117,7 +1117,7 @@ public class testPageIdsAreDurable
         store.setStation(onCharlie, true);
         store.setTileLength(onCharlie, 7);
 
-        store.createConfiguration("Only", null);
+        store.configurationFiles().createConfiguration("Only", null);
         store.setActiveConfiguration("Only");
         place(store.getConfiguration("Only"), "Alpha:2,2", "BR 232");
         place(store.getConfiguration("Only"), "Charlie:5,5", "MY 1106");

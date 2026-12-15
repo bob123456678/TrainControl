@@ -436,7 +436,7 @@ public class testAutonomyStoreSettingsMatrix
                 AutonomyCompanionStore store = new AutonomyCompanionStore(folder);
 
                 store.pages().setPageIds(pageIds());
-                store.createConfiguration(CONFIGURATION, null);
+                store.configurationFiles().createConfiguration(CONFIGURATION, null);
                 store.setActiveConfiguration(CONFIGURATION);
 
                 configurationPoints(store).put(was.toString(), new JSONObject().put(key, STATION_KEY_VALUES.get(key)));
@@ -530,7 +530,7 @@ public class testAutonomyStoreSettingsMatrix
 
         store.pages().setPageIds(pageIds());
 
-        store.createConfiguration(CONFIGURATION, null);
+        store.configurationFiles().createConfiguration(CONFIGURATION, null);
         store.setActiveConfiguration(CONFIGURATION);
 
         setting.write.accept(store, at);
@@ -572,7 +572,7 @@ public class testAutonomyStoreSettingsMatrix
 
         try
         {
-            store.createConfiguration(CONFIGURATION, null);
+            store.configurationFiles().createConfiguration(CONFIGURATION, null);
         }
         catch (IOException cannotHappen)
         {

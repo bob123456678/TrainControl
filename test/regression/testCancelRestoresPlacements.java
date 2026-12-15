@@ -111,7 +111,7 @@ public class testCancelRestoresPlacements
 
         session.open(Arrays.asList(page));
 
-        session.getStore().createConfiguration("Only", null);
+        session.getStore().configurationFiles().createConfiguration("Only", null);
         session.getStore().setActiveConfiguration("Only");
 
         TileKey sensor = new TileKey("main", 1, 1);
@@ -385,7 +385,7 @@ public class testCancelRestoresPlacements
      * Deleting the whole setup deletes the note too, or the setup comes back: `deleteEverything` left the note, so the
      * next session build restored the whole deleted setup and saved it.
      *
-     * MUTATION: dropping the note's delete from `deleteEverything` fails this test.
+     * MUTATION: dropping the note's delete from `ConfigurationFiles.deleteEverything` fails this test.
      */
     @Test
     public void testDeletingEverythingDeletesTheNoteToo() throws IOException
@@ -404,7 +404,7 @@ public class testCancelRestoresPlacements
 
         assertTrue(session.edits().beginEditSession(), "the note was not written, so nothing below tests it");
 
-        session.getStore().deleteEverything();
+        session.getStore().configurationFiles().deleteEverything();
 
         AutonomySession restarted = new AutonomySession(layout);
 
@@ -425,7 +425,7 @@ public class testCancelRestoresPlacements
     {
         session.open(Arrays.asList(pageOnDisk()));
 
-        session.getStore().createConfiguration("Only", null);
+        session.getStore().configurationFiles().createConfiguration("Only", null);
         session.getStore().setActiveConfiguration("Only");
 
         TileKey sensor = new TileKey("main", 1, 1);

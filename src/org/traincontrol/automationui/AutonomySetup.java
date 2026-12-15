@@ -1000,7 +1000,7 @@ public final class AutonomySetup
                 }
                 catch (IOException e)
                 {
-                    refuse(AutonomyCompanionStore.nameRefused(e, named, null));
+                    refuse(ConfigurationFiles.nameRefused(e, named, null));
                     throw new UncheckedIOException(e);
                 }
                 finally
@@ -1068,7 +1068,7 @@ public final class AutonomySetup
         {
             host.captureRunningLayout();
             String from = s.getStore().getActiveConfiguration();
-            s.getStore().createConfiguration(name, from, withTrains || from == null);
+            s.getStore().configurationFiles().createConfiguration(name, from, withTrains || from == null);
             String inUse = host.runningConfiguration();
             s.getStore().setActiveConfiguration(inUse != null ? inUse : name);
             s.save();
@@ -1081,7 +1081,7 @@ public final class AutonomySetup
         configureAndSay(typed, s ->
         {
             known(s, from);
-            s.getStore().renameConfiguration(from, typed);
+            s.getStore().configurationFiles().renameConfiguration(from, typed);
             s.save();
             host.configurationRenamed(from, typed);
         });
@@ -1093,7 +1093,7 @@ public final class AutonomySetup
         {
             known(s, name);
             boolean wasRunning = name.equals(host.runningConfiguration());
-            s.getStore().deleteConfiguration(name);
+            s.getStore().configurationFiles().deleteConfiguration(name);
             s.save();
             boolean none = s.getStore().getConfigurationNames().isEmpty();
             if (none || wasRunning && host.runningConfiguration() != null) host.configurationDeleted();

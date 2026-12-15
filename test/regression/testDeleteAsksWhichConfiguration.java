@@ -81,7 +81,7 @@ public class testDeleteAsksWhichConfiguration
 
             assertNotNull(kept, "precondition: the frozen railway has no configuration");
 
-            session.getStore().createConfiguration(SPARE, kept);
+            session.getStore().configurationFiles().createConfiguration(SPARE, kept);
             session.getStore().save();
 
             // THE MENU OFFERS DELETE
@@ -251,7 +251,7 @@ public class testDeleteAsksWhichConfiguration
 
             assertNotNull(running, "precondition: nothing is loaded on the frozen railway");
 
-            session.getStore().createConfiguration(spare, running);
+            session.getStore().configurationFiles().createConfiguration(spare, running);
             session.getStore().save();
 
             final Object before = ui[0].getModel().getAutoLayoutIfLoaded();

@@ -936,7 +936,7 @@ public class testTheTailIsPickedOnTheDiagram
             LateAnswer late = pasteAndAnswerLate(train, () ->
             {
                 // A COPY OF THE CONFIGURATION AS IT STANDS - the train at Tunnel, from the north, no road - and loaded.
-                session.getStore().createConfiguration(copy, was);
+                session.getStore().configurationFiles().createConfiguration(copy, was);
 
                 javax.swing.SwingUtilities.invokeAndWait(() -> ui.getAutonomyViewerPanel().load(copy, false));
 
@@ -972,7 +972,7 @@ public class testTheTailIsPickedOnTheDiagram
 
             try
             {
-                ui.getAutonomySession().getStore().deleteConfiguration(copy);
+                ui.getAutonomySession().getStore().configurationFiles().deleteConfiguration(copy);
             }
             catch (Exception gone)
             {
@@ -1216,7 +1216,7 @@ public class testTheTailIsPickedOnTheDiagram
         {
             LateAnswer late = pasteAndAnswerLate(train, () ->
             {
-                session.getStore().renameConfiguration(was, renamed);
+                session.getStore().configurationFiles().renameConfiguration(was, renamed);
 
                 assertEquals(session.getStore().getActiveConfiguration(), renamed, "precondition: the rename did not"
                     + " take");
@@ -1236,7 +1236,7 @@ public class testTheTailIsPickedOnTheDiagram
             {
                 if (renamed.equals(session.getStore().getActiveConfiguration()))
                 {
-                    session.getStore().renameConfiguration(renamed, was);
+                    session.getStore().configurationFiles().renameConfiguration(renamed, was);
                 }
             }
             catch (Exception back)

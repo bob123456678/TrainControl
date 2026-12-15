@@ -562,7 +562,7 @@ public class AutonomyMenu extends JMenu
 
         try
         {
-            session.getStore().deleteEverything();
+            session.getStore().configurationFiles().deleteEverything();
 
             session.rebuild();
         }

@@ -75,7 +75,7 @@ public class testAnImportedFacingGuessCanStart
 
         session.open(support.LayoutSandbox.wiredPages(model));
 
-        session.getStore().createConfiguration("Imported onto a bar", null);
+        session.getStore().configurationFiles().createConfiguration("Imported onto a bar", null);
         session.getStore().setActiveConfiguration("Imported onto a bar");
         session.rebuild();
 
@@ -150,7 +150,7 @@ public class testAnImportedFacingGuessCanStart
 
         session.open(support.LayoutSandbox.wiredPages(model));
 
-        session.getStore().createConfiguration("Imported onto a terminus", null);
+        session.getStore().configurationFiles().createConfiguration("Imported onto a terminus", null);
         session.getStore().setActiveConfiguration("Imported onto a terminus");
         session.rebuild();
 
@@ -202,7 +202,7 @@ public class testAnImportedFacingGuessCanStart
 
             session.open(support.LayoutSandbox.wiredPages(model));
 
-            session.getStore().createConfiguration("A fresh upgrade", null);
+            session.getStore().configurationFiles().createConfiguration("A fresh upgrade", null);
             session.getStore().setActiveConfiguration("A fresh upgrade");
             session.rebuild();
 
@@ -289,7 +289,7 @@ public class testAnImportedFacingGuessCanStart
 
             session.open(support.LayoutSandbox.wiredPages(model));
 
-            session.getStore().createConfiguration("Directions carried", null);
+            session.getStore().configurationFiles().createConfiguration("Directions carried", null);
             session.getStore().setActiveConfiguration("Directions carried");
             session.rebuild();
 
@@ -338,7 +338,7 @@ public class testAnImportedFacingGuessCanStart
         AutonomySession session = new AutonomySession(sandbox.getFolder());
 
         session.open(support.LayoutSandbox.wiredPages(model));
-        session.getStore().createConfiguration("Onto a tuned diagram", null);
+        session.getStore().configurationFiles().createConfiguration("Onto a tuned diagram", null);
         session.getStore().setActiveConfiguration("Onto a tuned diagram");
         session.rebuild();
 
@@ -384,7 +384,7 @@ public class testAnImportedFacingGuessCanStart
             AutonomySession probe = new AutonomySession(first);
 
             probe.open(support.LayoutSandbox.wiredPages(model));
-            probe.getStore().createConfiguration("Directions carried", null);
+            probe.getStore().configurationFiles().createConfiguration("Directions carried", null);
             probe.getStore().setActiveConfiguration("Directions carried");
             probe.rebuild();
 
@@ -405,7 +405,7 @@ public class testAnImportedFacingGuessCanStart
             AutonomySession session = new AutonomySession(second);
 
             session.open(support.LayoutSandbox.wiredPages(model));
-            session.getStore().createConfiguration("Directions carried", null);
+            session.getStore().configurationFiles().createConfiguration("Directions carried", null);
             session.getStore().setActiveConfiguration("Directions carried");
             session.rebuild();
 
@@ -439,7 +439,7 @@ public class testAnImportedFacingGuessCanStart
             AutonomySession baseline = new AutonomySession(third);
 
             baseline.open(support.LayoutSandbox.wiredPages(model));
-            baseline.getStore().createConfiguration("Directions carried", null);
+            baseline.getStore().configurationFiles().createConfiguration("Directions carried", null);
             baseline.getStore().setActiveConfiguration("Directions carried");
             baseline.rebuild();
 

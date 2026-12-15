@@ -434,7 +434,7 @@ public class testTheAutonomyEditorsBulkDoors
      * Yes removes the whole setup: no configuration is left in the store, the setup files and their folder are gone,
      * the running railway is dropped, and the track diagram's own files are untouched.
      *
-     * MUTATION: drop `session.getStore().deleteEverything()` from `deleteEverything`, and the files remain.
+     * MUTATION: drop `session.getStore().configurationFiles().deleteEverything()` from `deleteEverything`, and the files remain.
      */
     @Test
     public void testDeleteEverythingAnsweredYesLeavesAnEmptyStore() throws Exception

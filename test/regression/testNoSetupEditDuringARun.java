@@ -3695,7 +3695,7 @@ public class testNoSetupEditDuringARun
             live.getJSONObject("globals").put(org.traincontrol.automation.Layout.PAUSED_LOCOMOTIVES,
                 new org.json.JSONArray(Arrays.asList("R34 paused")));
 
-            session.getStore().createConfiguration("R34 blank", running, false);
+            session.getStore().configurationFiles().createConfiguration("R34 blank", running, false);
 
             assertFalse(session.getStore().getConfiguration("R34 blank").getJSONObject("globals")
                 .has(org.traincontrol.automation.Layout.PAUSED_LOCOMOTIVES), "New Configuration still names paused"
@@ -3937,7 +3937,7 @@ public class testNoSetupEditDuringARun
             org.json.JSONObject original = new org.json.JSONObject(session.getStore().getConfiguration(running).toString());
 
             // A SPARE WITHOUT TRAINS
-            session.getStore().createConfiguration("R34 old", running, false);
+            session.getStore().configurationFiles().createConfiguration("R34 old", running, false);
 
             org.json.JSONObject spare = new org.json.JSONObject(session.getStore().getConfiguration("R34 old").toString());
 
