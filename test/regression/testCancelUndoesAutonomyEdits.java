@@ -70,9 +70,10 @@ public class testCancelUndoesAutonomyEdits
             assertNotNull(ui.getAutonomyViewerPanel(), "there is no autonomy panel to load a configuration through");
 
             SwingUtilities.invokeAndWait(() -> ui.getAutonomyViewerPanel().load(active, false));
-
-            Components.drain(8);
         }
+
+        // The refresh a load posts, the window's own at its start too, before the first claim
+        Components.drain(8);
 
         assertNotNull(ui.getActiveDiagramConfiguration(),
             "precondition: no configuration is loaded, so the per-gesture rebuild never runs and this class"
@@ -132,7 +133,7 @@ public class testCancelUndoesAutonomyEdits
 
             dispose(editor);
 
-            session.edits().restoreSetup(asFound);
+            putBack(asFound);
         }
     }
 
@@ -170,7 +171,7 @@ public class testCancelUndoesAutonomyEdits
 
             dispose(editor);
 
-            session.edits().restoreSetup(asFound);
+            putBack(asFound);
         }
     }
 
@@ -188,7 +189,7 @@ public class testCancelUndoesAutonomyEdits
 
         // MEASURED BEFORE THE EDITOR OPENS, because what Cancel puts back is the setup as the window found
         // it: a length typed after it opened is an edit, and discarding it is the same mechanism working.
-        session.lengths().setTileLength(square, 4);
+        SwingUtilities.invokeAndWait(() -> session.lengths().setTileLength(square, 4));
 
         final LayoutEditor editor = opened();
 
@@ -198,7 +199,7 @@ public class testCancelUndoesAutonomyEdits
         {
             assertEquals(session.getStore().getTileLength(square), 4, "precondition: the length was not written");
 
-            int cleared = session.lengths().clearEveryTileLength();
+            int cleared = Components.onTheEventThread(() -> session.lengths().clearEveryTileLength());
 
             assertTrue(cleared > 0, "precondition: the clear took nothing, so Cancel has nothing to put back");
             assertEquals(session.getStore().getTileLength(square), 0, "precondition: the clear left the length");
@@ -221,7 +222,7 @@ public class testCancelUndoesAutonomyEdits
 
             dispose(editor);
 
-            session.edits().restoreSetup(asFound);
+            putBack(asFound);
         }
     }
 
@@ -263,7 +264,7 @@ public class testCancelUndoesAutonomyEdits
 
             dispose(editor);
 
-            session.edits().restoreSetup(asFound);
+            putBack(asFound);
         }
     }
 
@@ -341,7 +342,7 @@ public class testCancelUndoesAutonomyEdits
 
             dispose(editor);
 
-            session.edits().restoreSetup(asFound);
+            putBack(asFound);
         }
     }
 
@@ -404,7 +405,7 @@ public class testCancelUndoesAutonomyEdits
 
             dispose(editor);
 
-            session.edits().restoreSetup(asFound);
+            putBack(asFound);
         }
     }
 
@@ -455,7 +456,7 @@ public class testCancelUndoesAutonomyEdits
         {
             if (answerer != null) answerer.stop();
             dispose(editor);
-            session.edits().restoreSetup(asFound);
+            putBack(asFound);
         }
     }
 
@@ -516,7 +517,7 @@ public class testCancelUndoesAutonomyEdits
 
             if (answerer != null) answerer.stop();
 
-            session.edits().restoreSetup(asFound);
+            putBack(asFound);
         }
     }
 
@@ -553,7 +554,7 @@ public class testCancelUndoesAutonomyEdits
         {
             if (answerer != null) answerer.stop();
             dispose(editor);
-            session.edits().restoreSetup(asFound);
+            putBack(asFound);
         }
     }
 
@@ -596,7 +597,7 @@ public class testCancelUndoesAutonomyEdits
         {
             if (answerer != null) answerer.stop();
             dispose(editor);
-            session.edits().restoreSetup(asFound);
+            putBack(asFound);
         }
     }
 
@@ -644,7 +645,7 @@ public class testCancelUndoesAutonomyEdits
         finally
         {
             declined.setBoolean(ui, false);
-            session.edits().restoreSetup(asFound);
+            putBack(asFound);
         }
     }
 
@@ -710,8 +711,13 @@ public class testCancelUndoesAutonomyEdits
                 }
             }
             if (second == null) throw new AssertionError("no square to record a second copy of a placed train on");
-            session.stations().setPointProperty(second, "loc", new org.json.JSONObject().put("name", twice));
-            SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup());
+            final TileKey copy = second;
+            final org.json.JSONObject standing = new org.json.JSONObject().put("name", twice);
+            SwingUtilities.invokeAndWait(() ->
+            {
+                session.stations().setPointProperty(copy, "loc", standing);
+                ui.rebuildRunningLayoutFromSetup();
+            });
             Components.drain(8);
             // WHAT "DECLINED" MEANS HERE: the load ran and produced nothing usable.  A locomotive on two squares does
             // not stop the GRAPH being built (`hasBlockingProblems` asks the graph), so the rebuild reaches the
@@ -725,7 +731,7 @@ public class testCancelUndoesAutonomyEdits
         }
         finally
         {
-            session.edits().restoreSetup(asFound);
+            putBack(asFound);
             declined.setBoolean(ui, false);
         }
     }
@@ -860,7 +866,7 @@ public class testCancelUndoesAutonomyEdits
 
             dispose(editor);
 
-            session.edits().restoreSetup(asFound);
+            putBack(asFound);
 
             session.edits().endEditSession();
 
@@ -924,6 +930,7 @@ public class testCancelUndoesAutonomyEdits
         assertNotNull(empty, "precondition: no empty station with two facings");
 
         final TileKey square = placed;
+        final TileKey to = empty;
         final String name = session.trains().getLocomotiveNameAt(square);
         final org.json.JSONObject opened = session.edits().snapshotSetup();
         final org.traincontrol.automationui.TilePorts.Side before = session.trains().getFacing(square);
@@ -933,18 +940,22 @@ public class testCancelUndoesAutonomyEdits
         try
         {
             // As an editor opening takes it, with the build the note goes back to
-            assertTrue(session.edits().beginEditSession(), "precondition: the crash note was not written");
+            assertTrue(Components.onTheEventThread(session.edits()::beginEditSession), "precondition: the crash note was not"
+                + " written");
 
-            session.trains().placeLocomotive(empty, name);
-            session.trains().setFacing(empty, session.trains().facingChoices(empty).get(0));
+            assertEquals(Components.onTheEventThread(() ->
+            {
+                session.trains().placeLocomotive(to, name);
+                session.trains().setFacing(to, session.trains().facingChoices(to).get(0));
+                return session.trains().flipFacing(name, null);
+            }), to, "precondition: " + name + " was not turned on " + to);
 
-            assertEquals(session.trains().flipFacing(name, null), empty, "precondition: " + name + " was not turned on "
-                + empty);
-
-            // And counted, as `TrainControlUI.followTheTurn` counts every reversal it follows
-            session.trains().turned(name);
-
-            assertTrue(session.saveQuietly(), "precondition: the setup was not written");
+            assertTrue(Components.onTheEventThread(() ->
+            {
+                // And counted, as `TrainControlUI.followTheTurn` counts every reversal it follows
+                session.trains().turned(name);
+                return session.saveQuietly();
+            }), "precondition: the setup was not written");
 
             AutonomySession restarted = fromDisk();
 
@@ -955,12 +966,21 @@ public class testCancelUndoesAutonomyEdits
         }
         finally
         {
-            session.edits().restoreSetup(opened);
+            putBack(opened);
 
             session.edits().endEditSession();
 
             java.nio.file.Files.deleteIfExists(note.toPath());
         }
+    }
+
+    /**
+     * Puts the setup back, on the event thread as every write to it here: a refresh the window has posted walks the same
+     * maps there.
+     */
+    private static void putBack(org.json.JSONObject setup) throws Exception
+    {
+        SwingUtilities.invokeAndWait(() -> session.edits().restoreSetup(setup));
     }
 
     /** Every home the setup records, square by square, as a session holds it. */
@@ -1083,7 +1103,7 @@ public class testCancelUndoesAutonomyEdits
             assertFalse(built[0].isAutonomyMode(), "precondition: the editor opened in autonomy mode");
 
             // The diagram is left alone, so Cancel asks nothing and the page stays as the other claims find it.
-            session.getStore().setTileLength(square, asOpened + 7);
+            SwingUtilities.invokeAndWait(() -> session.getStore().setTileLength(square, asOpened + 7));
             cancel(built[0]);
             assertEquals(session.getStore().getTileLength(square), asOpened,
                 "Cancel in the track editor left the setup as it was changed since the window opened on it");
@@ -1091,7 +1111,7 @@ public class testCancelUndoesAutonomyEdits
         finally
         {
             if (built[0] != null) dispose(built[0]);
-            session.edits().restoreSetup(asFound);
+            putBack(asFound);
         }
     }
 
@@ -1426,7 +1446,7 @@ public class testCancelUndoesAutonomyEdits
         finally
         {
             dispose(editor);
-            session.edits().restoreSetup(asFound);
+            putBack(asFound);
         }
     }
 }

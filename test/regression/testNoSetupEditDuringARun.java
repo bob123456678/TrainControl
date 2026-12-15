@@ -1918,14 +1918,15 @@ public class testNoSetupEditDuringARun
         assertFalse(railway.isAutoRunning(), "the run goes on after the operator pressed Graceful Stop as it was offered");
     }
 
-    /** Presses Graceful Stop, then waits until its own thread has stopped the railway: it waits in its loop, or is gone. */
+    /** Presses Graceful Stop, then waits until its own thread has stopped the railway, by the railway's count of stops. */
     private static void stop(TrainControlUI ui) throws Exception
     {
+        final org.traincontrol.automation.RunControl runs = ui.getModel().getAutoLayout().runs();
+        final int before = runs.gracefulStops();
+
         SwingUtilities.invokeAndWait(() -> press(ui, "gracefulStopActionPerformed"));
-        assertTrue(Settle.until(() -> Thread.getAllStackTraces().values().stream().noneMatch(trace -> Arrays.stream(trace)
-            .anyMatch(f -> f.getMethodName().contains("gracefulStopActionPerformed"))
-            && Arrays.stream(trace).noneMatch(f -> "sleep".equals(f.getMethodName()))), 5000), "precondition: the stop's"
-            + " thread did not act");
+        // Not by its frames: a thread just started can show none
+        assertTrue(Settle.until(() -> runs.gracefulStops() != before, 5000), "precondition: the stop's thread did not act");
     }
 
     /** A thread waiting for the railway's stop lock at a claim or a take-up, or null. */
