@@ -92,7 +92,7 @@ entry guards and exit guards are"*).
 or a locked path that starts or ends there) and GREEN when it is free, except that the first edge of the path a train
 leaves by holds it GREEN for that train (OB-340, below). **A train only passing through leaves it alone** (OB-315,
 OB-316; Adam: *"the exit guard signals are applied for more than just the arrival
-station"*): stations a locked path only passes do not count (`Layout.onlyPassing`). An aspect DERIVED from the platform,
+station"*): stations a locked path only passes do not count (`StandingTrains.onlyPassing`). An aspect DERIVED from the platform,
 asked again on every change of occupancy (`Layout.refreshProtectingSignal`), and per SIGNAL: one paired to two platforms
 stays red while either is claimed. Only while trains are being run, so arranging the railway by hand moves no hardware.
 

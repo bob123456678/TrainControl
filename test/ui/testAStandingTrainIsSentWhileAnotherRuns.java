@@ -162,7 +162,7 @@ public class testAStandingTrainIsSentWhileAnotherRuns
         {
             Mouse.choose(AskingWindows.itemOf(menuOver(standing), "-> " + to));
 
-            assertTrue(Components.waitFor(() -> railway().isAlreadyUnderway(train), 30000), "choosing -> " + to
+            assertTrue(Components.waitFor(() -> railway().runs().isAlreadyUnderway(train), 30000), "choosing -> " + to
                 + " did not send " + train.getName() + ": " + answering.asked());
         }
 
@@ -312,7 +312,7 @@ public class testAStandingTrainIsSentWhileAnotherRuns
         {
             Locomotive train = point.getCurrentLocomotive();
 
-            if (train == null || !point.isDestination() || train.equals(out) || railway().isAlreadyUnderway(train)
+            if (train == null || !point.isDestination() || train.equals(out) || railway().runs().isAlreadyUnderway(train)
                 || squareOf(point) == null || !session.getStore().isStation(squareOf(point))
                 || railway().getPossiblePaths(train, true).isEmpty()) continue;
 
@@ -476,7 +476,7 @@ public class testAStandingTrainIsSentWhileAnotherRuns
 
             Components.settle();
 
-            assertFalse(railway().isAlreadyUnderway(train), item.getText() + ", chosen after " + run + " began, sent "
+            assertFalse(railway().runs().isAlreadyUnderway(train), item.getText() + ", chosen after " + run + " began, sent "
                 + train.getName());
         }
         finally

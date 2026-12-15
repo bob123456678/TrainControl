@@ -314,7 +314,7 @@ public class testTheWashIsNoLongerThanTheTrain
     /**
      * A path locked ahead of the train does not move the wash (MT-438): a locked path reserves every Point on it, so an
      * anchor taken from `Layout.getLocomotiveLocation` could be a destination the train has not reached
-     * (`Layout.whereTheTrainIs` is the one rule).  A LOCK rather than a run, because a lock returns with the train
+     * (`StandingTrains.whereTheTrainIs` is the one rule).  A LOCK rather than a run, because a lock returns with the train
      * still standing; the placement AND the arrival record are captured before it and written back.
      *
      * MUTATION: anchor `walkBackFrom` at `getLocomotiveLocation` again and this goes red.
@@ -417,7 +417,7 @@ public class testTheWashIsNoLongerThanTheTrain
 
             Set<TileKey> washed = washedBehindTheTrain();
 
-            Point anchoredAt = layout.whereTheTrainIs(train);
+            Point anchoredAt = layout.standingTrains().whereTheTrainIs(train);
 
             String anchor = anchoredAt == null ? "nothing at all" : anchoredAt.getName();
 

@@ -9,6 +9,7 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
+import org.traincontrol.automation.StandingTrains;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinFeedback;
@@ -720,7 +721,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
             running.getPoint("Beta (westbound)").setArrivedAlong(road);
 
-            String roadNames = Layout.namesOfRoad(road);
+            String roadNames = StandingTrains.namesOfRoad(road);
 
             assertTrue(session.trains().getLocomotiveNameAt(beta) == null, "precondition: the setup already has a train on Beta");
 
@@ -1571,7 +1572,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
             running.getPoint(turned).setArrivedAlong(road);
 
-            String roadNames = Layout.namesOfRoad(road);
+            String roadNames = StandingTrains.namesOfRoad(road);
 
             Map<String, String[]> standing = TrainControlUI.whereTheTrainsAre(running);
 

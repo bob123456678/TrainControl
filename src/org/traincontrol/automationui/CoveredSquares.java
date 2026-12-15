@@ -187,7 +187,7 @@ public final class CoveredSquares
     private List<GraphReducer.ReducedEdge> railsATailLiesAlong(Layout running,
         Locomotive train, Set<String> claimed)
     {
-        Point standing = running.whereTheTrainIs(train);
+        Point standing = running.standingTrains().whereTheTrainIs(train);
 
         TileKey at = standing == null ? null : owner.getStationIndex().squareOf(standing.getName());
 
@@ -301,7 +301,7 @@ public final class CoveredSquares
         if (remaining <= 0) return;
 
         // Where the train IS (`whereTheTrainIs`), not the first Point of its locked path
-        Point standing = running.whereTheTrainIs(train);
+        Point standing = running.standingTrains().whereTheTrainIs(train);
 
         if (standing == null) return;
 

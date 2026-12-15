@@ -298,7 +298,7 @@ public class testAutonomySimulationSanity
             // alone was drawn at the sensor before, running, for the whole of its turn
             layout.setCallback("RSA31-C2", (edges, train, flag) ->
             {
-                org.traincontrol.automation.Point at = layout.whereTheTrainIs(loc);
+                org.traincontrol.automation.Point at = layout.standingTrains().whereTheTrainIs(loc);
 
                 if (loc.equals(train) && loc.getSpeed() == 0 && at != null && "C4 R".equals(at.getName()))
                 {
@@ -314,7 +314,7 @@ public class testAutonomySimulationSanity
             {
                 while (sampling[0])
                 {
-                    org.traincontrol.automation.Point at = layout.whereTheTrainIs(loc);
+                    org.traincontrol.automation.Point at = layout.standingTrains().whereTheTrainIs(loc);
 
                     if (loc.getSpeed() == 0 && layout.getActiveLocomotives().containsKey(loc) && at != null
                         && !"C4 A".equals(at.getName()) && !"C4 B".equals(at.getName()))

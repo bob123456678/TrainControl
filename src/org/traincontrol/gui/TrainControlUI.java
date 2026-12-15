@@ -132,6 +132,7 @@ import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.HomeStaging;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
+import org.traincontrol.automation.StandingTrains;
 import org.traincontrol.automation.TimetablePath;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.accessory.AccessoryCountsExport;
@@ -3188,9 +3189,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     /**
      * The same over a layout handed in, so a rebuild can be tested without a window.  Also carries the road it came in
-     * on (as `Layout.namesOfRoad` writes it) and the square and facing of each Point and its road, since a rename can
-     * hand a Point's name to another square.  Returns locomotive name to {point name, arrival side, road, square,
-     * facing, the road's squares}, all but the first possibly null.
+     * on (as `StandingTrains.namesOfRoad` writes it) and the square and facing of each Point and its road, since a
+     * rename can hand a Point's name to another square.  Returns locomotive name to {point name, arrival side, road,
+     * square, facing, the road's squares}, all but the first possibly null.
      */
     public static Map<String, String[]> whereTheTrainsAre(Layout layout)
     {
@@ -3211,7 +3212,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             if (underWay.containsKey(loc) && underWay.get(loc) != point) continue;
 
             standing.put(loc.getName(), new String[]{point.getName(), point.getArrivedFrom(),
-                Layout.namesOfRoad(point.getArrivedAlong()), point.getSquare(),
+                StandingTrains.namesOfRoad(point.getArrivedAlong()), point.getSquare(),
                 point.getCopyFacing(), squaresOfRoad(point.getArrivedAlong())});
         }
 

@@ -741,7 +741,7 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
 
             // What the railway says, sampled at the moment of the refusal
             onlyReserved.add(layout.getPoint("GR_PLATFORM").getCurrentLocomotive() == running
-                && layout.whereTheTrainIs(running) == layout.getPoint("GR_A"));
+                && layout.standingTrains().whereTheTrainIs(running) == layout.getPoint("GR_A"));
 
             signalWasActive.add(layout.getActiveAccs().contains(signal));
 

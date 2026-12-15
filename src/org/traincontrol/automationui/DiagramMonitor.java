@@ -286,7 +286,7 @@ public class DiagramMonitor
 
             // The locomotive itself, at the point it most recently reached: `getLocomotiveLocation` returns an
             // ARBITRARY one of the points a running train reserves, so the marker could jump ahead.
-            Point at = layout.whereTheTrainIs(entry.getKey());
+            Point at = layout.standingTrains().whereTheTrainIs(entry.getKey());
 
             // Running decides the icon (FR-027), asked of the LOCOMOTIVE: a train with a path can stand waiting.
             boolean running = entry.getKey() != null && entry.getKey().getSpeed() > 0;
@@ -432,7 +432,7 @@ public class DiagramMonitor
 
             try
             {
-                at = layout.whereTheTrainIs(train);
+                at = layout.standingTrains().whereTheTrainIs(train);
             }
             catch (RuntimeException replaced)
             {
@@ -461,7 +461,7 @@ public class DiagramMonitor
     {
         try
         {
-            return layout.copyItWillStandOn(loc);
+            return layout.standingTrains().copyItWillStandOn(loc);
         }
         catch (RuntimeException replaced)
         {

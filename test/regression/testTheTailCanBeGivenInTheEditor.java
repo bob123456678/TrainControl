@@ -11,6 +11,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
+import org.traincontrol.automation.StandingTrains;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
@@ -871,7 +872,7 @@ public class testTheTailCanBeGivenInTheEditor
             assertEquals(after.getArrivedFrom(), side, "precondition: the paste recorded a different side, so the"
                 + " sensors offered are not the ones this claim answered from");
 
-            assertEquals(session.trains().getArrivedAlong(f.tile), Layout.namesOfRoad(farthest.getRoad()),
+            assertEquals(session.trains().getArrivedAlong(f.tile), StandingTrains.namesOfRoad(farthest.getRoad()),
                 "a " + LONG + "-unit train pasted where its tail can have crossed a sensor past a junction was not asked"
                 + " for the farthest one, or the answer " + farthest.getLabel() + " was not kept in the setup");
 
@@ -911,10 +912,10 @@ public class testTheTailCanBeGivenInTheEditor
 
             f.pasteInPlace(TailCrossedPrompt.DISMISSED);
 
-            assertEquals(session.trains().getArrivedAlong(f.tile), Layout.namesOfRoad(farthest.getRoad()),
+            assertEquals(session.trains().getArrivedAlong(f.tile), StandingTrains.namesOfRoad(farthest.getRoad()),
                 "the train was pasted back where it stands, nothing was asked, and the setup lost its road");
 
-            assertEquals(Layout.namesOfRoad(f.standing().getArrivedAlong()), Layout.namesOfRoad(farthest.getRoad()),
+            assertEquals(StandingTrains.namesOfRoad(f.standing().getArrivedAlong()), StandingTrains.namesOfRoad(farthest.getRoad()),
                 "the train was pasted back where it stands, nothing was asked, and the train on the running railway lost"
                 + " its road or was given another (TLW-C3)");
         }
@@ -939,10 +940,10 @@ public class testTheTailCanBeGivenInTheEditor
 
             f.pasteInPlace(TailCrossedPrompt.DISMISSED);
 
-            assertEquals(session.trains().getArrivedAlong(f.tile), Layout.namesOfRoad(farthest.getRoad()),
+            assertEquals(session.trains().getArrivedAlong(f.tile), StandingTrains.namesOfRoad(farthest.getRoad()),
                 "the question was closed without an answer, and the setup lost the road the train had");
 
-            assertEquals(Layout.namesOfRoad(f.standing().getArrivedAlong()), Layout.namesOfRoad(farthest.getRoad()),
+            assertEquals(StandingTrains.namesOfRoad(f.standing().getArrivedAlong()), StandingTrains.namesOfRoad(farthest.getRoad()),
                 "the question was closed without an answer, and the train on the running railway lost its road");
         }
         finally
@@ -979,11 +980,11 @@ public class testTheTailCanBeGivenInTheEditor
 
             f.pasteInPlace(TailCrossedPrompt.DISMISSED);
 
-            assertEquals(Layout.namesOfRoad(f.standing().getArrivedAlong()), Layout.namesOfRoad(farthest.getRoad()),
+            assertEquals(StandingTrains.namesOfRoad(f.standing().getArrivedAlong()), StandingTrains.namesOfRoad(farthest.getRoad()),
                 "the train was pasted back where it stands after a run, nothing was asked, and the running railway lost the"
                 + " road the run left - the door read the setup, which had not been told of the run");
 
-            assertEquals(session.trains().getArrivedAlong(f.tile), Layout.namesOfRoad(farthest.getRoad()),
+            assertEquals(session.trains().getArrivedAlong(f.tile), StandingTrains.namesOfRoad(farthest.getRoad()),
                 "the train was pasted back where it stands after a run, nothing was asked, and the setup was not brought"
                 + " into line with the road the run left");
         }
@@ -1268,7 +1269,7 @@ public class testTheTailCanBeGivenInTheEditor
 
             pasteInPlace(farthest.getFarthest().getName());
 
-            assertEquals(session.trains().getArrivedAlong(tile), Layout.namesOfRoad(farthest.getRoad()),
+            assertEquals(session.trains().getArrivedAlong(tile), StandingTrains.namesOfRoad(farthest.getRoad()),
                 "precondition: pasting the train back in place and answering " + farthest.getLabel() + " did not record its road");
 
             return farthest;
@@ -1365,7 +1366,7 @@ public class testTheTailCanBeGivenInTheEditor
 
         void assertRecorded(TailCrossedPrompt.Choice chosen, String how) throws Exception
         {
-            assertEquals(session.trains().getArrivedAlong(tile), Layout.namesOfRoad(chosen.getRoad()),
+            assertEquals(session.trains().getArrivedAlong(tile), StandingTrains.namesOfRoad(chosen.getRoad()),
                 chosen.getLabel() + " was " + how + ", and the setup does not hold the road from it");
 
             Point point = standing();
@@ -1375,7 +1376,7 @@ public class testTheTailCanBeGivenInTheEditor
             TailCrossedPrompt.Choice onTheRailway = TailCrossedPrompt.recordedChoice(choices(), point.getArrivedAlong());
 
             assertNotNull(onTheRailway, chosen.getLabel() + " was " + how + ", and after the rebuild the train on the"
-                + " running railway has no road matching any choice: " + Layout.namesOfRoad(point.getArrivedAlong()));
+                + " running railway has no road matching any choice: " + StandingTrains.namesOfRoad(point.getArrivedAlong()));
 
             assertEquals(onTheRailway.getFarthest().getName(), chosen.getFarthest().getName(),
                 chosen.getLabel() + " was " + how + ", and the running railway follows a different road");

@@ -24,6 +24,7 @@ import javax.swing.SwingUtilities;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
+import org.traincontrol.automation.StandingTrains;
 import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph;
@@ -276,7 +277,7 @@ public class TailCrossedPrompt
         {
             List<Edge> road = answer.roadToRecord(roadBefore, sameSquareAsBefore, sideBefore, tail);
 
-            session.trains().setArrivedAlong(tile, Layout.namesOfRoad(road));
+            session.trains().setArrivedAlong(tile, StandingTrains.namesOfRoad(road));
             writeRoad(landing, point, runningNow(ui.getModel()), road);
         }
         else if (answer.wasAnswered())
@@ -616,7 +617,7 @@ public class TailCrossedPrompt
         if (landing == null) return;
 
         landing.setArrivedAlong(landing == asked || road == null || running == null ? road
-            : running.standingTrains().roadNamed(Layout.namesOfRoad(road)));
+            : running.standingTrains().roadNamed(StandingTrains.namesOfRoad(road)));
     }
 
     /** The railway running now, or null where autonomy has none - asked without making one, as `getAutoLayout` does. */
