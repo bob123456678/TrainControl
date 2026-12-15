@@ -483,6 +483,148 @@ public class testTheAutonomyEditorsBulkDoors
         }
     }
 
+    // ---------------------------------------------------------------- between two pages
+
+    /**
+     * While a page action is under way (OB-612) the panel's own controls write nothing and ask nothing, as a click on
+     * the diagram does not: a bulk item, an ordinary item and the Exclude Page box.  They work again once the action
+     * has failed, and where the user stayed for unsaved work.
+     *
+     * The action is the editor's own (`stepOutFor`), its work held by a latch: it ends where the claim calls `arriveOn`.
+     *
+     * MUTATION: drop `changingPage` from `refusedWhileRunning`, and the bulk item asks; drop it from `heldByARun`, and
+     * the box asks.
+     */
+    @Test
+    public void testNoControlWritesUntilAPageActionFails() throws Exception
+    {
+        needsADisplay();
+
+        try
+        {
+            open("live-snapshot", true);
+
+            int shut = someSquaresAreShut().size();
+
+            Map.Entry<TileKey, String> first = aTrain();
+
+            assertNothingWritesWhileAPageActionRuns(shut, first);
+
+            // It failed: the arrival a refused or failed action makes
+            arriveOn(null);
+
+            press(removeItem(first), message -> null);
+
+            assertFalse(placed().containsKey(first.getKey()), "Remove does nothing after a page action that failed");
+
+            // The user stays for the unsaved removal, and the page action never starts
+            final CountDownLatch never = new CountDownLatch(1);
+
+            List<String> asked = asking(() -> editor.stepOutFor(never::countDown), message -> Answering.press(I18n.t("layout.ui.switchCancel")));
+
+            assertEquals(asked.size(), 1, "precondition: the unsaved removal was not asked about: " + asked);
+
+            assertEquals(press(AutonomyEditorPanel.of(editor).getExcludePage(), message -> no()),
+                Collections.singletonList(I18n.f("autosetup.ui.confirmExcludePage", PAGE)),
+                "Exclude Page is dead after a page action the user stayed out of");
+
+            assertEquals(never.getCount(), 1, "precondition: the page action ran though the user stayed");
+        }
+        finally
+        {
+            close();
+        }
+    }
+
+    /**
+     * The same until a page action brings another page: its Allow Every Path asks, and a Yes opens every square.
+     *
+     * MUTATION: never lower the latch `arriveAt` clears, and the question is not asked on the page arrived at.
+     */
+    @Test
+    public void testNoControlWritesUntilThePageArrives() throws Exception
+    {
+        needsADisplay();
+
+        try
+        {
+            open("live-snapshot", true);
+
+            int shut = someSquaresAreShut().size();
+
+            assertNothingWritesWhileAPageActionRuns(shut, aTrain());
+
+            arriveOn(model.getLayoutList().stream().filter(page -> !PAGE.equals(page)).findFirst().get());
+
+            assertEquals(press(editorBulkItem(shut), message -> yes()).size(), 1, "Allow Every Path asks nothing on the"
+                + " page arrived at");
+
+            assertEquals(session.directions().routesNotOpenBothWays().size(), 0, "a Yes on the page arrived at opened"
+                + " nothing");
+        }
+        finally
+        {
+            close();
+        }
+    }
+
+    /** Starts a page action that does not end, and presses three controls made before it. */
+    private static void assertNothingWritesWhileAPageActionRuns(int shut, Map.Entry<TileKey, String> train) throws Exception
+    {
+        AbstractButton bulk = editorBulkItem(shut);
+        AbstractButton remove = removeItem(train);
+        AbstractButton exclude = AutonomyEditorPanel.of(editor).getExcludePage();
+
+        final CountDownLatch underWay = new CountDownLatch(1);
+
+        SwingUtilities.invokeLater(() -> editor.stepOutFor(underWay::countDown));
+
+        assertTrue(underWay.await(15, java.util.concurrent.TimeUnit.SECONDS), "precondition: the page action never ran");
+
+        assertEquals(press(bulk, message -> yes()), Collections.emptyList(), "a bulk question was asked between pages");
+
+        assertEquals(session.directions().routesNotOpenBothWays().size(), shut, "Allow Every Path wrote between pages");
+
+        press(remove, message -> null);
+
+        assertEquals(placed().get(train.getKey()), train.getValue(), "Remove wrote between pages");
+
+        assertEquals(press(exclude, message -> yes()), Collections.emptyList(), "Exclude Page asked between pages");
+
+        assertFalse(exclude.isSelected() || session.getStore().getExcludedPages().contains(PAGE),
+            "Exclude Page was taken between pages");
+    }
+
+    /** Ends the page action under way as its work does, and waits for the editor to show the page in its setup. */
+    private static void arriveOn(String page) throws Exception
+    {
+        final Object leaving = AutonomyEditorPanel.of(editor);
+
+        editor.arriveOn(page);
+
+        assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> editor.isAutonomyMode()
+            && AutonomyEditorPanel.of(editor) != leaving), 15000), "the editor never arrived");
+
+        Components.settle();
+    }
+
+    private static Map<TileKey, String> placed()
+    {
+        return Components.onTheEventThread(() -> new LinkedHashMap<>(session.trains().placementsAutonomyWillWrite()));
+    }
+
+    private static Map.Entry<TileKey, String> aTrain()
+    {
+        assertFalse(placed().isEmpty(), "precondition: no train stands on the railway");
+
+        return placed().entrySet().iterator().next();
+    }
+
+    private static AbstractButton removeItem(Map.Entry<TileKey, String> train) throws Exception
+    {
+        return tileItem(train.getKey(), I18n.f("layout.ui.menuRemoveLocomotive", train.getValue()));
+    }
+
     // ---------------------------------------------------------------- the railway
 
     private static void needsADisplay()
@@ -705,6 +847,12 @@ public class testTheAutonomyEditorsBulkDoors
     /** Presses the item, answers each question by the rule, and returns what was asked once the click has finished. */
     private static List<String> press(AbstractButton item, Function<String, Answering.Answer> rule) throws Exception
     {
+        return asking(item::doClick, rule);
+    }
+
+    /** The same for anything done on the event thread. */
+    private static List<String> asking(Runnable gesture, Function<String, Answering.Answer> rule) throws Exception
+    {
         final CountDownLatch done = new CountDownLatch(1);
 
         try (Answering answering = Answering.start(rule))
@@ -713,7 +861,7 @@ public class testTheAutonomyEditorsBulkDoors
             {
                 try
                 {
-                    item.doClick();
+                    gesture.run();
                 }
                 finally
                 {
@@ -721,8 +869,8 @@ public class testTheAutonomyEditorsBulkDoors
                 }
             });
 
-            assertTrue(done.await(30, java.util.concurrent.TimeUnit.SECONDS), "\"" + item.getText() + "\" did not finish;"
-                + " it asked " + answering.asked());
+            assertTrue(done.await(30, java.util.concurrent.TimeUnit.SECONDS), "the gesture did not finish; it asked "
+                + answering.asked());
 
             Components.settle();
 

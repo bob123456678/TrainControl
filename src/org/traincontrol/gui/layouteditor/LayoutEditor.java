@@ -163,6 +163,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         void showAboveTheNotice(Collection<TileGraph.TileKey> tiles);
         void reopenInAutonomyEditor(Runnable open);
         boolean settleUnsavedWork();
+        boolean changingPage();
     }
 
     /**
@@ -1902,6 +1903,12 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         public boolean settleUnsavedWork()
         {
             return LayoutEditor.this.settleUnsavedWork();
+        }
+
+        @Override
+        public boolean changingPage()
+        {
+            return switching || changingPage;
         }
     }
 
