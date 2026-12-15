@@ -22,7 +22,7 @@ import org.json.JSONArray;
 import org.json.JSONObject;
 import org.traincontrol.automation.Layout;
 
-/** Folding the running railway into the setup: its trains, settings and timetable, and the run-wide settings stored. */
+/** Folds the running railway into the setup, and stores the run-wide settings. */
 public final class RailwayFold
 {
     private final AutonomySession owner;

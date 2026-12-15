@@ -71,10 +71,6 @@ public class AutonomySession
 
     private final SetupTrains setupTrains = new SetupTrains(this);
 
-    private final SessionEdits sessionEdits = new SessionEdits(this);
-
-    private final RailwayFold railwayFold = new RailwayFold(this);
-
     public AutonomySession(File layoutFolder)
     {
         this.store = new AutonomyCompanionStore(layoutFolder);
@@ -585,6 +581,14 @@ public class AutonomySession
         return Collections.unmodifiableList(pages);
     }
 
+    private final RailwayFold railwayFold = new RailwayFold(this);
+
+    /** The running railway folded into the setup, and the run-wide settings the setup stores. */
+    public RailwayFold fold()
+    {
+        return railwayFold;
+    }
+
     /** The generated configuration, in the format the autonomy model already reads. */
     public String buildConfiguration()
     {
@@ -629,16 +633,12 @@ public class AutonomySession
         return setupTrains;
     }
 
+    private final SessionEdits sessionEdits = new SessionEdits(this);
+
     /** An editing session's undo, Cancel and unfinished-edit note, and the stored names carried across a rename. */
     public SessionEdits edits()
     {
         return sessionEdits;
-    }
-
-    /** The running railway folded into the setup, and the run-wide settings the setup stores. */
-    public RailwayFold fold()
-    {
-        return railwayFold;
     }
 
     /** The translation between squares and their Points, derived once per setup change so answers cannot disagree. */

@@ -1,0 +1,177 @@
+package org.traincontrol.automationui;
+
+import java.util.Arrays;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.testng.annotations.Test;
+import org.traincontrol.automation.Layout;
+import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.automationui.TilePorts.Side;
+import org.traincontrol.base.Locomotive;
+import org.traincontrol.marklin.MarklinLocomotive;
+import static org.testng.Assert.*;
+
+/**
+ * `RailwayFold` on its own, fed a railway's JSON by hand (FR-343).  The same rules from a running railway are claimed in
+ * `core.testAPausedTrainStaysPaused` and `regression.testAnEditedPlacementSurvivesTheRebuild`.
+ */
+public class testRailwayFold
+{
+    private static final TileKey WEST = testSessionEdits.WEST;
+    private static final TileKey EAST = testSessionEdits.EAST;
+
+    /** The setup's ICE on West, while the railway has it on East facing west, at priority 1. */
+    private static AutonomySession theIceOnWest() throws Exception
+    {
+        AutonomySession session = testSetupTrains.aLine();
+        session.trains().placeLocomotive(WEST, "ICE");
+        session.trains().setFacing(WEST, Side.E);
+        session.stations().setPointProperty(EAST, "priority", 3);
+        return session;
+    }
+
+    private static String theRailwaysIceOnEast()
+    {
+        JSONObject west = new JSONObject().put("name", "w").put("square", WEST.toString());
+        JSONObject east = new JSONObject().put("name", "e").put("square", EAST.toString()).put("priority", 1)
+            .put(AutonomyBuilder.COPY_FACING, "W").put("loc", new JSONObject().put("name", "ICE").put("trainLength", 9));
+
+        return new JSONObject().put("points", new JSONArray().put(west).put(east)).put("pace", 2).toString();
+    }
+
+    /**
+     * A fold puts each train where the railway has it, facing as it stands there, takes only its name, and brings the
+     * record of how the railway was built up to date.
+     *
+     * MUTATION: in `capture`, leave what the railway no longer carries (drop `before.remove(key)`), and this fails.
+     */
+    @Test
+    public void testAFoldPutsEachTrainWhereTheRailwayHasIt() throws Exception
+    {
+        AutonomySession session = theIceOnWest();
+        JSONObject asBuilt = new JSONObject().put("pace", 1).put("gone", true);
+
+        session.fold().captureFromLayout(theRailwaysIceOnEast(), "Trains", asBuilt);
+
+        assertNull(session.trains().getLocomotiveNameAt(WEST), "the train is on two squares");
+        assertEquals(session.trains().getLocomotiveNameAt(EAST), "ICE");
+        assertEquals(session.trains().getFacing(EAST), Side.W, "the train does not face as it stands on the railway");
+        assertFalse(((JSONObject) session.stations().getPointProperty(EAST, "loc")).has("trainLength"),
+            "the fold took the train's length, which is the database's");
+        assertEquals(session.stations().getPointProperty(EAST, "priority"), 1);
+        assertTrue(asBuilt.similar(new JSONObject().put("pace", 2)), "the record is not the railway's settings: " + asBuilt);
+        assertTrue(session.isDirty(), "the fold left the setup marked saved");
+    }
+
+    /**
+     * The fold of a setup newer than its railway takes the trains and settings, not what the setup gained since.
+     *
+     * MUTATION: in `captureWhatTheRailwayOwns`, fold every key, not placements only, and this fails.
+     */
+    @Test
+    public void testTheRailwaysOwnFoldLeavesTheSetupsSettings() throws Exception
+    {
+        AutonomySession session = theIceOnWest();
+
+        session.fold().captureWhatTheRailwayOwns(theRailwaysIceOnEast(), "Trains", new JSONObject().put("pace", 1));
+
+        assertEquals(session.trains().getLocomotiveNameAt(EAST), "ICE");
+        assertEquals(session.stations().getPointProperty(EAST, "priority"), 3, "the fold wrote over a setup edit");
+        assertEquals(session.fold().getGlobal("pace"), "2");
+    }
+
+    /**
+     * No train is folded by a railway older than a page's new name or a moved square, until the pages are read again.
+     *
+     * MUTATION: in `capture`, drop either half of `owner.pagesStale || owner.squaresMoved`, and this fails.
+     */
+    @Test
+    public void testNoTrainIsFoldedOnceAPageOrASquareMoved() throws Exception
+    {
+        AutonomySession session = theIceOnWest();
+
+        session.markPagesStale();
+        session.fold().captureFromLayout(theRailwaysIceOnEast());
+        assertNull(session.trains().getLocomotiveNameAt(EAST), "folded under a stale page");
+
+        session.save();
+        session.open(session.getPages());
+        session.moveTile(new TileKey("line", 7, 1), new TileKey("line", 7, 0));
+        session.fold().captureFromLayout(theRailwaysIceOnEast());
+        assertNull(session.trains().getLocomotiveNameAt(EAST), "folded after a square moved");
+
+        session.save();
+        session.open(session.getPages());
+        session.fold().captureFromLayout(theRailwaysIceOnEast());
+        assertEquals(session.trains().getLocomotiveNameAt(EAST), "ICE", "control: the pages were read again");
+    }
+
+    /**
+     * Only a setting the railway changed since it was built is taken: the setup's own newer one stays.
+     *
+     * MUTATION: in `captureTheRailwaysSettings`, drop the `sameSetting` check, and this fails; so it does without the
+     * loop over what the railway stopped writing.
+     */
+    @Test
+    public void testOnlyWhatTheRailwayChangedIsTaken() throws Exception
+    {
+        AutonomySession session = testSetupTrains.aLine();
+        session.fold().setGlobal("kept", 9);
+        session.fold().setGlobal("flag", true);
+
+        JSONObject asBuilt = new JSONObject().put("kept", 1).put("pace", 1).put("flag", true);
+        JSONObject now = new JSONObject().put("kept", 1).put("pace", 4);
+        session.fold().captureTheRailwaysSettings(now.toString(), "Trains", asBuilt);
+
+        assertEquals(session.fold().getGlobal("kept"), "9", "the fold wrote over a setting the railway had not changed");
+        assertEquals(session.fold().getGlobal("pace"), "4");
+        assertNull(session.fold().getGlobal("flag"), "a setting the railway stopped writing is still on");
+        assertTrue(asBuilt.similar(now), "the record is not the railway's settings: " + asBuilt);
+
+        session.save();
+        session.fold().captureTheRailwaysSettings(now.toString(), "Trains", asBuilt);
+        assertFalse(session.isDirty(), "a fold that changed nothing marked the setup unsaved");
+    }
+
+    /**
+     * A train and the configuration's list are paused together, the list written while it names anybody.
+     *
+     * MUTATION: in `setTrainsActive`, leave the train itself alone, and this fails.
+     */
+    @Test
+    public void testATrainAndTheListArePausedTogether() throws Exception
+    {
+        AutonomySession session = testSetupTrains.aLine();
+        Locomotive ice = new MarklinLocomotive(null, 3141, Locomotive.decoderType.MM2, "ICE");
+        Locomotive br = new MarklinLocomotive(null, 3142, Locomotive.decoderType.MM2, "BR 103");
+
+        session.fold().setTrainsActive(Arrays.asList(ice, null, br), false);
+        assertTrue(ice.isAutonomyPaused() && br.isAutonomyPaused(), "a train was left going");
+        assertEquals(testSessionEdits.theNextStart(session).fold().getPausedLocomotives().toString(), "[BR 103, ICE]");
+
+        session.fold().setActive(ice, true);
+        session.fold().setLocomotivePaused("BR 103", false);
+        assertFalse(ice.isAutonomyPaused(), "the train was left paused");
+        assertNull(session.fold().getGlobal(Layout.PAUSED_LOCOMOTIVES), "an empty list was written");
+    }
+
+    /**
+     * A run-wide setting is in the file as soon as it is set; with no configuration in use the answer is no.
+     *
+     * MUTATION: in `setGlobal`, leave out the save, and this fails.
+     */
+    @Test
+    public void testARunWideSettingIsSavedAtOnce() throws Exception
+    {
+        AutonomySession session = testSetupTrains.aLine();
+
+        assertTrue(session.fold().setGlobal("pace", 3));
+        assertTrue(session.fold().clearTheTimetable());
+        assertEquals(testSessionEdits.theNextStart(session).fold().getGlobal("pace"), "3");
+        assertEquals(testSessionEdits.theNextStart(session).fold().getGlobal("timetable"), "[]");
+
+        AutonomySession none = new AutonomySession(java.nio.file.Files.createTempDirectory("fr343f").toFile());
+        assertFalse(none.fold().setGlobal("pace", 3), "a setting with nowhere to go was said to be kept");
+        assertNull(none.fold().getGlobal("pace"));
+    }
+}

@@ -25,7 +25,7 @@ public class testSetupTrains
     private static final TileKey EAST = new TileKey("line", 5, 1);
 
     /** A saved setup of one straight line of sensors at 1, 3, 5 and 7, with stations at 3 and 5. */
-    private static AutonomySession aLine() throws Exception
+    static AutonomySession aLine() throws Exception
     {
         LayoutDiagram page = new LayoutDiagram("line", 8, 2, null, null);
 

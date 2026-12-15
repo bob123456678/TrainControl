@@ -206,6 +206,8 @@ public class testEditorSurfaceRules
                 // RunningLayoutSync records the facing of a train the rebuild could not put back
                 // (`recordTheTrainsNotPutBack`), and the put-back tells the diagram after.
                 "RunningLayoutSync.java",
+                // SessionEdits turns a train an undone page had turned since (`restorePage`), behind the editor's undo.
+                "SessionEdits.java",
                 // SessionImport is the legacy import's facings, written behind AutonomyConfigurationsPanel.importLegacyGraph,
                 // which reloads the railway after.
                 "SessionImport.java",
@@ -3335,7 +3337,7 @@ public class testEditorSurfaceRules
 
         String[] each = ("SetupLengths lengths SetupChecks checks SetupGuards guards CoveredSquares covered SetupDirections"
             + " directions SetupCaptions captions SetupMigration migration SessionImport imports SetupStations stations"
-            + " SetupTrains trains").split(" ");
+            + " SetupTrains trains SessionEdits edits RailwayFold fold").split(" ");
 
         for (int i = 0; i < each.length; i += 2)
             parts.add(new String[] { "public final class " + each[i] + "\n", "session." + each[i + 1] + "()." });
@@ -3399,6 +3401,9 @@ public class testEditorSurfaceRules
 
             // The declaration itself, and the session's own `return saveQuietly();`, which looks like a discarded call.
             if (source.getName().equals("AutonomySession.java")) continue;
+
+            // And Cancel's, which hands the answer to its caller (`SessionEdits.restoreSetup`)
+            if (source.getName().equals("SessionEdits.java")) body = body.replace("return owner.saveQuietly();", "");
 
             for (int at = body.indexOf("saveQuietly()"); at >= 0;
                 at = body.indexOf("saveQuietly()", at + 1))
