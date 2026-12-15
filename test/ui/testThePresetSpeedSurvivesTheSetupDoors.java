@@ -260,7 +260,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
      * A setup that keeps no speed for the train is left byte for byte as it was by the key menu's save and by Alt+U,
      * during a run and at rest.
      *
-     * MUTATION: drop `!stored.has(key)` in `AutonomyCompanionStore.updateRecordInPoints`, and this fails.
+     * MUTATION: drop `!stored.has(key)` in `SetupRepairs.updateRecordInPoints`, and this fails.
      */
     @Test
     public void testAKeySaveLeavesASetupWithNoSpeedAsItWas() throws Exception
@@ -511,7 +511,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
      * A Save whose stored speed already equals the setup's does not rewrite the setup, and a setup that stores no
      * speed is left byte for byte as it was, in every configuration.
      *
-     * MUTATION: drop the equal-value test in `AutonomyCompanionStore.updateRecordInPoints`, and this fails.
+     * MUTATION: drop the equal-value test in `SetupRepairs.updateRecordInPoints`, and this fails.
      */
     @Test
     public void testASetupIsNotRewrittenForNothing() throws Exception
@@ -741,7 +741,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
         {
             keySave(49);
 
-            assertTrue(session().getStore().hasUnfinishedEditNote(), "precondition: the open editor wrote no pre-edit note");
+            assertTrue(session().getStore().editNote().hasUnfinishedEditNote(), "precondition: the open editor wrote no pre-edit note");
 
             // As at the next start, which reverts before any editor opens
             assertTrue(Components.onTheEventThread(() -> session().revertUnfinishedEdit()), "the note was not reverted");

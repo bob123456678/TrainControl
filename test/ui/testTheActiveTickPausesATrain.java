@@ -1698,7 +1698,7 @@ public class testTheActiveTickPausesATrain
             assertFalse(pausedInTheSavedSetup().contains(CARD_TRAIN), "precondition: Save did not keep the tool: "
                 + pausedInTheSavedSetup());
 
-            org.json.JSONObject note = session.getStore().unfinishedEdit();
+            org.json.JSONObject note = session.getStore().editNote().unfinishedEdit();
 
             assertTrue(note != null && note.similar(session.snapshotSetup()), "the crash note after the Save is not what"
                 + " was saved, so a restart after a crash would undo the Save");

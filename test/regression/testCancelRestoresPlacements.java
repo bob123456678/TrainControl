@@ -217,7 +217,7 @@ public class testCancelRestoresPlacements
             "precondition: the note has to name a locomotive for a rename to reach");
 
         // The rename, through the door TrainControlUI uses.
-        session.getStore().locomotiveRenamed("BR 218", "BR 218 II");
+        session.getStore().repairs().locomotiveRenamed("BR 218", "BR 218 II");
         session.getStore().save();
 
         // The crash: no Save, no Cancel.  A restart is a new session on the same folder.
@@ -241,7 +241,7 @@ public class testCancelRestoresPlacements
      * that opened the note before the rename still reads the old note through its handle only when a new file replaced
      * it.
      *
-     * MUTATION: in `AutonomyCompanionStore.rewriteTheUnfinishedEditNote`, drop the `Util.writeAtomically` attempt, and
+     * MUTATION: in `EditNote.rewriteTheUnfinishedEditNote`, drop the `Util.writeAtomically` attempt, and
      * the note is written in place.
      */
     @Test
@@ -262,7 +262,7 @@ public class testCancelRestoresPlacements
         // NIO opens with delete sharing, so the handle does not stop a move over the file
         try (java.io.InputStream before = Files.newInputStream(note.toPath()))
         {
-            session.getStore().locomotiveRenamed("BR 218", "BR 218 II");
+            session.getStore().repairs().locomotiveRenamed("BR 218", "BR 218 II");
 
             assertTrue(new String(Files.readAllBytes(note.toPath()), java.nio.charset.StandardCharsets.UTF_8)
                 .contains("BR 218 II"), "precondition: the rename did not reach the note");

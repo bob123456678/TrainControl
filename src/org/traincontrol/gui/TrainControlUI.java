@@ -551,7 +551,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 this.openEditor.autonomyRecordUpdated(l.getName(), each.getKey(), each.getValue());
             }
 
-            session.getStore().updateRecordInTheUnfinishedEditNote(l.getName(), each.getKey(), each.getValue());
+            session.getStore().editNote().updateRecordInTheUnfinishedEditNote(l.getName(), each.getKey(), each.getValue());
         }
 
         if (!changed) return;

@@ -549,7 +549,7 @@ public class testChangeRouteIdTakesTheIdAlong extends support.ChangeRouteIdWindo
      * A stale entry naming the new id still goes from a configuration that never named the route, or that
      * configuration would start activating it (OB-577).
      *
-     * MUTATION: in `AutonomyCompanionStore.renumberRouteIn`, leave a list that does not name `from` as it is, and this
+     * MUTATION: in `SetupRepairs.renumberRouteIn`, leave a list that does not name `from` as it is, and this
      * fails.
      */
     @Test
@@ -616,7 +616,7 @@ public class testChangeRouteIdTakesTheIdAlong extends support.ChangeRouteIdWindo
      * Change Route ID onto an id a deleted route left in a configuration's list, ahead of the renumbered route, takes
      * the stale entry out and keeps the route (OB-577).
      *
-     * MUTATION: in `AutonomyCompanionStore.renumberRouteIn`, keep an entry naming `to`, and this fails.
+     * MUTATION: in `SetupRepairs.renumberRouteIn`, keep an entry naming `to`, and this fails.
      */
     @Test
     public void testChangeRouteIdOntoADeletedRoutesIdDropsItsStaleEntry() throws Exception

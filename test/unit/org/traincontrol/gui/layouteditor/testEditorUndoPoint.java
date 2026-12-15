@@ -72,7 +72,7 @@ public class testEditorUndoPoint
 
         point.takeTheUndoPoint(session);
 
-        assertTrue(session.getStore().hasUnfinishedEditNote(), "taking the point wrote no disk note for a restart");
+        assertTrue(session.getStore().editNote().hasUnfinishedEditNote(), "taking the point wrote no disk note for a restart");
 
         session.setPageExcluded("main", true);
 
@@ -86,7 +86,7 @@ public class testEditorUndoPoint
 
         point.giveTheNoteBack();
 
-        assertFalse(session.getStore().hasUnfinishedEditNote(), "the note stayed after the window closed, and would "
+        assertFalse(session.getStore().editNote().hasUnfinishedEditNote(), "the note stayed after the window closed, and would "
             + "revert saved work at the next start");
     }
 

@@ -658,7 +658,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
      * sync, naming the folder by its path once and saying it cannot be found, with OK alone as Retry cannot help; nothing
      * is renamed (OB-537).  A sync once the folder is back renames.
      *
-     * MUTATION: in `AutonomyCompanionStore.repairOnDisk`, return false for every setup that does not exist; or in
+     * MUTATION: in `SetupRepairs.repairOnDisk`, return false for every setup that does not exist; or in
      * `AutonomyLifecycle.unwritable`, leave out the folder that cannot be found; and this fails.
      */
     @Test(timeOut = 400000)

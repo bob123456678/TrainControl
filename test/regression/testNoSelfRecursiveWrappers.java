@@ -153,6 +153,8 @@ public class testNoSelfRecursiveWrappers
     private static final String[][] STORE_PARTS = {
         { "pages()", "PageIndex", "pageIndex" },
         { "bundles()", "SetupBundles", "bundles" },
+        { "repairs()", "SetupRepairs", "repairs" },
+        { "editNote()", "EditNote", "editNote" },
     };
 
     /**

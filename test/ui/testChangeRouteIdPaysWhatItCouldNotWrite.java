@@ -139,14 +139,14 @@ public class testChangeRouteIdPaysWhatItCouldNotWrite extends support.ChangeRout
 
         String name = model.getRoute(id).getName();
         int to = aFreeLocalRouteId(), last[] = { 0 };
-        Object store = ui.getAutonomySession().getStore();
+        Object note = ui.getAutonomySession().getStore().editNote();
         // The writer of a locomotive's saved value, of a turn and of a held folder's debt, with a change that applies
-        java.lang.reflect.Method rewrite = Reflect.method(store.getClass(), "rewriteTheUnfinishedEditNote",
+        java.lang.reflect.Method rewrite = Reflect.method(note.getClass(), "rewriteTheUnfinishedEditNote",
             java.util.function.Predicate.class);
         List<String> said = loggedWithTheNoteReadOnly(() ->
         {
             renumber(name, to);
-            return Components.onTheEventThread(() -> rewrite.invoke(store,
+            return Components.onTheEventThread(() -> rewrite.invoke(note,
                 (java.util.function.Predicate<?>) n -> true));
         }, () ->
         {
@@ -484,7 +484,7 @@ public class testChangeRouteIdPaysWhatItCouldNotWrite extends support.ChangeRout
         try
         {
             renumber(model.getRoute(id).getName(), to, 2, PATIENCE_MS);
-            if (renamed != null) ui.getAutonomySession().getStore().lacks(lacking(),
+            if (renamed != null) ui.getAutonomySession().getStore().repairs().lacks(lacking(),
                 Collections.singletonList("Main"), "OB-579 was", renamed);
 
             return atExit(message ->
@@ -546,7 +546,7 @@ public class testChangeRouteIdPaysWhatItCouldNotWrite extends support.ChangeRout
      * A held folder whose `config` is gone at exit has its setup named in the question too, and Retry once `config`
      * is back writes the new id to the setup as well as the page (OB-579).
      *
-     * MUTATION: in `AutonomyCompanionStore.repairOnDisk`, take a layout folder that is there for one with no setup
+     * MUTATION: in `SetupRepairs.repairOnDisk`, take a layout folder that is there for one with no setup
      * (`store.isUsable()`); and this fails.
      */
     @Test
@@ -601,7 +601,7 @@ public class testChangeRouteIdPaysWhatItCouldNotWrite extends support.ChangeRout
      * The same with the folder not held: the renumber rewrites the note, which is put back with the new id once
      * (OB-579).
      *
-     * MUTATION: leave out the note's rewrite in `AutonomyCompanionStore.routeRenumbered`, and this fails.
+     * MUTATION: leave out the note's rewrite in `SetupRepairs.routeRenumbered`, and this fails.
      */
     @Test
     public void testACrashNotePutBackAfterARenumberKeepsTheNewId() throws Exception
@@ -618,7 +618,7 @@ public class testChangeRouteIdPaysWhatItCouldNotWrite extends support.ChangeRout
 
         activate(id);
         assertTrue(Components.onTheEventThread(() -> ui.getAutonomySession().getStore()
-            .rememberBeforeEdit(ui.getAutonomySession().getStore().snapshotSetup())), "precondition: the note");
+            .editNote().rememberBeforeEdit(ui.getAutonomySession().getStore().snapshotSetup())), "precondition: the note");
 
         int to = aFreeLocalRouteId();
 
@@ -721,9 +721,9 @@ public class testChangeRouteIdPaysWhatItCouldNotWrite extends support.ChangeRout
     }
 
     /** The window's record of what its setups' files lack. */
-    private org.traincontrol.automationui.AutonomyCompanionStore.Lacking lacking() throws Exception
+    private org.traincontrol.automationui.SetupRepairs.Lacking lacking() throws Exception
     {
-        return (org.traincontrol.automationui.AutonomyCompanionStore.Lacking) Reflect.get(
+        return (org.traincontrol.automationui.SetupRepairs.Lacking) Reflect.get(
             org.traincontrol.gui.autonomy.AutonomyLifecycle.class, ui.autonomyLifecycle(), "lacking");
     }
 

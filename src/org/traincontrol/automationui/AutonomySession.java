@@ -1371,7 +1371,7 @@ public class AutonomySession
     {
         turnsMade.merge(turnKey(locomotive), 1, Integer::sum);
 
-        store.rewriteTheUnfinishedEditNote(note -> turnInSetup(note, locomotive, choicesAsTheEditBegan));
+        store.editNote().rewriteTheUnfinishedEditNote(note -> turnInSetup(note, locomotive, choicesAsTheEditBegan));
     }
 
     /** A setup snapshot with each of these trains turned where it places them, by `choices`; a copy if any. */
@@ -1500,7 +1500,7 @@ public class AutonomySession
 
         pausesTakenFromTheRailway = new LinkedHashMap<>();
 
-        return store.rememberBeforeEdit(store.snapshotSetup());
+        return store.editNote().rememberBeforeEdit(store.snapshotSetup());
     }
 
     /** The editing session ended properly, so there is nothing to undo. */
@@ -1512,7 +1512,7 @@ public class AutonomySession
 
         forgetTheNamesKept();
 
-        return store.forgetBeforeEdit();
+        return store.editNote().forgetBeforeEdit();
     }
 
     /**
@@ -1665,7 +1665,7 @@ public class AutonomySession
     /** Whether a pre-edit note on disk could not be used; asked after `revertUnfinishedEdit` returns false. */
     public boolean unusableEditNote()
     {
-        return store.hasUnfinishedEditNote() && (editNoteWouldNotRead || store.unfinishedEdit() == null);
+        return store.editNote().hasUnfinishedEditNote() && (editNoteWouldNotRead || store.editNote().unfinishedEdit() == null);
     }
 
     /**
@@ -1674,7 +1674,7 @@ public class AutonomySession
      */
     public boolean revertUnfinishedEdit()
     {
-        JSONObject was = store.unfinishedEdit();
+        JSONObject was = store.editNote().unfinishedEdit();
 
         if (was == null) return false;
 
@@ -1691,7 +1691,7 @@ public class AutonomySession
             return false;
         }
 
-        store.forgetBeforeEdit();
+        store.editNote().forgetBeforeEdit();
 
         return true;
     }
@@ -4911,7 +4911,7 @@ public class AutonomySession
             JSONObject configuration = store.getConfiguration(name);
             JSONObject points = configuration == null ? null : configuration.optJSONObject("points");
 
-            changed |= AutonomyCompanionStore.updateRecordInPoints(points, locomotive, key, value);
+            changed |= SetupRepairs.updateRecordInPoints(points, locomotive, key, value);
         }
 
         if (changed) dirty = true;

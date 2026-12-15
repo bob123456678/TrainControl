@@ -227,8 +227,8 @@ public class testEveryLanguageFitsThePopups
             {
                 List<String> left = java.util.Arrays.asList("Main", "Weekend timetable");
                 // The door says only files its record still lists as lacking the rename
-                new org.traincontrol.automationui.AutonomyCompanionStore(new File(railway.ui.localLayoutPath())).lacks(
-                    (org.traincontrol.automationui.AutonomyCompanionStore.Lacking) Reflect.get(
+                new org.traincontrol.automationui.AutonomyCompanionStore(new File(railway.ui.localLayoutPath())).repairs().lacks(
+                    (org.traincontrol.automationui.SetupRepairs.Lacking) Reflect.get(
                     org.traincontrol.gui.autonomy.AutonomyLifecycle.class, railway.ui.autonomyLifecycle(), "lacking"), left,
                     "BR 103 137-6", "BR 103 137-6 Rheingold");
                 unrepaired.invoke(railway.ui.autonomyLifecycle(), "BR 103 137-6", "BR 103 137-6 Rheingold", left);
@@ -312,7 +312,7 @@ public class testEveryLanguageFitsThePopups
             {
                 // Only a layout folder out of reach, so the exit's retry writes nothing and asks
                 forgetLacking();
-                new org.traincontrol.automationui.AutonomyCompanionStore(new File(files, "Modellbahn-Wohnzimmer")).lacks(
+                new org.traincontrol.automationui.AutonomyCompanionStore(new File(files, "Modellbahn-Wohnzimmer")).repairs().lacks(
                     lacking(), java.util.Arrays.asList("Main", "Weekend timetable"), "BR 103 137-6",
                     "BR 103 137-6 Rheingold");
                 return writeRenamesBeforeExit.invoke(railway.ui.autonomyLifecycle(), railway.ui, true);
@@ -323,7 +323,7 @@ public class testEveryLanguageFitsThePopups
             {
                 found.addAll(popup("popup-exit-renames-held", language, m -> Answering.pressAt(1), null, later(() ->
                 {
-                    new org.traincontrol.automationui.AutonomyCompanionStore(layout).lacks(lacking(),
+                    new org.traincontrol.automationui.AutonomyCompanionStore(layout).repairs().lacks(lacking(),
                         java.util.Arrays.asList(railway.session.getStore().getActiveConfiguration()), "BR 103 137-6",
                         "BR 103 137-6 Rheingold");
                     return writeRenamesBeforeExit.invoke(railway.ui.autonomyLifecycle(), railway.ui, true);
@@ -430,9 +430,9 @@ public class testEveryLanguageFitsThePopups
     }
 
     /** The record of what the setup's files still lack. */
-    private static org.traincontrol.automationui.AutonomyCompanionStore.Lacking lacking() throws Exception
+    private static org.traincontrol.automationui.SetupRepairs.Lacking lacking() throws Exception
     {
-        return (org.traincontrol.automationui.AutonomyCompanionStore.Lacking) Reflect.get(
+        return (org.traincontrol.automationui.SetupRepairs.Lacking) Reflect.get(
             org.traincontrol.gui.autonomy.AutonomyLifecycle.class, railway.ui.autonomyLifecycle(), "lacking");
     }
 
@@ -440,7 +440,7 @@ public class testEveryLanguageFitsThePopups
     private static void forgetLacking() throws Exception
     {
         for (String map : new String[] {"files", "folders"}) ((Map<?, ?>) Reflect.get(
-            org.traincontrol.automationui.AutonomyCompanionStore.Lacking.class, lacking(), map)).clear();
+            org.traincontrol.automationui.SetupRepairs.Lacking.class, lacking(), map)).clear();
     }
 
     /** Sets the setup built this run, null for none, as the check finds it. */

@@ -765,7 +765,7 @@ public class testCancelUndoesAutonomyEdits
 
             AutonomySession restarted = fromDisk();
 
-            assertNotNull(restarted.getStore().unfinishedEdit(), "precondition: the note failed the shape check, so it is"
+            assertNotNull(restarted.getStore().editNote().unfinishedEdit(), "precondition: the note failed the shape check, so it is"
                 + " refused before anything reads it and this is not the case GSP-C4 is about");
 
             org.json.JSONObject before = restarted.snapshotSetup();

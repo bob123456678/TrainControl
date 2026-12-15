@@ -9,7 +9,9 @@ import java.util.function.Supplier;
 import org.json.JSONObject;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomyCompanionStore;
+import org.traincontrol.automationui.EditNote;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.SetupRepairs;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.base.Locomotive;
@@ -58,8 +60,8 @@ final class EditorUndoPoint
 
         this.autonomySessionForTheNote = live;
 
-        if (live != null && !live.beginEditSession() && live.getStore().hasUnfinishedEditNote()
-            && live.getStore().forgetTheNote() == AutonomyCompanionStore.Note.STALE)
+        if (live != null && !live.beginEditSession() && live.getStore().editNote().hasUnfinishedEditNote()
+            && live.getStore().editNote().forgetTheNote() == EditNote.Note.STALE)
         {
             parent.getModel().logf(java.util.logging.Level.WARNING, "autosetup.log.noteRenewalFailed");
         }
@@ -90,19 +92,19 @@ final class EditorUndoPoint
     /** Follows a route's new id into the snapshot Cancel puts back (OB-577). */
     void routeRenumbered(int from, int to)
     {
-        AutonomyCompanionStore.renumberRouteInSetup(this.autonomyAsOpened, from, to);
+        SetupRepairs.renumberRouteInSetup(this.autonomyAsOpened, from, to);
     }
 
     /** Follows a locomotive's rename, or its deletion with a null `to`, into the snapshot Cancel puts back. */
     void locomotiveRenamed(String from, String to)
     {
-        AutonomyCompanionStore.repairLocomotiveInSetup(this.autonomyAsOpened, from, to);
+        SetupRepairs.repairLocomotiveInSetup(this.autonomyAsOpened, from, to);
     }
 
     /** Puts a value saved for a locomotive into the snapshot Cancel puts back: the train's, not the window's work. */
     void recordUpdated(String locomotive, String key, Object value)
     {
-        AutonomyCompanionStore.updateRecordInSetup(this.autonomyAsOpened, locomotive, key, value);
+        SetupRepairs.updateRecordInSetup(this.autonomyAsOpened, locomotive, key, value);
     }
 
     /** Takes `railwayAsOpened` and `turnsAsOpened` again. */

@@ -93,6 +93,7 @@ import org.traincontrol.util.I18n;
 import org.traincontrol.util.SharpIcon;
 import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.SetupRepairs;
 import org.traincontrol.automationui.TileAnnotation;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.automationui.TilePorts;
@@ -508,12 +509,12 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         // And every undo snapshot, as restoring one writes and saves the page's point properties.
         for (Map<String, Object> was : this.previousCaptions)
         {
-            AutonomyCompanionStore.repairLocomotiveInPageSnapshot(was, from, to);
+            SetupRepairs.repairLocomotiveInPageSnapshot(was, from, to);
         }
 
         for (Map<String, Object> was : this.previousCaptionsRedo)
         {
-            AutonomyCompanionStore.repairLocomotiveInPageSnapshot(was, from, to);
+            SetupRepairs.repairLocomotiveInPageSnapshot(was, from, to);
         }
     }
 
@@ -531,7 +532,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
 
         for (Map<String, Object> was : held)
         {
-            AutonomyCompanionStore.updateRecordInPageSnapshot(was, locomotive, key, value);
+            SetupRepairs.updateRecordInPageSnapshot(was, locomotive, key, value);
         }
     }
 

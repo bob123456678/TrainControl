@@ -1124,7 +1124,7 @@ public class testTheLocomotiveSettingsAutonomyTab
                     .invoke(ui.autonomyLifecycle());
             });
             assertEquals(new org.traincontrol.automationui.AutonomyCompanionStore(new java.io.File(ui.localLayoutPath()))
-                .lacking((org.traincontrol.automationui.AutonomyCompanionStore.Lacking) support.Reflect.get(
+                .repairs().lacking((org.traincontrol.automationui.SetupRepairs.Lacking) support.Reflect.get(
                 org.traincontrol.gui.autonomy.AutonomyLifecycle.class, ui.autonomyLifecycle(), "lacking"), java.util.Arrays.asList(
                 session.getStore().getActiveConfiguration(), "Zzz")), java.util.Arrays.asList("Zzz"),
                 "a Retry through a bare store did not keep Zzz as left");
@@ -1314,7 +1314,7 @@ public class testTheLocomotiveSettingsAutonomyTab
      * is not made (OB-537).  Save once the folder is back renames and writes the new
      * name, which the setup built keeps in memory too.
      *
-     * MUTATION: in `AutonomyCompanionStore.repairOnDisk`, return false for every setup that does not exist, or for one
+     * MUTATION: in `SetupRepairs.repairOnDisk`, return false for every setup that does not exist, or for one
      * no store read; or in `AutonomyLifecycle.write`, save the session's store only; or in `unwritable`, leave out the
      * folder that cannot be found; and this fails.
      */
@@ -1342,7 +1342,7 @@ public class testTheLocomotiveSettingsAutonomyTab
                 excludedHere(new org.json.JSONArray().put(was), true);
                 if (!built) setupBuilt(null);
                 if (k == 0) ((java.util.Map<?, ?>) support.Reflect.get(
-                    org.traincontrol.automationui.AutonomyCompanionStore.Lacking.class, lacking(), "read")).clear();
+                    org.traincontrol.automationui.SetupRepairs.Lacking.class, lacking(), "read")).clear();
                 fixture.quiet();
                 assertTrue(layout.renameTo(away), "precondition: the layout folder could not be taken away");
 
@@ -1425,7 +1425,7 @@ public class testTheLocomotiveSettingsAutonomyTab
         {
             excludedHere(new org.json.JSONArray().put(was), true);
             fixture.quiet();
-            if (crashNote) assertTrue(Components.onTheEventThread(() -> session.getStore().rememberBeforeEdit(
+            if (crashNote) assertTrue(Components.onTheEventThread(() -> session.getStore().editNote().rememberBeforeEdit(
                 session.getStore().snapshotSetup())), "precondition: the note was not kept");
             setupBuilt(null);
             support.Reflect.set(MarklinControlStation.class, model, "layoutFolderHeld", path);
@@ -1478,7 +1478,7 @@ public class testTheLocomotiveSettingsAutonomyTab
             assertNotNull(Components.onTheEventThread(() -> ui.getAutonomySession()), "precondition: no setup built");
 
             assertTrue(((java.util.Map<?, ?>) support.Reflect.get(
-                org.traincontrol.automationui.AutonomyCompanionStore.Lacking.class, lacking(), "folders")).isEmpty(),
+                org.traincontrol.automationui.SetupRepairs.Lacking.class, lacking(), "folders")).isEmpty(),
                 "the folder still owes a rename after reading with no setup");
         }
         finally
@@ -1881,7 +1881,7 @@ public class testTheLocomotiveSettingsAutonomyTab
         forgetLacking();
         for (String name : names)
         {
-            new org.traincontrol.automationui.AutonomyCompanionStore(away).lacks(lacking(),
+            new org.traincontrol.automationui.AutonomyCompanionStore(away).repairs().lacks(lacking(),
                 java.util.Arrays.asList("Main"), name + " was", name);
         }
         log.addHandler(tap);
@@ -1943,8 +1943,8 @@ public class testTheLocomotiveSettingsAutonomyTab
         final int[] box = new int[3];
 
         forgetLacking();
-        new org.traincontrol.automationui.AutonomyCompanionStore(one).lacks(lacking(), days, "AU one was", "AU one");
-        new org.traincontrol.automationui.AutonomyCompanionStore(two).lacks(lacking(), java.util.Arrays.asList("Main"),
+        new org.traincontrol.automationui.AutonomyCompanionStore(one).repairs().lacks(lacking(), days, "AU one was", "AU one");
+        new org.traincontrol.automationui.AutonomyCompanionStore(two).repairs().lacks(lacking(), java.util.Arrays.asList("Main"),
             "AU two was", "AU two");
         try
         {
@@ -2284,14 +2284,14 @@ public class testTheLocomotiveSettingsAutonomyTab
         for (String map : new String[] {"files", "folders"})
         {
             ((java.util.Map<?, ?>) support.Reflect.get(
-                org.traincontrol.automationui.AutonomyCompanionStore.Lacking.class, record, map)).clear();
+                org.traincontrol.automationui.SetupRepairs.Lacking.class, record, map)).clear();
         }
     }
 
     /** The window's record of what its setups' files lack. */
-    private static org.traincontrol.automationui.AutonomyCompanionStore.Lacking lacking() throws Exception
+    private static org.traincontrol.automationui.SetupRepairs.Lacking lacking() throws Exception
     {
-        return (org.traincontrol.automationui.AutonomyCompanionStore.Lacking) support.Reflect.get(
+        return (org.traincontrol.automationui.SetupRepairs.Lacking) support.Reflect.get(
             org.traincontrol.gui.autonomy.AutonomyLifecycle.class, ui.autonomyLifecycle(), "lacking");
     }
 

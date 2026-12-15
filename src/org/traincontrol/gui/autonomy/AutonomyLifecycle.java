@@ -3,6 +3,7 @@ package org.traincontrol.gui.autonomy;
 import org.traincontrol.automationui.AutonomyChecks;
 import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.SetupRepairs;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.gui.widgets.DetailsArea;
@@ -387,7 +388,7 @@ public final class AutonomyLifecycle
 
         if (!session.isUsable()) return null;
         // Its reads take the repairs failed saves left its files lacking.
-        session.getStore().shareLacking(lacking);
+        session.getStore().repairs().shareLacking(lacking);
 
         try
         {
@@ -551,7 +552,7 @@ public final class AutonomyLifecycle
         // The paused-trains record and the edit session's folds also name locomotives (OB-343); the fold applies them
         // by name to the setup's list, so a stale name pauses the wrong train.
         if (run.settingsAsBuilt != null)
-            AutonomyCompanionStore.repairLocomotiveInPausedList(run.settingsAsBuilt, from, to);
+            SetupRepairs.repairLocomotiveInPausedList(run.settingsAsBuilt, from, to);
 
         if (session != null) session.followALocomotiveName(from, to);
 
@@ -562,12 +563,12 @@ public final class AutonomyLifecycle
             String held = ui.heldLayoutFolder();
 
             // A folder that would not read at the start (D224) owes it to every configuration, at its read
-            if (held != null) new AutonomyCompanionStore(new File(held)).lacksAll(lacking, from, to);
+            if (held != null) new AutonomyCompanionStore(new File(held)).repairs().lacksAll(lacking, from, to);
             if (path == null || path.isEmpty()) return;
 
             try
             {
-                AutonomyCompanionStore.repairLocomotiveOnDisk(new File(path), from, to, lacking);
+                SetupRepairs.repairLocomotiveOnDisk(new File(path), from, to, lacking);
             }
             catch (Exception e)
             {
@@ -575,7 +576,7 @@ public final class AutonomyLifecycle
                 if (e instanceof AutonomyCompanionStore.NotWritten)
                 {
                     List<String> left = ((AutonomyCompanionStore.NotWritten) e).configurations;
-                    new AutonomyCompanionStore(new File(path)).lacks(lacking, left, from, to);
+                    new AutonomyCompanionStore(new File(path)).repairs().lacks(lacking, left, from, to);
                     leftUnrepaired(from, to, left);
                 }
                 ui.getModel().log(e);
@@ -594,7 +595,7 @@ public final class AutonomyLifecycle
 
             // The note repair records its failure in a field; read it, or the next start's revert restores a deleted
             // locomotive.
-            if (session.getStore().didTheNoteRepairFail()) ui.getModel().logf(java.util.logging.Level.WARNING, "autosetup.log.noteRepairFailed");
+            if (session.getStore().editNote().didTheNoteRepairFail()) ui.getModel().logf(java.util.logging.Level.WARNING, "autosetup.log.noteRepairFailed");
 
             session.getStore().save();
         }
@@ -603,7 +604,7 @@ public final class AutonomyLifecycle
             // The rename has already happened; the door that made it says which configurations kept the old name.
             ui.getModel().log(e);
             List<String> left = session.getStore().getUnwritten();
-            session.getStore().lacks(lacking, left, from, to);
+            session.getStore().repairs().lacks(lacking, left, from, to);
             leftUnrepaired(from, to, left);
         }
         // The editor's Cancel snapshot still names the old locomotive; canceling would write it back over the repair.
@@ -627,24 +628,24 @@ public final class AutonomyLifecycle
         AutonomySession session = run.autonomySession;
         String path = ui.localLayoutPath(), held = ui.heldLayoutFolder();
         // A folder held at the start (D224) owes it to every configuration, at its read
-        if (session == null && held != null) new AutonomyCompanionStore(new File(held)).lacks(lacking, null, from, to);
+        if (session == null && held != null) new AutonomyCompanionStore(new File(held)).repairs().lacks(lacking, null, from, to);
         try
         {
             if (session != null && session.exists())
             {
                 AutonomyCompanionStore store = session.getStore();
                 // An earlier rewrite's miss is said as one, not as this route's (OB-579)
-                if (store.didTheNoteRepairFail()) ui.getModel().logf(java.util.logging.Level.WARNING,
+                if (store.editNote().didTheNoteRepairFail()) ui.getModel().logf(java.util.logging.Level.WARNING,
                     "autosetup.log.noteRenewalFailed");
-                boolean named = store.routeRenumbered(from, to);
-                if (!store.routeRenumberedInTheNote(from, to)) ui.getModel().logf(java.util.logging.Level.WARNING,
+                boolean named = store.repairs().routeRenumbered(from, to);
+                if (!store.editNote().routeRenumberedInTheNote(from, to)) ui.getModel().logf(java.util.logging.Level.WARNING,
                     "autosetup.log.noteRouteRepairFailed", from, to);
                 if (named) store.save();
             }
             // No session: the files, without building one (OB-062)
             if (session == null && path != null && !path.isEmpty())
             {
-                AutonomyCompanionStore.renumberRouteOnDisk(new File(path), from, to, lacking);
+                SetupRepairs.renumberRouteOnDisk(new File(path), from, to, lacking);
             }
         }
         catch (Exception e)
@@ -654,7 +655,7 @@ public final class AutonomyLifecycle
             // the exit writes what is left (OB-579)
             AutonomyCompanionStore store = session != null ? session.getStore()
                 : new AutonomyCompanionStore(new File(path));
-            store.lacks(lacking, e instanceof AutonomyCompanionStore.NotWritten
+            store.repairs().lacks(lacking, e instanceof AutonomyCompanionStore.NotWritten
                 ? ((AutonomyCompanionStore.NotWritten) e).configurations : store.getUnwritten(), from, to);
             return Collections.singletonList(new File(path, "config/autonomy").getPath());
         }
@@ -664,12 +665,12 @@ public final class AutonomyLifecycle
     /** A locomotive repair in a store's memory: a rename, or a deletion when `to` is null. */
     private static void repairIn(AutonomyCompanionStore store, String from, String to)
     {
-        if (to == null) store.locomotiveDeleted(from);
-        else store.locomotiveRenamed(from, to);
+        if (to == null) store.repairs().locomotiveDeleted(from);
+        else store.repairs().locomotiveRenamed(from, to);
     }
 
     /** Per configuration file, what failed saves left it lacking. */
-    private final AutonomyCompanionStore.Lacking lacking = new AutonomyCompanionStore.Lacking();
+    private final SetupRepairs.Lacking lacking = new SetupRepairs.Lacking();
     /** A failed repair a door has yet to say, and the configurations whose files it did not reach. */
     private static final class Unrepaired
     {
@@ -739,7 +740,7 @@ public final class AutonomyLifecycle
         AutonomyCompanionStore store = new AutonomyCompanionStore(new File(path));
         for (Unrepaired r : records)
         {
-            List<String> in = store.lacking(lacking, r.in);
+            List<String> in = store.repairs().lacking(lacking, r.in);
             if (!in.isEmpty()) still.add(new Unrepaired(r.from, r.to, in));
         }
         return still;
@@ -763,7 +764,7 @@ public final class AutonomyLifecycle
         String path = ui.localLayoutPath();
         // A session with no setup saved would create one
         if (session != null && session.exists()) session.getStore().save();
-        else AutonomyCompanionStore.saveOnDisk(path == null ? null : new File(path), lacking);
+        else SetupRepairs.saveOnDisk(path == null ? null : new File(path), lacking);
     }
     /** Whether the autonomy setup can take a locomotive rename or deletion, asked before one is made (OB-537). */
     public boolean setupTakesLocomotiveEdits(Component c, boolean sync)
@@ -842,22 +843,22 @@ public final class AutonomyLifecycle
         while (true)
         {
             String path = ui.localLayoutPath();
-            for (File layout : AutonomyCompanionStore.layoutsLacking(lacking))
+            for (File layout : SetupRepairs.layoutsLacking(lacking))
             {
                 try
                 {
                     if (path != null && layout.equals(new File(path))) write();
-                    else AutonomyCompanionStore.saveOnDisk(layout, lacking);
+                    else SetupRepairs.saveOnDisk(layout, lacking);
                 }
                 catch (Exception e)
                 {
                     ui.getModel().log(e);
                 }
             }
-            Map<File, String> left = AutonomyCompanionStore.renamesLacking(lacking, WrappingOptionPaneUI::names);
+            Map<File, String> left = SetupRepairs.renamesLacking(lacking, WrappingOptionPaneUI::names);
             // And the files that kept a route's old id (OB-579), in the same list
             List<String> routes = new ArrayList<>(ui.getModel().writeRouteRenumbersOwed());
-            routes.addAll(AutonomyCompanionStore.routesLacking(lacking));
+            routes.addAll(SetupRepairs.routesLacking(lacking));
             if (left.isEmpty() && routes.isEmpty()) return;
             // Each kind's advice, said once when they share it: gone only when none of its files is there
             boolean gone = left.keySet().stream().noneMatch(File::exists);
@@ -904,7 +905,7 @@ public final class AutonomyLifecycle
             ui.getModel().logf(java.util.logging.Level.WARNING, "route.log.idsDroppedAtExit", file);
         }
         List<String> left = new ArrayList<>();
-        AutonomyCompanionStore.renamesLacking(lacking, names -> String.join(", ", names))
+        SetupRepairs.renamesLacking(lacking, names -> String.join(", ", names))
             .forEach((file, names) -> left.add(file.getPath() + ": " + names));
         if (!left.isEmpty()) ui.getModel().logf(java.util.logging.Level.WARNING, "autosetup.log.renamesDroppedAtExit",
             String.join("; ", left));
