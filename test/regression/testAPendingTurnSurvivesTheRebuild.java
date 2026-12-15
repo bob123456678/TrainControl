@@ -974,12 +974,13 @@ public class testAPendingTurnSurvivesTheRebuild
         @SuppressWarnings("unchecked")
         final javax.swing.JComboBox<Object> pages = (javax.swing.JComboBox<Object>) windowField("LayoutList");
 
-        // REMEMBER WINDOW LOCATION ON, the operator's own choice put back below, with whatever was kept for the window
+        // REMEMBER WINDOW LOCATION, the operator's own choice put back below: off while it opens, or it would open at the
+        // size another class of a battery's lane left for the page's name, not at its page's; then on
         final java.util.prefs.Preferences prefs = TrainControlUI.getPrefs();
 
         final String rememberWas = prefs.get(org.traincontrol.gui.widgets.PositionAwareJFrame.REMEMBER_WINDOW_LOCATION, null);
 
-        prefs.putBoolean(org.traincontrol.gui.widgets.PositionAwareJFrame.REMEMBER_WINDOW_LOCATION, true);
+        prefs.putBoolean(org.traincontrol.gui.widgets.PositionAwareJFrame.REMEMBER_WINDOW_LOCATION, false);
 
         org.traincontrol.gui.layout.LayoutPopupWindow popup = null;
         String kept = null;
@@ -996,6 +997,8 @@ public class testAPendingTurnSurvivesTheRebuild
 
             Components.drain(1);
             Components.drain(1);
+
+            prefs.putBoolean(org.traincontrol.gui.widgets.PositionAwareJFrame.REMEMBER_WINDOW_LOCATION, true);
 
             final java.awt.Dimension[] natural = new java.awt.Dimension[1];
             final java.awt.Dimension[] sized = new java.awt.Dimension[1];

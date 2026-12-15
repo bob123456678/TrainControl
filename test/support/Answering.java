@@ -9,6 +9,8 @@ import java.util.Collections;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Set;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.Function;
 import javax.swing.AbstractButton;
@@ -345,7 +347,8 @@ public final class Answering implements AutoCloseable
     }
 
     /**
-     * Stops answering.  A dialog still open afterwards stays open.
+     * Stops answering, once the answers given have been taken: a question answered but still standing would be read as
+     * the next `Answering`'s, and that one's own left without an answer.  A dialog still open afterwards stays open.
      */
     @Override
     public void close()
@@ -355,6 +358,14 @@ public final class Answering implements AutoCloseable
         try
         {
             watching.join(1000);
+
+            if (SwingUtilities.isEventDispatchThread()) return;
+
+            // Behind every answer the watcher posted
+            final CountDownLatch taken = new CountDownLatch(1);
+
+            SwingUtilities.invokeLater(taken::countDown);
+            taken.await(15, TimeUnit.SECONDS);
         }
         catch (InterruptedException e)
         {
