@@ -21,9 +21,8 @@ import java.util.concurrent.CopyOnWriteArrayList;
  * Where each standing train's body lies: the walk behind every standing or running train, one train's tail, and
  * whether a tail lies on a piece of track.
  *
- * The railway keeps its fields, its monitor and every public and `synchronized` method; each method here is the body
- * of a one-line method there, or a private helper only these call.  Nothing here takes a lock: the walks run under
- * the railway's monitor where their callers hold it, and a call back into the railway re-enters it.
+ * The railway keeps its fields, its monitor and every `synchronized` method.  Nothing here takes a lock: the walks run
+ * under the railway's monitor where their callers hold it, and a call back into the railway re-enters it.
  */
 public final class StandingTrains
 {
