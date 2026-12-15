@@ -357,9 +357,12 @@ public final class Answering implements AutoCloseable
 
         try
         {
-            watching.join(1000);
+            final boolean held = SwingUtilities.isEventDispatchThread();
 
-            if (SwingUtilities.isEventDispatchThread()) return;
+            // A slow `looking` ends before its answer is posted; on the event thread the watcher may be waiting for us
+            watching.join(held ? 1000 : 15000);
+
+            if (held) return;
 
             // Behind every answer the watcher posted
             final CountDownLatch taken = new CountDownLatch(1);

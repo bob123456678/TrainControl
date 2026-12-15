@@ -106,7 +106,10 @@ public class testEveryLanguageFitsThePopups
      * question, so Clear All's stayed unanswered and the Cancel behind it had nothing to discard.  The event thread is
      * held until the watcher ends, so the answer is posted and not yet taken as the close begins.
      *
-     * MUTATION: in `Answering.close`, leave out the wait on `taken`, and this fails.
+     * Then a popup still being looked at as the close begins: its answer is waited for too.
+     *
+     * MUTATION: in `Answering.close`, leave out the wait on `taken`, and this fails; join for 1000 always, and the slow
+     * look's popup is still standing.
      */
     @Test(timeOut = 60000)
     public void testAnAnsweredPopupIsGoneOnceItsAnsweringCloses() throws Exception
@@ -135,9 +138,35 @@ public class testEveryLanguageFitsThePopups
             assertTrue(answering.awaitAsked(1, 15000), "the question was not shown");
         }
 
+        noQuestionStands("answered late");
+
+        Thread closing = Thread.currentThread();
+
+        try (Answering answering = Answering.start(m -> null).looking(dialog ->
+        {
+            try
+            {
+                closing.join(1500);
+            }
+            catch (InterruptedException e)
+            {
+                Thread.currentThread().interrupt();
+            }
+        }))
+        {
+            SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(null, "slow"));
+
+            assertTrue(answering.awaitAsked(1, 15000), "the question was not shown");
+        }
+
+        noQuestionStands("looked at slowly");
+    }
+
+    private static void noQuestionStands(String how)
+    {
         for (java.awt.Window window : java.awt.Window.getWindows())
         {
-            assertFalse(window instanceof javax.swing.JDialog && window.isShowing(), "an answered question was still "
+            assertFalse(window instanceof javax.swing.JDialog && window.isShowing(), "a question " + how + " was still "
                 + "standing after its Answering closed, so the next popup would be taken for it");
         }
     }
