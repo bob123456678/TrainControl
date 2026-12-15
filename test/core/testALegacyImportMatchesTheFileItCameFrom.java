@@ -104,7 +104,7 @@ public class testALegacyImportMatchesTheFileItCameFrom
 
         // A FRESH CONFIGURATION, as the entry's steps say: the import gap-fills, so importing over the setup this
         // snapshot already carries would skip every square that is already named and test nothing.
-        session.getStore().createConfiguration("Imported", null);
+        session.getStore().configurationFiles().createConfiguration("Imported", null);
         session.getStore().setActiveConfiguration("Imported");
 
         // The reduction is derived per configuration and the import matches legacy points to squares through it.

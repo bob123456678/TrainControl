@@ -82,7 +82,7 @@ public class testChangeRouteIdTakesTheIdAlong extends support.ChangeRouteIdWindo
         // A second configuration activating it, which no fold of the railway reaches
         Components.onTheEventThread(() ->
         {
-            ui.getAutonomySession().getStore().createConfiguration("Second", "Main");
+            ui.getAutonomySession().getStore().configurationFiles().createConfiguration("Second", "Main");
             ui.getAutonomySession().getStore().save();
             return null;
         });
@@ -561,7 +561,7 @@ public class testChangeRouteIdTakesTheIdAlong extends support.ChangeRouteIdWindo
         activate(id);
         Components.onTheEventThread(() ->
         {
-            ui.getAutonomySession().getStore().createConfiguration("Second", "Main");
+            ui.getAutonomySession().getStore().configurationFiles().createConfiguration("Second", "Main");
             ui.getAutonomySession().getStore().getConfiguration("Second").getJSONObject("globals")
                 .put("activateRouteIDs", new org.json.JSONArray(Collections.singletonList(to)));
             ui.getAutonomySession().getStore().save();
@@ -628,7 +628,7 @@ public class testChangeRouteIdTakesTheIdAlong extends support.ChangeRouteIdWindo
         activate(id);
         Components.onTheEventThread(() ->
         {
-            ui.getAutonomySession().getStore().createConfiguration("Second", "Main");
+            ui.getAutonomySession().getStore().configurationFiles().createConfiguration("Second", "Main");
             ui.getAutonomySession().getStore().getConfiguration("Second").getJSONObject("globals")
                 .put("activateRouteIDs", new org.json.JSONArray(Arrays.asList(to, id)));
             ui.getAutonomySession().getStore().save();

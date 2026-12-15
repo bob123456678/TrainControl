@@ -460,7 +460,7 @@ public class testAutonomyTileMove
     {
         AutonomyCompanionStore store = new AutonomyCompanionStore(null);
 
-        store.createConfiguration("Undo test", null);
+        store.configurationFiles().createConfiguration("Undo test", null);
         store.setActiveConfiguration("Undo test");
 
         TileKey tile = new TileKey("1 - Main", 6, 2);

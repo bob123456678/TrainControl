@@ -462,7 +462,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
 
         storeEverywhere(square, new org.json.JSONObject().put("name", TRAIN).put("speed", 20));
 
-        session.getStore().createConfiguration(COPY, original);
+        session.getStore().configurationFiles().createConfiguration(COPY, original);
 
         try
         {
@@ -476,7 +476,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
         {
             reloadWithoutFolding(original);
 
-            session.getStore().deleteConfiguration(COPY);
+            session.getStore().configurationFiles().deleteConfiguration(COPY);
         }
     }
 
@@ -522,7 +522,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
         // Stores no speed: nothing to change, in either configuration
         storeEverywhere(square, new org.json.JSONObject().put("name", TRAIN));
 
-        session.getStore().createConfiguration(COPY, original);
+        session.getStore().configurationFiles().createConfiguration(COPY, original);
 
         try
         {
@@ -552,7 +552,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
         }
         finally
         {
-            session.getStore().deleteConfiguration(COPY);
+            session.getStore().configurationFiles().deleteConfiguration(COPY);
         }
     }
 
@@ -632,7 +632,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
                 }
                 finally
                 {
-                    session().getStore().deleteConfiguration(COPY);
+                    session().getStore().configurationFiles().deleteConfiguration(COPY);
                 }
             }
         }
@@ -673,7 +673,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
         }
         finally
         {
-            session().getStore().deleteConfiguration(COPY);
+            session().getStore().configurationFiles().deleteConfiguration(COPY);
         }
     }
 
@@ -720,7 +720,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
         {
             cancel(editor);
 
-            session().getStore().deleteConfiguration(COPY);
+            session().getStore().configurationFiles().deleteConfiguration(COPY);
         }
     }
 
@@ -753,7 +753,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
         {
             cancel(editor);
 
-            session().getStore().deleteConfiguration(COPY);
+            session().getStore().configurationFiles().deleteConfiguration(COPY);
         }
     }
 
@@ -774,9 +774,9 @@ public class testThePresetSpeedSurvivesTheSetupDoors
         SwingUtilities.invokeAndWait(() -> session().stations().setPointProperty(squareNamed("BottomMainB"), "loc",
             new org.json.JSONObject().put("name", TRAIN).put("speed", 20)));
 
-        if (session().getStore().getConfiguration(COPY) != null) session().getStore().deleteConfiguration(COPY);
+        if (session().getStore().getConfiguration(COPY) != null) session().getStore().configurationFiles().deleteConfiguration(COPY);
 
-        session().getStore().createConfiguration(COPY, original);
+        session().getStore().configurationFiles().createConfiguration(COPY, original);
 
         SwingUtilities.invokeAndWait(() ->
         {

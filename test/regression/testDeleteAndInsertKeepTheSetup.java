@@ -100,7 +100,7 @@ public class testDeleteAndInsertKeepTheSetup
         {
             session.open(Arrays.asList(runOfTrack()));
 
-            session.getStore().createConfiguration("Only", null);
+            session.getStore().configurationFiles().createConfiguration("Only", null);
             session.getStore().setActiveConfiguration("Only");
         }
 

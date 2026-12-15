@@ -11,6 +11,7 @@ import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomyCompanionStore;
+import org.traincontrol.automationui.ConfigurationFiles;
 import org.traincontrol.automationui.SetupRepairs;
 import org.traincontrol.automationui.PageIndex;
 import org.traincontrol.automationui.TileGraph.Direction;
@@ -181,7 +182,7 @@ public class testAutonomyDiagramStore
         store.setLinkName(linkA, "to the yard");
         store.pairPortals(linkA, linkB);
         store.setPageExcluded("4 - Combined", true);
-        store.createConfiguration("Evening", null);
+        store.configurationFiles().createConfiguration("Evening", null);
         store.setActiveConfiguration("Evening");
 
         store.save();
@@ -212,7 +213,7 @@ public class testAutonomyDiagramStore
         store.setTileLength(tile, 0);
         store.setTileDirection(tile, new RouteId(0, 0), Direction.NONE);
         store.setTileDirection(tile, new RouteId(0, 0), null);
-        store.createConfiguration("Default", null);
+        store.configurationFiles().createConfiguration("Default", null);
 
         store.save();
 
@@ -231,11 +232,11 @@ public class testAutonomyDiagramStore
     @Test
     public void testDuplicatingAConfigurationTakesEverything() throws IOException
     {
-        store.createConfiguration("Morning", null);
+        store.configurationFiles().createConfiguration("Morning", null);
         store.getConfiguration("Morning").put("placements", new org.json.JSONObject().put("Loc1", "A"));
         store.getConfiguration("Morning").put("globals", new org.json.JSONObject().put("minDelay", 7));
 
-        store.createConfiguration("Evening", "Morning");
+        store.configurationFiles().createConfiguration("Evening", "Morning");
 
         assertEquals(store.getConfiguration("Evening").getJSONObject("globals").getInt("minDelay"), 7);
         assertEquals(store.getConfiguration("Evening").getJSONObject("placements").getString("Loc1"), "A");
@@ -254,11 +255,11 @@ public class testAutonomyDiagramStore
     @Test
     public void testDeletingTheRunningConfigurationLeavesAnotherRunning() throws IOException
     {
-        store.createConfiguration("Only", null);
-        store.createConfiguration("Second", "Only");
+        store.configurationFiles().createConfiguration("Only", null);
+        store.configurationFiles().createConfiguration("Second", "Only");
 
         store.setActiveConfiguration("Only");
-        store.deleteConfiguration("Only");
+        store.configurationFiles().deleteConfiguration("Only");
 
         assertEquals(store.getConfigurationNames().size(), 1);
         assertEquals(store.getActiveConfiguration(), "Second",
@@ -272,8 +273,8 @@ public class testAutonomyDiagramStore
     @Test
     public void testACorruptConfigurationChangesNothing() throws IOException
     {
-        store.createConfiguration("Morning", null);
-        store.createConfiguration("Evening", null);
+        store.configurationFiles().createConfiguration("Morning", null);
+        store.configurationFiles().createConfiguration("Evening", null);
         store.setActiveConfiguration("Morning");
         store.setStation(new TileKey("main", 2, 3), true);
         store.save();
@@ -320,11 +321,11 @@ public class testAutonomyDiagramStore
     @Test
     public void testRenamingAConfigurationDoesNotLeaveTheOldFile() throws IOException
     {
-        store.createConfiguration("Morning", null);
+        store.configurationFiles().createConfiguration("Morning", null);
         store.setActiveConfiguration("Morning");
         store.save();
 
-        store.renameConfiguration("Morning", "Evening");
+        store.configurationFiles().renameConfiguration("Morning", "Evening");
         store.save();
 
         AutonomyCompanionStore reloaded = reloadedStore();
@@ -367,11 +368,11 @@ public class testAutonomyDiagramStore
     @Test
     public void testARenameThatIsNeverSavedStillLeavesTheConfigurationOnDisk() throws IOException
     {
-        store.createConfiguration("Morning", null);
+        store.configurationFiles().createConfiguration("Morning", null);
         store.setActiveConfiguration("Morning");
         store.save();
 
-        store.renameConfiguration("Morning", "Evening");
+        store.configurationFiles().renameConfiguration("Morning", "Evening");
 
         // no save: this is the window a failing save leaves open
 
@@ -392,11 +393,11 @@ public class testAutonomyDiagramStore
     @Test
     public void testTwoNamesCannotShareOneFile() throws IOException
     {
-        store.createConfiguration("Night: Yard", null);
+        store.configurationFiles().createConfiguration("Night: Yard", null);
 
         try
         {
-            store.createConfiguration("Night_ Yard", null);
+            store.configurationFiles().createConfiguration("Night_ Yard", null);
 
             fail("a second configuration was created over the first one's file, which destroys it on "
                 + "the next save with nothing said");
@@ -407,11 +408,11 @@ public class testAutonomyDiagramStore
         }
 
         // and the same door, reached by renaming
-        store.createConfiguration("Depot", null);
+        store.configurationFiles().createConfiguration("Depot", null);
 
         try
         {
-            store.renameConfiguration("Depot", "Night_ Yard");
+            store.configurationFiles().renameConfiguration("Depot", "Night_ Yard");
 
             fail("a rename put two configurations in one file");
         }
@@ -435,22 +436,22 @@ public class testAutonomyDiagramStore
     @Test
     public void testANameSharingAFileIsRefusedAsThat() throws IOException
     {
-        store.createConfiguration("Night: Yard", null);
+        store.configurationFiles().createConfiguration("Night: Yard", null);
 
-        store.createConfiguration("Depot", null);
+        store.configurationFiles().createConfiguration("Depot", null);
 
         // THE IMPORT DOOR, where the finding was read, and the other two
         for (String door : new String[] {"import", "create", "rename"})
         {
             try
             {
-                if ("import".equals(door)) store.importConfiguration("Night_ Yard", new org.json.JSONObject());
-                else if ("create".equals(door)) store.createConfiguration("Night_ Yard", null);
-                else store.renameConfiguration("Depot", "Night_ Yard");
+                if ("import".equals(door)) store.configurationFiles().importConfiguration("Night_ Yard", new org.json.JSONObject());
+                else if ("create".equals(door)) store.configurationFiles().createConfiguration("Night_ Yard", null);
+                else store.configurationFiles().renameConfiguration("Depot", "Night_ Yard");
 
                 fail("the " + door + " door put two configurations in one file");
             }
-            catch (AutonomyCompanionStore.NameSharesAFile refused)
+            catch (ConfigurationFiles.NameSharesAFile refused)
             {
                 assertEquals(refused.getMessage(), AutonomyCompanionStore.ERROR_NAME_SHARES_A_FILE);
 
@@ -467,7 +468,7 @@ public class testAutonomyDiagramStore
         // AND THE EXACT NAME TAKEN IS STILL A NAME IN USE
         try
         {
-            store.createConfiguration("Night: Yard", null);
+            store.configurationFiles().createConfiguration("Night: Yard", null);
 
             fail("a second configuration of one name was created");
         }
@@ -494,7 +495,7 @@ public class testAutonomyDiagramStore
         store.setStation(station, true);
         store.setPointName(station, "Bottom Main");
         store.setPointName(other, "Second Point");
-        store.createConfiguration("Mine", null);
+        store.configurationFiles().createConfiguration("Mine", null);
 
         org.json.JSONObject bundle = store.bundles().exportBundle("Mine");
 
@@ -571,7 +572,7 @@ public class testAutonomyDiagramStore
         store.setStation(tile, true);
         store.setTileLength(tile, 12);
         store.setTileDirection(tile, new RouteId(0, 0), Direction.TOWARD_B);
-        store.createConfiguration("Default", null);
+        store.configurationFiles().createConfiguration("Default", null);
 
         store.save();
 
@@ -605,7 +606,7 @@ public class testAutonomyDiagramStore
 
         store.pages().setPageIds(before);
         store.setPointName(new TileKey("Old Name", 4, 7), "Yard throat");
-        store.createConfiguration("Default", null);
+        store.configurationFiles().createConfiguration("Default", null);
         store.save();
 
         // the same page, renamed somewhere else: same id, new name
@@ -638,7 +639,7 @@ public class testAutonomyDiagramStore
 
         store.pages().setPageIds(before);
         store.setPointName(new TileKey("Yard", 1, 1), "Yard throat");
-        store.createConfiguration("Default", null);
+        store.configurationFiles().createConfiguration("Default", null);
         store.save();
 
         java.util.Map<String, String> after = pageIds("Main Line", "2", "Yard", "3");
@@ -664,7 +665,7 @@ public class testAutonomyDiagramStore
 
         store.pages().setPageIds(before);
         store.setPointName(new TileKey("Yard", 1, 1), "Yard throat");
-        store.createConfiguration("Default", null);
+        store.configurationFiles().createConfiguration("Default", null);
         store.save();
 
         // id 2 now belongs to a different page - and crucially "Yard" is STILL THERE, under another id.
@@ -689,10 +690,10 @@ public class testAutonomyDiagramStore
     {
         store.pages().setPageIds(pageIds("Yard", "2"));
         store.setPointName(new TileKey("Yard", 1, 1), "Yard throat");
-        store.createConfiguration("Default", null);
+        store.configurationFiles().createConfiguration("Default", null);
         store.save();
         AutonomyCompanionStore reloaded = reloadedUnder(pageIds("Main Line", "2", "Yard", "3"));
-        reloaded.createConfiguration("Night: Yard", null);
+        reloaded.configurationFiles().createConfiguration("Night: Yard", null);
         assertTrue(reloaded.pages().isPageNumberingSuspect(), "precondition: the renumber was read");
 
         org.json.JSONObject file = new org.json.JSONObject().put("configuration", new org.json.JSONObject())
@@ -702,7 +703,7 @@ public class testAutonomyDiagramStore
             reloaded.bundles().importBundle("Night_ Yard", file);
             fail("precondition: the import was not refused");
         }
-        catch (AutonomyCompanionStore.NameSharesAFile refused)
+        catch (ConfigurationFiles.NameSharesAFile refused)
         {
             // The refusal under test
         }
@@ -729,7 +730,7 @@ public class testAutonomyDiagramStore
         store.setStation(tile, true);
         store.setTileLength(tile, 9);
         store.setTileDirection(tile, new RouteId(0, 0), Direction.TOWARD_B);
-        store.createConfiguration("Default", null);
+        store.configurationFiles().createConfiguration("Default", null);
         store.save();
 
         // "Yard" is still here, under a different id - a renumber, not a rename
@@ -762,7 +763,7 @@ public class testAutonomyDiagramStore
 
         store.pages().setPageIds(before);
         store.setPageExcluded("Yard", true);
-        store.createConfiguration("Default", null);
+        store.configurationFiles().createConfiguration("Default", null);
         store.save();
 
         // the two pages swap numbers
@@ -956,7 +957,7 @@ public class testAutonomyDiagramStore
         TileKey kept = new TileKey("1 - Main", 1, 1);
         TileKey removed = new TileKey("1 - Main", 9, 9);
 
-        store.createConfiguration("Evening", null);
+        store.configurationFiles().createConfiguration("Evening", null);
         store.setPointName(removed, "Was a station once");
         store.setStation(removed, true);
 
@@ -982,7 +983,7 @@ public class testAutonomyDiagramStore
 
         store.setPointName(removed, "Yard throat");
 
-        store.createConfiguration("Evening", null);
+        store.configurationFiles().createConfiguration("Evening", null);
         store.getConfiguration("Evening").put("timetable",
             new org.json.JSONArray().put(new org.json.JSONObject().put("point", "Yard throat")));
 
@@ -1068,7 +1069,7 @@ public class testAutonomyDiagramStore
             "{\"version\": 1, \"somethingNewer\": {\"a\": 1}}".getBytes(StandardCharsets.UTF_8));
 
         store.load();
-        store.createConfiguration("Default", null);
+        store.configurationFiles().createConfiguration("Default", null);
         store.save();
 
         String written = new String(Files.readAllBytes(
@@ -1337,11 +1338,11 @@ public class testAutonomyDiagramStore
     @Test
     public void testTheLastConfigurationMayBeDeleted() throws IOException
     {
-        store.createConfiguration("Only", null);
+        store.configurationFiles().createConfiguration("Only", null);
         store.setActiveConfiguration("Only");
         store.save();
 
-        store.deleteConfiguration("Only");
+        store.configurationFiles().deleteConfiguration("Only");
 
         assertTrue(store.getConfigurationNames().isEmpty(), "the last one should have gone");
         assertNull(store.getActiveConfiguration(), "and nothing is active any more");
@@ -1361,11 +1362,11 @@ public class testAutonomyDiagramStore
     @Test
     public void testDeletingTheActiveConfigurationPromotesAnother() throws IOException
     {
-        store.createConfiguration("Morning", null);
-        store.createConfiguration("Evening", null);
+        store.configurationFiles().createConfiguration("Morning", null);
+        store.configurationFiles().createConfiguration("Evening", null);
         store.setActiveConfiguration("Morning");
 
-        store.deleteConfiguration("Morning");
+        store.configurationFiles().deleteConfiguration("Morning");
 
         assertEquals(store.getConfigurationNames().size(), 1);
         assertEquals(store.getActiveConfiguration(), "Evening",
@@ -1376,22 +1377,23 @@ public class testAutonomyDiagramStore
      * A configuration renamed away and back rewrites its file whole, so the repairs a failed save left that file
      * lacking go: the next read does not do them again over what was written.
      *
-     * MUTATION: in `renameConfiguration`, leave out removing the files' repairs from the record, and this fails.
+     * MUTATION: in `ConfigurationFiles.renameConfiguration`, leave out removing the files' repairs from the record, and this
+     * fails.
      */
     @Test
     public void testARenamedConfigurationsFileLacksNothing() throws IOException
     {
         SetupRepairs.Lacking record = new SetupRepairs.Lacking();
         store.repairs().shareLacking(record);
-        store.createConfiguration("Main", null);
+        store.configurationFiles().createConfiguration("Main", null);
         place(store.getConfiguration("Main"), "1:4,4", "Kept");
         store.save();
 
         // As a failed save of a deletion of Kept and a rename onto it leaves the file
         store.repairs().lacks(record, java.util.Arrays.asList("Main"), "Kept", null);
         store.repairs().lacks(record, java.util.Arrays.asList("Main"), "Was", "Kept");
-        store.renameConfiguration("Main", "Tmp");
-        store.renameConfiguration("Tmp", "Main");
+        store.configurationFiles().renameConfiguration("Main", "Tmp");
+        store.configurationFiles().renameConfiguration("Tmp", "Main");
         store.load();
 
         assertTrue(store.getConfiguration("Main").toString().contains("\"Kept\""), "the read did the repairs again"
@@ -1402,7 +1404,8 @@ public class testAutonomyDiagramStore
      * A deleted configuration takes the repairs its file lacked with it: a file of that name brought back, as a sync
      * client can, is read as it was written.
      *
-     * MUTATION: in `deleteConfiguration`, leave out removing the file's repairs from the record, and this fails.
+     * MUTATION: in `ConfigurationFiles.deleteConfiguration`, leave out removing the file's repairs from the record, and this
+     * fails.
      */
     @Test
     public void testADeletedConfigurationsFileLacksNothing() throws IOException
@@ -1410,15 +1413,15 @@ public class testAutonomyDiagramStore
         SetupRepairs.Lacking record = new SetupRepairs.Lacking();
         File file = new File(layout, "config/autonomy/configuration-Other.json");
         store.repairs().shareLacking(record);
-        store.createConfiguration("Main", null);
-        store.createConfiguration("Other", null);
+        store.configurationFiles().createConfiguration("Main", null);
+        store.configurationFiles().createConfiguration("Other", null);
         place(store.getConfiguration("Other"), "1:4,4", "Kept");
         store.save();
         assertTrue(file.isFile(), "precondition: the configuration is not kept in " + file);
 
         byte[] written = Files.readAllBytes(file.toPath());
         store.repairs().lacks(record, java.util.Arrays.asList("Other"), "Kept", null);
-        store.deleteConfiguration("Other");
+        store.configurationFiles().deleteConfiguration("Other");
         Files.write(file.toPath(), written);
         store.load();
 
@@ -1442,7 +1445,7 @@ public class testAutonomyDiagramStore
         assertFalse(SetupRepairs.saveOnDisk(layout, record), "a folder with no setup was written");
         assertFalse(owes(record), "a folder with no setup still owes the rename");
 
-        store.createConfiguration("Main", null);
+        store.configurationFiles().createConfiguration("Main", null);
         place(store.getConfiguration("Main"), "1:4,4", "Was");
         store.save();
         store.repairs().lacksAll(record, "Was", "Kept");
@@ -1457,14 +1460,15 @@ public class testAutonomyDiagramStore
      * A full save leaves no file of its folder lacking a rename, and Delete Everything leaves nothing the folder owes
      * (FR-261): a later Retry would otherwise name a file that is gone.
      *
-     * MUTATION: in `AutonomyCompanionStore.save` and `deleteEverything`, leave out `lacksNothing`; and this fails.
+     * MUTATION: in `AutonomyCompanionStore.save` and `ConfigurationFiles.deleteEverything`, leave out `lacksNothing`; and this
+     * fails.
      */
     @Test
     public void testNoFileIsLeftLackingOnceTheFolderIsWrittenOrEmptied() throws Exception
     {
         SetupRepairs.Lacking record = new SetupRepairs.Lacking();
         store.repairs().shareLacking(record);
-        store.createConfiguration("Main", null);
+        store.configurationFiles().createConfiguration("Main", null);
         store.save();
 
         store.repairs().lacks(record, java.util.Arrays.asList("Gone"), "Was", "Kept");
@@ -1473,7 +1477,7 @@ public class testAutonomyDiagramStore
 
         store.repairs().lacks(record, java.util.Arrays.asList("Main"), "Was", "Kept");
         store.repairs().lacksAll(record, "Old", "New");
-        store.deleteEverything();
+        store.configurationFiles().deleteEverything();
         assertFalse(owes(record), "Delete Everything left the folder owing renames");
     }
 
@@ -1501,15 +1505,15 @@ public class testAutonomyDiagramStore
         store.setPointName(station, "Bahnhof");
         store.setStation(station, true);
         store.setCaption(new TileKey("main", 4, 5), station);
-        store.createConfiguration("Morning", null);
-        store.createConfiguration("Evening", null);
+        store.configurationFiles().createConfiguration("Morning", null);
+        store.configurationFiles().createConfiguration("Evening", null);
         store.save();
 
         File setup = new File(layout, "config/autonomy/setup.json");
 
         assertTrue(setup.isFile(), "the fixture did not write " + setup);
 
-        store.deleteEverything();
+        store.configurationFiles().deleteEverything();
 
         assertFalse(setup.isFile(), "the setup file should be gone");
         assertTrue(store.getConfigurationNames().isEmpty());
@@ -1559,7 +1563,7 @@ public class testAutonomyDiagramStore
         store.setPointName(platform, "Hauptbahnhof");
         store.setTileLength(platform, 240);
 
-        store.createConfiguration("Adam 1", null);
+        store.configurationFiles().createConfiguration("Adam 1", null);
 
         org.json.JSONObject bundle = store.bundles().exportBundle("Adam 1");
 
@@ -1611,7 +1615,7 @@ public class testAutonomyDiagramStore
         store.setStation(onlyTheirs, true);
         store.setPointName(onlyTheirs, "Only they have this");
 
-        store.createConfiguration("Adam 1", null);
+        store.configurationFiles().createConfiguration("Adam 1", null);
 
         org.json.JSONObject bundle = store.bundles().exportBundle("Adam 1");
 
@@ -1646,7 +1650,7 @@ public class testAutonomyDiagramStore
     public void testABareConfigurationFileStillImports() throws Exception
     {
         store.pages().setPageIds(onePage());
-        store.createConfiguration("Old Export", null);
+        store.configurationFiles().createConfiguration("Old Export", null);
 
         // The old format: the configuration object on its own, with no shared half beside it
         org.json.JSONObject bare =
@@ -1689,7 +1693,7 @@ public class testAutonomyDiagramStore
         store.setStation(station, true);
         store.setPointName(station, "Hauptbahnhof");
         store.setCaption(where, station);
-        store.createConfiguration("Default", null);
+        store.configurationFiles().createConfiguration("Default", null);
 
         store.save();
 
@@ -1718,7 +1722,7 @@ public class testAutonomyDiagramStore
         store.setStation(station, true);
         store.setPointName(station, "Hauptbahnhof");
         store.setCaption(station, station);
-        store.createConfiguration("Default", null);
+        store.configurationFiles().createConfiguration("Default", null);
 
         store.save();
 
@@ -1740,7 +1744,7 @@ public class testAutonomyDiagramStore
         store.pages().setPageIds(before);
 
         store.setPageExcluded("Old Name", true);
-        store.createConfiguration("Default", null);
+        store.configurationFiles().createConfiguration("Default", null);
 
         store.save();
 
@@ -1768,7 +1772,7 @@ public class testAutonomyDiagramStore
         store.pages().setPageIds(known);
 
         store.setPageExcluded("Not in the index", true);
-        store.createConfiguration("Default", null);
+        store.configurationFiles().createConfiguration("Default", null);
 
         store.save();
 
@@ -1786,8 +1790,8 @@ public class testAutonomyDiagramStore
     @Test
     public void testRenamingALocomotiveRepairsEveryConfiguration() throws IOException
     {
-        store.createConfiguration("Running", null);
-        store.createConfiguration("Put away", null);
+        store.configurationFiles().createConfiguration("Running", null);
+        store.configurationFiles().createConfiguration("Put away", null);
         store.setActiveConfiguration("Running");
 
         place(store.getConfiguration("Running"), "1:4,4", "Old Name");
@@ -1820,8 +1824,8 @@ public class testAutonomyDiagramStore
     @Test
     public void testDeletingALocomotiveClearsItFromEveryConfiguration() throws IOException
     {
-        store.createConfiguration("Running", null);
-        store.createConfiguration("Put away", null);
+        store.configurationFiles().createConfiguration("Running", null);
+        store.configurationFiles().createConfiguration("Put away", null);
         store.setActiveConfiguration("Running");
 
         place(store.getConfiguration("Running"), "1:4,4", "Gone");
@@ -1851,7 +1855,7 @@ public class testAutonomyDiagramStore
     @Test
     public void testRepairingOneLocomotiveDoesNotTouchAnother() throws IOException
     {
-        store.createConfiguration("Only", null);
+        store.configurationFiles().createConfiguration("Only", null);
         store.setActiveConfiguration("Only");
 
         place(store.getConfiguration("Only"), "1:4,4", "BR 01");
@@ -1890,7 +1894,7 @@ public class testAutonomyDiagramStore
             new AutonomyCompanionStore(java.nio.file.Files.createTempDirectory("tc-export").toFile());
 
         exporter.pages().setPageIds(theirs);
-        exporter.createConfiguration("Theirs", null);
+        exporter.configurationFiles().createConfiguration("Theirs", null);
         exporter.setPointName(new TileKey("Yard", 3, 3), "Their siding");
 
         org.json.JSONObject bundle = exporter.bundles().exportBundle("Theirs");
@@ -1924,7 +1928,7 @@ public class testAutonomyDiagramStore
     public void testAFailedImportLeavesNoConfigurationBehind() throws IOException
     {
         store.setPointName(new TileKey("Main", 1, 1), "Mine");
-        store.createConfiguration("Kept", null);
+        store.configurationFiles().createConfiguration("Kept", null);
 
         org.json.JSONObject bundle = new org.json.JSONObject();
 
@@ -1965,8 +1969,8 @@ public class testAutonomyDiagramStore
     public void testAnImportThatFailsAnywhereLeavesTheConfigurationsAsTheyWere() throws IOException
     {
         store.setPointName(new TileKey("Main", 1, 1), "Mine");
-        store.createConfiguration("Kept", null);
-        store.createConfiguration("Theirs", null);
+        store.configurationFiles().createConfiguration("Kept", null);
+        store.configurationFiles().createConfiguration("Theirs", null);
 
         for (String name : new String[] {"Theirs", "Broken"})
         {
@@ -2133,7 +2137,7 @@ public class testAutonomyDiagramStore
     {
         store.setPointName(new TileKey("1 - Main", 2, 2), "Still here");
         store.setStation(new TileKey("1 - Main", 2, 2), true);
-        store.createConfiguration("Mine", null);
+        store.configurationFiles().createConfiguration("Mine", null);
         store.save();
 
         // A point name that is a NUMBER, which the strict accessors refuse - written straight into the
@@ -2174,7 +2178,7 @@ public class testAutonomyDiagramStore
     public void testAFailedImportPutsBackTheConfigurationItWasReplacing() throws IOException
     {
         store.setPointName(new TileKey("Main", 1, 1), "Mine");
-        store.createConfiguration("Ours", null);
+        store.configurationFiles().createConfiguration("Ours", null);
 
         store.getConfiguration("Ours").put("points", new org.json.JSONObject()
             .put("1:4,4", new org.json.JSONObject().put("home", "BR 218")));
@@ -2217,7 +2221,7 @@ public class testAutonomyDiagramStore
     @Test
     public void testARenameReachesTheSnapshotACancelPutsBack() throws IOException
     {
-        store.createConfiguration("Running", null);
+        store.configurationFiles().createConfiguration("Running", null);
         store.setActiveConfiguration("Running");
 
         place(store.getConfiguration("Running"), "1:4,4", "Old Name");
@@ -2253,7 +2257,7 @@ public class testAutonomyDiagramStore
     @Test
     public void testADeletionReachesTheSnapshotToo() throws IOException
     {
-        store.createConfiguration("Running", null);
+        store.configurationFiles().createConfiguration("Running", null);
         store.setActiveConfiguration("Running");
 
         place(store.getConfiguration("Running"), "1:4,4", "Gone");
@@ -2284,7 +2288,7 @@ public class testAutonomyDiagramStore
     @Test
     public void testARenameReachesAPageSnapshotTheUndoStackHolds() throws IOException
     {
-        store.createConfiguration("Only", null);
+        store.configurationFiles().createConfiguration("Only", null);
         store.setActiveConfiguration("Only");
 
         place(store.getConfiguration("Only"), "1:4,4", "Old Name");
@@ -2378,7 +2382,7 @@ public class testAutonomyDiagramStore
     @Test
     public void testARenameReachesASetupNothingHasOpen() throws IOException
     {
-        store.createConfiguration("Only", null);
+        store.configurationFiles().createConfiguration("Only", null);
         store.setActiveConfiguration("Only");
 
         place(store.getConfiguration("Only"), "1:4,4", "Old Name");
@@ -2416,7 +2420,7 @@ public class testAutonomyDiagramStore
     {
         for (String name : new String[] {"Day", "Night"})
         {
-            store.createConfiguration(name, null);
+            store.configurationFiles().createConfiguration(name, null);
             place(store.getConfiguration(name), "1:4,4", "Old Name");
         }
 
@@ -2461,7 +2465,7 @@ public class testAutonomyDiagramStore
     @Test
     public void testADeleteReachesASetupNothingHasOpen() throws IOException
     {
-        store.createConfiguration("Only", null);
+        store.configurationFiles().createConfiguration("Only", null);
         store.setActiveConfiguration("Only");
 
         place(store.getConfiguration("Only"), "1:4,4", "Going");
@@ -2521,7 +2525,7 @@ public class testAutonomyDiagramStore
         store.setTileLength(square, 11);
         store.setPageExcluded("Yard", true);
 
-        store.createConfiguration("Only", null);
+        store.configurationFiles().createConfiguration("Only", null);
         store.setActiveConfiguration("Only");
         place(store.getConfiguration("Only"), "1:4,4", "Old Name");
 
@@ -2582,7 +2586,7 @@ public class testAutonomyDiagramStore
         store.setTileLength(elsewhere, 3);
 
         store.setPageExcluded("Yard", true);
-        store.createConfiguration("Only", null);
+        store.configurationFiles().createConfiguration("Only", null);
         store.setActiveConfiguration("Only");
         place(store.getConfiguration("Only"), "Main:4,4", "BR 232");
         store.save();
@@ -2721,7 +2725,7 @@ public class testAutonomyDiagramStore
         store.setPointName(staying, "Platform One");
         store.setStation(staying, true);
 
-        store.createConfiguration("Only", null);
+        store.configurationFiles().createConfiguration("Only", null);
         store.setActiveConfiguration("Only");
         place(store.getConfiguration("Only"), "Yard:1,1", "BR 232");
         place(store.getConfiguration("Only"), "Main:4,4", "MY 1106");
@@ -2760,7 +2764,7 @@ public class testAutonomyDiagramStore
     @Test
     public void testARenameReachesTheCapturedTimetable() throws IOException
     {
-        store.createConfiguration("Only", null);
+        store.configurationFiles().createConfiguration("Only", null);
         store.setActiveConfiguration("Only");
 
         timetable(store.getConfiguration("Only"), "Old Name", "Other Loco");
@@ -2793,7 +2797,7 @@ public class testAutonomyDiagramStore
     @Test
     public void testADeleteRemovesThatLocomotivesTimetableLegs() throws IOException
     {
-        store.createConfiguration("Only", null);
+        store.configurationFiles().createConfiguration("Only", null);
         store.setActiveConfiguration("Only");
 
         timetable(store.getConfiguration("Only"), "Going", "Staying");
@@ -2865,7 +2869,7 @@ public class testAutonomyDiagramStore
         store.setStation(colon, true);
         store.setTileLength(colon, 21);
 
-        store.createConfiguration("Only", null);
+        store.configurationFiles().createConfiguration("Only", null);
         store.setActiveConfiguration("Only");
         store.save();
 
@@ -2903,8 +2907,8 @@ public class testAutonomyDiagramStore
     @Test
     public void testARenameReachesThePausedTrains() throws IOException
     {
-        store.createConfiguration("Running", null);
-        store.createConfiguration("Other", null);
+        store.configurationFiles().createConfiguration("Running", null);
+        store.configurationFiles().createConfiguration("Other", null);
         store.setActiveConfiguration("Running");
 
         org.json.JSONObject other = store.getConfiguration("Other");

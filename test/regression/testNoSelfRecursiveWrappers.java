@@ -156,6 +156,7 @@ public class testNoSelfRecursiveWrappers
         { "bundles()", "SetupBundles", "bundles" },
         { "repairs()", "SetupRepairs", "repairs" },
         { "editNote()", "EditNote", "editNote" },
+        { "configurationFiles()", "ConfigurationFiles", "configurationFiles" },
     };
 
     /**
@@ -219,7 +220,8 @@ public class testNoSelfRecursiveWrappers
      * MUTATION: make SetupLengths' `tilesWithALength` return `owner.lengths().tilesWithALength()`, and this fails; so
      * does SetupChecks' `reachesNoStation` calling `owner.lengths().tilesWithALength()` while that calls
      * `owner.directionMarks(..)`, which asks `checks().reachesNoStation(..)`; and so does SetupBundles' `exportBundle`
-     * returning `owner.bundles().exportBundle(name)` (the store's parts, the same way).
+     * returning `owner.bundles().exportBundle(name)` (the store's parts, the same way).  Through a private
+     * method too: ConfigurationFiles' `importConfiguration` calling `owner.bundles().importBundle(..)`.
      */
     @Test
     public void testAPartDoesNotCallItselfOrAPartThatCallsItBack() throws Exception
@@ -254,6 +256,7 @@ public class testNoSelfRecursiveWrappers
     {
         List<String> owner = Files.readAllLines(new File(ownerFile).toPath(), StandardCharsets.UTF_8);
         int betweenParts = 0;
+        addCalls(graph, ownerClass, callsThrough(owner, ""), ownerClass);
 
         for (String[] part : parts)
         {
@@ -265,6 +268,7 @@ public class testNoSelfRecursiveWrappers
             addCalls(graph, ownerClass, callsThrough(owner, part[ownerCalls] + "."), part[1]);
             if (ownerCalls != 0) addCalls(graph, ownerClass, callsThrough(owner, part[0] + "."), part[1]);
             addCalls(graph, part[1], callsThrough(lines, "owner."), ownerClass);
+            addCalls(graph, part[1], callsThrough(lines, ""), part[1]);
 
             for (String[] other : parts)
             {
@@ -285,6 +289,7 @@ public class testNoSelfRecursiveWrappers
         {
             for (String called : each.getValue())
             {
+                if (fromClass.equals(toClass) && each.getKey().equals(called)) continue;
                 graph.computeIfAbsent(fromClass + "." + each.getKey(), k -> new java.util.HashSet<>()).add(toClass + "." + called);
                 added++;
             }
@@ -467,7 +472,7 @@ public class testNoSelfRecursiveWrappers
         java.util.Map<String, java.util.Set<String>> calls = new java.util.HashMap<>();
 
         java.util.regex.Pattern call = java.util.regex.Pattern.compile(
-            "(?<!\\w)" + java.util.regex.Pattern.quote(prefix) + "(\\w+)\\s*\\(");
+            (prefix.isEmpty() ? "(?<![\\w.])" : "(?<!\\w)") + java.util.regex.Pattern.quote(prefix) + "(\\w+)\\s*\\(");
 
         for (int i = 0; i < lines.size(); i++)
         {

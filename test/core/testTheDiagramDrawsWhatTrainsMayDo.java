@@ -1391,7 +1391,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
             session.stations().setStation(curve, true);
             try
             {
-                session.getStore().createConfiguration("B", null);
+                session.getStore().configurationFiles().createConfiguration("B", null);
             }
             catch (IOException e)
             {
@@ -1438,7 +1438,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
         AutonomySession reopened = aStationListedOnItsOtherCurve();
         List<String> logged = new ArrayList<>();
 
-        reopened.getStore().createConfiguration("B", null);
+        reopened.getStore().configurationFiles().createConfiguration("B", null);
         reopened.getStore().setActiveConfiguration("B");
         reopened.stations().setPointProperty(onMain(2, 2), "active", Boolean.FALSE);
         reopened.getStore().setActiveConfiguration("older");

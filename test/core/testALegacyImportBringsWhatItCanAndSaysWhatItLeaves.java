@@ -464,7 +464,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
 
         TileKey tile = onMain(1, 1);
 
-        session.getStore().createConfiguration("Adam 1", null);
+        session.getStore().configurationFiles().createConfiguration("Adam 1", null);
         session.getStore().setActiveConfiguration("Adam 1");
 
         namedStation(tile, "Hauptbahnhof");
@@ -747,7 +747,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
 
             source.getStore().setStation(station, true);
             source.stations().setPointName(station, "Hauptbahnhof");
-            source.getStore().createConfiguration("Adam 1", null);
+            source.getStore().configurationFiles().createConfiguration("Adam 1", null);
 
             org.json.JSONObject bundle = source.getStore().bundles().exportBundle("Adam 1");
 
@@ -797,7 +797,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
             source.getStore().setPointName(elsewhere, "Goods Arrival");
             source.getStore().setTileLength(elsewhere, 9);
 
-            source.getStore().createConfiguration("Adam 1", null);
+            source.getStore().configurationFiles().createConfiguration("Adam 1", null);
 
             org.json.JSONObject bundle = source.getStore().bundles().exportBundle("Adam 1");
 
@@ -868,7 +868,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
 
         // A bundle, built the way exportBundle builds one, so this cannot drift from what the exporter writes
         LayoutDiagram page = openedPageOnDisk();
-        session.getStore().createConfiguration("Adam 1", null);
+        session.getStore().configurationFiles().createConfiguration("Adam 1", null);
 
         // Given the globals every real configuration carries: one holding only its name is not claimed (see
         // detectImportFormat).
@@ -1356,7 +1356,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
     {
         LayoutDiagram page = openedPageOnDisk();
 
-        session.getStore().createConfiguration(name, null);
+        session.getStore().configurationFiles().createConfiguration(name, null);
         session.getStore().setActiveConfiguration(name);
 
         return page;

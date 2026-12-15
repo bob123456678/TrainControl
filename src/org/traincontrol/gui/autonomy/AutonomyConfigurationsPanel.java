@@ -35,6 +35,7 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomyChecks;
 import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.ConfigurationFiles;
 import org.traincontrol.automationui.SetupTrains;
 import org.traincontrol.automationui.SessionImport;
 import org.traincontrol.base.Locomotive;
@@ -885,7 +886,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         {
             // Only a name collision is reported as one: initialize() also SAVES, so a full disk is not a name in use.
             JOptionPane.showMessageDialog(ui.frame(),
-                AutonomyCompanionStore.nameRefused(e, name, String.valueOf(e.getMessage())));
+                ConfigurationFiles.nameRefused(e, name, String.valueOf(e.getMessage())));
             return;
         }
 
@@ -1087,7 +1088,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         {
             // A COLLISION IS NOT AN UNREADABLE FILE: the store reports its refusals as message keys, and the one an
             // import can hit is a name sharing another configuration's file; say that.
-            JOptionPane.showMessageDialog(ui.frame(), AutonomyCompanionStore.nameRefused(e, name,
+            JOptionPane.showMessageDialog(ui.frame(), ConfigurationFiles.nameRefused(e, name,
                 I18n.f("autosetup.ui.errorImportUnreadable", String.valueOf(e.getMessage()))));
         }
 
@@ -1122,7 +1123,7 @@ public class AutonomyConfigurationsPanel extends JPanel
     {
         String name = typed == null || typed.trim().isEmpty() ? suggested : typed.trim();
 
-        if (!store.getConfigurationNames().contains(name)) store.createConfiguration(name, null);
+        if (!store.getConfigurationNames().contains(name)) store.configurationFiles().createConfiguration(name, null);
 
         store.setActiveConfiguration(name);
 
@@ -1227,7 +1228,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         {
             // A NAME IN USE IS NOT AN UNREADABLE FILE: a configuration file of that name already sits beside
             // the setup, under another name that shares its file.
-            JOptionPane.showMessageDialog(ui.frame(), AutonomyCompanionStore.nameRefused(e, name,
+            JOptionPane.showMessageDialog(ui.frame(), ConfigurationFiles.nameRefused(e, name,
                 I18n.f("autosetup.ui.errorImportUnreadable", String.valueOf(e.getMessage()))));
 
             return;
@@ -1531,14 +1532,14 @@ public class AutonomyConfigurationsPanel extends JPanel
             // as a copy, so a variant that differs only in where the locomotives start does not mean
             // re-entering every decision that has nothing to do with that
             // A replaced configuration is swapped for its copy in one step, so nothing is lost if the copy fails
-            if (replacing) session().getStore().replaceConfiguration(name, from);
-            else session().getStore().createConfiguration(name, from, withTrains || from == null);
+            if (replacing) session().getStore().configurationFiles().replaceConfiguration(name, from);
+            else session().getStore().configurationFiles().createConfiguration(name, from, withTrains || from == null);
         }
         catch (IOException e)
         {
             // As in initialize: a collision is a collision, and anything else is reported as itself
             JOptionPane.showMessageDialog(ui.frame(),
-                AutonomyCompanionStore.nameRefused(e, name, String.valueOf(e.getMessage())));
+                ConfigurationFiles.nameRefused(e, name, String.valueOf(e.getMessage())));
             return;
         }
 
@@ -1570,7 +1571,7 @@ public class AutonomyConfigurationsPanel extends JPanel
 
         try
         {
-            session().getStore().renameConfiguration(from, name.trim());
+            session().getStore().configurationFiles().renameConfiguration(from, name.trim());
             save();
 
             // The window remembers the running configuration BY NAME, and the store has just changed it.
@@ -1580,7 +1581,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         {
             // The store reports its refusals as message KEYS, translated here rather than shown raw.
             JOptionPane.showMessageDialog(ui.frame(),
-                AutonomyCompanionStore.nameRefused(e, name, String.valueOf(e.getMessage())));
+                ConfigurationFiles.nameRefused(e, name, String.valueOf(e.getMessage())));
         }
 
         refresh();
@@ -1629,7 +1630,7 @@ public class AutonomyConfigurationsPanel extends JPanel
 
         try
         {
-            session().getStore().deleteConfiguration(name);
+            session().getStore().configurationFiles().deleteConfiguration(name);
             save();
 
             // A layout with none left cannot go on running the graph built from the one just deleted: nothing could

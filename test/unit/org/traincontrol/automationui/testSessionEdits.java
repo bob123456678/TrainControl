@@ -158,7 +158,7 @@ public class testSessionEdits
 
         JSONArray table = aLegEast(session);
         String end = table.getJSONObject(0).getJSONArray("path").getJSONObject(0).getString("end");
-        session.store.createConfiguration("Other", null);
+        session.store.configurationFiles().createConfiguration("Other", null);
         session.store.getConfiguration("Other").put("globals", new JSONObject().put("timetable", new JSONArray(table.toString())));
         session.fold().setGlobal("timetable", table);
 

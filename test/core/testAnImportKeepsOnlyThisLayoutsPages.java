@@ -150,7 +150,7 @@ public class testAnImportKeepsOnlyThisLayoutsPages
         source.pages().setPageIds(theirPages);
         source.setPointName(new TileKey("Yard", 5, 5), "Yard Platform");
         source.setPointName(new TileKey("Main", 1, 1), "Came Across");
-        source.createConfiguration("Theirs", null);
+        source.configurationFiles().createConfiguration("Theirs", null);
 
         org.json.JSONObject bundle = source.bundles().exportBundle("Theirs");
 
@@ -243,7 +243,7 @@ public class testAnImportKeepsOnlyThisLayoutsPages
 
         source.pages().setPageIds(pages("Away", "1"));
         source.setPointName(new TileKey("Away", 5, 5), "Their Away");
-        source.createConfiguration("Theirs", null);
+        source.configurationFiles().createConfiguration("Theirs", null);
 
         store.bundles().importBundle("Theirs", source.bundles().exportBundle("Theirs"));
 
@@ -278,7 +278,7 @@ public class testAnImportKeepsOnlyThisLayoutsPages
         source.setPointName(new TileKey("Main", 1, 1), "2");
         source.setBlockingPoints(new TileKey("Main", 1, 1),
             Arrays.asList(new TileKey("Main", 2, 2), new TileKey("Yard", 3, 3)));
-        source.createConfiguration("Theirs", null);
+        source.configurationFiles().createConfiguration("Theirs", null);
 
         AutonomyCompanionStore store = new AutonomyCompanionStore(mine);
 
@@ -371,7 +371,7 @@ public class testAnImportKeepsOnlyThisLayoutsPages
         source.setPointName(new TileKey("2 - Bottom", 2, 2), "Somewhere Else");
 
         // An export is of a named configuration, and carries the shared settings alongside it.
-        source.createConfiguration("Theirs", null);
+        source.configurationFiles().createConfiguration("Theirs", null);
 
         org.json.JSONObject bundle = source.bundles().exportBundle("Theirs");
 
@@ -421,7 +421,7 @@ public class testAnImportKeepsOnlyThisLayoutsPages
 
         source.pages().setPageIds(pages("Main", "7"));
         source.setPointName(new TileKey("Main", 4, 4), name);
-        source.createConfiguration("Theirs", null);
+        source.configurationFiles().createConfiguration("Theirs", null);
 
         return source.bundles().exportBundle("Theirs");
     }

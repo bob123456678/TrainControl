@@ -336,7 +336,7 @@ public class testStationBlockedByAnotherPoint
     {
         session.open(Arrays.asList(page()));
 
-        session.getStore().createConfiguration("Only", null);
+        session.getStore().configurationFiles().createConfiguration("Only", null);
         session.getStore().setActiveConfiguration("Only");
 
         session.stations().setStation(new TileKey("main", 1, 1), true);

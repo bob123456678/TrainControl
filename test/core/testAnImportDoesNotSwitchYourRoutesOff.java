@@ -84,7 +84,7 @@ public class testAnImportDoesNotSwitchYourRoutesOff
 
         session.open(support.LayoutSandbox.wiredPages(model));
 
-        session.getStore().createConfiguration("Imported", null);
+        session.getStore().configurationFiles().createConfiguration("Imported", null);
         session.getStore().setActiveConfiguration("Imported");
 
         session.rebuild();
