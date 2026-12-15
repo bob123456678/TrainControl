@@ -2343,12 +2343,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 if (train != null && train.isAutonomyPaused() == active) changed.add(train);
             }
 
-            setup.noteTheCardsPausesADoorOvertakes(changed, getActiveDiagramConfiguration(),
+            setup.edits().noteTheCardsPausesADoorOvertakes(changed, getActiveDiagramConfiguration(),
                 this.runningLayoutSync.settingsAsBuiltFor(this.model == null ? null : this.model.getAutoLayoutIfLoaded()));
 
             try
             {
-                setup.setTrainsActive(trains, active);
+                setup.fold().setTrainsActive(trains, active);
             }
             catch (IOException cannotSave)
             {
@@ -2693,7 +2693,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     {
         train.setAutonomyPaused(paused);
 
-        if (autonomySession() != null) autonomySession().notePressAlone(train);
+        if (autonomySession() != null) autonomySession().edits().notePressAlone(train);
 
         trainsPausedChanged();
     }

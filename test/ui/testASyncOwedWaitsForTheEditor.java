@@ -100,7 +100,7 @@ public class testASyncOwedWaitsForTheEditor
 
         assertNotNull(session, "no autonomy setup on this railway");
 
-        asOpened = Components.onTheEventThread(session::snapshotSetup);
+        asOpened = Components.onTheEventThread(session.edits()::snapshotSetup);
     }
 
     @AfterClass(alwaysRun = true)

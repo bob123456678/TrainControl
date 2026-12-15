@@ -104,7 +104,7 @@ public class testASetupFromANewerBuildOpens
 
         for (AutonomyChecks.Finding finding : session.checks().check()) withThem.add(said(finding));
 
-        org.json.JSONObject held = session.snapshotSetup();
+        org.json.JSONObject held = session.edits().snapshotSetup();
 
         session.stations().setPointProperty(approach, STOP_ONLY_KEY, null);
         session.stations().setPointProperty(main, REMEMBERED_KEY, null);
@@ -122,7 +122,7 @@ public class testASetupFromANewerBuildOpens
      * Nothing is lost: not on a load, a save, a reopen, nor the exit's capture from the running railway, so a setup
      * carried through this build and back keeps its choices.
      *
-     * MUTATION: add the remembered list's key to `AutonomySession.POINT_OPERATIONAL_KEYS` and this fails.
+     * MUTATION: add the remembered list's key to `RailwayFold.POINT_OPERATIONAL_KEYS` and this fails.
      */
     @Test
     public void testNothingIsLostOnLoadAndSave() throws Exception
@@ -139,7 +139,7 @@ public class testASetupFromANewerBuildOpens
 
         scenario.getModel().parseAuto(reopened.buildConfiguration());
 
-        reopened.captureFromLayout(scenario.getModel().getAutoLayout().toJSON());
+        reopened.fold().captureFromLayout(scenario.getModel().getAutoLayout().toJSON());
 
         assertKept(reopened, "after a capture from the running railway");
 
@@ -173,7 +173,7 @@ public class testASetupFromANewerBuildOpens
     @Test
     public void testAOneWayStationReadsBack() throws Exception
     {
-        org.json.JSONObject held = session.snapshotSetup();
+        org.json.JSONObject held = session.edits().snapshotSetup();
         TileGraph.RouteId road = session.directions().getRoutes(main).keySet().iterator().next();
 
         try
@@ -257,7 +257,7 @@ public class testASetupFromANewerBuildOpens
 
         List<String> withTheSetting = support.Scenario.endsOffered(railway, other);
 
-        org.json.JSONObject held = session.snapshotSetup();
+        org.json.JSONObject held = session.edits().snapshotSetup();
 
         session.stations().setPointProperty(approach, STOP_ONLY_KEY, null);
         session.stations().setPointProperty(main, REMEMBERED_KEY, null);

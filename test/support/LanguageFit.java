@@ -216,7 +216,7 @@ public final class LanguageFit
             this.model = opened.model;
             this.ui = opened.ui;
             this.session = opened.ui.getAutonomySession();
-            this.asOpened = session == null ? null : Components.onTheEventThread(() -> session.snapshotSetup());
+            this.asOpened = session == null ? null : Components.onTheEventThread(() -> session.edits().snapshotSetup());
         }
 
         public static Railway open(String scenario) throws Exception

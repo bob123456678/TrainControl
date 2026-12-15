@@ -56,11 +56,11 @@ final class EditorUndoPoint
     /** Takes the point in memory (Cancel) and on disk (OB-108, a restart), always together; null for no session. */
     void takeTheUndoPoint(AutonomySession live)
     {
-        this.autonomyAsOpened = live == null ? null : live.snapshotSetup();
+        this.autonomyAsOpened = live == null ? null : live.edits().snapshotSetup();
 
         this.autonomySessionForTheNote = live;
 
-        if (live != null && !live.beginEditSession() && live.getStore().editNote().hasUnfinishedEditNote()
+        if (live != null && !live.edits().beginEditSession() && live.getStore().editNote().hasUnfinishedEditNote()
             && live.getStore().editNote().forgetTheNote() == EditNote.Note.STALE)
         {
             parent.getModel().logf(java.util.logging.Level.WARNING, "autosetup.log.noteRenewalFailed");
@@ -81,7 +81,7 @@ final class EditorUndoPoint
         if (this.autonomySessionForTheNote == null) return;
 
         // Said when it fails (a sync client can win the delete); the note left is harmless.
-        if (!this.autonomySessionForTheNote.endEditSession() && parent.getModel() != null)
+        if (!this.autonomySessionForTheNote.edits().endEditSession() && parent.getModel() != null)
         {
             parent.getModel().logf(java.util.logging.Level.WARNING, "autosetup.log.editSessionNotCleared");
         }
@@ -236,8 +236,8 @@ final class EditorUndoPoint
         AutonomySession autonomy = parent.getAutonomySession();
 
         return this.autonomyAsOpened != null && autonomy != null
-            && (autonomy.aGestureOvertookTheRailwaysPause()
-                || !asOpenedKeepingTheTurns(autonomy).similar(autonomy.snapshotSetup()));
+            && (autonomy.edits().aGestureOvertookTheRailwaysPause()
+                || !asOpenedKeepingTheTurns(autonomy).similar(autonomy.edits().snapshotSetup()));
     }
 
     /** Puts the setup and the trains back as pictured, turns kept (MT-406); null, or why not; `withoutAPoint` else. */
@@ -251,7 +251,7 @@ final class EditorUndoPoint
         Set<String> turned = trainsTurnedSince(autonomy);
 
         if (this.autonomyAsOpened == null || autonomy == null) failed = withoutAPoint.get();
-        else if (!autonomy.restoreSetup(this.autonomyAsOpened)) failed = I18n.t("autosetup.log.restoreFailedAfterCancel");
+        else if (!autonomy.edits().restoreSetup(this.autonomyAsOpened)) failed = I18n.t("autosetup.log.restoreFailedAfterCancel");
         else failed = null;
 
         // At once, or a fold would write the discarded edit back
@@ -277,7 +277,7 @@ final class EditorUndoPoint
         AutonomySession autonomy = parent.getAutonomySession();
         Map<String, String[]> standing = railwayAsPictured(true);
 
-        if (autonomy != null && !autonomy.restoreSetup(asOpenedKeepingTheTurns(autonomy)) && parent.getModel() != null)
+        if (autonomy != null && !autonomy.edits().restoreSetup(asOpenedKeepingTheTurns(autonomy)) && parent.getModel() != null)
         {
             parent.getModel().logf(java.util.logging.Level.SEVERE, "autosetup.log.restoreFailedAfterCancel");
         }

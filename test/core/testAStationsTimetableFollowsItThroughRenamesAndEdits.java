@@ -9,6 +9,8 @@ import org.testng.annotations.Test;
 import org.traincontrol.base.Accessory.accessoryDecoderType;
 import org.traincontrol.automationui.AutonomyBuilder;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.RailwayFold;
+import org.traincontrol.automationui.SessionEdits;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.automationui.TileGraph.TileKey;
@@ -50,7 +52,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
         assertNotNull(leg, "precondition: no edge from Beta to Gamma");
         assertNotNull(turned, "precondition: no edge from Beta's turning copy to Alpha");
 
-        session.setGlobal("timetable", aTimetableOf(leg, turned));
+        session.fold().setGlobal("timetable", aTimetableOf(leg, turned));
 
         // THE RENAME, as the editor's Name item makes it
         session.stations().setPointName(new TileKey("main", 3, 1), "Bravo");
@@ -78,7 +80,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
         oneWayAwayFromTheMiddle();
 
         // A leg as the old build wrote it: the square's own name, whole, and saved
-        session.setGlobal("timetable", aTimetableOf(new String[] {"main 3,1", "main 5,1"}));
+        session.fold().setGlobal("timetable", aTimetableOf(new String[] {"main 3,1", "main 5,1"}));
 
         // THE NEXT START
         AutonomySession next = new AutonomySession(layout);
@@ -105,7 +107,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
 
         String[] leg = aLegBetween("Beta", "Gamma", "Beta");
 
-        session.setGlobal("timetable", aTimetableOf(leg));
+        session.fold().setGlobal("timetable", aTimetableOf(leg));
 
         // B, A's copy, not in use
         session.getStore().createConfiguration("B", "A");
@@ -184,7 +186,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
 
         assertNotNull(turned, "precondition: no edge from Beta's turning copy to Alpha in B");
 
-        session.setGlobal("timetable", aTimetableOf(turned));
+        session.fold().setGlobal("timetable", aTimetableOf(turned));
 
         // A IN USE AGAIN, and saved so
         session.getStore().setActiveConfiguration("A");
@@ -222,7 +224,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
 
         String[] leg = aLegBetween("Gamma", "Delta", "Gamma");
 
-        session.setGlobal("timetable", aTimetableOf(leg));
+        session.fold().setGlobal("timetable", aTimetableOf(leg));
 
         // BETA RENAMED GAMMA: main 3,1 takes the name, main 5,1 becomes Gamma (2)
         session.stations().setPointName(new TileKey("main", 3, 1), "Gamma");
@@ -248,7 +250,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
 
         String[] leg = aLegBetween("main 3,1", "Gamma", "the unnamed station");
 
-        session.setGlobal("timetable", aTimetableOf(leg));
+        session.fold().setGlobal("timetable", aTimetableOf(leg));
 
         // AND A TRAIN AT ALPHA, come in along the rail from the unnamed station
         String[] step = aLegBetween("main 3,1", "Alpha", "the unnamed station");
@@ -299,21 +301,21 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
 
         String[] leg = aLegBetween("main 3,1", "Gamma", "the unnamed station");
 
-        session.setGlobal("timetable", aTimetableOf(leg));
+        session.fold().setGlobal("timetable", aTimetableOf(leg));
 
         // THE RAILWAY AS BUILT, and as the run left it: an entry more, captured
         org.json.JSONObject built = new org.json.JSONObject(session.buildConfiguration());
 
-        org.json.JSONObject asBuilt = AutonomySession.globalsOf(built);
+        org.json.JSONObject asBuilt = RailwayFold.globalsOf(built);
 
         built.put("timetable", aTimetableOf(leg, leg));
 
         // THE PAGE RENAMED, as the track diagram's rename makes it, and the reset's fold while an edit waits
         session.renamePage("main", "yard");
 
-        session.captureWhatTheRailwayOwns(built.toString(), "C1 rename", asBuilt);
+        session.fold().captureWhatTheRailwayOwns(built.toString(), "C1 rename", asBuilt);
 
-        org.json.JSONArray table = new org.json.JSONArray(String.valueOf(session.getGlobal("timetable")));
+        org.json.JSONArray table = new org.json.JSONArray(String.valueOf(session.fold().getGlobal("timetable")));
 
         assertEquals(table.length(), 1, "the fold after a rename wrote the railway's timetable over the setup's renamed one"
             + " (RSA22-C1): " + table);
@@ -338,9 +340,9 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
         String[] leg = aLegBetween("main 3,1", "Gamma", "the middle station");
 
         // THE EDITOR OPENS on a setup whose stations are called Alpha and Gamma
-        org.json.JSONObject opened = session.snapshotSetup();
+        org.json.JSONObject opened = session.edits().snapshotSetup();
 
-        session.beginEditSession();
+        session.edits().beginEditSession();
 
         try
         {
@@ -352,17 +354,17 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
             String[] renamed = aLegBetween(built, "main 3,1", "Omega", "the middle station");
 
             // THE TIMETABLE CHANGES ON THE RAILWAY ALONE, in the new name, and a fold takes it
-            org.json.JSONObject asBuilt = AutonomySession.globalsOf(built);
+            org.json.JSONObject asBuilt = RailwayFold.globalsOf(built);
 
             built.put("timetable", aTimetableOf(renamed, renamed));
 
-            session.captureTheRailwaysSettings(built.toString(), "B rename", asBuilt);
+            session.fold().captureTheRailwaysSettings(built.toString(), "B rename", asBuilt);
 
-            assertEquals(new org.json.JSONArray(String.valueOf(session.getGlobal("timetable"))).length(), 2, "precondition: the"
+            assertEquals(new org.json.JSONArray(String.valueOf(session.fold().getGlobal("timetable"))).length(), 2, "precondition: the"
                 + " fold did not take the timetable");
 
             // CANCEL
-            session.restoreSetup(opened);
+            session.edits().restoreSetup(opened);
 
             assertTheTimetableIsLoadable(session, "the editor's Cancel", 2);
 
@@ -371,7 +373,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
         }
         finally
         {
-            session.endEditSession();
+            session.edits().endEditSession();
         }
     }
 
@@ -387,9 +389,9 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
 
         nameTheEndStations();
 
-        org.json.JSONObject opened = session.snapshotSetup();
+        org.json.JSONObject opened = session.edits().snapshotSetup();
 
-        session.beginEditSession();
+        session.edits().beginEditSession();
 
         try
         {
@@ -400,13 +402,13 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
             String[] renamed = aLegBetween(built, "main 3,1", "Omega", "the middle station");
 
             // CANCEL FIRST, and then its own fold of the railway - built with the new name, its timetable changed
-            org.json.JSONObject asBuilt = AutonomySession.globalsOf(built);
+            org.json.JSONObject asBuilt = RailwayFold.globalsOf(built);
 
             built.put("timetable", aTimetableOf(renamed));
 
-            session.restoreSetup(opened);
+            session.edits().restoreSetup(opened);
 
-            session.captureTheRailwaysSettings(built.toString(), "B rename fold", asBuilt);
+            session.fold().captureTheRailwaysSettings(built.toString(), "B rename fold", asBuilt);
 
             // and the load after it, which carries the names against the memory
             session.rebuild();
@@ -418,7 +420,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
         }
         finally
         {
-            session.endEditSession();
+            session.edits().endEditSession();
         }
     }
 
@@ -435,9 +437,9 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
 
         nameTheEndStations();
 
-        org.json.JSONObject opened = session.snapshotSetup();
+        org.json.JSONObject opened = session.edits().snapshotSetup();
 
-        session.beginEditSession();
+        session.edits().beginEditSession();
 
         try
         {
@@ -448,18 +450,18 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
 
             String[] renamed = aLegBetween(built, "main 3,1", "Omega", "the middle station");
 
-            org.json.JSONObject asBuilt = AutonomySession.globalsOf(built);
+            org.json.JSONObject asBuilt = RailwayFold.globalsOf(built);
 
             built.put("timetable", aTimetableOf(renamed));
 
-            session.captureTheRailwaysSettings(built.toString(), "C1 reuse", asBuilt);
+            session.fold().captureTheRailwaysSettings(built.toString(), "C1 reuse", asBuilt);
 
             // THAT STATION GIVES THE NAME UP and the first one takes it
             session.stations().setPointName(new TileKey("main", 5, 1), "Beta");
             session.stations().setPointName(new TileKey("main", 1, 1), "Omega");
 
             // CANCEL
-            session.restoreSetup(opened);
+            session.edits().restoreSetup(opened);
 
             assertTheTimetableIsLoadable(session, "the editor's Cancel after a name was reused", 1);
 
@@ -468,7 +470,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
         }
         finally
         {
-            session.endEditSession();
+            session.edits().endEditSession();
         }
     }
 
@@ -485,19 +487,19 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
 
         nameTheEndStations();
 
-        org.json.JSONObject opened = session.snapshotSetup();
+        org.json.JSONObject opened = session.edits().snapshotSetup();
 
-        session.beginEditSession();
+        session.edits().beginEditSession();
 
         session.stations().setPointName(new TileKey("main", 5, 1), "Omega");
 
-        session.restoreSetup(opened);
+        session.edits().restoreSetup(opened);
 
-        session.endEditSession();
+        session.edits().endEditSession();
 
-        java.lang.reflect.Field seen = Reflect.field(AutonomySession.class, "squareOfNameSeen");
+        java.lang.reflect.Field seen = Reflect.field(SessionEdits.class, "squareOfNameSeen");
 
-        assertFalse(((java.util.Map<?, ?>) seen.get(session)).containsKey("Omega"), "the memory still knows a name only the"
+        assertFalse(((java.util.Map<?, ?>) seen.get(session.edits())).containsKey("Omega"), "the memory still knows a name only the"
             + " edit gave, after the edit session: it would be the next one's opening memory (OB-343)");
     }
 
@@ -516,12 +518,12 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
 
         String[] leg = aLegBetween("main 3,1", "Gamma", "the unnamed station");
 
-        session.setGlobal("timetable", aTimetableOf(leg));
+        session.fold().setGlobal("timetable", aTimetableOf(leg));
 
         // THE RAILWAY AS BUILT, and as the run left it: an entry more, captured
         org.json.JSONObject built = new org.json.JSONObject(session.buildConfiguration());
 
-        org.json.JSONObject asBuilt = AutonomySession.globalsOf(built);
+        org.json.JSONObject asBuilt = RailwayFold.globalsOf(built);
 
         built.put("timetable", aTimetableOf(leg, leg));
 
@@ -530,9 +532,9 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
 
         assertTrue(session.moveTiles(moves), "precondition: the square did not move");
 
-        session.captureWhatTheRailwayOwns(built.toString(), "C3 move", asBuilt);
+        session.fold().captureWhatTheRailwayOwns(built.toString(), "C3 move", asBuilt);
 
-        org.json.JSONArray table = new org.json.JSONArray(String.valueOf(session.getGlobal("timetable")));
+        org.json.JSONArray table = new org.json.JSONArray(String.valueOf(session.fold().getGlobal("timetable")));
 
         assertEquals(table.length(), 1, "the fold after squares moved wrote the railway's timetable over the setup's moved"
             + " one (RSA23-C3): " + table);
@@ -566,8 +568,8 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
         session.deletePage("main");
 
         // THE FOLDS BEHIND THE RESET: the whole one, and the one while an edit waits
-        session.captureFromLayout(railway, "C2 delete");
-        session.captureWhatTheRailwayOwns(railway, "C2 delete", null);
+        session.fold().captureFromLayout(railway, "C2 delete");
+        session.fold().captureWhatTheRailwayOwns(railway, "C2 delete", null);
 
         org.json.JSONObject points = session.getStore().getConfiguration("C2 delete").optJSONObject("points");
 
@@ -599,7 +601,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
 
         String[] leg = aLegBetween("main 3,1", "Gamma", "the unnamed station");
 
-        session.setGlobal("timetable", aTimetableOf(leg));
+        session.fold().setGlobal("timetable", aTimetableOf(leg));
 
         // MOVED, as the track editor moves a tile
         java.util.Map<TileKey, TileKey> moves = theMiddleSquareMovedDown();
@@ -740,7 +742,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
 
         String[] leg = aLegBetween("Gamma", "Delta", "Gamma");
 
-        session.setGlobal("timetable", aTimetableOf(leg));
+        session.fold().setGlobal("timetable", aTimetableOf(leg));
 
         // B, A's copy, not in use
         session.getStore().createConfiguration("B", "A");
@@ -770,7 +772,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
     {
         twoPagesWithATimetable("B1 menu");
 
-        org.json.JSONArray stored = new org.json.JSONArray(String.valueOf(session.getGlobal("timetable")));
+        org.json.JSONArray stored = new org.json.JSONArray(String.valueOf(session.fold().getGlobal("timetable")));
 
         // THE RAILWAY RUNNING, both pages in, both entries loaded
         org.json.JSONObject running = runningWith(session, stored.getJSONObject(0), stored.getJSONObject(1));
@@ -778,10 +780,10 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
         // OUT, AS THE MENU DOES IT: the page, the save, the reload's fold of the railway still running
         session.setPageExcluded("second", true);
         session.save();
-        session.captureFromLayout(running.toString());
+        session.fold().captureFromLayout(running.toString());
 
         assertEquals(entriesKept(session), 2, "ticking a page"
-            + " out from the menu wrote its entries twice (RSA6-B1): " + session.getGlobal("timetable"));
+            + " out from the menu wrote its entries twice (RSA6-B1): " + session.fold().getGlobal("timetable"));
 
         // THE RELOAD'S BUILD, without the page: its entry dropped
         org.json.JSONObject without = loadedFrom(session);
@@ -789,10 +791,10 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
         // AND BACK IN, AS THE MENU DOES IT: the page, the save, the fold of the railway built without it
         session.setPageExcluded("second", false);
         session.save();
-        session.captureFromLayout(without.toString());
+        session.fold().captureFromLayout(without.toString());
 
         assertEquals(entriesKept(session), 2, "ticking a page"
-            + " back in from the menu erased its entries (RSA6-B1): " + session.getGlobal("timetable"));
+            + " back in from the menu erased its entries (RSA6-B1): " + session.fold().getGlobal("timetable"));
 
         assertTheTimetableIsLoadable(session, "the page ticked out and back in from the menu", 2);
     }
@@ -831,7 +833,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
 
         // OUT, AS THE MENU DOES IT: the page, then the fold of the railway still running
         session.setPageExcluded("second", true);
-        session.captureFromLayout(running.toString());
+        session.fold().captureFromLayout(running.toString());
 
         assertEquals(session.trains().getLocomotiveNameAt(zeta), "A2 tick train", "a page ticked out after a run forgot where the"
             + " run left its train, which comes back where the setup last had it (RSA6-A2)");
@@ -854,7 +856,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
 
         String[] leg = aLegBetween("main 3,1", "Gamma", "the unnamed station");
 
-        session.setGlobal("timetable", aTimetableOf(leg));
+        session.fold().setGlobal("timetable", aTimetableOf(leg));
 
         // THE RAILWAY RUNNING, built before the move
         org.json.JSONObject running = new org.json.JSONObject(session.buildConfiguration());
@@ -864,7 +866,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
         session.moveTiles(moves);
 
         // THE SAVE'S FOLD
-        session.captureFromLayout(running.toString());
+        session.fold().captureFromLayout(running.toString());
 
         assertEquals(legOf(session, 0)[0], "main 3,2" + leg[0].substring("main 3,1".length()), "the Save's fold wrote the"
             + " names from before the move back over the ones the move carried (RSA6-B2)");
@@ -914,25 +916,25 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
 
         assertTrue(onMain != null && onSecond != null, "precondition: the two Betas' legs are not built");
 
-        session.setGlobal("timetable", aTimetableOf(onMain, onSecond));
+        session.fold().setGlobal("timetable", aTimetableOf(onMain, onSecond));
 
-        org.json.JSONArray stored = new org.json.JSONArray(String.valueOf(session.getGlobal("timetable")));
+        org.json.JSONArray stored = new org.json.JSONArray(String.valueOf(session.fold().getGlobal("timetable")));
 
         // MAIN OUT AND BACK IN, as the menu does it
         org.json.JSONObject running = runningWith(session, stored.getJSONObject(0), stored.getJSONObject(1));
 
         session.setPageExcluded("main", true);
         session.save();
-        session.captureFromLayout(running.toString());
+        session.fold().captureFromLayout(running.toString());
 
         org.json.JSONObject without = loadedFrom(session);
 
         session.setPageExcluded("main", false);
         session.save();
-        session.captureFromLayout(without.toString());
+        session.fold().captureFromLayout(without.toString());
 
         assertEquals(timetableAfterALoad(session).length(), 2, "the two Betas'"
-            + " entries were not both kept through a tick of main (RSA6-C1): " + session.getGlobal("timetable"));
+            + " entries were not both kept through a tick of main (RSA6-C1): " + session.fold().getGlobal("timetable"));
 
         assertEquals(legOf(session, 0)[0], onMain[0], "main's Beta leg was carried to the other page's Beta through a tick"
             + " of main (RSA6-C1)");
@@ -955,14 +957,14 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
 
         LayoutDiagram[] pages = twoPagesMade;
 
-        org.json.JSONArray stored = new org.json.JSONArray(String.valueOf(session.getGlobal("timetable")));
+        org.json.JSONArray stored = new org.json.JSONArray(String.valueOf(session.fold().getGlobal("timetable")));
 
         org.json.JSONObject running = runningWith(session, stored.getJSONObject(0), stored.getJSONObject(1));
 
         // OUT, AS THE MENU DOES IT, and saved
         session.setPageExcluded("second", true);
         session.save();
-        session.captureFromLayout(running.toString());
+        session.fold().captureFromLayout(running.toString());
         session.save();
 
         // THE NEXT START, the page still out: its load, and the exit's fold of what it loaded
@@ -970,11 +972,11 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
 
         next.open(Arrays.asList(pages));
 
-        next.captureFromLayout(loadedFrom(next).toString());
+        next.fold().captureFromLayout(loadedFrom(next).toString());
 
         assertEquals(entriesKept(next), 2, "a page out of"
             + " autonomy lost its timetable entries at the first fold after a restart (RSA6-B1): "
-            + next.getGlobal("timetable"));
+            + next.fold().getGlobal("timetable"));
     }
 
     /**
@@ -990,7 +992,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
 
         String[] back = aLegBetween("Beta", "Alpha", "Beta");
 
-        session.setGlobal("timetable", aTimetableOf(legs[0], legs[1], back));
+        session.fold().setGlobal("timetable", aTimetableOf(legs[0], legs[1], back));
 
         // OUT, and its build
         session.setPageExcluded("second", true);
@@ -1036,9 +1038,9 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
         // THE RAILWAY RUNNING, and the editor opened: its fold, then its undo point
         org.json.JSONObject running = new org.json.JSONObject(session.buildConfiguration());
 
-        session.captureFromLayout(running.toString());
+        session.fold().captureFromLayout(running.toString());
 
-        org.json.JSONObject asOpened = session.snapshotSetup();
+        org.json.JSONObject asOpened = session.edits().snapshotSetup();
 
         // BETA DELETED, as the editor deletes a square: the page's own square emptied, and the setup told
         page.addComponent(null, 3, 1);
@@ -1047,11 +1049,11 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
         assertNull(session.trains().getLocomotiveNameAt(beta), "precondition: the delete forgot nothing");
 
         // CANCEL: the setup put back as the editor opened it, then the reset's fold of the railway running
-        assertTrue(session.restoreSetup(asOpened), "precondition: Cancel could not put the setup back");
+        assertTrue(session.edits().restoreSetup(asOpened), "precondition: Cancel could not put the setup back");
 
         assertEquals(session.trains().getLocomotiveNameAt(beta), "A1 train", "precondition: Cancel did not put the train back");
 
-        session.captureFromLayout(running.toString());
+        session.fold().captureFromLayout(running.toString());
 
         assertEquals(session.trains().getLocomotiveNameAt(beta), "A1 train", "the fold after a Cancel erased the train the Cancel"
             + " had put back on a square deleted and restored (RSA7-A1)");
@@ -1071,7 +1073,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
     {
         twoPagesWithATimetable("C2 deleted");
 
-        org.json.JSONArray stored = new org.json.JSONArray(String.valueOf(session.getGlobal("timetable")));
+        org.json.JSONArray stored = new org.json.JSONArray(String.valueOf(session.fold().getGlobal("timetable")));
 
         // THE RAILWAY RUNNING WITHOUT THE PAGE'S ENTRY, deleted on the Auto tab
         org.json.JSONObject running = runningWith(session, stored.getJSONObject(0));
@@ -1080,7 +1082,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
         session.setPageExcluded("second", true);
         session.save();
         session.checks().check();
-        session.captureFromLayout(running.toString());
+        session.fold().captureFromLayout(running.toString());
 
         // BACK IN, AS THE EDITOR'S BOX DOES IT: the page, and the rebuild
         session.setPageExcluded("second", false);
@@ -1101,7 +1103,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
     {
         String[][] legs = twoPagesWithATimetable("aside read");
 
-        org.json.JSONArray stored = new org.json.JSONArray(String.valueOf(session.getGlobal("timetable")));
+        org.json.JSONArray stored = new org.json.JSONArray(String.valueOf(session.fold().getGlobal("timetable")));
 
         assertEquals(stored.length(), 2, "precondition: the timetable is not two entries");
 
@@ -1177,9 +1179,9 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
             new org.json.JSONArray().put(new org.json.JSONArray().put("C1 y").put("C1 z"))));
 
         // THE UNDO POINT, and Ctrl+Z with nothing between
-        java.util.Map<String, Object> undoPoint = session.snapshotPage("main");
+        java.util.Map<String, Object> undoPoint = session.edits().snapshotPage("main");
 
-        session.restorePage("main", undoPoint);
+        session.edits().restorePage("main", undoPoint);
 
         org.json.JSONObject now = session.getStore().getConfiguration(session.getStore().getActiveConfiguration())
             .getJSONObject("points");
@@ -1224,18 +1226,18 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
         built.put("timetable", aTimetableOf(legs.toArray(new String[0][])));
 
         // WITH NOTHING RENAMED
-        session.captureTheRailwaysSettings(built.toString(), "no chain", null);
+        session.fold().captureTheRailwaysSettings(built.toString(), "no chain", null);
 
-        assertTrue(built.getJSONArray("timetable").similar(new org.json.JSONArray(String.valueOf(session.getGlobal("timetable")))),
-            "a fold with nothing renamed changed the railway's names: " + session.getGlobal("timetable"));
+        assertTrue(built.getJSONArray("timetable").similar(new org.json.JSONArray(String.valueOf(session.fold().getGlobal("timetable")))),
+            "a fold with nothing renamed changed the railway's names: " + session.fold().getGlobal("timetable"));
 
         // AND WITH A PLAIN RENAME the railway has not caught up with
         session.stations().setPointName(beta, "Bravo");
 
-        session.captureTheRailwaysSettings(built.toString(), "no chain", null);
+        session.fold().captureTheRailwaysSettings(built.toString(), "no chain", null);
 
-        assertTrue(built.getJSONArray("timetable").similar(new org.json.JSONArray(String.valueOf(session.getGlobal("timetable")))),
-            "a fold with no chain changed the railway's names: " + session.getGlobal("timetable"));
+        assertTrue(built.getJSONArray("timetable").similar(new org.json.JSONArray(String.valueOf(session.fold().getGlobal("timetable")))),
+            "a fold with no chain changed the railway's names: " + session.fold().getGlobal("timetable"));
 
         session.rebuild();
 
@@ -1349,7 +1351,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
             + session.stations().facingsFor(doubleCurve));
 
         // THE FOLD
-        session.captureTheRailwaysSettings(built.toString(), "facing", null);
+        session.fold().captureTheRailwaysSettings(built.toString(), "facing", null);
 
         String taken = legOf(session, 0)[1];
 
@@ -1361,7 +1363,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
     /** The leg of one entry of the configuration's stored timetable. */
     private static String[] legOf(AutonomySession of, int entry)
     {
-        org.json.JSONObject leg = new org.json.JSONArray(String.valueOf(of.getGlobal("timetable")))
+        org.json.JSONObject leg = new org.json.JSONArray(String.valueOf(of.fold().getGlobal("timetable")))
             .getJSONObject(entry).getJSONArray("path").getJSONObject(0);
 
         return new String[] {leg.getString("start"), leg.getString("end")};

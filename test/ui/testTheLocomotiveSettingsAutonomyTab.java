@@ -290,7 +290,7 @@ public class testTheLocomotiveSettingsAutonomyTab
             save();
 
             assertTrue(train.isAutonomyPaused(), "unticking Active did not pause the train");
-            assertTrue(Components.onTheEventThread(() -> session.getPausedLocomotives().contains(TRAIN)),
+            assertTrue(Components.onTheEventThread(() -> session.fold().getPausedLocomotives().contains(TRAIN)),
                 "unticking Active did not reach the setup");
 
             support.StandingTrain.reloadWithoutFolding(ui, configuration);
@@ -323,7 +323,7 @@ public class testTheLocomotiveSettingsAutonomyTab
     {
         startFrom(4, false, null, null);
 
-        String before = Components.onTheEventThread(() -> session.snapshotSetup().toString());
+        String before = Components.onTheEventThread(() -> session.edits().snapshotSetup().toString());
 
         openTheTab();
         setTheTab(9, true, 2, 2, false);
@@ -335,7 +335,7 @@ public class testTheLocomotiveSettingsAutonomyTab
         assertTrue(Components.waitFor(() -> SettingsWindow.showing() == null, 8000), "Cancel did not close the window");
         assertEquals(values(), "4 false null null", "Cancel wrote the tab onto the train");
         assertFalse(train.isAutonomyPaused(), "Cancel paused the train");
-        assertEquals(Components.onTheEventThread(() -> session.snapshotSetup().toString()), before, "Cancel wrote the setup");
+        assertEquals(Components.onTheEventThread(() -> session.edits().snapshotSetup().toString()), before, "Cancel wrote the setup");
     }
 
     /**

@@ -651,14 +651,14 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
 
         assertEquals(session.captions().getCaptionTarget(plaque), station, "precondition: the plaque is up");
 
-        java.util.Map<String, Object> before = session.snapshotPage("main");
+        java.util.Map<String, Object> before = session.edits().snapshotPage("main");
 
         // what deleting the captioned square does
         session.captions().forgetCaptionsAt(station);
 
         assertNull(session.captions().getCaptionTarget(plaque), "precondition: and then it is not");
 
-        session.restorePage("main", before);
+        session.edits().restorePage("main", before);
 
         assertEquals(session.captions().getCaptionTarget(plaque), station,
             "undo brought the platform back without its name");
@@ -680,14 +680,14 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
         session.stations().setStation(station, true);
         session.captions().setCaption(first, station);
 
-        java.util.Map<String, Object> before = session.snapshotPage("main");
+        java.util.Map<String, Object> before = session.edits().snapshotPage("main");
 
         session.captions().setCaption(later, station);
 
         assertNull(session.captions().getCaptionTarget(first),
             "precondition: one station, one caption - the second move took the first down");
 
-        session.restorePage("main", before);
+        session.edits().restorePage("main", before);
 
         assertEquals(session.captions().getCaptionTarget(first), station);
 
@@ -715,9 +715,9 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
         // MUTATION this catches: make snapshotPage/restorePage ignore the page argument (act on every
         // page's captions) - restoring an unrelated, empty page's snapshot would then wipe the caption
         // on "main", which is exactly the cross-page undo this test exists to rule out.
-        java.util.Map<String, Object> elsewhereSnapshot = session.snapshotPage("elsewhere");
+        java.util.Map<String, Object> elsewhereSnapshot = session.edits().snapshotPage("elsewhere");
 
-        session.restorePage("elsewhere", elsewhereSnapshot);
+        session.edits().restorePage("elsewhere", elsewhereSnapshot);
 
         assertEquals(session.captions().getCaptionTarget(plaque), station,
             "restoring an unrelated page's snapshot reached into a page nobody was editing");

@@ -423,7 +423,7 @@ public class testADeclinedSetupEditSaysSoAndSurvivesTheExit
 
         final Object lengthWas = session.stations().getPointProperty(station, "maxTrainLength");
 
-        final String tableWas = session.getGlobal("timetable");
+        final String tableWas = session.fold().getGlobal("timetable");
 
         final int railwayEntriesWas = railway.getTimetable().size();
 
@@ -505,7 +505,7 @@ public class testADeclinedSetupEditSaysSoAndSurvivesTheExit
                 toSquare)), train, "the fold while the setup is newer wrote nothing of where the run left " + train
                 + " (RSA20-A1)");
 
-            assertEquals(session.getGlobal("maxDelay"), String.valueOf(delayWas + 3), "the fold while the setup is newer"
+            assertEquals(session.fold().getGlobal("maxDelay"), String.valueOf(delayWas + 3), "the fold while the setup is newer"
                 + " wrote nothing of the railway's settings (RSA20-A1)");
 
             assertEquals(entriesInTheSetup(), entries, "the fold while the setup is newer wrote nothing of the timetable"
@@ -528,7 +528,7 @@ public class testADeclinedSetupEditSaysSoAndSurvivesTheExit
 
             Components.drain(3);
 
-            assertEquals(session.getGlobal("maxDelay"), String.valueOf(delayWas + 4), "the exit's fold while the setup is"
+            assertEquals(session.fold().getGlobal("maxDelay"), String.valueOf(delayWas + 4), "the exit's fold while the setup is"
                 + " newer wrote nothing of the railway's settings (RSA20-A1)");
 
             assertEquals(String.valueOf(session.stations().getPointProperty(station, "maxTrainLength")), "9", "the exit's fold took"
@@ -570,7 +570,7 @@ public class testADeclinedSetupEditSaysSoAndSurvivesTheExit
 
         final int delayWas = railway.getMaxDelay();
 
-        final String tableWas = session.getGlobal("timetable");
+        final String tableWas = session.fold().getGlobal("timetable");
 
         // AN ENTRY A RUN CAPTURED, on the railway alone
         final int entries = captureAnEntry(railway);
@@ -640,7 +640,7 @@ public class testADeclinedSetupEditSaysSoAndSurvivesTheExit
     {
         final String active = session.getStore().getActiveConfiguration();
         final String key = "timetableSequential";
-        final String was = session.getGlobal(key);
+        final String was = session.fold().getGlobal(key);
 
         try
         {
@@ -649,7 +649,7 @@ public class testADeclinedSetupEditSaysSoAndSurvivesTheExit
             {
                 try
                 {
-                    session.setGlobal(key, true);
+                    session.fold().setGlobal(key, true);
                 }
                 catch (java.io.IOException e)
                 {
@@ -663,7 +663,7 @@ public class testADeclinedSetupEditSaysSoAndSurvivesTheExit
 
             final org.traincontrol.automation.Layout railway = model.getAutoLayout();
 
-            assertTrue(org.traincontrol.automationui.AutonomySession.globalsOf(
+            assertTrue(org.traincontrol.automationui.RailwayFold.globalsOf(
                 new org.json.JSONObject(railway.toJSON())).optBoolean(key), "precondition: the railway was not built"
                 + " sequential");
 
@@ -677,9 +677,9 @@ public class testADeclinedSetupEditSaysSoAndSurvivesTheExit
             Components.drain(3);
 
             assertTrue(model.getAutoLayout() != railway, "precondition: the railway was not rebuilt");
-            assertFalse(org.traincontrol.automationui.AutonomySession.globalsOf(new org.json.JSONObject(model.getAutoLayout()
+            assertFalse(org.traincontrol.automationui.RailwayFold.globalsOf(new org.json.JSONObject(model.getAutoLayout()
                 .toJSON())).has(key), "the sequential flag, turned off on the railway, is back on after a rebuild from the setup");
-            assertEquals(session.getGlobal(key), null, "the setup still has the sequential flag on after a rebuild that"
+            assertEquals(session.fold().getGlobal(key), null, "the setup still has the sequential flag on after a rebuild that"
                 + " folded the railway's settings");
         }
         finally
@@ -699,7 +699,7 @@ public class testADeclinedSetupEditSaysSoAndSurvivesTheExit
     {
         final String active = session.getStore().getActiveConfiguration();
 
-        final String atomicWas = session.getGlobal("atomicRoutes");
+        final String atomicWas = session.fold().getGlobal("atomicRoutes");
 
         // A TRAIN WITH NO LENGTH, which is what makes the load turn them on
         String standing = null;
@@ -723,7 +723,7 @@ public class testADeclinedSetupEditSaysSoAndSurvivesTheExit
             {
                 try
                 {
-                    session.setGlobal("atomicRoutes", false);
+                    session.fold().setGlobal("atomicRoutes", false);
                 }
                 catch (java.io.IOException e)
                 {
@@ -747,7 +747,7 @@ public class testADeclinedSetupEditSaysSoAndSurvivesTheExit
 
             assertTrue(model.getAutoLayout() != railway, "precondition: the railway was not rebuilt");
 
-            assertEquals(session.getGlobal("atomicRoutes"), "false", "the rebuild folded the atomic routes the load turned"
+            assertEquals(session.fold().getGlobal("atomicRoutes"), "false", "the rebuild folded the atomic routes the load turned"
                 + " on itself into the setup, as though the operator had chosen them (RSA21-C1, MT-470)");
         }
         finally
@@ -791,7 +791,7 @@ public class testADeclinedSetupEditSaysSoAndSurvivesTheExit
     /** How many timetable entries the setup holds. */
     private static int entriesInTheSetup()
     {
-        String stored = session.getGlobal("timetable");
+        String stored = session.fold().getGlobal("timetable");
 
         return stored == null ? 0 : new org.json.JSONArray(stored).length();
     }

@@ -67,7 +67,7 @@ public class testTheTrainWindow
 
         assertNotNull(session, "no autonomy setup on this railway");
 
-        asOpened = Components.onTheEventThread(() -> session.snapshotSetup());
+        asOpened = Components.onTheEventThread(() -> session.edits().snapshotSetup());
     }
 
     @AfterClass(alwaysRun = true)
@@ -467,7 +467,7 @@ public class testTheTrainWindow
     {
         AutonomyEditorPanel panel = theEditorsPanel();
 
-        String before = session.snapshotSetup().toString();
+        String before = session.edits().snapshotSetup().toString();
 
         StationSettingsWindow window = StationDoors.openTrain(panel, aSquareWithATrain());
 
@@ -475,7 +475,7 @@ public class testTheTrainWindow
 
         Components.settle();
 
-        assertEquals(session.snapshotSetup().toString(), before, "looking at a train changed the setup");
+        assertEquals(session.edits().snapshotSetup().toString(), before, "looking at a train changed the setup");
 
         assertFalse(panel.isDirty(), "looking at a train dirtied the setup");
     }
@@ -1198,7 +1198,7 @@ public class testTheTrainWindow
         {
             train.setAutonomyPaused(true);
 
-            assertFalse(session.getPausedLocomotives().contains(train.getName()), "precondition: the setup knows of the pause");
+            assertFalse(session.fold().getPausedLocomotives().contains(train.getName()), "precondition: the setup knows of the pause");
 
             JPopupMenu menu = Components.onTheEventThread(() -> panel.buildTileMenu(square, null));
 
@@ -1269,7 +1269,7 @@ public class testTheTrainWindow
 
             assertTrue(StationDoors.live(window, "train.active"), "Active is gray during a run");
 
-            String before = session.snapshotSetup().toString();
+            String before = session.edits().snapshotSetup().toString();
 
             Locomotive train = model.getLocByName(session.trains().getLocomotiveNameAt(standing));
 
@@ -1279,7 +1279,7 @@ public class testTheTrainWindow
             {
                 assertTrue(train.isAutonomyPaused(), "unticking Active during a run did not pause the train");
 
-                assertEquals(session.snapshotSetup().toString(), before, "pausing a train during a run edited the setup");
+                assertEquals(session.edits().snapshotSetup().toString(), before, "pausing a train during a run edited the setup");
             }
             finally
             {
@@ -1315,12 +1315,12 @@ public class testTheTrainWindow
     /** A press of Active during a run: whether the train alone is paused after it, and the setup as it was. */
     private static void pressActive(StationSettingsWindow window, Locomotive train, boolean pauses) throws Exception
     {
-        String before = Components.onTheEventThread(() -> session.snapshotSetup().toString());
+        String before = Components.onTheEventThread(() -> session.edits().snapshotSetup().toString());
 
         StationDoors.press(window, "train.active", message -> null);
 
         assertEquals(train.isAutonomyPaused(), pauses, "Active's press on the train alone, run on");
-        assertEquals(Components.onTheEventThread(() -> session.snapshotSetup().toString()), before,
+        assertEquals(Components.onTheEventThread(() -> session.edits().snapshotSetup().toString()), before,
             "Active's press wrote to the setup");
     }
 
@@ -1449,7 +1449,7 @@ public class testTheTrainWindow
                 assertTrue(Components.waitFor(() -> Components.onTheEventThread(window::isReadOnly) == runs, 5000),
                     "the window's read-only state does not follow the route");
 
-                String before = Components.onTheEventThread(() -> session.snapshotSetup().toString());
+                String before = Components.onTheEventThread(() -> session.edits().snapshotSetup().toString());
 
                 for (String door : new String[] {"diagram", "window"})
                 {
@@ -1467,12 +1467,12 @@ public class testTheTrainWindow
                         assertTrue(Components.waitFor(() -> train.isAutonomyPaused() == pause, 5000), what
                             + " left the train " + (pause ? "going" : "paused"));
                         assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> session
-                            .getPausedLocomotives().contains(name) == (pause && !runs)), 5000), what + ": the setup's"
-                            + " paused list is " + session.getPausedLocomotives());
+                            .fold().getPausedLocomotives().contains(name) == (pause && !runs)), 5000), what + ": the setup's"
+                            + " paused list is " + session.fold().getPausedLocomotives());
 
                         if (runs)
                         {
-                            assertEquals(Components.onTheEventThread(() -> session.snapshotSetup().toString()), before,
+                            assertEquals(Components.onTheEventThread(() -> session.edits().snapshotSetup().toString()), before,
                                 what + " edited the setup");
                         }
                     }
@@ -1648,7 +1648,7 @@ public class testTheTrainWindow
 
         assertTrue(StationDoors.live(window, "station.fullAutonomy"), "precondition: the box is gray");
 
-        String before = Components.onTheEventThread(() -> session.snapshotSetup().toString());
+        String before = Components.onTheEventThread(() -> session.edits().snapshotSetup().toString());
 
         try
         {
@@ -1664,7 +1664,7 @@ public class testTheTrainWindow
 
             StationDoors.press(window, "station.fullAutonomy", message -> null);
 
-            assertEquals(Components.onTheEventThread(() -> session.snapshotSetup().toString()), before,
+            assertEquals(Components.onTheEventThread(() -> session.edits().snapshotSetup().toString()), before,
                 "a press after a load wrote to the setup the window opened on");
             assertFalse(Components.onTheEventThread(window::isShowing), "the window stayed open on a setup no longer loaded");
         }
@@ -1700,13 +1700,13 @@ public class testTheTrainWindow
         assertTrue(Components.onTheEventThread(window::isShowing), "precondition: the editor closed the window");
         assertTrue(StationDoors.live(window, "station.fullAutonomy"), "precondition: the box is gray");
 
-        String before = Components.onTheEventThread(() -> session.snapshotSetup().toString());
+        String before = Components.onTheEventThread(() -> session.edits().snapshotSetup().toString());
 
         java.util.List<String> said = StationDoors.press(window, "station.fullAutonomy", message -> null);
 
         assertEquals(said, java.util.Collections.singletonList(I18n.t("autosetup.ui.menuEditorOpen")),
             "the press was not refused for the open editor");
-        assertEquals(Components.onTheEventThread(() -> session.snapshotSetup().toString()), before,
+        assertEquals(Components.onTheEventThread(() -> session.edits().snapshotSetup().toString()), before,
             "a press with the editor open wrote to the setup");
 
         SwingUtilities.invokeAndWait(window::dispose);
@@ -4867,7 +4867,7 @@ public class testTheTrainWindow
 
         String name = aTrainOffTheRailway();
 
-        org.json.JSONObject opened = Components.onTheEventThread(() -> session.snapshotSetup());
+        org.json.JSONObject opened = Components.onTheEventThread(() -> session.edits().snapshotSetup());
 
         String nameBefore = where(name);
         String stationBefore = station(empty);
@@ -4883,7 +4883,7 @@ public class testTheTrainWindow
             assertEquals(station(empty), stationBefore, "Cancel did not bring the station back as the editor opened it");
             assertEquals(where(name), nameBefore, "Cancel did not take the placed train back off");
             // Of this train only: the closing fold writes in what earlier claims left standing on the railway alone
-            assertEquals(mentions(Components.onTheEventThread(() -> session.snapshotSetup()), name), mentions(opened, name),
+            assertEquals(mentions(Components.onTheEventThread(() -> session.edits().snapshotSetup()), name), mentions(opened, name),
                 "Cancel left something of the placement in the setup");
         }
         finally
@@ -5453,7 +5453,7 @@ public class testTheTrainWindow
      * Ctrl+Z in the track editor puts back the page's setup as it was before the edit, but a train turned on the
      * throttle meanwhile keeps its facing.
      *
-     * MUTATION: drop the turning loop at the end of `AutonomySession.restorePage`, and Ctrl+Z turns it back.
+     * MUTATION: drop the turning loop at the end of `SessionEdits.restorePage`, and Ctrl+Z turns it back.
      */
     @Test(timeOut = 300000)
     public void testTheTrackEditorsUndoKeepsAThrottleTurn() throws Exception
@@ -5642,7 +5642,7 @@ public class testTheTrainWindow
     /**
      * The track editor deletes the square under a train, the throttle reverses it, Ctrl+Z: it is back turned round.
      *
-     * MUTATION: in `AutonomySession.restorePage`, turn the trains before `touched()`, and Ctrl+Z puts it back facing as
+     * MUTATION: in `SessionEdits.restorePage`, turn the trains before `touched()`, and Ctrl+Z puts it back facing as
      * before.
      */
     @Test(timeOut = 300000)
@@ -5655,7 +5655,7 @@ public class testTheTrainWindow
      * The track editor moves the station square under a train, the throttle reverses it, Ctrl+Z: it is back on the
      * square it stood on, turned round.
      *
-     * MUTATION: in `AutonomySession.restorePage`, turn the trains before `touched()`, and Ctrl+Z puts it back facing as
+     * MUTATION: in `SessionEdits.restorePage`, turn the trains before `touched()`, and Ctrl+Z puts it back facing as
      * before.
      */
     @Test(timeOut = 300000)

@@ -338,7 +338,7 @@ public class testAllowedTrainsPerSide
     @Test(timeOut = 120000)
     public void testTheLinesXOnASquareNeverSetWritesNothing() throws Exception
     {
-        assertTrue(Components.onTheEventThread(() -> !session.snapshotSetup().toString().contains("\"" + approach.getPage()
+        assertTrue(Components.onTheEventThread(() -> !session.edits().snapshotSetup().toString().contains("\"" + approach.getPage()
             + ":" + approach.getX() + "," + approach.getY() + "\"")), "precondition: Approach has an entry in the setup");
 
         String never = setup();
@@ -932,7 +932,7 @@ public class testAllowedTrainsPerSide
     {
         return Components.onTheEventThread(() ->
         {
-            org.json.JSONObject setup = new org.json.JSONObject(session.snapshotSetup().toString());
+            org.json.JSONObject setup = new org.json.JSONObject(session.edits().snapshotSetup().toString());
             org.json.JSONObject all = setup.getJSONObject("configurations");
 
             for (String each : all.keySet())
@@ -948,7 +948,7 @@ public class testAllowedTrainsPerSide
 
     private static String setup()
     {
-        return Components.onTheEventThread(() -> session.snapshotSetup().toString());
+        return Components.onTheEventThread(() -> session.edits().snapshotSetup().toString());
     }
 
     private static Object shown(java.awt.Component window, String name)

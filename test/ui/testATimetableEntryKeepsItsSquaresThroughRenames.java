@@ -75,7 +75,7 @@ public class testATimetableEntryKeepsItsSquaresThroughRenames
 
         theConfigurationIsLoaded();
 
-        asFound = session.snapshotSetup();
+        asFound = session.edits().snapshotSetup();
     }
 
     /** A gesture's rebuild and its fold run only with a configuration loaded. */
@@ -122,7 +122,7 @@ public class testATimetableEntryKeepsItsSquaresThroughRenames
 
         SwingUtilities.invokeAndWait(() ->
         {
-            session.restoreSetup(asFound);
+            session.edits().restoreSetup(asFound);
 
             ui.rebuildRunningLayoutFromSetup();
         });
@@ -754,7 +754,7 @@ public class testATimetableEntryKeepsItsSquaresThroughRenames
 
     private static org.json.JSONArray storedTimetable(AutonomySession of)
     {
-        return new org.json.JSONArray(String.valueOf(of.getGlobal("timetable")));
+        return new org.json.JSONArray(String.valueOf(of.fold().getGlobal("timetable")));
     }
 
     private static String[] firstLegOf(org.json.JSONArray table)

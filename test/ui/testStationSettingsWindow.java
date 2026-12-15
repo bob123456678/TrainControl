@@ -1221,7 +1221,7 @@ public class testStationSettingsWindow
         assertFalse(session.stations().isStopOnly(square), "both on still stops every train");
 
         // Both on again is what an untouched station stores, so an edit undone by hand leaves no mark
-        assertTrue(session.snapshotSetup().similar(asOpened), "both on again left a mark in the setup");
+        assertTrue(session.edits().snapshotSetup().similar(asOpened), "both on again left a mark in the setup");
 
         StationDoors.press(window, "station.stops");
         StationDoors.current(window);
@@ -3644,7 +3644,7 @@ public class testStationSettingsWindow
 
         Components.settle();
 
-        assertTrue(session.snapshotSetup().similar(asOpened), "something typed was committed over what Cancel put back");
+        assertTrue(session.edits().snapshotSetup().similar(asOpened), "something typed was committed over what Cancel put back");
 
         assertNull(StationDoors.showing(StationSettingsWindow.class), "the window outlived the editor it hung off");
     }
@@ -3700,7 +3700,7 @@ public class testStationSettingsWindow
                 StationDoors.press(window, "station.preset." + preset.name());
                 StationDoors.current(window);
 
-                org.json.JSONObject byButton = Components.onTheEventThread(() -> session.snapshotSetup());
+                org.json.JSONObject byButton = Components.onTheEventThread(() -> session.edits().snapshotSetup());
 
                 startFrom(square, closed);
 
@@ -3709,7 +3709,7 @@ public class testStationSettingsWindow
                 setByHand(window, preset);
                 StationDoors.current(window);
 
-                org.json.JSONObject byHand = Components.onTheEventThread(() -> session.snapshotSetup());
+                org.json.JSONObject byHand = Components.onTheEventThread(() -> session.edits().snapshotSetup());
 
                 assertTrue(byButton.similar(byHand), preset + (closed ? " from a closed square" : "")
                     + " differs from setting it by hand");
@@ -3773,7 +3773,7 @@ public class testStationSettingsWindow
         StationDoors.press(window, "station.preset.TERMINUS");
         StationDoors.current(window);
 
-        assertFalse(session.snapshotSetup().similar(asOpened), "precondition: the preset changed nothing");
+        assertFalse(session.edits().snapshotSetup().similar(asOpened), "precondition: the preset changed nothing");
 
         AbstractButton cancel = Components.withText(editor, I18n.t("ui.cancel"));
 
@@ -3785,7 +3785,7 @@ public class testStationSettingsWindow
 
         Components.settle();
 
-        assertTrue(session.snapshotSetup().similar(asOpened), "Cancel did not put the setup back");
+        assertTrue(session.edits().snapshotSetup().similar(asOpened), "Cancel did not put the setup back");
     }
 
     /**
@@ -5451,7 +5451,7 @@ public class testStationSettingsWindow
 
         chooseDepartTowardA(StationDoors.open(panel, square), square, onlyRoad(square));
 
-        assertFalse(session.snapshotSetup().similar(asOpened), "precondition: May depart changed nothing");
+        assertFalse(session.edits().snapshotSetup().similar(asOpened), "precondition: May depart changed nothing");
 
         StationDoors.pressAndAnswer(Components.withText(editor, I18n.t("ui.cancel")), message -> Answering.pressAt(0));
 
@@ -5459,7 +5459,7 @@ public class testStationSettingsWindow
 
         Components.settle();
 
-        assertTrue(session.snapshotSetup().similar(asOpened), "Cancel did not put May depart back");
+        assertTrue(session.edits().snapshotSetup().similar(asOpened), "Cancel did not put May depart back");
     }
 
     /**
@@ -7761,7 +7761,7 @@ public class testStationSettingsWindow
 
         TileKey[] found = aLineThatCarriesOn();
         org.traincontrol.automationui.TilePorts.Side side = sideBetween(found[0], found[1]);
-        org.json.JSONObject start = Components.onTheEventThread(() -> session.snapshotSetup());
+        org.json.JSONObject start = Components.onTheEventThread(() -> session.edits().snapshotSetup());
         Set<TileKey> further = Components.onTheEventThread(() ->
             session.directions().alongTheLine(found[1], onlyRoad(found[1]), Direction.BOTH).keySet());
 
@@ -7771,7 +7771,7 @@ public class testStationSettingsWindow
 
         Components.onTheEventThread(() -> session.directions().setRunDirection(found[1], onlyRoad(found[1]), Direction.BOTH, true));
         for (TileKey each : further) wanted.put(each, armsInForce(each));
-        Components.onTheEventThread(() -> session.restoreSetup(start));
+        Components.onTheEventThread(() -> session.edits().restoreSetup(start));
 
         StationSettingsWindow window = openedFromTheDiagramsMenu(found[0]);
         Set<TileKey> lit = new LinkedHashSet<>();
@@ -9203,7 +9203,7 @@ public class testStationSettingsWindow
 
     private static String setup()
     {
-        return Components.onTheEventThread(() -> session.snapshotSetup().toString());
+        return Components.onTheEventThread(() -> session.edits().snapshotSetup().toString());
     }
 
     /** Every file in the sandbox and when it last changed. */
@@ -10328,7 +10328,7 @@ public class testStationSettingsWindow
     {
         Components.onTheEventThread(() ->
         {
-            session.restoreSetup(asOpened);
+            session.edits().restoreSetup(asOpened);
 
             if (closed) session.stations().setPointProperty(square, "active", Boolean.FALSE);
 

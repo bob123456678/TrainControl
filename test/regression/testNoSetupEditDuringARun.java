@@ -2570,7 +2570,7 @@ public class testNoSetupEditDuringARun
             // AN ENTRY ON THE PAGE, and the railway built with it
             String[] leg = switchOffTheLinkAndFindALegOn(session, page);
 
-            org.json.JSONArray stored = new org.json.JSONArray(String.valueOf(session.getGlobal("timetable")));
+            org.json.JSONArray stored = new org.json.JSONArray(String.valueOf(session.fold().getGlobal("timetable")));
 
             assertTrue(stored.length() > 0, "precondition: the frozen railway keeps no timetable");
 
@@ -2583,7 +2583,7 @@ public class testNoSetupEditDuringARun
                 .put("path", new org.json.JSONArray().put(new org.json.JSONObject().put("start", leg[0])
                 .put("end", leg[1]))));
 
-            session.setGlobal("timetable", stored);
+            session.fold().setGlobal("timetable", stored);
 
             answeringYes(() -> ui.rebuildRunningLayoutFromSetup());
 
@@ -2603,7 +2603,7 @@ public class testNoSetupEditDuringARun
             assertFalse(now.getStore().getExcludedPages().contains(page), "precondition: the menu did not tick " + page
                 + " back in");
 
-            String kept = String.valueOf(now.getGlobal("timetable"));
+            String kept = String.valueOf(now.fold().getGlobal("timetable"));
 
             assertTrue(kept.contains("\"" + leg[0] + "\"") && kept.contains("\"" + leg[1] + "\""), "the entry on " + page
                 + " (" + entry + ") was lost when the page was ticked back in from the Autonomy menu (RSA8-B1): " + kept);
@@ -2974,7 +2974,7 @@ public class testNoSetupEditDuringARun
             // AN ENTRY ON THE PAGE, FIRST, for the train of the railway's own entry - which stands where that one starts
             String[] leg = switchOffTheLinkAndFindALegOn(session, page);
 
-            org.json.JSONArray stored = new org.json.JSONArray(String.valueOf(session.getGlobal("timetable")));
+            org.json.JSONArray stored = new org.json.JSONArray(String.valueOf(session.fold().getGlobal("timetable")));
 
             assertTrue(stored.length() > 0, "precondition: the frozen railway keeps no timetable");
 
@@ -2985,7 +2985,7 @@ public class testNoSetupEditDuringARun
 
             for (int i = 0; i < stored.length(); i++) table.put(stored.get(i));
 
-            session.setGlobal("timetable", table);
+            session.fold().setGlobal("timetable", table);
 
             answeringYes(() -> ui.rebuildRunningLayoutFromSetup());
 

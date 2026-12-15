@@ -293,10 +293,10 @@ public class testAutonomySetup
         assertEquals(setup.getMaxDelay(), 20);
         assertEquals(setup.getDefaultLocSpeed(), 40);
         assertEquals(setup.getPreArrivalSpeedReduction(), 30);
-        assertEquals(session.getGlobal("preArrivalSpeedReduction"), "0.3");
+        assertEquals(session.fold().getGlobal("preArrivalSpeedReduction"), "0.3");
         assertEquals(setup.getMaxActiveTrains(), 2, "a negative number keeps the setting, as the Layout setter does");
         assertEquals(setup.getPrioritizeAfterMinutes(), 2);
-        assertEquals(session.getGlobal("maxLocInactiveSeconds"), "120");
+        assertEquals(session.fold().getGlobal("maxLocInactiveSeconds"), "120");
         assertEquals(setup.getPathPreference(), Layout.PathPreference.values()[1]);
         assertEquals(setup.getMaxLatency(), 0, "under 100 milliseconds is off");
         assertFalse(setup.isTurnOnFunctionsOnDeparture());
@@ -884,7 +884,7 @@ public class testAutonomySetup
         assertEquals(setup.getPausedLocomotives(), Collections.singleton("BR 111"), "the run refused the pause");
         AutonomySession read = new AutonomySession(folder);
         read.open(Collections.emptyList());
-        assertEquals(read.getPausedLocomotives(), Collections.singleton("BR 111"), "not saved");
+        assertEquals(read.fold().getPausedLocomotives(), Collections.singleton("BR 111"), "not saved");
 
         host.editing = I18n.t("autosetup.ui.menuEditorOpen");
         refused(() -> configure(() -> setup.setLocomotiveActive("BR 111", true)), IllegalStateException.class,

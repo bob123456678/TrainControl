@@ -71,7 +71,7 @@ final class SquareMaps
     /** Renames, in place, the Point names a configuration stores by name (timetable legs, standing trains). */
     static void renameStoredPoints(JSONObject configuration, java.util.function.UnaryOperator<String> rename)
     {
-        for (AutonomySession.NamedLeg leg : AutonomySession.legsOf(configuration))
+        for (SessionEdits.NamedLeg leg : SessionEdits.legsOf(configuration))
         {
             for (int end = 0; end < 2; end++)
             {

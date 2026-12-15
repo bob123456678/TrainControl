@@ -583,8 +583,8 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
 
         disk.open(support.LayoutSandbox.wiredPages(model));
 
-        org.json.JSONObject saved = disk.snapshotSetup();
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject saved = disk.edits().snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         for (String pick : new String[] {"guard", "Unavailable while", "tail"})
         {
@@ -601,17 +601,17 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
 
             keyOver(square, java.awt.event.KeyEvent.VK_DELETE, 0);
 
-            assertTrue(asFound.similar(session.snapshotSetup()), "Delete during a " + pick + " pick changed setup");
+            assertTrue(asFound.similar(session.edits().snapshotSetup()), "Delete during a " + pick + " pick changed setup");
 
             keyOver(empty, java.awt.event.KeyEvent.VK_V, InputEvent.CTRL_DOWN_MASK);
 
-            assertTrue(asFound.similar(session.snapshotSetup()), "Control+V during a " + pick + " pick changed setup");
+            assertTrue(asFound.similar(session.edits().snapshotSetup()), "Control+V during a " + pick + " pick changed setup");
 
             if (pick.equals("guard")) escapeAndDone();
             else invoke("cancelPendingGesture", null);
         }
 
-        assertTrue(saved.similar(saveAndReadBack().snapshotSetup()), "Save wrote a change made during a pick");
+        assertTrue(saved.similar(saveAndReadBack().edits().snapshotSetup()), "Save wrote a change made during a pick");
     }
 
     /**
@@ -758,7 +758,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
         pickTheGuardIn(settings);
 
         List<TileKey> guards = new ArrayList<>(session.guards().getProtectingSignals(station));
-        String arrows = Components.onTheEventThread(() -> String.valueOf(session.snapshotSetup().getJSONObject("shared")
+        String arrows = Components.onTheEventThread(() -> String.valueOf(session.edits().snapshotSetup().getJSONObject("shared")
             .opt("tileDirections")));
 
         assertFalse(guards.contains(signal), "precondition: " + signal + " already guards " + station);
@@ -781,7 +781,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
 
             assertTrue(Components.onTheEventThread(() -> session.guards().getProtectingSignals(station).contains(signal)),
                 "the click on the signal did not add it to the guard");
-            assertEquals(Components.onTheEventThread(() -> String.valueOf(session.snapshotSetup().getJSONObject("shared")
+            assertEquals(Components.onTheEventThread(() -> String.valueOf(session.edits().snapshotSetup().getJSONObject("shared")
                 .opt("tileDirections"))), arrows, "the click on the signal changed direction arrows");
         }
         finally

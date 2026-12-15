@@ -1121,7 +1121,7 @@ public class testACompulsoryTurnIsNotAQuestion
                 java.util.Arrays.asList(back), 0)));
 
             // THE EXIT AND THE NEXT START: the setup captures the railway, and the railway is built again from the setup
-            line.captureFromLayout(rail.toJSON());
+            line.fold().captureFromLayout(rail.toJSON());
 
             line.rebuild();
 

@@ -25,7 +25,7 @@ public class testSetupTrains
     private static final TileKey EAST = new TileKey("line", 5, 1);
 
     /** A saved setup of one straight line of sensors at 1, 3, 5 and 7, with stations at 3 and 5. */
-    private static AutonomySession aLine() throws Exception
+    static AutonomySession aLine() throws Exception
     {
         LayoutDiagram page = new LayoutDiagram("line", 8, 2, null, null);
 
@@ -154,7 +154,7 @@ public class testSetupTrains
         trains.turned("BR 111");
 
         Object then = trains.turnsSoFar();
-        JSONObject picture = session.snapshotSetup();
+        JSONObject picture = session.edits().snapshotSetup();
 
         for (String turned : new String[] {"ICE", "BR 103", "BR 103"}) trains.turned(turned);
 
@@ -164,7 +164,7 @@ public class testSetupTrains
 
         assertEquals(after.getJSONObject("configurations").getJSONObject("Trains").getJSONObject("points")
             .getJSONObject(WEST.toString()).getString(AutonomyBuilder.FACING), "W", "the picture's train was not turned");
-        assertTrue(session.restoreSetup(picture) && trains.getFacing(WEST) == Side.E, "the picture itself was turned");
+        assertTrue(session.edits().restoreSetup(picture) && trains.getFacing(WEST) == Side.E, "the picture itself was turned");
     }
 
     /**

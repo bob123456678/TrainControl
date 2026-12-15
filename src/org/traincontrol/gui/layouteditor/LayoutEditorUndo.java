@@ -38,7 +38,7 @@ final class LayoutEditorUndo
 
         return autonomy == null
             ? new java.util.LinkedHashMap<String, Object>()
-            : autonomy.snapshotPage(this.editor.layout.getName());
+            : autonomy.edits().snapshotPage(this.editor.layout.getName());
     }
 
     /**
@@ -54,7 +54,7 @@ final class LayoutEditorUndo
         AutonomySession autonomy = this.editor.parent.getAutonomySession();
         if (autonomy == null) return;
 
-        autonomy.restorePage(this.editor.layout.getName(), captions);
+        autonomy.edits().restorePage(this.editor.layout.getName(), captions);
 
         // And nothing outside the page: a snapshot taken before a shrink holds captions on the row and column the shrink
         // removed, and undo does not give those back (the page SIZE is not part of an undo entry).  Restored blind, the

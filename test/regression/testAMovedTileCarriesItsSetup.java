@@ -123,7 +123,7 @@ public class testAMovedTileCarriesItsSetup
         // WHAT THE EDITOR DOES ON THE WAY OUT, then THE SAVE.
         if (model.getAutoLayout() != null)
         {
-            session.captureFromLayout(model.getAutoLayout().toJSON(), active);
+            session.fold().captureFromLayout(model.getAutoLayout().toJSON(), active);
         }
 
         session.save();
@@ -182,7 +182,7 @@ public class testAMovedTileCarriesItsSetup
 
         if (model.getAutoLayout() != null)
         {
-            back.captureFromLayout(model.getAutoLayout().toJSON(), activeAgain);
+            back.fold().captureFromLayout(model.getAutoLayout().toJSON(), activeAgain);
         }
 
         back.save();

@@ -85,7 +85,7 @@ public class testTheFacingMenuIsAboutTheTrainThere
     @Test
     public void testAfterARunTheMenuTurnsTheTrainTheRailwayHasThere() throws Exception
     {
-        final org.json.JSONObject asFound = session.snapshotSetup();
+        final org.json.JSONObject asFound = session.edits().snapshotSetup();
         final LayoutEditor[] editor = new LayoutEditor[1];
 
         try
@@ -127,7 +127,7 @@ public class testTheFacingMenuIsAboutTheTrainThere
                 + " chosen");
 
             // And a train on no square, of the railway or the setup.
-            String setupText = session.snapshotSetup().toString();
+            String setupText = session.edits().snapshotSetup().toString();
             String onTheRailway = null;
 
             for (String name : model.getLocList())
@@ -217,7 +217,7 @@ public class testTheFacingMenuIsAboutTheTrainThere
                 SwingUtilities.invokeAndWait(() -> closing.dispose());
             }
 
-            session.restoreSetup(asFound);
+            session.edits().restoreSetup(asFound);
 
             SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup());
 
@@ -234,7 +234,7 @@ public class testTheFacingMenuIsAboutTheTrainThere
     @Test
     public void testWithNoWayOutTheMenuIsGreyedNotHidden() throws Exception
     {
-        final org.json.JSONObject asFound = session.snapshotSetup();
+        final org.json.JSONObject asFound = session.edits().snapshotSetup();
         final LayoutEditor[] editor = new LayoutEditor[1];
 
         try
@@ -265,7 +265,7 @@ public class testTheFacingMenuIsAboutTheTrainThere
                 + " square to stand a train on that nothing leads out of");
 
             // A locomotive placed nowhere, of the railway or the setup
-            String setupText = session.snapshotSetup().toString();
+            String setupText = session.edits().snapshotSetup().toString();
             String named = null;
 
             for (String name : model.getLocList())
@@ -326,7 +326,7 @@ public class testTheFacingMenuIsAboutTheTrainThere
                 SwingUtilities.invokeAndWait(() -> closing.dispose());
             }
 
-            session.restoreSetup(asFound);
+            session.edits().restoreSetup(asFound);
 
             SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup());
 
@@ -536,7 +536,7 @@ public class testTheFacingMenuIsAboutTheTrainThere
 
         final Locomotive loc = model.getLocByName(train);
 
-        final org.json.JSONObject asFound = session.snapshotSetup();
+        final org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         final boolean simulating = standOnTheApproach(running, at, train);
 
@@ -574,7 +574,7 @@ public class testTheFacingMenuIsAboutTheTrainThere
         {
             standDown(running, at, run, simulating);
 
-            session.restoreSetup(asFound);
+            session.edits().restoreSetup(asFound);
 
             SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup());
 

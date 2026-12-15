@@ -175,7 +175,7 @@ public final class TimetableTab
                     {
                         try
                         {
-                            keeping.clearTheTimetable();
+                            keeping.fold().clearTheTimetable();
                         }
                         catch (java.io.IOException e)
                         {

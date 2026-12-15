@@ -48,7 +48,7 @@ public class testATimetableAtRunTime
         model = scenario.getModel();
         model.stop();
         train = scenario.newTrain("Timetable train", 2301);
-        pristine = scenario.getSession().snapshotSetup();
+        pristine = scenario.getSession().edits().snapshotSetup();
     }
 
     @AfterClass(alwaysRun = true)
@@ -64,7 +64,7 @@ public class testATimetableAtRunTime
     {
         LOGGED.clear();
 
-        scenario.getSession().restoreSetup(new JSONObject(pristine.toString()));
+        scenario.getSession().edits().restoreSetup(new JSONObject(pristine.toString()));
     }
 
     /** The name of the Approach copy a train from WestEnd arrives on, by the rail. */
@@ -93,7 +93,7 @@ public class testATimetableAtRunTime
     /** The railway built from a setup holding exactly these entries as its timetable, the log cleared first. */
     private static Layout saved(JSONObject... entries) throws Exception
     {
-        scenario.getSession().setGlobal("timetable", new JSONArray(java.util.Arrays.asList(entries)));
+        scenario.getSession().fold().setGlobal("timetable", new JSONArray(java.util.Arrays.asList(entries)));
 
         LOGGED.clear();
 
@@ -105,7 +105,7 @@ public class testATimetableAtRunTime
     {
         String middle = middle();
 
-        scenario.getSession().setGlobal("timetable", new JSONArray()
+        scenario.getSession().fold().setGlobal("timetable", new JSONArray()
             .put(entry(train.getName(), 0, "WestEnd", middle))
             .put(entry(train.getName(), gap, middle, "MainPlatform")));
 
@@ -215,7 +215,7 @@ public class testATimetableAtRunTime
         {
             LOGGED.clear();
 
-            scenario.getSession().restoreSetup(new JSONObject(pristine.toString()));
+            scenario.getSession().edits().restoreSetup(new JSONObject(pristine.toString()));
 
             Layout railway = twoLegs(0);
 

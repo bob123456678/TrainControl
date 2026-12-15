@@ -2887,7 +2887,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         {
             try
             {
-                session.setLocomotivePaused(name, !active);
+                session.fold().setLocomotivePaused(name, !active);
             }
             catch (IOException cannotSave)
             {

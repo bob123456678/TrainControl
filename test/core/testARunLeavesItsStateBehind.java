@@ -159,7 +159,7 @@ public class testARunLeavesItsStateBehind
         switchTurnedAfterRun = scenario.getModel().getAccessoryByName(SWITCH).isTurned();
 
         // WHAT THE WINDOW DOES ON THE WAY OUT (`saveState`): the running layout folded into its configuration, and written
-        session.captureFromLayout(autonomy.toJSON());
+        session.fold().captureFromLayout(autonomy.toJSON());
         session.saveWithoutReconciling();
 
         AutonomySession reread = new AutonomySession(scenario.getFolder());
@@ -233,7 +233,7 @@ public class testARunLeavesItsStateBehind
             homeRun.stopLocomotives();
         }
 
-        session.captureFromLayout(homeRun.toJSON());
+        session.fold().captureFromLayout(homeRun.toJSON());
         session.saveWithoutReconciling();
 
         AutonomySession reread = new AutonomySession(scenario.getFolder());

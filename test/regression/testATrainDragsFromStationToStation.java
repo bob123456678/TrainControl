@@ -223,7 +223,7 @@ public class testATrainDragsFromStationToStation
 
         String train = session.trains().getLocomotiveNameAt(f.from);
 
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         Map<String, String> expected = placements();
 
@@ -260,7 +260,7 @@ public class testATrainDragsFromStationToStation
     {
         fixture(false);
 
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         java.util.List<TileKey[]> cases = casesToCompare();
 
@@ -368,7 +368,7 @@ public class testATrainDragsFromStationToStation
         String dragged = session.trains().getLocomotiveNameAt(f.from);
         String displaced = session.trains().getLocomotiveNameAt(f.to);
 
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         try
         {
@@ -421,7 +421,7 @@ public class testATrainDragsFromStationToStation
     {
         Fixture f = fixture(false);
 
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         String train = session.trains().getLocomotiveNameAt(f.from);
 
@@ -437,7 +437,7 @@ public class testATrainDragsFromStationToStation
             assertEquals(session.trains().getLocomotiveNameAt(f.to), train, "a press on a train between pictures did not drag it");
 
             assertEquals(asFound.getJSONObject("shared").optJSONObject("captions").toString(),
-                session.snapshotSetup().getJSONObject("shared").optJSONObject("captions").toString(),
+                session.edits().snapshotSetup().getJSONObject("shared").optJSONObject("captions").toString(),
                 "the press fell to the station caption and moved it");
         }
         finally
@@ -462,7 +462,7 @@ public class testATrainDragsFromStationToStation
     {
         Fixture f = fixture(false);
 
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         final Object panel = AutonomyEditorPanel.of(editor);
 
@@ -549,7 +549,7 @@ public class testATrainDragsFromStationToStation
     {
         Fixture f = fixture(false);
 
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         boolean dirty = AutonomyEditorPanel.of(editor).isDirty();
         Object consume = javax.swing.UIManager.get("PopupMenu.consumeEventOnClose");
@@ -563,7 +563,7 @@ public class testATrainDragsFromStationToStation
             Mouse.click(arrowSquare());
             Components.drain(8);
 
-            assertFalse(asFound.similar(session.snapshotSetup()), "the click after it did not turn the arrow");
+            assertFalse(asFound.similar(session.edits().snapshotSetup()), "the click after it did not turn the arrow");
 
             assertNotNull(Mouse.rightClick(f.toLabel, 10000), "a right-click on a station opened no menu");
 
@@ -594,7 +594,7 @@ public class testATrainDragsFromStationToStation
     {
         Fixture f = fixture(false);
 
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         final Object panel = AutonomyEditorPanel.of(editor);
         final java.lang.reflect.Field tool = panel.getClass().getDeclaredField("tool");
@@ -636,7 +636,7 @@ public class testATrainDragsFromStationToStation
     {
         Fixture f = fixture(false);
 
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         try
         {
@@ -751,7 +751,7 @@ public class testATrainDragsFromStationToStation
     {
         Fixture f = fixture(false);
 
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         final AutonomyEditorPanel panel = AutonomyEditorPanel.of(editor);
         // A captioned square away from a train, and a square its name may be dropped on
@@ -860,21 +860,21 @@ public class testATrainDragsFromStationToStation
     {
         Fixture f = fixture(false);
 
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         String train = session.trains().getLocomotiveNameAt(f.from);
 
         try
         {
-            session.setLocomotivePaused(train, true);
+            session.fold().setLocomotivePaused(train, true);
 
             // The snapshot's one entry is another train's: the dragged train is given a copy of it
-            org.json.JSONArray all = new org.json.JSONArray(String.valueOf(session.getGlobal("timetable")));
+            org.json.JSONArray all = new org.json.JSONArray(String.valueOf(session.fold().getGlobal("timetable")));
 
             assertTrue(all.length() > 0, "precondition: the snapshot has no timetable entry to copy");
 
             all.put(new org.json.JSONObject(all.getJSONObject(0).toString()).put("loc", train));
-            session.setGlobal("timetable", all);
+            session.fold().setGlobal("timetable", all);
 
             org.json.JSONArray timetable = timetableOf(train);
 
@@ -884,12 +884,12 @@ public class testATrainDragsFromStationToStation
             Components.drain(8);
 
             assertEquals(session.trains().getLocomotiveNameAt(f.to), train, "precondition: the train did not land");
-            assertTrue(session.getPausedLocomotives().contains(train), "the drag un-paused the train");
+            assertTrue(session.fold().getPausedLocomotives().contains(train), "the drag un-paused the train");
             assertEquals(timetableOf(train).toString(), timetable.toString(), "the drag changed the train's timetable");
         }
         finally
         {
-            session.setLocomotivePaused(train, false);
+            session.fold().setLocomotivePaused(train, false);
 
             putBack(asFound);
         }
@@ -906,7 +906,7 @@ public class testATrainDragsFromStationToStation
     {
         Fixture f = fixture(false);
 
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         String head = session.trains().getLocomotiveNameAt(f.from);
         String member = null;
@@ -972,7 +972,7 @@ public class testATrainDragsFromStationToStation
     {
         Fixture f = fixture(false);
 
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         try
         {
@@ -1007,7 +1007,7 @@ public class testATrainDragsFromStationToStation
     {
         Fixture f = fixture(false);
 
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         try
         {
@@ -1047,7 +1047,7 @@ public class testATrainDragsFromStationToStation
     {
         Fixture f = fixture(false);
 
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         try (Answering answering = Answering.start(message -> null))
         {
@@ -1092,7 +1092,7 @@ public class testATrainDragsFromStationToStation
     public void testAClickAfterARefusedDragIsTakenThroughTheCaption() throws Exception
     {
         Fixture f = fixture(false);
-        org.json.JSONObject before = session.snapshotSetup();
+        org.json.JSONObject before = session.edits().snapshotSetup();
 
         try
         {
@@ -1147,7 +1147,7 @@ public class testATrainDragsFromStationToStation
     {
         Fixture f = fixture(false);
 
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         try
         {
@@ -1186,7 +1186,7 @@ public class testATrainDragsFromStationToStation
 
         liftAndCarry(f);
 
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         try (Answering answering = Answering.start(message -> Answering.pressAt(1)))
         {
@@ -1237,7 +1237,7 @@ public class testATrainDragsFromStationToStation
     {
         Fixture f = fixture(false);
 
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         Map<String, String> expectedPlacements = placements();
 
@@ -1248,7 +1248,7 @@ public class testATrainDragsFromStationToStation
 
             // A click on a station does what it does to the square (OB-472: opens Station Settings, or clears its
             // arrows); only the train must stay.
-            asFound = session.snapshotSetup();
+            asFound = session.edits().snapshotSetup();
 
             closeStationSettings();
 
@@ -1290,7 +1290,7 @@ public class testATrainDragsFromStationToStation
     {
         Fixture f = fixture(false);
 
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         try
         {
@@ -1341,7 +1341,7 @@ public class testATrainDragsFromStationToStation
     {
         Fixture f = fixture(false);
 
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         final Reflect.RunField staging = Reflect.runField("stagingFlowActive");
 
@@ -1400,7 +1400,7 @@ public class testATrainDragsFromStationToStation
     {
         fixture(true);
 
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         try
         {
@@ -1449,7 +1449,7 @@ public class testATrainDragsFromStationToStation
     {
         Fixture f = fixture(true);
 
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         String dragged = session.trains().getLocomotiveNameAt(f.from);
         String setupTrain = session.trains().getLocomotiveNameAt(f.to);
@@ -1565,7 +1565,7 @@ public class testATrainDragsFromStationToStation
     {
         Fixture f = fixture(false);
 
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         String train = session.trains().getLocomotiveNameAt(f.from);
 
@@ -1576,7 +1576,7 @@ public class testATrainDragsFromStationToStation
 
             assertFalse(AutonomyEditorPanel.of(editor).canDropTrain(f.from, f.to), "a square the railway has not been rebuilt for is offered");
 
-            org.json.JSONObject changed = session.snapshotSetup();
+            org.json.JSONObject changed = session.edits().snapshotSetup();
 
             Mouse.drag(f.fromLabel, f.toLabel);
             Components.drain(8);
@@ -1618,7 +1618,7 @@ public class testATrainDragsFromStationToStation
     {
         Fixture f = fixture(false);
 
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         String train = session.trains().getLocomotiveNameAt(f.from);
 
@@ -1871,7 +1871,7 @@ public class testATrainDragsFromStationToStation
     {
         Fixture f = fixture(false);
 
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         TileKey sensor = new TileKey(PAGE, 0, 3);
 
@@ -1904,7 +1904,7 @@ public class testATrainDragsFromStationToStation
     {
         fixture(false);
 
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         TileKey where = new TileKey(PAGE, 9, 6);
 
@@ -2003,7 +2003,7 @@ public class testATrainDragsFromStationToStation
     {
         fixture(false);
 
-        return session.snapshotSetup();
+        return session.edits().snapshotSetup();
     }
 
     private static java.util.List<TileKey> trainSquares()
@@ -2415,7 +2415,7 @@ public class testATrainDragsFromStationToStation
     {
         final java.util.Set<String> trains = new java.util.HashSet<>(session.trains().placementsAutonomyWillWrite().values());
 
-        session.restoreSetup(asFound);
+        session.edits().restoreSetup(asFound);
 
         trains.addAll(session.trains().placementsAutonomyWillWrite().values());
 
@@ -2556,7 +2556,7 @@ public class testATrainDragsFromStationToStation
 
     private static org.json.JSONArray timetableOf(String train)
     {
-        org.json.JSONObject globals = session.snapshotSetup().getJSONObject("configurations")
+        org.json.JSONObject globals = session.edits().snapshotSetup().getJSONObject("configurations")
             .getJSONObject(session.getStore().getActiveConfiguration()).optJSONObject("globals");
 
         org.json.JSONArray all = globals == null ? null : globals.optJSONArray("timetable");
@@ -2574,7 +2574,7 @@ public class testATrainDragsFromStationToStation
     /** Fails, naming the paths that differ, when the setup is not as it was found. */
     private static void assertUnchanged(org.json.JSONObject asFound, String message)
     {
-        org.json.JSONObject now = session.snapshotSetup();
+        org.json.JSONObject now = session.edits().snapshotSetup();
 
         if (asFound.similar(now)) return;
 

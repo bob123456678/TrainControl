@@ -6,6 +6,7 @@ import org.json.JSONObject;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.RailwayFold;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
@@ -42,7 +43,7 @@ public final class RunningLayoutSync
         Map<String, String[]> whereTheTrainsAre();
     }
 
-    /** Where a Point a rebuild's record names is now; `AutonomySession.pointNamedNow` is the answer. */
+    /** Where a Point a rebuild's record names is now; `SessionEdits.pointNamedNow` is the answer. */
     public interface NamedNow
     {
         /**
@@ -129,9 +130,9 @@ public final class RunningLayoutSync
             // timetable.
             if (run().setupEditDeclinedDuringRun)
             {
-                this.ui.autonomySession().captureWhatTheRailwayOwns(railway, this.ui.getActiveDiagramConfiguration(), settingsAsBuiltFor(folding));
+                this.ui.autonomySession().fold().captureWhatTheRailwayOwns(railway, this.ui.getActiveDiagramConfiguration(), settingsAsBuiltFor(folding));
             }
-            else this.ui.autonomySession().captureFromLayout(railway, this.ui.getActiveDiagramConfiguration(), settingsAsBuiltFor(folding));
+            else this.ui.autonomySession().fold().captureFromLayout(railway, this.ui.getActiveDiagramConfiguration(), settingsAsBuiltFor(folding));
 
             // Written, not reconciled: on the editor path the pages are mutated in place and Cancel re-reads new page
             // objects, so reconciling would delete the settings of every square the user deleted and restored.
@@ -211,7 +212,7 @@ public final class RunningLayoutSync
 
         try
         {
-            run().settingsAsBuilt = AutonomySession.globalsOf(new JSONObject(built.toJSON()));
+            run().settingsAsBuilt = RailwayFold.globalsOf(new JSONObject(built.toJSON()));
         }
         catch (Exception cannotRead)
         {
@@ -237,7 +238,7 @@ public final class RunningLayoutSync
         {
             try
             {
-                this.ui.autonomySession().captureTheRailwaysSettings(settings,
+                this.ui.autonomySession().fold().captureTheRailwaysSettings(settings,
                     this.ui.getActiveDiagramConfiguration(), settingsAsBuiltFor(railway));
             }
             catch (Exception cannotFold)
@@ -313,7 +314,7 @@ public final class RunningLayoutSync
             String[] at = turn.getValue();
 
             // BY THE NAME THE REBUILD GIVES THE SAME COPY; where it has none, the name recorded
-            String now = naming == null || at[0] == null ? at[0] : naming.pointNamedNow(at[0], at[1], at[2]);
+            String now = naming == null || at[0] == null ? at[0] : naming.edits().pointNamedNow(at[0], at[1], at[2]);
 
             named.put(turn.getKey(), now != null ? now : at[0]);
         }
@@ -335,7 +336,7 @@ public final class RunningLayoutSync
         AutonomySession naming = this.ui.autonomySession();
 
         Set<String> notBack = putTheTrainsBack(this.ui.getModel().getAutoLayout(), standing, this.ui.getModel()::log,
-            placementsJustEdited, naming == null ? null : naming::pointNamedNow);
+            placementsJustEdited, naming == null ? null : naming.edits()::pointNamedNow);
 
         recordTheTrainsNotPutBack(this.ui.getModel().getAutoLayout(), standing, notBack, naming, this.ui.getModel()::log);
 

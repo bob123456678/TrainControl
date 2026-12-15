@@ -1382,7 +1382,7 @@ public class testSeveralStationsAtOnce
 
         Map<String, String> out = new LinkedHashMap<>();
 
-        out.put(SETUP, Components.onTheEventThread(() -> reread.snapshotSetup().toString()));
+        out.put(SETUP, Components.onTheEventThread(() -> reread.edits().snapshotSetup().toString()));
 
         try (java.util.stream.Stream<java.nio.file.Path> walk = Files.walk(frozen.sandbox.getFolder().toPath()))
         {
@@ -1518,7 +1518,7 @@ public class testSeveralStationsAtOnce
 
     private static String setup()
     {
-        return Components.onTheEventThread(() -> session.snapshotSetup().toString());
+        return Components.onTheEventThread(() -> session.edits().snapshotSetup().toString());
     }
 
     private static boolean showing(java.awt.Component window, String name)

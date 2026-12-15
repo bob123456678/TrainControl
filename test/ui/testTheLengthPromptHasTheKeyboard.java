@@ -647,7 +647,7 @@ public class testTheLengthPromptHasTheKeyboard
     {
         awaitTheEditorFocused();
 
-        final org.json.JSONObject was = session.snapshotSetup();
+        final org.json.JSONObject was = session.edits().snapshotSetup();
 
         try
         {
@@ -679,7 +679,7 @@ public class testTheLengthPromptHasTheKeyboard
 
             SwingUtilities.invokeAndWait(() ->
             {
-                session.restoreSetup(was);
+                session.edits().restoreSetup(was);
                 AutonomyEditorPanel.of(editor).refresh();
             });
         }

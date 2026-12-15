@@ -113,7 +113,8 @@ public final class SetupDump
 
             writeText(new File(out, "railway.json"), railway.toJSON());
 
-            session.captureFromLayout(railway.toJSON());
+            Object fold = whatFolds(session);
+            fold.getClass().getMethod("captureFromLayout", String.class).invoke(fold, railway.toJSON());
             session.save();
 
             copyTree(files, new File(out, "saved-captured"));
@@ -168,6 +169,14 @@ public final class SetupDump
         {
             sandbox.close();
         }
+    }
+
+    /** What holds the exit's capture, by name: the session in builds before FR-343's AS8, its `fold()` since. */
+    private static Object whatFolds(AutonomySession session) throws Exception
+    {
+        boolean since = Arrays.stream(AutonomySession.class.getMethods()).anyMatch(m -> m.getName().equals("fold"));
+
+        return since ? AutonomySession.class.getMethod("fold").invoke(session) : session;
     }
 
     /** The railway this text builds, or null, having said why in the dump. */

@@ -147,7 +147,7 @@ public class testNoSelfRecursiveWrappers
     private static final String[][] SESSION_PARTS = java.util.stream.Stream.of("lengths() SetupLengths",
         "checks() SetupChecks", "guards() SetupGuards", "covered() CoveredSquares", "directions() SetupDirections",
         "captions() SetupCaptions", "migration() SetupMigration", "imports() SessionImport", "stations() SetupStations",
-        "trains() SetupTrains")
+        "trains() SetupTrains", "edits() SessionEdits", "fold() RailwayFold")
         .map(part -> part.split(" ")).toArray(String[][]::new);
 
     /** The store's parts (FR-343): the accessor, the class, and the field the store calls it through. */

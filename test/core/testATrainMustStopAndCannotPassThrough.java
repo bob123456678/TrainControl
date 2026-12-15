@@ -73,7 +73,7 @@ public class testATrainMustStopAndCannotPassThrough
 
         train = scenario.newTrain("Stop-only train", 2201);
 
-        pristine = session.snapshotSetup();
+        pristine = session.edits().snapshotSetup();
 
         tap = support.LogTap.messagesInto(LOGGED);
 
@@ -91,7 +91,7 @@ public class testATrainMustStopAndCannotPassThrough
     @BeforeMethod
     public void aFreshSetup() throws Exception
     {
-        session.restoreSetup(new JSONObject(pristine.toString()));
+        session.edits().restoreSetup(new JSONObject(pristine.toString()));
 
         LOGGED.clear();
     }
@@ -826,7 +826,7 @@ public class testATrainMustStopAndCannotPassThrough
         // Two legs, as a recording that stopped would keep them
         session.stations().setStopsAndRunsThrough(approach, true, false);
 
-        session.setGlobal("timetable", timetableOf(
+        session.fold().setGlobal("timetable", timetableOf(
             new String[][] {{"WestEnd", middle}},
             new String[][] {{middle, "MainPlatform"}}));
 
@@ -844,7 +844,7 @@ public class testATrainMustStopAndCannotPassThrough
         assertEquals(railway.getLocomotiveLocation(train).getName(), "MainPlatform", "the good timetable did not get there");
 
         // One recorded straight through
-        session.setGlobal("timetable", timetableOf(new String[][] {{"WestEnd", middle}, {middle, "MainPlatform"}}));
+        session.fold().setGlobal("timetable", timetableOf(new String[][] {{"WestEnd", middle}, {middle, "MainPlatform"}}));
 
         Layout stale = trainAtWestEnd(build());
 
@@ -922,7 +922,7 @@ public class testATrainMustStopAndCannotPassThrough
         assertTrue(copyArrivingFromTheWest(model.getAutoLayout()).isStopOnly(), "the railway's own file lost it");
 
         // The exit's capture from the railway leaves the choice alone
-        reopened.captureFromLayout(file);
+        reopened.fold().captureFromLayout(file);
 
         assertTrue(reopened.stations().isStopOnly(approach), "a capture from the running railway lost it");
 
@@ -1023,7 +1023,7 @@ public class testATrainMustStopAndCannotPassThrough
 
         before.getPoint(middle).setLocomotive(train);
 
-        session.captureFromLayout(before.toJSON());
+        session.fold().captureFromLayout(before.toJSON());
 
         session.stations().setStopsAndRunsThrough(approach, true, false);
 
