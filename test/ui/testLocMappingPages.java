@@ -314,18 +314,8 @@ public class testLocMappingPages
 
                 p.model = support.TestStation.simulated();
 
-                javax.swing.SwingUtilities.invokeAndWait(() ->
-                {
-                    try
-                    {
-                        p.ui = new TrainControlUI();
-                        p.ui.setViewListener(p.model, new java.util.concurrent.CountDownLatch(1));
-                    }
-                    catch (Exception e)
-                    {
-                        throw new RuntimeException(e);
-                    }
-                });
+                javax.swing.SwingUtilities.invokeAndWait(() -> p.ui = new TrainControlUI());
+                support.SandboxedWindow.wire(p.ui, p.model);
 
                 // The window chooses its first key from a task it queues on the event thread, and draws it from a
                 // worker; wait for both, so the page and the key read below are the ones it settled on

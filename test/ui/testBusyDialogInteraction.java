@@ -352,7 +352,7 @@ public class testBusyDialogInteraction
         {
             SwingUtilities.invokeAndWait(() -> ui[0] = new org.traincontrol.gui.TrainControlUI());
 
-            ui[0].setViewListener(model, new java.util.concurrent.CountDownLatch(1));
+            support.SandboxedWindow.wire(ui[0], model);
 
             final int[] answer = {-2};
             final Throwable[] threw = {null};
@@ -442,7 +442,7 @@ public class testBusyDialogInteraction
         {
             SwingUtilities.invokeAndWait(() -> ui[0] = new org.traincontrol.gui.TrainControlUI());
 
-            ui[0].setViewListener(model, new java.util.concurrent.CountDownLatch(1));
+            support.SandboxedWindow.wire(ui[0], model);
 
             final java.util.concurrent.CountDownLatch firstIsInside =
                 new java.util.concurrent.CountDownLatch(1);

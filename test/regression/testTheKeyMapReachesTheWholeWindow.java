@@ -48,20 +48,13 @@ public class testTheKeyMapReachesTheWholeWindow
 
         model = support.TestStation.simulated();
 
-        final MarklinControlStation loaded = model;
-
-        javax.swing.SwingUtilities.invokeAndWait(() ->
+        support.Components.onTheEventThread(() ->
         {
-            try
-            {
-                ui = new TrainControlUI();
-                ui.setViewListener(loaded, new java.util.concurrent.CountDownLatch(1));
-                ui.display();
-            }
-            catch (Exception cannotStart)
-            {
-                throw new RuntimeException(cannotStart);
-            }
+            ui = new TrainControlUI();
+            support.SandboxedWindow.wire(ui, model);
+            ui.display();
+
+            return null;
         });
 
         Components.drain(5);

@@ -145,7 +145,7 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
 
             javax.swing.SwingUtilities.invokeAndWait(() -> ui[0] = new TrainControlUI());
 
-            ui[0].setViewListener(model, new java.util.concurrent.CountDownLatch(1));
+            support.SandboxedWindow.wire(ui[0], model);
 
             final java.util.concurrent.CountDownLatch settled = new java.util.concurrent.CountDownLatch(1);
 
@@ -314,7 +314,7 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
 
             javax.swing.SwingUtilities.invokeAndWait(() -> ui[0] = new TrainControlUI());
 
-            ui[0].setViewListener(model, new java.util.concurrent.CountDownLatch(1));
+            support.SandboxedWindow.wire(ui[0], model);
 
             final java.util.concurrent.CountDownLatch settled = new java.util.concurrent.CountDownLatch(1);
 
@@ -530,7 +530,7 @@ public class testAHandSendIsRefusedWhileTheSetupIsBroken
 
             javax.swing.SwingUtilities.invokeAndWait(() -> ui[0] = new TrainControlUI());
 
-            ui[0].setViewListener(model, new java.util.concurrent.CountDownLatch(1));
+            support.SandboxedWindow.wire(ui[0], model);
 
             final java.util.concurrent.CountDownLatch settled = new java.util.concurrent.CountDownLatch(1);
 

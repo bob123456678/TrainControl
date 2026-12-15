@@ -395,13 +395,7 @@ public class testSwitchingToACentralStationLayout
 
             org.traincontrol.gui.TrainControlUI ui = built[0];
 
-            // On the event thread, as the application does: off it, its Swing work races the event thread's repaints.
-            support.Components.onTheEventThread(() ->
-            {
-                ui.setViewListener(model, new java.util.concurrent.CountDownLatch(1));
-
-                return null;
-            });
+            support.SandboxedWindow.wire(ui, model);
 
             // The fixture has pages, so this is the loaded case - and the control for it is that the
             // model really does have some.

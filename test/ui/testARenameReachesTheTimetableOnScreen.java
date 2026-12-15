@@ -137,7 +137,7 @@ public class testARenameReachesTheTimetableOnScreen
             // (showing.equals(lastTimetableState)) return;`), where the mutation lives and nothing above reached.  A
             // guard keyed on anything a rename cannot move leaves `lastTimetableState` unchanged, which IS the redraw
             // being discarded.
-            ui[0].setViewListener(model, new java.util.concurrent.CountDownLatch(1));
+            support.SandboxedWindow.wire(ui[0], model);
 
             java.lang.reflect.Method repaint = Reflect.method(org.traincontrol.gui.autonomy.TimetableTab.class, "repaintTimetable");
 

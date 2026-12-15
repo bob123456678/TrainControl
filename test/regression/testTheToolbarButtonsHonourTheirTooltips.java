@@ -355,18 +355,8 @@ public class testTheToolbarButtonsHonourTheirTooltips
             final MarklinControlStation model = up.model;
             final TrainControlUI[] made = new TrainControlUI[1];
 
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    made[0] = new TrainControlUI();
-                    made[0].setViewListener(model, new java.util.concurrent.CountDownLatch(1));
-                }
-                catch (Exception e)
-                {
-                    throw new RuntimeException(e);
-                }
-            });
+            SwingUtilities.invokeAndWait(() -> made[0] = new TrainControlUI());
+            support.SandboxedWindow.wire(made[0], model);
 
             up.ui = made[0];
 
@@ -388,7 +378,7 @@ public class testTheToolbarButtonsHonourTheirTooltips
 
             return up;
         }
-        catch (Exception e)
+        catch (Exception | Error e)
         {
             up.close();
 

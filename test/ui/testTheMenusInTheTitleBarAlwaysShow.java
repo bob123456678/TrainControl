@@ -159,7 +159,7 @@ public class testTheMenusInTheTitleBarAlwaysShow
             // would race the clicks below.
             model = support.TestStation.simulatedInDebug();
             ui = Components.onTheEventThread(TrainControlUI::new);
-            ui.setViewListener(model, new java.util.concurrent.CountDownLatch(1));
+            support.SandboxedWindow.wire(ui, model);
 
             Components.settle();
 

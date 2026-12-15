@@ -4259,18 +4259,7 @@ public class testTheImportDoorReadsAnOldFile
 
         SwingUtilities.invokeAndWait(() -> made[0] = new TrainControlUI());
 
-        // On the event thread, as the application does; it adds and removes tabs a layout pass would meet half done.
-        SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                made[0].setViewListener(model, new CountDownLatch(1));
-            }
-            catch (java.io.IOException e)
-            {
-                throw new IllegalStateException(e);
-            }
-        });
+        support.SandboxedWindow.wire(made[0], model);
 
         final CountDownLatch settled = new CountDownLatch(1);
 

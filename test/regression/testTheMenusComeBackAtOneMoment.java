@@ -79,7 +79,7 @@ public class testTheMenusComeBackAtOneMoment
             call(ui, "greyTheMenus");
 
             // AND THE CONNECT HAPPENS UNDER IT, which is where the autonomy menu is built and added.
-            connect(model, ui);
+            support.SandboxedWindow.wire(ui, model);
 
             assertEquals(bar.getMenuCount(), before,
                 "the bar changed shape during the connect. OB-202's placeholder exists so that it"
@@ -172,7 +172,7 @@ public class testTheMenusComeBackAtOneMoment
             ui = made[0];
 
             // The real start-up, the menu as the user sees it.
-            connect(model, ui);
+            support.SandboxedWindow.wire(ui, model);
 
             javax.swing.JMenu manage = field(ui, "modifyLocalLayoutMenu", javax.swing.JMenu.class);
 
@@ -205,23 +205,6 @@ public class testTheMenusComeBackAtOneMoment
         {
             closeDown(ui, null, sandbox);
         }
-    }
-
-    /** Hands the window its model on the event thread, as the real start-up does. */
-    private static void connect(org.traincontrol.marklin.MarklinControlStation model,
-        org.traincontrol.gui.TrainControlUI window) throws Exception
-    {
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                window.setViewListener(model, new java.util.concurrent.CountDownLatch(1));
-            }
-            catch (Exception e)
-            {
-                throw new RuntimeException(e);
-            }
-        });
     }
 
     /** Disposes the window on the event thread, stops the model if there is one, and closes the sandbox, in that order. */
@@ -336,7 +319,7 @@ public class testTheMenusComeBackAtOneMoment
 
             ui = made[0];
 
-            connect(model, ui);
+            support.SandboxedWindow.wire(ui, model);
 
             final org.traincontrol.gui.TrainControlUI window = ui;
 

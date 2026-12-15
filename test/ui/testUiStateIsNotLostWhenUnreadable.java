@@ -5,7 +5,6 @@ import java.awt.GraphicsEnvironment;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.util.concurrent.CountDownLatch;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
@@ -129,7 +128,7 @@ public class testUiStateIsNotLostWhenUnreadable
             SwingUtilities.invokeAndWait(() -> window[0] = new TrainControlUI());
 
             // Which reads the state file, fails, and remembers that it failed
-            window[0].setViewListener(model, new CountDownLatch(1));
+            support.SandboxedWindow.wire(window[0], model);
 
             // And this is the write that would otherwise destroy it
             SwingUtilities.invokeAndWait(() -> Reflect.<String>call(TrainControlUI.class, window[0], "saveState", false));

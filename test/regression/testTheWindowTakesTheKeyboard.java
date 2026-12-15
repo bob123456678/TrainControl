@@ -62,18 +62,13 @@ public class testTheWindowTakesTheKeyboard
             final org.traincontrol.marklin.MarklinControlStation model = up.model;
             final org.traincontrol.gui.TrainControlUI[] made = new org.traincontrol.gui.TrainControlUI[1];
 
-            javax.swing.SwingUtilities.invokeAndWait(() ->
+            support.Components.onTheEventThread(() ->
             {
-                try
-                {
-                    made[0] = new org.traincontrol.gui.TrainControlUI();
-                    made[0].setViewListener(model, new java.util.concurrent.CountDownLatch(1));
-                    made[0].display();
-                }
-                catch (Exception e)
-                {
-                    throw new RuntimeException(e);
-                }
+                made[0] = new org.traincontrol.gui.TrainControlUI();
+                support.SandboxedWindow.wire(made[0], model);
+                made[0].display();
+
+                return null;
             });
 
             up.ui = made[0];

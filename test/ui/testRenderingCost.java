@@ -368,7 +368,7 @@ public class testRenderingCost
 
         javax.swing.SwingUtilities.invokeAndWait(() -> ui[0] = new org.traincontrol.gui.TrainControlUI());
 
-        ui[0].setViewListener(model, new java.util.concurrent.CountDownLatch(1));
+        support.SandboxedWindow.wire(ui[0], model);
 
         final LayoutDiagram drawing = page;
         final javax.swing.JPanel host = new javax.swing.JPanel();
@@ -419,7 +419,7 @@ public class testRenderingCost
 
         javax.swing.SwingUtilities.invokeAndWait(() -> ui[0] = new org.traincontrol.gui.TrainControlUI());
 
-        ui[0].setViewListener(model, new java.util.concurrent.CountDownLatch(1));
+        support.SandboxedWindow.wire(ui[0], model);
 
         LayoutDiagram page = null;
 

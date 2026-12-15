@@ -227,7 +227,7 @@ public class testAClosedWindowAndItsStationLetGo
             final Set<Thread> threadsBefore = Thread.getAllStackTraces().keySet();
 
             SwingUtilities.invokeAndWait(() -> window[0] = new TrainControlUI());
-            window[0].setViewListener(station, new CountDownLatch(1));
+            support.SandboxedWindow.wire(window[0], station);
 
             final List<Thread> timers = new ArrayList<>();
 

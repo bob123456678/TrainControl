@@ -59,7 +59,7 @@ public class testTheEditorsFindingsCanBeFiltered
         model = support.TestStation.simulatedInDebug();
 
         ui = held.hold(support.Components.onTheEventThread(TrainControlUI::new));
-        ui.setViewListener(model, new java.util.concurrent.CountDownLatch(1));
+        support.SandboxedWindow.wire(ui, model);
 
         session = ui.getAutonomySession();
 

@@ -140,53 +140,71 @@ public class testTheMainWindowIsBuiltOnTheEventThread
     }
 
     /**
-     * A shared test helper builds the main window's content (`setViewListener`) on the event thread, as the application
-     * does: off it the call holds the AWT tree lock while the event thread's resize holds a selector's monitor, and
-     * the start-up hangs (a 3600 s hang in a battery).  Each call in test/support sits inside `onTheEventThread` or
-     * `invokeAndWait`.
+     * A test wires its window through `support.SandboxedWindow.wire`, which calls `setViewListener` on the event
+     * thread, as the application does: off it the call holds the AWT tree lock while the event thread's resize holds a
+     * selector's monitor, and the start-up hangs (a 3600 s hang in a battery).  No other test code calls it, and each
+     * call in test/support sits inside `onTheEventThread` or `invokeAndWait`.
      *
-     * MUTATION: call `setViewListener` in `FrozenEditor.window` or `SandboxedWindow.openWindow` on the test's own
-     * thread and this fails.
+     * MUTATION: call `setViewListener` in any test class, or in `SandboxedWindow.wire` on the caller's own thread, and
+     * this fails.
      */
     @Test
-    public void testSharedHelpersCallSetViewListenerOnTheEventThread() throws Exception
+    public void testOnlySharedHelpersCallSetViewListenerAndOnTheEventThread() throws Exception
     {
+        List<java.nio.file.Path> sources;
+
+        try (java.util.stream.Stream<java.nio.file.Path> all = java.nio.file.Files.walk(java.nio.file.Paths.get("test")))
+        {
+            sources = all.filter(p -> p.toString().endsWith(".java")).collect(java.util.stream.Collectors.toList());
+        }
+
+        List<String> bare = new ArrayList<>();
         List<String> off = new ArrayList<>();
         int calls = 0;
 
-        for (java.io.File f : new java.io.File("test/support").listFiles((d, n) -> n.endsWith(".java")))
+        for (java.nio.file.Path source : sources)
         {
-            List<String> lines = java.nio.file.Files.readAllLines(f.toPath(), java.nio.charset.StandardCharsets.UTF_8);
+            boolean shared = source.startsWith(java.nio.file.Paths.get("test", "support"));
+            List<String> lines = java.nio.file.Files.readAllLines(source, java.nio.charset.StandardCharsets.UTF_8);
 
             for (int i = 0; i < lines.size(); i++)
             {
-                if (!lines.get(i).contains(".setViewListener(")) continue;
+                if (!CALL.matcher(lines.get(i)).find()) continue;
 
-                calls++;
+                if (!shared) bare.add(source.getFileName() + ":" + (i + 1));
+                else if (!isOnTheEventThread(lines, i)) off.add(source.getFileName() + ":" + (i + 1));
 
-                int indent = indentOf(lines.get(i));
-                String opener = lines.get(i);
-
-                // The nearest line above that is less indented opens the block (past a lone brace, the call before it).
-                for (int j = i - 1; j >= 0; j--)
-                {
-                    if (lines.get(j).trim().isEmpty() || indentOf(lines.get(j)) >= indent) continue;
-
-                    opener = lines.get(j).trim().equals("{") && j > 0 ? lines.get(j - 1) : lines.get(j);
-
-                    break;
-                }
-
-                if (!opener.contains("onTheEventThread(") && !opener.contains("invokeAndWait(")
-                    && !lines.get(i).contains("onTheEventThread(") && !lines.get(i).contains("invokeAndWait("))
-                {
-                    off.add(f.getName() + ":" + (i + 1));
-                }
+                if (shared) calls++;
             }
         }
 
         assertTrue(calls > 0, "no helper calls setViewListener, so nothing was checked");
         assertTrue(off.isEmpty(), "a shared helper calls setViewListener off the event thread: " + off);
+        assertTrue(bare.isEmpty(), "a test calls setViewListener itself, and off the event thread that can hang; call"
+            + " support.SandboxedWindow.wire(ui, model) instead: " + bare);
+    }
+
+    /** A call to it, or a reference to it. */
+    private static final java.util.regex.Pattern CALL = java.util.regex.Pattern.compile("(\\.|::)\\s*setViewListener\\b");
+
+    /** Whether the line, or what opens its block, hands it to the event thread. */
+    private static boolean isOnTheEventThread(List<String> lines, int at)
+    {
+        String opener = "";
+
+        // The nearest line above that is less indented opens the block (past a lone brace, the call before it).
+        for (int j = at - 1; j >= 0; j--)
+        {
+            if (lines.get(j).trim().isEmpty() || indentOf(lines.get(j)) >= indentOf(lines.get(at))) continue;
+
+            opener = lines.get(j).trim().equals("{") && j > 0 ? lines.get(j - 1) : lines.get(j);
+
+            break;
+        }
+
+        String posted = opener + lines.get(at);
+
+        return posted.contains("onTheEventThread(") || posted.contains("invokeAndWait(");
     }
 
     private static int indentOf(String line)

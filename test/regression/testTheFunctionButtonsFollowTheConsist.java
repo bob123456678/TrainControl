@@ -65,7 +65,7 @@ public class testTheFunctionButtonsFollowTheConsist
 
         javax.swing.SwingUtilities.invokeAndWait(() -> ui = new TrainControlUI());
 
-        ui.setViewListener(model, new java.util.concurrent.CountDownLatch(1));
+        support.SandboxedWindow.wire(ui, model);
     }
 
     @AfterClass(alwaysRun = true)
