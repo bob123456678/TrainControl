@@ -113,7 +113,7 @@ and a train that cannot reverse is not offered such a copy by hand (MT-367's rul
 setup check's NOTICE, *"every train turns around anyway"*, says what happens.
 
 **A train the operator turned is stood at once on the copy that faces the way it came in**: the copy the window's idle
-drain chooses (`AutonomySession.copyFacing`: one trains may arrive at first, and of those one that does not turn
+drain chooses (`SetupTrains.copyFacing`: one trains may arrive at first, and of those one that does not turn
 trains), after the path is unlocked as the declined turn's re-stand is. Otherwise it would stand on the copy for its
 old heading until the railway was idle, and a hand send in between would set the route ahead while the decoder drove it
 back.

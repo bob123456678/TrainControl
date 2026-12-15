@@ -318,12 +318,12 @@ public class testReversalIsAboutTheTrainAndTheStation
                 assertNotNull(east, "precondition: no station copy faces east");
                 assertTrue(running.moveLocomotive(PROBE, east.getName(), false), "could not stand the train");
 
-                session.placeLocomotive(mainA, PROBE);
-                session.setFacing(mainA, Side.E);
+                session.trains().placeLocomotive(mainA, PROBE);
+                session.trains().setFacing(mainA, Side.E);
 
-                assertEquals(session.flipFacing(PROBE, running), mainA, "a train with reversible=" + reversible
+                assertEquals(session.trains().flipFacing(PROBE, running), mainA, "a train with reversible=" + reversible
                     + " was not followed");
-                assertEquals(session.getFacing(mainA), Side.W, "the setup did not record the turn, reversible="
+                assertEquals(session.trains().getFacing(mainA), Side.W, "the setup did not record the turn, reversible="
                     + reversible);
 
                 Point standing = null;

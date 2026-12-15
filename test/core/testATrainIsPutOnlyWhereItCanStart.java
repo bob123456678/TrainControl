@@ -116,7 +116,7 @@ public class testATrainIsPutOnlyWhereItCanStart
 
             for (Side side : Side.values())
             {
-                Point paste = session.copyFacing(station, side, running);
+                Point paste = session.trains().copyFacing(station, side, running);
 
                 if (paste != null && !paste.getName().equals(copyFacing(session, station, side))) discriminating++;
             }
@@ -136,7 +136,7 @@ public class testATrainIsPutOnlyWhereItCanStart
         assertFalse(SourceOf.allCode().contains("menuItem.setEnabled(!departable.isEmpty());"), "the right-click Place is"
             + " greyed where no copy can leave, while the editor's Place places there (OB-350)");
 
-        assertTrue(body.contains(": onto.copyWithNoFacing(aimed, running);"), "the right-click Place does nothing where no"
+        assertTrue(body.contains(": onto.trains().copyWithNoFacing(aimed, running);"), "the right-click Place does nothing where no"
             + " copy can leave (ADU2-C2, OB-350)");
 
         int kept = body.indexOf("if (keepHeading)");
@@ -166,8 +166,8 @@ public class testATrainIsPutOnlyWhereItCanStart
             + " the facing west is a possible one and nothing below is about a barred copy");
 
         // THE FACING ONLY THAT COPY HOLDS, as a door or an older setup leaves it.
-        session.placeLocomotive(mainA, PROBE);
-        session.setFacing(mainA, Side.W);
+        session.trains().placeLocomotive(mainA, PROBE);
+        session.trains().setFacing(mainA, Side.W);
 
         Point standing = standingOn(build(session));
 
@@ -192,8 +192,8 @@ public class testATrainIsPutOnlyWhereItCanStart
 
             TileKey square = square(session, name);
 
-            session.placeLocomotive(square, PROBE);
-            session.setFacing(square, null);
+            session.trains().placeLocomotive(square, PROBE);
+            session.trains().setFacing(square, null);
 
             Point standing = standingOn(build(session));
 
@@ -223,13 +223,13 @@ public class testATrainIsPutOnlyWhereItCanStart
 
         Point eastbound = stoodFacing(session, running, mainA, Side.E);
 
-        session.placeLocomotive(mainA, PROBE);
-        session.setFacing(mainA, Side.E);
+        session.trains().placeLocomotive(mainA, PROBE);
+        session.trains().setFacing(mainA, Side.E);
 
-        assertEquals(session.flipFacing(PROBE, running), mainA, "precondition: the direction-follow did not act on the"
+        assertEquals(session.trains().flipFacing(PROBE, running), mainA, "precondition: the direction-follow did not act on the"
             + " train at BottomMainA");
 
-        assertEquals(session.getFacing(mainA), Side.W, "precondition: the flip did not record the train facing west");
+        assertEquals(session.trains().getFacing(mainA), Side.W, "precondition: the flip did not record the train facing west");
 
         Point standing = standingOn(running);
 
@@ -291,7 +291,7 @@ public class testATrainIsPutOnlyWhereItCanStart
 
         assertTrue(running.moveLocomotive(PROBE, turned.getName(), false), "could not stand the train on " + turned.getName());
 
-        session.placeLocomotive(post, PROBE);
+        session.trains().placeLocomotive(post, PROBE);
 
         session.setFacingAndMove(post, Side.S);
 
@@ -363,9 +363,9 @@ public class testATrainIsPutOnlyWhereItCanStart
             final Layout running = theProbeStoodFacing(session, mainA, Side.E);
 
             // WHAT THE SETUP HAS, which is not the railway's answer: nothing, or another train's facing.
-            session.setFacing(mainA, lastSaid);
+            session.trains().setFacing(mainA, lastSaid);
 
-            session.flipFacing(PROBE, running);
+            session.trains().flipFacing(PROBE, running);
 
             Point standing = standingOn(running);
 
@@ -402,7 +402,7 @@ public class testATrainIsPutOnlyWhereItCanStart
             + " BottomMainA trains may not arrive at");
 
         // WHAT A RUN LEAVES: the setup names another square.
-        session.placeLocomotive(post, PROBE);
+        session.trains().placeLocomotive(post, PROBE);
 
         java.util.Map<String, String[]> where = org.traincontrol.gui.TrainControlUI.whereTheTrainsAre(running);
 
@@ -464,7 +464,7 @@ public class testATrainIsPutOnlyWhereItCanStart
         // WHAT A RUN LEAVES: the setup names another square, so the build does not stand the train at BottomMainPost
         // and only the put-back can; the setup saying BottomMainPost would let the build choose the twin, and the claim
         // not fail.
-        session.placeLocomotive(square(session, "BottomMainA"), PROBE);
+        session.trains().placeLocomotive(square(session, "BottomMainA"), PROBE);
 
         java.util.Map<String, String[]> where = org.traincontrol.gui.TrainControlUI.whereTheTrainsAre(running);
 
@@ -503,7 +503,7 @@ public class testATrainIsPutOnlyWhereItCanStart
 
         try
         {
-            session.setHome(mainA, PROBE, null);
+            session.trains().setHome(mainA, PROBE, null);
 
             Object saved = session.stations().getPointProperty(mainA, org.traincontrol.automationui.AutonomyBuilder.HOME_FACING);
 
@@ -512,7 +512,7 @@ public class testATrainIsPutOnlyWhereItCanStart
         }
         finally
         {
-            session.setHome(mainA, null);
+            session.trains().setHome(mainA, null);
         }
     }
 
@@ -602,8 +602,8 @@ public class testATrainIsPutOnlyWhereItCanStart
 
         TileKey post = square(session, "BottomMainPost");
 
-        session.placeLocomotive(post, PROBE);
-        session.setFacing(post, Side.S);
+        session.trains().placeLocomotive(post, PROBE);
+        session.trains().setFacing(post, Side.S);
 
         Point standing = standingOn(build(session));
 
@@ -638,7 +638,7 @@ public class testATrainIsPutOnlyWhereItCanStart
 
             final Layout running = theProbeStoodFacing(session, mainA, Side.W);
 
-            session.flipFacing(PROBE, running);
+            session.trains().flipFacing(PROBE, running);
 
             Point standing = standingOn(running);
 
@@ -681,7 +681,7 @@ public class testATrainIsPutOnlyWhereItCanStart
         assertFalse(running.getNeighbors(running.getPoint(westbound)).isEmpty(), "precondition: a train facing west"
             + " at BottomMainA has no way out west");
 
-        assertEquals(AutonomySession.facingAfterAPaste(session.departableFacingsFor(mainA, running), Side.W, null),
+        assertEquals(AutonomySession.facingAfterAPaste(session.trains().departableFacingsFor(mainA, running), Side.W, null),
             Side.W, "a train facing west at BottomMainA, where trains may not arrive facing west and can leave by the"
             + " west, is turned east by a placement (OB-284: \"for barred arrival directions, keep the direction\")");
 
@@ -696,11 +696,11 @@ public class testATrainIsPutOnlyWhereItCanStart
         assertTrue(stillWestbound == null || running.getNeighbors(running.getPoint(stillWestbound)).isEmpty(),
             "precondition: made one-way toward BottomMainA, a train facing west there still has a way out");
 
-        Side placed = AutonomySession.facingAfterAPaste(session.departableFacingsFor(mainA, running), Side.W, null);
+        Side placed = AutonomySession.facingAfterAPaste(session.trains().departableFacingsFor(mainA, running), Side.W, null);
 
         assertTrue(placed != Side.W, "a train facing west at BottomMainA, where no train can leave by the west, is"
             + " left facing west by a placement (OB-284: \"for barred departure directions, turn it\")");
-        assertTrue(placed == null || session.homeFacingsFor(mainA).contains(placed), "turned, it faces " + placed
+        assertTrue(placed == null || session.trains().homeFacingsFor(mainA).contains(placed), "turned, it faces " + placed
             + ", which is not a way trains may arrive in (OB-284)");
     }
 
@@ -713,7 +713,7 @@ public class testATrainIsPutOnlyWhereItCanStart
 
         stoodFacing(session, running, square, facing);
 
-        session.placeLocomotive(square, PROBE);
+        session.trains().placeLocomotive(square, PROBE);
 
         return running;
     }

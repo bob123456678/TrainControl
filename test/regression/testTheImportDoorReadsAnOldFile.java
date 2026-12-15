@@ -158,8 +158,8 @@ public class testTheImportDoorReadsAnOldFile
                 assertFalse(Boolean.FALSE.equals(session.stations().getPointProperty(parking, "active")), "the old file's switched-off"
                     + " ParkingTrack7 arrived switched off, where it should arrive as one trains can stop at (MT-502)");
 
-                assertEquals(session.placementsAutonomyWillWrite().size(), 4, "the imported configuration does not hold"
-                    + " his four trains (MT-491): " + session.placementsAutonomyWillWrite());
+                assertEquals(session.trains().placementsAutonomyWillWrite().size(), 4, "the imported configuration does not hold"
+                    + " his four trains (MT-491): " + session.trains().placementsAutonomyWillWrite());
             }
             finally
             {
@@ -2577,7 +2577,7 @@ public class testTheImportDoorReadsAnOldFile
             {
                 final TileKey station = p.isDestination() ? session.getStationIndex().squareOf(p.getName()) : null;
 
-                if (station == null || session.getLocomotiveNameAt(station) == null) continue;
+                if (station == null || session.trains().getLocomotiveNameAt(station) == null) continue;
 
                 org.traincontrol.base.LayoutDiagramComponent drawn = session.getGraph().getTiles().get(station);
 
@@ -4186,7 +4186,7 @@ public class testTheImportDoorReadsAnOldFile
 
             if (came == null) continue;
 
-            org.traincontrol.automation.Point target = session.copyFacing(square, came, railway);
+            org.traincontrol.automation.Point target = session.trains().copyFacing(square, came, railway);
 
             if (target == null || target == p) continue;
 

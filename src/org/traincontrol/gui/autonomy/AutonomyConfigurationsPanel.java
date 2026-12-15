@@ -35,6 +35,7 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomyChecks;
 import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.SetupTrains;
 import org.traincontrol.automationui.SessionImport;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.util.Preference;
@@ -776,7 +777,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         // AND NO LOCOMOTIVE THE DATABASE DOES NOT HOLD (OB-349), before the build: the loader would drop each from the
         // railway and leave it in the setup.  Said in the log and, as an import's is, in a dialog once the window is
         // up; what it removed is gone from the setup, so a later load finds nothing to say again.
-        adviseOfLocomotivesLeftOut(name, session().forgetLocomotivesNotInTheDatabase(name, ui.getModel()));
+        adviseOfLocomotivesLeftOut(name, session().trains().forgetLocomotivesNotInTheDatabase(name, ui.getModel()));
 
         session().rebuild();
 
@@ -1069,8 +1070,8 @@ public class AutonomyConfigurationsPanel extends JPanel
 
             // AND THE LOCOMOTIVES THIS DATABASE DOES NOT HOLD, out of it before the save (OB-349): the configuration
             // imported is loaded only where nothing else runs, so the load cannot be left to do it
-            List<AutonomySession.LocomotiveLeftOut> leftOut =
-                session().forgetLocomotivesNotInTheDatabase(name.trim(), ui.getModel());
+            List<SetupTrains.LocomotiveLeftOut> leftOut =
+                session().trains().forgetLocomotivesNotInTheDatabase(name.trim(), ui.getModel());
 
             save();
 
@@ -1132,11 +1133,11 @@ public class AutonomyConfigurationsPanel extends JPanel
      * The same list in a dialog, for an import; it scrolls past ten lines, as `TailCrossedPrompt`'s does.  Empty shows
      * nothing.
      */
-    private void showLocomotivesLeftOut(String configuration, List<AutonomySession.LocomotiveLeftOut> leftOut)
+    private void showLocomotivesLeftOut(String configuration, List<SetupTrains.LocomotiveLeftOut> leftOut)
     {
         if (leftOut.isEmpty()) return;
 
-        showLocomotivesLeftOutLines(configuration, session().leftOutLines(leftOut));
+        showLocomotivesLeftOutLines(configuration, session().trains().leftOutLines(leftOut));
     }
 
     private void showLocomotivesLeftOutLines(String configuration, List<String> lines)
@@ -1150,11 +1151,11 @@ public class AutonomyConfigurationsPanel extends JPanel
      * The same dialog for a load that took something out (OB-349); the dialog waits for the window if it is still
      * connecting, and on the way out the log alone says it.
      */
-    private void adviseOfLocomotivesLeftOut(String configuration, List<AutonomySession.LocomotiveLeftOut> leftOut)
+    private void adviseOfLocomotivesLeftOut(String configuration, List<SetupTrains.LocomotiveLeftOut> leftOut)
     {
         if (leftOut.isEmpty() || ui.autonomyLifecycle().run().savingOnTheWayOut) return;
 
-        final List<String> lines = session().leftOutLines(leftOut);
+        final List<String> lines = session().trains().leftOutLines(leftOut);
 
         ui.whenTheConnectingNoticeIsGone(() -> showLocomotivesLeftOutLines(configuration, lines));
     }
@@ -1273,9 +1274,9 @@ public class AutonomyConfigurationsPanel extends JPanel
 
             // THE LOCOMOTIVES THIS DATABASE DOES NOT HOLD (OB-349): the trains the file stands that were not placed, and
             // whatever else the configuration now names of them - a home, a name on a list - taken out of it, in one list
-            List<AutonomySession.LocomotiveLeftOut> leftOut = new ArrayList<>(result.unknownPlacements);
+            List<SetupTrains.LocomotiveLeftOut> leftOut = new ArrayList<>(result.unknownPlacements);
 
-            if (known != null) leftOut.addAll(session().forgetLocomotivesNotIn(into, known));
+            if (known != null) leftOut.addAll(session().trains().forgetLocomotivesNotIn(into, known));
 
             // AND THE CONFIGURATION RUNNING CHOSEN AGAIN, BEFORE THE SAVE: the save writes the imported one as the
             // configuration the next start resumes, so "No" to stopping the trains, or a refused reload, would leave
@@ -1348,7 +1349,7 @@ public class AutonomyConfigurationsPanel extends JPanel
             // list goes to the log because it is a list and this is a dialog, which says it is there.
             if (!left.isEmpty() && ui.getModel() != null)
             {
-                ui.getModel().log(AutonomySession.listForTheLog(I18n.t("autosetup.ui.leftBehindHeading"), left));
+                ui.getModel().log(SetupTrains.listForTheLog(I18n.t("autosetup.ui.leftBehindHeading"), left));
             }
 
             // AND THE FACINGS THAT WERE GUESSED: the old format states which way a train faces only through its one-way
@@ -1389,7 +1390,7 @@ public class AutonomyConfigurationsPanel extends JPanel
             // AND THE OLD POINTS THAT SHARED A SQUARE, whose names were not kept - a list, so to the log
             if (!result.namesNotKept.isEmpty() && ui.getModel() != null)
             {
-                ui.getModel().log(AutonomySession.listForTheLog(I18n.t("autosetup.ui.importSharedSquaresHeading"),
+                ui.getModel().log(SetupTrains.listForTheLog(I18n.t("autosetup.ui.importSharedSquaresHeading"),
                     result.namesNotKept));
             }
 
@@ -1401,12 +1402,12 @@ public class AutonomyConfigurationsPanel extends JPanel
                 result.settings, result.skipped, result.unmatched.size()) + NEWLINES + where;
 
             if (!details.isEmpty() && ui.getModel() != null)
-                ui.getModel().log(AutonomySession.listForTheLog(counted, details));
+                ui.getModel().log(SetupTrains.listForTheLog(counted, details));
 
             JOptionPane.showMessageDialog(ui.frame(),
                 details.isEmpty() ? counted : DetailsArea.message(counted, details));
 
-            session().logLocomotivesLeftOut(into, leftOut, ui.getModel());
+            session().trains().logLocomotivesLeftOut(into, leftOut, ui.getModel());
             showLocomotivesLeftOut(into, leftOut);
 
             // The one just created when nothing was running - so the import is loaded rather than left sitting on disk -

@@ -189,8 +189,8 @@ public class testACutTrainArrivesTheWayItWouldDrive
             + " \"a loc going west from bottomsecondary should always face east when pasted on bottommaina\" - the route"
             + " loops round, and the heading it was cut with is not the one it would arrive with");
 
-        assertEquals(session.getFacing(mainA), Side.E,
-            "the setup records BottomMainA's facing as " + session.getFacing(mainA) + " while the train stands on "
+        assertEquals(session.trains().getFacing(mainA), Side.E,
+            "the setup records BottomMainA's facing as " + session.trains().getFacing(mainA) + " while the train stands on "
             + standing.getName() + " - the record and the copy it stands on disagree");
     }
 

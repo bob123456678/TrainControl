@@ -76,14 +76,14 @@ public class testPlaceAllAtTheirHomes
             session.stations().setBarredArrivals(mainA, Collections.<Side>emptySet());
 
             // NOTHING OF HIS STANDING OR HOMED, so the answer is about these three alone
-            session.clearEveryPlacement();
-            session.clearEveryHome();
+            session.trains().clearEveryPlacement();
+            session.trains().clearEveryHome();
 
-            session.setHome(mainA, HOMED, Side.W);
-            session.setHome(mainC, HOMED_TOO, null);
+            session.trains().setHome(mainA, HOMED, Side.W);
+            session.trains().setHome(mainC, HOMED_TOO, null);
 
-            session.placeLocomotive(ramp, HOMED);
-            session.placeLocomotive(secondary, HOMELESS);
+            session.trains().placeLocomotive(ramp, HOMED);
+            session.trains().placeLocomotive(secondary, HOMELESS);
 
             // The way a train on BottomMainC faces, from its own copies - what the running layout's home copy would give
             Map<String, Side> facingsAtC = session.getStationIndex().facingsAt(mainC);
@@ -92,10 +92,10 @@ public class testPlaceAllAtTheirHomes
 
             Side fallback = facingsAtC.values().iterator().next();
 
-            Set<String> touched = session.placeEveryTrainAtHome(Collections.singletonMap(mainC, fallback));
+            Set<String> touched = session.trains().placeEveryTrainAtHome(Collections.singletonMap(mainC, fallback));
 
             // THE SETUP
-            Map<TileKey, String> placed = session.placementsAutonomyWillWrite();
+            Map<TileKey, String> placed = session.trains().placementsAutonomyWillWrite();
 
             assertEquals(placed.size(), 2, "after Place All at Their Homes the setup places " + placed + ", where it should"
                 + " place the two trains with a home and nothing else");
@@ -190,8 +190,8 @@ public class testPlaceAllAtTheirHomes
                     TileKey one = squares.get(first);
                     TileKey other = squares.get(second);
 
-                    session.clearEveryPlacement();
-                    session.clearEveryHome();
+                    session.trains().clearEveryPlacement();
+                    session.trains().clearEveryHome();
 
                     // Written straight to the setup, as an older build left it: the editor's door would sweep the first
                     session.stations().setPointProperty(one, "home", TWICE);
@@ -199,8 +199,8 @@ public class testPlaceAllAtTheirHomes
 
                     String where = names[first] + " and " + names[second];
 
-                    assertEquals(session.homesToPlace().size(), 1, "a locomotive homed on " + where + " is offered "
-                        + session.homesToPlace() + ", where Place All should count it once");
+                    assertEquals(session.trains().homesToPlace().size(), 1, "a locomotive homed on " + where + " is offered "
+                        + session.trains().homesToPlace() + ", where Place All should count it once");
 
                     // WHICH ONE THE LOADER KEEPS, by loading the setup with both homes still on it
                     model.parseAuto(session.buildConfiguration());
@@ -216,13 +216,13 @@ public class testPlaceAllAtTheirHomes
 
                     TileKey keptSquare = session.getStationIndex().squareOf(kept);
 
-                    assertEquals(session.homesToPlace().keySet().iterator().next(), keptSquare, "Place All would home a"
+                    assertEquals(session.trains().homesToPlace().keySet().iterator().next(), keptSquare, "Place All would home a"
                         + " locomotive homed on " + where + " on a different square than the loader keeps (" + kept.getName()
                         + ")");
 
-                    session.placeEveryTrainAtHome(Collections.<TileKey, Side>emptyMap());
+                    session.trains().placeEveryTrainAtHome(Collections.<TileKey, Side>emptyMap());
 
-                    Map<TileKey, String> placed = session.placementsAutonomyWillWrite();
+                    Map<TileKey, String> placed = session.trains().placementsAutonomyWillWrite();
 
                     assertEquals(placed.size(), 1, "after Place All the setup places " + placed + " for a locomotive homed on "
                         + where + ", where it should be on one square");

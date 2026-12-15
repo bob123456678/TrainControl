@@ -594,7 +594,7 @@ public class testACompulsoryTurnIsNotAQuestion
             {
                 java.util.Map.Entry<String, String> t = pending.next();
 
-                if (line.faceTheWayItCameIn(t.getKey(), rail.getPoint(t.getValue()), rail) != null) pending.remove();
+                if (line.trains().faceTheWayItCameIn(t.getKey(), rail.getPoint(t.getValue()), rail) != null) pending.remove();
             }
         }
         finally
@@ -806,7 +806,7 @@ public class testACompulsoryTurnIsNotAQuestion
                 + standing(rail, x) + ": the arrival did not stand it where the drain would (RSA50-A3, RSA50-B1)");
 
             // AND THE DRAIN STILL WRITES THE TURN into the setup, from the record the arrival pointed at the copy
-            assertTrue(e.getEntrySide().equals(String.valueOf(line.getFacing(new TileKey("main", 3, 1)))), "the window's"
+            assertTrue(e.getEntrySide().equals(String.valueOf(line.trains().getFacing(new TileKey("main", 3, 1)))), "the window's"
                 + " idle drain wrote no turn into the setup: its record still names the copy the train has left");
         });
     }
@@ -912,8 +912,8 @@ public class testACompulsoryTurnIsNotAQuestion
      * copy it arrived on, where the plan's next leg starts (Return Home's planner models the train on the move's end).
      * The re-stand at the arrival is for the turns an operator answered.
      *
-     * MUTATION: in `AutonomySession`'s re-stand onto the copy a train faces, take out the return
-     * (`if (from != null && facing == facingsFor(tile).get(from.getName()) && from.isDestination()) return;`) and this
+     * MUTATION: in `SetupTrains`'s re-stand onto the copy a train faces, take out the return
+     * (`if (from != null && facing == owner.stations().facingsFor(tile).get(from.getName()) && from.isDestination()) return;`) and this
      * fails at the idle drain.  Dropping `reversals != ALWAYS_REVERSE` from `restandAfterTheTurn` in `Layout` is an
      * equivalent mutant: a plan turns a train on a turning copy, which `Journeys.copyAfterTheTurn` answers with itself.
      */

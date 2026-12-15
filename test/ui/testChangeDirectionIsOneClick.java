@@ -118,7 +118,7 @@ public class testChangeDirectionIsOneClick
         TileKey square = squareWithTwoFacings();
 
         Side now = facingOnTheRailway(square);
-        Side other = theOther(session.facingChoices(square), now);
+        Side other = theOther(session.trains().facingChoices(square), now);
 
         JMenuItem change = topLevel(editorMenu(square), changeDirection(now));
 
@@ -131,7 +131,7 @@ public class testChangeDirectionIsOneClick
 
         rebuild();
 
-        assertEquals(session.getFacing(square), other, "Change Direction at " + square + " did not write " + other
+        assertEquals(session.trains().getFacing(square), other, "Change Direction at " + square + " did not write " + other
             + " to the setup");
 
         assertEquals(facingOnTheRailway(square), other, "Change Direction at " + square + " did not turn the train on"
@@ -151,7 +151,7 @@ public class testChangeDirectionIsOneClick
         TileKey square = squareWithTwoFacings();
 
         Side now = facingOnTheRailway(square);
-        Side other = theOther(session.facingChoices(square), now);
+        Side other = theOther(session.trains().facingChoices(square), now);
 
         JMenuItem change = topLevel(support.StationDoors.diagramMenu(ui, square), changeDirection(now));
 
@@ -164,7 +164,7 @@ public class testChangeDirectionIsOneClick
 
         rebuild();
 
-        assertEquals(session.getFacing(square), other, "the track diagram's Change Direction at " + square + " did not"
+        assertEquals(session.trains().getFacing(square), other, "the track diagram's Change Direction at " + square + " did not"
             + " write " + other + " to the setup");
 
         assertEquals(facingOnTheRailway(square), other, "the track diagram's Change Direction at " + square + " did not"
@@ -184,7 +184,7 @@ public class testChangeDirectionIsOneClick
 
         for (TileKey at : stationsWithATrain())
         {
-            if (session.facingChoices(at).size() == 1) square = at;
+            if (session.trains().facingChoices(at).size() == 1) square = at;
         }
 
         if (square == null)
@@ -192,7 +192,7 @@ public class testChangeDirectionIsOneClick
             for (TileKey at : session.getStore().getNamedTiles())
             {
                 if (square == null && session.getStore().isStation(at) && model.getLayout(at.getPage()) != null
-                    && session.facingChoices(at).size() == 1) square = at;
+                    && session.trains().facingChoices(at).size() == 1) square = at;
             }
 
             assertNotNull(square, "precondition: no station of the snapshot allows one facing");
@@ -200,7 +200,7 @@ public class testChangeDirectionIsOneClick
             support.StandingTrain.standOn(model, session, support.StandingTrain.standingNowhere(model, session), square);
         }
 
-        Side only = session.facingChoices(square).get(0);
+        Side only = session.trains().facingChoices(square).get(0);
 
         String reason = I18n.t("autosetup.ui.hintFacingOnlyOne");
 
@@ -450,7 +450,7 @@ public class testChangeDirectionIsOneClick
 
             if (at == null || model.getLayout(at.getPage()) == null || !session.getStore().isStation(at)) continue;
 
-            if (point.getCurrentLocomotive().getName().equals(session.getLocomotiveNameAt(at)) && !out.contains(at))
+            if (point.getCurrentLocomotive().getName().equals(session.trains().getLocomotiveNameAt(at)) && !out.contains(at))
             {
                 out.add(at);
             }
@@ -465,7 +465,7 @@ public class testChangeDirectionIsOneClick
     {
         for (TileKey at : stationsWithATrain())
         {
-            if (session.facingChoices(at).size() == 2 && facingOnTheRailway(at) != null) return at;
+            if (session.trains().facingChoices(at).size() == 2 && facingOnTheRailway(at) != null) return at;
         }
 
         throw new AssertionError("precondition: no train on the snapshot stands where two facings can be chosen");
@@ -507,7 +507,7 @@ public class testChangeDirectionIsOneClick
 
     private static Side facingOnTheRailway(TileKey square)
     {
-        return session.facingOnTheRailway(square, model.getAutoLayout());
+        return session.trains().facingOnTheRailway(square, model.getAutoLayout());
     }
 
     /** The copy of the square the train stands on, on the railway. */

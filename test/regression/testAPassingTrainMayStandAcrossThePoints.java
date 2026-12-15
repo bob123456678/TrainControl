@@ -256,7 +256,7 @@ public class testAPassingTrainMayStandAcrossThePoints
 
     /**
      * Turned where it stands, the train still covers the road it came in on: a facing change stands it on the other
-     * lane's copy and carries its side and road across (`AutonomySession.moveOntoFacingCopy`), and the walk that
+     * lane's copy and carries its side and road across (`SetupTrains.moveOntoFacingCopy`), and the walk that
      * follows a road "either way round" once matched the platform's own edge from the far end and turned back on
      * itself.
      */
@@ -298,12 +298,12 @@ public class testAPassingTrainMayStandAcrossThePoints
 
         if (other == null) throw new AssertionError("BottomMainA is not split into two lanes on the snapshot: " + copies);
 
-        final java.lang.reflect.Method turn = org.traincontrol.automationui.AutonomySession.class.getDeclaredMethod(
+        final java.lang.reflect.Method turn = org.traincontrol.automationui.SetupTrains.class.getDeclaredMethod(
             "moveOntoFacingCopy", Layout.class, String.class, TileKey.class, org.traincontrol.automationui.TilePorts.Side.class);
 
         turn.setAccessible(true);
 
-        turn.invoke(scenario.getSession(), built, STANDING, square, other);
+        turn.invoke(scenario.getSession().trains(), built, STANDING, square, other);
 
         Point turned = null;
 
@@ -362,7 +362,7 @@ public class testAPassingTrainMayStandAcrossThePoints
         assertNull(scenario.getSession().getArrivedFrom(square), "the train left BottomMainA and the setup still records"
             + " the side it came in by - read back from another copy of the square, so a restart gives it to the next train");
 
-        assertNull(scenario.getSession().getArrivedAlong(square), "the train left BottomMainA and the setup still records"
+        assertNull(scenario.getSession().trains().getArrivedAlong(square), "the train left BottomMainA and the setup still records"
             + " its road - read back from another copy of the square");
     }
 

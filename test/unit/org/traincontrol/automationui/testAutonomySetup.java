@@ -509,7 +509,7 @@ public class testAutonomySetup
         File exported = Files.createTempFile("fr327", ".json").toFile();
         exported.deleteOnExit();
         setup.exportConfiguration("Main", exported);
-        session.placeLocomotive(ashby, "BR 111");
+        session.trains().placeLocomotive(ashby, "BR 111");
 
         for (int pass = 0; pass < 2; pass++)
         {
@@ -540,7 +540,7 @@ public class testAutonomySetup
                 () -> setup.setOneWayRun("P 1,1", "P 2,2"), () -> station.setDepartToward(Side.E, Side.W, null)};
             for (Runnable write : squares) refused(write, IllegalStateException.class, why);
             assertEquals(setup.getConfigurationNames(), Collections.singletonList("Main"));
-            assertEquals(session.placementsAutonomyWillWrite().size(), 1, "a refused clear took the train off");
+            assertEquals(session.trains().placementsAutonomyWillWrite().size(), 1, "a refused clear took the train off");
 
             assertEquals(station.getName(), "Ashby", "reading works, and nothing was written");
         }
@@ -731,7 +731,7 @@ public class testAutonomySetup
     @Test
     public void testClearLocomotivesNamesTheTrainsToTheSave() throws Exception
     {
-        session.placeLocomotive(ashby, "BR 111");
+        session.trains().placeLocomotive(ashby, "BR 111");
         assertEquals(setup.clearEveryPlacement(), 1);
         assertEquals(setup.clearEveryPlacement(), 0, "a second clear found a train");
 
@@ -746,14 +746,14 @@ public class testAutonomySetup
      * A train Clear Locomotives took off, then placed again by another door before the save (the editor, a reload of
      * the setup), is not named to that save: the rebuild must not put it where the setup says over where it stands.
      *
-     * MUTATION: in `AutonomySession.takePlacementsEdited`, keep the trains placed again and the save names BR 111.
+     * MUTATION: in `SetupTrains.takePlacementsEdited`, keep the trains placed again and the save names BR 111.
      */
     @Test
     public void testATrainPlacedAgainSinceAClearIsNotNamedToTheSave() throws Exception
     {
-        session.placeLocomotive(ashby, "BR 111");
+        session.trains().placeLocomotive(ashby, "BR 111");
         setup.clearEveryPlacement();
-        session.placeLocomotive(ashby, "BR 111");
+        session.trains().placeLocomotive(ashby, "BR 111");
 
         setup.save();
         assertTrue(host.lifted.isEmpty(), "the save named a train placed again since the clear");
@@ -771,7 +771,7 @@ public class testAutonomySetup
     {
         File file = new File(folder, "main.json");
 
-        session.placeLocomotive(ashby, "BR 111");
+        session.trains().placeLocomotive(ashby, "BR 111");
         session.save();
         setup.saveConfigurationAs("Copy");
         assertEquals(host.saves, 0, "a saved setup was saved again");
@@ -813,7 +813,7 @@ public class testAutonomySetup
     @Test
     public void testAWriteADoorSavedIsHeldUntilItIsBuilt() throws Exception
     {
-        session.placeLocomotive(ashby, "BR 111");
+        session.trains().placeLocomotive(ashby, "BR 111");
         session.save();
         setup.setDefaultLocSpeed(44);
         setup.setLocomotiveActive("BR 111", false);
@@ -835,7 +835,7 @@ public class testAutonomySetup
     @Test
     public void testAConfigurationStepBuildsAWriteADoorSavedFirst() throws Exception
     {
-        session.placeLocomotive(ashby, "BR 111");
+        session.trains().placeLocomotive(ashby, "BR 111");
         session.save();
         setup.setDefaultLocSpeed(44);
         setup.setLocomotiveActive("BR 111", false);

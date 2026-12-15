@@ -128,7 +128,7 @@ public class testOneChangeSticks
         // carrying the train, so a side left on an empty square is dropped like a departed train's tail.
         String standing = model.getLocList().get(0);
 
-        session.placeLocomotive(station, standing);
+        session.trains().placeLocomotive(station, standing);
 
         session.setArrivedFrom(station, recorded);
 
@@ -151,7 +151,7 @@ public class testOneChangeSticks
 
         String train = model.getLocList().get(0);
 
-        session.setHome(station, train);
+        session.trains().setHome(station, train);
 
         roundTrip();
 

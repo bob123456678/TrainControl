@@ -142,14 +142,14 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
         // A TRAIN AT GAMMA, come in from the west along Beta -> Gamma
         TileKey gamma = onMain(5, 1);
 
-        session.placeLocomotive(gamma, "C4 train");
+        session.trains().placeLocomotive(gamma, "C4 train");
         session.setArrivedFrom(gamma, "W");
-        session.setArrivedAlong(gamma, new org.json.JSONArray().put(new org.json.JSONArray().put(leg[0]).put(leg[1]))
+        session.trains().setArrivedAlong(gamma, new org.json.JSONArray().put(new org.json.JSONArray().put(leg[0]).put(leg[1]))
             .toString());
 
         session.stations().setPointName(new TileKey("main", 3, 1), "Bravo");
 
-        org.json.JSONArray road = new org.json.JSONArray(String.valueOf(session.getArrivedAlong(gamma)));
+        org.json.JSONArray road = new org.json.JSONArray(String.valueOf(session.trains().getArrivedAlong(gamma)));
 
         assertEquals(road.getJSONArray(0).getString(0), "Bravo" + leg[0].substring("Beta".length()), "the road the train"
             + " came in on did not follow the rename, so the load drops it and its tail stops at the fork (RSA4-C4): "
@@ -255,8 +255,8 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
 
         TileKey alpha = onMain(1, 1);
 
-        session.placeLocomotive(alpha, "B2 train");
-        session.setArrivedAlong(alpha, new org.json.JSONArray().put(new org.json.JSONArray().put(step[0]).put(step[1]))
+        session.trains().placeLocomotive(alpha, "B2 train");
+        session.trains().setArrivedAlong(alpha, new org.json.JSONArray().put(new org.json.JSONArray().put(step[0]).put(step[1]))
             .toString());
 
         // THE PAGE RENAMED, as the track diagram's rename makes it: the setup, then the session left for a new one
@@ -278,7 +278,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
 
         assertTheTimetableIsLoadable(next, "the page renamed", 1);
 
-        org.json.JSONArray road = new org.json.JSONArray(String.valueOf(next.getArrivedAlong(new TileKey("yard", 1, 1))));
+        org.json.JSONArray road = new org.json.JSONArray(String.valueOf(next.trains().getArrivedAlong(new TileKey("yard", 1, 1))));
 
         assertEquals(road.getJSONArray(0).getString(0), "yard" + step[0].substring("main".length()), "the road through"
             + " the unnamed station did not follow the page's rename (RSA5-B2): " + road);
@@ -555,7 +555,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
         TileKey alpha = onMain(1, 1);
 
         session.stations().setPointName(alpha, "Alpha");
-        session.placeLocomotive(alpha, "C2 train");
+        session.trains().placeLocomotive(alpha, "C2 train");
         session.stations().setPointProperty(new TileKey("main", 3, 1), "maxTrainLength", 4);
 
         // THE RAILWAY, built before the delete
@@ -811,7 +811,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
         TileKey epsilon = new TileKey("second", 3, 1);
         TileKey zeta = new TileKey("second", 5, 1);
 
-        session.placeLocomotive(epsilon, "A2 tick train");
+        session.trains().placeLocomotive(epsilon, "A2 tick train");
         session.rebuild();
 
         // THE RUN'S RESULT, on the running layout alone: the train on Zeta
@@ -833,10 +833,10 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
         session.setPageExcluded("second", true);
         session.captureFromLayout(running.toString());
 
-        assertEquals(session.getLocomotiveNameAt(zeta), "A2 tick train", "a page ticked out after a run forgot where the"
+        assertEquals(session.trains().getLocomotiveNameAt(zeta), "A2 tick train", "a page ticked out after a run forgot where the"
             + " run left its train, which comes back where the setup last had it (RSA6-A2)");
 
-        assertNull(session.getLocomotiveNameAt(epsilon), "the train is still recorded where the run began (RSA6-A2)");
+        assertNull(session.trains().getLocomotiveNameAt(epsilon), "the train is still recorded where the run began (RSA6-A2)");
     }
 
     /**
@@ -1029,7 +1029,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
         session.stations().setPointName(beta, "Beta");
         session.stations().setPointName(new TileKey("main", 5, 1), "Gamma");
 
-        session.placeLocomotive(beta, "A1 train");
+        session.trains().placeLocomotive(beta, "A1 train");
         session.stations().setPointProperty(beta, "maxTrainLength", 321);
         session.rebuild();
 
@@ -1044,16 +1044,16 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
         page.addComponent(null, 3, 1);
         session.forgetTiles(java.util.Collections.singletonList(beta));
 
-        assertNull(session.getLocomotiveNameAt(beta), "precondition: the delete forgot nothing");
+        assertNull(session.trains().getLocomotiveNameAt(beta), "precondition: the delete forgot nothing");
 
         // CANCEL: the setup put back as the editor opened it, then the reset's fold of the railway running
         assertTrue(session.restoreSetup(asOpened), "precondition: Cancel could not put the setup back");
 
-        assertEquals(session.getLocomotiveNameAt(beta), "A1 train", "precondition: Cancel did not put the train back");
+        assertEquals(session.trains().getLocomotiveNameAt(beta), "A1 train", "precondition: Cancel did not put the train back");
 
         session.captureFromLayout(running.toString());
 
-        assertEquals(session.getLocomotiveNameAt(beta), "A1 train", "the fold after a Cancel erased the train the Cancel"
+        assertEquals(session.trains().getLocomotiveNameAt(beta), "A1 train", "the fold after a Cancel erased the train the Cancel"
             + " had put back on a square deleted and restored (RSA7-A1)");
 
         assertEquals(String.valueOf(session.stations().getPointProperty(beta, "maxTrainLength")), "321", "the fold after a Cancel"

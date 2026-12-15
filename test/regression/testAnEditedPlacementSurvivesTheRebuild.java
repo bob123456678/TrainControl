@@ -274,7 +274,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
     {
         org.traincontrol.automationui.AutonomySession session = alphaBetaGamma("rsa4-a1", 8411);
 
-        session.placeLocomotive(new org.traincontrol.automationui.TileGraph.TileKey("main", 1, 1), MOVED);
+        session.trains().placeLocomotive(new org.traincontrol.automationui.TileGraph.TileKey("main", 1, 1), MOVED);
         session.rebuild();
 
         try
@@ -722,14 +722,14 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
             String roadNames = Layout.namesOfRoad(road);
 
-            assertTrue(session.getLocomotiveNameAt(beta) == null, "precondition: the setup already has a train on Beta");
+            assertTrue(session.trains().getLocomotiveNameAt(beta) == null, "precondition: the setup already has a train on Beta");
 
             directBothRoadsBesideBeta(session, org.traincontrol.automationui.TileGraph.Direction.TOWARD_A);
 
-            assertEquals(session.getLocomotiveNameAt(beta), MOVED, "the train the run left on Beta, whose way the change"
+            assertEquals(session.trains().getLocomotiveNameAt(beta), MOVED, "the train the run left on Beta, whose way the change"
                 + " took, is not recorded where it stands");
 
-            assertEquals(session.getFacing(beta), org.traincontrol.automationui.TilePorts.Side.W, "the train recorded on"
+            assertEquals(session.trains().getFacing(beta), org.traincontrol.automationui.TilePorts.Side.W, "the train recorded on"
                 + " Beta is not recorded facing west, as it stands");
 
             assertEquals(session.stations().getPointProperty(beta, "arrivedFrom"), "E", "the train recorded on Beta is recorded"
@@ -753,25 +753,25 @@ public class testAnEditedPlacementSurvivesTheRebuild
             session.captureWhatTheRailwayOwns(rebuilt.toJSON(rebuilt.standingTrains().getLastPointsReached()),
                 session.getStore().getActiveConfiguration(), null);
 
-            assertEquals(session.getLocomotiveNameAt(beta), MOVED, "the fold of a railway that cannot stand the train"
+            assertEquals(session.trains().getLocomotiveNameAt(beta), MOVED, "the fold of a railway that cannot stand the train"
                 + " took it off the setup");
 
-            assertEquals(session.getFacing(beta), org.traincontrol.automationui.TilePorts.Side.W, "the fold turned the"
+            assertEquals(session.trains().getFacing(beta), org.traincontrol.automationui.TilePorts.Side.W, "the fold turned the"
                 + " train on Beta round in the setup");
 
-            assertEquals(session.trainsOnNoPoint().get(beta), org.traincontrol.automationui.TilePorts.Side.W, "the train"
-                + " on no Point is not listed, facing west, for the diagram to draw on Beta: " + session.trainsOnNoPoint());
+            assertEquals(session.trains().trainsOnNoPoint().get(beta), org.traincontrol.automationui.TilePorts.Side.W, "the train"
+                + " on no Point is not listed, facing west, for the diagram to draw on Beta: " + session.trains().trainsOnNoPoint());
 
             // Asked of the setup's list, since the railway does not have the train.
-            assertFalse(session.pausedTrainsOnNoPoint().contains(beta), "control: the train on no Point is listed as"
+            assertFalse(session.trains().pausedTrainsOnNoPoint().contains(beta), "control: the train on no Point is listed as"
                 + " paused before anybody paused it");
 
             session.setLocomotivePaused(MOVED, true);
 
             try
             {
-                assertTrue(session.pausedTrainsOnNoPoint().contains(beta), "a paused train on no Point is not listed for"
-                    + " the diagram to draw grey (RSA60-C5): " + session.pausedTrainsOnNoPoint());
+                assertTrue(session.trains().pausedTrainsOnNoPoint().contains(beta), "a paused train on no Point is not listed for"
+                    + " the diagram to draw grey (RSA60-C5): " + session.trains().pausedTrainsOnNoPoint());
             }
             finally
             {
@@ -1589,11 +1589,11 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
             RunningLayoutSync.recordTheTrainsNotPutBack(rebuilt, standing, notBack, session, line -> { });
 
-            assertEquals(session.getLocomotiveNameAt(beta), MOVED, MOVED + " is not recorded on Beta, where it stands");
+            assertEquals(session.trains().getLocomotiveNameAt(beta), MOVED, MOVED + " is not recorded on Beta, where it stands");
 
             String facing = standing.get(MOVED)[4];
 
-            assertEquals(String.valueOf(session.getFacing(beta)), facing, MOVED + " is not recorded facing the way it"
+            assertEquals(String.valueOf(session.trains().getFacing(beta)), facing, MOVED + " is not recorded facing the way it"
                 + " stands");
 
             assertEquals(session.stations().getPointProperty(beta, "arrivedFrom"), "W", MOVED + " is recorded without the side it"
@@ -1642,8 +1642,8 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
         try
         {
-            session.placeLocomotive(beta, MOVED);
-            session.setFacing(beta, org.traincontrol.automationui.TilePorts.Side.W);
+            session.trains().placeLocomotive(beta, MOVED);
+            session.trains().setFacing(beta, org.traincontrol.automationui.TilePorts.Side.W);
 
             Layout running = runningWithTheMoverOn(session, "Gamma", "Gamma");
 
@@ -1656,7 +1656,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
                     + " stands, while the railway has it on Gamma: " + finding);
             }
 
-            assertFalse(session.trainsOnNoPoint().containsKey(beta), "a record the run outran is listed as a train on no"
+            assertFalse(session.trains().trainsOnNoPoint().containsKey(beta), "a record the run outran is listed as a train on no"
                 + " Point");
         }
         finally
@@ -1723,16 +1723,16 @@ public class testAnEditedPlacementSurvivesTheRebuild
         {
             Layout running = runningWithTheMoverOn(session, "Gamma (westbound)", "Gamma (westbound)");
 
-            assertTrue(session.getLocomotiveNameAt(gamma) == null, "precondition: the setup already has a train on Gamma");
+            assertTrue(session.trains().getLocomotiveNameAt(gamma) == null, "precondition: the setup already has a train on Gamma");
 
             session.directions().setPortalDisabled(east, true);
 
             assertTrue(session.getStore().isPortalDisabled(east), "precondition: the link was not switched off");
 
-            assertEquals(session.getLocomotiveNameAt(gamma), MOVED, "the train beside the link switched off, which no copy"
+            assertEquals(session.trains().getLocomotiveNameAt(gamma), MOVED, "the train beside the link switched off, which no copy"
                 + " of Gamma faces the way of now, is not recorded where it stands");
 
-            assertEquals(session.getFacing(gamma), org.traincontrol.automationui.TilePorts.Side.W, "the train recorded on Gamma is not recorded facing"
+            assertEquals(session.trains().getFacing(gamma), org.traincontrol.automationui.TilePorts.Side.W, "the train recorded on Gamma is not recorded facing"
                 + " west, as it stands");
         }
         finally
@@ -1758,8 +1758,8 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
         try
         {
-            session.placeLocomotive(beta, MOVED);
-            session.setFacing(beta, org.traincontrol.automationui.TilePorts.Side.E);
+            session.trains().placeLocomotive(beta, MOVED);
+            session.trains().setFacing(beta, org.traincontrol.automationui.TilePorts.Side.E);
 
             Layout running = runningWithTheMoverOn(session, "Beta (westbound)", "Beta (westbound)");
 
@@ -1796,7 +1796,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
         try
         {
-            session.placeLocomotive(beta, MOVED);
+            session.trains().placeLocomotive(beta, MOVED);
 
             model.parseAuto(session.buildConfiguration());
 
@@ -1807,7 +1807,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
             assertTrue(running.moveLocomotive(MOVED, "Gamma (eastbound)", false), "precondition: " + MOVED
                 + " not stood on Gamma (eastbound): " + namesOf(running));
 
-            session.homeEveryPlacedTrain();
+            session.trains().homeEveryPlacedTrain();
 
             assertEquals(session.stations().getPointProperty(gamma, "home"), MOVED, MOVED + " was not homed on Gamma, where it stands");
 
@@ -1837,7 +1837,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
         try
         {
-            session.placeLocomotive(beta, MOVED);
+            session.trains().placeLocomotive(beta, MOVED);
             session.setTrainLengthSource(name -> 0);
 
             model.parseAuto(session.buildConfiguration());

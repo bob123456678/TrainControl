@@ -105,7 +105,7 @@ public class testTheBulkClearSaysWhatCancelDoes
 
         for (TileKey tile : session.getReducer().getPoints().keySet())
         {
-            String name = session.getLocomotiveNameAt(tile);
+            String name = session.trains().getLocomotiveNameAt(tile);
 
             if (name != null && !standing.contains(name)) standing.add(name);
         }
@@ -125,7 +125,7 @@ public class testTheBulkClearSaysWhatCancelDoes
             "the warning does not name " + unnamed + ", which the clear is about to take off the"
             + " setup. It says: " + warning);
 
-        assertTrue(warning.contains(String.valueOf(session.tilesWithALocomotive().size())),
+        assertTrue(warning.contains(String.valueOf(session.trains().tilesWithALocomotive().size())),
             "the warning does not say how many squares it is about to empty, and the menu item it"
             + " belongs to does. It says: " + warning);
     }
@@ -139,7 +139,7 @@ public class testTheBulkClearSaysWhatCancelDoes
     @Test
     public void testNoNamedLocomotiveIsSplitAcrossLinesInGerman() throws Exception
     {
-        java.util.Set<String> names = new java.util.TreeSet<>(session.placementsAutonomyWillWrite().values());
+        java.util.Set<String> names = new java.util.TreeSet<>(session.trains().placementsAutonomyWillWrite().values());
         java.util.List<String> lines = new java.util.ArrayList<>();
         String[] look = new String[1];
         java.util.Locale was = I18n.getLocale();
@@ -211,7 +211,7 @@ public class testTheBulkClearSaysWhatCancelDoes
         for (String tip : tips)
         {
             if (tip != null && tip.contains(I18n.t("ui.cancel"))
-                && tip.contains(String.valueOf(session.tilesWithALocomotive().size())))
+                && tip.contains(String.valueOf(session.trains().tilesWithALocomotive().size())))
             {
                 carried = true;
             }
@@ -251,7 +251,7 @@ public class testTheBulkClearSaysWhatCancelDoes
 
         // The set the menu item reads: the clear is gated on `placementsAutonomyWillWrite`, not on
         // `tilesWithALocomotive`, which walks every page.
-        assertFalse(session.placementsAutonomyWillWrite().isEmpty(),
+        assertFalse(session.trains().placementsAutonomyWillWrite().isEmpty(),
             "precondition: autonomy would write no placements, so that clear has nothing to warn about");
 
         final java.util.List<String> tips = new java.util.ArrayList<>();
@@ -365,7 +365,7 @@ public class testTheBulkClearSaysWhatCancelDoes
         TileKey square = null;
         for (TileKey tile : session.getReducer().getPoints().keySet())
         {
-            if (PAGE.equals(tile.getPage()) && session.getLocomotiveNameAt(tile) != null) square = tile;
+            if (PAGE.equals(tile.getPage()) && session.trains().getLocomotiveNameAt(tile) != null) square = tile;
         }
         assertNotNull(square, "precondition: no locomotive stands on " + PAGE + " to right-click");
         final TileKey at = square;
@@ -403,7 +403,7 @@ public class testTheBulkClearSaysWhatCancelDoes
                 if (child instanceof javax.swing.JMenu) collect((javax.swing.JMenu) child, tips);
             }
         });
-        String count = String.valueOf(session.tilesWithALocomotive().size());
+        String count = String.valueOf(session.trains().tilesWithALocomotive().size());
         boolean found = false;
         for (String tip : tips)
         {

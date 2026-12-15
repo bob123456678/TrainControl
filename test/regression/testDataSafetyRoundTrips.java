@@ -108,7 +108,7 @@ public class testDataSafetyRoundTrips
             assertTrue(arriving.getStore().isStation(sensor),
                 "the station designation did not survive the round trip");
 
-            assertEquals(arriving.getLocomotiveNameAt(sensor), "BR 218",
+            assertEquals(arriving.trains().getLocomotiveNameAt(sensor), "BR 218",
                 "the placement did not survive the round trip");
         }
         finally
@@ -211,7 +211,7 @@ public class testDataSafetyRoundTrips
 
         session.stations().setPointName(sensor, "Bahnhof");
         session.getStore().setStation(sensor, true);
-        session.placeLocomotive(sensor, "BR 218");
+        session.trains().placeLocomotive(sensor, "BR 218");
 
         session.saveWithoutReconciling();
 

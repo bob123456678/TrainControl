@@ -1472,8 +1472,8 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
 
         TileKey curve = onMain(2, 2);
 
-        session.placeLocomotive(curve, "Along the other curve");
-        session.setFacing(curve, Side.N);
+        session.trains().placeLocomotive(curve, "Along the other curve");
+        session.trains().setFacing(curve, Side.N);
         session.rebuild();
 
         List<String> found = new ArrayList<>();
@@ -2208,9 +2208,9 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
         final TileKey station = onMain(3, 1);
 
         namedStationInSession(station, "Platform");
-        session.placeLocomotive(station, "Probe Train");
+        session.trains().placeLocomotive(station, "Probe Train");
 
-        assertNotNull(session.getLocomotiveNameAt(station), "precondition: no train placed on the station");
+        assertNotNull(session.trains().getLocomotiveNameAt(station), "precondition: no train placed on the station");
 
         final java.lang.reflect.Field occupied = Reflect.field(TileAnnotation.class, "occupied");
 

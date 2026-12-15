@@ -56,13 +56,13 @@ public class testDeleteAndInsertKeepTheSetup
 
         assertFalse(session.getStore().isStation(doomed), "the station designation stayed behind");
         assertNull(session.getStore().getPointName(doomed), "the name stayed behind");
-        assertNull(session.getLocomotiveNameAt(doomed), "the placement stayed behind");
+        assertNull(session.trains().getLocomotiveNameAt(doomed), "the placement stayed behind");
 
         assertTrue(session.getStore().isStation(spared),
             "deleting one square took the station off another");
         assertEquals(session.getStore().getPointName(spared), "Ausfahrt",
             "deleting one square took the name off another");
-        assertEquals(session.getLocomotiveNameAt(spared), "V 200 150",
+        assertEquals(session.trains().getLocomotiveNameAt(spared), "V 200 150",
             "deleting one square took the locomotive off another");
     }
 
@@ -86,7 +86,7 @@ public class testDeleteAndInsertKeepTheSetup
         assertEquals(session.getStore().getPointName(landing), "Bahnsteig",
             "the name did not follow");
 
-        assertEquals(session.getLocomotiveNameAt(landing), "BR 218",
+        assertEquals(session.trains().getLocomotiveNameAt(landing), "BR 218",
             "the placement did not follow - MT-062, and the same class of loss the drag had");
 
         assertFalse(session.getStore().isStation(pushed),
@@ -106,9 +106,9 @@ public class testDeleteAndInsertKeepTheSetup
 
         session.stations().setPointName(tile, name);
         session.getStore().setStation(tile, true);
-        session.placeLocomotive(tile, locomotive);
+        session.trains().placeLocomotive(tile, locomotive);
 
-        assertEquals(session.getLocomotiveNameAt(tile), locomotive, "the fixture did not take");
+        assertEquals(session.trains().getLocomotiveNameAt(tile), locomotive, "the fixture did not take");
 
         return tile;
     }

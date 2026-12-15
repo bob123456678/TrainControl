@@ -1559,7 +1559,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
 
         for (TileKey each : now.captions().getLabelledStationTiles())
         {
-            if (station == null && PAGE.equals(each.getPage()) && now.getLocomotiveNameAt(each) == null
+            if (station == null && PAGE.equals(each.getPage()) && now.trains().getLocomotiveNameAt(each) == null
                 && now.getStore().getPointName(each) != null) station = each;
         }
 

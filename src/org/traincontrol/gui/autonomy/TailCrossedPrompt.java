@@ -276,7 +276,7 @@ public class TailCrossedPrompt
         {
             List<Edge> road = answer.roadToRecord(roadBefore, sameSquareAsBefore, sideBefore, tail);
 
-            session.setArrivedAlong(tile, Layout.namesOfRoad(road));
+            session.trains().setArrivedAlong(tile, Layout.namesOfRoad(road));
             writeRoad(landing, point, runningNow(ui.getModel()), road);
         }
         else if (answer.wasAnswered())

@@ -488,7 +488,7 @@ public class DiagramMonitor
         // Standing still it shows the locomotive facing its way, not the dot (OB-317); running, it is the run's own
         // icon.  It faces the way it will stand (MT-701): a train that kept its direction at a square it may turn at
         // stops on the turning copy and is stood on the plain copy only once its run is done; that copy is the one the
-        // caption's arrow asks (`AutonomySession.facingOnTheRailway`, OB-314).
+        // caption's arrow asks (`SetupTrains.facingOnTheRailway`, OB-314).
         Point facingCopy = will != null && will != at && will.isSamePlaceAs(at) ? will : at;
 
         TilePorts.Side facing = facings.get(facingCopy.getName());

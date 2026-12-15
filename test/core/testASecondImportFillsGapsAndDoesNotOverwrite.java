@@ -272,7 +272,7 @@ public class testASecondImportFillsGapsAndDoesNotOverwrite
         assertEquals(fresh.getStore().getConfiguration(inUse).toString(), before, "the import wrote into " + inUse + ", the"
             + " configuration in use, where the name typed was another");
 
-        assertTrue(!fresh.placementsAutonomyWillWrite().isEmpty(), "the configuration named at the prompt got none of"
+        assertTrue(!fresh.trains().placementsAutonomyWillWrite().isEmpty(), "the configuration named at the prompt got none of"
             + " the file's placements");
 
         // AND THE DOOR CHOOSES BEFORE THE IMPORT WRITES: the rule above is only as good as the one call that asks it.

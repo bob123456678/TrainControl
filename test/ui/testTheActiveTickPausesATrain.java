@@ -102,7 +102,7 @@ public class testTheActiveTickPausesATrain
                 }
             }
 
-            session.placeLocomotive(mainB, HIS_TRAIN);
+            session.trains().placeLocomotive(mainB, HIS_TRAIN);
         });
 
         assertNotNull(railway().getLocomotiveLocation(train), "precondition: " + HIS_TRAIN + " could not be stood on"
@@ -302,7 +302,7 @@ public class testTheActiveTickPausesATrain
 
             final AutonomySession edited = (AutonomySession) Reflect.get(AutonomyEditorPanel.class, panel, "session");
 
-            assertEquals(edited.getLocomotiveNameAt(mainB), HIS_TRAIN, "precondition: the editor's setup does not have "
+            assertEquals(edited.trains().getLocomotiveNameAt(mainB), HIS_TRAIN, "precondition: the editor's setup does not have "
                 + HIS_TRAIN + " on BottomMainB");
 
             final List<String> offered = new ArrayList<>();
@@ -2328,7 +2328,7 @@ public class testTheActiveTickPausesATrain
                 assertNotNull(railway().getLocomotiveLocation(loco), "precondition: " + CROWD[i][0] + " could not be stood"
                     + " on " + CROWD[i][1]);
 
-                session.placeLocomotive(squares.get(i), CROWD[i][0]);
+                session.trains().placeLocomotive(squares.get(i), CROWD[i][0]);
             }
 
             Locomotive nowhere = model.getLocByName(NOWHERE);
@@ -2370,7 +2370,7 @@ public class testTheActiveTickPausesATrain
                         railway().moveLocomotive(null, at.getName(), true);
                     }
 
-                    session.placeLocomotive(squares.get(i), null);
+                    session.trains().placeLocomotive(squares.get(i), null);
                 }
 
                 for (String name : new String[] {NOWHERE, UNPLACED_PAUSED, UNPLACED_GOING})
@@ -3008,15 +3008,15 @@ public class testTheActiveTickPausesATrain
 
             SwingUtilities.invokeAndWait(() ->
             {
-                session.placeLocomotive(mainA, stray);
+                session.trains().placeLocomotive(mainA, stray);
 
-                session.setFacing(mainA, org.traincontrol.automationui.TilePorts.Side.N);
+                session.trains().setFacing(mainA, org.traincontrol.automationui.TilePorts.Side.N);
             });
 
             Components.drain(1);
 
-            assertTrue(session.trainsOnNoPoint().containsKey(mainA), "precondition: " + stray + ", placed on BottomMainA facing"
-                + " north, is not a train on no Point: " + session.trainsOnNoPoint());
+            assertTrue(session.trains().trainsOnNoPoint().containsKey(mainA), "precondition: " + stray + ", placed on BottomMainA facing"
+                + " north, is not a train on no Point: " + session.trains().trainsOnNoPoint());
 
             final List<String> standing = new ArrayList<>(new java.util.TreeSet<>(session.lengths().trainsWhereTheyStand().values()));
 
@@ -3055,8 +3055,8 @@ public class testTheActiveTickPausesATrain
                 Components.drain(1);
             }
 
-            assertTrue(session.pausedTrainsOnNoPoint().contains(mainA), "precondition: the setup does not list the train on no"
-                + " Point as paused: " + session.pausedTrainsOnNoPoint());
+            assertTrue(session.trains().pausedTrainsOnNoPoint().contains(mainA), "precondition: the setup does not list the train on no"
+                + " Point as paused: " + session.trains().pausedTrainsOnNoPoint());
 
             assertTrue(pausedOnNoPointOnTheDiagram().contains(mainA), "the diagram does not draw " + stray + ", paused by"
                 + " Deactivate All Trains and standing on no Point, grey: " + pausedOnNoPointOnTheDiagram());
@@ -3082,9 +3082,9 @@ public class testTheActiveTickPausesATrain
         {
             SwingUtilities.invokeAndWait(() ->
             {
-                session.setFacing(mainA, null);
+                session.trains().setFacing(mainA, null);
 
-                session.placeLocomotive(mainA, null);
+                session.trains().placeLocomotive(mainA, null);
             });
 
             uncrowd();

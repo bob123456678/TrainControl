@@ -221,7 +221,7 @@ public class testATrainDragsFromStationToStation
     {
         Fixture f = fixture(false);
 
-        String train = session.getLocomotiveNameAt(f.from);
+        String train = session.trains().getLocomotiveNameAt(f.from);
 
         org.json.JSONObject asFound = session.snapshotSetup();
 
@@ -232,10 +232,10 @@ public class testATrainDragsFromStationToStation
             Mouse.drag(f.fromLabel, f.toLabel);
             Components.drain(8);
 
-            assertEquals(session.getLocomotiveNameAt(f.to), train,
+            assertEquals(session.trains().getLocomotiveNameAt(f.to), train,
                 "the train dragged from " + f.from + " is not on the station it was let go on, " + f.to);
 
-            assertNull(session.getLocomotiveNameAt(f.from), "the train is on its old square as well as the new one");
+            assertNull(session.trains().getLocomotiveNameAt(f.from), "the train is on its old square as well as the new one");
 
             expected.remove(f.from.toString());
             expected.put(f.to.toString(), train);
@@ -281,7 +281,7 @@ public class testATrainDragsFromStationToStation
 
                 int before = answering.asked().size();
 
-                String standing = session.getLocomotiveNameAt(each[0]);
+                String standing = session.trains().getLocomotiveNameAt(each[0]);
 
                 realPaste(each[0], each[1]);
 
@@ -300,12 +300,12 @@ public class testATrainDragsFromStationToStation
                 // not a move to compare
                 boolean wasAsked = answering.asked().size() > before;
 
-                if (wasAsked || !standing.equals(session.getLocomotiveNameAt(each[1])))
+                if (wasAsked || !standing.equals(session.trains().getLocomotiveNameAt(each[1])))
                 {
                     asked.add(key(each));
 
                     left.add(key(each) + (wasAsked ? " asked " + answering.asked().subList(before, answering.asked().size())
-                        : " put down " + session.getLocomotiveNameAt(each[1]) + " not " + standing));
+                        : " put down " + session.trains().getLocomotiveNameAt(each[1]) + " not " + standing));
                 }
             }
         }
@@ -357,7 +357,7 @@ public class testATrainDragsFromStationToStation
      * The train a drag displaces takes its own settings with it, and the dragged one keeps its own (FR-160): the
      * placement door starts a different train from nothing, and the same train from what it had.
      *
-     * MUTATION: dropping the `name.equals(nameOfPlacedLocomotive(existing))` test in `AutonomySession.placeLocomotive`
+     * MUTATION: dropping the `name.equals(AutonomySession.nameOfPlacedLocomotive(existing))` test in `SetupTrains.placeLocomotive`
      * gives the dragged train the displaced one's length, reversibility and speed.
      */
     @Test(timeOut = 180000)
@@ -365,8 +365,8 @@ public class testATrainDragsFromStationToStation
     {
         Fixture f = fixture(true);
 
-        String dragged = session.getLocomotiveNameAt(f.from);
-        String displaced = session.getLocomotiveNameAt(f.to);
+        String dragged = session.trains().getLocomotiveNameAt(f.from);
+        String displaced = session.trains().getLocomotiveNameAt(f.to);
 
         org.json.JSONObject asFound = session.snapshotSetup();
 
@@ -390,7 +390,7 @@ public class testATrainDragsFromStationToStation
 
             // The same train put down again keeps what it had
             session.stations().setPointProperty(f.to, "loc", settings(dragged, 9, true, 70).put("odd", 1));
-            session.placeLocomotive(f.to, dragged);
+            session.trains().placeLocomotive(f.to, dragged);
 
             org.json.JSONObject kept = (org.json.JSONObject) session.stations().getPointProperty(f.to, "loc");
 
@@ -423,7 +423,7 @@ public class testATrainDragsFromStationToStation
 
         org.json.JSONObject asFound = session.snapshotSetup();
 
-        String train = session.getLocomotiveNameAt(f.from);
+        String train = session.trains().getLocomotiveNameAt(f.from);
 
         try
         {
@@ -434,7 +434,7 @@ public class testATrainDragsFromStationToStation
             Mouse.drag(f.fromLabel, f.toLabel);
             Components.drain(8);
 
-            assertEquals(session.getLocomotiveNameAt(f.to), train, "a press on a train between pictures did not drag it");
+            assertEquals(session.trains().getLocomotiveNameAt(f.to), train, "a press on a train between pictures did not drag it");
 
             assertEquals(asFound.getJSONObject("shared").optJSONObject("captions").toString(),
                 session.snapshotSetup().getJSONObject("shared").optJSONObject("captions").toString(),
@@ -714,7 +714,7 @@ public class testATrainDragsFromStationToStation
 
                     LayoutLabel label = drawnLabel(grid, tile);
 
-                    if (label != null && !session.getStore().isStation(tile) && session.getLocomotiveNameAt(tile) == null
+                    if (label != null && !session.getStore().isStation(tile) && session.trains().getLocomotiveNameAt(tile) == null
                         && AutonomyEditorPanel.of(editor).clickChangesDirections(tile))
                     {
                         return label;
@@ -760,7 +760,7 @@ public class testATrainDragsFromStationToStation
             for (TileKey from : session.getReducer().getPoints().keySet())
             {
                 if (!PAGE.equals(from.getPage()) || session.captions().getCaptionTarget(from) == null
-                    || session.getLocomotiveNameAt(from) != null || drawnLabel(gridOf(), from) == null) continue;
+                    || session.trains().getLocomotiveNameAt(from) != null || drawnLabel(gridOf(), from) == null) continue;
 
                 for (TileKey to : session.getGraph().getTiles().keySet())
                 {
@@ -821,7 +821,7 @@ public class testATrainDragsFromStationToStation
         for (TileKey tile : session.getReducer().getPoints().keySet())
         {
             if (PAGE.equals(tile.getPage()) && session.captions().getCaptionTarget(tile) != null
-                && session.getLocomotiveNameAt(tile) == null && labelOf(tile) != null)
+                && session.trains().getLocomotiveNameAt(tile) == null && labelOf(tile) != null)
             {
                 captioned = labelOf(tile);
 
@@ -862,7 +862,7 @@ public class testATrainDragsFromStationToStation
 
         org.json.JSONObject asFound = session.snapshotSetup();
 
-        String train = session.getLocomotiveNameAt(f.from);
+        String train = session.trains().getLocomotiveNameAt(f.from);
 
         try
         {
@@ -883,7 +883,7 @@ public class testATrainDragsFromStationToStation
             Mouse.drag(f.fromLabel, f.toLabel);
             Components.drain(8);
 
-            assertEquals(session.getLocomotiveNameAt(f.to), train, "precondition: the train did not land");
+            assertEquals(session.trains().getLocomotiveNameAt(f.to), train, "precondition: the train did not land");
             assertTrue(session.getPausedLocomotives().contains(train), "the drag un-paused the train");
             assertEquals(timetableOf(train).toString(), timetable.toString(), "the drag changed the train's timetable");
         }
@@ -908,10 +908,10 @@ public class testATrainDragsFromStationToStation
 
         org.json.JSONObject asFound = session.snapshotSetup();
 
-        String head = session.getLocomotiveNameAt(f.from);
+        String head = session.trains().getLocomotiveNameAt(f.from);
         String member = null;
 
-        for (String each : session.placementsAutonomyWillWrite().values())
+        for (String each : session.trains().placementsAutonomyWillWrite().values())
         {
             if (!each.equals(head)) member = each;
         }
@@ -1271,7 +1271,7 @@ public class testATrainDragsFromStationToStation
             Mouse.drag(f.fromLabel, f.toLabel);
             Components.drain(8);
 
-            assertNotNull(session.getLocomotiveNameAt(f.to), "after a click and a jitter, a real drag no longer works");
+            assertNotNull(session.trains().getLocomotiveNameAt(f.to), "after a click and a jitter, a real drag no longer works");
         }
         finally
         {
@@ -1296,14 +1296,14 @@ public class testATrainDragsFromStationToStation
         {
             aClickOpensTheSettingsOf(f.from);
 
-            String train = session.getLocomotiveNameAt(f.from);
+            String train = session.trains().getLocomotiveNameAt(f.from);
 
             Mouse.drag(f.fromLabel, f.trackLabel);
 
             post(f.fromLabel, MouseEvent.MOUSE_CLICKED, center(f.fromLabel), 0, 1, MouseEvent.BUTTON1);
             Components.drain(8);
 
-            assertEquals(session.getLocomotiveNameAt(f.from), train, "precondition: the train left its station");
+            assertEquals(session.trains().getLocomotiveNameAt(f.from), train, "precondition: the train left its station");
             assertNull(support.StationDoors.showing(org.traincontrol.gui.autonomyeditor.StationSettingsWindow.class),
                 "the drag opened Station Settings");
         }
@@ -1414,14 +1414,14 @@ public class testATrainDragsFromStationToStation
 
                 Fixture f = fixture(true);
 
-                String dragged = session.getLocomotiveNameAt(f.from);
+                String dragged = session.trains().getLocomotiveNameAt(f.from);
 
                 String before = threeStores(f);
 
                 Mouse.drag(f.fromLabel, f.toLabel);
                 Components.drain(8);
 
-                assertEquals(session.getLocomotiveNameAt(f.to), dragged, "precondition: the train did not land");
+                assertEquals(session.trains().getLocomotiveNameAt(f.to), dragged, "precondition: the train did not land");
 
                 if (bySwitch) discardBySwitch();
                 else cancelTheEditor();
@@ -1451,8 +1451,8 @@ public class testATrainDragsFromStationToStation
 
         org.json.JSONObject asFound = session.snapshotSetup();
 
-        String dragged = session.getLocomotiveNameAt(f.from);
-        String setupTrain = session.getLocomotiveNameAt(f.to);
+        String dragged = session.trains().getLocomotiveNameAt(f.from);
+        String setupTrain = session.trains().getLocomotiveNameAt(f.to);
         String brought = support.StandingTrain.standingNowhere(model, session);
         TileKey elsewhere = emptyStations().get(0);
 
@@ -1470,7 +1470,7 @@ public class testATrainDragsFromStationToStation
 
             dragTrain(f.from, f.to);
 
-            assertEquals(session.getLocomotiveNameAt(f.to), dragged, "precondition: the train did not land");
+            assertEquals(session.trains().getLocomotiveNameAt(f.to), dragged, "precondition: the train did not land");
 
             cancelTheEditor();
 
@@ -1514,7 +1514,7 @@ public class testATrainDragsFromStationToStation
 
         for (AutonomySession each : new AutonomySession[] {session, onDisk})
         {
-            out.append(each == session ? "setup " : "file ").append(each.placementsAutonomyWillWrite());
+            out.append(each == session ? "setup " : "file ").append(each.trains().placementsAutonomyWillWrite());
 
             for (TileKey tile : squares)
             {
@@ -1567,7 +1567,7 @@ public class testATrainDragsFromStationToStation
 
         org.json.JSONObject asFound = session.snapshotSetup();
 
-        String train = session.getLocomotiveNameAt(f.from);
+        String train = session.trains().getLocomotiveNameAt(f.from);
 
         try
         {
@@ -1597,7 +1597,7 @@ public class testATrainDragsFromStationToStation
 
             assertFalse(AutonomyEditorPanel.of(editor).canDropTrain(f.from, f.to), "a square on an ignored page is offered");
 
-            assertEquals(session.getLocomotiveNameAt(f.from), train, "precondition");
+            assertEquals(session.trains().getLocomotiveNameAt(f.from), train, "precondition");
         }
         finally
         {
@@ -1620,7 +1620,7 @@ public class testATrainDragsFromStationToStation
 
         org.json.JSONObject asFound = session.snapshotSetup();
 
-        String train = session.getLocomotiveNameAt(f.from);
+        String train = session.trains().getLocomotiveNameAt(f.from);
 
         try (Answering answering = Answering.start(message -> null))
         {
@@ -1637,7 +1637,7 @@ public class testATrainDragsFromStationToStation
 
             dragTrain(again.from, again.to);
 
-            assertEquals(session.getLocomotiveNameAt(again.to), train, "the mark was green and the train did not land");
+            assertEquals(session.trains().getLocomotiveNameAt(again.to), train, "the mark was green and the train did not land");
 
             // A square the railway has a Point for that is no station
             TileKey notAStation = null;
@@ -1694,9 +1694,9 @@ public class testATrainDragsFromStationToStation
             dragTrain(a, empty.get(0));
             dragTrain(b, empty.get(1));
 
-            assertNotNull(session.getLocomotiveNameAt(empty.get(1)), "precondition: the second drop did not land");
+            assertNotNull(session.trains().getLocomotiveNameAt(empty.get(1)), "precondition: the second drop did not land");
 
-            moveOnTheRailwayAlone(session.getLocomotiveNameAt(empty.get(0)), empty.get(2));
+            moveOnTheRailwayAlone(session.trains().getLocomotiveNameAt(empty.get(0)), empty.get(2));
 
             cancelTheEditor();
 
@@ -1757,7 +1757,7 @@ public class testATrainDragsFromStationToStation
             // A train the railway moved alone, and a drag that was never of it
             reopenedFrom(asFound);
 
-            String mover = session.getLocomotiveNameAt(b);
+            String mover = session.trains().getLocomotiveNameAt(b);
 
             moveOnTheRailwayAlone(mover, empty.get(2));
 
@@ -1770,7 +1770,7 @@ public class testATrainDragsFromStationToStation
             // Save, then Cancel: the saved drag stays
             reopenedFrom(asFound);
 
-            String saved = session.getLocomotiveNameAt(a);
+            String saved = session.trains().getLocomotiveNameAt(a);
 
             dragTrain(a, empty.get(0));
 
@@ -1785,8 +1785,8 @@ public class testATrainDragsFromStationToStation
 
             cancelTheEditor();
 
-            assertEquals(session.getLocomotiveNameAt(empty.get(0)), saved, "Cancel undid a drag that was saved");
-            assertNull(session.getLocomotiveNameAt(empty.get(1)), "Cancel kept a drag made after the save");
+            assertEquals(session.trains().getLocomotiveNameAt(empty.get(0)), saved, "Cancel undid a drag that was saved");
+            assertNull(session.trains().getLocomotiveNameAt(empty.get(1)), "Cancel kept a drag made after the save");
         }
         finally
         {
@@ -1832,11 +1832,11 @@ public class testATrainDragsFromStationToStation
 
                 dragTrain(a, empty.get(0));
 
-                assertNotNull(session.getLocomotiveNameAt(empty.get(0)), "precondition: the drag did not land");
+                assertNotNull(session.trains().getLocomotiveNameAt(empty.get(0)), "precondition: the drag did not land");
 
                 if (!placeFirst) placeFromTheList(placed, placedOn);
 
-                assertEquals(session.getLocomotiveNameAt(placedOn), placed, "precondition: the list did not place " + placed);
+                assertEquals(session.trains().getLocomotiveNameAt(placedOn), placed, "precondition: the list did not place " + placed);
 
                 cancelTheEditor();
 
@@ -1908,11 +1908,11 @@ public class testATrainDragsFromStationToStation
 
         TileKey where = new TileKey(PAGE, 9, 6);
 
-        assertTrue(session.getStore().isStation(where) && session.getLocomotiveNameAt(where) == null, "precondition: 1 - Main:9,6 is not an empty station");
+        assertTrue(session.getStore().isStation(where) && session.trains().getLocomotiveNameAt(where) == null, "precondition: 1 - Main:9,6 is not an empty station");
 
         String lone = "02 0314-1 DDR";
 
-        assertTrue(model.getLocList().contains(lone) && !session.placementsAutonomyWillWrite().containsValue(lone),
+        assertTrue(model.getLocList().contains(lone) && !session.trains().placementsAutonomyWillWrite().containsValue(lone),
             "precondition: " + lone + " is not a train that stands in the roster only");
 
         try
@@ -1938,7 +1938,7 @@ public class testATrainDragsFromStationToStation
                     TailCrossedPrompt.answerForTests(null);
                 }
 
-                assertEquals(session.getLocomotiveNameAt(to), lone, "precondition: the paste did not land on " + to);
+                assertEquals(session.trains().getLocomotiveNameAt(to), lone, "precondition: the paste did not land on " + to);
 
                 String pasted = pasteAsked ? sideAndRoad(to) : outcome(to);
 
@@ -1952,7 +1952,7 @@ public class testATrainDragsFromStationToStation
 
                 dragTrain(where, to);
 
-                assertEquals(session.getLocomotiveNameAt(to), lone, "precondition: the train did not land on " + to);
+                assertEquals(session.trains().getLocomotiveNameAt(to), lone, "precondition: the train did not land on " + to);
 
                 assertEquals(pasteAsked ? sideAndRoad(to) : outcome(to), pasted,
                     "the drag onto " + to + " records what a real paste does not (paste asked: " + pasteAsked + ")");
@@ -1977,7 +1977,7 @@ public class testATrainDragsFromStationToStation
             }
         }
 
-        final java.util.Set<String> all = new java.util.HashSet<>(session.placementsAutonomyWillWrite().values());
+        final java.util.Set<String> all = new java.util.HashSet<>(session.trains().placementsAutonomyWillWrite().values());
 
         onTheEventThread(() -> ui.rebuildRunningLayoutFromSetup(false, all));
         Components.drain(8);
@@ -2008,7 +2008,7 @@ public class testATrainDragsFromStationToStation
 
     private static java.util.List<TileKey> trainSquares()
     {
-        return new java.util.ArrayList<>(session.placementsAutonomyWillWrite().keySet());
+        return new java.util.ArrayList<>(session.trains().placementsAutonomyWillWrite().keySet());
     }
 
     /** Opens a fresh editor on the setup as found. */
@@ -2123,7 +2123,7 @@ public class testATrainDragsFromStationToStation
 
         for (TileKey tile : session.getReducer().getPoints().keySet())
         {
-            if (PAGE.equals(tile.getPage()) && session.getLocomotiveNameAt(tile) != null) standing++;
+            if (PAGE.equals(tile.getPage()) && session.trains().getLocomotiveNameAt(tile) != null) standing++;
         }
 
         assertTrue(standing >= 2, "precondition: " + standing + " trains stand on " + PAGE + ", and two are needed");
@@ -2174,7 +2174,7 @@ public class testATrainDragsFromStationToStation
                 LayoutLabel label = grid.getValueAt(tile.getX(), tile.getY());
 
                 boolean station = session.getStore().isStation(tile);
-                boolean train = session.getLocomotiveNameAt(tile) != null;
+                boolean train = session.trains().getLocomotiveNameAt(tile) != null;
 
                 if (station) stations++;
                 if (station && !train) emptyStations++;
@@ -2228,7 +2228,7 @@ public class testATrainDragsFromStationToStation
 
                 if (label == null) continue;
 
-                String standing = session.getLocomotiveNameAt(tile);
+                String standing = session.trains().getLocomotiveNameAt(tile);
 
                 if (f.from == null && standing != null && label.trainDrawnAt(center(label)))
                 {
@@ -2247,7 +2247,7 @@ public class testATrainDragsFromStationToStation
 
                 if (label == null) continue;
 
-                boolean holds = session.getLocomotiveNameAt(tile) != null;
+                boolean holds = session.trains().getLocomotiveNameAt(tile) != null;
 
                 if (session.getStore().isStation(tile) && holds == occupied)
                 {
@@ -2265,7 +2265,7 @@ public class testATrainDragsFromStationToStation
                     TileKey tile = new TileKey(PAGE, x, y);
 
                     if (label.isSpacer() || label.getComponent() == null || session.getStore().isStation(tile)
-                        || session.getLocomotiveNameAt(tile) != null)
+                        || session.trains().getLocomotiveNameAt(tile) != null)
                     {
                         continue;
                     }
@@ -2399,7 +2399,7 @@ public class testATrainDragsFromStationToStation
     {
         Map<String, String> out = new java.util.TreeMap<>();
 
-        for (Map.Entry<TileKey, String> standing : session.placementsAutonomyWillWrite().entrySet())
+        for (Map.Entry<TileKey, String> standing : session.trains().placementsAutonomyWillWrite().entrySet())
         {
             out.put(standing.getKey().toString(), standing.getValue());
         }
@@ -2413,17 +2413,17 @@ public class testATrainDragsFromStationToStation
      */
     private static void putBack(org.json.JSONObject asFound) throws Exception
     {
-        final java.util.Set<String> trains = new java.util.HashSet<>(session.placementsAutonomyWillWrite().values());
+        final java.util.Set<String> trains = new java.util.HashSet<>(session.trains().placementsAutonomyWillWrite().values());
 
         session.restoreSetup(asFound);
 
-        trains.addAll(session.placementsAutonomyWillWrite().values());
+        trains.addAll(session.trains().placementsAutonomyWillWrite().values());
 
         SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup(false, trains));
 
         Components.drain(8);
 
-        for (java.util.Map.Entry<TileKey, String> placed : session.placementsAutonomyWillWrite().entrySet())
+        for (java.util.Map.Entry<TileKey, String> placed : session.trains().placementsAutonomyWillWrite().entrySet())
         {
             TileKey standing = null;
 
@@ -2485,13 +2485,13 @@ public class testATrainDragsFromStationToStation
     /** The trains on the page, each with some empty stations, as moves to compare. */
     private static java.util.List<TileKey[]> casesToCompare() throws Exception
     {
-        java.util.List<TileKey> trains = new java.util.ArrayList<>(session.placementsAutonomyWillWrite().keySet());
+        java.util.List<TileKey> trains = new java.util.ArrayList<>(session.trains().placementsAutonomyWillWrite().keySet());
         java.util.List<TileKey> empty = new java.util.ArrayList<>();
 
         for (TileKey tile : session.getReducer().getPoints().keySet())
         {
             if (PAGE.equals(tile.getPage()) && session.getStore().isStation(tile)
-                && session.getLocomotiveNameAt(tile) == null && labelOf(tile) != null) empty.add(tile);
+                && session.trains().getLocomotiveNameAt(tile) == null && labelOf(tile) != null) empty.add(tile);
         }
 
         java.util.Collections.sort(empty, (a, b) -> a.toString().compareTo(b.toString()));
@@ -2515,7 +2515,7 @@ public class testATrainDragsFromStationToStation
         // The train is also the one selected in the main window, which is what a paste puts down if its cut took none
         final java.lang.reflect.Field selected = Reflect.field(TrainControlUI.class, "activeLoc");
 
-        final org.traincontrol.base.Locomotive train = model.getLocByName(session.getLocomotiveNameAt(from));
+        final org.traincontrol.base.Locomotive train = model.getLocByName(session.trains().getLocomotiveNameAt(from));
 
         onTheEventThread(() ->
         {
@@ -2541,7 +2541,7 @@ public class testATrainDragsFromStationToStation
 
         out.append(placements());
 
-        String train = session.getLocomotiveNameAt(to);
+        String train = session.trains().getLocomotiveNameAt(to);
 
         for (org.traincontrol.automation.Point point : model.getAutoLayout().getPoints())
         {

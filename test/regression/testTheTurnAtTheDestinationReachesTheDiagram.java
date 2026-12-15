@@ -187,13 +187,13 @@ public class testTheTurnAtTheDestinationReachesTheDiagram
         Turn turn = aJourneyEndingInATurn();
 
         // NOTHING RECORDED, which is the ordinary state of a square no capture has ever run over.
-        session.setFacing(turn.square, null);
+        session.trains().setFacing(turn.square, null);
 
         drive(turn);
 
         drain();
 
-        assertEquals(session.getFacing(turn.square), turn.arrival,
+        assertEquals(session.trains().getFacing(turn.square), turn.arrival,
             "the railway turned " + turn.train.getName() + " round at " + turn.plain.getName()
             + " and the setup was told nothing. `flipFacing` returns null when the square has no"
             + " recorded facing to flip, and the drain forgot the turn anyway - so the physical train"
@@ -218,16 +218,16 @@ public class testTheTurnAtTheDestinationReachesTheDiagram
         Turn turn = aJourneyEndingInATurn();
 
         // ALREADY THE POST-TURN SIDE, left behind by whoever stood here last (the systematic case at a terminus).
-        session.setFacing(turn.square, turn.arrival);
+        session.trains().setFacing(turn.square, turn.arrival);
 
         drive(turn);
 
         drain();
 
-        assertEquals(session.getFacing(turn.square), turn.arrival,
+        assertEquals(session.trains().getFacing(turn.square), turn.arrival,
             "the setup's stale facing was flipped rather than the truth written, so the turn was"
             + " recorded backwards: " + turn.plain.getName() + " now reads "
-            + session.getFacing(turn.square) + " where the train that turned there faces "
+            + session.trains().getFacing(turn.square) + " where the train that turned there faces "
             + turn.arrival + ". The stored facing is stale at exactly this moment - behaviour.md 6a"
             + " says so as a rule - and flipping a stale record answers about the previous occupant"
             + " (REV9-A1 case 2)");
@@ -275,7 +275,7 @@ public class testTheTurnAtTheDestinationReachesTheDiagram
     {
         Turn turn = aJourneyEndingInATurn();
 
-        session.setFacing(turn.square, null);
+        session.trains().setFacing(turn.square, null);
 
         drive(turn);
 
@@ -325,9 +325,9 @@ public class testTheTurnAtTheDestinationReachesTheDiagram
             // EXACTLY TWO FACINGS, so "the other one" means something, which `flipFacing` needs before it writes at
             // all.  Not two COPIES: a may-reverse square with two arrival sides builds to FOUR Points here, holding two
             // facings.
-            if (session.facingChoices(square).size() != 2)
+            if (session.trains().facingChoices(square).size() != 2)
             {
-                count(why, "facings=" + session.facingChoices(square).size());
+                count(why, "facings=" + session.trains().facingChoices(square).size());
                 continue;
             }
 

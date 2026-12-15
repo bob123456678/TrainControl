@@ -231,12 +231,12 @@ public class testBarredArrivalIsNotADestination
         TileKey first = new TileKey("main", 1, 1);
         TileKey second = new TileKey("main", 2, 1);
 
-        session.setHome(first, "BR 218");
+        session.trains().setHome(first, "BR 218");
 
-        assertEquals(session.homeElsewhere(second, "BR 218"), first,
+        assertEquals(session.trains().homeElsewhere(second, "BR 218"), first,
             "the existing home was not found, so the warning at the menu would never fire");
 
-        session.setHome(second, "BR 218");
+        session.trains().setHome(second, "BR 218");
 
         assertNull(session.stations().getPointProperty(first, "home"),
             "the locomotive is now the home of TWO squares. On the next load one of them is dropped "
@@ -246,7 +246,7 @@ public class testBarredArrivalIsNotADestination
         assertEquals(session.stations().getPointProperty(second, "home"), "BR 218",
             "the home did not arrive at the square it was moved to");
 
-        assertNull(session.homeElsewhere(second, "BR 218"),
+        assertNull(session.trains().homeElsewhere(second, "BR 218"),
             "the square that now holds the home should not report itself as somewhere else");
     }
 
@@ -265,9 +265,9 @@ public class testBarredArrivalIsNotADestination
         TileKey second = new TileKey("main", 2, 1);
         TileKey third = new TileKey("main", 3, 1);
 
-        session.setHome(first, "BR 218");
-        session.setHome(second, "V 200");
-        session.setHome(third, "BR 218");
+        session.trains().setHome(first, "BR 218");
+        session.trains().setHome(second, "V 200");
+        session.trains().setHome(third, "BR 218");
 
         assertEquals(session.stations().getPointProperty(second, "home"), "V 200",
             "moving one locomotive's home took another locomotive's with it");
@@ -297,19 +297,19 @@ public class testBarredArrivalIsNotADestination
         TileKey second = new TileKey("main", 2, 1);
         TileKey third = new TileKey("main", 3, 1);
 
-        session.setHome(first, "BR 218");
-        session.setHome(second, "V 200");
-        session.setHome(third, "E 41");
+        session.trains().setHome(first, "BR 218");
+        session.trains().setHome(second, "V 200");
+        session.trains().setHome(third, "E 41");
 
-        assertEquals(session.tilesWithAHome().size(), 3, "precondition: three squares carry a home");
+        assertEquals(session.trains().tilesWithAHome().size(), 3, "precondition: three squares carry a home");
 
-        int cleared = session.clearEveryHome();
+        int cleared = session.trains().clearEveryHome();
 
         assertEquals(cleared, 3, "the bulk clear did not report what it cleared");
 
-        assertTrue(session.tilesWithAHome().isEmpty(),
+        assertTrue(session.trains().tilesWithAHome().isEmpty(),
             "a square still has a home after clearing every one of them: "
-            + session.tilesWithAHome());
+            + session.trains().tilesWithAHome());
 
         for (TileKey tile : java.util.Arrays.asList(first, second, third))
         {
@@ -318,15 +318,15 @@ public class testBarredArrivalIsNotADestination
 
         // AND THE INDEX WAS RE-DERIVED.  A bulk path that skips it leaves the split names computed
         // from properties that have changed - which is what the single setter's own comment is about.
-        session.setHome(first, "BR 218");
+        session.trains().setHome(first, "BR 218");
 
         assertEquals(session.stations().getPointProperty(first, "home"), "BR 218",
             "the session stopped accepting homes after a bulk clear, so the clear left it in a state "
             + "the editor cannot use");
 
-        assertEquals(session.tilesWithAHome().size(), 1,
+        assertEquals(session.trains().tilesWithAHome().size(), 1,
             "the square list did not follow the clear, so something is reading a cache the clear did "
-            + "not drop.  Homes: " + session.tilesWithAHome());
+            + "not drop.  Homes: " + session.trains().tilesWithAHome());
     }
 
     /**
@@ -348,33 +348,33 @@ public class testBarredArrivalIsNotADestination
         TileKey first = new TileKey("main", 1, 1);
         TileKey second = new TileKey("main", 2, 1);
 
-        session.placeLocomotive(first, "BR 218");
-        session.placeLocomotive(second, "V 200");
+        session.trains().placeLocomotive(first, "BR 218");
+        session.trains().placeLocomotive(second, "V 200");
 
         session.stations().setPointProperty(first, org.traincontrol.automationui.AutonomyBuilder.FACING, "N");
 
-        assertEquals(session.tilesWithALocomotive().size(), 2, "precondition: two squares hold a train");
+        assertEquals(session.trains().tilesWithALocomotive().size(), 2, "precondition: two squares hold a train");
 
         assertNotNull(session.stations().getPointProperty(first, org.traincontrol.automationui.AutonomyBuilder.FACING),
             "precondition: one of them records a facing, which is the second property the clear writes");
 
-        int cleared = session.clearEveryPlacement();
+        int cleared = session.trains().clearEveryPlacement();
 
         assertEquals(cleared, 2, "the bulk clear did not report what it cleared");
 
-        assertTrue(session.tilesWithALocomotive().isEmpty(),
+        assertTrue(session.trains().tilesWithALocomotive().isEmpty(),
             "a square still holds a locomotive after clearing every one of them: "
-            + session.tilesWithALocomotive());
+            + session.trains().tilesWithALocomotive());
 
         assertNull(session.stations().getPointProperty(first, org.traincontrol.automationui.AutonomyBuilder.FACING),
             "the facing was left behind, so the next locomotive placed there inherits the last one's "
             + "direction without being asked - which is what the single-square door is careful about");
 
         // AND THE SESSION IS STILL USABLE, which is what a skipped re-derive would break.
-        session.placeLocomotive(first, "BR 218");
+        session.trains().placeLocomotive(first, "BR 218");
 
-        assertEquals(session.tilesWithALocomotive().size(), 1,
-            "the session stopped accepting placements after a bulk clear: " + session.tilesWithALocomotive());
+        assertEquals(session.trains().tilesWithALocomotive().size(), 1,
+            "the session stopped accepting placements after a bulk clear: " + session.trains().tilesWithALocomotive());
     }
 
     private LayoutDiagram threeSensors() throws java.io.IOException

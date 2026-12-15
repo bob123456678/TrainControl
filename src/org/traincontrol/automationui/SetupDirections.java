@@ -91,7 +91,7 @@ public final class SetupDirections
      */
     boolean directionsTouched()
     {
-        owner.recordTrainsTheRailwayCannotHold();
+        owner.trains().recordTrainsTheRailwayCannotHold();
 
         owner.touched();
 
@@ -208,7 +208,7 @@ public final class SetupDirections
         owner.store.setPortalDisabled(tile, disabled);
 
         // Not refused under a standing train: it is recorded where it stands and the check reports it
-        owner.recordTrainsTheRailwayCannotHold();
+        owner.trains().recordTrainsTheRailwayCannotHold();
 
         owner.touched();
     }

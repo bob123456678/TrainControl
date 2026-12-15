@@ -449,7 +449,7 @@ public class testEveryLanguageFitsTheSettingsWindows
     {
         return railway.session.lengths().trainsWhereTheyStand().keySet().stream()
             .filter(square -> PAGE.equals(square.getPage()) && railway.session.getStore().isStation(square)
-                && railway.session.lengths().trainsWhereTheyStand().get(square).equals(railway.session.getLocomotiveNameAt(square)))
+                && railway.session.lengths().trainsWhereTheyStand().get(square).equals(railway.session.trains().getLocomotiveNameAt(square)))
             .findFirst().orElseThrow(() -> new AssertionError("precondition: no train stands on a station of " + PAGE));
     }
 }

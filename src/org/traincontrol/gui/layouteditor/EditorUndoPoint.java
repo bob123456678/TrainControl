@@ -110,9 +110,9 @@ final class EditorUndoPoint
     /** Takes `railwayAsOpened` and `turnsAsOpened` again. */
     private void pictureTheRailway(AutonomySession live)
     {
-        this.turnsAsOpened = live == null ? null : live.turnsSoFar();
+        this.turnsAsOpened = live == null ? null : live.trains().turnsSoFar();
 
-        this.choicesAsOpened = live == null ? java.util.Collections.emptyMap() : live.choicesWhereTrainsStand();
+        this.choicesAsOpened = live == null ? java.util.Collections.emptyMap() : live.trains().choicesWhereTrainsStand();
 
         this.railwayAsOpened.clear();
         this.turnedAsOpened.clear();
@@ -155,10 +155,10 @@ final class EditorUndoPoint
         return back;
     }
 
-    /** The trains turned an odd number of times since the picture, by name (`AutonomySession.turnedSince`). */
+    /** The trains turned an odd number of times since the picture, by name (`SetupTrains.turnedSince`). */
     private Set<String> trainsTurnedSince(AutonomySession autonomy)
     {
-        return autonomy == null ? java.util.Collections.<String>emptySet() : autonomy.turnedSince(this.turnsAsOpened);
+        return autonomy == null ? java.util.Collections.<String>emptySet() : autonomy.trains().turnedSince(this.turnsAsOpened);
     }
 
     /** A pictured place on the copy of its square facing the other way, or as pictured where the square has none. */
@@ -169,9 +169,9 @@ final class EditorUndoPoint
         for (TilePorts.Side side : TilePorts.Side.values()) if (side.name().equals(was[4])) facing = side;
 
         TileGraph.TileKey square = was[3] == null ? null : AutonomyCompanionStore.parseTileKey(was[3]);
-        TilePorts.Side other = autonomy.theOtherFacing(square, facing);
+        TilePorts.Side other = autonomy.trains().theOtherFacing(square, facing);
         Point copy = other == null ? null
-            : autonomy.copyFacing(square, other, parent.getModel().getAutoLayoutIfLoaded());
+            : autonomy.trains().copyFacing(square, other, parent.getModel().getAutoLayoutIfLoaded());
 
         if (copy == null) return was;
 
@@ -186,7 +186,7 @@ final class EditorUndoPoint
     /** The setup as this window opened it, each train turned since turned there too, by the build as pictured. */
     private JSONObject asOpenedKeepingTheTurns(AutonomySession autonomy)
     {
-        return autonomy.withTheseTrainsTurned(this.autonomyAsOpened, trainsTurnedSince(autonomy), this.choicesAsOpened);
+        return autonomy.trains().withTheseTrainsTurned(this.autonomyAsOpened, trainsTurnedSince(autonomy), this.choicesAsOpened);
     }
 
     /** The question, with a sentence naming the trains a discard moves; word for word where there are none. */
@@ -295,7 +295,7 @@ final class EditorUndoPoint
     {
         if (trains.isEmpty()) return;
 
-        for (String train : trains) autonomy.flipFacing(train, railway);
+        for (String train : trains) autonomy.trains().flipFacing(train, railway);
 
         remember.accept(autonomy);
 

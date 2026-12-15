@@ -41,7 +41,7 @@ public class testAPendingTurnSurvivesTheRebuild
     private static AutonomySession session;
 
     /**
-     * A record the drain can never write: `AutonomySession.faceTheWayItCameIn` answers null for a Point that is not
+     * A record the drain can never write: `SetupTrains.faceTheWayItCameIn` answers null for a Point that is not
      * there, so it is retried at every idle refresh and never consumed.  One that COULD be written would make the test
      * a race between the rebuild and the next refresh.
      */

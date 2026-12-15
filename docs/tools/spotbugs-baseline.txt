@@ -43,7 +43,6 @@ AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.automationui.AutonomySession
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.automationui.AutonomySession	captureTheRailwaysSettings	dirty	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.automationui.AutonomySession	carryTheNamesAcross	dirty	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.automationui.AutonomySession	discardEdits	dirty	1
-AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.automationui.AutonomySession	forgetLocomotivesNotIn	dirty	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.automationui.AutonomySession	markPagesStale	pagesStale	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.automationui.AutonomySession	moveTiles	squareMovedInTheEdit	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.automationui.AutonomySession	moveTiles	squaresMoved	1
@@ -234,6 +233,7 @@ EI_EXPOSE_REP	org.traincontrol.automationui.AutonomySession	getStore	store	1
 EI_EXPOSE_REP	org.traincontrol.automationui.AutonomySession	guards	setupGuards	1
 EI_EXPOSE_REP	org.traincontrol.automationui.AutonomySession	lengths	setupLengths	1
 EI_EXPOSE_REP	org.traincontrol.automationui.AutonomySession	stations	setupStations	1
+EI_EXPOSE_REP	org.traincontrol.automationui.AutonomySession	trains	setupTrains	1
 EI_EXPOSE_REP	org.traincontrol.automationui.GraphReducer	getGraph	graph	1
 EI_EXPOSE_REP	org.traincontrol.automationui.TileOverlay	getSegments	segments	1
 EI_EXPOSE_REP	org.traincontrol.base.ConditionOutline$Row	getCommand	command	1
@@ -586,8 +586,8 @@ RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE	org.traincontrol.automation.StandingTra
 RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE	org.traincontrol.automation.TrainFit	whyTooLongForThisRoute		1
 RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE	org.traincontrol.automationui.AutonomySession	canDepartFrom		1
 RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE	org.traincontrol.automationui.AutonomySession	facingByPath		1
-RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE	org.traincontrol.automationui.AutonomySession	walkFrom		1
 RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE	org.traincontrol.automationui.SetupDirections	stationRoad		1
+RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE	org.traincontrol.automationui.SetupTrains	walkFrom		1
 RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE	org.traincontrol.examples.FeedbackEvents	lambda$execCode		3
 RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE	org.traincontrol.gui.layouteditor.LayoutEditor	setAutonomyMode		1
 RCN_REDUNDANT_NULLCHECK_OF_NONNULL_VALUE	org.traincontrol.gui.route.RouteEditorWindow	functionsOffered		1

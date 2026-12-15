@@ -113,7 +113,7 @@ public class testTheAutoTabKeepsItsCards
 
         SwingUtilities.invokeAndWait(() ->
         {
-            session.placeLocomotive(new TileKey(PAGE, 7, 3), null);
+            session.trains().placeLocomotive(new TileKey(PAGE, 7, 3), null);
             railway().moveLocomotive(null, railway().getLocomotiveLocation(gamma).getName(), false);
         });
         rebuild();
@@ -567,7 +567,7 @@ public class testTheAutoTabKeepsItsCards
 
         SwingUtilities.invokeAndWait(() ->
         {
-            session.placeLocomotive(tile, train.getName());
+            session.trains().placeLocomotive(tile, train.getName());
 
             String copy = session.stations().facingsFor(tile).keySet().iterator().next();
 

@@ -118,7 +118,7 @@ departure directions, not arrival ones.  for barred arrival directions, keep the
 departure directions, turn it to a way trains may arrive in"*): a train facing the way trains may not arrive at the
 landing keeps its heading and stands where autonomy will not start it, told why; a heading no copy can leave by is
 turned to one trains may arrive in. The same rule holds at the editor's Place and the Train tab's placement
-(`AutonomySession.departableFacingsFor`).
+(`SetupTrains.departableFacingsFor`).
 
 **A cut train is walked from the square it was cut from** (OB-270; Adam: *"it should be east.
 no train should inadvertently change direction when pasted."*). Control+X takes the train off the railway, so the cut

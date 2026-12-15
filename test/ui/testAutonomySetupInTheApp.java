@@ -231,12 +231,12 @@ public class testAutonomySetupInTheApp
     private static java.util.Map<TileKey, String> trainOnBottomMainC() throws Exception
     {
         AutonomySession session = ui.getAutonomySession();
-        java.util.Map<TileKey, String> before = session.placementsAutonomyWillWrite();
+        java.util.Map<TileKey, String> before = session.trains().placementsAutonomyWillWrite();
         if (model.getLocByName(TRAIN) == null) model.newMM2Locomotive(TRAIN, 61);
         Components.onTheEventThread(() ->
         {
             for (TileKey tile : session.getStore().getNamedTiles())
-                if ("BottomMainC".equals(session.getStore().getPointName(tile))) session.placeLocomotive(tile, TRAIN);
+                if ("BottomMainC".equals(session.getStore().getPointName(tile))) session.trains().placeLocomotive(tile, TRAIN);
             ui.rebuildRunningLayoutFromSetup(false, java.util.Collections.singleton(TRAIN));
             return null;
         });
@@ -261,10 +261,10 @@ public class testAutonomySetupInTheApp
         AutonomySession session = ui.getAutonomySession();
         Components.onTheEventThread(() ->
         {
-            for (java.util.Map.Entry<TileKey, String> now : session.placementsAutonomyWillWrite().entrySet())
-                if (TRAIN.equals(now.getValue())) session.placeLocomotive(now.getKey(), null);
+            for (java.util.Map.Entry<TileKey, String> now : session.trains().placementsAutonomyWillWrite().entrySet())
+                if (TRAIN.equals(now.getValue())) session.trains().placeLocomotive(now.getKey(), null);
             for (java.util.Map.Entry<TileKey, String> was : before.entrySet())
-                session.placeLocomotive(was.getKey(), was.getValue());
+                session.trains().placeLocomotive(was.getKey(), was.getValue());
             ui.rebuildRunningLayoutFromSetup(false, new java.util.HashSet<>(before.values()));
             return null;
         });
@@ -275,7 +275,7 @@ public class testAutonomySetupInTheApp
      * Clear Locomotives through the setup, then a save: the rebuilt railway has no train, as after the editor's Clear
      * Locomotives, rather than each put back where it stood.
      *
-     * MUTATION: in `AutonomySetup.save`, skip `lifted.addAll(s.takePlacementsEdited())` and the trains come back.
+     * MUTATION: in `AutonomySetup.save`, skip `lifted.addAll(s.trains().takePlacementsEdited())` and the trains come back.
      */
     @Test(timeOut = 120000)
     public void testClearLocomotivesInTheAppLeavesTheRailwayWithoutTrains() throws Exception
@@ -315,7 +315,7 @@ public class testAutonomySetupInTheApp
         {
             Components.onTheEventThread(() -> standing(TRAIN).setLocomotive(null));
             setup.saveConfigurationAs(running + " folded");
-            assertFalse(ui.getAutonomySession().placementsAutonomyWillWrite().containsValue(TRAIN),
+            assertFalse(ui.getAutonomySession().trains().placementsAutonomyWillWrite().containsValue(TRAIN),
                 "the train taken off the railway is still placed in the setup");
         }
         finally
@@ -1167,7 +1167,7 @@ public class testAutonomySetupInTheApp
     {
         support.SavedData found = support.SavedData.take();
         AutonomySession session = ui.getAutonomySession();
-        java.util.Map<TileKey, String> before = session.placementsAutonomyWillWrite();
+        java.util.Map<TileKey, String> before = session.trains().placementsAutonomyWillWrite();
         String gone = "FIX317E not in the database";
         AutonomySetup setup = model.getAutonomySetup();
         AutonomySetup.Station station = setup.station("BottomMainC");
@@ -1185,7 +1185,7 @@ public class testAutonomySetupInTheApp
             Components.settle();
             Components.onTheEventThread(() ->
             {
-                session.placeLocomotive(support.AskingWindows.stationNamed(session, "BottomMainC"), gone);
+                session.trains().placeLocomotive(support.AskingWindows.stationNamed(session, "BottomMainC"), gone);
                 session.saveWithoutReconciling();
                 return null;
             });
@@ -1293,7 +1293,7 @@ public class testAutonomySetupInTheApp
     {
         TileKey placed = Components.onTheEventThread(() ->
         {
-            for (java.util.Map.Entry<TileKey, String> at : ui.getAutonomySession().placementsAutonomyWillWrite().entrySet())
+            for (java.util.Map.Entry<TileKey, String> at : ui.getAutonomySession().trains().placementsAutonomyWillWrite().entrySet())
                 if (TRAIN.equals(at.getValue())) return at.getKey();
             return null;
         });

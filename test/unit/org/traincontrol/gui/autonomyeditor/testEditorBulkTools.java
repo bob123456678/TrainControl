@@ -76,8 +76,8 @@ public class testEditorBulkTools
 
         assertFalse(none.isEnabled(), "Place All Trains at Their Homes is live with no home to fill");
 
-        session.setHome(WEST, "Alpha");
-        session.setHome(EAST, "Bravo");
+        session.trains().setHome(WEST, "Alpha");
+        session.trains().setHome(EAST, "Bravo");
 
         JMenu menu = bulkMenu("main");
 
@@ -96,8 +96,8 @@ public class testEditorBulkTools
     @Test
     public void testClearAllLocomotivesNamesThemOnEachSurface()
     {
-        session.placeLocomotive(WEST, "Alpha");
-        session.placeLocomotive(EAST, "Bravo");
+        session.trains().placeLocomotive(WEST, "Alpha");
+        session.trains().placeLocomotive(EAST, "Bravo");
 
         String editor = Components.onTheEventThread(() -> panel("main").bulk.clearLocomotivesWarning());
         String diagram = Components.onTheEventThread(() -> panel(null).bulk.clearLocomotivesWarning());

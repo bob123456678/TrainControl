@@ -115,7 +115,7 @@ public class DiagramMonitorDriver
 
         // WITH WHICH OF THEM ARE PAUSED (FR-126).  Binding follows every rebuild, and the one-argument form would take
         // the gray away.
-        monitor.setTrainsOnNoPoint(session.trainsOnNoPoint(), session.pausedTrainsOnNoPoint());
+        monitor.setTrainsOnNoPoint(session.trains().trainsOnNoPoint(), session.trains().pausedTrainsOnNoPoint());
 
         attach();
     }
@@ -127,7 +127,7 @@ public class DiagramMonitorDriver
 
         if (current == null || session == null) return;
 
-        current.setTrainsOnNoPoint(session.trainsOnNoPoint(), session.pausedTrainsOnNoPoint());
+        current.setTrainsOnNoPoint(session.trains().trainsOnNoPoint(), session.trains().pausedTrainsOnNoPoint());
 
         current.markDirty();
     }
@@ -180,7 +180,7 @@ public class DiagramMonitorDriver
 
         for (Map.Entry<String, TileKey> entry : guessed.entrySet())
         {
-            TilePorts.Side guess = session.facingWhereNoCopySays(entry.getValue());
+            TilePorts.Side guess = session.trains().facingWhereNoCopySays(entry.getValue());
 
             if (guess != null) facings.put(entry.getKey(), guess);
         }

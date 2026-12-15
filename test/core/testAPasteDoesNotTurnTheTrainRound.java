@@ -95,10 +95,10 @@ public class testAPasteDoesNotTurnTheTrainRound
         assertNotNull(onto, ONTO + " is not on this railway, so there is nothing to paste onto");
         assertNotNull(from, FROM + " is not on this railway, so there is nowhere to paste from");
 
-        session.placeLocomotive(from, LOCO);
+        session.trains().placeLocomotive(from, LOCO);
 
         // EAST, which is the heading it has on his railway and the one his question is about.
-        session.setFacing(from, Side.E);
+        session.trains().setFacing(from, Side.E);
 
         model.parseAuto(session.buildConfiguration());
 
@@ -506,8 +506,8 @@ public class testAPasteDoesNotTurnTheTrainRound
         assertNotNull(placedAt, "no empty square can hold a train facing " + kept
             + ", so the setup cannot be given the heading to keep");
 
-        session.placeLocomotive(placedAt, absent);
-        session.setFacing(placedAt, kept);
+        session.trains().placeLocomotive(placedAt, absent);
+        session.trains().setFacing(placedAt, kept);
 
         try
         {
@@ -527,7 +527,7 @@ public class testAPasteDoesNotTurnTheTrainRound
         }
         finally
         {
-            session.placeLocomotive(placedAt, null);
+            session.trains().placeLocomotive(placedAt, null);
         }
     }
 
@@ -601,7 +601,7 @@ public class testAPasteDoesNotTurnTheTrainRound
         String placement = SourceOf.plain(SourceOf.declaration("private void rememberPlacement(")).replaceAll("\\s+", " ");
 
         assertTrue(placement.contains("final TilePorts.Side facingChosen ="
-            + " this.facingChosenAtTheLanding;") && placement.contains("session.setFacing(tile, facingChosen != null ? facingChosen"),
+            + " this.facingChosenAtTheLanding;") && placement.contains("session.trains().setFacing(tile, facingChosen != null ? facingChosen"),
             "the operator's answer is no longer what gets written, so the question is asked and then"
             + " overruled by the walk it exists to replace");
     }

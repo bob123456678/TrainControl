@@ -6,7 +6,7 @@ import org.traincontrol.automationui.TilePorts.Side;
 import static org.testng.Assert.*;
 
 /**
- * A side read from the name a diagram stores for it (FR-298), `AutonomySession.sideNamed`, private, through reflection:
+ * A side read from the name a diagram stores for it (FR-298), `AutonomySession.sideNamed`, through reflection:
  * a station's facing in a saved setup.  `core.testAutonomyDiagramStore` and the setup tests are its integration tests.
  */
 public class testStoredSideNames

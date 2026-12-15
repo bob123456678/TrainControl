@@ -715,7 +715,7 @@ final class EditorTileMenus
         editor.session.setArrivedFrom(target, side);
 
         // A road back describes one side: a changed side forgets it, here and on the railway below.
-        if (!side.equals(recorded)) editor.session.setArrivedAlong(target, null);
+        if (!side.equals(recorded)) editor.session.trains().setArrivedAlong(target, null);
 
         // SAVED AND SHOWN, like every other door that writes a point property.
         editor.setupChanged();
@@ -743,7 +743,7 @@ final class EditorTileMenus
 
         Layout showing = editor.runningLayout == null ? null : editor.runningLayout.get();
 
-        String onTheRailway = editor.session == null ? null : editor.session.trainOnTheRailway(target, showing);
+        String onTheRailway = editor.session == null ? null : editor.session.trains().trainOnTheRailway(target, showing);
 
         return onTheRailway != null ? onTheRailway : editor.locomotiveAt(target);
     }
@@ -768,16 +768,16 @@ final class EditorTileMenus
         if (only != null) return new FacingFacts(standing, java.util.Collections.singletonList(only), only);
 
         Layout showing = editor.runningLayout == null ? null : editor.runningLayout.get();
-        final List<TilePorts.Side> facings = new ArrayList<>(editor.session.facingChoices(target));
+        final List<TilePorts.Side> facings = new ArrayList<>(editor.session.trains().facingChoices(target));
 
         // WHAT THE RAILWAY SAYS, and only then what the file says (OB-181): the station label reads which COPY of the square the
         // train stands on, which on a split square IS its direction, while the stored facing is written only when somebody places
         // a train by hand.  The file is the fallback: an empty square has no train whose direction this could be.
-        TilePorts.Side facingOnTheRailway = editor.session.facingOnTheRailway(target, showing);
+        TilePorts.Side facingOnTheRailway = editor.session.trains().facingOnTheRailway(target, showing);
 
         // NOT ONE THE TRACK DOES NOT RUN (OB-348), which the caption does not show and the icon cannot be drawn along
         final TilePorts.Side recorded =
-            facingOnTheRailway != null ? facingOnTheRailway : editor.session.recordedFacingAlongTheTrack(target);
+            facingOnTheRailway != null ? facingOnTheRailway : editor.session.trains().recordedFacingAlongTheTrack(target);
 
         // And whatever is actually recorded, even when this square cannot hold it (OB-177): the radios are ticked by
         // `facing == recorded`, so one not among the offered would tick NOTHING, reading as "no facing" for a train

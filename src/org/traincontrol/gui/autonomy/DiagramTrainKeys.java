@@ -150,7 +150,7 @@ public final class DiagramTrainKeys
 
         AutonomySession session = ui.getAutonomySession();
 
-        return session != null && train.getName().equals(session.getLocomotiveNameAt(to));
+        return session != null && train.getName().equals(session.trains().getLocomotiveNameAt(to));
     }
 
     /** The diagram square under the pointer, or null: no cursor or selection exists, so this says what a key means. */
@@ -250,7 +250,7 @@ public final class DiagramTrainKeys
             // first it can be sent on from; where none can leave, the build's (OB-350).  That copy's facing is recorded.
             Layout running = ui.getModel().getAutoLayout();
             Point kept = anyWayOut ? copyFacing(aimed, AutonomySession.facingAfterAPaste(placeableFacings(aimed),
-                onto.facingOf(placing.getName(), running), null)) : onto.copyWithNoFacing(aimed, running);
+                onto.facingOf(placing.getName(), running), null)) : onto.trains().copyWithNoFacing(aimed, running);
 
             point = kept != null ? kept : firstToSendFrom(aimed, point);
             this.facingAtTheLanding = anyWayOut ? onto.stations().facingsFor(aimed).get(point.getName()) : null;
@@ -274,7 +274,7 @@ public final class DiagramTrainKeys
             TilePorts.Side walkedFromTheCut =
                 placing == this.cutLocomotive && stillLifted && this.cutFrom != null
                     && ui.getAutonomySession() != null && ui.getModel() != null
-                ? ui.getAutonomySession().facingByPathFrom(ui.getModel().getAutoLayout(), this.cutFrom, aimed) : null;
+                ? ui.getAutonomySession().trains().facingByPathFrom(ui.getModel().getAutoLayout(), this.cutFrom, aimed) : null;
 
             if (walkedFromTheCut != null)
             {
@@ -330,7 +330,7 @@ public final class DiagramTrainKeys
         // the opposite-facing copy while the setup recorded the walk's heading.  The kept heading's is chosen above.
         Point facingThatWay = keepHeading ? null : this.facingChosenAtTheLanding != null
             ? copyFacing(aimed, this.facingChosenAtTheLanding) : !anyWayOut
-            ? ui.getAutonomySession().copyWithNoFacing(aimed, ui.getModel().getAutoLayout())
+            ? ui.getAutonomySession().trains().copyWithNoFacing(aimed, ui.getModel().getAutoLayout())
             : copyFacing(aimed, AutonomySession.facingAfterAPaste(placeableFacings(aimed), this.facingAtTheLanding, null));
 
         if (facingThatWay != null) point = facingThatWay;
@@ -456,7 +456,7 @@ public final class DiagramTrainKeys
         }
 
         // The session's rule; it falls back to a copy no train arrives at where only that one faces that way (OB-284).
-        return ui.getAutonomySession().copyFacing(square, facing, ui.getModel().getAutoLayout());
+        return ui.getAutonomySession().trains().copyFacing(square, facing, ui.getModel().getAutoLayout());
     }
 
     /** Writes the turns made at destinations into the setup, keeping those it could not; null `session` writes none. */
@@ -478,7 +478,7 @@ public final class DiagramTrainKeys
 
                     // The way it came in, not the setup's stored facing, which is stale now (a run moves trains
                     // and writes nothing back; OB-190).  A train turned around faces the way it came in.
-                    if (session.faceTheWayItCameIn(turned.getKey(),
+                    if (session.trains().faceTheWayItCameIn(turned.getKey(),
                         built.getPoint(turned.getValue()), built) == null)
                     {
                         // Not written, so not forgotten; retrying is safe because the write is absolute.
@@ -575,7 +575,7 @@ public final class DiagramTrainKeys
 
         boolean setupStands = true;
 
-        session.placeLocomotive(tile,
+        session.trains().placeLocomotive(tile,
             point.getCurrentLocomotive() == null ? null : point.getCurrentLocomotive().getName());
 
         // And its heading: with no stored facing, `placementCopy` falls through to copy 0, which nobody chose.
@@ -595,7 +595,7 @@ public final class DiagramTrainKeys
             // The landing copy's side is not the train's heading (read before the move into `facingAtTheLanding`).  The
             // operator's answer wins, else `facingAfterAPaste` over the copies a train may stand on (OB-270).  Written
             // before the tail question.
-            session.setFacing(tile, facingChosen != null ? facingChosen
+            session.trains().setFacing(tile, facingChosen != null ? facingChosen
                 : AutonomySession.facingAfterAPaste(
                     placeableFacings(tile), facingFound, point.getName()));
 
@@ -636,6 +636,6 @@ public final class DiagramTrainKeys
             return new java.util.LinkedHashMap<>();
         }
 
-        return ui.getAutonomySession().departableFacingsFor(square, ui.getModel().getAutoLayout());
+        return ui.getAutonomySession().trains().departableFacingsFor(square, ui.getModel().getAutoLayout());
     }
 }

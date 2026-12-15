@@ -870,7 +870,7 @@ public class testEveryLanguageFitsThePopups
         {
             if (!PAGE.equals(each.getPage()) || !railway.session.getStore().isStation(each)) continue;
 
-            String standing = railway.session.getLocomotiveNameAt(each);
+            String standing = railway.session.trains().getLocomotiveNameAt(each);
 
             if (withATrain ? standing != null && standing.equals(railway.session.lengths().trainsWhereTheyStand().get(each))
                 : standing == null) return each;

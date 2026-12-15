@@ -83,7 +83,7 @@ public class testReturnHomeRightClickPlacesTheTrainsAtHome
     private static JMenuItem theItem(TrainControlUI ui) throws Exception
     {
         return itemSaying(theMenu(ui), I18n.f("autolayout.ui.menuPlaceEveryTrainAtHome",
-            ui.getAutonomySession().homesToPlace().size()));
+            ui.getAutonomySession().trains().homesToPlace().size()));
     }
 
     /** Run Trains to Their Homes, in the popup the last right-click opened. */
@@ -132,7 +132,7 @@ public class testReturnHomeRightClickPlacesTheTrainsAtHome
 
             ui = sandboxed.hold(openTheWindow());
 
-            int homes = ui.getAutonomySession().homesToPlace().size();
+            int homes = ui.getAutonomySession().trains().homesToPlace().size();
 
             assertTrue(homes > 0, "precondition: no train of the live snapshot has a home");
 
@@ -265,7 +265,7 @@ public class testReturnHomeRightClickPlacesTheTrainsAtHome
             assertNull(ui.whyTheTrainsCannotBePlacedAtTheirHomes(), "precondition: the railway is at rest again");
 
             // A PRESS THAT ARRIVES AFTER A RUN BEGAN: the menu was built at rest
-            final Map<TileKey, String> before = new LinkedHashMap<>(session.placementsAutonomyWillWrite());
+            final Map<TileKey, String> before = new LinkedHashMap<>(session.trains().placementsAutonomyWillWrite());
 
             final JMenuItem stale = theItem(ui);
 
@@ -287,10 +287,10 @@ public class testReturnHomeRightClickPlacesTheTrainsAtHome
             assertEquals(asked, Collections.singletonList(running), "the item pressed during a run did not say why it did"
                 + " nothing, or asked first: " + asked);
 
-            assertEquals(session.placementsAutonomyWillWrite(), before, "the item pressed during a run changed the setup");
+            assertEquals(session.trains().placementsAutonomyWillWrite(), before, "the item pressed during a run changed the setup");
 
             // NO TRAIN WITH A HOME
-            session.clearEveryHome();
+            session.trains().clearEveryHome();
 
             greyedWith(ui, I18n.t("autosetup.ui.infoNoHomesToPlace"), "no train having a home");
 
@@ -413,8 +413,8 @@ public class testReturnHomeRightClickPlacesTheTrainsAtHome
     {
         String stray = aTrainWithNoHome(ui, homes);
 
-        session.clearEveryPlacement();
-        session.placeLocomotive(homes.keySet().iterator().next(), stray);
+        session.trains().clearEveryPlacement();
+        session.trains().placeLocomotive(homes.keySet().iterator().next(), stray);
 
         return stray;
     }
@@ -454,11 +454,11 @@ public class testReturnHomeRightClickPlacesTheTrainsAtHome
 
             final AutonomySession session = ui.getAutonomySession();
 
-            Map<TileKey, String> homes = session.homesToPlace();
+            Map<TileKey, String> homes = session.trains().homesToPlace();
 
             String stray = placeOnlyAStrayTrain(ui, session, homes);
 
-            final Map<TileKey, String> before = new LinkedHashMap<>(session.placementsAutonomyWillWrite());
+            final Map<TileKey, String> before = new LinkedHashMap<>(session.trains().placementsAutonomyWillWrite());
 
             final JMenuItem item = theItem(ui);
 
@@ -471,7 +471,7 @@ public class testReturnHomeRightClickPlacesTheTrainsAtHome
             assertTrue(asked.get(0).contains(I18n.f("autolayout.ui.confirmPlaceEveryTrainAtHomeByHand", 0, 0)
                 .split("\\? ", 2)[1]), "the confirmation does not say the trains must be moved by hand: " + asked);
 
-            assertEquals(session.placementsAutonomyWillWrite(), before, "answering No changed the setup");
+            assertEquals(session.trains().placementsAutonomyWillWrite(), before, "answering No changed the setup");
 
             assertFalse(logged().substring(logSize).contains(saidPlaced(homes.size())),
                 "answering No said the trains were placed");
@@ -505,12 +505,12 @@ public class testReturnHomeRightClickPlacesTheTrainsAtHome
 
             final AutonomySession session = ui.getAutonomySession();
 
-            Map<TileKey, String> homes = new LinkedHashMap<>(session.homesToPlace());
+            Map<TileKey, String> homes = new LinkedHashMap<>(session.trains().homesToPlace());
 
             // THE TRAINS ELSEWHERE: a train with no home on a home, and the homed trains nowhere
             String stray = placeOnlyAStrayTrain(ui, session, homes);
 
-            assertEquals(session.placementsAutonomyWillWrite().get(homes.keySet().iterator().next()), stray,
+            assertEquals(session.trains().placementsAutonomyWillWrite().get(homes.keySet().iterator().next()), stray,
                 "precondition: the stray train was not placed");
 
             final JMenuItem item = theItem(ui);
@@ -523,7 +523,7 @@ public class testReturnHomeRightClickPlacesTheTrainsAtHome
 
             for (int turn = 0; turn < 10; turn++) SwingUtilities.invokeAndWait(() -> { });
 
-            assertHomed(session.placementsAutonomyWillWrite(), homes, stray, "the live setup");
+            assertHomed(session.trains().placementsAutonomyWillWrite(), homes, stray, "the live setup");
 
             // AND THE FILE A RELOAD READS
             List<org.traincontrol.base.LayoutDiagram> pages = new ArrayList<>();
@@ -534,7 +534,7 @@ public class testReturnHomeRightClickPlacesTheTrainsAtHome
 
             reloaded.open(pages);
 
-            assertHomed(reloaded.placementsAutonomyWillWrite(), homes, stray, "the setup read back from disk");
+            assertHomed(reloaded.trains().placementsAutonomyWillWrite(), homes, stray, "the setup read back from disk");
 
             assertTrue(logged().substring(logSize).contains(saidPlaced(homes.size())), "the result was not said in the log");
         }
@@ -571,7 +571,7 @@ public class testReturnHomeRightClickPlacesTheTrainsAtHome
             final AutonomySession session = ui.getAutonomySession();
             final Layout layout = ((MarklinControlStation) ui.getModel()).getAutoLayout();
 
-            Map<TileKey, String> homes = new LinkedHashMap<>(session.homesToPlace());
+            Map<TileKey, String> homes = new LinkedHashMap<>(session.trains().homesToPlace());
 
             String stray = placeOnlyAStrayTrain(ui, session, homes);
 
@@ -615,7 +615,7 @@ public class testReturnHomeRightClickPlacesTheTrainsAtHome
 
             for (int turn = 0; turn < 10; turn++) SwingUtilities.invokeAndWait(() -> { });
 
-            assertHomed(session.placementsAutonomyWillWrite(), homes, stray, "the live setup");
+            assertHomed(session.trains().placementsAutonomyWillWrite(), homes, stray, "the live setup");
 
             assertTrue(logged().substring(logSize).contains(saidPlaced(homes.size())),
                 "the track diagram's item did not say its result in the log");
@@ -629,7 +629,7 @@ public class testReturnHomeRightClickPlacesTheTrainsAtHome
     /** Place All Trains at Their Homes, from the Bulk Tools menu of the track diagram's right-click on some square. */
     private static JMenuItem trackDiagramsPlaceItem(final TrainControlUI ui, AutonomySession session) throws Exception
     {
-        final String label = I18n.f("autolayout.ui.menuPlaceEveryTrainAtHome", session.homesToPlace().size());
+        final String label = I18n.f("autolayout.ui.menuPlaceEveryTrainAtHome", session.trains().homesToPlace().size());
 
         final List<TileKey> squares = new ArrayList<>(session.getGraph().getTiles().keySet());
 
@@ -694,12 +694,12 @@ public class testReturnHomeRightClickPlacesTheTrainsAtHome
 
             final Layout running = layout;
 
-            Map<TileKey, String> homes = session.homesToPlace();
+            Map<TileKey, String> homes = session.trains().homesToPlace();
 
-            session.clearEveryPlacement();
-            session.placeLocomotive(homes.keySet().iterator().next(), aTrainWithNoHome(ui, homes));
+            session.trains().clearEveryPlacement();
+            session.trains().placeLocomotive(homes.keySet().iterator().next(), aTrainWithNoHome(ui, homes));
 
-            final Map<TileKey, String> before = new LinkedHashMap<>(session.placementsAutonomyWillWrite());
+            final Map<TileKey, String> before = new LinkedHashMap<>(session.trains().placementsAutonomyWillWrite());
 
             final JMenuItem item = theItem(ui);
 
@@ -726,7 +726,7 @@ public class testReturnHomeRightClickPlacesTheTrainsAtHome
             assertEquals(asked.get(1), I18n.t("ui.main.tooltip.placeAtHomesWhileRunning"),
                 "the placement was not refused, or not said, once a run began under the confirmation: " + asked);
 
-            assertEquals(ui.getAutonomySession().placementsAutonomyWillWrite(), before,
+            assertEquals(ui.getAutonomySession().trains().placementsAutonomyWillWrite(), before,
                 "a run began while the confirmation was up and the setup was changed all the same");
         }
         finally
@@ -776,7 +776,7 @@ public class testReturnHomeRightClickPlacesTheTrainsAtHome
             final AutonomySession session = ui.getAutonomySession();
 
             // EVERY HOMED TRAIN ON ITS HOME, by the menu's own item
-            Map<TileKey, String> homes = new LinkedHashMap<>(session.homesToPlace());
+            Map<TileKey, String> homes = new LinkedHashMap<>(session.trains().homesToPlace());
 
             final JMenuItem place = theItem(ui);
 

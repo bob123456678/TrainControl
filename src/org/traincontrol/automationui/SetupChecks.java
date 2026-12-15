@@ -854,7 +854,7 @@ public final class SetupChecks
 
         List<AutonomyChecks.Finding> found = AutonomyChecks.run(owner.graph, owner.reducer, termini, owner.captions().getLabelledStationTiles(), pointless,
             trapped, arrivalsClosableAt(trapped), covered, owner.placedLocomotives(), owner.directions().shutStations(),
-            owner.stations().mayTurnTiles(), owner.stations().mandatoryTurnTiles(), owner.homeTiles(), owner.guards().signalsThatAreGone(),
+            owner.stations().mayTurnTiles(), owner.stations().mandatoryTurnTiles(), owner.trains().homeTiles(), owner.guards().signalsThatAreGone(),
             owner.guards().stationsWithNoSignal(), owner.guards().facingsThatCannotBeHeld(),
             // Where trains can get to, off the same build, red arrows (OB-120) and shut squares included
             reachForInspection(inspected, namesForInspection),
@@ -1069,7 +1069,7 @@ public final class SetupChecks
 
         if (owner.reducer == null) return out;
 
-        for (Object[] train : owner.standingTrains().values())
+        for (Object[] train : owner.trains().standingTrains().values())
         {
             TileKey square = (TileKey) train[0];
             Side facing = (Side) train[1];
