@@ -644,7 +644,7 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
     /** A second configuration, saved; the names then. */
     private static List<String> aSpare(AutonomySession session, String from) throws Exception
     {
-        session.getStore().createConfiguration(SPARE, from);
+        session.getStore().configurationFiles().createConfiguration(SPARE, from);
         session.getStore().save();
 
         return new ArrayList<>(session.getStore().getConfigurationNames());

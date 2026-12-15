@@ -86,11 +86,11 @@ public final class SetupBundles
         // The bare form, written before exporting carried the shared half
         if (configuration == null)
         {
-            owner.importConfiguration(name, file);
+            owner.configurationFiles().importConfiguration(name, file);
             return 0;
         }
 
-        owner.importConfiguration(name, configuration);
+        owner.configurationFiles().importConfiguration(name, configuration);
 
         JSONObject incoming = file.optJSONObject(EXPORT_SHARED);
 

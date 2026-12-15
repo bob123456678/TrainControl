@@ -360,7 +360,7 @@ abstract class AutonomySessionFixture
     /** A configuration of this name, made and made the active one. */
     void activeConfiguration(String name) throws IOException
     {
-        session.getStore().createConfiguration(name, null);
+        session.getStore().configurationFiles().createConfiguration(name, null);
         session.getStore().setActiveConfiguration(name);
     }
 

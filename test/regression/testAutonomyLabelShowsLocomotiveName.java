@@ -85,7 +85,7 @@ public class testAutonomyLabelShowsLocomotiveName
     {
         session.open(Arrays.asList(runOfTrack()));
 
-        session.getStore().createConfiguration("Only", null);
+        session.getStore().configurationFiles().createConfiguration("Only", null);
         session.getStore().setActiveConfiguration("Only");
 
         assertNull(session.trains().getLocomotiveNameAt(new TileKey("main", 1, 1)),
@@ -103,7 +103,7 @@ public class testAutonomyLabelShowsLocomotiveName
     {
         session.open(Arrays.asList(runOfTrack()));
 
-        session.getStore().createConfiguration("Only", null);
+        session.getStore().configurationFiles().createConfiguration("Only", null);
         session.getStore().setActiveConfiguration("Only");
 
         TileKey tile = new TileKey("main", 1, 1);
@@ -166,7 +166,7 @@ public class testAutonomyLabelShowsLocomotiveName
     {
         session.open(Arrays.asList(runOfTrack()));
 
-        session.getStore().createConfiguration("Only", null);
+        session.getStore().configurationFiles().createConfiguration("Only", null);
         session.getStore().setActiveConfiguration("Only");
 
         TileKey tile = new TileKey("main", 1, 1);

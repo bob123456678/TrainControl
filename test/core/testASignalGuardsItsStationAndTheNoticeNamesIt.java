@@ -1210,7 +1210,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
             source.getStore().setStation(station, true);
             source.stations().setPointName(station, "Ashby");
             assertNull(source.guards().addGuard(station, false, source.guards().typedGuard(99, null)), "precondition: the typed guard was refused");
-            source.getStore().createConfiguration("Adam 1", null);
+            source.getStore().configurationFiles().createConfiguration("Adam 1", null);
             source.save();
             org.json.JSONObject bundle = source.getStore().bundles().exportBundle("Adam 1");
             assertTrue(bundle.toString().contains("\"address\":99"), "precondition: the export lacks the guard: " + bundle);
@@ -1284,7 +1284,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
             AutonomySession source = new AutonomySession(folder);
             source.open(Arrays.asList(page));
             assertNull(source.guards().addGuard(ashby(source), entry, guard.apply(source)), "precondition: the file's guard");
-            source.getStore().createConfiguration("Adam 1", null);
+            source.getStore().configurationFiles().createConfiguration("Adam 1", null);
             source.save();
             return new org.json.JSONObject(source.getStore().bundles().exportBundle("Adam 1").toString());
         }

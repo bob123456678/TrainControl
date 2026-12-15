@@ -293,7 +293,7 @@ public class AutonomySession
     public void initialize(String configurationName) throws IOException
     {
         // A name already in use throws; the caller says so.
-        store.createConfiguration(
+        store.configurationFiles().createConfiguration(
             configurationName == null || configurationName.trim().isEmpty()
                 ? "Default" : configurationName.trim(),
             null);

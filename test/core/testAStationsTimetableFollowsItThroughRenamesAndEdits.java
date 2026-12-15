@@ -110,7 +110,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
         session.fold().setGlobal("timetable", aTimetableOf(leg));
 
         // B, A's copy, not in use
-        session.getStore().createConfiguration("B", "A");
+        session.getStore().configurationFiles().createConfiguration("B", "A");
         session.save();
 
         // THE RENAME, with A in use
@@ -178,7 +178,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
         session.stations().setPointName(new TileKey("main", 5, 1), "Gamma");
 
         // B, A's copy, where Beta alone turns trains round - and a leg from the turning copy
-        session.getStore().createConfiguration("B", "A");
+        session.getStore().configurationFiles().createConfiguration("B", "A");
         session.getStore().setActiveConfiguration("B");
         session.stations().setPointFlag(beta, AutonomyBuilder.CAN_REVERSE, true);
 
@@ -745,7 +745,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
         session.fold().setGlobal("timetable", aTimetableOf(leg));
 
         // B, A's copy, not in use
-        session.getStore().createConfiguration("B", "A");
+        session.getStore().configurationFiles().createConfiguration("B", "A");
         session.save();
 
         // BETA RENAMED GAMMA, with A in use

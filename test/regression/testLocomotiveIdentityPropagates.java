@@ -129,7 +129,7 @@ public class testLocomotiveIdentityPropagates
         org.traincontrol.automationui.AutonomyCompanionStore store =
             new org.traincontrol.automationui.AutonomyCompanionStore(null);
 
-        store.createConfiguration("Only", null);
+        store.configurationFiles().createConfiguration("Only", null);
         store.setActiveConfiguration("Only");
 
         store.getConfiguration("Only").put("points", new org.json.JSONObject()

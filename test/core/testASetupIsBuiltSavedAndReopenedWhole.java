@@ -662,7 +662,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
 
         // capture by NAME lands in that configuration even when another is active, so a refused load cannot have
         // another configuration's state written over it at exit
-        session.getStore().createConfiguration("Other", null);
+        session.getStore().configurationFiles().createConfiguration("Other", null);
 
         assertEquals(session.getStore().getActiveConfiguration(), "Default");
 
