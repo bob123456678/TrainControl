@@ -228,8 +228,8 @@ public final class ConfigurationFiles
     }
 
     /**
-     * Removes the whole setup, every file and decision; the diagram is untouched.  Throws if a file would not go,
-     * memory cleared either way.
+     * Removes the whole setup, every file and decision, captions too; the diagram is untouched.  Throws if a file
+     * would not go, memory cleared either way.
      */
     public void deleteEverything() throws IOException
     {
