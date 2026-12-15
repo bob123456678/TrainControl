@@ -43,6 +43,7 @@ final class EditorAutonomyMode
         });
 
         panel.setMainWindow(window);
+        panel.changingPage = host::changingPage;
         panel.setBanner(new AutonomyBanner());
 
         // The filter box's text stays across a page change (FR-073).

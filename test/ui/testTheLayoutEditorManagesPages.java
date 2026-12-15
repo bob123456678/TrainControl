@@ -1564,6 +1564,131 @@ public class testTheLayoutEditorManagesPages extends support.EditedPages
     }
 
     /**
+     * Combine Linked Pages leaves the new page out of the setup on the event thread (OB-613), where the window's own
+     * edits are made: with that thread held once the name is given, the page is in the index and not yet in the setup.
+     *
+     * MUTATION: run `combineOnAWorker`'s exclusion on the worker again, and this fails.
+     */
+    @Test
+    public void testCombineWritesTheSetupOnTheEventThread() throws Exception
+    {
+        final String combined = "P6 Combined";
+
+        onPage("1 - Main");
+
+        final AbstractButton item = menuItem("layout.ui.menuCombineLinkedPages");
+
+        try (Answering answering = Answering.start(message -> Answering.type(combined)))
+        {
+            Components.withTheEventThreadHeld(() ->
+            {
+                item.doClick();
+
+                return null;
+            }, () ->
+            {
+                assertTrue(Components.waitFor(() -> indexLists(combined), 8000), "precondition: the page was not"
+                    + " written while the event thread was held");
+
+                assertTrue(Components.waitFor(() -> excluded().contains(combined) || combineWaitsForTheEventThread(),
+                    8000), "precondition: Combine neither wrote the setup nor asked the event thread to");
+
+                assertFalse(excluded().contains(combined), "the setup was written off the event thread");
+
+                return null;
+            });
+
+            assertTrue(Components.waitFor(() -> excluded().contains(combined), 15000), "the combined page was never"
+                + " left out of the setup");
+
+            assertTrue(Components.waitFor(() -> model.getLayoutList().contains(combined), 15000), "the combined page"
+                + " never arrived: " + model.getLayoutList());
+        }
+    }
+
+    /**
+     * A failure in that write is said with its own words, as any other failure of Combine Linked Pages.
+     *
+     * MUTATION: in `combineOnAWorker`'s `catch`, take `failed` for its cause, and the message ends in "null".
+     */
+    @Test
+    public void testAFailureWhileCombineWritesTheSetupIsSaidInItsOwnWords() throws Exception
+    {
+        final String combined = "P6 Combined";
+        final String why = "OB-613: the setup would not take it";
+
+        onPage("1 - Main");
+
+        final org.traincontrol.automationui.AutonomySession session = ui.autonomySession();
+
+        final Object pages = Reflect.get(session.getClass(), session, "pages");
+
+        // The session's pages, which refuse to be walked once the combined page is left out
+        @SuppressWarnings("unchecked")
+        final List<Object> refusing = new ArrayList<Object>((List<Object>) pages)
+        {
+            @Override
+            public java.util.Iterator<Object> iterator()
+            {
+                if (excluded().contains(combined)) throw new IllegalStateException(why);
+
+                return super.iterator();
+            }
+        };
+
+        try (Answering answering = Answering.start(message ->
+            message.startsWith(I18n.t("layout.ui.promptCombinedPageName")) ? Answering.type(combined) : Answering.pressAt(0)))
+        {
+            setThePages(session, refusing);
+
+            SwingUtilities.invokeLater(menuItem("layout.ui.menuCombineLinkedPages")::doClick);
+
+            assertTrue(answering.awaitAsked(2, 15000), "the failure was not said: " + answering.asked());
+
+            assertEquals(answering.asked().get(1), I18n.f("layout.ui.errorSavingLayoutWithMessage", why));
+        }
+        finally
+        {
+            setThePages(session, pages);
+        }
+    }
+
+    private static boolean combineWaitsForTheEventThread()
+    {
+        return Thread.getAllStackTraces().values().stream().map(Arrays::toString).anyMatch(frames ->
+            frames.contains("LayoutFileActions.") && frames.contains("combineOnAWorker")
+            && frames.contains("invokeAndWait"));
+    }
+
+    private static void setThePages(Object session, Object pages)
+    {
+        Components.onTheEventThread(() ->
+        {
+            Reflect.set(session.getClass(), session, "pages", pages);
+
+            return null;
+        });
+    }
+
+    /** The pages the window's setup leaves out, in memory. */
+    private java.util.Set<String> excluded()
+    {
+        return ui.autonomySession().getStore().getExcludedPages();
+    }
+
+    private boolean indexLists(String page)
+    {
+        try
+        {
+            return index().contains(".name=" + page);
+        }
+        catch (Exception halfWritten)
+        {
+            return false;
+        }
+    }
+
+    /**
      * Combine Linked Pages on a page with no links says there is nothing to combine, and changes nothing.
      */
     @Test
