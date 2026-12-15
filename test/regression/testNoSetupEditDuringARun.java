@@ -1676,7 +1676,7 @@ public class testNoSetupEditDuringARun
      * starts nothing after the stop alone; after the stop and another door's claim it runs no train and leaves that
      * claim standing for the door's own run.
      *
-     * MUTATION: in `Layout.takeTheClaim`, take out `&& claim == this.claims`.
+     * MUTATION: in `RunControl.takeTheClaim`, take out `&& claim == owner.claims`.
      */
     @Test
     public void testAStopInStartsGapLeavesItsRunNothingToTakeUp() throws Exception
@@ -1688,13 +1688,13 @@ public class testNoSetupEditDuringARun
             final java.util.concurrent.atomic.AtomicInteger out = (java.util.concurrent.atomic.AtomicInteger) Reflect.get(
                 org.traincontrol.automation.Layout.class, railway, "locomotiveThreads");
 
-            inStartsGap(ui, railway::stopGracefully);
+            inStartsGap(ui, railway.runs()::stopGracefully);
             assertFalse(railway.isRunning(), "Start's run started after a stop made before it took up its claim");
 
             inStartsGap(ui, () ->
             {
-                railway.stopGracefully();
-                claimed[0] = railway.claimTheRun(false) != 0;
+                railway.runs().stopGracefully();
+                claimed[0] = railway.runs().claimTheRun(false) != 0;
             });
             assertTrue(claimed[0], "precondition: another door could not claim the railway after the stop");
             // A train's thread counts itself once it runs, so one the run set off is given the time to show
@@ -1708,7 +1708,7 @@ public class testNoSetupEditDuringARun
      * A program's runLocomotives() after a stop in that gap starts its own run at once, rather than taking up Start's
      * stopped claim and leaving Start's run to claim afresh (OB-576).
      *
-     * MUTATION: in `Layout.takeTheClaim`, take out `claim == 0 ? this.claimTheRun(false) != 0 : `.
+     * MUTATION: in `RunControl.takeTheClaim`, take out `claim == 0 ? this.claimTheRun(false) != 0 : `.
      */
     @Test
     public void testAProgramsRunAfterAStopInStartsGapIsItsOwn() throws Exception
@@ -1720,7 +1720,7 @@ public class testNoSetupEditDuringARun
 
             inStartsGap(ui, () ->
             {
-                railway.stopGracefully();
+                railway.runs().stopGracefully();
                 railway.runLocomotives();
                 ran[0] = railway.isAutoRunning();
             });
@@ -1773,7 +1773,7 @@ public class testNoSetupEditDuringARun
         Reflect.set(TrainControlUI.class, null, "beforeATimetableRuns", (Runnable) () ->
         {
             railway.stopLocomotives();
-            claimed.set(railway.claimTheRun(false));
+            claimed.set(railway.runs().claimTheRun(false));
         });
 
         try
@@ -2052,7 +2052,7 @@ public class testNoSetupEditDuringARun
             holding(railway, () ->
             {
                 claimed[0] = Settle.until(() -> waitingAtTheClaim() != null, 5000);
-                claimed[1] = railway.claimTheRun(false) != 0;
+                claimed[1] = railway.runs().claimTheRun(false) != 0;
             });
             SwingUtilities.invokeLater(() ->
             {

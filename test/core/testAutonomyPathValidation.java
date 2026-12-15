@@ -643,7 +643,7 @@ public class testAutonomyPathValidation
     /**
      * A path given back by a stop during its wait may leave its commands queued as well: the next path needing its
      * switch in the position an older echo confirmed does not start on that echo, only on its own command's (OB-567).
-     * MUTATION: drop `forgetConfirmations` from `Layout.giveBackUnrun`; the next path starts on the old echo.
+     * MUTATION: drop `forgetConfirmations` from `RunControl.giveBackUnrun`; the next path starts on the old echo.
      */
     @Test
     public void testAPathGivenBackByAStopLeavesItsSwitchesUnconfirmed() throws Exception

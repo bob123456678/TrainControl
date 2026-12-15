@@ -114,7 +114,7 @@ public class testTheArrivalHonoursTheAnswer
     @AfterMethod(alwaysRun = true)
     public void theClassRailwayIsCurrentAgain()
     {
-        if (layout != null) layout.makeCurrent();
+        if (layout != null) layout.runs().makeCurrent();
     }
 
     @AfterClass(alwaysRun = true)
@@ -573,7 +573,7 @@ public class testTheArrivalHonoursTheAnswer
 
         // The side the train comes in by, as the builder records it, so the arrival has one to carry across
         rail.getEdge("RSMS", "RSMT").setEntrySide("W");
-        rail.makeCurrent();
+        rail.runs().makeCurrent();
 
         final Point turning = rail.getPoint("RSMT");
         final Point plain = rail.getPoint("RSMP");
@@ -679,7 +679,7 @@ public class testTheArrivalHonoursTheAnswer
         rail.createEdge("ICFS", "ICFT");
         rail.createEdge("ICFS", "ICFP");
         rail.getEdge("ICFS", "ICFT").setEntrySide("W");
-        rail.makeCurrent();
+        rail.runs().makeCurrent();
 
         final Point turning = rail.getPoint("ICFT");
         final Point plain = rail.getPoint("ICFP");
@@ -853,7 +853,7 @@ public class testTheArrivalHonoursTheAnswer
         rail.createEdge("NCF2Q", "NCF2P");
         rail.getEdge("NCF2S", "NCF2T").setEntrySide("W");
         rail.getEdge("NCF2Q", "NCF2P").setEntrySide("E");
-        rail.makeCurrent();
+        rail.runs().makeCurrent();
 
         try
         {
@@ -1012,7 +1012,7 @@ public class testTheArrivalHonoursTheAnswer
         rail.createEdge("TBS", "TBP");
         rail.createEdge("TBP", "TBC");
         rail.getEdge("TBS", "TBT").setEntrySide("W");
-        rail.makeCurrent();
+        rail.runs().makeCurrent();
 
         final Point turning = rail.getPoint("TBT");
         final Point plain = rail.getPoint("TBP");

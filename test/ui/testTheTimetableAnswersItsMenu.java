@@ -447,7 +447,7 @@ public class testTheTimetableAnswersItsMenu
      * MT-1001 step 3: with Toggle specified routes ticked and only R1 listed, R1 switched off and R2 on by hand, Execute
      * Timetable switches R1 on again and R2 off, as their right-click menus read once the run is over.
      *
-     * MUTATION: leave the `applyAutonomyRouteActivations()` call out of `Layout.takeTheClaim` and this fails.
+     * MUTATION: leave the `applyAutonomyRouteActivations()` call out of `RunControl.takeTheClaim` and this fails.
      */
     @Test
     public void testExecuteTimetableHoldsToTheRouteListOverTheHandSwitches() throws Exception
@@ -637,7 +637,7 @@ public class testTheTimetableAnswersItsMenu
      * A failure while Execute Timetable prepares the run is logged, starts nothing, and gives the button back.
      *
      * MUTATION: in `executeTimetableActionPerformed`, take out the `giveBackTheRunButtons(false);` under
-     * `if (claim == 0)`; or move `railway.claimTheRun(staging)` above the gate's try, so a failing gate keeps the claim.
+     * `if (claim == 0)`; or move `railway.runs().claimTheRun(staging)` above the gate's try, so a failing gate keeps the claim.
      */
     @Test
     public void testExecuteTimetableWhoseGateFailsStartsNothingAndGivesTheButtonBack() throws Exception
@@ -757,7 +757,7 @@ public class testTheTimetableAnswersItsMenu
      * A program's runLocomotives() between Execute Timetable's claim and its run is refused, and the timetable runs as
      * pressed (FR-331): a script racing a click does not take the click's run.
      *
-     * MUTATION: in `Layout.claimTheRun`, drop `this.isRunning() || `.
+     * MUTATION: in `RunControl.claimTheRun`, drop `owner.isRunning() || `.
      */
     @Test
     public void testAProgramsStartInExecuteTimetablesGapIsRefused() throws Exception

@@ -328,7 +328,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
         }
         finally
         {
-            new Layout(model).makeCurrent();
+            new Layout(model).runs().makeCurrent();
         }
     }
 
@@ -394,7 +394,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
         }
         finally
         {
-            new Layout(model).makeCurrent();
+            new Layout(model).runs().makeCurrent();
         }
     }
 
@@ -574,7 +574,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
         }
         finally
         {
-            new Layout(model).makeCurrent();
+            new Layout(model).runs().makeCurrent();
         }
     }
 
@@ -627,7 +627,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
         }
         finally
         {
-            new Layout(model).makeCurrent();
+            new Layout(model).runs().makeCurrent();
         }
     }
 
@@ -782,7 +782,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
         {
             session.setRunningLayoutSource(null);
 
-            new Layout(model).makeCurrent();
+            new Layout(model).runs().makeCurrent();
         }
     }
 
@@ -815,7 +815,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
         }
         finally
         {
-            new Layout(model).makeCurrent();
+            new Layout(model).runs().makeCurrent();
         }
     }
 
@@ -847,7 +847,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
         }
         finally
         {
-            new Layout(model).makeCurrent();
+            new Layout(model).runs().makeCurrent();
         }
     }
 
@@ -885,7 +885,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
         }
         finally
         {
-            new Layout(model).makeCurrent();
+            new Layout(model).runs().makeCurrent();
         }
     }
 
@@ -1039,7 +1039,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
         }
         finally
         {
-            new Layout(model).makeCurrent();
+            new Layout(model).runs().makeCurrent();
         }
     }
 
@@ -1194,7 +1194,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
         }
         finally
         {
-            new Layout(model).makeCurrent();
+            new Layout(model).runs().makeCurrent();
         }
     }
 
@@ -1243,7 +1243,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
         }
         finally
         {
-            new Layout(model).makeCurrent();
+            new Layout(model).runs().makeCurrent();
         }
     }
 
@@ -1400,7 +1400,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
         }
         finally
         {
-            new Layout(model).makeCurrent();
+            new Layout(model).runs().makeCurrent();
         }
     }
 
@@ -1518,7 +1518,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
         {
             session.setRunningLayoutSource(null);
 
-            new Layout(model).makeCurrent();
+            new Layout(model).runs().makeCurrent();
         }
     }
 
@@ -1622,7 +1622,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
         {
             session.setRunningLayoutSource(null);
 
-            new Layout(model).makeCurrent();
+            new Layout(model).runs().makeCurrent();
         }
     }
 
@@ -1663,7 +1663,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
         {
             session.setRunningLayoutSource(null);
 
-            new Layout(model).makeCurrent();
+            new Layout(model).runs().makeCurrent();
         }
     }
 
@@ -1739,7 +1739,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
         {
             session.setRunningLayoutSource(null);
 
-            new Layout(model).makeCurrent();
+            new Layout(model).runs().makeCurrent();
         }
     }
 
@@ -1776,7 +1776,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
         {
             session.setRunningLayoutSource(null);
 
-            new Layout(model).makeCurrent();
+            new Layout(model).runs().makeCurrent();
         }
     }
 
@@ -1817,7 +1817,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
         {
             session.setRunningLayoutSource(null);
 
-            new Layout(model).makeCurrent();
+            new Layout(model).runs().makeCurrent();
         }
     }
 
@@ -1867,7 +1867,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
             session.setRunningLayoutSource(null);
             session.setTrainLengthSource(null);
 
-            new Layout(model).makeCurrent();
+            new Layout(model).runs().makeCurrent();
         }
     }
 

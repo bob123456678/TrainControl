@@ -535,7 +535,7 @@ public class testStartingAutonomyFromTheWindow
      * MT-1193 the same way: between two entries of a timetable run, Power OFF then Force End Autonomy; ON and Execute
      * Timetable then resume at the entry not yet sent, asking nothing.
      *
-     * MUTATION: in `AutonomyMenu.rebuild`, return unless `ui.getModel().getAutoLayout().isFullAutonomyRunning()`, and a
+     * MUTATION: in `AutonomyMenu.rebuild`, return unless `ui.getModel().getAutoLayout().runs().isFullAutonomyRunning()`, and a
      * timetable run has no item.
      */
     @Test
@@ -875,8 +875,8 @@ public class testStartingAutonomyFromTheWindow
      *
      * The new run's trains still wait for their sensors: the forced end answers only journeys sent before it.
      *
-     * MUTATION: in `Layout.awaitTheSensor`, drop `|| stopsAtDispatch < this.stopsArrived`, and the trains never arrive.
-     * MUTATION: in `Layout.endTheRunNow`, `stopsArrived = stopsOrdered.get() + 1`, and the new run's trains arrive unseen.
+     * MUTATION: in `RunControl.awaitTheSensor`, drop `|| stopsAtDispatch < owner.stopsArrived`, and the trains never arrive.
+     * MUTATION: in `RunControl.endTheRunNow`, `stopsArrived = stopsOrdered.get() + 1`, and the new run's trains arrive unseen.
      */
     @Test
     public void testForceEndRecordsEachMovingTrainAtItsNextStation() throws Exception
@@ -900,7 +900,7 @@ public class testStartingAutonomyFromTheWindow
      * OK while a train is still in its departure functions: it never set off, so it stays where it started, and the
      * run comes to rest with nothing held.  Adam: "if train was stationary, then no action is needed".
      *
-     * MUTATION: in `Layout.awaitTheSensor`, drop `setOffAt < 0 ||`, and the train is recorded at its destination.
+     * MUTATION: in `RunControl.awaitTheSensor`, drop `setOffAt < 0 ||`, and the train is recorded at its destination.
      */
     @Test
     public void testForceEndLeavesATrainNotYetSetOffWhereItStood() throws Exception
@@ -911,7 +911,7 @@ public class testStartingAutonomyFromTheWindow
     /**
      * A train given its speed after the power went off never set off either: OK leaves it where it started.
      *
-     * MUTATION: in `Layout.awaitTheSensor`, drop `|| setOffAt == this.epochAtEnd`, and the train is recorded at its
+     * MUTATION: in `RunControl.awaitTheSensor`, drop `|| setOffAt == owner.epochAtEnd`, and the train is recorded at its
      * destination.
      */
     @Test
@@ -921,10 +921,10 @@ public class testStartingAutonomyFromTheWindow
     }
 
     /**
-     * `Layout.endTheRunNow`, the API's door, with the track power on only says why: the run goes on, its trains under
+     * `RunControl.endTheRunNow`, the API's door, with the track power on only says why: the run goes on, its trains under
      * way.
      *
-     * MUTATION: in `Layout.endTheRunNow`, drop the `getPowerState()` return, and the run ends with the power on.
+     * MUTATION: in `RunControl.endTheRunNow`, drop the `getPowerState()` return, and the run ends with the power on.
      */
     @Test
     public void testEndTheRunNowWithThePowerOnOnlySaysWhy() throws Exception
@@ -938,7 +938,7 @@ public class testStartingAutonomyFromTheWindow
 
             List<String> log = logged(() ->
             {
-                layout.endTheRunNow();
+                layout.runs().endTheRunNow();
 
                 return null;
             });
@@ -2608,7 +2608,7 @@ public class testStartingAutonomyFromTheWindow
         Layout layout = model.getAutoLayout();
 
         layout.stopEveryTrainWhereItIs();
-        layout.endTheStoppedJourneys();
+        layout.runs().endTheStoppedJourneys();
 
         MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;
         power(true);

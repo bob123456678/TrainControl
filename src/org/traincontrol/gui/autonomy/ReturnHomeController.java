@@ -131,7 +131,7 @@ public final class ReturnHomeController extends SettledQuestion
         final Layout layout = this.ui.getModel().getAutoLayout();
 
         // Claimed on the Layout in one step with its check, for the other doors and the guards that ask the model
-        if (this.ui.isAutonomyBusy() || layout.claimTheRun(true) == 0)
+        if (this.ui.isAutonomyBusy() || layout.runs().claimTheRun(true) == 0)
         {
             JOptionPane.showMessageDialog(asked,
                 describeStagingOutcome(HomeStaging.Outcome.LOCOMOTIVES_RUNNING, null));
@@ -162,8 +162,8 @@ public final class ReturnHomeController extends SettledQuestion
         this.ui.refreshWhatWaitsForTheTrains();
 
         // The stops counted at the press: the plan runs with them, so a Yes or Graceful Stop since starts nothing
-        final int stopsAtPress = layout.stopsOrdered();
-        final int gracefulAtPress = layout.gracefulStops();
+        final int stopsAtPress = layout.runs().stopsOrdered();
+        final int gracefulAtPress = layout.runs().gracefulStops();
 
         new Thread(() ->
         {

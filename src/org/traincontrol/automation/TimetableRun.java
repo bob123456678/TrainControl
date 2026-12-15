@@ -92,7 +92,7 @@ public final class TimetableRun
     {
         try
         {
-            owner.pauseUnlessStopped(owner.pacedWaitMillis());
+            owner.runs().pauseUnlessStopped(owner.runs().pacedWaitMillis());
         }
         catch (InterruptedException e)
         {
@@ -234,7 +234,7 @@ public final class TimetableRun
             while (owner.running && owner.isCurrentLayout())
             {
                 // No entry started while the track power is off; the run waits, then asks again.
-                if (owner.waitWhileThePowerIsOff()) continue;
+                if (owner.runs().waitWhileThePowerIsOff()) continue;
 
                 if (previous != null && (System.currentTimeMillis() - startTime) < ttp.getSecondsToNext())
                 {
@@ -377,8 +377,8 @@ public final class TimetableRun
                                 // settings may be zero.
                                 try
                                 {
-                                    owner.pauseUnlessStopped(owner.timetableSequential ? Layout.STAGING_RETRY_PAUSE
-                                        : owner.pacedWaitMillis());
+                                    owner.runs().pauseUnlessStopped(owner.timetableSequential ? Layout.STAGING_RETRY_PAUSE
+                                        : owner.runs().pacedWaitMillis());
                                 }
                                 catch (InterruptedException ie)
                                 {
@@ -388,7 +388,7 @@ public final class TimetableRun
 
                                 // Nor tried again with the power off; that wait is not refusing, so the giving-up clock
                                 // restarts.
-                                if (owner.waitWhileThePowerIsOff()) refusingSince = 0;
+                                if (owner.runs().waitWhileThePowerIsOff()) refusingSince = 0;
 
                                 powerAtAttempt = owner.control.getPowerEpoch();
                                 replacementsAtAttempt = owner.control.getReplacementEpoch();

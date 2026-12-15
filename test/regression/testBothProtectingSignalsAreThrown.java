@@ -9,6 +9,7 @@ import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.RunControl;
 import org.traincontrol.automation.PathLocks;
 import org.traincontrol.automation.Point;
 import org.traincontrol.base.Accessory;
@@ -860,7 +861,7 @@ public class testBothProtectingSignalsAreThrown
                 near.setState(Accessory.accessorySetting.RED);
                 far.setState(Accessory.accessorySetting.GREEN);
 
-                Layout.retireEveryLayout();
+                RunControl.retireEveryLayout();
             }
 
             return null;
@@ -912,7 +913,7 @@ public class testBothProtectingSignalsAreThrown
 
         try
         {
-            Layout.retireEveryLayout();
+            RunControl.retireEveryLayout();
 
             assertFalse(layout.configureAndLockPath(path, loc), "a retired railway locked a path");
             assertFalse(near.isSwitched(), "a retired railway commanded its path's switch");

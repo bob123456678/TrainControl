@@ -441,7 +441,7 @@ public final class RouteSearch
             }
 
             // Nor a sensor another train's journey waits on: two places on one sensor (OB-238) would take two trains.
-            Locomotive awaiting = owner.whoseJourneyAwaits(e.getEnd().getS88(), loc);
+            Locomotive awaiting = owner.runs().whoseJourneyAwaits(e.getEnd().getS88(), loc);
 
             if (awaiting != null)
             {

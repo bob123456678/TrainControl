@@ -1758,7 +1758,7 @@ public class testTheImportDoorReadsAnOldFile
         }, ui ->
         {
             // Its run and the dispatched journey, which wait on sensors nothing sets here
-            org.traincontrol.automation.Layout.retireEveryLayout();
+            org.traincontrol.automation.RunControl.retireEveryLayout();
 
             if (driving[0] != null) driving[0].interrupt();
             if (ui != null) declined.set(ui, false);

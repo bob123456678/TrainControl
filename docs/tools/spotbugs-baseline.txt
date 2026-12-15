@@ -211,6 +211,7 @@ EI_EXPOSE_REP	org.traincontrol.automation.Layout	getLocomotivesToRun	locomotives
 EI_EXPOSE_REP	org.traincontrol.automation.Layout	getTimetable	timetable	1
 EI_EXPOSE_REP	org.traincontrol.automation.Layout	journeys	journeys	1
 EI_EXPOSE_REP	org.traincontrol.automation.Layout	locks	pathLocks	1
+EI_EXPOSE_REP	org.traincontrol.automation.Layout	runs	runControl	1
 EI_EXPOSE_REP	org.traincontrol.automation.Layout	standingTrains	standingTrains	1
 EI_EXPOSE_REP	org.traincontrol.automation.Layout	timetable	timetableRun	1
 EI_EXPOSE_REP	org.traincontrol.automation.Layout$Destinations	getBarred	barred	1
@@ -803,9 +804,9 @@ SIO_SUPERFLUOUS_INSTANCEOF	org.traincontrol.marklin.file.CS2File	parseRoutesCS3	
 SKIPPED_CLASS_TOO_BIG	org.traincontrol.gui.TrainControlUI			1
 SS_SHOULD_BE_STATIC	org.traincontrol.marklin.MarklinLocomotive		resourcePath	1
 ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD	org.traincontrol.automation.Layout	invalidate	lastError	1
-ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD	org.traincontrol.automation.Layout	makeCurrent	layoutVersion	1
 ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD	org.traincontrol.automation.PathLocks	configureEdge	lastError	1
 ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD	org.traincontrol.automation.RouteSearch	logPathError	lastError	1
+ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD	org.traincontrol.automation.RunControl	makeCurrent	layoutVersion	1
 ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD	org.traincontrol.marklin.MarklinAccessory	parseMessage	echoes	1
 ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD	org.traincontrol.marklin.MarklinAccessory	parseMessage	lastEchoed	1
 ST_WRITE_TO_STATIC_FROM_INSTANCE_METHOD	org.traincontrol.marklin.MarklinControlStation	<init>	reporter	1

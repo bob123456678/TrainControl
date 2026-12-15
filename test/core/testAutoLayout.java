@@ -301,7 +301,7 @@ public class testAutoLayout
     /**
      * A timetable run, Return Home's included, holds to it too.
      *
-     * MUTATION: leave the `applyAutonomyRouteActivations()` call out of `Layout.takeTheClaim` and this fails.
+     * MUTATION: leave the `applyAutonomyRouteActivations()` call out of `RunControl.takeTheClaim` and this fails.
      */
     @Test
     public void testATimetableRunArmsTheRoutesTheConfigurationLists() throws Exception

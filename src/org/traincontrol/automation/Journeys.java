@@ -806,7 +806,7 @@ public final class Journeys
             // A stop ordered while this claimed its route: given back unrun, the train standing where it was.
             if (owner.stopsOrdered.get() != stopsAtDispatch)
             {
-                owner.giveBackUnrun(path, loc, stood, "autolayout.log.notSentAfterTheStop");
+                owner.runs().giveBackUnrun(path, loc, stood, "autolayout.log.notSentAfterTheStop");
 
                 return false;
             }
@@ -814,7 +814,7 @@ public final class Journeys
             // Nor if the track power went off while its route was set, even briefly (by epoch): given back unrun.
             if (!owner.control.getPowerState() || owner.control.getPowerEpoch() != powerAtDispatch)
             {
-                owner.giveBackUnrun(path, loc, stood, "autolayout.log.notSentPowerOff");
+                owner.runs().giveBackUnrun(path, loc, stood, "autolayout.log.notSentPowerOff");
 
                 return false;
             }
@@ -823,7 +823,7 @@ public final class Journeys
             // connection is not sent again (FR-186).
             if (owner.control.isReplacingConnection() || owner.control.getReplacementEpoch() != replacementsAtDispatch)
             {
-                owner.giveBackUnrun(path, loc, stood, "autolayout.log.notSentReconnecting");
+                owner.runs().giveBackUnrun(path, loc, stood, "autolayout.log.notSentReconnecting");
 
                 return false;
             }
@@ -852,7 +852,7 @@ public final class Journeys
                 // Fire callbacks
                 for (Layout.TriFunction<List<Edge>, Locomotive, Boolean, Void> callback : owner.callbacks.values())
                 {
-                    owner.fireCallback(callback, path, loc, true);
+                    owner.runs().fireCallback(callback, path, loc, true);
                 }
 
                 if (ttp != null)
@@ -879,7 +879,7 @@ public final class Journeys
         }
 
         // Fenced as every speed below is: a stop since dispatch, or a retired railway, keeps the train standing.
-        int setOffAt = owner.drive(loc, speed, stopsAtDispatch) ? owner.control.getPowerEpoch() : -1;
+        int setOffAt = owner.runs().drive(loc, speed, stopsAtDispatch) ? owner.control.getPowerEpoch() : -1;
         if (setOffAt >= 0) owner.control.logf("autolayout.infoLocomotiveStarted", loc.getName());
 
         // When !this.atomicRoutes: track edges to unlock based on length of train
@@ -916,7 +916,7 @@ public final class Journeys
                     calculatedSpeed = Math.min(calculatedSpeed, 100);
 
                     // Not after a stop since dispatch: a stopped train braking onto the next sensor gets no speed back.
-                    if (loc.getSpeed() != calculatedSpeed && owner.drive(loc, calculatedSpeed, stopsAtDispatch))
+                    if (loc.getSpeed() != calculatedSpeed && owner.runs().drive(loc, calculatedSpeed, stopsAtDispatch))
                     {
                         owner.control.logf(
                             "autolayout.infoAdjustingSpeedForLocomotive",
@@ -941,7 +941,7 @@ public final class Journeys
                     }
 
                     // With an advisory: the wait that means "a train was sent and has not got there".
-                    owner.awaitTheSensor(loc, current.getS88(), stopsAtDispatch, setOffAt);
+                    owner.runs().awaitTheSensor(loc, current.getS88(), stopsAtDispatch, setOffAt);
 
                     // Seen here, unless the wait was given up or the sensor was occupied already; then the next sensor
                     // credits it.
@@ -986,7 +986,7 @@ public final class Journeys
                     {
                         for (Layout.TriFunction<List<Edge>, Locomotive, Boolean, Void> callback : owner.callbacks.values())
                         {
-                            owner.fireCallback(callback, path, loc, true);
+                            owner.runs().fireCallback(callback, path, loc, true);
                         }
                     }
 
@@ -1005,7 +1005,7 @@ public final class Journeys
                         (double) speed * current.getSpeedMultiplier()), 100);
 
                     // Not after a stop since dispatch, and then not waited for either.
-                    if (owner.drive(loc, resume, stopsAtDispatch))
+                    if (owner.runs().drive(loc, resume, stopsAtDispatch))
                     {
                         setOffAt = owner.control.getPowerEpoch();
                         // Given up on a stop or a retired railway, or a Yes landing between the write and this wait
@@ -1117,7 +1117,7 @@ public final class Journeys
                 {        
                     // Destination is next - reduce speed and wait for occupied feedback
                     // Not after a stop ordered since dispatch
-                    if (owner.drive(loc, (int) Math.ceil((double) speed * Math.min(owner.preArrivalSpeedReduction,
+                    if (owner.runs().drive(loc, (int) Math.ceil((double) speed * Math.min(owner.preArrivalSpeedReduction,
                         current.getSpeedMultiplier())), stopsAtDispatch))
                     {
                         owner.control.logf(
@@ -1141,7 +1141,7 @@ public final class Journeys
                     }
 
                     // With an advisory - see the intermediate points above
-                    owner.awaitTheSensor(loc, current.getS88(), stopsAtDispatch, setOffAt);
+                    owner.runs().awaitTheSensor(loc, current.getS88(), stopsAtDispatch, setOffAt);
 
                     if (owner.isSimulate())
                     {            
@@ -1197,7 +1197,7 @@ public final class Journeys
                 {
                     if (callback != null)
                     {
-                        owner.fireCallback(callback, path, loc, true);
+                        owner.runs().fireCallback(callback, path, loc, true);
 
                         // Repaint other routes in non-atomic route mode
                         if (!owner.atomicRoutes)
@@ -1207,7 +1207,7 @@ public final class Journeys
                                 // Our loc is still active, so skip repainting it
                                 if (!otherLoc.equals(loc))
                                 {
-                                    owner.fireCallback(callback, owner.activeLocomotives.get(otherLoc), otherLoc, true); 
+                                    owner.runs().fireCallback(callback, owner.activeLocomotives.get(otherLoc), otherLoc, true); 
                                 }
                             }
                         }     
@@ -1313,14 +1313,14 @@ public final class Journeys
             {
                 if (callback != null)
                 {
-                    owner.fireCallback(callback, path, loc, false);
+                    owner.runs().fireCallback(callback, path, loc, false);
 
                     // Repaint other routes in non-atomic route mode
                     if (!owner.atomicRoutes)
                     {
                         for (Locomotive otherLoc : owner.getActiveLocomotives().keySet())
                         {
-                            owner.fireCallback(callback, owner.activeLocomotives.get(otherLoc), otherLoc, true); 
+                            owner.runs().fireCallback(callback, owner.activeLocomotives.get(otherLoc), otherLoc, true); 
                         }
                     }                    
                 }

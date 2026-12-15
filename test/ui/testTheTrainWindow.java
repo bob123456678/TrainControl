@@ -726,7 +726,7 @@ public class testTheTrainWindow
             if (asked[0]++ > 0) return support.Answering.pressAt(0);
 
             // The run begins while the picker is open
-            assertTrue(railway.claimTheRun(false) != 0, "precondition: the railway could not be claimed");
+            assertTrue(railway.runs().claimTheRun(false) != 0, "precondition: the railway could not be claimed");
 
             return support.Answering.type(left);
         }))

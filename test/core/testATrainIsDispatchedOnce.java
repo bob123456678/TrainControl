@@ -19,6 +19,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Journeys;
 import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.RunControl;
 import org.traincontrol.automation.PathLocks;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
@@ -1776,7 +1777,7 @@ public class testATrainIsDispatchedOnce
         railway.createEdge("GA", "GB");
         railway.createEdge("GB", "GC");
         railway.createEdge("GA", "GD");
-        railway.makeCurrent();
+        railway.runs().makeCurrent();
 
         return railway;
     }
@@ -1802,7 +1803,7 @@ public class testATrainIsDispatchedOnce
 
         for (int i = 0; i + 1 < names.length; i++) railway.createEdge(names[i], names[i + 1]);
 
-        railway.makeCurrent();
+        railway.runs().makeCurrent();
 
         return railway;
     }
@@ -1883,7 +1884,7 @@ public class testATrainIsDispatchedOnce
     private static void letGo(org.traincontrol.marklin.MarklinFeedback[] s, Locomotive loc, Thread journey)
         throws InterruptedException
     {
-        new Layout(model).makeCurrent();
+        new Layout(model).runs().makeCurrent();
 
         for (org.traincontrol.marklin.MarklinFeedback each : s) model.setFeedbackState(each.getName(), true);
 
@@ -1929,7 +1930,7 @@ public class testATrainIsDispatchedOnce
             rail.createEdge("SYA", "TWO");
             rail.createEdge("SYA", "PASS");
             rail.createEdge("PASS", "FAR");
-            rail.makeCurrent();
+            rail.runs().makeCurrent();
 
             rail.getPoint("SXA").setLocomotive(x);
             rail.getPoint("SYA").setLocomotive(y);
@@ -2005,7 +2006,7 @@ public class testATrainIsDispatchedOnce
                 through(rail, "RHA", "RHB"), 0))));
 
             // THE PRESS: the stops counted then
-            final int atThePress = (Integer) Layout.class.getMethod("stopsOrdered").invoke(rail);
+            final int atThePress = (Integer) RunControl.class.getMethod("stopsOrdered").invoke(rail.runs());
 
             // THE YES, while it plans
             theYes(rail);
@@ -2089,7 +2090,7 @@ public class testATrainIsDispatchedOnce
                 org.traincontrol.base.Accessory.accessorySetting.TURN);
 
             // CHOSEN: the stops counted where the journey was chosen
-            final int chosen = (Integer) Layout.class.getMethod("stopsOrdered").invoke(rail);
+            final int chosen = (Integer) RunControl.class.getMethod("stopsOrdered").invoke(rail.runs());
 
             // THE YES
             theYes(rail);
@@ -2215,7 +2216,7 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testEachRetirementWakesAnUntimedWait() throws Exception
     {
-        assertTrue(anUntimedJourneyEndsWhen("Unload's retirement", 1881, null, () -> Layout.retireEveryLayout()),
+        assertTrue(anUntimedJourneyEndsWhen("Unload's retirement", 1881, null, () -> RunControl.retireEveryLayout()),
             "Unload's retirement left a journey waiting on a sensor its stopped train will not reach (RSA2-C4, RSA-B1)");
 
         final Layout[] waitingToBeLoaded = new Layout[1];
@@ -2230,7 +2231,7 @@ public class testATrainIsDispatchedOnce
             {
                 throw new RuntimeException(e);
             }
-        }, () -> waitingToBeLoaded[0].makeCurrent()),
+        }, () -> waitingToBeLoaded[0].runs().makeCurrent()),
             "a load made current left the retired railway's journey waiting (RSA2-C4, RSA-B1)");
 
         assertTrue(anUntimedJourneyEndsWhen("a railway built", 1885, null, () ->
@@ -3290,7 +3291,7 @@ public class testATrainIsDispatchedOnce
             rail.createEdge("PXN", "PXB");
             rail.createEdge("PYA", "PYP");
             rail.setAtomicRoutes(false);
-            rail.makeCurrent();
+            rail.runs().makeCurrent();
 
             rail.getPoint("PXA").setLocomotive(x);
             rail.getPoint("PYA").setLocomotive(y);
@@ -3446,7 +3447,7 @@ public class testATrainIsDispatchedOnce
             rail.createPoint("PYP", true, s[1].getName());
             rail.createEdge("PXA", "PXM");
             rail.createEdge("PYA", "PYP");
-            rail.makeCurrent();
+            rail.runs().makeCurrent();
 
             swap(rail, "locomotiveMilestones", held.milestones);
             swap(rail, "activeLocomotives", held.journeys);
@@ -3697,7 +3698,7 @@ public class testATrainIsDispatchedOnce
             rail.createEdge("PXN", "PXB");
             rail.createEdge("PYA", "PYP");
             rail.setAtomicRoutes(false);
-            rail.makeCurrent();
+            rail.runs().makeCurrent();
 
             rail.getPoint("PXA").setLocomotive(x);
             rail.getPoint("PYA").setLocomotive(y);
@@ -3756,7 +3757,7 @@ public class testATrainIsDispatchedOnce
         {
             assertTrue(holding.await(5, TimeUnit.SECONDS), "precondition: the journeys' lock was not taken");
 
-            final int before = rail.stopsOrdered();
+            final int before = rail.runs().stopsOrdered();
 
             Thread yes = new Thread(() -> theYesUnchecked(rail), "the Yes");
 
@@ -3768,7 +3769,7 @@ public class testATrainIsDispatchedOnce
             assertFalse(yes.isAlive(), "the Yes waited for the lock an arrival holds - on the event thread, the window is"
                 + " frozen and every train runs on for as long as another train throws its switches (RSA3-C4)");
 
-            assertEquals(rail.stopsOrdered(), before + 1, "the Yes did not count its stop");
+            assertEquals(rail.runs().stopsOrdered(), before + 1, "the Yes did not count its stop");
         }
         finally
         {
@@ -3800,7 +3801,7 @@ public class testATrainIsDispatchedOnce
             rail.createPoint("TA", true, s[0].getName());
             rail.createPoint("TB", true, s[1].getName());
             rail.createEdge("TA", "TB");
-            rail.makeCurrent();
+            rail.runs().makeCurrent();
 
             rail.getPoint("TA").setLocomotive(t);
 
@@ -3811,7 +3812,7 @@ public class testATrainIsDispatchedOnce
             rail.setTimetable(table);
 
             // CHOSEN, THEN THE YES, THEN THE START
-            final int chosen = rail.stopsOrdered();
+            final int chosen = rail.runs().stopsOrdered();
 
             theYes(rail);
 
@@ -3825,7 +3826,7 @@ public class testATrainIsDispatchedOnce
         {
             rail.stopLocomotives();
 
-            new Layout(model).makeCurrent();
+            new Layout(model).runs().makeCurrent();
 
             t.setSpeed(0);
         }
@@ -3888,7 +3889,7 @@ public class testATrainIsDispatchedOnce
             rail.createEdge("TA", "TB");
             rail.setMaxDelay(3);
             rail.setMinDelay(3);
-            rail.makeCurrent();
+            rail.runs().makeCurrent();
 
             // THE ENTRY REFUSES: TB holds another train
             rail.getPoint("TA").setLocomotive(t);
@@ -3922,7 +3923,7 @@ public class testATrainIsDispatchedOnce
 
             rail.stopLocomotives();
 
-            new Layout(model).makeCurrent();
+            new Layout(model).runs().makeCurrent();
 
             if (executor != null) executor.join(5000);
 
@@ -3972,7 +3973,7 @@ public class testATrainIsDispatchedOnce
             // the most first, as the least may not exceed it
             rail.setMaxDelay(3);
             rail.setMinDelay(3);
-            rail.makeCurrent();
+            rail.runs().makeCurrent();
 
             // THE ENTRY REFUSES: TB holds another train
             rail.getPoint("TA").setLocomotive(t);
@@ -4034,7 +4035,7 @@ public class testATrainIsDispatchedOnce
 
             rail.stopLocomotives();
 
-            new Layout(model).makeCurrent();
+            new Layout(model).runs().makeCurrent();
 
             if (executor != null) executor.join(5000);
 
@@ -4072,7 +4073,7 @@ public class testATrainIsDispatchedOnce
             rail.createPoint("GXA", true, s[0].getName());
             rail.createPoint("GXB", true, s[1].getName());
             rail.createEdge("GXA", "GXB");
-            rail.makeCurrent();
+            rail.runs().makeCurrent();
 
             final org.traincontrol.marklin.MarklinAccessory onThePath = model.newSwitch(297,
                 org.traincontrol.base.Accessory.accessoryDecoderType.MM2, false);
@@ -4243,7 +4244,7 @@ public class testATrainIsDispatchedOnce
 
             rail.getEdge("PW", start).setEntrySide("W");
 
-            rail.makeCurrent();
+            rail.runs().makeCurrent();
 
             rail.getPoint(start).setLocomotive(x);
             rail.getPoint(start).setArrivedFrom("W");
@@ -4330,7 +4331,7 @@ public class testATrainIsDispatchedOnce
             rail.createEdge("TC", "TD");
             rail.setMaxDelay(3);
             rail.setMinDelay(3);
-            rail.makeCurrent();
+            rail.runs().makeCurrent();
 
             rail.getPoint("TA").setLocomotive(t);
             rail.getPoint("TC").setLocomotive(u);
@@ -4399,7 +4400,7 @@ public class testATrainIsDispatchedOnce
 
             rail.stopLocomotives();
 
-            new Layout(model).makeCurrent();
+            new Layout(model).runs().makeCurrent();
 
             for (org.traincontrol.marklin.MarklinFeedback each : s) model.setFeedbackState(each.getName(), true);
 
@@ -4452,7 +4453,7 @@ public class testATrainIsDispatchedOnce
             rail.createPoint("TA", true, s[0].getName());
             rail.createPoint("TB", true, s[1].getName());
             rail.createEdge("TA", "TB");
-            rail.makeCurrent();
+            rail.runs().makeCurrent();
 
             rail.getPoint("TA").setLocomotive(t);
 
@@ -4463,7 +4464,7 @@ public class testATrainIsDispatchedOnce
             rail.setTimetable(table);
 
             // CHOSEN BEFORE THE YES
-            final int chosen = rail.stopsOrdered();
+            final int chosen = rail.runs().stopsOrdered();
 
             final Object pause = field(rail, "entryPause");
 
@@ -4481,7 +4482,7 @@ public class testATrainIsDispatchedOnce
             assertTrue(until(() -> asking.getState() == Thread.State.BLOCKED, 5000), "precondition: the Yes did not"
                 + " block between clearing running and counting");
 
-            assertEquals(rail.stopsOrdered(), chosen, "precondition: the Yes counted before it was held");
+            assertEquals(rail.runs().stopsOrdered(), chosen, "precondition: the Yes counted before it was held");
 
             // THE START, meanwhile
             starting = new Thread(() -> refused[0] = rail.executeTimetable(chosen, 0), "a timetable start");
@@ -4508,7 +4509,7 @@ public class testATrainIsDispatchedOnce
 
             rail.stopLocomotives();
 
-            new Layout(model).makeCurrent();
+            new Layout(model).runs().makeCurrent();
 
             for (org.traincontrol.marklin.MarklinFeedback each : s) model.setFeedbackState(each.getName(), true);
 

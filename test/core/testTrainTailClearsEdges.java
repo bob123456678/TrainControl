@@ -721,7 +721,7 @@ public class testTrainTailClearsEdges
             crossing.addLockEdge(first);
 
             rail.setAtomicRoutes(false);
-            rail.makeCurrent();
+            rail.runs().makeCurrent();
             rail.getPoint(p + "0").setLocomotive(x);
 
             driving = new Thread(() -> rail.executePath(path, x, 30, null), "length-claim-" + x.getName());
@@ -827,7 +827,7 @@ public class testTrainTailClearsEdges
             crossing.addLockEdge(first);
 
             rail.setAtomicRoutes(false);
-            rail.makeCurrent();
+            rail.runs().makeCurrent();
             rail.getPoint(p + "A").setLocomotive(x);
 
             driving = new Thread(() -> rail.executePath(path, x, 30, null), "shared-sensor-claim-" + x.getName());

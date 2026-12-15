@@ -186,7 +186,7 @@ public class Layout
         new java.util.concurrent.atomic.AtomicInteger();
 
     /** Timetable pauses wait here so any stop wakes them.  Held only to wait or notify, never with another lock. */
-    private final Object entryPause = new Object();
+    final Object entryPause = new Object();
 
     /**
      * Held by the Yes across `running` cleared and the stop counted, and by a timetable start across `running` set and
@@ -321,18 +321,18 @@ public class Layout
 
     // Track the layout version so we know whether an orphan instance of this class is stale
     // Volatile: written by whichever thread loads a layout, read by every driving thread.
-    private static volatile int layoutVersion = 0;
+    static volatile int layoutVersion = 0;
 
     // Whether a staging flow owns this Layout, from the commit point until it unwinds.  On the model because guards
     // with no UI access ask it, and isRunning() alone reads a plan being derived as idle.
-    private volatile boolean stagingInProgress = false;
+    volatile boolean stagingInProgress = false;
 
     // This instance's version, fixed at construction.  Compared against layoutVersion to answer "am I
     // still the current Layout?" - see isCurrentLayout
-    private volatile int version;
+    volatile int version;
 
     // What the version counter is ticked under: a construction, a retirement and a load made current.
-    private static final Object VERSIONS = new Object();
+    static final Object VERSIONS = new Object();
     
     // The last error message - useful for debugging the JSON parse result
     static String lastError = "";
@@ -394,6 +394,14 @@ public class Layout
     public TimetableRun timetable()
     {
         return timetableRun;
+    }
+
+    private final RunControl runControl = new RunControl(this);
+
+    /** The run's claims, stops and waits: starting a run, stopping it and pacing its trains. */
+    public RunControl runs()
+    {
+        return runControl;
     }
 
     /**
@@ -824,35 +832,6 @@ public class Layout
 
        return null;
     }
-    
-    /**
-     * Retires every Layout, so a path's thread on any of them stops its train at its next check.  Unload calls this.
-     */
-    public static void retireEveryLayout()
-    {
-        synchronized (VERSIONS)
-        {
-            Layout.layoutVersion += 1;
-        }
-
-        // A journey left waiting on a sensor its stopped train will not reach would stop the next occupant.
-        Locomotive.wakeEveryWait();
-    }
-
-    /**
-     * Makes this the current Layout, retiring every other.  The parse builds this first and the model takes it after.
-     */
-    public void makeCurrent()
-    {
-        synchronized (VERSIONS)
-        {
-            Layout.layoutVersion += 1;
-            this.version = Layout.layoutVersion;
-        }
-
-        // As in retireEveryLayout.
-        Locomotive.wakeEveryWait();
-    }
 
     /**
      * Whether this Layout is still the one in use, or has been superseded by a newer one.
@@ -1038,55 +1017,16 @@ public class Layout
     {
         return this.running;
     }
-
-    /**
-     * Whether full autonomy is running: the railway choosing its own destinations.  Not isAutoRunning, which a
-     * timetable (Return Home included) also sets; behaviour/tiers-and-choice.md 1 puts a timetable with manual.
-     */
-    public boolean isFullAutonomyRunning()
-    {
-        return this.running && !this.timetableExecuting;
-    }
     
     /** Stops ordered by stopEveryTrainWhereItIs; each journey reads it at dispatch and around every speed it writes. */
     final java.util.concurrent.atomic.AtomicInteger stopsOrdered = new java.util.concurrent.atomic.AtomicInteger();
 
     /** Journeys dispatched before this stop count are ended (`endTheStoppedJourneys`). */
-    private volatile int stopsEnded;
-    /** Ends the journeys a stop left waiting, as a retirement would, on a railway still in use (OB-564). */
-    public void endTheStoppedJourneys()
-    {
-        this.stopsEnded = this.stopsOrdered.get();
-        Locomotive.wakeEveryWait();
-    }
+    volatile int stopsEnded;
     /** Journeys dispatched before this stop count are taken to their destinations unseen (`endTheRunNow`). */
     volatile int stopsArrived;
     /** The power's epoch when `endTheRunNow` ran: a journey whose speed went out at it never set off. */
-    private volatile int epochAtEnd;
-    /** Ends the run now, power off only (FR-330): each journey under way arrives; a train never set off stays. */
-    public void endTheRunNow()
-    {
-        if (this.control.getPowerState())
-        {
-            this.control.logf(java.util.logging.Level.WARNING, "autolayout.log.runNotEndedPowerOn");
-            return;
-        }
-        stopEveryTrainWhereItIs();
-        this.epochAtEnd = this.control.getPowerEpoch();
-        this.stopsArrived = this.stopsOrdered.get();
-        Locomotive.wakeEveryWait();
-        this.control.logf(java.util.logging.Level.WARNING, "autolayout.log.runEndedNow");
-    }
-    /** A sensor wait: given up on a retired railway or an ended stop; after `endTheRunNow`, answered once set off. */
-    void awaitTheSensor(Locomotive loc, String s88, int stopsAtDispatch, int setOffAt)
-    {
-        this.updatePendingS88(loc, s88);
-        loc.waitForOccupiedFeedback(s88, Locomotive.FEEDBACK_DURATION_THRESHOLD, Locomotive.FEEDBACK_ADVISORY_MS,
-            () -> !this.isCurrentLayout() || stopsAtDispatch < this.stopsEnded || stopsAtDispatch < this.stopsArrived);
-        if (stopsAtDispatch < this.stopsEnded) throw new Journeys.JourneyEnded();
-        if (stopsAtDispatch < this.stopsArrived && (setOffAt < 0 || setOffAt == this.epochAtEnd))
-            throw new Journeys.JourneyNeverSetOff();
-    }
+    volatile int epochAtEnd;
 
     /**
      * Stops every train where it is, now: the reload's and Unload's Yes.  Unlike the graceful stopLocomotives, it also
@@ -1110,137 +1050,6 @@ public class Layout
 
     final java.util.concurrent.atomic.AtomicInteger gracefulStops =
         new java.util.concurrent.atomic.AtomicInteger();
-    /** The Graceful Stop button's stop, counted under stopLock: a timetable starting sees it or is stopped by it. */
-    public void stopGracefully()
-    {
-        synchronized (this.stopLock)
-        {
-            stopLocomotives();
-            this.gracefulStops.incrementAndGet();
-        }
-    }
-    /** Graceful Stops pressed, read with stopsOrdered where a timetable run is chosen. */
-    public int gracefulStops()
-    {
-        return this.gracefulStops.get();
-    }
-
-    /**
-     * How many times every train has been stopped where it stood; a journey carries the count from its dispatch, and
-     * one chosen before a stop sends nothing after it.
-     */
-    public int stopsOrdered()
-    {
-        return this.stopsOrdered.get();
-    }
-
-    /**
-     * The other train whose journey still waits on this sensor, or null: a claimed or running route waits on every
-     * sensor it has not reached, and keeps one it has reached until the rail to it is given back.
-     */
-    Locomotive whoseJourneyAwaits(String s88, Locomotive asking)
-    {
-        if (s88 == null) return null;
-
-        // Claims first, as in pathHeldBy.
-        for (Map.Entry<Locomotive, List<Edge>> claim : this.takingPath.entrySet())
-        {
-            if (claim.getKey() == asking) continue;
-
-            for (Edge e : claim.getValue())
-            {
-                if (s88.equals(e.getEnd().getS88())) return claim.getKey();
-            }
-        }
-
-        for (Map.Entry<Locomotive, List<Edge>> journey : this.activeLocomotives.entrySet())
-        {
-            if (journey.getKey() == asking) continue;
-
-            List<Point> reached = this.locomotiveMilestones.get(journey.getKey());
-
-            Set<Edge> givenBack = this.releasedEarly.get(journey.getKey());
-
-            for (Edge e : journey.getValue())
-            {
-                if (!s88.equals(e.getEnd().getS88())) continue;
-
-                // Held until the rail to it is given back, not only until the head reaches it: a gap between two axles
-                // reads clear.
-                boolean reachedIt = reached != null && reached.contains(e.getEnd());
-                boolean released = givenBack != null && givenBack.contains(e);
-
-                if (!reachedIt || !released) return journey.getKey();
-            }
-        }
-
-        return null;
-    }
-
-    /**
-     * Writes a journey's speed unless a stop was ordered since its dispatch or its railway retired; asked again once
-     * the command has gone, so a stop ordered meanwhile puts the train back to a stand.  Returns whether it stands.
-     */
-    boolean drive(Locomotive loc, int speed, int stopsAtDispatch)
-    {
-        if (this.stopsOrdered.get() != stopsAtDispatch || !isCurrentLayout()) return false;
-
-        loc.setSpeed(speed);
-
-        if (this.stopsOrdered.get() == stopsAtDispatch) return true;
-
-        loc.setSpeed(0);
-
-        return false;
-    }
-
-    /**
-     * Gives back a route a stop has overtaken before the train moved, as handleMisconfiguredPath does: track and
-     * squares released, the train reserved where it stands, or stood back on `stood` (`standBack`), before the claim
-     * goes.  `why` is the log key naming the train.
-     */
-    void giveBackUnrun(List<Edge> path, Locomotive loc, Point stood, String why)
-    {
-        forgetConfirmations(path);
-        synchronized (this)
-        {
-            for (Edge e : path)
-            {
-                e.setUnoccupied();
-
-                if (loc.equals(e.getEnd().getCurrentLocomotive())) e.getEnd().setLocomotive(null);
-            }
-
-            journeys.standBack(path.get(0).getStart(), stood, loc);
-        }
-
-        this.takingPath.remove(loc);
-
-        // A hand send answers a false with "check log".
-        this.control.logf(java.util.logging.Level.WARNING, why, loc.getName());
-    }
-
-    /** A path given up or given back may still have its commands queued at the station: the next path waits for an
-     * echo after its own command (OB-567). */
-    void forgetConfirmations(List<Edge> path)
-    {
-        // Guarded, so it cannot stop the release that follows it.
-        try
-        {
-            for (Edge e : path)
-            {
-                for (String name : e.getConfigCommands().keySet())
-                {
-                    Accessory acc = control.getAccessoryByName(name);
-                    if (acc != null) acc.forgetConfirmation();
-                }
-            }
-        }
-        catch (RuntimeException e)
-        {
-            this.control.log(e);
-        }
-    }
 
     /**
      * Stops locomotives gracefully (i.e., at their next station for those that are running)
@@ -1257,155 +1066,15 @@ public class Layout
         }
     }
 
-    /** Ends a run its railway can no longer dispatch, saying why unless stopped already. */
-    private void endTheRun(String why)
-    {
-        synchronized (this.stopLock)
-        {
-            if (!this.running) return;
-            this.stopLocomotives();
-        }
-        this.control.logf(why);
-    }
-
     /** Set by the first train to find the track power off, so the wait is logged once; cleared when it reads on. */
-    private final java.util.concurrent.atomic.AtomicBoolean waitingForThePower =
+    final java.util.concurrent.atomic.AtomicBoolean waitingForThePower =
         new java.util.concurrent.atomic.AtomicBoolean();
 
     /** Set by the first train to find new routes held for the connection, so the hold and its end are logged once. */
-    private final java.util.concurrent.atomic.AtomicBoolean routesHeld = new java.util.concurrent.atomic.AtomicBoolean();
-
-    /**
-     * Waits while the track power is off, before a run chooses or sends a train.  Reads on until a GO, STOP or Overload
-     * is heard (OB-251); also waits while the connection to the station is replaced (FR-186).  It sleeps, so never call
-     * it holding this monitor or `activeLocomotives`.
-     *
-     * @return whether it waited, so the caller asks again whether its run still goes
-     */
-    boolean waitWhileThePowerIsOff()
-    {
-        boolean waited = false;
-        boolean interrupted = false;
-
-        while (this.running && this.isCurrentLayout()
-            && (!this.control.getPowerState() || this.control.isReplacingConnection()))
-        {
-            if (!this.control.getPowerState() && this.waitingForThePower.compareAndSet(false, true))
-            {
-                this.control.logf("autolayout.infoWaitingForTrackPower");
-            }
-
-            if (this.control.isReplacingConnection() && this.routesHeld.compareAndSet(false, true))
-            {
-                this.control.logf("autolayout.infoRoutesHeld");
-            }
-
-            waited = true;
-
-            try
-            {
-                Thread.sleep(COMPLETION_POLL);
-            }
-            catch (InterruptedException e)
-            {
-                // Put back on the way out: re-armed here, the next sleep would throw at once and spin.
-                interrupted = true;
-            }
-        }
-
-        if (this.control.getPowerState()) this.waitingForThePower.set(false);
-
-        // A stopped run holds nothing, so the next one does not say the connection is back
-        if (!this.running) this.routesHeld.set(false);
-        else if (!this.control.isReplacingConnection() && this.routesHeld.compareAndSet(true, false))
-        {
-            this.control.logf("autolayout.infoRoutesResumed");
-        }
-
-        if (interrupted) Thread.currentThread().interrupt();
-
-        return waited;
-    }
-
-    /** A timetable's pause between refusals, which any stop cuts short so the entry cannot wake into the next run. */
-    void pauseUnlessStopped(long ms) throws InterruptedException
-    {
-        final long until = System.currentTimeMillis() + ms;
-
-        synchronized (this.entryPause)
-        {
-            while (this.running)
-            {
-                long left = until - System.currentTimeMillis();
-
-                if (left <= 0) return;
-
-                this.entryPause.wait(left);
-            }
-        }
-    }
-
-    /** pacedWait's pause: a random time between the operator's delays, or the poll where both are zero. */
-    long pacedWaitMillis()
-    {
-        if (this.getMinDelay() == 0 && this.getMaxDelay() == 0) return COMPLETION_POLL;
-
-        int least = Math.abs(this.getMinDelay());
-        int most = Math.abs(this.getMaxDelay());
-
-        return (least + Math.round(Math.random() * (most - least))) * 1000L;
-    }
+    final java.util.concurrent.atomic.AtomicBoolean routesHeld = new java.util.concurrent.atomic.AtomicBoolean();
     
     /** Run claims made and taken up (a take-up uses one up, so one claim runs once); guarded by stopLock. */
-    private int claims;
-
-    /**
-     * Claims the railway in one step: 0 while a run, a train or (unless `staging`) a staging flow holds it.  A run's
-     * claim sets `running`, so a graceful stop counts from then on, and is numbered for the door's run to take up
-     * (OB-576); a staging flow claims to plan (-1), then its run.
-     */
-    public int claimTheRun(boolean staging)
-    {
-        synchronized (this.stopLock)
-        {
-            if (this.isRunning() || this.stagingInProgress && !staging) return 0;
-            if (staging && !this.stagingInProgress)
-            {
-                this.stagingInProgress = true;
-                return -1;
-            }
-            this.running = true;
-            return ++this.claims;
-        }
-    }
-
-    /** Takes up the door's claim `claim` while no stop or newer claim came since, or for 0 claims now; false if not. */
-    private boolean takeTheClaim(int claim)
-    {
-        final boolean now;
-        synchronized (this.stopLock)
-        {
-            now = claim == 0 ? this.claimTheRun(false) != 0 : this.running && claim == this.claims;
-            // Used up once taken up, so one claim runs once
-            if (now && claim != 0) this.claims++;
-        }
-        if (claim == 0 && !now) this.control.logf("autolayout.ui.infoWaitForActiveLocomotivesToStop");
-        if (!now) return false;
-        boolean applied = false;
-        try
-        {
-            this.standingTrains.reindexBlocks();
-            // Every run holds to the configuration's route list, unless its Activate Routes box is off
-            if (this.control != null) this.control.applyAutonomyRouteActivations();
-            applied = true;
-        }
-        finally
-        {
-            // A route list that threw gives the claim back: nothing would run to clear it
-            if (!applied) this.stopLocomotives();
-        }
-        return true;
-    }
+    int claims;
 
     /**
      * Starts locomotives as configured, on a claim made here
@@ -1417,7 +1086,7 @@ public class Layout
     /** The same, on the door's claim numbered by claimTheRun, or 0 to claim here. */
     public void runLocomotives(int claim)
     {
-        if (!this.takeTheClaim(claim)) return;
+        if (!this.runControl.takeTheClaim(claim)) return;
         final java.util.concurrent.atomic.AtomicInteger started =
             new java.util.concurrent.atomic.AtomicInteger();
 
@@ -2084,7 +1753,7 @@ public class Layout
         {
             if (callback != null)
             {
-                fireCallback(callback, new LinkedList<>(this.getEdges()), null, false);
+                runControl.fireCallback(callback, new LinkedList<>(this.getEdges()), null, false);
             }
         }
     }
@@ -2292,11 +1961,11 @@ public class Layout
                 // A railway made invalid or retired refuses every dispatch
                 if (!this.isValid() || !this.isCurrentLayout())
                 {
-                    this.endTheRun(this.isValid() ? "autolayout.infoRunEndedRetired" : "autolayout.infoRunEndedInvalid");
+                    this.runControl.endTheRun(this.isValid() ? "autolayout.infoRunEndedRetired" : "autolayout.infoRunEndedInvalid");
                     break;
                 }
                 // Nothing chosen or sent while the track power is off; once it is back, ask again whether the run goes.
-                if (this.waitWhileThePowerIsOff()) continue;
+                if (this.runControl.waitWhileThePowerIsOff()) continue;
 
                 // The stops counted before the choice: a Yes landing after the running check still binds the journey.
                 final int stopsAtChoice = this.stopsOrdered.get();
@@ -2845,7 +2514,7 @@ public class Layout
     /** The same, on the door's claim numbered by claimTheRun, or 0 to claim here. */
     public boolean executeTimetable(int stopsAtChoice, int gracefulAtChoice, int claim)
     {
-        if (!this.takeTheClaim(claim)) return !this.isRunning();
+        if (!this.runControl.takeTheClaim(claim)) return !this.isRunning();
 
         // The flag is set here rather than inside, so that nothing thrown from the run can leave it
         // set - which would silently disable timetable capture for the rest of the session.
@@ -3285,7 +2954,7 @@ public class Layout
             {
                 if (callback != null)
                 {
-                    fireCallback(callback, new LinkedList<>(this.getEdges()), locomotive == null ? null : this.control.getLocByName(locomotive), false);
+                    runControl.fireCallback(callback, new LinkedList<>(this.getEdges()), locomotive == null ? null : this.control.getLocByName(locomotive), false);
                 }
             }
         }
@@ -3324,27 +2993,7 @@ public class Layout
     {
         for (TriFunction<List<Edge>, Locomotive, Boolean, Void> callback : this.callbacks.values())
         {
-            fireCallback(callback, new LinkedList<Edge>(), null, false);
-        }
-    }
-
-    /**
-     * Fires one repaint callback on the driving thread, so that a failure in the UI cannot kill the thread and strand
-     * the train with its track locked.  Every callback goes through here.
-     */
-    void fireCallback(TriFunction<List<Edge>, Locomotive, Boolean, Void> callback,
-        List<Edge> edges, Locomotive loc, boolean flag)
-    {
-        if (callback == null) return;
-
-        try
-        {
-            callback.apply(edges, loc, flag);
-        }
-        catch (Throwable e)
-        {
-            // Throwable: even an Error out of a repaint is no reason to strand a railway.
-            this.control.log(e instanceof Exception ? (Exception) e : new Exception(e));
+            runControl.fireCallback(callback, new LinkedList<Edge>(), null, false);
         }
     }
 

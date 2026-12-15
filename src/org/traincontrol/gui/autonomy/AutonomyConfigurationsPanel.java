@@ -661,7 +661,7 @@ public class AutonomyConfigurationsPanel extends JPanel
         }
         finally
         {
-            if (found != null && found == ui.getModel().getAutoLayoutIfLoaded()) found.endTheStoppedJourneys();
+            if (found != null && found == ui.getModel().getAutoLayoutIfLoaded()) found.runs().endTheStoppedJourneys();
         }
     }
 

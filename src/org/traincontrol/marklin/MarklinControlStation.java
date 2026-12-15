@@ -46,6 +46,7 @@ import java.util.stream.Collectors;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.RunControl;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.AutonomySetup;
 import org.traincontrol.base.Accessory;
@@ -1036,7 +1037,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
         // it.
         // RETIRED, as a load retires the railway it replaces: a path's thread on the railway dropped stops its train at
         // its next check, rather than drive on a train already stopped.
-        Layout.retireEveryLayout();
+        RunControl.retireEveryLayout();
 
         if (going != null)
         {
@@ -1078,7 +1079,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
         {
             this.autoLayout = parsed;
 
-            if (parsed != null) parsed.makeCurrent();
+            if (parsed != null) parsed.runs().makeCurrent();
         }
 
         if (this.autoLayout != null)
