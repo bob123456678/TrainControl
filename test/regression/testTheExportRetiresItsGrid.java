@@ -236,7 +236,7 @@ public class testTheExportRetiresItsGrid
 
             return up;
         }
-        catch (Exception e)
+        catch (Exception | Error e)
         {
             up.close();
 
