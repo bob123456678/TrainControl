@@ -1,7 +1,7 @@
 # TrainControl architecture: where the code lives
 
 A map for anyone starting a change cold: which package a change goes in, which layer it may reach, and which door it
-must use.  Line counts were measured with `wc -l` on 2026-12-14 (about 170,000 lines of Java in `src/`).
+must use.  Line counts were measured with `wc -l` on 2026-12-15 (about 170,000 lines of Java in `src/`).
 `regression.testTheArchitectureDocNamesEveryPackage` fails when the package list below and `src/` disagree.
 
 ## 1. The layers
@@ -47,24 +47,24 @@ Each line: the package, its `.java` files and lines, what lives there, and its b
 
 ### Layer 1: the model
 
-- `automation` (10 files, 16,056 lines): the railway as a graph for autonomy: points, edges, path finding, locking,
-  the driving threads, timetables, Return Home's planner.  `Layout` 9,535, `HomeStaging` 2,010, `Point` 1,252,
-  `Edge` 727.
-- `automationui` (20 files, 29,092 lines): the autonomy setup built from the track diagram, headless: the setup
-  files, the tile graph and its reduction, the arrows and badges, the checks.  `AutonomySession` 10,143,
-  `AutonomyCompanionStore` 5,090, `TileGraph` 2,252, `TileAnnotation` 2,043.
-- `base` (23 files, 10,428 lines): locomotives, accessories, sensors, routes and their conditions, the track diagram's
+- `automation` (16 files, 16,219 lines): the railway as a graph for autonomy: points, edges, path finding, locking,
+  the driving threads, timetables, Return Home's planner.  `Layout` 3,465 and its parts (section 6), `HomeStaging` 2,022,
+  `Point` 1,252, `Edge` 727.
+- `automationui` (37 files, 29,513 lines): the autonomy setup built from the track diagram, headless: the setup
+  files, the tile graph and its reduction, the arrows and badges, the checks.  `AutonomySession` 1,369 and
+  `AutonomyCompanionStore` 2,012, each with its parts (section 6); `TileGraph` 2,252, `TileAnnotation` 2,043.
+- `base` (23 files, 10,387 lines): locomotives, accessories, sensors, routes and their conditions, the track diagram's
   model.  `Locomotive` 1,859, `LayoutDiagram` 1,716, `ConditionOutline` 1,650, `LayoutDiagramComponent` 1,165.
 - `base.udp` (1 file, 17 lines): `CANMessage`.
-- `marklin` (7 files, 10,263 lines): the Central Station, the model the window drives.  `MarklinControlStation` 5,789,
+- `marklin` (7 files, 10,264 lines): the Central Station, the model the window drives.  `MarklinControlStation` 5,790,
   `MarklinLocomotive` 1,318, `MarklinRoute` 1,183, `MarklinLocomotiveCsv` 1,052.
 - `marklin.file` (4 files, 3,363 lines): reading the station's files and track plans.  `CS2File` 3,129,
   `CS3TrackPlan` 139, `FirmwareVersion` 78.
 - `marklin.udp` (3 files, 2,137 lines): the network to the station.  `NetworkProxy` 1,306, `CS2Message` 541,
   `CSDetect` 290.
-- `model` (4 files, 590 lines): the interfaces between the model and the window: `ViewListener` 349 (the model as the
+- `model` (4 files, 634 lines): the interfaces between the model and the window: `ViewListener` 393 (the model as the
   window sees it), `View` 174 (the window as the model sees it), `StartUpScreen` 36, `ModelListener` 31.
-- `util` (9 files, 3,351 lines): `JarUpdater` 831, `Util` 825, `SelfUpdate` 641, `ImageUtil` 226; also `I18n` (the
+- `util` (9 files, 3,323 lines): `JarUpdater` 831, `Util` 797, `SelfUpdate` 641, `ImageUtil` 226; also `I18n` (the
   bundles) and `Preference` (the defaults registry).
 - `examples` (3 files, 518 lines): API samples that `core.testTheApiExamplesRun` runs.  `ProgrammaticControlExample`
   291, `FullAutonomyExample` 114, `FeedbackEvents` 113.
@@ -78,18 +78,18 @@ neither holds Java.
   `HandPointer` 152, `TooltipText` 95; also `Dialogs` and `SystemClipboard`.
 - `gui.widgets` (23 files, 4,235 lines): reusable drawn parts: the tile, switch and train art, `PillButton`,
   `InfoMark`, file choosers.  `RowIcons` 614, `QuickFileChooser` 487, `PositionAwareJFrame` 299, `LoadingSpinner` 279.
-- `gui.layout` (14 files, 8,313 lines): the track diagram on screen, its pop-out windows, the layout file actions and
+- `gui.layout` (14 files, 8,318 lines): the track diagram on screen, its pop-out windows, the layout file actions and
   the Layouts menu; `DiagramHost` is the window as the diagram sees it.  `LayoutLabel` 1,959, `LayoutGrid` 1,511,
-  `LayoutFileActions` 1,081, `LayoutMenus` 965.
+  `LayoutFileActions` 1,086, `LayoutMenus` 965.
 
 ### Layer 5: the features
 
-- `gui.autonomy` (25 files, 13,087 lines): running autonomy: its start and stop, the tabs, the prompts, Return Home,
-  timetables, the train keys on the diagram.  `AutonomyConfigurationsPanel` 1,940, `TailCrossedPrompt` 1,303,
-  `AutonomyLifecycle` 1,155, `AutonomyLocomotiveStatus` 916.
-- `gui.autonomyeditor` (20 files, 15,896 lines): the autonomy editor and Station Settings.  `AutonomyEditorPanel`
-  4,757, `StationSettingsWindow` 1,320, `StationSettingsForm` 1,235, `EditorTileMenus` 991.
-- `gui.layouteditor` (9 files, 8,551 lines): the track diagram editor.  `LayoutEditor` 5,419,
+- `gui.autonomy` (25 files, 13,095 lines): running autonomy: its start and stop, the tabs, the prompts, Return Home,
+  timetables, the train keys on the diagram.  `AutonomyConfigurationsPanel` 1,945, `TailCrossedPrompt` 1,304,
+  `AutonomyLifecycle` 1,156, `AutonomyLocomotiveStatus` 916.
+- `gui.autonomyeditor` (20 files, 15,907 lines): the autonomy editor and Station Settings.  `AutonomyEditorPanel`
+  4,763, `StationSettingsWindow` 1,320, `StationSettingsForm` 1,235, `EditorTileMenus` 991.
+- `gui.layouteditor` (9 files, 8,564 lines): the track diagram editor.  `LayoutEditor` 5,430,
   `LayoutEditorSelection` 907, `LayoutEditorAddressPopup` 469, `LayoutEditorContextMenu` 418.
 - `gui.route` (7 files, 7,161 lines): the Routes tab and the route editor.  `RouteEditorWindow` 3,130,
   `ConditionTable` 1,420, `RouteListPanel` 1,084, `CommandTable` 754.
@@ -98,12 +98,12 @@ neither holds Java.
   `LocomotiveIconCropDialog` 1,105, `LocomotiveIconActions` 832.
 - `gui.accessory` (2 files, 550 lines): the accessory keyboard and its counts export.  `AccessoryKeyboard` 500,
   `AccessoryCountsExport` 50.
-- `gui.app` (7 files, 1,901 lines): backup and restore, the log, updates, About, the splash.  `RestoreAction` 532,
-  `BackupAction` 408, `LogPanel` 381, `UpdateFlow` 354.
+- `gui.app` (7 files, 1,931 lines): backup and restore, the log, updates, About, the splash.  `RestoreAction` 532,
+  `BackupAction` 408, `LogPanel` 381, `UpdateFlow` 384.
 
 ### Layer 6: the window
 
-- `gui` (7 files, 20,528 lines): the main window and what only it may do.  `TrainControlUI` 18,858 (its `.form` holds
+- `gui` (7 files, 20,530 lines): the main window and what only it may do.  `TrainControlUI` 18,860 (its `.form` holds
   the generated controls), `EditorWindows` 552 (opening the editors), `Startup` 273, `RunGates` 255; also
   `ConnectingNotice`, `WindowSetupHost`, `HoverTooltips`.
 
@@ -158,13 +158,13 @@ Only what the code or its comments say.
 | Station Settings | `gui.autonomyeditor.StationSettingsWindow`, `StationSettingsForm` | `ui.testStationSettingsWindow` (by methods, never whole), unit `testStationSettingsForm` |
 | The autonomy editor | `gui.autonomyeditor.AutonomyEditorPanel`, `EditorAutonomyMode`, `EditorTileMenus` | `ui.testTheAutonomyEditorWearsTheStandard`, `ui.testTheAutonomyEditorsBulkDoors`, unit `testEditorClicks` |
 | The track editor | `gui.layouteditor.LayoutEditor` | `ui.testTheTrackEditorByHand`, `ui.testTheEditorNamesItsShortcuts` |
-| Routing and path finding | `automation.Layout` (`pickPath`, `isPathClear`) | `core.testLayoutPickPath`, `core.testARouteIsFoundPastATerminus` |
-| Timetables | `automation.Layout`, `gui.autonomy.TimetableTab` | `core.testLayoutTimetable`, `regression.testTimetableCapture` |
+| Routing and path finding | `automation.RouteSearch`, behind `Layout.pickPath` and `isPathClear` | `core.testLayoutPickPath`, `core.testARouteIsFoundPastATerminus` |
+| Timetables | `automation.TimetableRun`, `gui.autonomy.TimetableTab` | `core.testLayoutTimetable`, `regression.testTimetableCapture` |
 | Return Home | `automation.HomeStaging`, `gui.autonomy.ReturnHomeController` | `core.testHomeStaging`, `ui.testReturnHomeShowsItIsWorking` |
 | Starting and stopping autonomy | `gui.autonomy.AutonomyLifecycle` | `ui.testStartingAutonomyFromTheWindow` (by methods, never whole) |
 | Sync with the Central Station | `marklin.MarklinControlStation.syncWithCS2`, `gui.locomotive.ManualSync` | `core.testSyncDifferences`, unit `testManualSync` |
 | The layout file | `marklin.file.CS2File`, `gui.layout.LayoutFileActions` | `core.testParseCS2Layout`, `regression.testLayoutFolderRobustness` |
-| The autonomy JSON | `automationui.AutonomyCompanionStore`; the older single file through `automation.Layout.toJSON` and `fromJSON` | `core.testAutonomyDiagramStore`, `core.testAnOldSetupReadsAsItDid`, `regression.testTheImportDoorReadsAnOldFile` |
+| The autonomy JSON | `automationui.AutonomyCompanionStore`; the older single file in `automation.LayoutFile` | `core.testAutonomyDiagramStore`, `core.testAnOldSetupReadsAsItDid`, `regression.testTheImportDoorReadsAnOldFile` |
 | Routes | `gui.route.RouteEditorWindow`, `marklin.MarklinRoute` | `regression.testRouteEditorRoundTripCases`, `ui.testRouteEditorValidation` |
 | Locomotive settings | `gui.locomotive.LocomotiveSettingsWindow` | `ui.testTheLocomotiveSettingsWindow` |
 | A keyboard shortcut | the window or editor that owns the key | `regression.testNoTwoShortcutsShareAKey` |
@@ -176,12 +176,52 @@ Only what the code or its comments say.
 
 ## 6. The model today
 
-`automationui.AutonomySession` (10,143 lines) and `automation.Layout` (9,535 lines) are the two largest model classes
-and are being redesigned (design320, a later release).  Today `AutonomySession` holds one layout's setup from the
-files to the graph a train runs on: the store, the tile graph, the reduction and the generated configuration, and the
-edits that re-derive them.  `Layout` holds the running railway: its points and edges, where each train stands, path
-finding and locking, the driving threads, timetables and the JSON form.  This section will be rewritten when the split
-lands.
+Three model classes keep the state and its locks, and hand the work to parts in the same package (FR-343).  A part
+holds its owner, is reached through the owner's accessor, and takes the owner's locks, never one of its own.  A public
+method Adam declared, or that a document or an example names, is still on the owner.  The parts call each other through
+the owner; `regression.testNoSelfRecursiveWrappers` fails on calls that would go round for ever.
+
+**`automation.Layout`**: the running railway's points, edges, journeys, flags and monitor.
+
+| Part | Accessor | What it does |
+|---|---|---|
+| `RouteSearch` | `routes()` | Finds a train's routes: the path preference, the searches, whether a route is clear |
+| `PathLocks` | `locks()` | Sets and locks a route, and the signals that protect standing trains |
+| `Journeys` | `journeys()` | Drives a train along its route, and turns it at the end |
+| `StandingTrains` | `standingTrains()` | Where each train's body and tail lie, and what they cover |
+| `RunControl` | `runs()` | Claims a run, stops it and paces its trains |
+| `TimetableRun` | `timetable()` | Records the timetable and runs it |
+| `TrainFit` | `fit()` | Whether a train fits a route and the track at its end |
+| `LayoutExplanations` | `explanations()` | Why a train cannot start or a station cannot be reached |
+| `LayoutFile` | static | The older single file, behind `toJSON` and `fromJSON` |
+
+**`automationui.AutonomySession`**: one layout's setup, from the files to the graph a train runs on: opening, the
+rebuild and saving.
+
+| Part | Accessor | What it does |
+|---|---|---|
+| `SetupStations` | `stations()` | Stations: their flags, presets, train lists and names |
+| `SetupTrains` | `trains()` | Trains: where each stands, its facing and its home |
+| `SetupLengths` | `lengths()` | Track and station lengths, and Mass Assign Lengths |
+| `SetupDirections` | `directions()` | One-way roads and the marks drawn for them |
+| `SetupGuards` | `guards()` | Guard and protecting signals |
+| `SetupCaptions` | `captions()` | The squares that show a station's name |
+| `SetupChecks` | `checks()` | The findings |
+| `CoveredSquares` | `covered()` | What standing trains cover and block on the diagram |
+| `SessionEdits` | `edits()` | Undo, Cancel, the note a crash leaves, and names carried across a rename |
+| `RailwayFold` | `fold()` | Takes the running railway's trains and settings into the setup |
+| `SessionImport` | `imports()` | Importing a setup or an older file |
+| `SetupMigration` | `migration()` | Older setups brought up to date as they open |
+
+**`automationui.AutonomyCompanionStore`**: the decisions a person made, loaded and saved.
+
+| Part | Accessor | What it does |
+|---|---|---|
+| `ConfigurationFiles` | `configurationFiles()` | Creating, importing, renaming and deleting whole configurations |
+| `PageIndex` | `pages()` | Page ids, and what is kept for pages that are absent |
+| `SetupBundles` | `bundles()` | Exporting and importing one configuration |
+| `SetupRepairs` | `repairs()` | Renames and renumbers carried into every configuration |
+| `EditNote` | `editNote()` | The note of an edit under way |
 
 ## 7. Other docs
 
