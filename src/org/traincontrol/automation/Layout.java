@@ -22,7 +22,6 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import org.traincontrol.model.ViewListener;
-import org.json.JSONException;
 import org.traincontrol.util.I18n;
 
 /**
@@ -805,7 +804,7 @@ public class Layout
         return this.locomotiveMilestones.get(loc);
     }
     
-    /** Where each train under way is last known to be: its last station reached, or where it set off. */
+    /** A copy: where each train under way, or locking its path, last was: its last station reached, or its start. */
     public Map<Locomotive, Point> getLastPointsReached()
     {
         return this.standingTrains.getLastPointsReached();
