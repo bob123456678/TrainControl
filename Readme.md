@@ -486,6 +486,8 @@ Tab icons provided by Freepik.
             - Fixed a bug where an empty gray band, not more locomotives, filled the window when you made a window for choosing locomotives larger in `Station Settings`.
             - Fixed a bug where the pencil and red X of `Exit guard signal` and `Entry guard signal` did not line up when their signal numbers had different lengths in `Station Settings`.
             - Fixed a bug where tips, messages and log lines about home locomotives, among them the question for choosing one, named `Return Home` differently from its button when you used TrainControl in any language.
+            - Fixed a bug where a page just made with `Combine Linked Pages` could be put back into autonomy when you clicked a finding on another page, or closed the window, before the new page had opened in the autonomy editor.
+            - Fixed a bug where `Clear All Track Lengths` and the items like it did nothing after you answered `Yes` when you chose one just as another page was opening in the autonomy editor.
         - Automation API
             - Fixed a bug where `Execute Timetable`, autonomy or a train sent by hand stopped with an error when a program that uses the Java API deleted a locomotive just as its journey was starting.
             - Fixed a bug where a locomotive deleted by a program that uses the Java API was put back on its starting point, so the saved autonomy setup could not be loaded, when the trains were stopped just as its journey was starting.
