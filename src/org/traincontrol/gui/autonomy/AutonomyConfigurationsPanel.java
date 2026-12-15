@@ -577,7 +577,6 @@ public class AutonomyConfigurationsPanel extends JPanel
         session().getStore().setActiveConfiguration(toLoad);
 
         saveFailureSaid = !saved;
-
         try
         {
             load(toLoad, true, captureRunningState);

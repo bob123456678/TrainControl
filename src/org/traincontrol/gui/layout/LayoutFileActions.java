@@ -92,7 +92,6 @@ public final class LayoutFileActions
         {
             // A save would bring its file back
             if (changed == gone) continue;
-
             try
             {
                 changed.saveChanges(null, false);
@@ -128,10 +127,8 @@ public final class LayoutFileActions
             // The page FIRST: this can fail, and then the setup must not be forgotten.  No rename map: the deleted
             // page's id is retired.
             final LayoutDiagram gone = this.ui.getModel().getLayout(going);
-
             gone.deleteLayoutFile(this.ui.localLayoutPath(), () -> LayoutDiagram.writeLayoutIndex(
                 this.ui.localLayoutPath(), layoutList, null, this.ui.pageIdFloor(), keepAbsent));
-
             this.keepLinksAimedWithout(gone, layoutList);
 
             // Only a session already built and a setup already there: a save would create the folder and file.

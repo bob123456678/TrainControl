@@ -90,9 +90,15 @@ public abstract class PageWindowTest
     /** Every file in the layout's folder, by its path there, with a digest of its bytes. */
     protected java.util.Map<String, String> fingerprint() throws Exception
     {
+        return fingerprint(sandbox.getFolder());
+    }
+
+    /** The same of any folder. */
+    public static java.util.Map<String, String> fingerprint(java.io.File folder) throws Exception
+    {
         java.util.Map<String, String> files = new java.util.TreeMap<>();
 
-        java.nio.file.Path root = sandbox.getFolder().toPath();
+        java.nio.file.Path root = folder.toPath();
 
         java.security.MessageDigest digest = java.security.MessageDigest.getInstance("SHA-256");
 

@@ -178,7 +178,7 @@ public class testTheArrowsKeepTheirAim
 
             session.open(pagesOf(model));
 
-            final Map<String, String> before = filesIn(folder);
+            final Map<String, String> before = support.PageWindowTest.fingerprint(folder);
             final List<Integer> aims = aimsOf(model);
             final String setup = session.getStore().snapshotSetup().toString();
 
@@ -190,14 +190,14 @@ public class testTheArrowsKeepTheirAim
                 String why = refused(model, session, folder, page, renamed, gesture, index);
 
                 assertTrue(why.contains("gleisbild.cs2"), gesture + " did not say which file was held: " + why);
-                assertEquals(filesIn(folder), before, gesture + " with the page list held changed the folder");
+                assertEquals(support.PageWindowTest.fingerprint(folder), before, gesture + " with the page list held changed the folder");
                 assertEquals(aimsOf(model), aims, gesture + " with the page list held left arrows moved");
             }
 
             refused(model, session, folder, page, "1 - MAIN", "rename", index);
 
             // But for the copy kept the first time a page is rewritten
-            Map<String, String> after = filesIn(folder);
+            Map<String, String> after = support.PageWindowTest.fingerprint(folder);
             after.keySet().removeIf(name -> name.endsWith(".bak") && !before.containsKey(name));
 
             assertEquals(after, before, "a new spelling with the page list held changed the folder");
@@ -205,7 +205,7 @@ public class testTheArrowsKeepTheirAim
             String why = refused(model, session, folder, page, renamed, "rename", pageFile(folder, page));
 
             assertTrue(why.contains(page + ".cs2"), "the refusal did not name the page's file: " + why);
-            assertEquals(filesIn(folder).get("config/gleisbild.cs2"), before.get("config/gleisbild.cs2"),
+            assertEquals(support.PageWindowTest.fingerprint(folder).get("config/gleisbild.cs2"), before.get("config/gleisbild.cs2"),
                 "the page list was not put back");
             assertTrue(!pageFile(folder, renamed).exists(), "a refused rename left a copy of the page");
             assertEquals(aimsOf(model), aims, "a refused rename left arrows moved");
@@ -259,7 +259,7 @@ public class testTheArrowsKeepTheirAim
 
             final String page = "1 - Main", renamed = "9 - Main";
             final File folder = sandbox.getFolder();
-            final String list = filesIn(folder).get("config/gleisbild.cs2");
+            final String list = support.PageWindowTest.fingerprint(folder).get("config/gleisbild.cs2");
 
             try
             {
@@ -284,7 +284,7 @@ public class testTheArrowsKeepTheirAim
                 held.clear();
             }
 
-            assertEquals(filesIn(folder).get("config/gleisbild.cs2"), list, "the page list changed");
+            assertEquals(support.PageWindowTest.fingerprint(folder).get("config/gleisbild.cs2"), list, "the page list changed");
             assertTrue(pageFile(folder, page).isFile(), "the page listed has no file");
 
             List<String> names = new ArrayList<>(model.getLayoutList());
@@ -366,25 +366,6 @@ public class testTheArrowsKeepTheirAim
         assertTrue(aims.size() > 2, "precondition: the layout has no arrows");
 
         return aims;
-    }
-
-    /** Every file of the layout with its bytes, by path. */
-    private static Map<String, String> filesIn(File folder) throws Exception
-    {
-        Map<String, String> files = new java.util.TreeMap<>();
-        java.nio.file.Path root = folder.toPath();
-
-        try (java.util.stream.Stream<java.nio.file.Path> walk = java.nio.file.Files.walk(root))
-        {
-            for (java.nio.file.Path file : (Iterable<java.nio.file.Path>) walk::iterator)
-            {
-                if (java.nio.file.Files.isRegularFile(file)) files.put(root.relativize(file).toString()
-                    .replace('\\', '/'), java.util.Arrays.hashCode(java.nio.file.Files.readAllBytes(file)) + " "
-                    + java.nio.file.Files.size(file));
-            }
-        }
-
-        return files;
     }
 
     /** What an arrow ended up aimed at. */

@@ -146,7 +146,6 @@ public class LayoutPageEdit
         List<LayoutDiagram> pages = loadedPages(log);
 
         Map<LayoutDiagramComponent, Integer> aims = new java.util.IdentityHashMap<>();
-
         for (LayoutDiagram each : pages)
         {
             for (LayoutDiagramComponent tile : each.getAll()) if (tile.isLink()) aims.put(tile, tile.getRawAddress());
@@ -157,7 +156,6 @@ public class LayoutPageEdit
         // A blank page is written from an empty one: the page it was added from may still be open after a failure
         LayoutDiagram written = blank
             ? new LayoutDiagram(newLayoutName, page.getSx(), page.getSy(), page.getUrl(), null) : page;
-
         try
         {
             written.saveChanges(newLayoutName, duplicate, layoutPath, () -> LayoutDiagram.writeLayoutIndex(layoutPath,
@@ -169,7 +167,6 @@ public class LayoutPageEdit
             {
                 if (tile.getRawAddress() != aim) tile.setLinkedPageIndex(aim);
             });
-
             throw nothingChanged;
         }
 
@@ -179,7 +176,6 @@ public class LayoutPageEdit
         {
             // Written above under its new name; its old file has gone.
             if (rename && moved == page) continue;
-
             try
             {
                 moved.saveChanges(null, false);
