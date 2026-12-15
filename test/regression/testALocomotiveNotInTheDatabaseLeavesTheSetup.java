@@ -88,7 +88,8 @@ public class testALocomotiveNotInTheDatabaseLeavesTheSetup
 
             // RENAMED, as a locomotive sold since the file was written: standing, homed and on another station's list
             stands.getJSONObject("loc").put("name", GONE);
-            stands.put("home", GONE);
+            stands.put("home", GONE).put("homeFacing", "E");
+            stands.put("arrivedAlong", new org.json.JSONArray().put(new org.json.JSONArray().put("a").put("b")));
 
             org.json.JSONArray listed = points.getJSONObject(LISTED.toString()).getJSONArray("excludedLocs");
 
@@ -121,6 +122,10 @@ public class testALocomotiveNotInTheDatabaseLeavesTheSetup
             assertNull(session.stations().getPointProperty(STANDS, "home"), "the setup still homes " + GONE + " at " + STANDS);
             assertNull(session.stations().getPointProperty(STANDS, "arrivedFrom"), "the setup kept the arrival of a train it no longer"
                 + " stands at " + STANDS);
+            assertNull(session.stations().getPointProperty(STANDS, "arrivedAlong"), "the setup kept the road of a train it no"
+                + " longer stands at " + STANDS);
+            assertNull(session.stations().getPointProperty(STANDS, "homeFacing"), "the setup kept which way " + GONE
+                + " faces at a home it no longer has at " + STANDS);
             assertNull(session.stations().getPointProperty(STANDS, "facing"), "the setup kept the facing of a train it no longer"
                 + " stands at " + STANDS);
             assertEquals(((org.json.JSONArray) session.stations().getPointProperty(LISTED, "excludedLocs")).toList(), listedBefore,
