@@ -303,7 +303,7 @@ public class testAPassingTrainMayStandAcrossThePoints
 
         turn.setAccessible(true);
 
-        turn.invoke(scenario.getSession(), built, STANDING, square, other);
+        turn.invoke(scenario.getSession().trains(), built, STANDING, square, other);
 
         Point turned = null;
 
