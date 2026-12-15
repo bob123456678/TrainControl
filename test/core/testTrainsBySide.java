@@ -1063,7 +1063,7 @@ public class testTrainsBySide
 
         assertEquals(session.stations().getTrainList(approach, Side.E, true), Collections.emptyList(), "a deletion missed a cell");
 
-        assertFalse(session.forgetLocomotivesNotIn("Main", Collections.singleton(mx.getName())).isEmpty(),
+        assertFalse(session.trains().forgetLocomotivesNotIn("Main", Collections.singleton(mx.getName())).isEmpty(),
             "Q, named on a cell and not in the database given, was not let go of");
         assertEquals(session.stations().getTrainList(approach, Side.E, false), Collections.emptyList(), "Q is still on the cell");
     }

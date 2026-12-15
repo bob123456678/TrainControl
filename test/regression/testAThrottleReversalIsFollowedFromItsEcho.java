@@ -32,7 +32,7 @@ import support.Reflect;
  *
  * MUTATION: take `followDirectionChanges` out of `TrainControlUI.repaintLoc`; the `routeFinished` call out of
  * `MarklinRoute` or `turnsHeldByARoute` out of `followTheTurn` (route tests); the `refreshUI` out of
- * `AutonomySession.moveOntoFacingCopy` (icon left facing east in three).
+ * `SetupTrains.moveOntoFacingCopy` (icon left facing east in three).
  *
  * @author Adam
  */
@@ -83,8 +83,8 @@ public class testAThrottleReversalIsFollowedFromItsEcho
         // STANDING AT BOTTOMMAINA FACING EAST, on the running layout the window's own session built.
         SwingUtilities.invokeAndWait(() ->
         {
-            session.placeLocomotive(MAIN_A, PROBE);
-            session.setFacing(MAIN_A, Side.E);
+            session.trains().placeLocomotive(MAIN_A, PROBE);
+            session.trains().setFacing(MAIN_A, Side.E);
 
             model.parseAuto(session.buildConfiguration());
 
@@ -127,7 +127,7 @@ public class testAThrottleReversalIsFollowedFromItsEcho
     {
         standEast();
 
-        assertEquals(session.getFacing(MAIN_A), Side.E, "precondition: the train is not recorded facing east");
+        assertEquals(session.trains().getFacing(MAIN_A), Side.E, "precondition: the train is not recorded facing east");
 
         Locomotive train = model.getLocByName(PROBE);
 
@@ -135,7 +135,7 @@ public class testAThrottleReversalIsFollowedFromItsEcho
         train.stop().setDirection(train.goingForward()
             ? Locomotive.locDirection.DIR_BACKWARD : Locomotive.locDirection.DIR_FORWARD);
 
-        Side facing = session.getFacing(MAIN_A);
+        Side facing = session.trains().getFacing(MAIN_A);
 
         for (long until = System.currentTimeMillis() + 10000; System.currentTimeMillis() < until
             && facing != Side.W; )
@@ -144,7 +144,7 @@ public class testAThrottleReversalIsFollowedFromItsEcho
 
             Thread.sleep(100);
 
-            facing = session.getFacing(MAIN_A);
+            facing = session.trains().getFacing(MAIN_A);
         }
 
         assertEquals(facing, Side.W, "reversed on the throttle at BottomMainA, with its command echoed as a Central"
@@ -173,15 +173,15 @@ public class testAThrottleReversalIsFollowedFromItsEcho
 
             Components.drain(4);
 
-            assertEquals(session.getFacing(MAIN_A), Side.E, "the setup was turned while a route runs - Adam: \"There"
+            assertEquals(session.trains().getFacing(MAIN_A), Side.E, "the setup was turned while a route runs - Adam: \"There"
                 + " should be no setup edit possible during a run\"");
 
             assertEquals(iconFacing(), Side.E, "the diagram turned the train while a route runs");
 
             endTheRoute(hold);
 
-            waitFor(() -> session.getFacing(MAIN_A) == Side.W, "the reversal made during a route was never followed: the"
-                + " setup still has the train facing " + session.getFacing(MAIN_A) + " after the route ended");
+            waitFor(() -> session.trains().getFacing(MAIN_A) == Side.W, "the reversal made during a route was never followed: the"
+                + " setup still has the train facing " + session.trains().getFacing(MAIN_A) + " after the route ended");
 
             assertFalse(held().contains(PROBE), "the turn is still held after it was followed");
 
@@ -224,7 +224,7 @@ public class testAThrottleReversalIsFollowedFromItsEcho
 
             Components.drain(4);
 
-            assertEquals(session.getFacing(MAIN_A), Side.E, "reversed twice during a route, the train runs the way it did,"
+            assertEquals(session.trains().getFacing(MAIN_A), Side.E, "reversed twice during a route, the train runs the way it did,"
                 + " and the setup turned it");
         }
         finally
@@ -269,8 +269,8 @@ public class testAThrottleReversalIsFollowedFromItsEcho
 
             waitFor(() -> !model.getRoute(name).isExecuting(), "the route did not finish");
 
-            waitFor(() -> session.getFacing(MAIN_A) == Side.W, "the route turned the train and the setup still has it"
-                + " facing " + session.getFacing(MAIN_A) + " after the route ended");
+            waitFor(() -> session.trains().getFacing(MAIN_A) == Side.W, "the route turned the train and the setup still has it"
+                + " facing " + session.trains().getFacing(MAIN_A) + " after the route ended");
 
             assertTheDiagramShows(Side.W);
         }
@@ -380,9 +380,9 @@ public class testAThrottleReversalIsFollowedFromItsEcho
     /** The setup, the copy the train stands on and the icon, all still facing east. */
     private static void assertNothingTurned(String what) throws Exception
     {
-        assertEquals(session.getFacing(MAIN_A), Side.E, what + " turned the train in the setup");
+        assertEquals(session.trains().getFacing(MAIN_A), Side.E, what + " turned the train in the setup");
 
-        assertEquals(session.facingOnTheRailway(MAIN_A, model.getAutoLayout()), Side.E, what + " turned the train on the"
+        assertEquals(session.trains().facingOnTheRailway(MAIN_A, model.getAutoLayout()), Side.E, what + " turned the train on the"
             + " railway, which the caption's arrow reads");
 
         assertEquals(iconFacing(), Side.E, what + " turned the train's icon on the diagram");
@@ -452,7 +452,7 @@ public class testAThrottleReversalIsFollowedFromItsEcho
 
         try
         {
-            SwingUtilities.invokeAndWait(() -> read[0] = session.facingOnTheRailway(MAIN_A, model.getAutoLayout()));
+            SwingUtilities.invokeAndWait(() -> read[0] = session.trains().facingOnTheRailway(MAIN_A, model.getAutoLayout()));
         }
         catch (Exception e)
         {
@@ -512,7 +512,7 @@ public class testAThrottleReversalIsFollowedFromItsEcho
     {
         SwingUtilities.invokeAndWait(() ->
         {
-            session.setFacing(MAIN_A, Side.E);
+            session.trains().setFacing(MAIN_A, Side.E);
 
             model.parseAuto(session.buildConfiguration());
 

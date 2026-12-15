@@ -53,7 +53,7 @@ final class EditorAnnotations
             return false;
         }
 
-        return panel.session.getLocomotiveNameAt(tile) != null;
+        return panel.session.trains().getLocomotiveNameAt(tile) != null;
     }
 
     /**

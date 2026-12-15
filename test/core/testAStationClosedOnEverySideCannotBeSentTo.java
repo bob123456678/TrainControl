@@ -115,9 +115,9 @@ public class testAStationClosedOnEverySideCannotBeSentTo
         s.stations().setPointProperty(alpha, org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
         s.stations().setPointProperty(gamma, org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
 
-        s.setHome(beta, LOC);
+        s.trains().setHome(beta, LOC);
 
-        s.placeLocomotive(alpha, LOC);
+        s.trains().placeLocomotive(alpha, LOC);
 
         if (closed) s.stations().setBarredArrivals(beta, new LinkedHashSet<>(s.stations().arrivalSides(beta)));
 

@@ -43,7 +43,7 @@ public final class StandingTrain
             session.stations().facingsFor(square).keySet().stream().map(railway::getPoint).filter(p -> p != null).findFirst()
                 .ifPresent(p -> railway.moveLocomotive(train, p.getName(), false));
 
-            session.placeLocomotive(square, train);
+            session.trains().placeLocomotive(square, train);
         });
 
         if (model.getAutoLayout().getLocomotiveLocation(model.getLocByName(train)) == null)
@@ -57,7 +57,7 @@ public final class StandingTrain
     {
         for (String name : model.getLocList())
         {
-            if (!session.placementsAutonomyWillWrite().containsValue(name)
+            if (!session.trains().placementsAutonomyWillWrite().containsValue(name)
                 && model.getAutoLayout().getLocomotiveLocation(model.getLocByName(name)) == null) return name;
         }
 

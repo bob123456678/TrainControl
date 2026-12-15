@@ -922,7 +922,7 @@ public class testTheAutoTabSaysWhyATrainWaits
                 }
             }
 
-            session.placeLocomotive(tile, name);
+            session.trains().placeLocomotive(tile, name);
         });
 
         assertNotNull(railway().getLocomotiveLocation(model.getLocByName(name)), "precondition: " + name + " could not be stood"

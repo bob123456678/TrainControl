@@ -176,9 +176,9 @@ public class testTheHomeLabelIsDrawnOnce
         selfHome = locomotives.get(1);
         offsetHome = locomotives.get(2);
 
-        session.setHome(doubled, doubledHome);
-        session.setHome(selfOnly, selfHome);
-        session.setHome(offsetOnly, offsetHome);
+        session.trains().setHome(doubled, doubledHome);
+        session.trains().setHome(selfOnly, selfHome);
+        session.trains().setHome(offsetOnly, offsetHome);
 
         // A FOURTH, if the railway has one, captioned on two neighbors: moved off its own square (which sweeps), and a
         // second put beside it through the raw store door.  Everything above is arranged first, so the squares it takes
@@ -201,7 +201,7 @@ public class testTheHomeLabelIsDrawnOnce
             twoBesideSecond = second;
             twoBesideHome = locomotives.get(3);
 
-            session.setHome(twoBeside, twoBesideHome);
+            session.trains().setHome(twoBeside, twoBesideHome);
         }
 
         final LayoutEditor[] built = new LayoutEditor[1];

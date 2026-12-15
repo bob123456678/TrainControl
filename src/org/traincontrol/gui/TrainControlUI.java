@@ -6513,10 +6513,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         // The running layout too: captureFromLayout writes its answer back over the setup at the next editor open.
         // Asked, not built: this is posted and can land after Unload, when the setup is written alone.
-        final TileGraph.TileKey moved = session.flipFacing(name, this.model.getAutoLayoutIfLoaded());
+        final TileGraph.TileKey moved = session.trains().flipFacing(name, this.model.getAutoLayoutIfLoaded());
 
         // Counted where it could not be written too: an editor's discard turns the train where it then stands
-        session.turned(name);
+        session.trains().turned(name);
 
         if (moved == null) return null;
 

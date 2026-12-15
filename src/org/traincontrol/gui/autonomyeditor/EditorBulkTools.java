@@ -131,8 +131,8 @@ final class EditorBulkTools
         }
 
         // The set the bulk home door writes
-        int placed = panel.session == null ? 0 : panel.session.placementsAutonomyWillWrite().size();
-        int homed = panel.session == null ? 0 : panel.session.tilesWithAHome().size();
+        int placed = panel.session == null ? 0 : panel.session.trains().placementsAutonomyWillWrite().size();
+        int homed = panel.session == null ? 0 : panel.session.trains().tilesWithAHome().size();
 
         // The dialog's sentence in short (OB-194, FR-112), from the same builder.
         JMenuItem clearLocs = bulkItem("autolayout.ui.menuClearLocomotives", placed, () -> clearAllPlacements(),
@@ -168,7 +168,7 @@ final class EditorBulkTools
             "autosetup.ui.infoNoLocomotivesToHome");
 
         // Place All at Their Homes (FR-115), counted off `homesToPlace`, as the door is.
-        int homes = panel.session == null ? 0 : panel.session.homesToPlace().size();
+        int homes = panel.session == null ? 0 : panel.session.trains().homesToPlace().size();
 
         JMenuItem placeHome = panel.item(
             I18n.f("autolayout.ui.menuPlaceEveryTrainAtHome", homes), () -> placeEveryTrainAtHome());
@@ -375,7 +375,7 @@ final class EditorBulkTools
             count -> I18n.f("autolayout.ui.confirmHomeEveryTrainWhereItStands", count),
             "autolayout.ui.menuHomeEveryTrainWhereItStands")) return;
 
-        homesChangedInBulk(panel.session.homeEveryPlacedTrain(), "autosetup.ui.infoTrainsHomed");
+        homesChangedInBulk(panel.session.trains().homeEveryPlacedTrain(), "autosetup.ui.infoTrainsHomed");
 
         // And the running layout, or Return Home offers the arrangement just replaced (as `clearAllHomes`).
         panel.setupChanged();
@@ -410,7 +410,7 @@ final class EditorBulkTools
     public void placeEveryTrainAtHome(String confirmKey, Supplier<String> refusedBecause,
         Consumer<String> saying)
     {
-        Map<TileKey, String> homes = panel.session.homesToPlace();
+        Map<TileKey, String> homes = panel.session.trains().homesToPlace();
 
         if (homes.isEmpty())
         {
@@ -444,7 +444,7 @@ final class EditorBulkTools
             return;
         }
 
-        Set<String> touched = panel.session.placeEveryTrainAtHome(homeCopyFacings());
+        Set<String> touched = panel.session.trains().placeEveryTrainAtHome(homeCopyFacings());
 
         saying.accept(I18n.f("autosetup.ui.infoTrainsPlacedAtHome", homes.size(), homeless));
 
@@ -536,13 +536,13 @@ final class EditorBulkTools
     /** Takes the home off every square, after confirming, through the session's bulk door; Cancel undoes it. */
     private void clearAllHomes()
     {
-        List<TileKey> homed = panel.session.tilesWithAHome();
+        List<TileKey> homed = panel.session.trains().tilesWithAHome();
 
         if (!confirmedBulk(homed.size(), "autosetup.ui.infoNoHomesToClear",
             count -> I18n.t("autolayout.ui.confirmClearAllHomeLocomotives"),
             "autolayout.ui.menuClearAllHomeLocomotives")) return;
 
-        homesChangedInBulk(panel.session.clearEveryHome(), "autosetup.ui.infoHomesCleared");
+        homesChangedInBulk(panel.session.trains().clearEveryHome(), "autosetup.ui.infoHomesCleared");
 
         // MT-246 in bulk: else Return Home sends trains to cleared homes.
         panel.setupChanged();
@@ -598,7 +598,7 @@ final class EditorBulkTools
         if (panel.session == null) return I18n.t("autosetup.ui.infoNoLocomotivesToClear");
 
         // The set the clear walks, by locomotive (not square), sorted
-        Set<String> locomotives = new TreeSet<>(panel.session.placementsAutonomyWillWrite().values());
+        Set<String> locomotives = new TreeSet<>(panel.session.trains().placementsAutonomyWillWrite().values());
         String names = WrappingOptionPaneUI.names(locomotives);
 
         if (panel.page == null)
@@ -618,14 +618,14 @@ final class EditorBulkTools
         if (panel.session == null) return I18n.t("autosetup.ui.infoNoLocomotivesToClear");
 
         return bulkClearWarning("autosetup.ui.tipClearLocomotives",
-            new TreeSet<>(panel.session.placementsAutonomyWillWrite().values()).size());
+            new TreeSet<>(panel.session.trains().placementsAutonomyWillWrite().values()).size());
     }
 
     /** Takes every locomotive off the setup (MT-257) through the per-square Remove door; Cancel puts them back. */
     private void clearAllPlacements()
     {
         // The set `clearEveryPlacement` walks, excluded pages skipped.
-        List<TileKey> placed = new ArrayList<>(panel.session.placementsAutonomyWillWrite().keySet());
+        List<TileKey> placed = new ArrayList<>(panel.session.trains().placementsAutonomyWillWrite().keySet());
 
         if (!confirmedBulk(placed.size(), "autosetup.ui.infoNoLocomotivesToClear",
             count -> clearLocomotivesWarning(), "autolayout.ui.menuClearLocomotives")) return;
@@ -633,7 +633,7 @@ final class EditorBulkTools
         // The session's bulk door; the names read first, so the rebuild knows whose placements went.
         List<String> lifted = panel.placedLocomotives();
 
-        int cleared = panel.session.clearEveryPlacement();
+        int cleared = panel.session.trains().clearEveryPlacement();
 
         panel.say(panel.hint, I18n.f("autosetup.ui.infoLocomotivesCleared", cleared));
 

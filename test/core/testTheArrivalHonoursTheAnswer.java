@@ -145,7 +145,7 @@ public class testTheArrivalHonoursTheAnswer
     /**
      * A train that declines the turn is not left standing on the copy that expected it to turn: the path offered to a
      * may-turn square routinely ends on the TURNING copy (`StationIndex.distinctDestinations`).  The mirror case, a
-     * train that DOES turn, is re-stood by `AutonomySession.faceTheWayItCameIn`.  Driven through `executePath`, so the
+     * train that DOES turn, is re-stood by `SetupTrains.faceTheWayItCameIn`.  Driven through `executePath`, so the
      * call site is covered.
      */
     @Test
@@ -254,7 +254,7 @@ public class testTheArrivalHonoursTheAnswer
 
     /**
      * And its tail comes with it, so the track behind stays blocked: `Point.setLocomotive` clears `arrivedFrom` on
-     * every change of occupant, so the side is carried over by hand, as `AutonomySession.moveOntoFacingCopy` does.
+     * every change of occupant, so the side is carried over by hand, as `SetupTrains.moveOntoFacingCopy` does.
      */
     @Test(dependsOnMethods = "testDecliningTheTurnDoesNotLeaveItOnTheTurningCopy")
     public void testTheTailComesWithIt()

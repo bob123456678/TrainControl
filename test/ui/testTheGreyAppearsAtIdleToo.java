@@ -1115,7 +1115,7 @@ public class testTheGreyAppearsAtIdleToo
             TileKey square = session.getStationIndex() == null
                 ? null : session.getStationIndex().squareOf(point.getName());
 
-            if (square != null) session.placeLocomotive(square, null);
+            if (square != null) session.trains().placeLocomotive(square, null);
 
             layout.moveLocomotive(null, point.getName(), true);
         }

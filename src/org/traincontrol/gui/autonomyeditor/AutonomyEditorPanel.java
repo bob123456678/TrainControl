@@ -2309,7 +2309,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     {
         String names = Layout.namesOfRoad(road);
 
-        session.setArrivedAlong(target, names);
+        session.trains().setArrivedAlong(target, names);
 
         Layout now = runningLayout == null ? null : runningLayout.get();
 
@@ -2739,7 +2739,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         if (picked != null && !mayRestHere(tile, picked) && !confirmedAnyway(picked, tile)) return;
 
         // A locomotive at home elsewhere is warned about: setting this one moves it, never silently.
-        TileKey already = picked == null ? null : session.homeElsewhere(tile, picked);
+        TileKey already = picked == null ? null : session.trains().homeElsewhere(tile, picked);
 
         if (already != null && JOptionPane.showOptionDialog(owner(),
             I18n.f("autolayout.ui.confirmHomeIsAlreadySet", picked, describeTile(already)),
@@ -2755,9 +2755,9 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         TilePorts.Side facing = null;
 
         // Asked exactly when the session has no answer (the railway first).
-        if (picked != null && session.knownHomeFacing(tile, picked) == null)
+        if (picked != null && session.trains().knownHomeFacing(tile, picked) == null)
         {
-            Set<TilePorts.Side> canHold = session.homeFacingsFor(tile);
+            Set<TilePorts.Side> canHold = session.trains().homeFacingsFor(tile);
 
             if (FacingPrompt.wouldAsk(canHold))
             {
@@ -2768,7 +2768,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         }
 
         // Through setHome, which sweeps the locomotive's other homes.
-        session.setHome(tile, picked, facing);
+        session.trains().setHome(tile, picked, facing);
 
         refresh();
 
@@ -2900,7 +2900,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
 
     public String locomotiveAt(TileKey tile)
     {
-        return session == null ? null : session.getLocomotiveNameAt(tile);
+        return session == null ? null : session.trains().getLocomotiveNameAt(tile);
     }
 
     /** Puts this locomotive on the square: the one placement door, whichever control chose it (OB-373). */
@@ -2909,7 +2909,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         // Lifted off everywhere, excluded pages too; heading read first, else the facing is the last occupant's.
         TilePorts.Side heading = session.facingOf(name);
 
-        if (heading == null) heading = session.headingOfALiftedTrain(name);
+        if (heading == null) heading = session.trains().headingOfALiftedTrain(name);
 
         Layout running = layoutSource == null ? null : layoutSource.get();
 
@@ -2923,17 +2923,17 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         // The trains standing here leave with this placement, and the setup's other squares for them
         Set<String> leaving = trainsLeaving(tile, name);
 
-        for (TileKey stale : otherSquaresOf(leaving, tile)) session.placeLocomotive(stale, null);
+        for (TileKey stale : otherSquaresOf(leaving, tile)) session.trains().placeLocomotive(stale, null);
 
         final Set<String> named = new LinkedHashSet<>(Collections.singleton(name));
 
         named.addAll(leaving);
 
-        session.placeLocomotive(tile, name);
+        session.trains().placeLocomotive(tile, name);
 
         // Over the copies it could leave (OB-284), as a paste records it.
-        session.setFacing(tile, AutonomySession.facingAfterAPaste(
-            session.departableFacingsFor(tile, running), heading, null));
+        session.trains().setFacing(tile, AutonomySession.facingAfterAPaste(
+            session.trains().departableFacingsFor(tile, running), heading, null));
 
         // Every hand-placement door records the side it came in by (`behaviour/facing.md`); the rebuild carries it onto
         // the railway
@@ -3022,7 +3022,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         org.traincontrol.automation.Point itsCopy = standingOn(running, inTheSetup);
 
         Set<String> leaving = new LinkedHashSet<>(Arrays.asList(
-            session.trainOnTheRailway(tile, running), itsCopy == null || session.getStationIndex() == null
+            session.trains().trainOnTheRailway(tile, running), itsCopy == null || session.getStationIndex() == null
                 || tile.equals(session.getStationIndex().squareOf(itsCopy)) ? inTheSetup : null));
 
         leaving.remove(null);
@@ -3036,7 +3036,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     {
         List<TileKey> out = new ArrayList<>();
 
-        for (Map.Entry<TileKey, String> placed : session.placementsAutonomyWillWrite().entrySet())
+        for (Map.Entry<TileKey, String> placed : session.trains().placementsAutonomyWillWrite().entrySet())
         {
             if (!placed.getKey().equals(tile) && trains.contains(placed.getValue())) out.add(placed.getKey());
         }
@@ -3055,9 +3055,9 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     {
         Set<String> named = trainsLeaving(tile, null);
 
-        for (TileKey stale : otherSquaresOf(named, tile)) session.placeLocomotive(stale, null);
+        for (TileKey stale : otherSquaresOf(named, tile)) session.trains().placeLocomotive(stale, null);
 
-        session.placeLocomotive(tile, null);
+        session.trains().placeLocomotive(tile, null);
 
         // Unnamed, the rebuild puts them straight back.
         placementChanged(named);
@@ -3401,7 +3401,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
      */
     public boolean canBeNamed(TileKey tile)
     {
-        return session != null && session.canBeNamed(tile);
+        return session != null && session.trains().canBeNamed(tile);
     }
 
     /** Asks for a square's name and writes it (MT-257); others go through `promptNameFor`. */

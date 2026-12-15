@@ -49,7 +49,7 @@ public class testAutonomyLabelShowsLocomotiveName
     {
         TileKey tile = placedAt("EN57-203");
 
-        assertEquals(session.getLocomotiveNameAt(tile), "EN57-203",
+        assertEquals(session.trains().getLocomotiveNameAt(tile), "EN57-203",
             "the placement was rendered rather than read - this is the JSON the editor drew over "
             + "the diagram");
     }
@@ -67,7 +67,7 @@ public class testAutonomyLabelShowsLocomotiveName
             new org.json.JSONObject(session.stations().getPointProperty(tile, "loc").toString())
                 .put("arrivalFunc", 15).put("trainLength", 240));
 
-        assertEquals(session.getLocomotiveNameAt(tile), "V 200 150", "the name");
+        assertEquals(session.trains().getLocomotiveNameAt(tile), "V 200 150", "the name");
 
         org.json.JSONObject stored =
             (org.json.JSONObject) session.stations().getPointProperty(tile, "loc");
@@ -88,10 +88,10 @@ public class testAutonomyLabelShowsLocomotiveName
         session.getStore().createConfiguration("Only", null);
         session.getStore().setActiveConfiguration("Only");
 
-        assertNull(session.getLocomotiveNameAt(new TileKey("main", 1, 1)),
+        assertNull(session.trains().getLocomotiveNameAt(new TileKey("main", 1, 1)),
             "nothing is placed here, so there is no name to draw");
 
-        assertNull(session.getLocomotiveNameAt(null), "no square at all");
+        assertNull(session.trains().getLocomotiveNameAt(null), "no square at all");
     }
 
     /**
@@ -110,7 +110,7 @@ public class testAutonomyLabelShowsLocomotiveName
 
         session.stations().setPointProperty(tile, "loc", "BR 218");
 
-        assertEquals(session.getLocomotiveNameAt(tile), "BR 218",
+        assertEquals(session.trains().getLocomotiveNameAt(tile), "BR 218",
             "a bare name is still a name");
     }
 
@@ -171,7 +171,7 @@ public class testAutonomyLabelShowsLocomotiveName
 
         TileKey tile = new TileKey("main", 1, 1);
 
-        session.placeLocomotive(tile, name);
+        session.trains().placeLocomotive(tile, name);
 
         // The bug is in the READING, so the test has to know the writing really did store an object -
         // otherwise a test that passes proves only that the shape changed underneath it.

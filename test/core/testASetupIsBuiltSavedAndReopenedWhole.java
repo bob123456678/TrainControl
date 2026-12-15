@@ -196,16 +196,16 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
 
         String name = "AMS C1 train";
 
-        session.placeLocomotive(from, name);
+        session.trains().placeLocomotive(from, name);
         session.stations().setPointProperty(from, "arrivedFrom", "WEST");
         session.stations().setPointProperty(from, "arrivedAlong", new org.json.JSONArray().put("a rail"));
 
         assertNotNull(session.stations().getPointProperty(from, "arrivedFrom"), "precondition: the arrival side did not take");
         assertNotNull(session.stations().getPointProperty(from, "arrivedAlong"), "precondition: the road did not take");
 
-        session.placeLocomotive(to, name);
+        session.trains().placeLocomotive(to, name);
 
-        assertNull(session.getLocomotiveNameAt(from), "precondition: placing the train elsewhere did not move it");
+        assertNull(session.trains().getLocomotiveNameAt(from), "precondition: placing the train elsewhere did not move it");
 
         assertNull(session.stations().getPointProperty(from, "arrivedFrom"),
             "the square the train was moved off still records which side it came in by - the next train placed there"

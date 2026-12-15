@@ -88,7 +88,7 @@ public class testAnImportedFacingGuessCanStart
 
         assertNotNull(mainA, "precondition: the frozen railway has no BottomMainA");
 
-        Set<Side> mayArrive = session.homeFacingsFor(mainA);
+        Set<Side> mayArrive = session.trains().homeFacingsFor(mainA);
 
         List<Side> inBuildOrder = new ArrayList<>(session.stations().facingsFor(mainA).values());
 
@@ -121,13 +121,13 @@ public class testAnImportedFacingGuessCanStart
 
         SessionImport.LegacyImport imported = session.imports().importLegacy(legacy);
 
-        Side guessed = session.getFacing(mainA);
+        Side guessed = session.trains().getFacing(mainA);
 
         assertNotNull(guessed, "precondition: the import did not place the train at BottomMainA, or invented no facing");
         assertTrue(imported.facingsInvented == 1, "precondition: the import did not count its guess");
 
         // Asked of the finished setup: a way trains may arrive is a question about where the train will stand.
-        mayArrive = session.homeFacingsFor(mainA);
+        mayArrive = session.trains().homeFacingsFor(mainA);
 
         assertTrue(mayArrive.contains(guessed), "the import guessed the train at BottomMainA faces " + guessed + ", a way"
             + " trains may not arrive there - the build honours it, so the train stands where autonomy will not start"
@@ -169,11 +169,11 @@ public class testAnImportedFacingGuessCanStart
         assertTrue(session.stations().isMustTurnAround(mainA), "precondition: the import did not mark BottomMainA a square trains"
             + " turn around at");
 
-        Side guessed = session.getFacing(mainA);
+        Side guessed = session.trains().getFacing(mainA);
 
         assertNotNull(guessed, "precondition: the import did not place the train at BottomMainA, or invented no facing");
 
-        java.util.Set<Side> mayArrive = session.homeFacingsFor(mainA);
+        java.util.Set<Side> mayArrive = session.trains().homeFacingsFor(mainA);
 
         assertTrue(mayArrive.contains(guessed), "at BottomMainA, a terminus now with arrivals from the east barred, the"
             + " import guessed the train faces " + guessed + " - asked before the same import marked the square, of"
@@ -231,9 +231,9 @@ public class testAnImportedFacingGuessCanStart
                 // NOT SPLIT: one Point, with no facing to give (Tunnel, on a fresh upgrade).
                 if (session.stations().facingsFor(tile).isEmpty())
                 {
-                    assertTrue(session.getFacing(tile) == null && !imported.facingsNotHeld.contains(each.getKey()),
+                    assertTrue(session.trains().getFacing(tile) == null && !imported.facingsNotHeld.contains(each.getKey()),
                         "the import gave " + each.getKey() + ", a square not split into copies, a facing or a report: "
-                        + session.getFacing(tile) + ", " + imported.facingsNotHeld);
+                        + session.trains().getFacing(tile) + ", " + imported.facingsNotHeld);
 
                     continue;
                 }
@@ -249,8 +249,8 @@ public class testAnImportedFacingGuessCanStart
                     continue;
                 }
 
-                assertTrue(each.getValue() == session.getFacing(tile), "the train the 2.8.1 file stands on "
-                    + each.getKey() + " was imported facing " + session.getFacing(tile) + ", and the file's edges from"
+                assertTrue(each.getValue() == session.trains().getFacing(tile), "the train the 2.8.1 file stands on "
+                    + each.getKey() + " was imported facing " + session.trains().getFacing(tile) + ", and the file's edges from"
                     + " there all lead " + each.getValue() + " - the only way 2.8.1 drove it (REG4-A1).  Its copies: "
                     + session.stations().facingsFor(tile) + "; the next named squares by each side: " + nextByEachSide(session, tile)
                     + "; guessed: " + imported.facingsInvented);
@@ -259,7 +259,7 @@ public class testAnImportedFacingGuessCanStart
             assertTrue(imported.facingsInvented == 0, "every facing the file states was read, and the import still says"
                 + " it guessed " + imported.facingsInvented);
 
-            assertTrue(session.getFacing(r1) == Side.N, "precondition of the claim's point: TopMainR1 holds the file's"
+            assertTrue(session.trains().getFacing(r1) == Side.N, "precondition of the claim's point: TopMainR1 holds the file's"
                 + " facing on a fresh upgrade, and was not checked above");
         }
         finally
@@ -300,9 +300,9 @@ public class testAnImportedFacingGuessCanStart
 
             TileKey inter = tileNamed(session, "TopMainR1Inter");
 
-            assertTrue(session.stations().facingsFor(inter).containsValue(Side.E) && session.getFacing(inter) == Side.E,
+            assertTrue(session.stations().facingsFor(inter).containsValue(Side.E) && session.trains().getFacing(inter) == Side.E,
                 "the old file ran the train on TopMainR1Inter east, and after the import it stands facing "
-                + session.getFacing(inter) + " among " + session.stations().facingsFor(inter) + " - its directions were not"
+                + session.trains().getFacing(inter) + " among " + session.stations().facingsFor(inter) + " - its directions were not"
                 + " carried onto the diagram");
 
             assertTrue(imported.facingsNotHeld.isEmpty(), "with the old file's directions carried, a facing it gives"
@@ -432,7 +432,7 @@ public class testAnImportedFacingGuessCanStart
             assertTrue(imported.facingsNotHeld.contains("TopMainR1Inter"), "with the railway drawn backwards by the"
                 + " operator, TopMainR1Inter cannot hold the east the old file ran its train, and the import does not"
                 + " say so: " + imported.facingsNotHeld + ".  Its copies: "
-                + session.stations().facingsFor(inter) + ", standing " + session.getFacing(inter) + "; the next named squares by"
+                + session.stations().facingsFor(inter) + ", standing " + session.trains().getFacing(inter) + "; the next named squares by"
                 + " each side: " + nextByEachSide(session, inter));
 
             // THE BASELINE: a diagram tuned by one direction, on a square the file's roads do not cross.

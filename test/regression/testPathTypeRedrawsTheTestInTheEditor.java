@@ -890,7 +890,7 @@ public class testPathTypeRedrawsTheTestInTheEditor
         for (TileKey tile : session.getReducer().getPoints().keySet())
         {
             if (PAGE.equals(tile.getPage()) && session.getStore().isStation(tile)
-                && session.getLocomotiveNameAt(tile) == null) return tile;
+                && session.trains().getLocomotiveNameAt(tile) == null) return tile;
         }
 
         return null;

@@ -1139,7 +1139,7 @@ public class testDiagramLooksRight
 
         for (org.traincontrol.automationui.TileGraph.TileKey station : session.captions().getLabelledStationTiles())
         {
-            if (pageName == null && session.getLocomotiveNameAt(station) == null) pageName = station.getPage();
+            if (pageName == null && session.trains().getLocomotiveNameAt(station) == null) pageName = station.getPage();
         }
 
         assertNotNull(pageName, "precondition: every captioned station has a locomotive parked at it");

@@ -36,7 +36,7 @@ import static support.Components.itemNamed;
  * none of the icon, the caption and Change Direction.  A train can also be put there (OB-350).
  *
  * MUTATION: take the setup's facing out of `DiagramMonitorDriver.recordedFacingsChanged` and the first claim fails;
- * return null from `AutonomySession.facingWhereNoCopySays` where nothing is recorded and the second does; ask the
+ * return null from `SetupTrains.facingWhereNoCopySays` where nothing is recorded and the second does; ask the
  * facings only at a bind and the third does; let the caption read the record as it stands, or the menu add it, and the
  * fourth does.
  *
@@ -152,7 +152,7 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
             assertEquals(look(Side.S).getFacing(), Side.S, "precondition: the icon does not face the facing recorded");
 
             // As a door leaves it: the record written, then the refresh every door ends with - and no rebuild
-            session.setFacing(PLATFORM, null);
+            session.trains().setFacing(PLATFORM, null);
 
             SwingUtilities.invokeAndWait(() -> ui.updateVisiblePoints());
 
@@ -250,7 +250,7 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
 
         try
         {
-            assertFalse(session.facingChoices(tunnel).isEmpty(), "precondition: Tunnel has no way out on this snapshot");
+            assertFalse(session.trains().facingChoices(tunnel).isEmpty(), "precondition: Tunnel has no way out on this snapshot");
 
             assertFalse(session.directions().getRoutes(tunnel).values().iterator().next().touches(Side.E), "precondition: Tunnel's"
                 + " track runs east");
@@ -402,7 +402,7 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
         {
             for (TileKey square : new java.util.ArrayList<>(session.getStationIndex().squares()))
             {
-                List<Side> offered = session.facingChoices(square);
+                List<Side> offered = session.trains().facingChoices(square);
 
                 if (offered.size() != 1) continue;
 
@@ -418,11 +418,11 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
                 {
                     if (track.contains(off)) continue;
 
-                    session.setFacing(square, off);
+                    session.trains().setFacing(square, off);
 
                     asked++;
 
-                    assertEquals(session.facingWhereNoCopySays(square), offered.get(0), "a train recorded facing " + off
+                    assertEquals(session.trains().facingWhereNoCopySays(square), offered.get(0), "a train recorded facing " + off
                         + " at " + square + ", whose track does not run that way and whose one way out is "
                         + offered.get(0) + ", is drawn facing elsewhere (V348D-C1)");
                 }
@@ -452,7 +452,7 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
 
         try
         {
-            List<Side> offered = session.facingChoices(square);
+            List<Side> offered = session.trains().facingChoices(square);
 
             assertEquals(offered.size(), 1, "TunnelRightPark does not offer one facing here: " + offered);
 
@@ -588,7 +588,7 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
 
             placeByTheDiagram();
 
-            assertEquals(session.getLocomotiveNameAt(PLATFORM), OUR_TRAIN, "precondition: the track diagram's Place did"
+            assertEquals(session.trains().getLocomotiveNameAt(PLATFORM), OUR_TRAIN, "precondition: the track diagram's Place did"
                 + " not put the train on TunnelLeftPark in the setup");
 
             assertEquals(placedOnDisk(), OUR_TRAIN, "the track diagram's Place on TunnelLeftPark, where no copy gives a"
@@ -672,7 +672,7 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
         assertEquals(standingOn(), byTheEditor[0], how + " stood the train on another Point of TunnelLeftPark,"
             + " which no track leads out of, than the editor's Place does (OB-350)");
 
-        assertEquals(session.getFacing(PLATFORM), byTheEditor[1], how + " recorded another facing on"
+        assertEquals(session.trains().getFacing(PLATFORM), byTheEditor[1], how + " recorded another facing on"
             + " TunnelLeftPark than the editor's Place does (OB-350)");
     }
 
@@ -685,7 +685,7 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
 
         assertNotNull(read.getStore().getActiveConfiguration(), "precondition: the setup on disk has no configuration");
 
-        return read.getLocomotiveNameAt(PLATFORM);
+        return read.trains().getLocomotiveNameAt(PLATFORM);
     }
 
     /**
@@ -718,10 +718,10 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
             }
         });
 
-        for (long end = System.currentTimeMillis() + 10000; !OUR_TRAIN.equals(session.getLocomotiveNameAt(PLATFORM))
+        for (long end = System.currentTimeMillis() + 10000; !OUR_TRAIN.equals(session.trains().getLocomotiveNameAt(PLATFORM))
             && System.currentTimeMillis() < end; ) Thread.sleep(50);
 
-        assertEquals(session.getLocomotiveNameAt(PLATFORM), OUR_TRAIN, "precondition: the editor's Place did not put the"
+        assertEquals(session.trains().getLocomotiveNameAt(PLATFORM), OUR_TRAIN, "precondition: the editor's Place did not put the"
             + " train on TunnelLeftPark");
 
         SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup());
@@ -732,7 +732,7 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
 
         assertNotNull(on, "precondition: the railway built from the editor's Place stands the train on no Point");
 
-        return new Object[] {on, session.getFacing(PLATFORM)};
+        return new Object[] {on, session.trains().getFacing(PLATFORM)};
     }
 
     /**
@@ -760,16 +760,16 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
             }
         });
 
-        session.placeLocomotive(PLATFORM, null);
+        session.trains().placeLocomotive(PLATFORM, null);
 
         closeOffTheWayOut(Side.S, false);
 
-        assertNull(session.getLocomotiveNameAt(PLATFORM), "precondition: the setup still places a train on"
+        assertNull(session.trains().getLocomotiveNameAt(PLATFORM), "precondition: the setup still places a train on"
             + " TunnelLeftPark");
 
         assertNull(standingOn(), "precondition: the train still stands on TunnelLeftPark");
 
-        assertEquals(session.getFacing(PLATFORM), Side.S, "precondition: the setup does not record TunnelLeftPark facing"
+        assertEquals(session.trains().getFacing(PLATFORM), Side.S, "precondition: the setup does not record TunnelLeftPark facing"
             + " south");
 
         // Every question a placement may ask, answered so nothing waits for a person
@@ -880,7 +880,7 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
 
         closeOffTheWayOut(recorded, leaveSouth);
 
-        assertEquals(session.getFacing(PLATFORM), recorded, "precondition: the setup does not record the facing given");
+        assertEquals(session.trains().getFacing(PLATFORM), recorded, "precondition: the setup does not record the facing given");
 
         Layout running = model.getAutoLayout();
 
@@ -949,14 +949,14 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
                 : road.getValue().getA() == Side.N ? Direction.TOWARD_B : Direction.TOWARD_A);
         }
 
-        session.setFacing(PLATFORM, recorded);
+        session.trains().setFacing(PLATFORM, recorded);
 
         SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup());
 
         Components.drain(8);
 
-        assertTrue(session.facingChoices(PLATFORM).isEmpty(), "precondition: TunnelLeftPark still has a way out: "
-            + session.facingChoices(PLATFORM));
+        assertTrue(session.trains().facingChoices(PLATFORM).isEmpty(), "precondition: TunnelLeftPark still has a way out: "
+            + session.trains().facingChoices(PLATFORM));
     }
 
     /**
@@ -976,14 +976,14 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
             if (copy != null) copy.setLocomotive(null);
         }
 
-        session.placeLocomotive(square, OUR_TRAIN);
-        session.setFacing(square, Side.E);
+        session.trains().placeLocomotive(square, OUR_TRAIN);
+        session.trains().setFacing(square, Side.E);
 
         SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup());
 
         Components.drain(8);
 
-        assertTrue(session.trainsOnNoPoint().containsKey(square), notOnAPoint);
+        assertTrue(session.trains().trainsOnNoPoint().containsKey(square), notOnAPoint);
 
         final DiagramMonitorDriver driver = ui.getDiagramMonitorDriver();
 

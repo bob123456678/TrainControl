@@ -108,9 +108,9 @@ public final class FrozenEditor implements AutoCloseable
         {
             session.restoreSetup(setup);
 
-            Set<String> trains = new LinkedHashSet<>(session.placementsAutonomyWillWrite().values());
+            Set<String> trains = new LinkedHashSet<>(session.trains().placementsAutonomyWillWrite().values());
 
-            trains.addAll(session.homesToPlace().values());
+            trains.addAll(session.trains().homesToPlace().values());
 
             ui.rebuildRunningLayoutFromSetup(false, trains);
 

@@ -956,7 +956,7 @@ public class testTheTailIsPickedOnTheDiagram
                 return null;
             }, true);
 
-            assertNotNull(ui.getAutonomySession().getArrivedAlong(tile[0]), "the answer was dropped when another"
+            assertNotNull(ui.getAutonomySession().trains().getArrivedAlong(tile[0]), "the answer was dropped when another"
                 + " configuration was loaded in the wait, though the train stands there as it did (TDD5-C1: \"Follow the"
                 + " train.\")");
 
@@ -1047,7 +1047,7 @@ public class testTheTailIsPickedOnTheDiagram
         {
             final TileKey tile = ui.getAutonomySession().getStationIndex().squareOf("Tunnel (southbound)");
 
-            ui.getAutonomySession().setFacing(tile, null);
+            ui.getAutonomySession().trains().setFacing(tile, null);
 
             // A HEADING CHOSEN AT THE LANDING, as the paste door's own question leaves it.
             facingField().set(ui.diagramLocGestures(), org.traincontrol.automationui.TilePorts.Side.S);
@@ -1060,7 +1060,7 @@ public class testTheTailIsPickedOnTheDiagram
                 return null;
             }, false);
 
-            assertNotNull(ui.getAutonomySession().getFacing(tile), "a paste whose tail answer was dropped recorded no"
+            assertNotNull(ui.getAutonomySession().trains().getFacing(tile), "a paste whose tail answer was dropped recorded no"
                 + " facing - it waited for the answer, which only the road should (TDU3-C1)");
         }
         finally
@@ -1256,7 +1256,7 @@ public class testTheTailIsPickedOnTheDiagram
     public void testTheOtherDoorsKeepTheLateAnswerRules() throws Exception
     {
         String[][] doors = {
-            {PASTE_DOOR, "session.setFacing(tile,", "if (!setupStands) return;"}};
+            {PASTE_DOOR, "session.trains().setFacing(tile,", "if (!setupStands) return;"}};
 
         // At each door: the facing before the question, and the door's own save guarded.
         for (String[] door : doors)
@@ -1507,7 +1507,7 @@ public class testTheTailIsPickedOnTheDiagram
 
             final java.util.concurrent.atomic.AtomicBoolean pasted = pasteAtTunnelFromTheNorth(train, other, tunnel);
 
-            String roadBefore = ui.getAutonomySession().getArrivedAlong(tunnel);
+            String roadBefore = ui.getAutonomySession().trains().getArrivedAlong(tunnel);
 
             // THE EDITOR, OPENED WHILE THE QUESTION WAITS.
             javax.swing.SwingUtilities.invokeLater(() -> ui.editorWindows().openAutonomyEditorOnPage(tunnel.getPage()));
@@ -1544,7 +1544,7 @@ public class testTheTailIsPickedOnTheDiagram
 
             awaitAnswered(pasted);
 
-            assertEquals(ui.getAutonomySession().getArrivedAlong(tunnel), roadBefore, "TunnelPre, clicked after an editor"
+            assertEquals(ui.getAutonomySession().trains().getArrivedAlong(tunnel), roadBefore, "TunnelPre, clicked after an editor"
                 + " was opened in the wait, was written into the setup the editor holds a copy of - its Cancel would take it"
                 + " back out (RLU-C9)");
 

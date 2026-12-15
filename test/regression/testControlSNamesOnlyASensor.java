@@ -82,7 +82,7 @@ public class testControlSNamesOnlyASensor
             "the reduced layout has no Points at all, so this test cannot tell a sensor from anything"
             + " else and would pass whatever the rule did");
 
-        assertTrue(session.canBeNamed(sensor),
+        assertTrue(session.trains().canBeNamed(sensor),
             "Control+S refuses to name " + sensor + ", which IS a sensor square and is exactly what the"
             + " shortcut is for. The right-click menu offers Rename here");
     }
@@ -115,7 +115,7 @@ public class testControlSNamesOnlyASensor
             "every drawn tile on this layout is a Point, so there is no plain track to test the rule"
             + " against and this would pass however the rule behaved");
 
-        assertFalse(session.canBeNamed(plain),
+        assertFalse(session.trains().canBeNamed(plain),
             "Control+S offers to name " + plain + ", which is plain track and not a sensor. The"
             + " right-click menu does not offer Rename there, because a name written on track the"
             + " reducer has no Point for is held by nothing and read by nobody (MT-313)");

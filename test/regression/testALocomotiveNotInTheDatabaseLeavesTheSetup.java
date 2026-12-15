@@ -116,7 +116,7 @@ public class testALocomotiveNotInTheDatabaseLeavesTheSetup
             final AutonomySession session = ui[0].getAutonomySession();
 
             // GONE FROM THE SETUP: the train, its facing and arrival, its home, its name on the list
-            assertNull(session.getLocomotiveNameAt(STANDS), "the setup still stands " + GONE + ", a locomotive the database"
+            assertNull(session.trains().getLocomotiveNameAt(STANDS), "the setup still stands " + GONE + ", a locomotive the database"
                 + " does not hold, at " + STANDS + " after the start loaded it");
             assertNull(session.stations().getPointProperty(STANDS, "home"), "the setup still homes " + GONE + " at " + STANDS);
             assertNull(session.stations().getPointProperty(STANDS, "arrivedFrom"), "the setup kept the arrival of a train it no longer"
@@ -142,15 +142,15 @@ public class testALocomotiveNotInTheDatabaseLeavesTheSetup
                 + " (OB-349)");
             assertNull(ui[0].stationCaptions().autonomyCaptionTextAt(STANDS), "the editor's caption at " + STANDS + " still names a train");
             assertNull(ui[0].stationCaptions().autonomyHomeAt(STANDS), "the home caption at " + STANDS + " still names " + GONE);
-            assertFalse(session.tilesWithALocomotive().contains(STANDS), "the setup's placements still include " + STANDS);
-            assertFalse(session.placementsAutonomyWillWrite().containsValue(GONE), "a build would still place " + GONE);
+            assertFalse(session.trains().tilesWithALocomotive().contains(STANDS), "the setup's placements still include " + STANDS);
+            assertFalse(session.trains().placementsAutonomyWillWrite().containsValue(GONE), "a build would still place " + GONE);
 
             // THE REST OF THE SQUARE KEPT, and a train the database does hold untouched
             assertTrue(session.getStore().getPointName(STANDS) != null && session.getStore().isStation(STANDS),
                 "the station at " + STANDS + " lost its name or stopped being a station with the train");
             assertEquals(session.stations().getPointProperty(STANDS, "maxTrainLength"), stands.opt("maxTrainLength"),
                 "the station at " + STANDS + " lost its maximum train length with the train");
-            assertEquals(session.getLocomotiveNameAt(KEPT), "2-8-4 3505 SP", "a train the database holds was taken off "
+            assertEquals(session.trains().getLocomotiveNameAt(KEPT), "2-8-4 3505 SP", "a train the database holds was taken off "
                 + KEPT);
             assertEquals(session.stations().getPointProperty(KEPT, "home"), "2-8-4 3505 SP", "a home the database holds was taken"
                 + " off " + KEPT);
@@ -183,7 +183,7 @@ public class testALocomotiveNotInTheDatabaseLeavesTheSetup
             // AN ORDINARY RELOAD, of a configuration given a home the database does not hold since
             final String later = "OB-349 Later";
 
-            SwingUtilities.invokeAndWait(() -> session.setHome(STANDS, later));
+            SwingUtilities.invokeAndWait(() -> session.trains().setHome(STANDS, later));
 
             int reloadBefore = loggedEntries().size();
 
@@ -207,14 +207,14 @@ public class testALocomotiveNotInTheDatabaseLeavesTheSetup
             assertEquals(dialogs.naming(GONE).size(), 1, "the reload showed " + GONE + " again: " + dialogs.naming(GONE));
 
             // AND NOTHING AGAINST AN EMPTY DATABASE, which a missing or unread one would look like
-            java.util.Map<TileKey, String> standing = new java.util.LinkedHashMap<>(session.placementsAutonomyWillWrite());
+            java.util.Map<TileKey, String> standing = new java.util.LinkedHashMap<>(session.trains().placementsAutonomyWillWrite());
 
             assertFalse(standing.isEmpty(), "precondition: no train stands in the setup");
 
-            assertTrue(session.forgetLocomotivesNotIn("Main", java.util.Collections.<String>emptySet()).isEmpty(),
+            assertTrue(session.trains().forgetLocomotivesNotIn("Main", java.util.Collections.<String>emptySet()).isEmpty(),
                 "an empty database took trains out of the setup");
 
-            assertEquals(session.placementsAutonomyWillWrite(), standing, "an empty database changed the setup");
+            assertEquals(session.trains().placementsAutonomyWillWrite(), standing, "an empty database changed the setup");
         }
         finally
         {

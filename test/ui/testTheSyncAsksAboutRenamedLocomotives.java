@@ -1941,7 +1941,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
             SwingUtilities.invokeAndWait(() ->
             {
                 ui.getAutonomySession().captions().setCaption(station, station);
-                ui.getAutonomySession().placeLocomotive(station, train.getName());
+                ui.getAutonomySession().trains().placeLocomotive(station, train.getName());
                 rig.model.getAutoLayout().moveLocomotive(train.getName(),
                     ui.getAutonomySession().stations().facingsFor(station).keySet().iterator().next(), false);
                 ui.showLayoutTab();

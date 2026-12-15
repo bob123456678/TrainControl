@@ -134,9 +134,9 @@ public class testFacingFollowsTheTrack
                 name + " no longer carries the track the expected facing was worked out from");
 
             // Every line, not the first one that disagrees: one wrong square is a square, five wrong squares is a rule.
-            if (!session.facingChoices(tile).equals(line[2]))
+            if (!session.trains().facingChoices(tile).equals(line[2]))
             {
-                disagreed.add(name + " offers " + session.facingChoices(tile)
+                disagreed.add(name + " offers " + session.trains().facingChoices(tile)
                     + " and the table says " + line[2]);
             }
         }
@@ -184,7 +184,7 @@ public class testFacingFollowsTheTrack
 
         for (TileKey tile : session.getReducer().getPoints().keySet())
         {
-            List<Side> offered = session.facingChoices(tile);
+            List<Side> offered = session.trains().facingChoices(tile);
 
             if (offered.isEmpty()) continue;
 

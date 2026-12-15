@@ -111,10 +111,10 @@ public class testTheFacingMenuIsAboutTheTrainThere
 
                 if (at == null || model.getLayout(at.getPage()) == null) continue;
 
-                if (!loc.getName().equals(session.getLocomotiveNameAt(at))) continue;
+                if (!loc.getName().equals(session.trains().getLocomotiveNameAt(at))) continue;
 
                 // Two exactly: Change Direction is then one click to the other (FR-181)
-                if (session.facingChoices(at).size() != 2) continue;
+                if (session.trains().facingChoices(at).size() != 2) continue;
 
                 square = at;
                 copy = point;
@@ -144,18 +144,18 @@ public class testTheFacingMenuIsAboutTheTrainThere
             if (onTheRailway == null) throw new AssertionError("every locomotive is placed somewhere");
 
             // After a run: the railway has T where the setup still has P.
-            Side recordedWas = session.getFacing(square);
+            Side recordedWas = session.trains().getFacing(square);
 
             running.moveLocomotive(null, copy.getName(), false);
 
             assertTrue(running.moveLocomotive(onTheRailway, copy.getName(), false), "precondition: could not stand "
                 + onTheRailway + " on " + copy.getName());
 
-            Side facingWas = session.facingOnTheRailway(square, running);
+            Side facingWas = session.trains().facingOnTheRailway(square, running);
 
             Side turnTo = null;
 
-            for (Side side : session.facingChoices(square))
+            for (Side side : session.trains().facingChoices(square))
             {
                 if (side != facingWas) turnTo = side;
             }
@@ -205,7 +205,7 @@ public class testTheFacingMenuIsAboutTheTrainThere
                 + " in the Facing menu did not turn " + onTheRailway + ", the train the railway has at " + square
                 + " - it stands on " + where.getName() + " (TDY4-C5)");
 
-            assertEquals(session.getFacing(square), recordedWas, "turning " + onTheRailway + " rewrote the facing the"
+            assertEquals(session.trains().getFacing(square), recordedWas, "turning " + onTheRailway + " rewrote the facing the"
                 + " setup records for " + inTheSetup + ", a train the railway does not have there");
         }
         finally
@@ -252,7 +252,7 @@ public class testTheFacingMenuIsAboutTheTrainThere
 
             for (TileKey tile : session.getGraph().getTiles().keySet())
             {
-                if (model.getLayout(tile.getPage()) == null || !session.facingChoices(tile).isEmpty()) continue;
+                if (model.getLayout(tile.getPage()) == null || !session.trains().facingChoices(tile).isEmpty()) continue;
 
                 if (!session.getStationIndex().pointNamesAt(tile).isEmpty()) continue;
 
@@ -281,9 +281,9 @@ public class testTheFacingMenuIsAboutTheTrainThere
 
             assertNotNull(named, "precondition: every locomotive is placed somewhere");
 
-            session.placeLocomotive(square, named);
+            session.trains().placeLocomotive(square, named);
 
-            assertEquals(session.getLocomotiveNameAt(square), named, "precondition: " + named + " was not placed on "
+            assertEquals(session.trains().getLocomotiveNameAt(square), named, "precondition: " + named + " was not placed on "
                 + square);
 
             final LayoutDiagram page = model.getLayout(square.getPage());
@@ -404,7 +404,7 @@ public class testTheFacingMenuIsAboutTheTrainThere
                 + " could be read");
 
             // On its way: what the label reads
-            shown = session.facingOnTheRailway(square, running);
+            shown = session.trains().facingOnTheRailway(square, running);
         }
         finally
         {
@@ -485,7 +485,7 @@ public class testTheFacingMenuIsAboutTheTrainThere
                     + " claim taken - alive " + run.isAlive() + ", state " + run.getState() + ", claim "
                     + taking.containsKey(loc));
 
-                Thread reading = new Thread(() -> shown[0] = session.facingOnTheRailway(where, running));
+                Thread reading = new Thread(() -> shown[0] = session.trains().facingOnTheRailway(where, running));
 
                 reading.setDaemon(true);
 
@@ -566,9 +566,9 @@ public class testTheFacingMenuIsAboutTheTrainThere
             assertTrue(loc.getSpeed() > 0 && running.getActiveLocomotives().containsKey(loc), "precondition: "
                 + train + " is not on its way from " + approach.getName() + " to " + turning.getName());
 
-            SwingUtilities.invokeAndWait(() -> flipped[0] = session.flipFacing(trainName, running));
+            SwingUtilities.invokeAndWait(() -> flipped[0] = session.trains().flipFacing(trainName, running));
 
-            written = session.getFacing(square);
+            written = session.trains().getFacing(square);
         }
         finally
         {
@@ -614,7 +614,7 @@ public class testTheFacingMenuIsAboutTheTrainThere
 
             java.util.Map<String, Side> facings = session.getStationIndex().facingsAt(tile);
 
-            if (twoFacings && session.facingChoices(tile).size() != 2) continue;
+            if (twoFacings && session.trains().facingChoices(tile).size() != 2) continue;
 
             for (String t : session.getStationIndex().pointNamesAt(tile))
             {
@@ -644,7 +644,7 @@ public class testTheFacingMenuIsAboutTheTrainThere
                         {
                             TileKey from = session.getStationIndex().squareOf(a.getName());
 
-                            if (from == null || session.facingChoices(from).size() == 2) continue;
+                            if (from == null || session.trains().facingChoices(from).size() == 2) continue;
                         }
 
                         found.turning = tp;

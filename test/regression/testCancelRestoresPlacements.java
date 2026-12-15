@@ -53,7 +53,7 @@ public class testCancelRestoresPlacements
         // The editor deleting that square
         session.forgetTiles(Collections.singletonList(sensor));
 
-        assertNull(session.getLocomotiveNameAt(sensor),
+        assertNull(session.trains().getLocomotiveNameAt(sensor),
             "the delete did not take the placement, so this test is not exercising the case");
 
         // Cancel
@@ -63,7 +63,7 @@ public class testCancelRestoresPlacements
             "the station did not come back - this half has always worked, so a failure here means "
             + "the restore did not run at all");
 
-        assertEquals(session.getLocomotiveNameAt(sensor), "BR 218",
+        assertEquals(session.trains().getLocomotiveNameAt(sensor), "BR 218",
             "the STATION came back and the LOCOMOTIVE did not, which is exactly what MT-072 "
             + "reports: the two halves of a square are stored in different files and only one of "
             + "them is being put back");
@@ -94,7 +94,7 @@ public class testCancelRestoresPlacements
 
         assertTrue(reloaded.getStore().isStation(sensor), "the station is not in the files");
 
-        assertEquals(reloaded.getLocomotiveNameAt(sensor), "BR 218",
+        assertEquals(reloaded.trains().getLocomotiveNameAt(sensor), "BR 218",
             "the placement is not in the files, so it comes back until the next reload and then "
             + "goes - which is what was reported on 18 August");
     }
@@ -118,7 +118,7 @@ public class testCancelRestoresPlacements
 
         session.stations().setPointName(sensor, "Bahnhof");
         session.getStore().setStation(sensor, true);
-        session.placeLocomotive(sensor, "BR 218");
+        session.trains().placeLocomotive(sensor, "BR 218");
 
         org.json.JSONObject asOpened = session.snapshotSetup();
 
@@ -146,7 +146,7 @@ public class testCancelRestoresPlacements
         assertTrue(reloaded.getStore().isStation(sensor),
             "the station did not survive Cancel with the session holding the emptied page");
 
-        assertEquals(reloaded.getLocomotiveNameAt(sensor), "BR 218",
+        assertEquals(reloaded.trains().getLocomotiveNameAt(sensor), "BR 218",
             "the placement did not survive Cancel - MT-072 reports exactly this, stations staying "
             + "and locomotives going");
     }
@@ -171,7 +171,7 @@ public class testCancelRestoresPlacements
         session.forgetTiles(Collections.singletonList(sensor));
         session.saveWithoutReconciling();
 
-        assertNull(session.getLocomotiveNameAt(sensor),
+        assertNull(session.trains().getLocomotiveNameAt(sensor),
             "the edit did not take, so this test is not exercising the case");
 
         // The crash: no Save, no Cancel, nothing.  A restart is a new session on the same folder.
@@ -183,7 +183,7 @@ public class testCancelRestoresPlacements
             "the unfinished edit was not noticed, so the setup would be left describing squares the "
             + "diagram never moved and the next save would prune them");
 
-        assertEquals(afterTheCrash.getLocomotiveNameAt(sensor), "BR 218",
+        assertEquals(afterTheCrash.trains().getLocomotiveNameAt(sensor), "BR 218",
             "the placement did not come back after a crash mid-edit");
 
         assertTrue(afterTheCrash.getStore().isStation(sensor),
@@ -213,7 +213,7 @@ public class testCancelRestoresPlacements
 
         assertTrue(session.beginEditSession(), "the note was not written, so nothing below tests it");
 
-        assertEquals(session.getLocomotiveNameAt(sensor), "BR 218",
+        assertEquals(session.trains().getLocomotiveNameAt(sensor), "BR 218",
             "precondition: the note has to name a locomotive for a rename to reach");
 
         // The rename, through the door TrainControlUI uses.
@@ -228,7 +228,7 @@ public class testCancelRestoresPlacements
         assertTrue(afterTheCrash.revertUnfinishedEdit(),
             "the unfinished edit was not noticed, so this test is not exercising the case");
 
-        assertEquals(afterTheCrash.getLocomotiveNameAt(sensor), "BR 218 II",
+        assertEquals(afterTheCrash.trains().getLocomotiveNameAt(sensor), "BR 218 II",
             "the revert put the PRE-RENAME name back on the square, and saved it.  A configuration "
             + "naming a locomotive that is not in the database is refused by parseAuto, which "
             + "invalidates the whole layout - so renaming a locomotive with the editor open armed "
@@ -298,7 +298,7 @@ public class testCancelRestoresPlacements
             "a saved edit was treated as unfinished, so the next start would undo what the user just "
             + "saved");
 
-        assertNull(afterSave.getLocomotiveNameAt(sensor),
+        assertNull(afterSave.trains().getLocomotiveNameAt(sensor),
             "the saved edit was reverted anyway");
 
         // Ending two: Cancel, which puts the setup back itself and then closes the session.
@@ -362,7 +362,7 @@ public class testCancelRestoresPlacements
             assertFalse(restarted.revertUnfinishedEdit(),
                 "a note this build cannot use was applied anyway: " + bad);
 
-            assertEquals(restarted.getLocomotiveNameAt(sensor), "BR 218",
+            assertEquals(restarted.trains().getLocomotiveNameAt(sensor), "BR 218",
                 "the setup was damaged by a note that could not be used: " + bad);
 
             assertTrue(restarted.getStore().isStation(sensor),
@@ -399,7 +399,7 @@ public class testCancelRestoresPlacements
 
         beforehand.open(Arrays.asList(pageOnDisk()));
 
-        assertEquals(beforehand.getLocomotiveNameAt(sensor), "BR 218",
+        assertEquals(beforehand.trains().getLocomotiveNameAt(sensor), "BR 218",
             "the fixture did not reach the disk, so this test would pass without deleting anything");
 
         assertTrue(session.beginEditSession(), "the note was not written, so nothing below tests it");
@@ -413,7 +413,7 @@ public class testCancelRestoresPlacements
         assertFalse(restarted.revertUnfinishedEdit(),
             "a deleted setup was put back by the note the editor left behind");
 
-        assertNull(restarted.getLocomotiveNameAt(sensor),
+        assertNull(restarted.trains().getLocomotiveNameAt(sensor),
             "the deleted setup came back after a restart");
 
         assertFalse(restarted.getStore().isStation(sensor),
@@ -432,9 +432,9 @@ public class testCancelRestoresPlacements
 
         session.stations().setPointName(sensor, "Bahnhof");
         session.getStore().setStation(sensor, true);
-        session.placeLocomotive(sensor, "BR 218");
+        session.trains().placeLocomotive(sensor, "BR 218");
 
-        assertEquals(session.getLocomotiveNameAt(sensor), "BR 218", "the fixture did not take");
+        assertEquals(session.trains().getLocomotiveNameAt(sensor), "BR 218", "the fixture did not take");
 
         return sensor;
     }

@@ -742,7 +742,7 @@ public class testTheLengthGuardsOnTheRealLayout
         // trains stand is working state, and a train standing on its way blocks a route this claim needs.  Put back after.
         Map<TileKey, Object[]> standing = liftEveryTrain();
 
-        session.placeLocomotive(BOTTOM_MAIN_A, "75 407 DB");
+        session.trains().placeLocomotive(BOTTOM_MAIN_A, "75 407 DB");
         session.stations().setPointProperty(BOTTOM_MAIN_A, "facing", "E");
         session.stations().setPointProperty(BOTTOM_MAIN_A, "arrivedFrom", "W");
 
@@ -1053,13 +1053,13 @@ public class testTheLengthGuardsOnTheRealLayout
     {
         Map<TileKey, Object[]> standing = new java.util.LinkedHashMap<>();
 
-        for (TileKey tile : session.tilesWithALocomotive())
+        for (TileKey tile : session.trains().tilesWithALocomotive())
         {
             standing.put(tile, new Object[] {session.stations().getPointProperty(tile, "loc"), session.stations().getPointProperty(tile, "facing"),
                 session.stations().getPointProperty(tile, "arrivedFrom"), session.stations().getPointProperty(tile, "arrivedAlong")});
         }
 
-        session.clearEveryPlacement();
+        session.trains().clearEveryPlacement();
 
         return standing;
     }
@@ -1069,7 +1069,7 @@ public class testTheLengthGuardsOnTheRealLayout
      */
     private static void putTheTrainsBack(Map<TileKey, Object[]> standing)
     {
-        session.clearEveryPlacement();
+        session.trains().clearEveryPlacement();
 
         for (Map.Entry<TileKey, Object[]> at : standing.entrySet())
         {

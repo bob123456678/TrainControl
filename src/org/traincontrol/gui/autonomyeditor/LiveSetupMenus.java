@@ -116,7 +116,7 @@ public final class LiveSetupMenus
         AutonomySession session = ui.getAutonomySession();
         Layout shown = ui.getModel() == null ? null : ui.getModel().getAutoLayoutIfLoaded();
 
-        if (session == null || shown == null || session.trainOnTheRailway(tile, shown) == null) return false;
+        if (session == null || shown == null || session.trains().trainOnTheRailway(tile, shown) == null) return false;
 
         if (tileMenu(tile) == null) return false;
 

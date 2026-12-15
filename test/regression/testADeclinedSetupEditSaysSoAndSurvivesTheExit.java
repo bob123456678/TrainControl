@@ -369,8 +369,8 @@ public class testADeclinedSetupEditSaysSoAndSurvivesTheExit
 
             Components.drain(3);
 
-            assertEquals(session.getLocomotiveNameAt(square), train, "precondition: " + train + " is not recorded on"
-                + " BottomMainB, where it stands: " + session.trainsOnNoPoint());
+            assertEquals(session.trains().getLocomotiveNameAt(square), train, "precondition: " + train + " is not recorded on"
+                + " BottomMainB, where it stands: " + session.trains().trainsOnNoPoint());
 
             org.traincontrol.automationui.TileOverlay drawn = null;
 
@@ -501,7 +501,7 @@ public class testADeclinedSetupEditSaysSoAndSurvivesTheExit
                 + " railway built before the edit took the edit away (RSA19-B1)");
 
             // AND KEPT WHAT THE RAILWAY OWNS: where the run left the train, and the settings it holds
-            assertEquals(session.getLocomotiveNameAt(org.traincontrol.automationui.AutonomyCompanionStore.parseTileKey(
+            assertEquals(session.trains().getLocomotiveNameAt(org.traincontrol.automationui.AutonomyCompanionStore.parseTileKey(
                 toSquare)), train, "the fold while the setup is newer wrote nothing of where the run left " + train
                 + " (RSA20-A1)");
 

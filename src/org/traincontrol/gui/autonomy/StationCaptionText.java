@@ -68,7 +68,7 @@ public final class StationCaptionText
         AutonomySession session = this.ui.getAutonomySession();
 
         // The session knows the shape of a placement, which is a JSONObject, not a plain string.
-        return session == null ? null : session.getLocomotiveNameAt(station);
+        return session == null ? null : session.trains().getLocomotiveNameAt(station);
     }
 
     /** Which locomotive LIVES at a square, not which is standing on it (MT-261); null with no home or no setup. */
@@ -152,7 +152,7 @@ public final class StationCaptionText
         AutonomySession session = this.ui.getAutonomySession();
 
         // Only a facing the track runs (OB-348); the icon cannot be drawn along any other
-        return session == null || square == null ? "" : arrow(session.recordedFacingAlongTheTrack(square));
+        return session == null || square == null ? "" : arrow(session.trains().recordedFacingAlongTheTrack(square));
     }
 
     /** A space and the side's arrow, or "" for none. */
@@ -210,7 +210,7 @@ public final class StationCaptionText
         if (session == null || at == null) return facingArrow(square);
 
         // Through the session, so this and the facing menu agree (OB-181); asked, not built (Unload left it empty).
-        TilePorts.Side facing = session.facingOnTheRailway(square,
+        TilePorts.Side facing = session.trains().facingOnTheRailway(square,
             this.ui.getModel() == null ? null : this.ui.getModel().getAutoLayoutIfLoaded());
 
         // A crowded square speaks for the copy handed in, not for the first occupied one.

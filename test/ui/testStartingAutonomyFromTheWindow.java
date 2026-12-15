@@ -102,7 +102,7 @@ public class testStartingAutonomyFromTheWindow
             session.restoreSetup(asOpened);
 
             ui.rebuildRunningLayoutFromSetup(false, new java.util.LinkedHashSet<>(
-                session.placementsAutonomyWillWrite().values()));
+                session.trains().placementsAutonomyWillWrite().values()));
 
             return null;
         });
@@ -2652,7 +2652,7 @@ public class testStartingAutonomyFromTheWindow
     /** A square with a train standing on it, on any page. */
     private static TileKey aStationWithATrain()
     {
-        for (TileKey tile : session.placementsAutonomyWillWrite().keySet()) return tile;
+        for (TileKey tile : session.trains().placementsAutonomyWillWrite().keySet()) return tile;
 
         throw new AssertionError("precondition: no train stands on the frozen railway");
     }

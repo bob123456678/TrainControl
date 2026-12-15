@@ -110,7 +110,7 @@ public class testARunLeavesItsStateBehind
     {
         AutonomySession session = scenario.getSession();
 
-        session.placeLocomotive(west(), TRAIN);
+        session.trains().placeLocomotive(west(), TRAIN);
 
         // AUTONOMY LEAVES THE BRANCH ALONE, so every journey over the switch sets it straight; it starts turned
         session.stations().setAutoDestination(branch(), false);
@@ -166,14 +166,14 @@ public class testARunLeavesItsStateBehind
 
         reread.open(scenario.getPages());
 
-        savedPlacements = reread.placementsAutonomyWillWrite();
+        savedPlacements = reread.trains().placementsAutonomyWillWrite();
         savedFacing = reread.facingOf(TRAIN);
 
         Point stands = autonomy.getLocomotiveLocation(train);
 
         TileKey square = stands == null ? null : reread.getStationIndex().squareOf(stands.getName());
 
-        savedAt = square == null ? null : reread.getLocomotiveNameAt(square);
+        savedAt = square == null ? null : reread.trains().getLocomotiveNameAt(square);
 
         // AND BUILT AGAIN from what was read back, as the next start-up builds it
         scenario.getModel().parseAuto(reread.buildConfiguration());
@@ -188,9 +188,9 @@ public class testARunLeavesItsStateBehind
     {
         AutonomySession session = scenario.getSession();
 
-        session.placeLocomotive(west(), TRAIN);
+        session.trains().placeLocomotive(west(), TRAIN);
         session.stations().setAutoDestination(branch(), true);
-        session.setHome(branch(), TRAIN);
+        session.trains().setHome(branch(), TRAIN);
 
         homeRun = scenario.build();
 
@@ -240,7 +240,7 @@ public class testARunLeavesItsStateBehind
 
         reread.open(scenario.getPages());
 
-        savedAfterHome = reread.placementsAutonomyWillWrite();
+        savedAfterHome = reread.trains().placementsAutonomyWillWrite();
     }
 
     @AfterClass(alwaysRun = true)

@@ -668,7 +668,7 @@ public final class StandingTrains
 
     /**
      * Whether a Point is a copy trains pass through without turning.  The build emits the turning copy of a square as a
-     * terminus, so this tells a plain copy from its turning twin (as `AutonomySession.copyFacing` and `placementCopy`
+     * terminus, so this tells a plain copy from its turning twin (as `SetupTrains.copyFacing` and `placementCopy`
      * do).
      */
     private static boolean isPlainCopy(Point point)

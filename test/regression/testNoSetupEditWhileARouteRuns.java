@@ -2068,7 +2068,7 @@ public class testNoSetupEditWhileARouteRuns
 
             TileKey square = session.getStationIndex().squareOf(point.getName());
 
-            if (square != null && session.facingChoices(square).size() == 2) return point;
+            if (square != null && session.trains().facingChoices(square).size() == 2) return point;
         }
 
         throw new AssertionError("no train stands on a square with two facings");

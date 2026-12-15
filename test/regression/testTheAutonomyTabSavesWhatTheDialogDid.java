@@ -68,7 +68,7 @@ public class testTheAutonomyTabSavesWhatTheDialogDid
         // Its heading and tail, as a placement door records them: the dialog wrote them where they were missing
         SwingUtilities.invokeAndWait(() ->
         {
-            session.setFacing(square, org.traincontrol.automationui.TilePorts.Side.E);
+            session.trains().setFacing(square, org.traincontrol.automationui.TilePorts.Side.E);
             session.setArrivedFrom(square, "W");
         });
 

@@ -2473,11 +2473,11 @@ public class testStationSettingsWindow
             for (TileKey each : session.getReducer().getPoints().keySet())
             {
                 if (PAGE.equals(each.getPage()) && session.getStore().isStation(each)
-                    && session.getLocomotiveNameAt(each) != null) return each;
+                    && session.trains().getLocomotiveNameAt(each) != null) return each;
             }
             throw new AssertionError("precondition: no station with a train on " + PAGE);
         });
-        String standing = Components.onTheEventThread(() -> session.getLocomotiveNameAt(square));
+        String standing = Components.onTheEventThread(() -> session.trains().getLocomotiveNameAt(square));
         List<String> placed = placedTrains();
         String home = placed.stream().filter(name -> !name.equals(standing)).findFirst().get();
         String driven = model.getLocList().stream().filter(name -> !placed.contains(name)).findFirst().get();
@@ -2989,7 +2989,7 @@ public class testStationSettingsWindow
         Components.onTheEventThread(() ->
         {
             session.stations().setPointProperty(square, "home", null);
-            for (TileKey each : session.getReducer().getPoints().keySet()) session.placeLocomotive(each, null);
+            for (TileKey each : session.getReducer().getPoints().keySet()) session.trains().placeLocomotive(each, null);
             return null;
         });
 
@@ -3582,7 +3582,7 @@ public class testStationSettingsWindow
 
         Components.onTheEventThread(() ->
         {
-            session.setHome(square, train);
+            session.trains().setHome(square, train);
             session.stations().setWhichTrains(square, WhichTrains.ALL, Arrays.asList(train));
 
             return null;
@@ -3974,8 +3974,8 @@ public class testStationSettingsWindow
 
                 if (PAGE.equals(each.getPage()) && session.getStore().isStation(each) && !session.stations().isTurnAround(each)
                     && session.getStore().getPointName(each) != null && session.stations().isAutoDestination(each)
-                    && !session.placementsAutonomyWillWrite().containsKey(each)
-                    && !session.homesToPlace().containsKey(each) && road != null && road.getA().opposite() == road.getB())
+                    && !session.trains().placementsAutonomyWillWrite().containsKey(each)
+                    && !session.trains().homesToPlace().containsKey(each) && road != null && road.getA().opposite() == road.getB())
                 {
                     return each;
                 }
@@ -4554,8 +4554,8 @@ public class testStationSettingsWindow
             {
                 TileKey square = squares.next();
 
-                while (session.getLocomotiveNameAt(square) != null && squares.hasNext()) square = squares.next();
-                session.placeLocomotive(square, each);
+                while (session.trains().getLocomotiveNameAt(square) != null && squares.hasNext()) square = squares.next();
+                session.trains().placeLocomotive(square, each);
             }
             return null;
         });
@@ -9018,9 +9018,9 @@ public class testStationSettingsWindow
                 }
             }
 
-            Set<String> trains = new LinkedHashSet<>(session.placementsAutonomyWillWrite().values());
+            Set<String> trains = new LinkedHashSet<>(session.trains().placementsAutonomyWillWrite().values());
 
-            trains.addAll(session.homesToPlace().values());
+            trains.addAll(session.trains().homesToPlace().values());
 
             ui.rebuildRunningLayoutFromSetup(false, trains);
 
@@ -10222,7 +10222,7 @@ public class testStationSettingsWindow
         final List<String> kept = java.util.Collections.singletonList(model.getLocList().get(1));
         Components.onTheEventThread(() ->
         {
-            ui.getAutonomySession().setHome(square, home);
+            ui.getAutonomySession().trains().setHome(square, home);
             ui.getAutonomySession().stations().setWhichTrains(square, WhichTrains.BLACKLIST, kept);
             return null;
         });
@@ -10251,7 +10251,7 @@ public class testStationSettingsWindow
             putAwayAHandOver(window);
             Components.onTheEventThread(() ->
             {
-                ui.getAutonomySession().setHome(square, null);
+                ui.getAutonomySession().trains().setHome(square, null);
                 return null;
             });
             frozen.putBack();

@@ -792,7 +792,7 @@ public class testThePlatformNoticeKnowsWhatATrainIsRefusedAt extends AutonomySes
 
         session.stations().setStation(berth, true);
         session.stations().setPointProperty(berth, org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
-        session.setHome(berth, "Test Loc");
+        session.trains().setHome(berth, "Test Loc");
         session.rebuild();
 
         String key = org.traincontrol.automationui.AutonomyChecks.HOME_NEEDS_REVERSIBLE;

@@ -370,7 +370,7 @@ public class testAPastedTrainKeepsItsDirection
 
         try
         {
-            session.setHome(somewhere, train);
+            session.trains().setHome(somewhere, train);
 
             java.util.Map<TileKey, java.util.List<String>> second = copiesBySquare();
 
@@ -395,7 +395,7 @@ public class testAPastedTrainKeepsItsDirection
         }
         finally
         {
-            session.setHome(somewhere, wasHome == null ? null : String.valueOf(wasHome));
+            session.trains().setHome(somewhere, wasHome == null ? null : String.valueOf(wasHome));
         }
     }
 
@@ -1010,13 +1010,13 @@ public class testAPastedTrainKeepsItsDirection
             String loc = point.getCurrentLocomotive() == null ? "-"
                 : point.getCurrentLocomotive().getName();
 
-            if ("-".equals(loc) && session.getFacing(square) == null
+            if ("-".equals(loc) && session.trains().getFacing(square) == null
                 && session.getArrivedFrom(square) == null)
             {
                 continue;
             }
 
-            out.put(point.getName(), loc + "/" + session.getFacing(square) + "/"
+            out.put(point.getName(), loc + "/" + session.trains().getFacing(square) + "/"
                 + session.getArrivedFrom(square));
         }
 
@@ -1052,14 +1052,14 @@ public class testAPastedTrainKeepsItsDirection
     {
         model.getAutoLayout().moveLocomotive(train, pointName, false);
 
-        session.placeLocomotive(square, train);
+        session.trains().placeLocomotive(square, train);
 
-        if (side != null) session.setFacing(square, side);
+        if (side != null) session.trains().setFacing(square, side);
     }
 
     private void lift(TileKey square) throws Exception
     {
-        session.placeLocomotive(square, null);
+        session.trains().placeLocomotive(square, null);
     }
 
     private String whereTheTrainIsAfterARebuild() throws Exception

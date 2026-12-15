@@ -143,7 +143,7 @@ public class testEditorSurfaceRules
 
         // TWO, AND THE SECOND IS NOT A MENU.
         //
-        // This counted `session.setFacing(` in the whole file, so it could not tell a second copy of the
+        // This counted `session.trains().setFacing(` in the whole file, so it could not tell a second copy of the
         // facing menu - the thing it exists to catch - from a placement door that records a heading.
         // The second write is the latter: the "edit or assign locomotive" item, which was writing WHO
         // was placed and not WHICH WAY, and so left `placementCopy` to fall through to copy 0.  It was
@@ -513,7 +513,7 @@ public class testEditorSurfaceRules
 
     /** A write of a locomotive's facing through the setup, by whatever the door calls its handle on the session. */
     private static final java.util.regex.Pattern FACING_WRITE =
-        java.util.regex.Pattern.compile("(?i:session)(?:\\(\\))?\\.setFacing");
+        java.util.regex.Pattern.compile("(?i:session)(?:\\(\\))?(?:\\.trains\\(\\))?\\.setFacing");
 
     private static int count(java.util.regex.Pattern pattern, String text)
     {
@@ -1136,7 +1136,7 @@ public class testEditorSurfaceRules
     }
 
     /**
-     * The station label and the facing menu answer from `AutonomySession.facingOnTheRailway` (OB-181), which reads the
+     * The station label and the facing menu answer from `SetupTrains.facingOnTheRailway` (OB-181), which reads the
      * COPY of a split square the train stands on; the stored facing is the fallback.
      *
      * MUTATION: pointing either surface back at `getFacing(target)` alone.
@@ -1153,11 +1153,11 @@ public class testEditorSurfaceRules
             && SourceOf.withoutComments(SourceOf.declaration("final class TrainTab extends StationWindowBase.RoomyPanel"))
                 .contains("facingFacts(window.tile)"), "the facing menu or the train window works out the facing itself again");
 
-        assertTrue(panel.contains("session.facingOnTheRailway(target, showing)"),
+        assertTrue(panel.contains("session.trains().facingOnTheRailway(target, showing)"),
             "the facing menu reads the stored value again rather than the railway, so it disagrees with"
             + " the station label for every train that has moved since it was placed (OB-181)");
 
-        assertTrue(SourceOf.allCode().contains("session.facingOnTheRailway(square,"),
+        assertTrue(SourceOf.allCode().contains("session.trains().facingOnTheRailway(square,"),
             "the station label works out the facing itself again, so the two surfaces can drift apart"
             + " the way they did before");
 
@@ -1504,7 +1504,7 @@ public class testEditorSurfaceRules
     @Test
     public void testOneReaderOfAPlacement() throws Exception
     {
-        String namer = codeOf("private static String nameOfPlacedLocomotive(Object placement)");
+        String namer = codeOf("static String nameOfPlacedLocomotive(Object placement)");
 
         assertFalse(namer.contains("if (!(placement instanceof org.json.JSONObject)) return null"),
             "the occupant guard answers null for a placement stored as a bare string, so a train"
@@ -1518,7 +1518,7 @@ public class testEditorSurfaceRules
 
         String byTile = codeOf("public String getLocomotiveNameAt(TileKey tile)");
 
-        assertTrue(byTile.contains("nameOfPlacedLocomotive(stations().getPointProperty(tile, \"loc\"))"),
+        assertTrue(byTile.contains("nameOfPlacedLocomotive(owner.stations().getPointProperty(tile, \"loc\"))"),
             "the by-square reader has its own copy of the shape knowledge again. There were three"
             + " before and they did not agree; the point of the fix was that there is one (RGD-C5)");
     }

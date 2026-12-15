@@ -256,13 +256,13 @@ public class testATrainComesHomeFacingTheWayItWasHomed
         try
         {
             // The setup says it stands here facing east...
-            session.placeLocomotive(square, OUR_TRAIN);
-            session.setFacing(square, org.traincontrol.automationui.TilePorts.Side.valueOf(plainFacing));
+            session.trains().placeLocomotive(square, OUR_TRAIN);
+            session.trains().setFacing(square, org.traincontrol.automationui.TilePorts.Side.valueOf(plainFacing));
 
             // ...and on the railway it has turned, uncaptured.
             assertTrue(layout.moveLocomotive(OUR_TRAIN, twin.getName(), false), "could not stand the train on " + twin.getName());
 
-            session.setHome(square, OUR_TRAIN);
+            session.trains().setHome(square, OUR_TRAIN);
 
             assertEquals(session.stations().getPointProperty(square, org.traincontrol.automationui.AutonomyBuilder.HOME_FACING),
                 twinFacing, "the train stands on " + twin.getName() + ", facing " + twinFacing + ", and its home there was"
@@ -270,8 +270,8 @@ public class testATrainComesHomeFacingTheWayItWasHomed
         }
         finally
         {
-            session.setHome(square, null);
-            session.placeLocomotive(square, null);
+            session.trains().setHome(square, null);
+            session.trains().placeLocomotive(square, null);
             session.setRunningLayoutSource(null);
 
             layout.clearHomeLocomotives();
@@ -321,20 +321,20 @@ public class testATrainComesHomeFacingTheWayItWasHomed
         try
         {
             // The setup still says it stands here facing east...
-            session.placeLocomotive(square, OUR_TRAIN);
-            session.setFacing(square, session.stations().facingsFor(square).get(plain.getName()));
+            session.trains().placeLocomotive(square, OUR_TRAIN);
+            session.trains().setFacing(square, session.stations().facingsFor(square).get(plain.getName()));
 
             // ...and on the railway it has driven off, uncaptured.
             assertTrue(layout.moveLocomotive(OUR_TRAIN, elsewhere.getName(), false), "could not stand the train on "
                 + elsewhere.getName());
 
-            assertNull(session.knownHomeFacing(square, OUR_TRAIN), "the train stands on " + elsewhere.getName() + ","
+            assertNull(session.trains().knownHomeFacing(square, OUR_TRAIN), "the train stands on " + elsewhere.getName() + ","
                 + " and a home at BottomMainB would be saved facing the way the setup last said it faced here - the"
                 + " heading of a train that is no longer here, and nobody asked (TDY2-C4)");
         }
         finally
         {
-            session.placeLocomotive(square, null);
+            session.trains().placeLocomotive(square, null);
             session.setRunningLayoutSource(null);
 
             liftTheProbeTrainOffTheRailway();

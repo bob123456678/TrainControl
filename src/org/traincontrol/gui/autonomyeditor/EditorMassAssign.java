@@ -265,7 +265,7 @@ final class EditorMassAssign
     {
         if (editor.session == null || train == null) return null;
 
-        for (Map.Entry<TileKey, String> placed : editor.session.placementsAutonomyWillWrite().entrySet())
+        for (Map.Entry<TileKey, String> placed : editor.session.trains().placementsAutonomyWillWrite().entrySet())
         {
             if (train.equals(placed.getValue())) return placed.getKey();
         }

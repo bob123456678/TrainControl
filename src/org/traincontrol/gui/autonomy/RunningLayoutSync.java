@@ -375,7 +375,7 @@ public final class RunningLayoutSync
 
             if (setup == null || square == null) continue;
 
-            setup.placeLocomotive(square, train);
+            setup.trains().placeLocomotive(square, train);
 
             TilePorts.Side facing = null;
 
@@ -384,7 +384,7 @@ public final class RunningLayoutSync
                 if (was.length > 4 && side.name().equals(was[4])) facing = side;
             }
 
-            if (facing != null) setup.setFacing(square, facing);
+            if (facing != null) setup.trains().setFacing(square, facing);
 
             // AND THE SIDE IT CAME IN BY, AND ITS ROAD: without them the track its tail lies over was offered to others
             if (was.length > 1 && was[1] != null) setup.setArrivedFrom(square, was[1]);
@@ -576,7 +576,7 @@ public final class RunningLayoutSync
 
                 // Where the rebuild put it, which is where the SETUP says it is: writing this record over it would undo
                 // the edit (MT-337).  Reached only for trains somebody chose to place
-                // (`AutonomySession.placeLocomotive`).
+                // (`SetupTrains.placeLocomotive`).
                 Point now = null;
 
                 for (Point each : built.getPoints())

@@ -12,7 +12,7 @@ import java.util.TreeSet;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.traincontrol.automation.Point;
-import org.traincontrol.automationui.AutonomySession.LocomotiveLeftOut;
+import org.traincontrol.automationui.SetupTrains.LocomotiveLeftOut;
 import org.traincontrol.automationui.TileGraph.Direction;
 import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
@@ -89,16 +89,16 @@ public final class SessionImport
 
             if (ran != null && ways.contains(ran))
             {
-                owner.setFacing(tile, ran);
+                owner.trains().setFacing(tile, ran);
 
                 continue;
             }
 
-            Set<Side> mayArrive = owner.homeFacingsFor(tile);
+            Set<Side> mayArrive = owner.trains().homeFacingsFor(tile);
 
             // Where the file cannot say, a facing the square records stays if the guess below could make it (OB-304):
             // kept unasked, a facing trains may not arrive in would stand the train where autonomy will not start it.
-            Side recorded = ran == null ? owner.getFacing(tile) : null;
+            Side recorded = ran == null ? owner.trains().getFacing(tile) : null;
 
             boolean keepIt = recorded != null && ways.contains(recorded)
                 && (mayArrive.contains(recorded) || java.util.Collections.disjoint(ways, mayArrive));
@@ -126,7 +126,7 @@ public final class SessionImport
 
             if (guess != null)
             {
-                owner.setFacing(tile, guess);
+                owner.trains().setFacing(tile, guess);
 
                 if (ran != null) result.facingsNotHeld.add(each.getValue());
                 else result.facingsInvented++;

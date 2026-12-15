@@ -466,7 +466,7 @@ public final class AutonomySetup
             edit(s ->
             {
                 if (locomotive != null) knownLocomotives(Collections.singleton(locomotive));
-                s.setHome(tile(s), locomotive);
+                s.trains().setHome(tile(s), locomotive);
             });
         }
 
@@ -777,21 +777,21 @@ public final class AutonomySetup
     /** Takes the home locomotive off every station; @return how many had one */
     public int clearEveryHome()
     {
-        return answer(AutonomySession::clearEveryHome);
-    }
-    /** Makes the square each placed train stands on its home; @return how many homes changed */
-    public int homeEveryPlacedTrain()
-    {
-        return answer(AutonomySession::homeEveryPlacedTrain);
+        return answer(s -> s.trains().clearEveryHome());
     }
     /** As Clear Locomotives: every train off the setup, and off the railway at the next save; @return how many */
     public int clearEveryPlacement()
     {
         return answer(s ->
         {
-            s.notePlacementsEdited(s.placementsAutonomyWillWrite().values());
-            return s.clearEveryPlacement();
+            s.trains().notePlacementsEdited(s.trains().placementsAutonomyWillWrite().values());
+            return s.trains().clearEveryPlacement();
         });
+    }
+    /** Makes the square each placed train stands on its home; @return how many homes changed */
+    public int homeEveryPlacedTrain()
+    {
+        return answer(s -> s.trains().homeEveryPlacedTrain());
     }
     /** What a step of Mass Assign Lengths measures: track between two fixed points, or a page's switches or crossings */
     public enum PieceKind
@@ -1152,7 +1152,7 @@ public final class AutonomySetup
             List<String> notHere = s.imports().getPagesLeftOutOfLastImport();
             if (!notHere.isEmpty()) said.add(I18n.f("autosetup.ui.warnImportPagesNotHere", String.join(", ", notHere)));
             if (host.model() != null) for (String line : said) host.model().log(line);
-            s.forgetLocomotivesNotInTheDatabase(typed, host.model());
+            s.trains().forgetLocomotivesNotInTheDatabase(typed, host.model());
             s.save();
             String toLoad = SessionImport.configurationToLoadAfterImport(inUse, typed);
             s.getStore().setActiveConfiguration(toLoad);
@@ -1459,7 +1459,7 @@ public final class AutonomySetup
                 {
                     AutonomyCompanionStore.Reconciliation done = s.save();
                     s.programWrote = false;
-                    lifted.addAll(s.takePlacementsEdited());
+                    lifted.addAll(s.trains().takePlacementsEdited());
                     return done;
                 }
                 catch (IOException e)

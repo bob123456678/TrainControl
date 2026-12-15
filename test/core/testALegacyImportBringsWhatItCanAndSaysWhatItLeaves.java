@@ -1009,8 +1009,8 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
         TileKey west = onMain(1, 1);
         TileKey east = onMain(4, 1);
 
-        session.placeLocomotive(west, "BR 01");
-        session.setHome(east, "BR 01");
+        session.trains().placeLocomotive(west, "BR 01");
+        session.trains().setHome(east, "BR 01");
 
         org.json.JSONArray points = new org.json.JSONArray();
 
@@ -1063,7 +1063,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
         session.stations().setBarredArrivals(middle, java.util.EnumSet.of(Side.E));
         session.rebuild();
 
-        Set<Side> mayArrive = session.homeFacingsFor(middle);
+        Set<Side> mayArrive = session.trains().homeFacingsFor(middle);
 
         Side barredWay = null;
 
@@ -1077,7 +1077,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
             + session.stations().facingsFor(middle) + ", " + mayArrive);
 
         // THE LAST OCCUPANT'S FACING: the barred way
-        session.setFacing(middle, barredWay);
+        session.trains().setFacing(middle, barredWay);
 
         org.json.JSONObject legacy = new org.json.JSONObject().put("points", new org.json.JSONArray().put(
             new org.json.JSONObject().put("name", "Mitte").put("s88", 12)
@@ -1085,8 +1085,8 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
 
         SessionImport.LegacyImport barred = session.imports().importLegacy(legacy);
 
-        assertTrue(session.homeFacingsFor(middle).contains(session.getFacing(middle)), "the import kept the facing the"
-            + " square recorded, " + session.getFacing(middle) + ", a way trains may not arrive in - the train stands"
+        assertTrue(session.trains().homeFacingsFor(middle).contains(session.trains().getFacing(middle)), "the import kept the facing the"
+            + " square recorded, " + session.trains().getFacing(middle) + ", a way trains may not arrive in - the train stands"
             + " where autonomy will not start it, though the guess made in its place prefers a way trains may arrive"
             + " (REG3-C1, OB-304)");
 
@@ -1098,14 +1098,14 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
         activeConfiguration("Open");
         session.rebuild();
 
-        assertTrue(session.homeFacingsFor(middle).contains(barredWay), "precondition: with the bar lifted, " + barredWay
+        assertTrue(session.trains().homeFacingsFor(middle).contains(barredWay), "precondition: with the bar lifted, " + barredWay
             + " is still not a way trains may arrive at the middle square");
 
-        session.setFacing(middle, barredWay);
+        session.trains().setFacing(middle, barredWay);
 
         SessionImport.LegacyImport lifted = session.imports().importLegacy(legacy);
 
-        assertEquals(session.getFacing(middle), barredWay, "the import did not keep a recorded facing trains may arrive"
+        assertEquals(session.trains().getFacing(middle), barredWay, "the import did not keep a recorded facing trains may arrive"
             + " in (RLA2-B3)");
 
         assertEquals(lifted.facingsInvented, 1, "the import kept the facing the square recorded, which is no evidence"
@@ -1153,14 +1153,14 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
      * The import's lists reach the log with plain spaces, so the Log tab's search finds a listed name as typed; only
      * the popup's Details keep each name on one line.
      *
-     * MUTATION: in `AutonomySession.listForTheLog`, drop the `replace`, and this fails.
+     * MUTATION: in `SetupTrains.listForTheLog`, drop the `replace`, and this fails.
      */
     @Test
     public void testTheLogGetsTheListsWithPlainSpaces() throws Exception
     {
         String line = "Not placed: " + org.traincontrol.gui.widgets.WrappingOptionPaneUI.names(
             Arrays.asList("75 407 DB", "EN57-203"));
-        assertEquals(org.traincontrol.automationui.AutonomySession.listForTheLog("Left:", Arrays.asList(line)),
+        assertEquals(org.traincontrol.automationui.SetupTrains.listForTheLog("Left:", Arrays.asList(line)),
             "Left:\n  Not placed: 75 407 DB, EN57-203",
             "the log gets a listed name with no-break spaces, which a typed search does not find");
     }

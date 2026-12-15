@@ -98,7 +98,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
      * Home All Trains Where They Stand, answered Yes: every standing train's square is its home, saved.  The question says
      * how many.
      *
-     * MUTATION: have the Yes skip `session.homeEveryPlacedTrain()`, and this fails.
+     * MUTATION: have the Yes skip `session.trains().homeEveryPlacedTrain()`, and this fails.
      */
     @Test
     public void testHomeAllTrainsWhereTheyStandYesHomesEachOnItsSquare() throws Exception
@@ -152,16 +152,16 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
      * Clear All Home Locomotives, answered Yes: no square has a home, the strip says how many were cleared, saved; the
      * trains stay where they stand.
      *
-     * MUTATION: have the Yes skip `session.clearEveryHome()`, and this fails.
+     * MUTATION: have the Yes skip `session.trains().clearEveryHome()`, and this fails.
      */
     @Test
     public void testClearAllHomeLocomotivesYesClearsEveryHome() throws Exception
     {
-        int homed = session.tilesWithAHome().size();
+        int homed = session.trains().tilesWithAHome().size();
 
         assertTrue(homed > 0, "precondition: no square of the frozen railway has a home");
 
-        Map<TileKey, String> placed = session.placementsAutonomyWillWrite();
+        Map<TileKey, String> placed = session.trains().placementsAutonomyWillWrite();
 
         List<String> asked = pressAndAnswer(bulkItem(I18n.f("autolayout.ui.menuClearAllHomeLocomotives", homed)),
             yesTo(I18n.t("autolayout.ui.confirmClearAllHomeLocomotives")));
@@ -176,9 +176,9 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
 
         AutonomySession saved = saveAndReadBack();
 
-        assertEquals(saved.tilesWithAHome(), new ArrayList<TileKey>(), "after Yes and Save, squares still have homes");
+        assertEquals(saved.trains().tilesWithAHome(), new ArrayList<TileKey>(), "after Yes and Save, squares still have homes");
 
-        assertEquals(saved.placementsAutonomyWillWrite(), placed, "clearing the homes moved the trains");
+        assertEquals(saved.trains().placementsAutonomyWillWrite(), placed, "clearing the homes moved the trains");
     }
 
     /**
@@ -193,7 +193,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
 
         assertFalse(homes.isEmpty(), "precondition: no square of the frozen railway has a home");
 
-        pressAndAnswer(bulkItem(I18n.f("autolayout.ui.menuClearAllHomeLocomotives", session.tilesWithAHome().size())),
+        pressAndAnswer(bulkItem(I18n.f("autolayout.ui.menuClearAllHomeLocomotives", session.trains().tilesWithAHome().size())),
             no());
 
         assertEquals(homesIn(saveAndReadBack()), homes, "after No and Save, the homes changed");
@@ -203,12 +203,12 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
      * Place All Trains at Their Homes, answered Yes: each train with a home stands on it, and a train with none is taken
      * off, saved.  The question gives both counts.
      *
-     * MUTATION: have the Yes skip `session.placeEveryTrainAtHome(...)`, and this fails.
+     * MUTATION: have the Yes skip `session.trains().placeEveryTrainAtHome(...)`, and this fails.
      */
     @Test
     public void testPlaceAllTrainsAtTheirHomesYesStandsEachOnItsHome() throws Exception
     {
-        Map<TileKey, String> homes = session.homesToPlace();
+        Map<TileKey, String> homes = session.trains().homesToPlace();
 
         assertTrue(awayFromHome(homes, session) > 0, "precondition: every train already stands at its home");
 
@@ -222,9 +222,9 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
         AutonomySession saved = saveAndReadBack();
 
         assertEquals(awayFromHome(homes, saved), 0, "after Yes and Save, a train with a home is not on it: "
-            + saved.placementsAutonomyWillWrite());
+            + saved.trains().placementsAutonomyWillWrite());
 
-        Set<String> placedNow = new LinkedHashSet<>(saved.placementsAutonomyWillWrite().values());
+        Set<String> placedNow = new LinkedHashSet<>(saved.trains().placementsAutonomyWillWrite().values());
 
         placedNow.removeAll(homes.values());
 
@@ -239,15 +239,15 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     @Test
     public void testPlaceAllTrainsAtTheirHomesNoMovesNoTrain() throws Exception
     {
-        Map<TileKey, String> homes = session.homesToPlace();
+        Map<TileKey, String> homes = session.trains().homesToPlace();
 
         assertTrue(awayFromHome(homes, session) > 0, "precondition: every train already stands at its home");
 
-        Map<TileKey, String> placed = session.placementsAutonomyWillWrite();
+        Map<TileKey, String> placed = session.trains().placementsAutonomyWillWrite();
 
         pressAndAnswer(bulkItem(I18n.f("autolayout.ui.menuPlaceEveryTrainAtHome", homes.size())), no());
 
-        assertEquals(saveAndReadBack().placementsAutonomyWillWrite(), placed, "after No and Save, the trains moved");
+        assertEquals(saveAndReadBack().trains().placementsAutonomyWillWrite(), placed, "after No and Save, the trains moved");
     }
 
     // ---------------------------------------------------------------- a square's own questions
@@ -352,7 +352,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     {
         TileKey square = null;
 
-        for (Map.Entry<TileKey, String> e : session.homesToPlace().entrySet())
+        for (Map.Entry<TileKey, String> e : session.trains().homesToPlace().entrySet())
         {
             if (square == null && PAGE.equals(e.getKey().getPage())
                 && session.stations().getPointProperty(e.getKey(), "excludedLocs") == null) square = e.getKey();
@@ -444,16 +444,16 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     /**
      * Remove {0} takes the train off the square, saved, and leaves every other train where it was.
      *
-     * MUTATION: have the item skip `session.placeLocomotive(target, null)`, and this fails.
+     * MUTATION: have the item skip `session.trains().placeLocomotive(target, null)`, and this fails.
      */
     @Test
     public void testRemoveTakesTheTrainOffTheSquare() throws Exception
     {
         TileKey square = aStationWithATrain();
 
-        String train = session.getLocomotiveNameAt(square);
+        String train = session.trains().getLocomotiveNameAt(square);
 
-        Map<TileKey, String> others = session.placementsAutonomyWillWrite();
+        Map<TileKey, String> others = session.trains().placementsAutonomyWillWrite();
 
         others.remove(square);
 
@@ -461,9 +461,9 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
 
         AutonomySession saved = saveAndReadBack();
 
-        assertNull(saved.getLocomotiveNameAt(square), "after Remove and Save, " + train + " still stands on the square");
+        assertNull(saved.trains().getLocomotiveNameAt(square), "after Remove and Save, " + train + " still stands on the square");
 
-        assertEquals(saved.placementsAutonomyWillWrite(), others, "Remove moved other trains");
+        assertEquals(saved.trains().placementsAutonomyWillWrite(), others, "Remove moved other trains");
     }
 
     // ---------------------------------------------------------------- the keys (FR-200)
@@ -502,7 +502,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
         TileKey square = anEmptyStation();
 
         // One standing at another station, so it moves: the claims after this one expect the trains the setup has
-        String train = session.getLocomotiveNameAt(aStationWithATrain());
+        String train = session.trains().getLocomotiveNameAt(aStationWithATrain());
 
         select(train);
 
@@ -850,7 +850,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
 
         saved.open(support.LayoutSandbox.wiredPages(model));
 
-        assertNull(saved.getLocomotiveNameAt(square), "Control+Enter did not write the change");
+        assertNull(saved.trains().getLocomotiveNameAt(square), "Control+Enter did not write the change");
     }
 
     /**
@@ -1163,7 +1163,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     /** A station on the main page that no signal protects yet. */
     private static TileKey aStationWithNoSignal()
     {
-        for (TileKey tile : session.placementsAutonomyWillWrite().keySet())
+        for (TileKey tile : session.trains().placementsAutonomyWillWrite().keySet())
         {
             if (PAGE.equals(tile.getPage()) && session.guards().getProtectingSignals(tile).isEmpty()
                 && session.guards().getEntrySignals(tile).isEmpty()) return tile;
@@ -1285,7 +1285,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     /** A square on the main page with a train standing on it, the first in the setup's order. */
     private static TileKey aStationWithATrain()
     {
-        for (TileKey tile : session.placementsAutonomyWillWrite().keySet())
+        for (TileKey tile : session.trains().placementsAutonomyWillWrite().keySet())
         {
             if (PAGE.equals(tile.getPage())) return tile;
         }
@@ -1299,9 +1299,9 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
      */
     private static Object[] aSquareAndATrainHomedElsewhere()
     {
-        Set<String> standing = new LinkedHashSet<>(session.placementsAutonomyWillWrite().values());
+        Set<String> standing = new LinkedHashSet<>(session.trains().placementsAutonomyWillWrite().values());
 
-        for (Map.Entry<TileKey, String> home : session.homesToPlace().entrySet())
+        for (Map.Entry<TileKey, String> home : session.trains().homesToPlace().entrySet())
         {
             String train = home.getValue();
 
@@ -1313,7 +1313,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
 
             if (!unique) continue;
 
-            for (TileKey square : session.placementsAutonomyWillWrite().keySet())
+            for (TileKey square : session.trains().placementsAutonomyWillWrite().keySet())
             {
                 if (PAGE.equals(square.getPage()) && !square.equals(home.getKey())
                     && session.getStore().isStation(square))
@@ -1400,7 +1400,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     {
         Map<TileKey, String> out = new LinkedHashMap<>();
 
-        for (TileKey tile : setup.tilesWithAHome()) out.put(tile, String.valueOf(setup.stations().getPointProperty(tile, "home")));
+        for (TileKey tile : setup.trains().tilesWithAHome()) out.put(tile, String.valueOf(setup.stations().getPointProperty(tile, "home")));
 
         return out;
     }
@@ -1424,7 +1424,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
 
         for (Map.Entry<TileKey, String> e : homes.entrySet())
         {
-            if (!e.getValue().equals(setup.getLocomotiveNameAt(e.getKey()))) away++;
+            if (!e.getValue().equals(setup.trains().getLocomotiveNameAt(e.getKey()))) away++;
         }
 
         return away;

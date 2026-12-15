@@ -57,7 +57,7 @@ public class testTheEditorSaysWhatItsToolsDo
         session.initialize("Tools");
         session.stations().setStation(EMPTY, true);
         session.stations().setStation(WITH_A_TRAIN, true);
-        session.placeLocomotive(WITH_A_TRAIN, "FR-102 train");
+        session.trains().placeLocomotive(WITH_A_TRAIN, "FR-102 train");
         session.rebuild();
     }
 
@@ -1342,7 +1342,7 @@ public class testTheEditorSaysWhatItsToolsDo
             + (railway.getStore().getPortalPartner(tile) != null) + "|"
             + (live ? railway.directions().canCarryDirection(tile) + "," + railway.directions().getRoutes(tile).size() + ","
                 + railway.getGraph().sharesAnArm(tile) : "") + "|"
-            + (standing ? String.valueOf(railway.facingChoices(tile).size()) : "");
+            + (standing ? String.valueOf(railway.trains().facingChoices(tile).size()) : "");
     }
 
     /**

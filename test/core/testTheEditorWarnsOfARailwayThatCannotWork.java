@@ -316,8 +316,8 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
         session.stations().setPointName(beta, "Beta");
         session.stations().setPointName(new TileKey("main", 5, 1), "Gamma");
 
-        session.placeLocomotive(beta, "R34 facing train");
-        session.setFacing(beta, org.traincontrol.automationui.TilePorts.Side.W);
+        session.trains().placeLocomotive(beta, "R34 facing train");
+        session.trains().setFacing(beta, org.traincontrol.automationui.TilePorts.Side.W);
         session.rebuild();
 
         // ONE WAY EAST EITHER SIDE OF IT: no copy of Beta faces west
@@ -331,7 +331,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
             org.traincontrol.automationui.AutonomyChecks.Severity.ERROR, beta), "a placed train left facing a way its"
             + " station no longer has is not reported as an error: " + session.checks().check());
 
-        assertEquals(session.getLocomotiveNameAt(beta), "R34 facing train", "the train left its square in the setup");
+        assertEquals(session.trains().getLocomotiveNameAt(beta), "R34 facing train", "the train left its square in the setup");
     }
 
     /**
@@ -352,8 +352,8 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
         session.stations().setPointName(beta, "Beta");
         session.stations().setPointName(new TileKey("main", 5, 1), "Gamma");
 
-        session.placeLocomotive(beta, "R34 towards train");
-        session.setFacing(beta, org.traincontrol.automationui.TilePorts.Side.W);
+        session.trains().placeLocomotive(beta, "R34 towards train");
+        session.trains().setFacing(beta, org.traincontrol.automationui.TilePorts.Side.W);
         session.rebuild();
 
         session.directions().setRunDirection(west, new RouteId(0, 0), Direction.TOWARD_A);

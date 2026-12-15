@@ -105,7 +105,7 @@ public class testTheTrainWindow
         {
             // The setup's own train, not one only the railway holds there, such as a train put at its home
             if (PAGE.equals(each.getKey().getPage()) && session.getStore().isStation(each.getKey())
-                && each.getValue().equals(session.getLocomotiveNameAt(each.getKey()))) return each.getKey();
+                && each.getValue().equals(session.trains().getLocomotiveNameAt(each.getKey()))) return each.getKey();
         }
 
         throw new AssertionError("precondition: no train stands on a station of " + PAGE);
@@ -126,7 +126,7 @@ public class testTheTrainWindow
     {
         for (TileKey each : session.getReducer().getPoints().keySet())
         {
-            if (PAGE.equals(each.getPage()) && session.getStore().isStation(each) && session.getLocomotiveNameAt(each) == null
+            if (PAGE.equals(each.getPage()) && session.getStore().isStation(each) && session.trains().getLocomotiveNameAt(each) == null
                 && also.test(each))
             {
                 return each;
@@ -140,7 +140,7 @@ public class testTheTrainWindow
     {
         for (TileKey each : session.getReducer().getPoints().keySet())
         {
-            if (PAGE.equals(each.getPage()) && !session.getStore().isStation(each) && session.getLocomotiveNameAt(each) == null)
+            if (PAGE.equals(each.getPage()) && !session.getStore().isStation(each) && session.trains().getLocomotiveNameAt(each) == null)
             {
                 return each;
             }
@@ -153,7 +153,7 @@ public class testTheTrainWindow
     {
         for (String name : model.getLocList())
         {
-            if (!session.placementsAutonomyWillWrite().containsValue(name)) return name;
+            if (!session.trains().placementsAutonomyWillWrite().containsValue(name)) return name;
         }
 
         throw new AssertionError("precondition: every locomotive is placed");
@@ -434,7 +434,7 @@ public class testTheTrainWindow
 
                 String tail = marks.get(3);
 
-                if (session.getLocomotiveNameAt(square) == null)
+                if (session.trains().getLocomotiveNameAt(square) == null)
                 {
                     assertTrue(tail.contains(said("autosetup.ui.flyNoTrain", null)), "the (i) beside Tail lies does not"
                         + " say no train stands here: " + tail);
@@ -498,21 +498,21 @@ public class testTheTrainWindow
 
         assertFalse(StationDoors.live(window, "train.active"), "Active takes clicks with no train to pause");
 
-        Map<TileKey, String> others = session.placementsAutonomyWillWrite();
+        Map<TileKey, String> others = session.trains().placementsAutonomyWillWrite();
 
         StationDoors.pickTrain(window, train);
 
-        assertEquals(session.getLocomotiveNameAt(square), train, "the list did not put the train on the square");
+        assertEquals(session.trains().getLocomotiveNameAt(square), train, "the list did not put the train on the square");
 
         assertTrue(StationDoors.live(window, "train.active"), "Active stays gray with a train here");
 
         others.put(square, train);
 
-        assertEquals(session.placementsAutonomyWillWrite(), others, "placing moved another train");
+        assertEquals(session.trains().placementsAutonomyWillWrite(), others, "placing moved another train");
 
         StationDoors.pick(window, "train.train", I18n.t("autosetup.ui.labelNone"));
 
-        assertNull(session.getLocomotiveNameAt(square), "None left the train on the square");
+        assertNull(session.trains().getLocomotiveNameAt(square), "None left the train on the square");
     }
 
     /**
@@ -684,7 +684,7 @@ public class testTheTrainWindow
         }
 
         if (failed[0] != null) throw new AssertionError("looking at the picker failed", failed[0]);
-        assertNull(session.getLocomotiveNameAt(square), "Cancel in the picker placed a train");
+        assertNull(session.trains().getLocomotiveNameAt(square), "Cancel in the picker placed a train");
     }
 
     private static java.util.List<AbstractButton> pickerRows(java.awt.Container dialog)
@@ -740,7 +740,7 @@ public class testTheTrainWindow
             org.traincontrol.gui.autonomy.TailCrossedPrompt.answerForTests(null);
         }
 
-        assertNull(session.getLocomotiveNameAt(square), "Another Locomotive... placed " + left
+        assertNull(session.trains().getLocomotiveNameAt(square), "Another Locomotive... placed " + left
             + " on the setup although a run began while its picker was open; asked: " + said);
     }
 
@@ -754,7 +754,7 @@ public class testTheTrainWindow
     public void testTheTrainListLeavesOutAnotherWhenEveryLocomotiveIsPlaced() throws Exception
     {
         TileKey square = anEmptyStation();
-        java.util.List<String> placed = new java.util.ArrayList<>(session.placementsAutonomyWillWrite().values());
+        java.util.List<String> placed = new java.util.ArrayList<>(session.trains().placementsAutonomyWillWrite().values());
 
         AskingWindows.withOnlyTheseLocomotives(model, placed, () ->
         {
@@ -773,7 +773,7 @@ public class testTheTrainWindow
         String none = I18n.t("autosetup.ui.labelNone");
         String another = I18n.t("autosetup.ui.trainsForAnother");
         String left = aTrainNotPlaced();
-        java.util.Set<String> placed = new java.util.TreeSet<>(session.placementsAutonomyWillWrite().values());
+        java.util.Set<String> placed = new java.util.TreeSet<>(session.trains().placementsAutonomyWillWrite().values());
 
         javax.swing.JComboBox<?> list = StationDoors.part(window, "train.train", javax.swing.JComboBox.class);
 
@@ -818,7 +818,7 @@ public class testTheTrainWindow
         rest.removeAll(placed);
 
         assertEquals(new java.util.TreeSet<>(offered), rest, "the picker does not offer exactly the locomotives the list leaves out");
-        assertNull(session.getLocomotiveNameAt(square), "Cancel in the picker placed a train");
+        assertNull(session.trains().getLocomotiveNameAt(square), "Cancel in the picker placed a train");
         assertEquals(Components.onTheEventThread(list::getSelectedItem), none, "Cancel in the picker did not put the list back");
 
         org.traincontrol.gui.autonomy.TailCrossedPrompt.answerForTests(org.traincontrol.gui.autonomy.TailCrossedPrompt.DISMISSED);
@@ -827,7 +827,7 @@ public class testTheTrainWindow
         {
             StationDoors.pickTrain(window, left);
 
-            assertEquals(session.getLocomotiveNameAt(square), left, "the train chosen in the picker is not on the square");
+            assertEquals(session.trains().getLocomotiveNameAt(square), left, "the train chosen in the picker is not on the square");
             assertEquals(Components.onTheEventThread(list::getSelectedItem), left, "the list does not show the train chosen");
 
             StationDoors.pick(window, "train.train", none);
@@ -870,7 +870,7 @@ public class testTheTrainWindow
     {
         for (String name : model.getLocList())
         {
-            if (!name.equals(except) && !session.placementsAutonomyWillWrite().containsValue(name)
+            if (!name.equals(except) && !session.trains().placementsAutonomyWillWrite().containsValue(name)
                 && model.getAutoLayout().getLocomotiveLocation(model.getLocByName(name)) == null) return name;
         }
 
@@ -898,7 +898,7 @@ public class testTheTrainWindow
     {
         String found = null;
 
-        for (Map.Entry<TileKey, String> each : session.placementsAutonomyWillWrite().entrySet())
+        for (Map.Entry<TileKey, String> each : session.trains().placementsAutonomyWillWrite().entrySet())
         {
             if (!each.getKey().equals(square)
                 && model.getAutoLayout().getLocomotiveLocation(model.getLocByName(each.getValue())) != null)
@@ -968,7 +968,7 @@ public class testTheTrainWindow
     private void chooseAfterARun(final String shown, final String pick) throws Exception
     {
         final TileKey square = aSquareWithATrain();
-        final String setupTrain = session.getLocomotiveNameAt(square);
+        final String setupTrain = session.trains().getLocomotiveNameAt(square);
         final TileKey elsewhere = anEmptyStation();
 
         org.traincontrol.automation.Point copy = model.getAutoLayout().getLocomotiveLocation(model.getLocByName(setupTrain));
@@ -984,7 +984,7 @@ public class testTheTrainWindow
         {
             asAfterARun(setupTrain, copyName, other, shown);
 
-            assertEquals(session.getLocomotiveNameAt(square), setupTrain, "precondition: the setup no longer has its train here");
+            assertEquals(session.trains().getLocomotiveNameAt(square), setupTrain, "precondition: the setup no longer has its train here");
 
             Mouse.choose(AskingWindows.itemOf(AskingWindows.menuOn(ui, ui, square),
                 I18n.f("autosetup.ui.menuChangeTrainAt", session.stations().describeTile(square))));
@@ -1067,7 +1067,7 @@ public class testTheTrainWindow
         Object shown = Components.onTheEventThread(list::getSelectedItem);
 
         assertFalse(none.equals(shown), "precondition: Down did not step the list");
-        assertNull(session.getLocomotiveNameAt(square), "Down placed " + shown);
+        assertNull(session.trains().getLocomotiveNameAt(square), "Down placed " + shown);
 
         // A typed letter steps to the next train whose name starts with it
         String last = String.valueOf(Components.onTheEventThread(() -> list.getItemAt(list.getItemCount() - 1)));
@@ -1077,7 +1077,7 @@ public class testTheTrainWindow
         {
             support.Keys.press(list, letter);
 
-            assertNull(session.getLocomotiveNameAt(square), "typing " + letter + " placed "
+            assertNull(session.trains().getLocomotiveNameAt(square), "typing " + letter + " placed "
                 + Components.onTheEventThread(list::getSelectedItem));
         }
 
@@ -1089,7 +1089,7 @@ public class testTheTrainWindow
         support.Keys.press(list, java.awt.event.KeyEvent.VK_DOWN);
         support.Keys.press(list, java.awt.event.KeyEvent.VK_ENTER);
 
-        String placed = session.getLocomotiveNameAt(square);
+        String placed = session.trains().getLocomotiveNameAt(square);
 
         assertNotNull(placed, "Enter placed nothing");
         assertTrue(String.valueOf(shown).startsWith(placed), "Enter placed " + placed + ", not " + shown);
@@ -1097,12 +1097,12 @@ public class testTheTrainWindow
         // As a pick from the open list: chosen while it is open, acted on as it closes
         Components.onTheEventThread(() -> { list.setPopupVisible(true); list.setSelectedItem(none); return null; });
 
-        assertEquals(session.getLocomotiveNameAt(square), placed, "a choice in the open list acted before it closed");
+        assertEquals(session.trains().getLocomotiveNameAt(square), placed, "a choice in the open list acted before it closed");
 
         Components.onTheEventThread(() -> { list.setPopupVisible(false); return null; });
         Components.settle();
 
-        assertNull(session.getLocomotiveNameAt(square), "None picked from the list left the train there");
+        assertNull(session.trains().getLocomotiveNameAt(square), "None picked from the list left the train there");
 
         Components.onTheEventThread(() ->
         {
@@ -1115,7 +1115,7 @@ public class testTheTrainWindow
         });
         Components.settle();
 
-        assertNull(session.getLocomotiveNameAt(square), "a canceled list placed a train");
+        assertNull(session.trains().getLocomotiveNameAt(square), "a canceled list placed a train");
         assertEquals(Components.onTheEventThread(list::getSelectedItem), none, "a canceled list did not put the choice back");
 
         StationDoors.close(window);
@@ -1145,7 +1145,7 @@ public class testTheTrainWindow
                 assertEquals(Components.onTheEventThread(() -> session.stations().unbarredArrivalSides(square)).toString(),
                     "[" + each[1] + "]", "precondition: " + each[0] + "'s ways in have changed");
 
-                Components.onTheEventThread(() -> { session.placeLocomotive(square, null); return null; });
+                Components.onTheEventThread(() -> { session.trains().placeLocomotive(square, null); return null; });
 
                 Components.settle();
 
@@ -1155,7 +1155,7 @@ public class testTheTrainWindow
 
                 StationDoors.pickTrain(window, train);
 
-                assertEquals(session.getLocomotiveNameAt(square), train, "the list did not put the train on " + each[0]);
+                assertEquals(session.trains().getLocomotiveNameAt(square), train, "the list did not put the train on " + each[0]);
 
                 assertEquals(session.getArrivedFrom(square), each[1], "the train put on " + each[0] + " recorded no side,"
                     + " or the wrong one, in the setup");
@@ -1192,7 +1192,7 @@ public class testTheTrainWindow
 
         TileKey square = aSquareWithATrain();
 
-        Locomotive train = model.getLocByName(session.getLocomotiveNameAt(square));
+        Locomotive train = model.getLocByName(session.trains().getLocomotiveNameAt(square));
 
         try
         {
@@ -1247,7 +1247,7 @@ public class testTheTrainWindow
             {
                 if (!each.getValue().equals(dispatched[0]) && !ui.getModel().getAutoLayout().isAlreadyUnderway(
                     model.getLocByName(each.getValue())) && session.getStore().isStation(each.getKey())
-                    && each.getValue().equals(session.getLocomotiveNameAt(each.getKey()))) square = each.getKey();
+                    && each.getValue().equals(session.trains().getLocomotiveNameAt(each.getKey()))) square = each.getKey();
             }
 
             assertNotNull(square, "precondition: no other train stands on a station during the run");
@@ -1271,7 +1271,7 @@ public class testTheTrainWindow
 
             String before = session.snapshotSetup().toString();
 
-            Locomotive train = model.getLocByName(session.getLocomotiveNameAt(standing));
+            Locomotive train = model.getLocByName(session.trains().getLocomotiveNameAt(standing));
 
             StationDoors.press(window, "train.active");
 
@@ -1360,7 +1360,7 @@ public class testTheTrainWindow
     {
         TileKey square = aSquareWithATrain();
 
-        Locomotive train = model.getLocByName(session.getLocomotiveNameAt(square));
+        Locomotive train = model.getLocByName(session.trains().getLocomotiveNameAt(square));
 
         StationSettingsWindow window = theDiagramsTrainWindow(square);
 
@@ -1394,7 +1394,7 @@ public class testTheTrainWindow
     {
         TileKey square = aSquareWithATrain();
 
-        Locomotive train = model.getLocByName(session.getLocomotiveNameAt(square));
+        Locomotive train = model.getLocByName(session.trains().getLocomotiveNameAt(square));
 
         StationSettingsWindow window = theDiagramsTrainWindow(square);
 
@@ -1434,7 +1434,7 @@ public class testTheTrainWindow
     public void testIsActiveRecordsAtRestAndPausesTheTrainAloneWhileARouteRuns() throws Exception
     {
         TileKey square = aSquareWithATrain();
-        String name = session.getLocomotiveNameAt(square);
+        String name = session.trains().getLocomotiveNameAt(square);
         Locomotive train = model.getLocByName(name);
         String tick = I18n.f("autolayout.ui.menuLocomotiveActive", name);
 
@@ -1512,23 +1512,23 @@ public class testTheTrainWindow
 
         Object shown = Components.onTheEventThread(list::getSelectedItem);
 
-        assertNull(session.getLocomotiveNameAt(square), "precondition: Down placed " + shown);
+        assertNull(session.trains().getLocomotiveNameAt(square), "precondition: Down placed " + shown);
 
         // Tab takes the keyboard to the next control in the window
         StationDoors.loseKeyboard(list, false, StationDoors.part(window, "train.active", java.awt.Component.class));
 
-        String placed = session.getLocomotiveNameAt(square);
+        String placed = session.trains().getLocomotiveNameAt(square);
 
         assertNotNull(placed, "leaving the list placed nothing");
         assertTrue(String.valueOf(shown).startsWith(placed), "leaving the list placed " + placed + ", not " + shown);
 
         support.Keys.press(list, java.awt.event.KeyEvent.VK_UP);
 
-        assertEquals(session.getLocomotiveNameAt(square), placed, "precondition: Up took the train off");
+        assertEquals(session.trains().getLocomotiveNameAt(square), placed, "precondition: Up took the train off");
 
         StationDoors.close(window);
 
-        assertNull(session.getLocomotiveNameAt(square), "closing the window dropped None, shown in the list");
+        assertNull(session.trains().getLocomotiveNameAt(square), "closing the window dropped None, shown in the list");
     }
 
     /**
@@ -1544,7 +1544,7 @@ public class testTheTrainWindow
         AutonomyEditorPanel panel = theEditorsPanel();
 
         TileKey square = aSquareWithATrain();
-        String standing = session.getLocomotiveNameAt(square);
+        String standing = session.trains().getLocomotiveNameAt(square);
 
         StationSettingsWindow window = StationDoors.openTrain(panel, square);
 
@@ -1568,7 +1568,7 @@ public class testTheTrainWindow
             if (frame != null) SwingUtilities.invokeAndWait(frame::dispose);
         }
 
-        assertEquals(session.getLocomotiveNameAt(square), standing, "another window clicked placed the train shown");
+        assertEquals(session.trains().getLocomotiveNameAt(square), standing, "another window clicked placed the train shown");
         assertEquals(Components.onTheEventThread(list::getSelectedItem), was, "the list still shows a train not placed");
         assertNotNull(frame, "Locomotive Settings did not open");
         assertEquals(frame.getLocomotive(), model.getLocByName(standing), "Locomotive Settings opened on the train shown");
@@ -1822,7 +1822,7 @@ public class testTheTrainWindow
 
         assertNotNull(frame, "Locomotive Settings did not open");
 
-        assertEquals(frame.getLocomotive(), model.getLocByName(session.getLocomotiveNameAt(square)),
+        assertEquals(frame.getLocomotive(), model.getLocByName(session.trains().getLocomotiveNameAt(square)),
             "Locomotive Settings opened on another locomotive");
         assertEquals(support.SettingsWindow.tabShowing(), LocomotiveSettingsWindow.Tab.AUTONOMY.ordinal(),
             "Locomotive Settings did not open on the Autonomy tab");
@@ -2052,7 +2052,7 @@ public class testTheTrainWindow
 
         TileKey square = aSquareWithATrain();
 
-        String train = session.getLocomotiveNameAt(square);
+        String train = session.trains().getLocomotiveNameAt(square);
 
         JPopupMenu menu = Components.onTheEventThread(() -> panel.buildTileMenu(square, null));
 
@@ -2089,7 +2089,7 @@ public class testTheTrainWindow
         TileKey full = aSquareWithATrain();
         TileKey empty = anEmptyStation();
 
-        String train = session.getLocomotiveNameAt(full);
+        String train = session.trains().getLocomotiveNameAt(full);
         String active = aTrainNotPlaced();
 
         makeActive(active);
@@ -2140,7 +2140,7 @@ public class testTheTrainWindow
     {
         TileKey full = aSquareWithATrain();
 
-        String train = session.getLocomotiveNameAt(full);
+        String train = session.trains().getLocomotiveNameAt(full);
         String active = aTrainNotPlaced();
 
         makeActive(active);
@@ -2200,7 +2200,7 @@ public class testTheTrainWindow
         TileKey sensor = aPlainSensor();
         TileKey track = aPlainTrackSquare();
 
-        String train = session.getLocomotiveNameAt(full);
+        String train = session.trains().getLocomotiveNameAt(full);
         String active = aTrainNotPlaced();
 
         makeActive(active);
@@ -2420,7 +2420,7 @@ public class testTheTrainWindow
 
                 sorted.sort(org.traincontrol.util.Util::compareAsRead);
 
-                assertEquals(list, sorted, "the destinations of " + session.getLocomotiveNameAt(square) + " are not in the order they are read");
+                assertEquals(list, sorted, "the destinations of " + session.trains().getLocomotiveNameAt(square) + " are not in the order they are read");
 
                 for (String name : list) numbered |= name.matches(".*\\d\\d$");
             }
@@ -2612,7 +2612,7 @@ public class testTheTrainWindow
 
         for (Map.Entry<TileKey, String> each : session.lengths().trainsWhereTheyStand().entrySet())
         {
-            if (PAGE.equals(each.getKey().getPage()) && each.getValue().equals(session.getLocomotiveNameAt(each.getKey())))
+            if (PAGE.equals(each.getKey().getPage()) && each.getValue().equals(session.trains().getLocomotiveNameAt(each.getKey())))
             {
                 out.add(each.getKey());
             }
@@ -2719,11 +2719,11 @@ public class testTheTrainWindow
 
             Mouse.closeMenus();
 
-            if (menu.contains("(heading) " + I18n.f("autolayout.ui.menuSendTo", session.getLocomotiveNameAt(square)))
-                || menu.contains("(heading) " + session.getLocomotiveNameAt(square)))
+            if (menu.contains("(heading) " + I18n.f("autolayout.ui.menuSendTo", session.trains().getLocomotiveNameAt(square)))
+                || menu.contains("(heading) " + session.trains().getLocomotiveNameAt(square)))
             {
                 shape = menu;
-                train = session.getLocomotiveNameAt(square);
+                train = session.trains().getLocomotiveNameAt(square);
 
                 break;
             }
@@ -2823,7 +2823,7 @@ public class testTheTrainWindow
 
         TileKey full = aSquareWithATrain();
 
-        String train = session.getLocomotiveNameAt(full);
+        String train = session.trains().getLocomotiveNameAt(full);
         String active = aTrainNotPlaced();
 
         makeActive(active);
@@ -2904,7 +2904,7 @@ public class testTheTrainWindow
         Components.onTheEventThread(() ->
         {
             session.stations().setBarredArrivals(sensor, new java.util.HashSet<>(session.stations().arrivalSides(sensor)));
-            ui.rebuildRunningLayoutFromSetup(false, new java.util.LinkedHashSet<>(session.placementsAutonomyWillWrite().values()));
+            ui.rebuildRunningLayoutFromSetup(false, new java.util.LinkedHashSet<>(session.trains().placementsAutonomyWillWrite().values()));
 
             return null;
         });
@@ -3044,7 +3044,7 @@ public class testTheTrainWindow
     {
         TileKey full = aSquareWithATrain();
 
-        String train = session.getLocomotiveNameAt(full);
+        String train = session.trains().getLocomotiveNameAt(full);
 
         makeActive(aTrainNotPlaced());
 
@@ -3090,7 +3090,7 @@ public class testTheTrainWindow
     {
         TileKey full = aSquareWithATrain();
 
-        String train = session.getLocomotiveNameAt(full);
+        String train = session.trains().getLocomotiveNameAt(full);
 
         AskingWindows.showThePageOf(ui, full);
 
@@ -3162,7 +3162,7 @@ public class testTheTrainWindow
     {
         TileKey full = aSquareWithATrain();
 
-        String train = session.getLocomotiveNameAt(full);
+        String train = session.trains().getLocomotiveNameAt(full);
 
         AskingWindows.showThePageOf(ui, full);
 
@@ -3192,7 +3192,7 @@ public class testTheTrainWindow
     {
         TileKey full = aSquareWithATrain();
 
-        String train = session.getLocomotiveNameAt(full);
+        String train = session.trains().getLocomotiveNameAt(full);
 
         AskingWindows.showThePageOf(ui, full);
 
@@ -3288,7 +3288,7 @@ public class testTheTrainWindow
 
         assertNotNull(full, "precondition: no train on " + PAGE + " is offered Change Direction");
 
-        String train = session.getLocomotiveNameAt(full);
+        String train = session.trains().getLocomotiveNameAt(full);
 
         java.util.List<org.traincontrol.automation.Point> lifted = new java.util.ArrayList<>();
         Locomotive loc = null;
@@ -3304,7 +3304,7 @@ public class testTheTrainWindow
 
             for (org.traincontrol.automation.Point p : lifted) p.setLocomotive(null);
 
-            assertEquals(session.getLocomotiveNameAt(full), train, "precondition: the setup no longer records " + train);
+            assertEquals(session.trains().getLocomotiveNameAt(full), train, "precondition: the setup no longer records " + train);
             assertFalse(offers(AskingWindows.menuOn(ui, ui, full), turn),
                 "Change Direction is offered over a station the railway has no train on");
 
@@ -3357,7 +3357,7 @@ public class testTheTrainWindow
     {
         TileKey full = aSquareWithATrain();
 
-        String train = session.getLocomotiveNameAt(full);
+        String train = session.trains().getLocomotiveNameAt(full);
 
         makeActive(train);
 
@@ -3456,7 +3456,7 @@ public class testTheTrainWindow
      * an edit loc, place current (if selected and different), and place new option").  Tunnel, one way in from the north,
      * and a train of 5.
      *
-     * MUTATION: have the item call `session.placeLocomotive` instead of `AutonomyEditorPanel.placeLocomotive`, and the
+     * MUTATION: have the item call `session.trains().placeLocomotive` instead of `AutonomyEditorPanel.placeLocomotive`, and the
      * side and the tail are not recorded and this fails.
      */
     @Test(timeOut = 180000)
@@ -3476,7 +3476,7 @@ public class testTheTrainWindow
         {
             train.setTrainLength(5);
 
-            Components.onTheEventThread(() -> { session.placeLocomotive(tunnel, null); return null; });
+            Components.onTheEventThread(() -> { session.trains().placeLocomotive(tunnel, null); return null; });
 
             Components.settle();
 
@@ -3491,7 +3491,7 @@ public class testTheTrainWindow
 
             Components.onTheEventThread(() -> { item.doClick(); return null; });
 
-            assertEquals(session.getLocomotiveNameAt(tunnel), name, "the item did not put the selected train on Tunnel");
+            assertEquals(session.trains().getLocomotiveNameAt(tunnel), name, "the item did not put the selected train on Tunnel");
             assertEquals(session.getArrivedFrom(tunnel), "N", "the placement recorded no arrival side, or the wrong one");
 
             assertStandsFromTheNorthWithItsTail(train, tunnelPre);
@@ -3618,7 +3618,7 @@ public class testTheTrainWindow
 
         TileKey full = aSquareWithATrain();
 
-        String was = session.getLocomotiveNameAt(full);
+        String was = session.trains().getLocomotiveNameAt(full);
         String name = aTrainOffTheRailway();
 
         String wasBefore = where(was);
@@ -3726,7 +3726,7 @@ public class testTheTrainWindow
         AutonomyEditorPanel panel = theEditorsPanel();
 
         final TileKey square = aSquareWithATrain();
-        final String name = session.getLocomotiveNameAt(square);
+        final String name = session.trains().getLocomotiveNameAt(square);
         final org.traincontrol.automation.Point copy = model.getAutoLayout().getLocomotiveLocation(model.getLocByName(name));
         final TileKey empty = anEmptyStation();
 
@@ -3776,7 +3776,7 @@ public class testTheTrainWindow
     {
         cancelAfterARun(false, (panel, square) ->
         {
-            bulkDoor(panel, "clearAllPlacements", () -> session.getLocomotiveNameAt(square) == null,
+            bulkDoor(panel, "clearAllPlacements", () -> session.trains().getLocomotiveNameAt(square) == null,
                 "Clear All left the square placed");
 
             return null;
@@ -3794,10 +3794,10 @@ public class testTheTrainWindow
     public void testCancelAfterPlaceAllAtHomePutsEveryTrainBack() throws Exception
     {
         final TileKey square = aSquareWithATrain();
-        final String train = session.getLocomotiveNameAt(square);
+        final String train = session.trains().getLocomotiveNameAt(square);
         final TileKey home = anEmptyStation();
 
-        Components.onTheEventThread(() -> { session.setHome(home, train); ui.rebuildRunningLayoutFromSetup(); return null; });
+        Components.onTheEventThread(() -> { session.trains().setHome(home, train); ui.rebuildRunningLayoutFromSetup(); return null; });
 
         Components.settle();
 
@@ -3808,7 +3808,7 @@ public class testTheTrainWindow
         bulkDoor(theEditorsPanel(), "placeEveryTrainAtHome", () -> !before.equals(standingNow()),
             "the railway did not follow Place All at Home");
 
-        assertEquals(session.getLocomotiveNameAt(home), train, "precondition: Place All at Home did not put " + train
+        assertEquals(session.trains().getLocomotiveNameAt(home), train, "precondition: Place All at Home did not put " + train
             + " on its home");
 
         cancelTheEditor();
@@ -3904,16 +3904,16 @@ public class testTheTrainWindow
             TileKey sq = at == null ? null : session.getStationIndex().squareOf(at.getName());
 
             return "on " + sq + " facing " + session.facingOf(name, model.getAutoLayout()) + ", setup facing "
-                + (sq == null ? null : session.getFacing(sq));
+                + (sq == null ? null : session.trains().getFacing(sq));
         });
     }
 
     /** The other way a train on this square could face, from the way it faces on the railway now. */
     private static org.traincontrol.automationui.TilePorts.Side theOtherWay(TileKey square)
     {
-        org.traincontrol.automationui.TilePorts.Side now = session.facingOnTheRailway(square, model.getAutoLayout());
+        org.traincontrol.automationui.TilePorts.Side now = session.trains().facingOnTheRailway(square, model.getAutoLayout());
 
-        for (org.traincontrol.automationui.TilePorts.Side c : session.facingChoices(square)) if (c != now) return c;
+        for (org.traincontrol.automationui.TilePorts.Side c : session.trains().facingChoices(square)) if (c != now) return c;
 
         throw new AssertionError("precondition: " + square + " has no other facing");
     }
@@ -4005,7 +4005,7 @@ public class testTheTrainWindow
             forEachWayOutWithATrainThatCanTurn((how, panel, square, name, copyBefore) ->
             {
                 final TileKey elsewhere = anEmptyStationWhere(each -> session.lengths().trainsWhereTheyStand().get(each) == null
-                    && session.facingChoices(each).size() == 2);
+                    && session.trains().facingChoices(each).size() == 2);
 
                 placeFromTheMenu(panel, elsewhere, name);
 
@@ -4074,7 +4074,7 @@ public class testTheTrainWindow
         {
             AutonomyEditorPanel panel = theEditorsPanel();
             TileKey square = aTrainThatCanTurn();
-            String name = session.getLocomotiveNameAt(square);
+            String name = session.trains().getLocomotiveNameAt(square);
             String copyBefore = copyOf(name);
 
             try
@@ -4103,7 +4103,7 @@ public class testTheTrainWindow
 
         for (TileKey each : session.getReducer().getPoints().keySet())
         {
-            if (!PAGE.equals(each.getPage()) || session.getStore().isStation(each) || session.getLocomotiveNameAt(each) != null)
+            if (!PAGE.equals(each.getPage()) || session.getStore().isStation(each) || session.trains().getLocomotiveNameAt(each) != null)
             {
                 continue;
             }
@@ -4133,7 +4133,7 @@ public class testTheTrainWindow
         {
             Components.onTheEventThread(() ->
             {
-                session.placeLocomotive(square, name);
+                session.trains().placeLocomotive(square, name);
                 session.setArrivedFrom(square, sides.get(0).name());
                 ui.rebuildRunningLayoutFromSetup();
 
@@ -4189,7 +4189,7 @@ public class testTheTrainWindow
             AutonomyEditorPanel panel = theEditorsPanel();
 
             final TileKey square = aSquareWithATrain();
-            final String name = session.getLocomotiveNameAt(square);
+            final String name = session.trains().getLocomotiveNameAt(square);
             final String renamed = name + " D114";
             final org.traincontrol.automation.Point copy = model.getAutoLayout().getLocomotiveLocation(model.getLocByName(name));
             final TileKey empty = anEmptyStation();
@@ -4219,7 +4219,7 @@ public class testTheTrainWindow
 
                 TileKey inSetup = null;
 
-                for (Map.Entry<TileKey, String> each : session.placementsAutonomyWillWrite().entrySet())
+                for (Map.Entry<TileKey, String> each : session.trains().placementsAutonomyWillWrite().entrySet())
                 {
                     if (renamed.equals(each.getValue())) inSetup = each.getKey();
                 }
@@ -4267,7 +4267,7 @@ public class testTheTrainWindow
 
         try
         {
-            Components.onTheEventThread(() -> { session.placeLocomotive(first, name); ui.rebuildRunningLayoutFromSetup(); return null; });
+            Components.onTheEventThread(() -> { session.trains().placeLocomotive(first, name); ui.rebuildRunningLayoutFromSetup(); return null; });
 
             Components.settle();
 
@@ -4295,7 +4295,7 @@ public class testTheTrainWindow
 
             cancelTheEditor();
 
-            assertFalse(session.placementsAutonomyWillWrite().containsValue(name), "Cancel wrote the deleted " + name
+            assertFalse(session.trains().placementsAutonomyWillWrite().containsValue(name), "Cancel wrote the deleted " + name
                 + " back into the setup");
             assertFalse(standingNow().containsKey(name), "Cancel stood the deleted " + name + " on the railway");
             assertEquals(standingNow(), others, "Cancel after placing a train deleted meanwhile moved the others");
@@ -4326,14 +4326,14 @@ public class testTheTrainWindow
 
         try
         {
-            for (TileKey empty = anEmptyStation(); session.placementsAutonomyWillWrite().size() < 7; empty = anEmptyStation())
+            for (TileKey empty = anEmptyStation(); session.trains().placementsAutonomyWillWrite().size() < 7; empty = anEmptyStation())
             {
                 final TileKey square = empty;
                 final String extra = aTrainOffTheRailway();
 
                 extras.add(extra);
 
-                Components.onTheEventThread(() -> { session.placeLocomotive(square, extra); ui.rebuildRunningLayoutFromSetup();
+                Components.onTheEventThread(() -> { session.trains().placeLocomotive(square, extra); ui.rebuildRunningLayoutFromSetup();
                     return null; });
 
                 Components.settle();
@@ -4464,7 +4464,7 @@ public class testTheTrainWindow
     private void cancelAfterARun(boolean editorOpen, AfterARunDoor door) throws Exception
     {
         final TileKey square = aSquareWithATrain();
-        final String setupTrain = session.getLocomotiveNameAt(square);
+        final String setupTrain = session.trains().getLocomotiveNameAt(square);
         final String brought = anotherPlacedTrainOnTheRailway(square);
 
         assertNotNull(brought, "precondition: no other placed train stands on the railway");
@@ -4517,7 +4517,7 @@ public class testTheTrainWindow
     {
         TileKey inSetup = null;
 
-        for (Map.Entry<TileKey, String> each : session.placementsAutonomyWillWrite().entrySet())
+        for (Map.Entry<TileKey, String> each : session.trains().placementsAutonomyWillWrite().entrySet())
         {
             if (name.equals(each.getValue())) inSetup = each.getKey();
         }
@@ -4587,7 +4587,7 @@ public class testTheTrainWindow
     {
         final TileKey tunnel = support.StandingTrain.squareNamed(session, "Tunnel");
 
-        assertNull(session.getLocomotiveNameAt(tunnel), "precondition: Tunnel is not empty in the setup");
+        assertNull(session.trains().getLocomotiveNameAt(tunnel), "precondition: Tunnel is not empty in the setup");
 
         // `putBack` leaves a train an earlier claim placed standing on the railway, so Tunnel is emptied there too
         offTheRailwayAt(tunnel);
@@ -4627,9 +4627,9 @@ public class testTheTrainWindow
 
             Components.settle();
 
-            assertEquals(session.trainOnTheRailway(tunnel, model.getAutoLayout()), onTheRailway,
+            assertEquals(session.trains().trainOnTheRailway(tunnel, model.getAutoLayout()), onTheRailway,
                 "precondition: the railway does not hold " + onTheRailway + " on Tunnel");
-            assertEquals(session.getLocomotiveNameAt(tunnel), was, "precondition: the setup does not name " + was);
+            assertEquals(session.trains().getLocomotiveNameAt(tunnel), was, "precondition: the setup does not name " + was);
         }
 
         String name = aTrainOffTheRailway();
@@ -4646,12 +4646,12 @@ public class testTheTrainWindow
 
             window = door.place(name);
 
-            assertEquals(session.getLocomotiveNameAt(tunnel), name, "the train was not put on Tunnel in the setup");
+            assertEquals(session.trains().getLocomotiveNameAt(tunnel), name, "the train was not put on Tunnel in the setup");
             assertEquals(session.getArrivedFrom(tunnel), "N", "the placement recorded no arrival side, or the wrong one");
 
             assertStandsFromTheNorthWithItsTail(train, tunnelPre);
 
-            assertFalse(session.placementsAutonomyWillWrite().containsValue(was), was + " is still in the setup");
+            assertFalse(session.trains().placementsAutonomyWillWrite().containsValue(was), was + " is still in the setup");
 
             assertNull(model.getAutoLayout().getLocomotiveLocation(displaced), was + " still stands on the railway");
 
@@ -4711,7 +4711,7 @@ public class testTheTrainWindow
         TileKey full = aSquareWithATrain();
         TileKey empty = anEmptyStation();
 
-        String standing = session.getLocomotiveNameAt(full);
+        String standing = session.trains().getLocomotiveNameAt(full);
         String other = aTrainNotPlaced();
 
         nothingIsSelected();
@@ -4755,7 +4755,7 @@ public class testTheTrainWindow
 
         TileKey full = aSquareWithATrain();
 
-        String inTheSetup = session.getLocomotiveNameAt(full);
+        String inTheSetup = session.trains().getLocomotiveNameAt(full);
 
         org.traincontrol.automation.Layout railway = model.getAutoLayout();
 
@@ -4778,7 +4778,7 @@ public class testTheTrainWindow
 
             Components.settle();
 
-            assertEquals(Components.onTheEventThread(() -> session.trainOnTheRailway(full, model.getAutoLayout())), x,
+            assertEquals(Components.onTheEventThread(() -> session.trains().trainOnTheRailway(full, model.getAutoLayout())), x,
                 "precondition: the railway does not hold " + x + " on the square");
 
             makeActive(x);
@@ -4834,7 +4834,7 @@ public class testTheTrainWindow
 
             StationDoors.pressThoughGrayed(atRest);
 
-            assertNull(session.getLocomotiveNameAt(empty), "a Place offered at rest put a train down during the run");
+            assertNull(session.trains().getLocomotiveNameAt(empty), "a Place offered at rest put a train down during the run");
         }
         finally
         {
@@ -4936,7 +4936,7 @@ public class testTheTrainWindow
 
             Components.settle();
 
-            assertNotNull(session.getArrivedAlong(tunnel), "precondition: the setup recorded no tail on Tunnel");
+            assertNotNull(session.trains().getArrivedAlong(tunnel), "precondition: the setup recorded no tail on Tunnel");
 
             // Saved, as the closing fold writes what the railway holds into the setup; then a second editor opens
             saveTheEditor();
@@ -5009,7 +5009,7 @@ public class testTheTrainWindow
 
             saveTheEditor();
 
-            assertEquals(session.getLocomotiveNameAt(empty), name, "Save did not keep the placement in the setup");
+            assertEquals(session.trains().getLocomotiveNameAt(empty), name, "Save did not keep the placement in the setup");
 
             assertTrue(Components.waitFor(() -> empty.equals(session.getStationIndex().squareOf(
                 model.getAutoLayout().getLocomotiveLocation(model.getLocByName(name)))), 20000),
@@ -5060,7 +5060,7 @@ public class testTheTrainWindow
     {
         return Components.onTheEventThread(() ->
         {
-            StringBuilder out = new StringBuilder("setup " + session.getLocomotiveNameAt(square));
+            StringBuilder out = new StringBuilder("setup " + session.trains().getLocomotiveNameAt(square));
 
             for (String property : new String[] {"facing", "arrivedFrom", "arrivedAlong"})
             {
@@ -5089,9 +5089,9 @@ public class testTheTrainWindow
         {
             TileKey sq = each.getKey();
 
-            if (PAGE.equals(sq.getPage()) && each.getValue().equals(session.getLocomotiveNameAt(sq))
+            if (PAGE.equals(sq.getPage()) && each.getValue().equals(session.trains().getLocomotiveNameAt(sq))
                 && model.getAutoLayout().getLocomotiveLocation(model.getLocByName(each.getValue())) != null
-                && session.facingChoices(sq).size() == 2) return sq;
+                && session.trains().facingChoices(sq).size() == 2) return sq;
         }
 
         throw new AssertionError("precondition: no standing train with two facings on " + PAGE);
@@ -5137,7 +5137,7 @@ public class testTheTrainWindow
         theEditorsPanel();
 
         final TileKey square = aTrainThatCanTurn();
-        final String name = session.getLocomotiveNameAt(square);
+        final String name = session.trains().getLocomotiveNameAt(square);
         final String copyBefore = copyOf(name);
 
         try
@@ -5145,7 +5145,7 @@ public class testTheTrainWindow
             reverse(name, copyBefore);
 
             final String turned = copyOf(name);
-            final Object facing = session.getFacing(square);
+            final Object facing = session.trains().getFacing(square);
             final org.json.JSONObject note = session.getStore().editNote().unfinishedEdit();
 
             assertNotNull(note, "precondition: no crash note while the editor is open");
@@ -5156,7 +5156,7 @@ public class testTheTrainWindow
             String asked = cancelTheEditor();
 
             assertNull(asked, "Cancel after only a throttle reversal of " + name + " asked about unsaved work");
-            assertEquals("railway " + copyOf(name) + ", setup facing " + session.getFacing(square),
+            assertEquals("railway " + copyOf(name) + ", setup facing " + session.trains().getFacing(square),
                 "railway " + turned + ", setup facing " + facing, "Cancel turned " + name + " back on " + square);
         }
         finally
@@ -5179,7 +5179,7 @@ public class testTheTrainWindow
         AutonomyEditorPanel panel = theEditorsPanel();
 
         final TileKey square = aTrainThatCanTurn();
-        final String name = session.getLocomotiveNameAt(square);
+        final String name = session.trains().getLocomotiveNameAt(square);
         final String copyBefore = copyOf(name);
         final String unplaced = aTrainNotPlaced();
         final TileKey empty = anEmptyStation();
@@ -5196,13 +5196,13 @@ public class testTheTrainWindow
             reverse(name, copyBefore);
 
             final String turned = copyOf(name);
-            final Object facing = session.getFacing(square);
+            final Object facing = session.trains().getFacing(square);
 
             String asked = cancelTheEditor();
 
             assertNotNull(asked, "precondition: Cancel did not ask about the placement");
             assertFalse(asked.contains(name), "the question names " + name + " as going back: " + asked);
-            assertEquals("railway " + copyOf(name) + ", setup facing " + session.getFacing(square),
+            assertEquals("railway " + copyOf(name) + ", setup facing " + session.trains().getFacing(square),
                 "railway " + turned + ", setup facing " + facing, "Cancel after an edit turned " + name + " back on "
                 + square + " (before the reversal: " + copyBefore + ")");
             assertNull(copyOf(unplaced), "precondition: Cancel kept the placement of " + unplaced);
@@ -5236,7 +5236,7 @@ public class testTheTrainWindow
             forEachWayOutWithATrainThatCanTurn((how, panel, square, name, copyBefore) ->
             {
                 final TileKey elsewhere = anEmptyStationWhere(each -> session.lengths().trainsWhereTheyStand().get(each) == null
-                    && session.facingChoices(each).size() == 2);
+                    && session.trains().facingChoices(each).size() == 2);
                 final org.traincontrol.automationui.TilePorts.Side way = theOtherWay(square);
 
                 placeFromTheMenu(panel, elsewhere, name);
@@ -5284,7 +5284,7 @@ public class testTheTrainWindow
         AutonomyEditorPanel panel = theEditorsPanel();
 
         final TileKey square = aTrainThatCanTurn();
-        final String name = session.getLocomotiveNameAt(square);
+        final String name = session.trains().getLocomotiveNameAt(square);
         final String copyBefore = copyOf(name);
 
         try
@@ -5322,7 +5322,7 @@ public class testTheTrainWindow
         AutonomyEditorPanel panel = theEditorsPanel();
 
         final TileKey square = aTrainThatCanTurn();
-        final String name = session.getLocomotiveNameAt(square);
+        final String name = session.trains().getLocomotiveNameAt(square);
         final String copyBefore = copyOf(name);
         final org.traincontrol.automationui.TilePorts.Side way = theOtherWay(square);
 
@@ -5379,14 +5379,14 @@ public class testTheTrainWindow
     public void testCancelKeepsATurnOfATrainMovedWhereItCannotTurn() throws Exception
     {
         cancelKeepsATurnAfter((panel, square, name) -> placeFromTheMenu(panel, anEmptyStationWhere(each
-            -> session.lengths().trainsWhereTheyStand().get(each) == null && session.facingChoices(each).size() == 1), name));
+            -> session.lengths().trainsWhereTheyStand().get(each) == null && session.trains().facingChoices(each).size() == 1), name));
     }
 
     /**
      * The throttle reverses a train, it is then renamed, Cancel: nothing is asked, and it keeps the turn on the railway
      * and in the setup, as the turn is the locomotive's whatever it is called.
      *
-     * MUTATION: in `AutonomySession.turnKey`, key by the name alone, and Cancel asks and turns it back.
+     * MUTATION: in `SetupTrains.turnKey`, key by the name alone, and Cancel asks and turns it back.
      */
     @Test(timeOut = 300000)
     public void testCancelKeepsATurnOfATrainRenamedSince() throws Exception
@@ -5394,7 +5394,7 @@ public class testTheTrainWindow
         theEditorsPanel();
 
         final TileKey square = aTrainThatCanTurn();
-        final String name = session.getLocomotiveNameAt(square);
+        final String name = session.trains().getLocomotiveNameAt(square);
         final String renamed = name + " renamed";
         final String copyBefore = copyOf(name);
         final Object openBefore = Reflect.get(TrainControlUI.class, ui, "openEditor");
@@ -5459,7 +5459,7 @@ public class testTheTrainWindow
     public void testTheTrackEditorsUndoKeepsAThrottleTurn() throws Exception
     {
         final TileKey square = aTrainThatCanTurn();
-        final String name = session.getLocomotiveNameAt(square);
+        final String name = session.trains().getLocomotiveNameAt(square);
         final String copyBefore = copyOf(name);
         final LayoutEditor open = theTrackEditor();
         final java.lang.reflect.Method snapshot = Reflect.method(LayoutEditor.class, "snapshotLayout");
@@ -5490,7 +5490,7 @@ public class testTheTrainWindow
     private static final class Turnable
     {
         final TileKey square = aTrainThatCanTurn();
-        final String name = session.getLocomotiveNameAt(square);
+        final String name = session.trains().getLocomotiveNameAt(square);
         final String copyBefore = copyOf(name);
         final org.traincontrol.automationui.TilePorts.Side way = theOtherWay(square);
         final org.traincontrol.base.LayoutDiagramComponent tile = model.getLayout(PAGE).getComponent(square.getX(),
@@ -6224,7 +6224,7 @@ public class testTheTrainWindow
      * The track editor deletes the square under a standing train and the throttle reverses it: the crash note turns it
      * by the build as the edit began, so a restart's revert puts it on its square turned round, as Cancel would.
      *
-     * MUTATION: in `AutonomySession.turned`, turn the note by `choicesWhereTrainsStand()`, and the note keeps it facing
+     * MUTATION: in `SetupTrains.turned`, turn the note by `choicesWhereTrainsStand()`, and the note keeps it facing
      * as before.
      */
     @Test(timeOut = 300000)
@@ -6305,7 +6305,7 @@ public class testTheTrainWindow
      * A turn the railway made on arrival and written only once the editor is open (`faceTheWayItCameIn`) is no turn
      * since the editor opened: Cancel asks nothing and keeps the train as it stands.
      *
-     * MUTATION: call `turned(locomotive)` at the end of `AutonomySession.faceTheWayItCameIn`, and Cancel asks and turns
+     * MUTATION: call `turned(locomotive)` at the end of `SetupTrains.faceTheWayItCameIn`, and Cancel asks and turns
      * it back.
      */
     @Test(timeOut = 300000)
@@ -6319,7 +6319,7 @@ public class testTheTrainWindow
             Components.onTheEventThread(() ->
             {
                 org.traincontrol.automation.Layout railway = model.getAutoLayout();
-                org.traincontrol.automation.Point turnedOn = session.copyFacing(train.square, train.way, railway);
+                org.traincontrol.automation.Point turnedOn = session.trains().copyFacing(train.square, train.way, railway);
 
                 railway.moveLocomotive(null, train.copyBefore, false);
 
@@ -6479,7 +6479,7 @@ public class testTheTrainWindow
     @Test(timeOut = 300000)
     public void testAnAddressChangeIsRefusedWhileTheEditorIsOpen() throws Exception
     {
-        final String name = session.getLocomotiveNameAt(aSquareWithATrain());
+        final String name = session.trains().getLocomotiveNameAt(aSquareWithATrain());
         final Locomotive loc = model.getLocByName(name);
         final int address = loc.getAddress();
         final Locomotive.decoderType type = loc.getDecoderType();
@@ -6531,7 +6531,7 @@ public class testTheTrainWindow
     @Test(timeOut = 300000)
     public void testASyncIsRefusedWhileTheEditorIsOpen() throws Exception
     {
-        final String name = session.getLocomotiveNameAt(aSquareWithATrain());
+        final String name = session.trains().getLocomotiveNameAt(aSquareWithATrain());
         final Object simulated = Reflect.get(MarklinControlStation.class, model, "simulation");
         final boolean on = model.getNetworkCommState();
 

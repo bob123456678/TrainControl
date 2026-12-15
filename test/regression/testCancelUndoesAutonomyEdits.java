@@ -445,7 +445,7 @@ public class testCancelUndoesAutonomyEdits
             AutonomySession reread = fromDisk();
             for (TileKey tile : reread.getReducer().getPoints().keySet())
             {
-                String name = reread.getLocomotiveNameAt(tile);
+                String name = reread.trains().getLocomotiveNameAt(tile);
                 if (name != null) onDisk.put(tile.toString(), name);
             }
             assertEquals(onDisk, before, "the file does not hold the locomotives Discard put back, so the next start"
@@ -617,7 +617,7 @@ public class testCancelUndoesAutonomyEdits
             final String name = standing.getValue();
             SwingUtilities.invokeAndWait(() ->
             {
-                session.setHome(at, name);
+                session.trains().setHome(at, name);
                 try
                 {
                     session.saveWithoutReconciling();
@@ -697,7 +697,7 @@ public class testCancelUndoesAutonomyEdits
             String twice = null;
             for (TileKey tile : session.getReducer().getPoints().keySet())
             {
-                String standing = session.getLocomotiveNameAt(tile);
+                String standing = session.trains().getLocomotiveNameAt(tile);
                 if (standing != null && first == null)
                 {
                     first = tile;
@@ -900,7 +900,7 @@ public class testCancelUndoesAutonomyEdits
     /**
      * The crash note puts each train back where the editor opened it, turned as often as it was turned since.
      *
-     * MUTATION: leave the note out of `AutonomySession.turned`, and the train comes back facing as at opening.
+     * MUTATION: leave the note out of `SetupTrains.turned`, and the train comes back facing as at opening.
      */
     @Test
     public void testACrashRevertKeepsATurnMadeAfterAMove() throws Exception
@@ -914,42 +914,42 @@ public class testCancelUndoesAutonomyEdits
 
         for (TileKey tile : session.getReducer().getPoints().keySet())
         {
-            if (session.facingChoices(tile).size() != 2) continue;
+            if (session.trains().facingChoices(tile).size() != 2) continue;
 
-            if (session.getLocomotiveNameAt(tile) != null && session.getFacing(tile) != null) placed = tile;
-            else if (session.getLocomotiveNameAt(tile) == null && session.getStore().isStation(tile)) empty = tile;
+            if (session.trains().getLocomotiveNameAt(tile) != null && session.trains().getFacing(tile) != null) placed = tile;
+            else if (session.trains().getLocomotiveNameAt(tile) == null && session.getStore().isStation(tile)) empty = tile;
         }
 
         assertNotNull(placed, "precondition: no placed train on a square with two facings");
         assertNotNull(empty, "precondition: no empty station with two facings");
 
         final TileKey square = placed;
-        final String name = session.getLocomotiveNameAt(square);
+        final String name = session.trains().getLocomotiveNameAt(square);
         final org.json.JSONObject opened = session.snapshotSetup();
-        final org.traincontrol.automationui.TilePorts.Side before = session.getFacing(square);
-        final org.traincontrol.automationui.TilePorts.Side turned = session.facingChoices(square).get(0) == before
-            ? session.facingChoices(square).get(1) : session.facingChoices(square).get(0);
+        final org.traincontrol.automationui.TilePorts.Side before = session.trains().getFacing(square);
+        final org.traincontrol.automationui.TilePorts.Side turned = session.trains().facingChoices(square).get(0) == before
+            ? session.trains().facingChoices(square).get(1) : session.trains().facingChoices(square).get(0);
 
         try
         {
             // As an editor opening takes it, with the build the note goes back to
             assertTrue(session.beginEditSession(), "precondition: the crash note was not written");
 
-            session.placeLocomotive(empty, name);
-            session.setFacing(empty, session.facingChoices(empty).get(0));
+            session.trains().placeLocomotive(empty, name);
+            session.trains().setFacing(empty, session.trains().facingChoices(empty).get(0));
 
-            assertEquals(session.flipFacing(name, null), empty, "precondition: " + name + " was not turned on "
+            assertEquals(session.trains().flipFacing(name, null), empty, "precondition: " + name + " was not turned on "
                 + empty);
 
             // And counted, as `TrainControlUI.followTheTurn` counts every reversal it follows
-            session.turned(name);
+            session.trains().turned(name);
 
             assertTrue(session.saveQuietly(), "precondition: the setup was not written");
 
             AutonomySession restarted = fromDisk();
 
             assertTrue(restarted.revertUnfinishedEdit(), "precondition: the crash note was not put back");
-            assertEquals(restarted.getLocomotiveNameAt(square) + " facing " + restarted.getFacing(square),
+            assertEquals(restarted.trains().getLocomotiveNameAt(square) + " facing " + restarted.trains().getFacing(square),
                 name + " facing " + turned, "after a restart, " + name + " moved to " + empty + " and reversed there"
                 + " came back to " + square + " facing as at opening (" + before + ")");
         }
@@ -982,7 +982,7 @@ public class testCancelUndoesAutonomyEdits
 
         for (TileKey tile : session.getReducer().getPoints().keySet())
         {
-            String name = session.getLocomotiveNameAt(tile);
+            String name = session.trains().getLocomotiveNameAt(tile);
 
             if (name != null) out.put(tile.toString(), name);
         }
@@ -995,7 +995,7 @@ public class testCancelUndoesAutonomyEdits
     {
         for (TileKey tile : session.getReducer().getPoints().keySet())
         {
-            String name = session.getLocomotiveNameAt(tile);
+            String name = session.trains().getLocomotiveNameAt(tile);
 
             if (name != null && session.stations().getPointProperty(tile, "home") == null)
             {
@@ -1013,7 +1013,7 @@ public class testCancelUndoesAutonomyEdits
     {
         SwingUtilities.invokeAndWait(() ->
         {
-            session.setHome(at, name);
+            session.trains().setHome(at, name);
             ui.rebuildRunningLayoutFromSetup();
         });
         Components.drain(8);

@@ -283,11 +283,11 @@ public final class SetupGuards
             if (there != null && !placed.getKey().equals(there[0])) continue;
 
             // On the same square, its facing on the railway: a run can turn it and bring it back
-            Side recorded = there != null && there[1] != null ? (Side) there[1] : owner.getFacing(placed.getKey());
+            Side recorded = there != null && there[1] != null ? (Side) there[1] : owner.trains().getFacing(placed.getKey());
 
             if (recorded == null) continue;
 
-            List<Side> offered = owner.facingChoices(placed.getKey());
+            List<Side> offered = owner.trains().facingChoices(placed.getKey());
 
             if (offered.isEmpty() || offered.contains(recorded)) continue;
 

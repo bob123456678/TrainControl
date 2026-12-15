@@ -413,7 +413,7 @@ public final class ReturnHomeController extends SettledQuestion
 
         AutonomySession session = this.ui.canUseAutonomy() ? this.ui.getAutonomySession() : null;
 
-        int homes = session == null ? 0 : session.homesToPlace().size();
+        int homes = session == null ? 0 : session.trains().homesToPlace().size();
 
         JMenuItem place = new JMenuItem(I18n.f("autolayout.ui.menuPlaceEveryTrainAtHome", homes));
 
@@ -450,7 +450,7 @@ public final class ReturnHomeController extends SettledQuestion
                 ? "autosetup.ui.errorSetupUnreadable" : "autosetup.ui.errorNoSetupToEdit");
         }
 
-        return session.homesToPlace().isEmpty() ? I18n.t("autosetup.ui.infoNoHomesToPlace") : null;
+        return session.trains().homesToPlace().isEmpty() ? I18n.t("autosetup.ui.infoNoHomesToPlace") : null;
     }
 
     private JPopupMenu popup;

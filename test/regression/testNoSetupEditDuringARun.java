@@ -409,7 +409,7 @@ public class testNoSetupEditDuringARun
 
             assertTrue(before >= 2, "precondition: " + train.getName() + " under way holds " + before + " points");
 
-            SwingUtilities.invokeAndWait(() -> session.flipFacing(train.getName(), railway));
+            SwingUtilities.invokeAndWait(() -> session.trains().flipFacing(train.getName(), railway));
 
             assertEquals(pointsHeldBy(railway, train), before, "following a direction change stood " + train.getName()
                 + ", under way, on another copy of a square on its path - sweeping it off the rest of its path, which then"
@@ -493,7 +493,7 @@ public class testNoSetupEditDuringARun
 
             TileKey square = session.getStationIndex().squareOf(p.getName());
 
-            if (square == null || session.facingChoices(square).size() != 2) continue;
+            if (square == null || session.trains().facingChoices(square).size() != 2) continue;
 
             List<org.traincontrol.automation.Edge> away = null;
 

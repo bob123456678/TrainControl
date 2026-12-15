@@ -16,10 +16,12 @@ import org.json.JSONObject;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
-import org.traincontrol.automation.Layout;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.automationui.TilePorts.Side;
+import org.traincontrol.base.Accessory.accessoryDecoderType;
 import org.traincontrol.base.LayoutDiagram;
+import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.model.ViewListener;
 
 /**
@@ -36,14 +38,13 @@ public class testEditorUndoPoint
     /** What the fake window and the save were asked, in order. */
     private final List<String> asked = new ArrayList<>();
 
-    /** The trains the session was asked to turn. */
-    private final List<String> flipped = new ArrayList<>();
+    private static final TileKey NEAR = new TileKey("main", 3, 1);
+    private static final TileKey FAR = new TileKey("main", 5, 1);
 
     @BeforeMethod
     public void setUp() throws IOException
     {
         asked.clear();
-        flipped.clear();
         folder = Files.createTempDirectory("tc-undo-point").toFile();
         session = aSession();
         point = new EditorUndoPoint(fakeWindow(), s -> asked.add("remember"));
@@ -125,14 +126,20 @@ public class testEditorUndoPoint
     @Test
     public void testATrainTurnedSinceIsTurnedAgain()
     {
+        session.trains().placeLocomotive(NEAR, "BR 218");
+        session.trains().setFacing(NEAR, Side.E);
+        session.trains().placeLocomotive(FAR, "BR 01");
+        session.trains().setFacing(FAR, Side.E);
+
         point.takeTheUndoPoint(session);
 
-        session.turned("BR 218");
-        session.turned("BR 01");
-        session.turned("BR 01");
+        session.trains().turned("BR 218");
+        session.trains().turned("BR 01");
+        session.trains().turned("BR 01");
 
         assertNull(point.discardAutonomyWork(() -> "the panel's"), "the discard failed");
-        assertEquals(flipped, Arrays.asList("BR 218"), "the trains turned again are not the one turned since");
+        assertEquals(session.trains().getFacing(NEAR), Side.W, "the train turned since was not turned again");
+        assertEquals(session.trains().getFacing(FAR), Side.E, "a train turned twice does not face as it did");
         assertTrue(asked.contains("remember") && asked.contains("autonomySetupChanged"),
             "the turn put back was not saved and told: " + asked);
     }
@@ -171,22 +178,21 @@ public class testEditorUndoPoint
         return null;
     }
 
-    /** A setup of one empty page, in its own folder, that counts the trains it is asked to turn. */
+    /** A setup of one line of sensors, 1 to 7, stations at 3 and 5, in its own folder. */
     private AutonomySession aSession() throws IOException
     {
-        AutonomySession built = new AutonomySession(Files.createTempDirectory(folder.toPath(), "setup").toFile())
-        {
-            @Override
-            public TileKey flipFacing(String locomotive, Layout running)
-            {
-                flipped.add(locomotive);
+        LayoutDiagram page = new LayoutDiagram("main", 8, 2, null, null);
 
-                return super.flipFacing(locomotive, running);
-            }
-        };
+        for (int x = 1; x <= 7; x++)
+            page.addComponent(x % 2 == 1 ? componentType.FEEDBACK : componentType.STRAIGHT, x, 1, 0, 0, x % 2 * x,
+                x % 2 * (x + 8), accessoryDecoderType.MM2, null);
 
-        built.open(Arrays.asList(new LayoutDiagram("main", 4, 2, null, null)));
+        AutonomySession built = new AutonomySession(Files.createTempDirectory(folder.toPath(), "setup").toFile());
+
+        built.open(Arrays.asList(page));
         built.initialize("Undo");
+
+        for (TileKey station : new TileKey[] {NEAR, FAR}) built.stations().setStation(station, true);
 
         return built;
     }

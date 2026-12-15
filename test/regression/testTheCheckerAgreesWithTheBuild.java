@@ -265,7 +265,7 @@ public class testTheCheckerAgreesWithTheBuild
      * round on.
      *
      * MUTATION: removing `if (isTurnAround(tile)) out.addAll(arrivalSides(tile));` from
-     * `AutonomySession.facingChoices` fails this test, along with the two beside it.
+     * `SetupTrains.facingChoices` fails this test, along with the two beside it.
      */
     @Test
     public void testATrainParkedWhereItTurnedRoundIsNotAnImpossibleFacing()
@@ -301,9 +301,9 @@ public class testTheCheckerAgreesWithTheBuild
             "this fixture has no square a train can turn around on that anything arrives at - so the "
             + "case this is about cannot be built here, and this test would pass by testing nothing");
 
-        session.placeLocomotive(berth, firstLocomotive());
+        session.trains().placeLocomotive(berth, firstLocomotive());
 
-        session.setFacing(berth, turned);
+        session.trains().setFacing(berth, turned);
 
         List<AutonomyChecks.Finding> after = session.checks().check();
 
@@ -315,7 +315,7 @@ public class testTheCheckerAgreesWithTheBuild
                 + "hold.  Square: " + berth + ", facing " + turned);
         }
 
-        session.placeLocomotive(berth, null);
+        session.trains().placeLocomotive(berth, null);
     }
 
     /** Any locomotive the database has, for a placement whose identity does not matter. */
@@ -342,7 +342,7 @@ public class testTheCheckerAgreesWithTheBuild
 
         for (TileKey square : index().squares())
         {
-            List<Side> offered = session.facingChoices(square);
+            List<Side> offered = session.trains().facingChoices(square);
             List<Side> arrivals = session.stations().arrivalSides(square);
 
             for (Map.Entry<String, Side> copy : index().facingsAt(square).entrySet())
@@ -406,7 +406,7 @@ public class testTheCheckerAgreesWithTheBuild
      * facings and the menu has to offer them.
      *
      * MUTATION: remove `if (isTurnAround(tile)) out.addAll(arrivalSides(tile));` from
-     * `AutonomySession.facingChoices` and this fails, naming the berths.
+     * `SetupTrains.facingChoices` and this fails, naming the berths.
      */
     @Test
     public void testTheMenuOffersEveryFacingATurnAroundSquareCanHold()
@@ -422,7 +422,7 @@ public class testTheCheckerAgreesWithTheBuild
 
             berths++;
 
-            List<Side> offered = session.facingChoices(square);
+            List<Side> offered = session.trains().facingChoices(square);
 
             for (Map.Entry<String, Side> copy : index().facingsAt(square).entrySet())
             {

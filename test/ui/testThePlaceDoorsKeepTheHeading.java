@@ -605,7 +605,7 @@ public class testThePlaceDoorsKeepTheHeading
         {
             standOn(mainB, Side.W);
 
-            SwingUtilities.invokeAndWait(() -> session.placeLocomotive(mainB, HIS_TRAIN));
+            SwingUtilities.invokeAndWait(() -> session.trains().placeLocomotive(mainB, HIS_TRAIN));
 
             session.save();
 
@@ -629,9 +629,9 @@ public class testThePlaceDoorsKeepTheHeading
 
             assertNull(railway().getLocomotiveLocation(train), door + " left the train on the railway");
 
-            assertNull(session.getLocomotiveNameAt(mainB), door + " left the train on BottomMainB in the setup");
+            assertNull(session.trains().getLocomotiveNameAt(mainB), door + " left the train on BottomMainB in the setup");
 
-            assertNull(onDisk().getLocomotiveNameAt(mainB), door + " did not save the setup without the train");
+            assertNull(onDisk().trains().getLocomotiveNameAt(mainB), door + " did not save the setup without the train");
         }
 
         // BottomMainB is one trains may turn at: the paste asks, answered as it was cut
@@ -674,7 +674,7 @@ public class testThePlaceDoorsKeepTheHeading
 
                 for (TileKey square : stations())
                 {
-                    if (HIS_TRAIN.equals(session.getLocomotiveNameAt(square))) session.placeLocomotive(square, null);
+                    if (HIS_TRAIN.equals(session.trains().getLocomotiveNameAt(square))) session.trains().placeLocomotive(square, null);
                 }
             });
 
@@ -682,7 +682,7 @@ public class testThePlaceDoorsKeepTheHeading
 
             assertNull(session.facingOf(HIS_TRAIN, railway()), "precondition: " + HIS_TRAIN + " still has a heading");
 
-            assertTrue(session.departableFacingsFor(rampDown, railway()).values().containsAll(
+            assertTrue(session.trains().departableFacingsFor(rampDown, railway()).values().containsAll(
                 java.util.Arrays.asList(Side.N, Side.S)), "precondition: RampDown cannot be left both ways");
 
             ArrivalSidePrompt.answerForTests("N");
@@ -846,7 +846,7 @@ public class testThePlaceDoorsKeepTheHeading
 
         assertTrue(standsOn(mainA), "precondition: Control+V did not put the train back on BottomMainA");
 
-        session.setFacing(mainA, Side.E);
+        session.trains().setFacing(mainA, Side.E);
         session.setArrivedFrom(mainA, "W");
         session.save();
 
@@ -897,9 +897,9 @@ public class testThePlaceDoorsKeepTheHeading
 
         assertTrue(standsOn(mainA), "precondition: the railway let the Delete take the train off");
 
-        assertEquals(session.getLocomotiveNameAt(mainA), HIS_TRAIN, "a Delete the railway refused emptied the setup");
+        assertEquals(session.trains().getLocomotiveNameAt(mainA), HIS_TRAIN, "a Delete the railway refused emptied the setup");
 
-        assertEquals("facing " + session.getFacing(mainA) + ", came in from " + session.getArrivedFrom(mainA),
+        assertEquals("facing " + session.trains().getFacing(mainA) + ", came in from " + session.getArrivedFrom(mainA),
             "facing E, came in from W", "a Delete the railway refused rewrote BottomMainA's facing or arrival side");
     }
 
@@ -916,7 +916,7 @@ public class testThePlaceDoorsKeepTheHeading
 
         standOn(mainB, Side.W);
 
-        SwingUtilities.invokeAndWait(() -> session.placeLocomotive(mainB, HIS_TRAIN));
+        SwingUtilities.invokeAndWait(() -> session.trains().placeLocomotive(mainB, HIS_TRAIN));
 
         session.save();
 
@@ -943,9 +943,9 @@ public class testThePlaceDoorsKeepTheHeading
 
             assertNull(railway().getLocomotiveLocation(train), "Remove left the train on the railway");
 
-            assertNull(session.getLocomotiveNameAt(mainB), "Remove left the train on BottomMainB in the setup");
+            assertNull(session.trains().getLocomotiveNameAt(mainB), "Remove left the train on BottomMainB in the setup");
 
-            assertNull(onDisk().getLocomotiveNameAt(mainB), "Remove did not save the setup without the train");
+            assertNull(onDisk().trains().getLocomotiveNameAt(mainB), "Remove did not save the setup without the train");
         }
         finally
         {
@@ -980,8 +980,8 @@ public class testThePlaceDoorsKeepTheHeading
                 standOn(origin, heading);
 
                 final Layout railway = railway();
-                final Point expected = session.copyFacing(mainB,
-                    AutonomySession.facingAfterAPaste(session.departableFacingsFor(mainB, railway), heading, null), railway);
+                final Point expected = session.trains().copyFacing(mainB,
+                    AutonomySession.facingAfterAPaste(session.trains().departableFacingsFor(mainB, railway), heading, null), railway);
                 final boolean tailAsked = ArrivalSidePrompt.wouldAsk(railway, expected, session.stations().isMayTurn(mainB),
                     session.stations().unbarredArrivalSides(mainB));
 
@@ -995,12 +995,12 @@ public class testThePlaceDoorsKeepTheHeading
                 assertEquals(railway().getLocomotiveLocation(train).getName(), expected.getName(), "with Show autonomy"
                     + " off, Place put a train facing " + heading + " on another copy of BottomMainB");
 
-                assertEquals(session.getFacing(mainB), heading, "with Show autonomy off, Place turned the train");
+                assertEquals(session.trains().getFacing(mainB), heading, "with Show autonomy off, Place turned the train");
 
                 assertEquals(ArrivalSidePrompt.lastAskedAboutForTests() != null, tailAsked, "with Show autonomy off,"
                     + " Place asked the tail where the right-click does not, or the other way round");
 
-                assertEquals(onDisk().getLocomotiveNameAt(mainB), HIS_TRAIN, "with Show autonomy off, Place did not"
+                assertEquals(onDisk().trains().getLocomotiveNameAt(mainB), HIS_TRAIN, "with Show autonomy off, Place did not"
                     + " save the train on BottomMainB");
             }
         }
@@ -1034,15 +1034,15 @@ public class testThePlaceDoorsKeepTheHeading
         if (speaker == null || !speaker.isDestination() || speaker.getCurrentLocomotive() != null) return null;
 
         Side heading = session.facingOf(HIS_TRAIN, railway);
-        Map<String, Side> departable = session.departableFacingsFor(square, railway);
+        Map<String, Side> departable = session.trains().departableFacingsFor(square, railway);
         java.util.Collection<Side> canHold = session.stations().facingsFor(square).values();
         boolean facingAsked = paste && session.stations().isMayTurn(square) && FacingPrompt.wouldAsk(canHold);
         Side walked = paste ? session.facingByPath(railway, HIS_TRAIN, square) : null;
         Side answer = facingAsked ? FacingPrompt.choicesFor(canHold).get(0) : Side.N;
 
         // The right-click Place's copy: the heading's, else the first a train can leave and be sent on from
-        Point expected = departable.isEmpty() ? session.copyWithNoFacing(square, railway)
-            : session.copyFacing(square, AutonomySession.facingAfterAPaste(departable, heading, null), railway);
+        Point expected = departable.isEmpty() ? session.trains().copyWithNoFacing(square, railway)
+            : session.trains().copyFacing(square, AutonomySession.facingAfterAPaste(departable, heading, null), railway);
 
         for (String copy : departable.keySet())
         {
@@ -1089,15 +1089,15 @@ public class testThePlaceDoorsKeepTheHeading
 
         if (!paste && !at.getName().equals(expected.getName())) off.add("on " + at.getName() + ", not " + expected.getName());
 
-        if (session.getFacing(square) != want) off.add("facing " + session.getFacing(square) + ", not " + want);
+        if (session.trains().getFacing(square) != want) off.add("facing " + session.trains().getFacing(square) + ", not " + want);
 
         if ((FacingPrompt.lastAskedAboutForTests() != null) != facingAsked) off.add("facing asked " + !facingAsked);
 
         if ((ArrivalSidePrompt.lastAskedAboutForTests() != null) != tailAsked) off.add("tail asked " + !tailAsked);
 
-        if (!HIS_TRAIN.equals(session.getLocomotiveNameAt(square))) off.add("not in the setup");
+        if (!HIS_TRAIN.equals(session.trains().getLocomotiveNameAt(square))) off.add("not in the setup");
 
-        if (!HIS_TRAIN.equals(onDisk().getLocomotiveNameAt(square))) off.add("not saved");
+        if (!HIS_TRAIN.equals(onDisk().trains().getLocomotiveNameAt(square))) off.add("not saved");
 
         return off.isEmpty() ? "" : said + off;
     }

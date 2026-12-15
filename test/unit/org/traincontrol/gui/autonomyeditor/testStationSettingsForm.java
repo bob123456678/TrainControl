@@ -174,7 +174,7 @@ public class testStationSettingsForm
     {
         Components.onTheEventThread(() ->
         {
-            session.setHome(STATION, "BR 01");
+            session.trains().setHome(STATION, "BR 01");
             session.stations().setPointProperty(STATION, "priority", 7);
             return null;
         });

@@ -82,7 +82,7 @@ public class testTheLengthPromptHasTheKeyboard
         java.util.Set<String> onThisPage = new java.util.HashSet<>();
 
         for (java.util.Map.Entry<org.traincontrol.automationui.TileGraph.TileKey, String> placed
-            : session.placementsAutonomyWillWrite().entrySet())
+            : session.trains().placementsAutonomyWillWrite().entrySet())
         {
             if (PAGE.equals(placed.getKey().getPage())) onThisPage.add(placed.getValue());
         }
