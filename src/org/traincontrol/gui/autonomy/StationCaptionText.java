@@ -49,7 +49,7 @@ public final class StationCaptionText
 
         if (session == null) return null;
 
-        TileGraph.TileKey caption = session.getCaptionTarget(where);
+        TileGraph.TileKey caption = session.captions().getCaptionTarget(where);
 
         // No label on a square that is both empty and shut; the setup check leaves it alone too (OB-341).
 
@@ -57,7 +57,7 @@ public final class StationCaptionText
         // allows, and a caption on another page is fine.  A station captioned on its own square and beside it on the
         // same page is drawn once, the beside one; two offset captions are both drawn and the setup check reports them
         // as an error.  The rule is the session's (`isCaptionDrawn`).
-        if (caption != null && !session.isCaptionDrawn(where)) return null;
+        if (caption != null && !session.captions().isCaptionDrawn(where)) return null;
 
         return caption;
     }

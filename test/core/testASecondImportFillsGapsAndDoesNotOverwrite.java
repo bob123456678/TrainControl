@@ -4,6 +4,7 @@ import java.io.File;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.SessionImport;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.marklin.MarklinControlStation;
 import static org.testng.Assert.assertEquals;
@@ -97,7 +98,7 @@ public class testASecondImportFillsGapsAndDoesNotOverwrite
 
             assertTrue(bare.getStore().getNamedTiles().isEmpty(), "precondition: a square has a name before the import");
 
-            AutonomySession.LegacyImport result = bare.importLegacy(legacy);
+            SessionImport.LegacyImport result = bare.imports().importLegacy(legacy);
 
             assertTrue(result.matched > 0, "precondition: the import named nothing");
 
@@ -143,12 +144,12 @@ public class testASecondImportFillsGapsAndDoesNotOverwrite
             bare.getStore().setActiveConfiguration("Twice");
             bare.rebuild();
 
-            AutonomySession.LegacyImport first = bare.importLegacy(legacy);
+            SessionImport.LegacyImport first = bare.imports().importLegacy(legacy);
 
             org.testng.Assert.assertFalse(first.namesNotKept.isEmpty(), "precondition: no two old points share a square,"
                 + " so squares and points count alike");
 
-            AutonomySession.LegacyImport second = bare.importLegacy(legacy);
+            SessionImport.LegacyImport second = bare.imports().importLegacy(legacy);
 
             assertEquals(second.matched, 0, "precondition: the second import named a square the first left without a name");
 
@@ -266,7 +267,7 @@ public class testASecondImportFillsGapsAndDoesNotOverwrite
         assertEquals(fresh.getStore().getActiveConfiguration(), "Imported from 2.7", "the configuration named at the prompt"
             + " is not the one the import writes into");
 
-        fresh.importLegacy(legacy);
+        fresh.imports().importLegacy(legacy);
 
         assertEquals(fresh.getStore().getConfiguration(inUse).toString(), before, "the import wrote into " + inUse + ", the"
             + " configuration in use, where the name typed was another");
@@ -278,7 +279,7 @@ public class testASecondImportFillsGapsAndDoesNotOverwrite
         String door = SourceOf.declaration("private void importLegacyGraph(");
 
         int chosen = door.indexOf("activateTheConfigurationNamed(session().getStore(), name");
-        int writes = door.indexOf("session().importLegacy(");
+        int writes = door.indexOf("session().imports().importLegacy(");
 
         assertTrue(writes > 0, "precondition: the old-file import door no longer writes the old file");
 
@@ -290,7 +291,7 @@ public class testASecondImportFillsGapsAndDoesNotOverwrite
     @Test
     public void testAHandMadeChangeSurvivesASecondImport() throws Exception
     {
-        AutonomySession.LegacyImport first = session.importLegacy(legacy);
+        SessionImport.LegacyImport first = session.imports().importLegacy(legacy);
 
         assertNotNull(first, "the first import returned nothing at all");
 
@@ -342,7 +343,7 @@ public class testASecondImportFillsGapsAndDoesNotOverwrite
         }
 
         // AND THE SAME FILE AGAIN, which is what somebody does when they are not sure the first took.
-        AutonomySession.LegacyImport second = session.importLegacy(legacy);
+        SessionImport.LegacyImport second = session.imports().importLegacy(legacy);
 
         assertNotNull(second, "the second import returned nothing at all");
 

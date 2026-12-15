@@ -1137,7 +1137,7 @@ public class testDiagramLooksRight
 
         String pageName = null;
 
-        for (org.traincontrol.automationui.TileGraph.TileKey station : session.getLabelledStationTiles())
+        for (org.traincontrol.automationui.TileGraph.TileKey station : session.captions().getLabelledStationTiles())
         {
             if (pageName == null && session.getLocomotiveNameAt(station) == null) pageName = station.getPage();
         }
@@ -1313,7 +1313,7 @@ public class testDiagramLooksRight
 
         String pageName = null;
 
-        for (org.traincontrol.automationui.TileGraph.TileKey station : session.getLabelledStationTiles())
+        for (org.traincontrol.automationui.TileGraph.TileKey station : session.captions().getLabelledStationTiles())
         {
             if (pageName == null) pageName = station.getPage();
         }
@@ -1776,13 +1776,13 @@ public class testDiagramLooksRight
         org.traincontrol.automationui.TileGraph.TileKey onEnd = null;
         org.traincontrol.automationui.TileGraph.TileKey onEndCaption = null;
 
-        for (org.traincontrol.automationui.TileGraph.TileKey station : session.getLabelledStationTiles())
+        for (org.traincontrol.automationui.TileGraph.TileKey station : session.captions().getLabelledStationTiles())
         {
             if (onEnd != null || !session.getStore().isStation(station)) continue;
 
             LayoutDiagram page = model.getLayout(station.getPage());
 
-            for (org.traincontrol.automationui.TileGraph.TileKey where : session.captionsFor(station))
+            for (org.traincontrol.automationui.TileGraph.TileKey where : session.captions().captionsFor(station))
             {
                 if (page != null && !where.equals(station) && org.traincontrol.gui.layout.LayoutGrid.runsNorthSouth(
                     page.getComponent(where.getX(), where.getY())))
@@ -1806,7 +1806,7 @@ public class testDiagramLooksRight
         try
         {
             for (org.traincontrol.automationui.TileGraph.TileKey station
-                : new java.util.ArrayList<>(session.getLabelledStationTiles()))
+                : new java.util.ArrayList<>(session.captions().getLabelledStationTiles()))
             {
                 String name = session.getStore().getPointName(station);
 
@@ -1815,22 +1815,22 @@ public class testDiagramLooksRight
                 stations++;
 
                 final java.util.Set<org.traincontrol.automationui.TileGraph.TileKey> was =
-                    new java.util.LinkedHashSet<>(session.captionsFor(station));
+                    new java.util.LinkedHashSet<>(session.captions().captionsFor(station));
 
                 choose(station, false, said);
 
-                if (!session.captionsFor(station).equals(was))
+                if (!session.captions().captionsFor(station).equals(was))
                 {
-                    moved.add(name + ": " + was + " -> " + session.captionsFor(station) + " at " + neither);
+                    moved.add(name + ": " + was + " -> " + session.captions().captionsFor(station) + " at " + neither);
                 }
 
                 if (station.equals(onEnd)) drawnShut = drawnOnEnd(station);
 
                 choose(station, true, said);
 
-                if (!session.captionsFor(station).equals(was))
+                if (!session.captions().captionsFor(station).equals(was))
                 {
-                    moved.add(name + ": " + was + " -> " + session.captionsFor(station) + " at " + stop);
+                    moved.add(name + ": " + was + " -> " + session.captions().captionsFor(station) + " at " + stop);
                 }
             }
         }

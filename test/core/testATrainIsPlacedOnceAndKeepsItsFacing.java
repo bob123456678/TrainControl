@@ -12,6 +12,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.base.Accessory.accessoryDecoderType;
 import org.traincontrol.automationui.AutonomyBuilder;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.SessionImport;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.automationui.TileGraph.Direction;
@@ -772,7 +773,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         Set<String> known = new LinkedHashSet<>(Arrays.asList("Q 343", "MY 1106"));
 
-        AutonomySession.LegacyImport result = session.importLegacy(legacy, known);
+        SessionImport.LegacyImport result = session.imports().importLegacy(legacy, known);
 
         assertEquals(result.placed, 0, "a locomotive the database does not have must not be placed");
 
@@ -813,7 +814,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
         org.json.JSONObject legacy = new org.json.JSONObject();
         legacy.put("points", points);
 
-        AutonomySession.LegacyImport result = session.importLegacy(legacy,
+        SessionImport.LegacyImport result = session.imports().importLegacy(legacy,
             new LinkedHashSet<>(Arrays.asList("Q 343")));
 
         assertEquals(result.placed, 1, "the locomotive should have been placed exactly once");
@@ -847,7 +848,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
         org.json.JSONObject legacy = new org.json.JSONObject();
         legacy.put("points", points);
 
-        AutonomySession.LegacyImport result = session.importLegacy(legacy, null);
+        SessionImport.LegacyImport result = session.imports().importLegacy(legacy, null);
 
         assertEquals(result.placed, 1, "with no database given, the placement should be taken as-is");
 
@@ -1312,7 +1313,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         assertTrue(session.getStore().isStation(station), "precondition: the square is not a station again");
 
-        assertEquals(session.getCaptionTarget(new TileKey("main", 3, 3)), station, "the station's caption did not come"
+        assertEquals(session.captions().getCaptionTarget(new TileKey("main", 3, 3)), station, "the station's caption did not come"
             + " back with it (GSE-C4)");
 
         assertEquals(session.getBarredArrivals(station), barred, "the sides the station barred arrivals by did not come"
@@ -1407,13 +1408,13 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
         TileKey entry = onMain(4, 1);
 
         namedStationInSession(station, "Platform");
-        session.setCaption(caption, station);
+        session.captions().setCaption(caption, station);
         session.setBarredArrivals(station, new LinkedHashSet<>(Arrays.asList(session.arrivalSides(station).get(0))));
         session.guards().setProtectingSignal(station, exit);
         session.guards().setEntrySignals(station, Arrays.asList(entry));
         session.setPointProperty(station, "terminus", Boolean.TRUE);
 
-        assertEquals(session.getCaptionTarget(caption), station, "precondition: the caption was not set");
+        assertEquals(session.captions().getCaptionTarget(caption), station, "precondition: the caption was not set");
 
         assertFalse(session.getBarredArrivals(station).isEmpty(), "precondition: no arrival side was barred");
 
@@ -1521,10 +1522,10 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
         assertEquals(session.getPointProperty(station, "terminus"), Boolean.TRUE, "precondition: demoting the station"
             + " took its turn flag (GSE-C4)");
 
-        assertNull(session.getCaptionTarget(caption), "a plain point's kept caption is drawn - the diagram asks this -"
+        assertNull(session.captions().getCaptionTarget(caption), "a plain point's kept caption is drawn - the diagram asks this -"
             + " and lights a station name up when a train reverses there");
 
-        assertFalse(session.getLabelledStationTiles().contains(station), "a plain point counts as a labelled station");
+        assertFalse(session.captions().getLabelledStationTiles().contains(station), "a plain point counts as a labelled station");
 
         assertTrue(session.getBarredArrivals(station).isEmpty(), "a plain point bars arrivals by its kept restriction");
 

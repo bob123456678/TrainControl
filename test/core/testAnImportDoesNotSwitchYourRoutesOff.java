@@ -89,7 +89,7 @@ public class testAnImportDoesNotSwitchYourRoutesOff
 
         session.rebuild();
 
-        session.importLegacy(legacy);
+        session.imports().importLegacy(legacy);
 
         afterImport = enabledStates();
 

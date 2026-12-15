@@ -164,7 +164,7 @@ public class testTheDiagramIsNotRebuiltForAnArrow
         TileKey from = null;
         TileKey to = null;
 
-        for (java.util.Map.Entry<TileKey, TileKey> caption : session.getCaptions().entrySet())
+        for (java.util.Map.Entry<TileKey, TileKey> caption : session.captions().getCaptions().entrySet())
         {
             if (!PAGE.equals(caption.getKey().getPage())) continue;
 
@@ -257,7 +257,7 @@ public class testTheDiagramIsNotRebuiltForAnArrow
 
             TileKey at = new TileKey(tile.getPage(), x, y);
 
-            if (session.getCaptionTarget(at) != null) continue;
+            if (session.captions().getCaptionTarget(at) != null) continue;
 
             return at;
         }

@@ -432,7 +432,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
         session.open(Arrays.asList(first, other));
         session.initialize("Default");
 
-        assertEquals(session.excludeRepeatedSensorPages(), Arrays.asList("other"),
+        assertEquals(session.imports().excludeRepeatedSensorPages(), Arrays.asList("other"),
             "the fixture depends on the repeating page being the one excluded");
 
         // THE DUPLICATE SPANS THE EXCLUSION: one copy on a page in use, one on the page just switched off, written

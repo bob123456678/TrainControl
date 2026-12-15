@@ -20,7 +20,7 @@ import static org.testng.Assert.*;
 public class testSetupDirections
 {
     /** A row of three plain squares between two stations' sensors, at 1 and 5. */
-    private static AutonomySession aRunOfThree() throws Exception
+    static AutonomySession aRunOfThree() throws Exception
     {
         LayoutDiagram page = new LayoutDiagram("only", 8, 5, null, null);
 

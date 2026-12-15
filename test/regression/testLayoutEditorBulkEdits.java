@@ -288,10 +288,10 @@ public class testLayoutEditorBulkEdits
         withEditor("tc-shrink-undo", (editor, session, page) ->
         {
             // On the last row, which is what the shrink takes away.
-            session.setCaption(at(page, 3, 15), at(page, 5, 3));
+            session.captions().setCaption(at(page, 3, 15), at(page, 5, 3));
 
             // THE CAPTION IS THERE BEFORE THE SHRINK, or the absence below means nothing
-            assertEquals(session.captionsOnPage(page).get(at(page, 3, 15)), at(page, 5, 3),
+            assertEquals(session.captions().captionsOnPage(page).get(at(page, 3, 15)), at(page, 5, 3),
                 "precondition: the caption was not set on the last row, so its absence after the undo shows nothing");
 
             editor.shrinkEdges();
@@ -299,7 +299,7 @@ public class testLayoutEditorBulkEdits
             editor.undo();
         }, (session, page) ->
         {
-            assertFalse(session.captionsOnPage(page).containsKey(at(page, 3, 15)),
+            assertFalse(session.captions().captionsOnPage(page).containsKey(at(page, 3, 15)),
                 "undo put the station name back on a square the page no longer has - present in the "
                 + "setup, never drawn, and with nowhere left to click to remove it, which is the whole "
                 + "of LE-B1 reached through undo instead of through the shrink (RC-B1)");

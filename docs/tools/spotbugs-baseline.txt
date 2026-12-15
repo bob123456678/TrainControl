@@ -7,7 +7,6 @@ AA_ASSERTION_OF_ARGUMENTS	org.traincontrol.marklin.MarklinLocomotive	<init>		3
 AT_NONATOMIC_64BIT_PRIMITIVE	org.traincontrol.automation.Layout	setPreArrivalSpeedReduction	preArrivalSpeedReduction	1
 AT_NONATOMIC_64BIT_PRIMITIVE	org.traincontrol.automation.Point	setSpeedMultiplier	speedMultiplier	1
 AT_NONATOMIC_64BIT_PRIMITIVE	org.traincontrol.base.Locomotive	incrementNumPaths	lastPathTime	1
-AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE	org.traincontrol.automationui.AutonomySession	migrateStationLabels	migratedCaptions	1
 AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE	org.traincontrol.automationui.GraphReducer	buildPoints	isolatedFeedbackTiles	1
 AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE	org.traincontrol.automationui.GraphReducer	reduce	isolatedFeedbackTiles	1
 AT_NONATOMIC_OPERATIONS_ON_SHARED_VARIABLE	org.traincontrol.gui.layout.LayoutLabel	lambda$null	accessoryRestores	1
@@ -48,9 +47,7 @@ AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.automationui.AutonomySession
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.automationui.AutonomySession	markPagesStale	pagesStale	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.automationui.AutonomySession	moveTiles	squareMovedInTheEdit	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.automationui.AutonomySession	moveTiles	squaresMoved	1
-AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.automationui.AutonomySession	open	arrowsSaveFailureToSay	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.automationui.AutonomySession	open	dirty	1
-AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.automationui.AutonomySession	open	migratedCaptions	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.automationui.AutonomySession	open	pagesStale	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.automationui.AutonomySession	open	squaresMoved	1
 AT_STALE_THREAD_WRITE_OF_PRIMITIVE	org.traincontrol.automationui.AutonomySession	putBack	dirty	1
@@ -226,6 +223,7 @@ EI_EXPOSE_REP	org.traincontrol.automation.TimetablePath	getPath	path	1
 EI_EXPOSE_REP	org.traincontrol.automationui.AutonomyChecks$Finding	getRelated	related	1
 EI_EXPOSE_REP	org.traincontrol.automationui.AutonomyCompanionStore	bundles	bundles	1
 EI_EXPOSE_REP	org.traincontrol.automationui.AutonomyCompanionStore	pages	pageIndex	1
+EI_EXPOSE_REP	org.traincontrol.automationui.AutonomySession	captions	setupCaptions	1
 EI_EXPOSE_REP	org.traincontrol.automationui.AutonomySession	checks	setupChecks	1
 EI_EXPOSE_REP	org.traincontrol.automationui.AutonomySession	covered	coveredSquares	1
 EI_EXPOSE_REP	org.traincontrol.automationui.AutonomySession	directions	setupDirections	1

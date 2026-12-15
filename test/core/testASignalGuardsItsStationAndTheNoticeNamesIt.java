@@ -1215,7 +1215,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
             org.json.JSONObject bundle = source.getStore().bundles().exportBundle("Adam 1");
             assertTrue(bundle.toString().contains("\"address\":99"), "precondition: the export lacks the guard: " + bundle);
 
-            session.importBundle("Adam 1", new org.json.JSONObject(bundle.toString()));
+            session.imports().importBundle("Adam 1", new org.json.JSONObject(bundle.toString()));
 
             assertEquals(session.guards().protectingSignalNames().get(station), Arrays.asList("Signal 99"),
                 "the imported guard on no square is not there");
@@ -1242,7 +1242,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         String mineBefore = guardsOf(session, station);
         org.json.JSONObject bundle = exportedWithAGuard(page, false, source -> source.guards().guardAt(onMain(2, 1)));
 
-        session.importBundle("Adam 1", bundle);
+        session.imports().importBundle("Adam 1", bundle);
 
         String mineAfter = guardsOf(session, station);
         assertEquals(mineAfter, mineBefore, "the import changed a working station's guards; names now "
@@ -1266,7 +1266,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         TileKey station = ashby(session);
         assertNull(session.guards().addGuard(station, false, Narrowed.at(there, null)), "precondition");
 
-        session.importBundle("Adam 1", exportedWithAGuard(page, true, source -> source.guards().guardAt(onMain(2, 1))));
+        session.imports().importBundle("Adam 1", exportedWithAGuard(page, true, source -> source.guards().guardAt(onMain(2, 1))));
 
         assertEquals(session.guards().getGuards(station, false).size(), 1,
             "the exit guard here was not kept: " + guardsOf(session, station));

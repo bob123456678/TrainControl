@@ -933,7 +933,7 @@ public class testAPendingTurnSurvivesTheRebuild
             assertTrue(labelsInPopup(station, popup) > 0, "precondition: the pop-up draws no caption of " + station);
 
             // TAKEN OFF through the editor's door, and the window told as the editor tells it
-            session.setCaption(square, null);
+            session.captions().setCaption(square, null);
 
             javax.swing.SwingUtilities.invokeAndWait(() -> ui.autonomySetupChanged());
 
@@ -944,7 +944,7 @@ public class testAPendingTurnSurvivesTheRebuild
         }
         finally
         {
-            session.setCaption(square, station);
+            session.captions().setCaption(square, station);
 
             javax.swing.SwingUtilities.invokeAndWait(() -> ui.autonomySetupChanged());
 
@@ -1038,7 +1038,7 @@ public class testAPendingTurnSurvivesTheRebuild
                 + window.getBounds() + ")");
 
             // A CAPTION OF ITS PAGE TAKEN OFF, the window told as the editor tells it
-            session.setCaption(square, null);
+            session.captions().setCaption(square, null);
 
             javax.swing.SwingUtilities.invokeAndWait(() -> ui.autonomySetupChanged());
 
@@ -1099,7 +1099,7 @@ public class testAPendingTurnSurvivesTheRebuild
         }
         finally
         {
-            session.setCaption(square, station);
+            session.captions().setCaption(square, station);
 
             javax.swing.SwingUtilities.invokeAndWait(() -> ui.autonomySetupChanged());
 
@@ -1419,7 +1419,7 @@ public class testAPendingTurnSurvivesTheRebuild
                 continue;
             }
 
-            java.util.List<org.traincontrol.automationui.TileGraph.TileKey> drawn = session.drawnCaptionsFor(square);
+            java.util.List<org.traincontrol.automationui.TileGraph.TileKey> drawn = session.captions().drawnCaptionsFor(square);
 
             if (drawn.size() == 1 && shownPage.equals(drawn.get(0).getPage()))
             {

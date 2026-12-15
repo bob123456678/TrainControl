@@ -399,9 +399,9 @@ public class testEditorSurfaceRules
     }
 
     /**
-     * Renaming a station does not re-place its label (MT-116).  `AutonomySession.placeCaption` MOVES a caption the
+     * Renaming a station does not re-place its label (MT-116).  `SetupCaptions.placeCaption` MOVES a caption the
      * station already has, which is wrong as a side effect of a rename, so the rename path must ask whether the station
-     * is labeled already before placing anything, itself or through the shared `AutonomySession.lacksACaption`.
+     * is labeled already before placing anything, itself or through the shared `SetupCaptions.lacksACaption`.
      *
      * MUTATION: in `AutonomyEditorPanel.captionIfNone`, place the label without asking `lacksACaption` first.
      */
@@ -2519,7 +2519,7 @@ public class testEditorSurfaceRules
             "the stations-only filter is gone, or is no longer qualified by what is already stored: a stored entry that is not a "
             + "station would be hidden, and the dialog is the only way to remove it (FSR-C5)");
 
-        assertTrue(flat.contains("station.equals(editor.session.getCaptionTarget(tile)) && !already.contains(tile)) continue;"),
+        assertTrue(flat.contains("station.equals(editor.session.captions().getCaptionTarget(tile)) && !already.contains(tile)) continue;"),
             "the self-caption filter is gone, or is no longer qualified by what is already stored. "
             + "Unqualified it hides a stored entry, and this dialog is the only way to remove one - so "
             + "the restriction becomes permanent with nothing on screen saying it is there (FSR-C5). "
@@ -3328,14 +3328,14 @@ public class testEditorSurfaceRules
     private static java.util.List<String> writers() throws Exception
     {
         // The session's class and its parts, wherever they are (FR-136), each with how a caller reaches it (FR-343)
-        String[][] parts = {
-            { "public class AutonomySession\n", "session." },
-            { "public final class SetupLengths\n", "session.lengths()." },
-            { "public final class SetupChecks\n", "session.checks()." },
-            { "public final class SetupGuards\n", "session.guards()." },
-            { "public final class CoveredSquares\n", "session.covered()." },
-            { "public final class SetupDirections\n", "session.directions()." },
-        };
+        java.util.List<String[]> parts = new java.util.ArrayList<>();
+        parts.add(new String[] { "public class AutonomySession\n", "session." });
+
+        String[] each = ("SetupLengths lengths SetupChecks checks SetupGuards guards CoveredSquares covered SetupDirections"
+            + " directions SetupCaptions captions SetupMigration migration SessionImport imports").split(" ");
+
+        for (int i = 0; i < each.length; i += 2)
+            parts.add(new String[] { "public final class " + each[i] + "\n", "session." + each[i + 1] + "()." });
 
         java.util.List<String> out = new java.util.ArrayList<>();
 

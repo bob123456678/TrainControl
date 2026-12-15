@@ -413,21 +413,21 @@ public final class AutonomyLifecycle
             }
 
             // The pages it rewrote are logged: captions leave the `.cs2` one-way (`saveChanges` keeps a `.cs2.bak`).
-            if (!session.getMigratedPages().isEmpty())
+            if (!session.migration().getMigratedPages().isEmpty())
             {
                 // The setup is saved before any page is written, so a page whose write throws keeps its labels on disk.
                 ui.getModel().logf("autosetup.log.captionsMigrated",
-                    String.join(", ", session.getMigratedPages()),
-                    session.getMigratedCaptions());
+                    String.join(", ", session.migration().getMigratedPages()),
+                    session.migration().getMigratedCaptions());
             }
 
             // Reported once: the setup was saved that way as it opened (OB-351).
-            for (String line : session.takeSquaresBroughtToTheirArrows()) ui.getModel().log(line);
+            for (String line : session.migration().takeSquaresBroughtToTheirArrows()) ui.getModel().log(line);
 
             // A page that could not be rewritten keeps its old labels and migrates again next time; the user is told.
-            if (!session.getMigrationFailures().isEmpty())
+            if (!session.migration().getMigrationFailures().isEmpty())
             {
-                final String pagesLeft = String.join(", ", session.getMigrationFailures());
+                final String pagesLeft = String.join(", ", session.migration().getMigrationFailures());
 
                 SwingUtilities.invokeLater(() ->
                     JOptionPane.showMessageDialog(ui.frame(),

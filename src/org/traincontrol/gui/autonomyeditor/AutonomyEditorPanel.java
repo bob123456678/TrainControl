@@ -1232,7 +1232,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     {
         if (chosenFinding == null) return null;
 
-        TileKey shows = session.getCaptionTarget(chosenFinding);
+        TileKey shows = session.captions().getCaptionTarget(chosenFinding);
 
         return openStationSettings(shows != null ? shows : chosenFinding);
     }
@@ -1712,7 +1712,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     {
         if (session == null || from == null) return "";
 
-        if (session.getCaptionTarget(from) == null) return "";
+        if (session.captions().getCaptionTarget(from) == null) return "";
 
         // Dropped outside the diagram: a slip.
         if (to == null) return I18n.t("autosetup.ui.errorDropOffDiagram");
@@ -1725,13 +1725,13 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         }
 
         // Outside what the running diagram draws
-        if (!session.isInTheDrawnArea(to)) return I18n.t("autosetup.ui.captionOutsideTheDrawnArea");
+        if (!session.captions().isInTheDrawnArea(to)) return I18n.t("autosetup.ui.captionOutsideTheDrawnArea");
 
         // On a control, in the way of its click.
         if (!mayCarryACaption(onTarget)) return I18n.t("autosetup.ui.errorDropOnControl");
 
         // Refused, not replaced: the name there would vanish without trace.
-        if (session.getCaptionTarget(to) != null) return I18n.f("autosetup.ui.errorDropOccupied", describeTile(to));
+        if (session.captions().getCaptionTarget(to) != null) return I18n.f("autosetup.ui.errorDropOccupied", describeTile(to));
 
         return null;
     }
@@ -1752,10 +1752,10 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
             return false;
         }
 
-        TileKey station = session.getCaptionTarget(from);
+        TileKey station = session.captions().getCaptionTarget(from);
 
         // One move through the session: two calls could leave the station uncaptioned between them.
-        if (!session.moveCaption(from, to)) return false;
+        if (!session.captions().moveCaption(from, to)) return false;
 
         if (onDiagramChanged != null) onDiagramChanged.run();
 
@@ -1846,11 +1846,11 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     /** Whether a station may show its own name where it shows another station's only caption here, asked (OB-341). */
     private boolean mayTakeAnotherStationsOnlyName(TileKey tile)
     {
-        TileKey other = session.getCaptionTarget(tile);
+        TileKey other = session.captions().getCaptionTarget(tile);
 
         if (other == null || other.equals(tile) || !session.getStore().isStation(other)) return true;
 
-        Set<TileKey> elsewhere = new LinkedHashSet<>(session.captionsFor(other));
+        Set<TileKey> elsewhere = new LinkedHashSet<>(session.captions().captionsFor(other));
 
         elsewhere.remove(tile);
 
@@ -1881,7 +1881,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         String standing = component == null || component.getLabel() == null
             ? "" : component.getLabel().trim();
 
-        if (!standing.isEmpty() && session.getCaptionTarget(tile) == null)
+        if (!standing.isEmpty() && session.captions().getCaptionTarget(tile) == null)
         {
             // showOptionDialog for TrainControl's button text
             int answer = JOptionPane.showOptionDialog(owner(),
@@ -1924,7 +1924,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         JComboBox<String> choice = new JComboBox<>(names.toArray(new String[0]));
 
         // What the square shows, else the station last looked at, not the first name alphabetically.
-        TileKey showing = session.getCaptionTarget(tile);
+        TileKey showing = session.captions().getCaptionTarget(tile);
 
         // The station just clicked, for the next square only (FR-034): consumed here either way.
         if (showing == null)
@@ -1957,7 +1957,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     /** Shows a station's name on a square, or stops, and says so; the caption is the setup's, not the layout file's. */
     void applyCaption(TileKey tile, TileKey station)
     {
-        session.setCaption(tile, station);
+        session.captions().setCaption(tile, station);
 
         // Rebuilt, not repainted: the caption is part of the tile art.
         if (onDiagramChanged != null) onDiagramChanged.run();
@@ -2009,7 +2009,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
      */
     private void placeLabelFor(TileKey tile)
     {
-        String why = session.placeCaption(tile);
+        String why = session.captions().placeCaption(tile);
 
         // Says why nothing happened.
         if (why != null)
@@ -2665,7 +2665,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     {
         if (tile == null || station == null) return I18n.t("autosetup.ui.errorNotABlockablePoint");
 
-        if (tile.equals(station) || station.equals(session.getCaptionTarget(tile)))
+        if (tile.equals(station) || station.equals(session.captions().getCaptionTarget(tile)))
         {
             return I18n.f("autosetup.ui.errorBlockerIsTheStation", describeTile(station));
         }
@@ -3273,13 +3273,13 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         LayoutDiagramComponent onPage = componentAt(tile);
 
         // Only where the running diagram draws
-        if (pageOf(tile) != null && (onPage == null || onPage.isText())) return session.isInTheDrawnArea(tile);
+        if (pageOf(tile) != null && (onPage == null || onPage.isText())) return session.captions().isInTheDrawnArea(tile);
 
         if (session.ignores(tile)) return false;
 
-        if (menuOnly || !mayCarryACaption(onPage) || !session.isInTheDrawnArea(tile)) return false;
+        if (menuOnly || !mayCarryACaption(onPage) || !session.captions().isInTheDrawnArea(tile)) return false;
 
-        return !(session.getStore().isStation(tile) && tile.equals(session.getCaptionTarget(tile)));
+        return !(session.getStore().isStation(tile) && tile.equals(session.captions().getCaptionTarget(tile)));
     }
 
     /**
@@ -3451,7 +3451,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     /** A station's name goes on the diagram only where it has no caption (MT-116): `placeCaption` would move one. */
     private void captionIfNone(TileKey tile)
     {
-        if (session.lacksACaption(tile)) placeLabelFor(tile);
+        if (session.captions().lacksACaption(tile)) placeLabelFor(tile);
     }
 
     /** Pairs a link by choosing its partner from a list: its partner is usually on another page. */

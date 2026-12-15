@@ -53,7 +53,7 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
         AutonomySession reopened = new AutonomySession(layout);
         reopened.open(Arrays.asList(page));
 
-        assertEquals(reopened.getCaptionTarget(caption), station,
+        assertEquals(reopened.captions().getCaptionTarget(caption), station,
             "the fixture did not migrate, so the rest of this test means nothing");
 
         byte[] before = Files.readAllBytes(pageFile.toPath());
@@ -63,7 +63,7 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
         assertEquals(Files.readAllBytes(pageFile.toPath()), before,
             "renaming a station rewrote the track diagram, which is the thing this design removes");
 
-        assertEquals(reopened.getCaptionTarget(caption), station,
+        assertEquals(reopened.captions().getCaptionTarget(caption), station,
             "and the caption still points at the same station, without having been told its new name");
     }
 
@@ -96,13 +96,13 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
         AutonomySession reopened = new AutonomySession(layout);
         reopened.open(Arrays.asList(page));
 
-        assertTrue(reopened.getMigrationFailures().isEmpty(),
-            "the pages should have been written: " + reopened.getMigrationFailures());
+        assertTrue(reopened.migration().getMigrationFailures().isEmpty(),
+            "the pages should have been written: " + reopened.migration().getMigrationFailures());
 
-        assertEquals(reopened.getCaptionTarget(new TileKey("main", 1, 2)), station,
+        assertEquals(reopened.captions().getCaptionTarget(new TileKey("main", 1, 2)), station,
             "a label naming a station this setup knows becomes that station\u2019s caption");
 
-        assertNull(reopened.getCaptionTarget(new TileKey("main", 3, 2)),
+        assertNull(reopened.captions().getCaptionTarget(new TileKey("main", 3, 2)),
             "a label naming nothing is dropped rather than carried forward");
 
         // and the labels themselves are gone, so the migration does not run again on the next open
@@ -136,7 +136,7 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
         TileKey labelled = onMain(1, 2);
 
         namedStation(station, "Bahnhof");
-        session.setCaption(kept, station);
+        session.captions().setCaption(kept, station);
         session.save();
 
         // and the diagram still carries an old-style label naming it, on another square
@@ -146,15 +146,15 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
         AutonomySession reopened = new AutonomySession(layout);
         reopened.open(Arrays.asList(page));
 
-        assertTrue(reopened.getMigrationFailures().isEmpty(),
-            "precondition: the page should have been written: " + reopened.getMigrationFailures());
+        assertTrue(reopened.migration().getMigrationFailures().isEmpty(),
+            "precondition: the page should have been written: " + reopened.migration().getMigrationFailures());
 
-        assertEquals(reopened.captionsFor(station).size(), 1, "the station is captioned on "
-            + reopened.captionsFor(station) + ": the migration added a caption beside the one the setup had (OB-256)");
+        assertEquals(reopened.captions().captionsFor(station).size(), 1, "the station is captioned on "
+            + reopened.captions().captionsFor(station) + ": the migration added a caption beside the one the setup had (OB-256)");
 
-        assertEquals(reopened.getCaptionTarget(kept), station, "the setup's own caption was not the one kept");
+        assertEquals(reopened.captions().getCaptionTarget(kept), station, "the setup's own caption was not the one kept");
 
-        assertNull(reopened.getCaptionTarget(labelled), "the label's square was captioned as well");
+        assertNull(reopened.captions().getCaptionTarget(labelled), "the label's square was captioned as well");
 
         assertEquals(page.getComponent(1, 2).getLabel(), "",
             "the old label was left on the page, so the migration finds it again at every open");
@@ -187,17 +187,17 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
         AutonomySession reopened = new AutonomySession(layout);
         reopened.open(Arrays.asList(page));
 
-        assertTrue(reopened.getMigrationFailures().isEmpty(),
+        assertTrue(reopened.migration().getMigrationFailures().isEmpty(),
             "precondition: the page has to have been rewritten for there to be anything to report: "
-            + reopened.getMigrationFailures());
+            + reopened.migration().getMigrationFailures());
 
-        assertEquals(reopened.getMigratedPages(), Arrays.asList(page.getName()),
+        assertEquals(reopened.migration().getMigratedPages(), Arrays.asList(page.getName()),
             "the session cannot say which of the user's page files it rewrote, so the start-up log "
             + "cannot say it either - and a user who upgrades, then goes back to 2.7.4c and finds "
             + "their station captions gone from the diagram, has nothing anywhere telling them what "
             + "happened or that a .cs2.bak is sitting beside each page (RGN-B1)");
 
-        assertEquals(reopened.getMigratedCaptions(), 1,
+        assertEquals(reopened.migration().getMigratedCaptions(), 1,
             "the count of names taken over is wrong.  One label named a station this setup knows and "
             + "one named nothing; only the first is taken, and only the first is removed from the "
             + "user's file");
@@ -207,12 +207,12 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
         // counters before open() has run, so it would stay green with the reset removed.
         reopened.open(Arrays.asList(page));
 
-        assertTrue(reopened.getMigratedPages().isEmpty(),
+        assertTrue(reopened.migration().getMigratedPages().isEmpty(),
             "the second open on this session still reports the first one's work, so the notice "
             + "appears at every start-up instead of the once after the upgrade: "
-            + reopened.getMigratedPages());
+            + reopened.migration().getMigratedPages());
 
-        assertEquals(reopened.getMigratedCaptions(), 0, "and so does the count");
+        assertEquals(reopened.migration().getMigratedCaptions(), 0, "and so does the count");
     }
 
     /**
@@ -229,7 +229,7 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
         TileKey caption = onMain(1, 2);
 
         namedStation(station, "Bahnhof");
-        session.setCaption(caption, station);
+        session.captions().setCaption(caption, station);
 
         assertFalse(hasFinding(org.traincontrol.automationui.AutonomyChecks.CAPTION_COVERED),
             "nothing is on that square yet");
@@ -261,17 +261,17 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
         TileKey caption = onMain(1, 2);
 
         namedStation(station, "Bahnhof");
-        session.setCaption(caption, station);
+        session.captions().setCaption(caption, station);
 
         session.save();
 
-        assertEquals(session.getCaptionTarget(caption), station,
+        assertEquals(session.captions().getCaptionTarget(caption), station,
             "saving deleted a caption because its square carries no track");
 
         AutonomySession reopened = new AutonomySession(layout);
         reopened.open(Arrays.asList(page));
 
-        assertEquals(reopened.getCaptionTarget(caption), station, "and it is gone from disk too");
+        assertEquals(reopened.captions().getCaptionTarget(caption), station, "and it is gone from disk too");
     }
 
     /**
@@ -299,11 +299,11 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
 
         namedStation(station, "Kopfbahnhof");
 
-        assertNull(session.placeCaption(station), "the name found no square at all, even the station's own");
+        assertNull(session.captions().placeCaption(station), "the name found no square at all, even the station's own");
 
-        assertFalse(session.getCaptions().isEmpty(), "placing the name left no caption, so none can be outside anything");
+        assertFalse(session.captions().getCaptions().isEmpty(), "placing the name left no caption, so none can be outside anything");
 
-        for (TileKey where : session.getCaptions().keySet())
+        for (TileKey where : session.captions().getCaptions().keySet())
         {
             assertTrue(where.getX() >= page.getMinx() && where.getX() <= page.getMaxx()
                     && where.getY() >= page.getMiny() && where.getY() <= page.getMaxy(),
@@ -328,7 +328,7 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
         AutonomySession opened = new AutonomySession(layout);
         opened.open(Arrays.asList(page));
 
-        assertNull(opened.getCaptionTarget(new TileKey("main", 3, 2)),
+        assertNull(opened.captions().getCaptionTarget(new TileKey("main", 3, 2)),
             "a label naming nothing is not drawn as a caption");
 
         assertEquals(page.getComponent(3, 2).getLabel(),
@@ -388,11 +388,11 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
 
         namedStation(station, "Kopfbahnhof");
 
-        assertNull(session.placeCaption(station), "the name found no square at all, even the station's own");
+        assertNull(session.captions().placeCaption(station), "the name found no square at all, even the station's own");
 
-        assertFalse(session.getCaptions().isEmpty(), "placing the name left no caption, so none can be outside anything");
+        assertFalse(session.captions().getCaptions().isEmpty(), "placing the name left no caption, so none can be outside anything");
 
-        for (TileKey where : session.getCaptions().keySet())
+        for (TileKey where : session.captions().getCaptions().keySet())
         {
             assertTrue(where.getX() >= 0 && where.getX() <= 1 && where.getY() == 0,
                 "a caption at " + where + " is outside the area the running diagram draws, the part its components cover,"
@@ -423,11 +423,11 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
         namedStation(station, "Bahnhof");
         session.getStore().setCaption(station, station);
 
-        String why = session.placeCaption(station);
+        String why = session.captions().placeCaption(station);
 
         assertNotNull(why, "precondition: there is nowhere for this caption to go");
 
-        assertEquals(session.captionsFor(station).size(), 1,
+        assertEquals(session.captions().captionsFor(station).size(), 1,
             "a move that could not find anywhere new deleted the caption that was already there");
     }
 
@@ -444,20 +444,20 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
 
         namedStation(station, "Bahnhof");
 
-        session.setCaption(new TileKey("main", 1, 2), station);
+        session.captions().setCaption(new TileKey("main", 1, 2), station);
 
-        assertEquals(session.captionsFor(station).size(), 1, "precondition: shown exactly once");
+        assertEquals(session.captions().captionsFor(station).size(), 1, "precondition: shown exactly once");
 
         // and now somewhere else entirely
-        session.setCaption(new TileKey("main", 3, 2), station);
+        session.captions().setCaption(new TileKey("main", 3, 2), station);
 
-        assertEquals(session.captionsFor(station).size(), 1,
+        assertEquals(session.captions().captionsFor(station).size(), 1,
             "the station is captioned in two places at once");
 
-        assertEquals(session.getCaptionTarget(new TileKey("main", 3, 2)), station,
+        assertEquals(session.captions().getCaptionTarget(new TileKey("main", 3, 2)), station,
             "the caption is not where it was just put");
 
-        assertNull(session.getCaptionTarget(new TileKey("main", 1, 2)),
+        assertNull(session.captions().getCaptionTarget(new TileKey("main", 1, 2)),
             "the caption was left behind on the square it came from");
     }
 
@@ -475,15 +475,15 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
         TileKey now = onMain(3, 2);
 
         namedStation(station, "Bahnhof");
-        session.setCaption(was, station);
+        session.captions().setCaption(was, station);
 
-        assertTrue(session.moveCaption(was, now), "the move reported doing nothing");
+        assertTrue(session.captions().moveCaption(was, now), "the move reported doing nothing");
 
-        assertEquals(session.getCaptionTarget(now), station, "the caption did not arrive");
+        assertEquals(session.captions().getCaptionTarget(now), station, "the caption did not arrive");
 
-        assertNull(session.getCaptionTarget(was), "the caption did not leave");
+        assertNull(session.captions().getCaptionTarget(was), "the caption did not leave");
 
-        assertEquals(session.captionsFor(station).size(), 1, "the station is now captioned twice");
+        assertEquals(session.captions().captionsFor(station).size(), 1, "the station is now captioned twice");
     }
 
     /**
@@ -495,20 +495,20 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
     {
         LayoutDiagram page = openedPageOnDisk();
 
-        assertFalse(session.moveCaption(new TileKey("main", 2, 1), new TileKey("main", 3, 1)),
+        assertFalse(session.captions().moveCaption(new TileKey("main", 2, 1), new TileKey("main", 3, 1)),
             "a square with nothing written on it reported moving a caption");
 
-        assertTrue(session.getCaptions().isEmpty(), "a caption was invented by moving a bare tile");
+        assertTrue(session.captions().getCaptions().isEmpty(), "a caption was invented by moving a bare tile");
 
         // and a move onto itself is not a move
         TileKey station = onMain(1, 1);
 
         namedStation(station, "Bahnhof");
-        session.setCaption(station, station);
+        session.captions().setCaption(station, station);
 
-        assertFalse(session.moveCaption(station, station), "a square moved onto itself is not a move");
+        assertFalse(session.captions().moveCaption(station, station), "a square moved onto itself is not a move");
 
-        assertEquals(session.getCaptionTarget(station), station,
+        assertEquals(session.captions().getCaptionTarget(station), station,
             "moving a caption onto its own square deleted it");
     }
 
@@ -582,11 +582,11 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
         TileKey caption = onMain(1, 2);
 
         namedStation(station, "Bahnhof");
-        session.setCaption(caption, station);
+        session.captions().setCaption(caption, station);
 
-        assertTrue(session.forgetCaptionsAt(caption), "nothing was forgotten");
+        assertTrue(session.captions().forgetCaptionsAt(caption), "nothing was forgotten");
 
-        assertNull(session.getCaptionTarget(caption), "the caption outlived the square it sat on");
+        assertNull(session.captions().getCaptionTarget(caption), "the caption outlived the square it sat on");
     }
 
     /** And deleting the station takes every caption that names it, wherever they are on the page. */
@@ -599,14 +599,14 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
         TileKey caption = onMain(1, 2);
 
         namedStation(station, "Bahnhof");
-        session.setCaption(caption, station);
+        session.captions().setCaption(caption, station);
 
-        assertTrue(session.forgetCaptionsAt(station), "nothing was forgotten");
+        assertTrue(session.captions().forgetCaptionsAt(station), "nothing was forgotten");
 
-        assertNull(session.getCaptionTarget(caption),
+        assertNull(session.captions().getCaptionTarget(caption),
             "a caption naming a station that has been deleted is a label about nothing");
 
-        assertTrue(session.captionsFor(station).isEmpty(), "the station still claims a caption");
+        assertTrue(session.captions().captionsFor(station).isEmpty(), "the station still claims a caption");
     }
 
     /**
@@ -622,12 +622,12 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
         TileKey caption = onMain(1, 2);
 
         namedStation(station, "Bahnhof");
-        session.setCaption(caption, station);
+        session.captions().setCaption(caption, station);
 
-        assertFalse(session.forgetCaptionsAt(new TileKey("main", 3, 1)),
+        assertFalse(session.captions().forgetCaptionsAt(new TileKey("main", 3, 1)),
             "a square with nothing written about it reported forgetting something");
 
-        assertEquals(session.getCaptionTarget(caption), station,
+        assertEquals(session.captions().getCaptionTarget(caption), station,
             "deleting an unrelated square disturbed a caption");
     }
 
@@ -647,20 +647,20 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
         TileKey plaque = onMain(3, 2);
 
         session.setStation(station, true);
-        session.setCaption(plaque, station);
+        session.captions().setCaption(plaque, station);
 
-        assertEquals(session.getCaptionTarget(plaque), station, "precondition: the plaque is up");
+        assertEquals(session.captions().getCaptionTarget(plaque), station, "precondition: the plaque is up");
 
         java.util.Map<String, Object> before = session.snapshotPage("main");
 
         // what deleting the captioned square does
-        session.forgetCaptionsAt(station);
+        session.captions().forgetCaptionsAt(station);
 
-        assertNull(session.getCaptionTarget(plaque), "precondition: and then it is not");
+        assertNull(session.captions().getCaptionTarget(plaque), "precondition: and then it is not");
 
         session.restorePage("main", before);
 
-        assertEquals(session.getCaptionTarget(plaque), station,
+        assertEquals(session.captions().getCaptionTarget(plaque), station,
             "undo brought the platform back without its name");
     }
 
@@ -678,20 +678,20 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
         TileKey later = onMain(3, 0);
 
         session.setStation(station, true);
-        session.setCaption(first, station);
+        session.captions().setCaption(first, station);
 
         java.util.Map<String, Object> before = session.snapshotPage("main");
 
-        session.setCaption(later, station);
+        session.captions().setCaption(later, station);
 
-        assertNull(session.getCaptionTarget(first),
+        assertNull(session.captions().getCaptionTarget(first),
             "precondition: one station, one caption - the second move took the first down");
 
         session.restorePage("main", before);
 
-        assertEquals(session.getCaptionTarget(first), station);
+        assertEquals(session.captions().getCaptionTarget(first), station);
 
-        assertNull(session.getCaptionTarget(later),
+        assertNull(session.captions().getCaptionTarget(later),
             "the caption added after the snapshot survived the undo");
     }
 
@@ -708,9 +708,9 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
         TileKey plaque = onMain(3, 2);
 
         session.setStation(station, true);
-        session.setCaption(plaque, station);
+        session.captions().setCaption(plaque, station);
 
-        assertEquals(session.getCaptionTarget(plaque), station, "precondition: the plaque is up");
+        assertEquals(session.captions().getCaptionTarget(plaque), station, "precondition: the plaque is up");
 
         // MUTATION this catches: make snapshotPage/restorePage ignore the page argument (act on every
         // page's captions) - restoring an unrelated, empty page's snapshot would then wipe the caption
@@ -719,7 +719,7 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
 
         session.restorePage("elsewhere", elsewhereSnapshot);
 
-        assertEquals(session.getCaptionTarget(plaque), station,
+        assertEquals(session.captions().getCaptionTarget(plaque), station,
             "restoring an unrelated page's snapshot reached into a page nobody was editing");
     }
 
@@ -739,7 +739,7 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
         TileKey caption = onMain(1, 2);
 
         session.setStation(station, true);
-        session.setCaption(caption, station);
+        session.captions().setCaption(caption, station);
 
         session.getStore().setStation(station, false);
         session.save();
@@ -747,14 +747,14 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
         AutonomySession reopened = new AutonomySession(layout);
         reopened.open(Arrays.asList(pageOnDisk()));
 
-        assertNull(reopened.getCaptionTarget(caption), "a caption kept for a square that is not a station is drawn");
+        assertNull(reopened.captions().getCaptionTarget(caption), "a caption kept for a square that is not a station is drawn");
 
         assertEquals(reopened.getStore().getCaptionTarget(caption), station, "opening the setup forgot the caption of a"
             + " square that is not a station now, which is kept for when it is one again (GSE-C4)");
 
         reopened.setStation(station, true);
 
-        assertEquals(reopened.getCaptionTarget(caption), station, "the square is a station again and its caption is not"
+        assertEquals(reopened.captions().getCaptionTarget(caption), station, "the square is a station again and its caption is not"
             + " drawn (GSE-C4)");
     }
 }

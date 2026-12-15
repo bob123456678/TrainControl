@@ -953,7 +953,7 @@ public class testATrainMustStopAndCannotPassThrough
         // An export carries it
         JSONObject bundle = reopened.getStore().bundles().exportBundle(reopened.getStore().getActiveConfiguration());
 
-        assertEquals(reopened.importBundle("Imported", bundle) >= 0, true, "the import failed");
+        assertEquals(reopened.imports().importBundle("Imported", bundle) >= 0, true, "the import failed");
 
         assertEquals(reopened.getStore().getConfiguration("Imported").getJSONObject("points")
             .getJSONObject(approach.toString()).opt(Point.RUN_THROUGH), Boolean.FALSE, "the import lost it");

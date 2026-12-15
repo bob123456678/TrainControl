@@ -1,5 +1,6 @@
 package org.traincontrol.automationui;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
@@ -7,24 +8,22 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import org.json.JSONArray;
 import org.json.JSONObject;
 import org.traincontrol.automation.Point;
-import org.traincontrol.automationui.AutonomySession.ImportFormat;
-import org.traincontrol.automationui.AutonomySession.LegacyImport;
 import org.traincontrol.automationui.AutonomySession.LocomotiveLeftOut;
 import org.traincontrol.automationui.TileGraph.Direction;
 import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Route;
 import org.traincontrol.automationui.TilePorts.Side;
+import org.traincontrol.base.LayoutDiagram;
+import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.util.I18n;
 
-/**
- * A session's imports: a legacy autonomy.json, an exported bundle, and telling the two apart (FR-136).  The session
- * keeps its fields, its public methods (each a one-line call to a method here) and the nested types.
- */
-final class SessionImport
+/** A session's imports: a legacy autonomy.json, an exported bundle, and telling the two apart (FR-136). */
+public final class SessionImport
 {
     private final AutonomySession owner;
 
@@ -291,8 +290,23 @@ final class SessionImport
         return only;
     }
 
-    /** The body of `AutonomySession.importLegacy(JSONObject, Set, boolean)`. */
-    LegacyImport importLegacy(JSONObject legacy, Set<String> knownLocomotives, boolean placeTrains)
+    /**
+     * Brings station names, flags and lengths across from a legacy autonomy.json, matching points by their s88.  Fills
+     * gaps, never overwrites; writes nothing to disk (the caller saves or puts the setup back, so an import is whole).
+     */
+    public LegacyImport importLegacy(JSONObject legacy)
+    {
+        return importLegacy(legacy, null);
+    }
+
+    /** As above, refusing locomotives the database does not know (null: do not check). */
+    public LegacyImport importLegacy(JSONObject legacy, Set<String> knownLocomotives)
+    {
+        return importLegacy(legacy, knownLocomotives, true);
+    }
+
+    /** As above, told whether the file's placements are taken (never into the running configuration). */
+    public LegacyImport importLegacy(JSONObject legacy, Set<String> knownLocomotives, boolean placeTrains)
     {
         LegacyImport result = new LegacyImport();
 
@@ -622,7 +636,7 @@ final class SessionImport
             metHere.add(tile);
 
             // Labeled on the station's own square when its page has no caption yet (OB-341): every station must show.
-            if (point.optBoolean("station", false) && !owner.isCaptionedOnPage(tile, tile.getPage()))
+            if (point.optBoolean("station", false) && !owner.captions().isCaptionedOnPage(tile, tile.getPage()))
             {
                 owner.store.setCaption(tile, tile);
             }
@@ -691,8 +705,8 @@ final class SessionImport
         return result;
     }
 
-    /** The body of `AutonomySession.importBundle`. */
-    int importBundle(String name, JSONObject file) throws java.io.IOException
+    /** Brings in an exported file and derives again, so terminus, reversing and station switches follow its flags. */
+    public int importBundle(String name, JSONObject file) throws IOException
     {
         int filled = owner.store.bundles().importBundle(name, file);
 
@@ -701,8 +715,11 @@ final class SessionImport
         return filled;
     }
 
-    /** The body of `AutonomySession.detectImportFormat`. */
-    static ImportFormat detectImportFormat(JSONObject file)
+    /**
+     * Which kind a parsed file is: BUNDLE has "configuration"; LEGACY_GRAPH has "points" as an ARRAY; CONFIGURATION has
+     * "points" as an OBJECT keyed by square.
+     */
+    public static ImportFormat detectImportFormat(JSONObject file)
     {
         if (file == null) return ImportFormat.UNKNOWN;
 
@@ -720,5 +737,304 @@ final class SessionImport
         // Deliberately NOT recognized: a configuration with nothing but a name, which is not evidence.
 
         return ImportFormat.UNKNOWN;
+    }
+
+    /** What came back from a legacy autonomy.json, so the caller can say what happened. */
+    public static class LegacyImport
+    {
+        /** Facings the import chose because the file stated none (or the square's own, no better evidence) (OB-304). */
+        public int facingsInvented;
+
+        /** Points whose trains the file ran a way no copy holds: stood the only allowed way, known reversed. */
+        public final List<String> facingsNotHeld = new ArrayList<>();
+
+        /** Track the old file's one-way edges set running where the operator had set nothing, against its way now. */
+        public final Map<TileGraph.DirectionKey, Direction> directionsCarried = new LinkedHashMap<>();
+
+        /** Pieces of track the old file ran one way whose direction was already set here. */
+        public int directionsNotCarried = 0;
+        /** Names written onto a square that had none. */
+        public int matched = 0;
+
+        /** Squares left alone because they already had a name, each counted once. */
+        public int skipped = 0;
+
+        /** Old points whose square another point on the same sensor already named, as lines naming both. */
+        public final List<String> namesNotKept = new ArrayList<>();
+
+        public int placed = 0;
+
+        /** Squares marked as turning trains round, from a terminus or a reversing point. */
+        public int reversing = 0;
+
+        /** Priorities, speed multipliers, exclusions and switches carried over. */
+        public int settings = 0;
+
+        /** Homes cleared because the locomotive already had one; only one is kept. */
+        public int duplicateHomes = 0;
+
+        /** Names whose sensor is not on this diagram, in the order the file gave them. */
+        public final List<String> unmatched = new ArrayList<>();
+
+        /** Locomotives the database does not know; not placed, as one would invalidate the WHOLE running layout. */
+        public final List<String> unknownLocomotives = new ArrayList<>();
+
+        /** The same, with the square each would have stood on (OB-349). */
+        public final List<LocomotiveLeftOut> unknownPlacements = new ArrayList<>();
+
+        /** Locomotives the file places at more than one point; only the first is placed. */
+        public final List<String> duplicateLocomotives = new ArrayList<>();
+
+        /** Locomotives already standing in the target configuration; not placed again. */
+        public final List<String> alreadyPlaced = new ArrayList<>();
+
+        /** Locomotives already homed in the target configuration; that home is kept. */
+        public final List<String> homesKept = new ArrayList<>();
+
+        /** Locomotives the file places on a square another train stands on; not placed (OB-304). */
+        public final List<String> squareTaken = new ArrayList<>();
+
+        /** Locomotives homed on a square already another train's home; not homed there. */
+        public final List<String> homeSquareTaken = new ArrayList<>();
+
+        /** Not placed because the configuration is the running one: the railway says where trains stand. */
+        public final List<String> notPlacedInUse = new ArrayList<>();
+    }
+
+    /**
+     * The address in a legacy accessory name that is a signal ("Signal 116"); null for anything else or a bad number,
+     * as a report should not throw on a malformed old file.
+     */
+    public static Integer legacySignalAddress(String accessory)
+    {
+        if (accessory == null) return null;
+
+        final String trimmed = accessory.trim();
+
+        // The space is required, so "Signalbox" is not a signal
+        if (trimmed.length() < 8 || !trimmed.substring(0, 7).equalsIgnoreCase("Signal ")) return null;
+
+        final String rest = trimmed.substring(7).trim();
+
+        // The digits, then whatever protocol `getNameWithProtocol` appends ("Signal 116 DCC")
+        int end = 0;
+
+        while (end < rest.length() && Character.isDigit(rest.charAt(end))) end++;
+
+        if (end == 0) return null;
+
+        // Digits only (`Integer.valueOf` takes "+116"); only a protocol token may follow
+        if (end < rest.length() && !Character.isWhitespace(rest.charAt(end))) return null;
+
+        try
+        {
+            return Integer.valueOf(rest.substring(0, end));
+        }
+        catch (NumberFormatException tooLongForAnInt)
+        {
+            return null;
+        }
+    }
+
+    /** What a legacy import deliberately leaves behind, one line per thing (MT-257); empty if the file had none. */
+    public List<String> whatALegacyImportLeaves(JSONObject legacy)
+    {
+        List<String> out = new ArrayList<>();
+
+        if (legacy == null) return out;
+
+        int withCommands = 0;
+        int withLength = 0;
+        int withLocks = 0;
+
+        // Sorted by address: the operator works down this list with Pair Signal open.
+        java.util.SortedSet<Integer> signalAddresses = new TreeSet<>();
+
+        if (legacy.has("edges"))
+        {
+            JSONArray edges = legacy.getJSONArray("edges");
+
+            for (int i = 0; i < edges.length(); i++)
+            {
+                JSONObject e = edges.optJSONObject(i);
+
+                if (e == null) continue;
+
+                if (e.has("commands") && !e.isNull("commands")
+                    && e.getJSONArray("commands").length() > 0)
+                {
+                    withCommands++;
+
+                    // Signals by name: a signal is driven only where the operator pairs it.  Named, not compared, as
+                    // which are paired needs the reduction; an extra name costs a glance, a missing one a lying signal.
+                    JSONArray commands = e.getJSONArray("commands");
+
+                    for (int c = 0; c < commands.length(); c++)
+                    {
+                        JSONObject command = commands.optJSONObject(c);
+
+                        if (command == null) continue;
+
+                        Integer address = legacySignalAddress(command.optString("acc", null));
+
+                        if (address != null) signalAddresses.add(address);
+                    }
+                }
+
+                if (e.optInt("length", 0) > 0) withLength++;
+
+                // Hand-written locks, the only silent drop: derived locks cannot join edges sharing no tile.  Counted,
+                // not compared: wrong in the safe direction.
+                if (e.has("lockedges") && !e.isNull("lockedges")
+                    && e.getJSONArray("lockedges").length() > 0)
+                {
+                    withLocks++;
+                }
+            }
+        }
+
+        if (withCommands > 0) out.add(I18n.f("autosetup.ui.leftEdgeCommands", withCommands));
+
+        if (withLength > 0) out.add(I18n.f("autosetup.ui.leftEdgeLengths", withLength));
+
+        if (withLocks > 0) out.add(I18n.f("autosetup.ui.leftEdgeLocks", withLocks));
+
+        if (!signalAddresses.isEmpty())
+        {
+            StringBuilder names = new StringBuilder();
+
+            for (Integer address : signalAddresses)
+            {
+                if (names.length() > 0) names.append(", ");
+
+                names.append(address);
+            }
+
+            out.add(I18n.f("autosetup.ui.leftSignalAuthors", signalAddresses.size(), names.toString()));
+        }
+
+        // And a modern export re-imported, which `detectImportFormat` also calls legacy: reported, not refused, as a
+        // key the old format never wrote is evidence, not proof.
+        int modern = 0;
+
+        if (legacy.has("points") && legacy.optJSONArray("points") != null)
+        {
+            JSONArray points = legacy.getJSONArray("points");
+
+            for (int i = 0; i < points.length(); i++)
+            {
+                JSONObject p = points.optJSONObject(i);
+
+                if (p == null) continue;
+
+                if (p.has(AutonomyBuilder.AUTO_DESTINATION) || p.has("protectingSignal")
+                    || p.has("block") || p.has("entrySignal"))
+                {
+                    modern++;
+                }
+            }
+        }
+
+        if (modern > 0) out.add(I18n.f("autosetup.ui.leftModernFields", modern));
+
+        if (legacy.has("timetable") && !legacy.isNull("timetable"))
+        {
+            out.add(I18n.f("autosetup.ui.leftTimetable",
+                legacy.getJSONArray("timetable").length()));
+        }
+
+        if (legacy.has("activateRoutes") || legacy.has("activateRouteIDs"))
+        {
+            out.add(I18n.t("autosetup.ui.leftRouteActivations"));
+        }
+
+        return out;
+    }
+
+    /** @return the pages the last import described that this layout lacks and left out (MT-380); may be empty */
+    public List<String> getPagesLeftOutOfLastImport()
+    {
+        return owner.store.bundles().getPagesLeftOutOfLastImport();
+    }
+
+    /**
+     * Shuts any page that repeats a sensor an earlier page carries: the earliest page in layout order wins.  Run for a
+     * new configuration and for a legacy import, which may override the user's pages (OB-130); elsewhere the page
+     * checkboxes decide.
+     */
+    public List<String> excludeRepeatedSensorPages()
+    {
+        Set<Integer> seen = new LinkedHashSet<>();
+
+        List<String> shut = new ArrayList<>();
+
+        for (LayoutDiagram page : owner.pages)
+        {
+            if (owner.store.getExcludedPages().contains(page.getName())) continue;
+
+            // A page the operator turned back on is left alone: an explicit re-enable is an opinion.
+            if (owner.store.getPagesKeptDespiteRepeats().contains(page.getName())) continue;
+
+            Set<Integer> here = new LinkedHashSet<>();
+
+            boolean repeats = false;
+
+            for (LayoutDiagramComponent component : page.getAll())
+            {
+                if (component == null || !component.isFeedback()) continue;
+
+                int sensor = component.getRawAddress();
+
+                if (sensor <= 0) continue;
+
+                if (seen.contains(sensor)) repeats = true;
+
+                here.add(sensor);
+            }
+
+            if (repeats)
+            {
+                owner.store.setPageExcluded(page.getName(), true);
+
+                shut.add(page.getName());
+
+                continue;
+            }
+
+            seen.addAll(here);
+        }
+
+        if (!shut.isEmpty()) owner.rebuild();
+
+        return shut;
+    }
+
+    /**
+     * Which configuration to load after an import: whatever is already chosen, re-derived, since the import merged the
+     * shared half; importing is not a request to switch.  Null when there is nothing to do.
+     */
+    public static String configurationToLoadAfterImport(String running, String imported)
+    {
+        if (running != null && !running.trim().isEmpty()) return running;
+
+        if (imported == null || imported.trim().isEmpty()) return null;
+
+        return imported.trim();
+    }
+
+    /** The kinds of file the one Import action accepts. */
+    public static enum ImportFormat
+    {
+        /** A configuration and the track decisions it refers to, as exportBundle writes them. */
+        BUNDLE,
+
+        /** A configuration on its own, as exporting wrote it before bundles existed. */
+        CONFIGURATION,
+
+        /** An autonomy.json from the graph this feature replaces. */
+        LEGACY_GRAPH,
+
+        /** Something else entirely: a routes file, a locomotive database, a diagram. */
+        UNKNOWN
     }
 }

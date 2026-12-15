@@ -200,7 +200,7 @@ public final class DiagramTrainKeys
         {
             AutonomySession session = ui.getAutonomySession();
 
-            TileGraph.TileKey captioned = session == null ? null : session.getCaptionTarget(over);
+            TileGraph.TileKey captioned = session == null ? null : session.captions().getCaptionTarget(over);
 
             if (captioned != null)
             {

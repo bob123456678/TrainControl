@@ -21,16 +21,13 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import java.util.stream.Collectors;
 import java.util.TreeMap;
 import java.util.TreeSet;
 import java.util.function.Function;
 import java.util.function.Predicate;
 import java.util.function.Supplier;
 import org.traincontrol.automationui.TileGraph.Direction;
-import org.traincontrol.automationui.TileGraph.Landing;
 import org.traincontrol.automationui.TileGraph.RouteId;
-import org.traincontrol.automationui.TileGraph.Run;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Route;
 import org.traincontrol.automationui.TilePorts.Side;
@@ -64,6 +61,10 @@ public class AutonomySession
     volatile boolean programWrote;
 
     private final SessionImport sessionImport = new SessionImport(this);
+
+    private final SetupCaptions setupCaptions = new SetupCaptions(this);
+
+    private final SetupMigration setupMigration = new SetupMigration(this);
 
     private final SetupDirections setupDirections = new SetupDirections(this);
 
@@ -124,6 +125,24 @@ public class AutonomySession
     public SetupDirections directions()
     {
         return setupDirections;
+    }
+
+    /** Station captions: which squares show a station's name, which of them are drawn, and placing them. */
+    public SetupCaptions captions()
+    {
+        return setupCaptions;
+    }
+
+    /** What opening brought up to date in older files, and the sentences that say so. */
+    public SetupMigration migration()
+    {
+        return setupMigration;
+    }
+
+    /** Imports: a legacy autonomy.json, an exported bundle, and telling the kinds of file apart. */
+    public SessionImport imports()
+    {
+        return sessionImport;
     }
 
     /** Whether there are unsaved edits; the editor saves on close, so this decides whether closing asks. */
@@ -335,22 +354,22 @@ public class AutonomySession
         store.load();
 
         rebuild();
-        describedConfigurations.clear();
-        offTheContact.clear();
-        describeTheOtherCurves();
+        migration().describedConfigurations.clear();
+        migration().offTheContact.clear();
+        migration().describeTheOtherCurves();
 
         // Every square runs as its arrows show (OB-351), every run one way (OB-361); saved at once so each is said once
-        broughtToTheirArrows = sentencesForWhatWasBrought();
-        arrowsSaveFailure = null;
-        arrowsSaveFailureToSay = false;
+        migration().broughtToTheirArrows = migration().sentencesForWhatWasBrought();
+        migration().arrowsSaveFailure = null;
+        migration().arrowsSaveFailureToSay = false;
 
-        if (!broughtToTheirArrows.isEmpty())
+        if (!migration().broughtToTheirArrows.isEmpty())
         {
             try
             {
                 store.save();
 
-                for (Map.Entry<TileKey, String> said : broughtToTheirArrows.entrySet())
+                for (Map.Entry<TileKey, String> said : migration().broughtToTheirArrows.entrySet())
                 {
                     said.setValue(said.getValue() + "  " + I18n.t("autosetup.log.followsItsArrowsSaved"));
                 }
@@ -358,286 +377,23 @@ public class AutonomySession
             catch (IOException e)
             {
                 // Not saved: the next open brings them again and says so
-                arrowsSaveFailure = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
-                arrowsSaveFailureToSay = true;
+                migration().arrowsSaveFailure = e.getMessage() == null ? e.getClass().getSimpleName() : e.getMessage();
+                migration().arrowsSaveFailureToSay = true;
             }
         }
 
-        foldedRouteTiles = foldRouteTileLengths();
+        migration().foldedRouteTiles = migration().foldRouteTileLengths();
 
-        if (!foldedRouteTiles.isEmpty()) rebuild();
+        if (!migration().foldedRouteTiles.isEmpty()) rebuild();
 
         // Failures are kept for the UI, not thrown: an unwritable page is no reason to refuse the setup.
-        migratedPages.clear();
-        migratedCaptions = 0;
+        migration().migratedPages.clear();
+        migration().migratedCaptions = 0;
 
-        migrationFailures = migrateStationLabels();
+        migration().migrationFailures = migration().migrateStationLabels();
 
         dirty = false;
     }
-
-    private Map<TileKey, String> broughtToTheirArrows = new LinkedHashMap<>();
-    private List<String> offTheContact = new ArrayList<>();
-    private final Set<String> describedConfigurations = new HashSet<>();
-
-    /** Each configuration's sentences once from open on, as it opens or before its save drops them (OB-611). */
-    private void describeTheOtherCurves()
-    {
-        if (describedConfigurations.add(String.valueOf(store.getActiveConfiguration())))
-            offTheContact.addAll(arrivalsOffTheContact());
-    }
-
-    /** A sentence per double curve with track only, settings or out of service by its road without the contact. */
-    private List<String> arrivalsOffTheContact()
-    {
-        List<String> out = new ArrayList<>();
-        graph.getTiles().forEach((square, component) ->
-        {
-            Predicate<Side> off = side -> TilePorts.passesTheSensor(component, side);
-            Function<String, String> say = key -> I18n.f(key, describeTile(square), square.getX() + "," + square.getY(),
-                square.getPage());
-            boolean station = store.isStation(square);
-            Object rows = getPointProperty(square, Point.TRAINS_BY_SIDE);
-            boolean listed = rows instanceof JSONObject
-                && Arrays.stream(Side.values()).anyMatch(side -> off.test(side) && ((JSONObject) rows).has(side.name()));
-            Set<Side> track = Arrays.stream(Side.values()).filter(side -> graph.landing(square, side) != null)
-                .collect(Collectors.toSet());
-            String key = station && !track.isEmpty() && track.stream().allMatch(off) ? "autosetup.log.stationOffTheContact"
-                : station && (listed || store.getBarredArrivals(square).stream().anyMatch(off))
-                ? "autosetup.log.arrivalOffTheContact" : listed ? "autosetup.log.listsOffTheContact" : null;
-            if (key != null) out.add(say.apply(key));
-            if (Boolean.FALSE.equals(getPointProperty(square, "active")) && track.stream().filter(off).count() > 1)
-                out.add(say.apply("autosetup.log.outOfServiceOffTheContact"));
-        });
-        return out;
-    }
-
-    /** The squares whose directions now run as their arrows show, each to a sentence for the log (OB-351). */
-    public Map<TileKey, String> getSquaresBroughtToTheirArrows()
-    {
-        return Collections.unmodifiableMap(broughtToTheirArrows);
-    }
-
-    /** @return why the setup could not be saved with squares brought to their arrows, or null */
-    public String getArrowsSaveFailure()
-    {
-        return arrowsSaveFailure;
-    }
-
-    private String arrowsSaveFailure;
-
-    private boolean arrowsSaveFailureToSay;
-
-    /** The sentences for the squares brought to their arrows, handed over once. */
-    public List<String> takeSquaresBroughtToTheirArrows()
-    {
-        List<String> out = new ArrayList<>(broughtToTheirArrows.values());
-        out.addAll(offTheContact);
-        offTheContact = new ArrayList<>();
-
-        if (arrowsSaveFailureToSay)
-        {
-            out.add(I18n.f("autosetup.log.followsItsArrowsNotSaved", arrowsSaveFailure));
-
-            arrowsSaveFailureToSay = false;
-        }
-
-        broughtToTheirArrows = new LinkedHashMap<>();
-
-        return out;
-    }
-
-    /** A sentence per switch square brought to its arrows (OB-351), and per run brought to one direction (OB-361). */
-    private Map<TileKey, String> sentencesForWhatWasBrought()
-    {
-        Map<TileKey, String> out = sentencesFor(graph.getNormalizedToArms().keySet());
-
-        for (Map.Entry<TileKey, Map<TileKey, Map<RouteId, Direction>>> brought : graph.getNormalizedRuns().entrySet())
-        {
-            TileKey leader = brought.getKey();
-
-            // Not a square just built over taking its run's direction: that is the edit itself (OB-361)
-            if (joiningTheirRuns.containsAll(brought.getValue().keySet())) continue;
-
-            Run run = graph.runs().get(leader);
-
-            Direction now = graph.runsAs(leader);
-
-            if (run == null || now == null) continue;
-
-            List<TileKey> tiles = run.getTiles();
-
-            TileKey last = tiles.get(tiles.size() - 1);
-
-            String way;
-
-            if (now == Direction.NONE)
-            {
-                way = I18n.t("autosetup.log.runClosed");
-            }
-            else
-            {
-                Route road = graph.getRoutes(leader).values().iterator().next();
-
-                Side toward = now == Direction.TOWARD_A ? road.getA() : road.getB();
-
-                TileKey end = toward == graph.sideTowardNeighbour(leader, tiles.get(1)) ? last : leader;
-
-                way = I18n.f("autosetup.log.runOneWay", end.getX() + "," + end.getY());
-            }
-
-            out.put(leader, I18n.f("autosetup.log.runBroughtIntoLine", leader.getX() + "," + leader.getY(),
-                last.getX() + "," + last.getY(), leader.getPage(), way));
-        }
-
-        return out;
-    }
-
-    /** For each square: what it is, where, and the arms trains may now leave it by. */
-    private Map<TileKey, String> sentencesFor(Collection<TileKey> squares)
-    {
-        Map<TileKey, String> out = new LinkedHashMap<>();
-
-        for (TileKey square : squares)
-        {
-            LayoutDiagramComponent component = graph.getTiles().get(square);
-
-            String named = store.getPointName(square);
-
-            String what = named != null && !named.trim().isEmpty() ? named.trim()
-                : component != null && !component.toSimpleString().isEmpty() ? component.toSimpleString()
-                : I18n.t("autosetup.log.followsItsArrowsSquare");
-
-            out.put(square, I18n.f("autosetup.log.followsItsArrows", what, square.getX() + "," + square.getY(),
-                square.getPage(), TileGraph.armsInWords(graph.armMask(square), graph.armsOf(square))));
-        }
-
-        return out;
-    }
-
-    private Map<TileKey, TileKey> foldedRouteTiles = new LinkedHashMap<>();
-
-    /** @return route tile to the square that took its length as this setup was opened, empty when none */
-    public Map<TileKey, TileKey> getFoldedRouteTiles()
-    {
-        return Collections.unmodifiableMap(foldedRouteTiles);
-    }
-
-    /**
-     * Moves any length a route tile holds onto the track beside it, keeping the total: a route tile takes no length
-     * (OB-273) but the room and tail sums still add it.  Plain track before a switch, never a sensor; with no neighbor
-     * it keeps its length.
-     */
-    public Map<TileKey, TileKey> foldRouteTileLengths()
-    {
-        Map<TileKey, TileKey> moved = new LinkedHashMap<>();
-
-        if (graph == null) return moved;
-
-        for (Map.Entry<TileKey, LayoutDiagramComponent> tile
-            : new LinkedHashMap<>(graph.getTiles()).entrySet())
-        {
-            if (tile.getValue() == null || !TilePorts.takesNoLength(tile.getValue().getType())) continue;
-
-            int length = store.getTileLength(tile.getKey());
-
-            if (length <= 0) continue;
-
-            TileKey into = null;
-
-            for (TileKey beside : graph.trackBesideARouteTile(tile.getKey()))
-            {
-                LayoutDiagramComponent track = graph.getTiles().get(beside);
-
-                if (track == null || track.isFeedback()) continue;
-
-                if (into == null) into = beside;
-
-                if (!track.isSwitch())
-                {
-                    into = beside;
-
-                    break;
-                }
-            }
-
-            if (into == null) continue;
-
-            store.setTileLength(into, Math.max(0, store.getTileLength(into)) + length);
-            store.setTileLength(tile.getKey(), 0);
-
-            moved.put(tile.getKey(), into);
-        }
-
-        return moved;
-    }
-
-    /** A snapshot of one page's captions, caption square to station square. */
-    public Map<TileKey, TileKey> captionsOnPage(String page)
-    {
-        Map<TileKey, TileKey> out = new LinkedHashMap<>();
-
-        if (page == null) return out;
-
-        for (Map.Entry<TileKey, TileKey> caption : store.getCaptions().entrySet())
-        {
-            if (page.equals(caption.getKey().getPage())) out.put(caption.getKey(), caption.getValue());
-        }
-
-        return out;
-    }
-
-    /** Drops arrival restrictions naming sides the square no longer has, so an edit back to that shape revives none. */
-    private void forgetArrivalsThatNoLongerExist()
-    {
-        describeTheOtherCurves();
-        for (Map.Entry<TileKey, Set<Side>> entry
-            : new LinkedHashMap<>(store.getBarredArrivals()).entrySet())
-        {
-            // Only squares this setup can see: excluding a page must be reversible, so its restrictions stay
-            if (!getStationIndex().squares().contains(entry.getKey())) continue;
-
-            Set<Side> live = new LinkedHashSet<>(entry.getValue());
-
-            live.retainAll(arrivalSides(entry.getKey()));
-
-            if (live.size() != entry.getValue().size()) store.setBarredArrivals(entry.getKey(), live);
-        }
-        // And trains listed by a side of a double curve's road without the contact (OB-609)
-        graph.getTiles().forEach((square, component) ->
-        {
-            Object grid = getPointProperty(square, Point.TRAINS_BY_SIDE);
-            if (!(grid instanceof JSONObject)) return;
-            JSONObject rows = new JSONObject(grid.toString());
-            for (Side side : Side.values()) if (TilePorts.passesTheSensor(component, side)) rows.remove(side.name());
-            if (rows.length() == ((JSONObject) grid).length()) return;
-            if (rows.length() == 0) setPointProperty(square, Point.TRAINS_BY_SIDE, null);
-            else storeGrid(square, rows);
-        });
-    }
-
-    private List<String> migrationFailures = new ArrayList<>();
-
-    public List<String> getMigrationFailures()
-    {
-        return Collections.unmodifiableList(migrationFailures);
-    }
-
-    /** The pages it did rewrite, to report: `saveChanges` keeps a `.cs2.bak` the first time. */
-    private List<String> migratedPages = new ArrayList<>();
-
-    public List<String> getMigratedPages()
-    {
-        return Collections.unmodifiableList(migratedPages);
-    }
-
-    private int migratedCaptions;
-
-    public int getMigratedCaptions()
-    {
-        return migratedCaptions;
-    }
-
     /** Throws away every edit since the last save by re-reading the setup; nothing changes if it cannot be re-read. */
     public void discardEdits() throws IOException
     {
@@ -689,7 +445,7 @@ public class AutonomySession
         // `takeSquaresBroughtToTheirArrows` like `open`
         if (!brought.isEmpty())
         {
-            broughtToTheirArrows.putAll(sentencesForWhatWasBrought());
+            migration().broughtToTheirArrows.putAll(migration().sentencesForWhatWasBrought());
 
             dirty = true;
         }
@@ -1176,347 +932,12 @@ public class AutonomySession
         return graph;
     }
 
-    /** What came back from a legacy autonomy.json, so the caller can say what happened. */
-    public static class LegacyImport
-    {
-        /** Facings the import chose because the file stated none (or the square's own, no better evidence) (OB-304). */
-        public int facingsInvented;
-
-        /** Points whose trains the file ran a way no copy holds: stood the only allowed way, known reversed. */
-        public final List<String> facingsNotHeld = new ArrayList<>();
-
-        /** Track the old file's one-way edges set running where the operator had set nothing, against its way now. */
-        public final Map<TileGraph.DirectionKey, Direction> directionsCarried = new LinkedHashMap<>();
-
-        /** Pieces of track the old file ran one way whose direction was already set here. */
-        public int directionsNotCarried = 0;
-        /** Names written onto a square that had none. */
-        public int matched = 0;
-
-        /** Squares left alone because they already had a name, each counted once. */
-        public int skipped = 0;
-
-        /** Old points whose square another point on the same sensor already named, as lines naming both. */
-        public final List<String> namesNotKept = new ArrayList<>();
-
-        public int placed = 0;
-
-        /** Squares marked as turning trains round, from a terminus or a reversing point. */
-        public int reversing = 0;
-
-        /** Priorities, speed multipliers, exclusions and switches carried over. */
-        public int settings = 0;
-
-        /** Homes cleared because the locomotive already had one; only one is kept. */
-        public int duplicateHomes = 0;
-
-        /** Names whose sensor is not on this diagram, in the order the file gave them. */
-        public final List<String> unmatched = new ArrayList<>();
-
-        /** Locomotives the database does not know; not placed, as one would invalidate the WHOLE running layout. */
-        public final List<String> unknownLocomotives = new ArrayList<>();
-
-        /** The same, with the square each would have stood on (OB-349). */
-        public final List<LocomotiveLeftOut> unknownPlacements = new ArrayList<>();
-
-        /** Locomotives the file places at more than one point; only the first is placed. */
-        public final List<String> duplicateLocomotives = new ArrayList<>();
-
-        /** Locomotives already standing in the target configuration; not placed again. */
-        public final List<String> alreadyPlaced = new ArrayList<>();
-
-        /** Locomotives already homed in the target configuration; that home is kept. */
-        public final List<String> homesKept = new ArrayList<>();
-
-        /** Locomotives the file places on a square another train stands on; not placed (OB-304). */
-        public final List<String> squareTaken = new ArrayList<>();
-
-        /** Locomotives homed on a square already another train's home; not homed there. */
-        public final List<String> homeSquareTaken = new ArrayList<>();
-
-        /** Not placed because the configuration is the running one: the railway says where trains stand. */
-        public final List<String> notPlacedInUse = new ArrayList<>();
-    }
-
     /**
      * The per-point settings of an old graph that the build still reads, carried verbatim.  A station's `active: false`
      * is written as `autoDestination: false`, switch left on.
      */
     static final List<String> CARRIED_SETTINGS =
         Arrays.asList("priority", "speedMultiplier", "excludedLocs", "active", "maxTrainLength");
-
-    /**
-     * Brings station names, flags and lengths across from a legacy autonomy.json, matching points by their s88.  Fills
-     * gaps, never overwrites; writes nothing to disk (the caller saves or puts the setup back, so an import is whole).
-     */
-    public LegacyImport importLegacy(JSONObject legacy)
-    {
-        return importLegacy(legacy, null);
-    }
-
-    /** As above, refusing locomotives the database does not know (null: do not check). */
-    public LegacyImport importLegacy(JSONObject legacy, Set<String> knownLocomotives)
-    {
-        return importLegacy(legacy, knownLocomotives, true);
-    }
-
-    /** As above, told whether the file's placements are taken (never into the running configuration). */
-    public LegacyImport importLegacy(JSONObject legacy, Set<String> knownLocomotives, boolean placeTrains)
-    {
-        return sessionImport.importLegacy(legacy, knownLocomotives, placeTrains);
-    }
-
-    /**
-     * The address in a legacy accessory name that is a signal ("Signal 116"); null for anything else or a bad number,
-     * as a report should not throw on a malformed old file.
-     */
-    public static Integer legacySignalAddress(String accessory)
-    {
-        if (accessory == null) return null;
-
-        final String trimmed = accessory.trim();
-
-        // The space is required, so "Signalbox" is not a signal
-        if (trimmed.length() < 8 || !trimmed.substring(0, 7).equalsIgnoreCase("Signal ")) return null;
-
-        final String rest = trimmed.substring(7).trim();
-
-        // The digits, then whatever protocol `getNameWithProtocol` appends ("Signal 116 DCC")
-        int end = 0;
-
-        while (end < rest.length() && Character.isDigit(rest.charAt(end))) end++;
-
-        if (end == 0) return null;
-
-        // Digits only (`Integer.valueOf` takes "+116"); only a protocol token may follow
-        if (end < rest.length() && !Character.isWhitespace(rest.charAt(end))) return null;
-
-        try
-        {
-            return Integer.valueOf(rest.substring(0, end));
-        }
-        catch (NumberFormatException tooLongForAnInt)
-        {
-            return null;
-        }
-    }
-
-    /** What a legacy import deliberately leaves behind, one line per thing (MT-257); empty if the file had none. */
-    public List<String> whatALegacyImportLeaves(JSONObject legacy)
-    {
-        List<String> out = new ArrayList<>();
-
-        if (legacy == null) return out;
-
-        int withCommands = 0;
-        int withLength = 0;
-        int withLocks = 0;
-
-        // Sorted by address: the operator works down this list with Pair Signal open.
-        java.util.SortedSet<Integer> signalAddresses = new TreeSet<>();
-
-        if (legacy.has("edges"))
-        {
-            JSONArray edges = legacy.getJSONArray("edges");
-
-            for (int i = 0; i < edges.length(); i++)
-            {
-                JSONObject e = edges.optJSONObject(i);
-
-                if (e == null) continue;
-
-                if (e.has("commands") && !e.isNull("commands")
-                    && e.getJSONArray("commands").length() > 0)
-                {
-                    withCommands++;
-
-                    // Signals by name: a signal is driven only where the operator pairs it.  Named, not compared, as
-                    // which are paired needs the reduction; an extra name costs a glance, a missing one a lying signal.
-                    JSONArray commands = e.getJSONArray("commands");
-
-                    for (int c = 0; c < commands.length(); c++)
-                    {
-                        JSONObject command = commands.optJSONObject(c);
-
-                        if (command == null) continue;
-
-                        Integer address = legacySignalAddress(command.optString("acc", null));
-
-                        if (address != null) signalAddresses.add(address);
-                    }
-                }
-
-                if (e.optInt("length", 0) > 0) withLength++;
-
-                // Hand-written locks, the only silent drop: derived locks cannot join edges sharing no tile.  Counted,
-                // not compared: wrong in the safe direction.
-                if (e.has("lockedges") && !e.isNull("lockedges")
-                    && e.getJSONArray("lockedges").length() > 0)
-                {
-                    withLocks++;
-                }
-            }
-        }
-
-        if (withCommands > 0) out.add(I18n.f("autosetup.ui.leftEdgeCommands", withCommands));
-
-        if (withLength > 0) out.add(I18n.f("autosetup.ui.leftEdgeLengths", withLength));
-
-        if (withLocks > 0) out.add(I18n.f("autosetup.ui.leftEdgeLocks", withLocks));
-
-        if (!signalAddresses.isEmpty())
-        {
-            StringBuilder names = new StringBuilder();
-
-            for (Integer address : signalAddresses)
-            {
-                if (names.length() > 0) names.append(", ");
-
-                names.append(address);
-            }
-
-            out.add(I18n.f("autosetup.ui.leftSignalAuthors", signalAddresses.size(), names.toString()));
-        }
-
-        // And a modern export re-imported, which `detectImportFormat` also calls legacy: reported, not refused, as a
-        // key the old format never wrote is evidence, not proof.
-        int modern = 0;
-
-        if (legacy.has("points") && legacy.optJSONArray("points") != null)
-        {
-            JSONArray points = legacy.getJSONArray("points");
-
-            for (int i = 0; i < points.length(); i++)
-            {
-                JSONObject p = points.optJSONObject(i);
-
-                if (p == null) continue;
-
-                if (p.has(AutonomyBuilder.AUTO_DESTINATION) || p.has("protectingSignal")
-                    || p.has("block") || p.has("entrySignal"))
-                {
-                    modern++;
-                }
-            }
-        }
-
-        if (modern > 0) out.add(I18n.f("autosetup.ui.leftModernFields", modern));
-
-        if (legacy.has("timetable") && !legacy.isNull("timetable"))
-        {
-            out.add(I18n.f("autosetup.ui.leftTimetable",
-                legacy.getJSONArray("timetable").length()));
-        }
-
-        if (legacy.has("activateRoutes") || legacy.has("activateRouteIDs"))
-        {
-            out.add(I18n.t("autosetup.ui.leftRouteActivations"));
-        }
-
-        return out;
-    }
-
-    /** Brings in an exported file and derives again, so terminus, reversing and station switches follow its flags. */
-    public int importBundle(String name, JSONObject file) throws IOException
-    {
-        return sessionImport.importBundle(name, file);
-    }
-
-    /** @return the pages the last import described that this layout lacks and left out (MT-380); may be empty */
-    public List<String> getPagesLeftOutOfLastImport()
-    {
-        return store.bundles().getPagesLeftOutOfLastImport();
-    }
-
-    /**
-     * Shuts any page that repeats a sensor an earlier page carries: the earliest page in layout order wins.  Run for a
-     * new configuration and for a legacy import, which may override the user's pages (OB-130); elsewhere the page
-     * checkboxes decide.
-     */
-    public List<String> excludeRepeatedSensorPages()
-    {
-        Set<Integer> seen = new LinkedHashSet<>();
-
-        List<String> shut = new ArrayList<>();
-
-        for (LayoutDiagram page : pages)
-        {
-            if (store.getExcludedPages().contains(page.getName())) continue;
-
-            // A page the operator turned back on is left alone: an explicit re-enable is an opinion.
-            if (store.getPagesKeptDespiteRepeats().contains(page.getName())) continue;
-
-            Set<Integer> here = new LinkedHashSet<>();
-
-            boolean repeats = false;
-
-            for (LayoutDiagramComponent component : page.getAll())
-            {
-                if (component == null || !component.isFeedback()) continue;
-
-                int sensor = component.getRawAddress();
-
-                if (sensor <= 0) continue;
-
-                if (seen.contains(sensor)) repeats = true;
-
-                here.add(sensor);
-            }
-
-            if (repeats)
-            {
-                store.setPageExcluded(page.getName(), true);
-
-                shut.add(page.getName());
-
-                continue;
-            }
-
-            seen.addAll(here);
-        }
-
-        if (!shut.isEmpty()) rebuild();
-
-        return shut;
-    }
-
-    /**
-     * Which configuration to load after an import: whatever is already chosen, re-derived, since the import merged the
-     * shared half; importing is not a request to switch.  Null when there is nothing to do.
-     */
-    public static String configurationToLoadAfterImport(String running, String imported)
-    {
-        if (running != null && !running.trim().isEmpty()) return running;
-
-        if (imported == null || imported.trim().isEmpty()) return null;
-
-        return imported.trim();
-    }
-
-    /** The kinds of file the one Import action accepts. */
-    public static enum ImportFormat
-    {
-        /** A configuration and the track decisions it refers to, as exportBundle writes them. */
-        BUNDLE,
-
-        /** A configuration on its own, as exporting wrote it before bundles existed. */
-        CONFIGURATION,
-
-        /** An autonomy.json from the graph this feature replaces. */
-        LEGACY_GRAPH,
-
-        /** Something else entirely: a routes file, a locomotive database, a diagram. */
-        UNKNOWN
-    }
-
-    /**
-     * Which kind a parsed file is: BUNDLE has "configuration"; LEGACY_GRAPH has "points" as an ARRAY; CONFIGURATION has
-     * "points" as an OBJECT keyed by square.
-     */
-    public static ImportFormat detectImportFormat(JSONObject file)
-    {
-        return SessionImport.detectImportFormat(file);
-    }
 
     /**
      * Each copy of a square a train may be put down on (one trains may arrive at), with its facing (OB-270), in the
@@ -2056,149 +1477,6 @@ public class AutonomySession
 
     /** What a caption looked like in the layout file; only the one-time `migrateStationLabels` reads it. */
     public static final String STATION_LABEL_PREFIX = "Point:";
-
-    /**
-     * Every station some square of some page shows the name of, excluded pages included (exclusion stops routing, not
-     * drawing).  Stations only: a caption kept for a non-station labels nothing.
-     */
-    public Set<TileKey> getLabelledStationTiles()
-    {
-        Set<TileKey> out = new LinkedHashSet<>();
-
-        for (TileKey station : store.getCaptions().values())
-        {
-            if (station != null && store.isStation(station)) out.add(station);
-        }
-
-        return out;
-    }
-    /** Whether a station shows its name on no square, so a caption can go on without moving one (MT-116). */
-    public boolean lacksACaption(TileKey tile)
-    {
-        return store.isStation(tile) && !getLabelledStationTiles().contains(tile);
-    }
-
-    /**
-     * The station a caption on this square is about; null when that square is not a station now.  A demoted station's
-     * caption is kept but not drawn, for the moves and deletes that must carry or forget it.
-     */
-    public TileKey getCaptionTarget(TileKey captionTile)
-    {
-        TileKey station = store.getCaptionTarget(captionTile);
-
-        return station != null && store.isStation(station) ? station : null;
-    }
-
-    /** Every caption square of this station, drawn or kept (`getCaptionTarget` says which); possibly none. */
-    public Set<TileKey> captionsFor(TileKey stationTile)
-    {
-        return store.captionsFor(stationTile);
-    }
-
-    /** Every caption on the layout, as the square it is drawn on to the sensor it is about. */
-    public Map<TileKey, TileKey> getCaptions()
-    {
-        return store.getCaptions();
-    }
-
-    /**
-     * Whether the diagram draws the caption on this square: the one rule for drawing and the setup check (MT-337).
-     * Once PER PAGE: one on the station's own square gives way to one beside it on the same page.  Not on a page that
-     * hides captions, and not for an unnamed station switched off.
-     */
-    public boolean isCaptionDrawn(TileKey where)
-    {
-        TileKey station = getCaptionTarget(where);
-
-        if (station == null || !onAPageThatDrawsCaptions(where) || isUnnamedAndSwitchedOff(station)) return false;
-
-        if (!station.equals(where)) return true;
-
-        for (TileKey elsewhere : captionsFor(station))
-        {
-            if (!station.equals(elsewhere) && station.getPage().equals(elsewhere.getPage())) return false;
-        }
-
-        return true;
-    }
-
-    private boolean isUnnamedAndSwitchedOff(TileKey station)
-    {
-        if (!Boolean.FALSE.equals(getPointProperty(station, "active"))) return false;
-
-        String named = store.getPointName(station);
-
-        return named == null || named.trim().isEmpty();
-    }
-
-    /**
-     * Whether the running diagram draws this square, where a caption can be seen: only what its components cover (a
-     * caption is not one).  False for a page this session does not have.
-     */
-    public boolean isInTheDrawnArea(TileKey square)
-    {
-        LayoutDiagram page = pageOf(square);
-
-        return page != null && page.isDrawnWhenRunning(square.getX(), square.getY());
-    }
-
-    private boolean onAPageThatDrawsCaptions(TileKey square)
-    {
-        // Stale page objects cannot say a page is gone (`pagesStale`)
-        return (pagesStale || pageOf(square) != null) && !store.getExcludedPages().contains(square.getPage());
-    }
-
-    /** The squares the diagram draws a station's name on (`isCaptionDrawn`). */
-    public List<TileKey> drawnCaptionsFor(TileKey station)
-    {
-        List<TileKey> drawn = new ArrayList<>();
-
-        for (TileKey where : captionsFor(station))
-        {
-            if (isCaptionDrawn(where)) drawn.add(where);
-        }
-
-        return drawn;
-    }
-
-    /** Shows a station's name on a square (`stationTile` null clears the square). */
-    public void setCaption(TileKey captionTile, TileKey stationTile)
-    {
-        // One caption per station PER PAGE, decided here for every door: moved on the new square's page, added on a
-        // page with none, kept on others.  Cleared first, so re-setting the same square is not a clear-then-set.
-        if (stationTile != null) clearCaptions(stationTile, captionTile);
-
-        store.setCaption(captionTile, stationTile);
-        touched();
-    }
-
-    /**
-     * Forgets the captions of a square deleted from the diagram: the one on it (an emptied square keeps its caption)
-     * and every one naming it.  Returns true when something was forgotten.
-     */
-    public boolean forgetCaptionsAt(TileKey tile)
-    {
-        if (tile == null) return false;
-
-        boolean any = false;
-
-        if (store.getCaptionTarget(tile) != null)
-        {
-            store.setCaption(tile, null);
-            any = true;
-        }
-
-        for (TileKey where : new LinkedHashSet<>(captionsFor(tile)))
-        {
-            store.setCaption(where, null);
-            any = true;
-        }
-
-        if (any) touched();
-
-        return any;
-    }
-
     /** Everything the setup holds, for a caller that may have to put it all back (`restoreSetup`). */
     public JSONObject snapshotSetup()
     {
@@ -2669,7 +1947,7 @@ public class AutonomySession
     }
 
     /** Squares just built over, which take their runs' direction silently (OB-361). */
-    private Set<TileKey> joiningTheirRuns = Collections.emptySet();
+    Set<TileKey> joiningTheirRuns = Collections.emptySet();
 
     /** Forgets what was written about squares built over: it described the old tile; reconcile clears only EMPTY. */
     public boolean forgetTiles(Collection<TileKey> tiles)
@@ -2687,292 +1965,11 @@ public class AutonomySession
         return moveTiles(one);
     }
 
-    /** Moves a station's caption with a dragged tile; true when a caption actually moved. */
-    public boolean moveCaption(TileKey from, TileKey to)
-    {
-        if (from == null || to == null || from.equals(to)) return false;
-
-        TileKey station = store.getCaptionTarget(from);
-
-        if (station == null) return false;
-
-        store.setCaption(from, null);
-
-        setCaption(to, station);
-
-        return true;
-    }
-
     LayoutDiagram pageOf(TileKey tile)
     {
         for (LayoutDiagram page : pages)
         {
             if (page.getName().equals(tile.getPage())) return page;
-        }
-
-        return null;
-    }
-
-    /**
-     * Puts an uncaptioned station's name where it is readable: plain track beside it, else an empty square beside it,
-     * else the sensor; never over somebody's caption.  Returns what happened, so a caller can say why nothing did.
-     */
-    public String placeCaption(TileKey tile)
-    {
-        // The authored name: a new station has only the reducer's coordinate name, worse than no caption.
-        String name = store.getPointName(tile);
-
-        if (name == null || name.trim().isEmpty()) return "autosetup.ui.labelNotNamedYet";
-
-        // Already shown on this page: MOVED, the old one cleared only once a new place is found; other pages' stay
-        // (OB-341).
-
-        LayoutDiagram page = pageOf(tile);
-
-        if (page == null || graph == null) return "autosetup.ui.labelNoDiagram";
-
-        LayoutDiagramComponent here = page.getComponent(tile.getX(), tile.getY());
-
-        if (here == null) return "autosetup.ui.labelNoDiagram";
-
-        // Below for a station lying north-south, left for one lying east-west, then the other three
-        List<Side> sides = labelSides(tile);
-
-        for (Side side : sides)
-        {
-            TileKey at = tile.beside(side);
-
-            if (!connects(tile, side, at)) continue;
-
-            LayoutDiagramComponent next = page.getComponent(at.getX(), at.getY());
-
-            if (next == null || next.hasLabel() || next.isFeedback()) continue;
-
-            if (store.getCaptionTarget(at) != null) continue;
-
-            // Straight through, not of type STRAIGHT: a signal or uncoupler is plain line with a fitting.
-            if (!runsStraightThrough(next)) continue;
-
-            setCaption(at, tile);
-
-            return null;
-        }
-
-        // Then an empty square beside it; nothing is added to the diagram.
-        for (Side side : sides)
-        {
-            TileKey at = tile.beside(side);
-
-            // Inside what the running diagram draws: getComponent is null off the edge as on a blank square.
-            if (!page.isDrawnWhenRunning(at.getX(), at.getY())) continue;
-
-            if (page.getComponent(at.getX(), at.getY()) != null) continue;
-
-            if (store.getCaptionTarget(at) != null) continue;
-
-            setCaption(at, tile);
-
-            return null;
-        }
-
-        if (!here.hasLabel())
-        {
-            setCaption(tile, tile);
-
-            return null;
-        }
-
-        return "autosetup.ui.labelNoRoom";
-    }
-
-    /**
-     * Forgets this station's captions on the page of `except`, keeping other pages'.  Called only once somewhere new is
-     * found, or a failed placement would remove the name that was there.
-     */
-    private void clearCaptions(TileKey station, TileKey except)
-    {
-        for (TileKey where : new LinkedHashSet<>(captionsFor(station)))
-        {
-            if (where.equals(except) || !where.getPage().equals(except.getPage())) continue;
-
-            store.setCaption(where, null);
-        }
-    }
-
-    boolean isCaptionedOnPage(TileKey station, String page)
-    {
-        for (TileKey where : captionsFor(station))
-        {
-            if (where.getPage().equals(page)) return true;
-        }
-
-        return false;
-    }
-
-    /** Whether leaving this square by that side lands on that one: connected, not merely adjacent. */
-    private boolean connects(TileKey tile, Side side, TileKey to)
-    {
-        if (graph == null) return false;
-
-        TileGraph.Landing landing = graph.landing(tile, side);
-
-        return landing != null && to.equals(landing.getTile());
-    }
-
-    private boolean runsStraightThrough(LayoutDiagramComponent component)
-    {
-        List<Route> routes = TilePorts.ports(component.getType(),
-            component.getOrientation(), 0);
-
-        if (routes.size() != 1) return false;
-
-        Route route = routes.get(0);
-
-        return route.getA() != null && route.getB() != null
-            && route.getA() == route.getB().opposite();
-    }
-
-    /** The sides to try, best first: below for a station lying north-south, left for one lying east-west. */
-    private List<Side> labelSides(TileKey tile)
-    {
-        boolean vertical = false;
-
-        // Asked of the graph, not ports(): a triggered sensor reports state 1, past its one state, and would show no
-        // track.
-        for (Route route : graph.getRoutes(tile).values())
-        {
-            if (route.touches(Side.N) && route.touches(Side.S)) vertical = true;
-        }
-
-        return vertical ? Arrays.asList(Side.S, Side.N, Side.W, Side.E) : Arrays.asList(Side.W, Side.E, Side.S, Side.N);
-    }
-
-    /**
-     * Brings "Point:<name>" diagram labels into the setup as captions keyed by square, once; a label naming nothing is
-     * dropped.  Setup first, so a failed page write leaves both and it reruns.  Returns the pages not written.
-     */
-    private List<String> migrateStationLabels()
-    {
-        Map<LayoutDiagram, List<LayoutDiagramComponent>> found = new LinkedHashMap<>();
-
-        boolean migrated = false;
-
-        for (LayoutDiagram page : pages)
-        {
-            for (LayoutDiagramComponent component : page.getAll())
-            {
-                if (component == null || component.getLabel() == null) continue;
-
-                if (!component.getLabel().startsWith(STATION_LABEL_PREFIX)) continue;
-
-                if (!found.containsKey(page)) found.put(page, new ArrayList<LayoutDiagramComponent>());
-
-                found.get(page).add(component);
-            }
-        }
-
-        if (found.isEmpty()) return new ArrayList<>();
-
-        Map<LayoutDiagram, Integer> takenFrom = new LinkedHashMap<>();
-
-        for (Map.Entry<LayoutDiagram, List<LayoutDiagramComponent>> entry : found.entrySet())
-        {
-            for (LayoutDiagramComponent component : entry.getValue())
-            {
-                String name = component.getLabel().substring(STATION_LABEL_PREFIX.length());
-
-                TileKey where = new TileKey(entry.getKey().getName(),
-                    component.getX(), component.getY());
-
-                TileKey station = tileNamed(name);
-
-                if (station != null)
-                {
-                    // One caption per station per page (OB-341): the setup's, chosen by somebody, stays; the label
-                    // still leaves the page, or it would be found at every open.
-                    if (!isCaptionedOnPage(station, where.getPage())) store.setCaption(where, station);
-
-                    migrated = true;
-
-                    // Counted per page and totalled only once the page is written: a page whose write threw is in
-                    // neither.
-                    Integer soFar = takenFrom.get(entry.getKey());
-
-                    takenFrom.put(entry.getKey(), soFar == null ? 1 : soFar + 1);
-                }
-            }
-        }
-
-        List<String> failures = new ArrayList<>();
-
-        // Nothing to write: saving would create a setup for a layout with no autonomy and rewrite pages at every
-        // launch.
-        if (!migrated) return failures;
-
-        try
-        {
-            store.save();
-        }
-        catch (IOException e)
-        {
-            failures.add(String.valueOf(e.getMessage()));
-
-            return failures;
-        }
-
-        for (Map.Entry<LayoutDiagram, List<LayoutDiagramComponent>> entry : found.entrySet())
-        {
-            boolean changed = false;
-
-            for (LayoutDiagramComponent component : entry.getValue())
-            {
-                // Only labels that became a caption: dropping orphans meant not drawing them, not editing the diagram.
-                String was = component.getLabel();
-
-                if (was == null || !was.startsWith(STATION_LABEL_PREFIX)) continue;
-
-                if (tileNamed(was.substring(STATION_LABEL_PREFIX.length())) == null) continue;
-
-                // Emptied: the exporter writes no TEXT element without text.
-                component.setLabel("");
-
-                changed = true;
-            }
-
-            if (!changed) continue;
-
-            try
-            {
-                entry.getKey().saveChanges(null, false);
-
-                migratedPages.add(entry.getKey().getName());
-
-                Integer took = takenFrom.get(entry.getKey());
-
-                if (took != null) migratedCaptions += took;
-            }
-            catch (Exception e)
-            {
-                failures.add(entry.getKey().getName() + ": " + e.getMessage());
-            }
-        }
-
-        return failures;
-    }
-
-    private TileKey tileNamed(String name)
-    {
-        if (name == null) return null;
-
-        // Every named square, not only the reduction's (built without excluded pages, and excluding is reversible).
-        for (Map.Entry<String, String> entry : store.getPointNames().entrySet())
-        {
-            if (name.equals(entry.getValue()))
-            {
-                TileKey tile = AutonomyCompanionStore.parseTileKey(entry.getKey());
-
-                if (tile != null) return tile;
-            }
         }
 
         return null;
@@ -3465,7 +2462,7 @@ public class AutonomySession
     }
 
     /** A grid, or the one list where its cells read as one. */
-    private void storeGrid(TileKey tile, JSONObject grid)
+    void storeGrid(TileKey tile, JSONObject grid)
     {
         boolean station = store.isStation(tile);
         JSONObject one = grid.getJSONObject(grid.keys().next()).getJSONObject(station ? Point.STOP : Point.THROUGH);
@@ -6085,7 +5082,7 @@ public class AutonomySession
             ? AutonomyCompanionStore.Reconciliation.declined(absent)
             : store.reconcile(existing);
 
-        if (!incomplete) forgetArrivalsThatNoLongerExist();
+        if (!incomplete) migration().forgetArrivalsThatNoLongerExist();
 
         store.save();
 

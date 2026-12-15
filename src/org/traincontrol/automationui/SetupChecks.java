@@ -853,7 +853,7 @@ public final class SetupChecks
 
         Map<TileKey, int[]> runIns = owner.lengths().runInFigures(givenNoRoom, inspected, namesForInspection);
 
-        List<AutonomyChecks.Finding> found = AutonomyChecks.run(owner.graph, owner.reducer, termini, owner.getLabelledStationTiles(), pointless,
+        List<AutonomyChecks.Finding> found = AutonomyChecks.run(owner.graph, owner.reducer, termini, owner.captions().getLabelledStationTiles(), pointless,
             trapped, arrivalsClosableAt(trapped), covered, owner.placedLocomotives(), owner.directions().shutStations(),
             owner.mayTurnTiles(), owner.mandatoryTurnTiles(), owner.homeTiles(), owner.guards().signalsThatAreGone(),
             owner.guards().stationsWithNoSignal(), owner.guards().facingsThatCannotBeHeld(),
@@ -970,7 +970,7 @@ public final class SetupChecks
             // Drawn is drawn, Point or not (OB-341).
             Map<String, List<TileKey>> onPage = new LinkedHashMap<>();
 
-            for (TileKey square : owner.drawnCaptionsFor(station))
+            for (TileKey square : owner.captions().drawnCaptionsFor(station))
             {
                 onPage.computeIfAbsent(square.getPage(), k -> new ArrayList<>()).add(square);
             }

@@ -265,7 +265,7 @@ public class testStationLabelsFollowMoves
                 // diagram can read back yet.
                 session.setStation(station, true);
                 session.setPointName(station, "Platform3");
-                session.setCaption(label, station);
+                session.captions().setCaption(label, station);
 
                 assertEquals(session.pointNameForTile(station), "Platform3",
                     "the fixture is wrong - the name does not resolve before the move either");

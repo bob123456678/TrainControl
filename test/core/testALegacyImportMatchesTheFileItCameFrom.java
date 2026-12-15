@@ -16,6 +16,7 @@ import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.SessionImport;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.marklin.MarklinControlStation;
 
@@ -116,7 +117,7 @@ public class testALegacyImportMatchesTheFileItCameFrom
             lengthsBefore.put(measured, session.getStore().getTileLength(measured));
         }
 
-        AutonomySession.LegacyImport result = session.importLegacy(legacy);
+        SessionImport.LegacyImport result = session.imports().importLegacy(legacy);
 
         // MATCHED OR SKIPPED, because a square that already has a name is still a square the file reached; what would
         // mean the file and the pages are no longer one railway is nothing landing anywhere.

@@ -26,6 +26,7 @@ import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomyBuilder;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.SessionImport;
 import org.traincontrol.automationui.TileAnnotation.ToolMark;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.gui.TrainControlUI;
@@ -883,7 +884,7 @@ public class testTheImportDoorReadsAnOldFile
 
             bare.getJSONObject("points").getJSONObject(first).put("priority", 7);
 
-            assertEquals(AutonomySession.detectImportFormat(bare), AutonomySession.ImportFormat.CONFIGURATION,
+            assertEquals(SessionImport.detectImportFormat(bare), SessionImport.ImportFormat.CONFIGURATION,
                 "precondition: the configuration's own shape is not read as a configuration on its own");
 
             File file = File.createTempFile("tc-configuration", ".json");
@@ -2908,9 +2909,9 @@ public class testTheImportDoorReadsAnOldFile
 
             assertTrue(exported.isFile(), "Export wrote no file where it was told to");
 
-            assertEquals(AutonomySession.detectImportFormat(new org.json.JSONObject(new String(
+            assertEquals(SessionImport.detectImportFormat(new org.json.JSONObject(new String(
                 java.nio.file.Files.readAllBytes(exported.toPath()), java.nio.charset.StandardCharsets.UTF_8))),
-                AutonomySession.ImportFormat.BUNDLE, "what Export wrote is not an exported configuration");
+                SessionImport.ImportFormat.BUNDLE, "what Export wrote is not an exported configuration");
 
             said = clickInTheAutonomyMenu(ui[0], I18n.t("autosetup.ui.btnImportConfiguration"), exported, mine);
 

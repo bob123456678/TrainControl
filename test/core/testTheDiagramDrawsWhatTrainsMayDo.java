@@ -167,7 +167,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
 
         assertFalse(odd.equals(leader), "precondition: the square closed is the run's first");
 
-        session.takeSquaresBroughtToTheirArrows();
+        session.migration().takeSquaresBroughtToTheirArrows();
 
         // ONE SQUARE CLOSED ALONE, as no door of the editor does now but a file or an older version can
         session.directions().setDirection(odd, new RouteId(0, 0), Direction.NONE);
@@ -178,14 +178,14 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
                 + " stored otherwise than closed, in a run a closed square closes (OB-361)");
         }
 
-        assertEquals(session.getSquaresBroughtToTheirArrows().keySet(), java.util.Collections.singleton(leader), "the run"
+        assertEquals(session.migration().getSquaresBroughtToTheirArrows().keySet(), java.util.Collections.singleton(leader), "the run"
             + " brought to one direction is not said once, under its first square: "
-            + session.getSquaresBroughtToTheirArrows());
+            + session.migration().getSquaresBroughtToTheirArrows());
 
-        session.takeSquaresBroughtToTheirArrows();
+        session.migration().takeSquaresBroughtToTheirArrows();
         session.rebuild();
 
-        assertTrue(session.takeSquaresBroughtToTheirArrows().isEmpty(), "the run was said again by the next rebuild");
+        assertTrue(session.migration().takeSquaresBroughtToTheirArrows().isEmpty(), "the run was said again by the next rebuild");
 
         java.util.Map<TileKey, TileAnnotation> drawn = session.directions().staticAnnotations(run, true, false);
 
@@ -238,7 +238,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
 
         assertEquals(session.directions().runs().get(leader).getTiles().size(), 3, "precondition: the three straights are not one run");
 
-        session.takeSquaresBroughtToTheirArrows();
+        session.migration().takeSquaresBroughtToTheirArrows();
 
         assertTrue(session.directions().setRunDirection(leader, new RouteId(0, 0), Direction.TOWARD_A) > 0, "precondition: the run"
             + " could not be made one way");
@@ -249,7 +249,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
                 + " way was left both ways");
         }
 
-        assertTrue(session.takeSquaresBroughtToTheirArrows().isEmpty(), "the click left its run for the correction to"
+        assertTrue(session.migration().takeSquaresBroughtToTheirArrows().isEmpty(), "the click left its run for the correction to"
             + " bring into line");
     }
 
@@ -301,8 +301,8 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
         assertNotNull(reopened.getStore().getTileDirection(laid, new RouteId(0, 0)), "the straight laid beside the one-way"
             + " run took the run's direction in memory and was not saved with the edit (RSA75-C1)");
 
-        assertTrue(reopened.getSquaresBroughtToTheirArrows().isEmpty(), "the next open logged the track just laid as a"
-            + " correction (RSA75-C1): " + reopened.getSquaresBroughtToTheirArrows());
+        assertTrue(reopened.migration().getSquaresBroughtToTheirArrows().isEmpty(), "the next open logged the track just laid as a"
+            + " correction (RSA75-C1): " + reopened.migration().getSquaresBroughtToTheirArrows());
     }
 
     /**
@@ -1301,7 +1301,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
      * says so once, in the station's sentence alone, and the next save drops them and keeps the contact curve's (OB-609,
      * OB-611).
      *
-     * MUTATION: leave the lists out of `AutonomySession.arrivalsOffTheContact`, keep their rows in
+     * MUTATION: leave the lists out of `SetupMigration.arrivalsOffTheContact`, keep their rows in
      * `forgetArrivalsThatNoLongerExist`, or drop the contact curve's rows there instead, and this fails.
      */
     @Test
@@ -1318,10 +1318,10 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
 
         TileKey curve = onMain(2, 2);
 
-        assertEquals(reopened.takeSquaresBroughtToTheirArrows(), Arrays.asList(sentence(reopened,
+        assertEquals(reopened.migration().takeSquaresBroughtToTheirArrows(), Arrays.asList(sentence(reopened,
             "arrivalOffTheContact")), "the load does not say once, in the station's sentence alone, that the trains"
             + " listed by the curve without the contact are ignored");
-        assertTrue(reopened.takeSquaresBroughtToTheirArrows().isEmpty(), "the load says it twice");
+        assertTrue(reopened.migration().takeSquaresBroughtToTheirArrows().isEmpty(), "the load says it twice");
 
         reopened.save();
 
@@ -1337,7 +1337,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
      * An s88 double curve that is no station, switched out of service and with trains listed by its other curve, as an
      * older version saved it: the load says each once (OB-611, Adam's D492 A: the other curve is plain track).
      *
-     * MUTATION: leave either sentence out of `AutonomySession.arrivalsOffTheContact`, or say them again at each save in
+     * MUTATION: leave either sentence out of `SetupMigration.arrivalsOffTheContact`, or say them again at each save in
      * `describeTheOtherCurves`, and this fails.
      */
     @Test
@@ -1349,20 +1349,20 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
             session.setWhichTrains(curve, Side.W, true, AutonomySession.WhichTrains.WHITELIST, Arrays.asList("Somebody"));
         });
 
-        assertEquals(reopened.takeSquaresBroughtToTheirArrows(), Arrays.asList(sentence(reopened, "listsOffTheContact"),
+        assertEquals(reopened.migration().takeSquaresBroughtToTheirArrows(), Arrays.asList(sentence(reopened, "listsOffTheContact"),
             sentence(reopened, "outOfServiceOffTheContact")), "the load does not say once that the lists by the curve"
             + " without the contact are ignored and that out of service closes the contact curve alone");
 
         reopened.save();
 
-        assertTrue(reopened.takeSquaresBroughtToTheirArrows().isEmpty(), "a save after the load says it again");
+        assertTrue(reopened.migration().takeSquaresBroughtToTheirArrows().isEmpty(), "a save after the load says it again");
     }
 
     /**
      * Out of service on an s88 double curve whose other curve has track at one end only is not said: no train can run
      * along it (OB-611).
      *
-     * MUTATION: in `AutonomySession.arrivalsOffTheContact`, say it for track at either end, and this fails.
+     * MUTATION: in `SetupMigration.arrivalsOffTheContact`, say it for track at either end, and this fails.
      */
     @Test
     public void testADoubleCurveOutOfServiceWithADeadEndOtherCurveSaysNothing() throws Exception
@@ -1374,14 +1374,14 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
         assertFalse(contactRoadOnTheArt(page.getComponent(2, 2), 0).contains(Side.W), "precondition: the west side is on"
             + " the contact's curve");
         assertTrue(reopenedAfter(page, curve -> session.setPointProperty(curve, "active", Boolean.FALSE))
-            .takeSquaresBroughtToTheirArrows().isEmpty(), "out of service is said for a dead-end other curve");
+            .migration().takeSquaresBroughtToTheirArrows().isEmpty(), "out of service is said for a dead-end other curve");
     }
 
     /**
      * A configuration made active after the setup opened, as the Auto tab's load does (made active, rebuilt, saved),
      * says what it holds on a double curve's other curve before its save drops it (OB-611).
      *
-     * MUTATION: leave `describeTheOtherCurves` out of `AutonomySession.forgetArrivalsThatNoLongerExist`, and this fails.
+     * MUTATION: leave `describeTheOtherCurves` out of `SetupMigration.forgetArrivalsThatNoLongerExist`, and this fails.
      */
     @Test
     public void testAConfigurationMadeActiveSaysItsOtherCurveBeforeItsSave() throws Exception
@@ -1403,7 +1403,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
             session.getStore().setActiveConfiguration("older");
         });
 
-        assertTrue(reopened.takeSquaresBroughtToTheirArrows().isEmpty(), "precondition: the load said something");
+        assertTrue(reopened.migration().takeSquaresBroughtToTheirArrows().isEmpty(), "precondition: the load said something");
 
         reopened.getStore().setActiveConfiguration("B");
         reopened.rebuild();
@@ -1518,7 +1518,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
      * sensor, and a station there is said at load to be one no longer.
      *
      * MUTATION: in `GraphReducer.hasAnyConnection`, count track by either arc again, or drop the sentence for it in
-     * `AutonomySession.arrivalsOffTheContact`, and this fails.
+     * `SetupMigration.arrivalsOffTheContact`, and this fails.
      */
     @Test
     public void testADoubleCurveWithTrackOnItsOtherCurveOnlyIsNoStop() throws Exception
@@ -1557,7 +1557,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
     /** How often the load said its `autosetup.log.` sentence of this name for the double curve at 2,2. */
     private static int said(AutonomySession reopened, String name)
     {
-        return java.util.Collections.frequency(reopened.takeSquaresBroughtToTheirArrows(), sentence(reopened, name));
+        return java.util.Collections.frequency(reopened.migration().takeSquaresBroughtToTheirArrows(), sentence(reopened, name));
     }
 
     /** A double-curve station at 2,2 listing a train by its other curve, as an older version saved it, reopened. */
@@ -2160,7 +2160,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
     {
         final TileKey station = aSensorMadeAStationNamed("Far Yard");
 
-        assertTrue(session.getLabelledStationTiles().contains(station), "the new station's name is not on the diagram");
+        assertTrue(session.captions().getLabelledStationTiles().contains(station), "the new station's name is not on the diagram");
     }
 
     /** An unnamed sensor of `anEditorOverATwoEndedStation` made a station through `setUsage`, answering its name. */

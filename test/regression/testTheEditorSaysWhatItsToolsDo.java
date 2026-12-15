@@ -1333,11 +1333,11 @@ public class testTheEditorSaysWhatItsToolsDo
         boolean live = !railway.ignores(tile) && c != null && !c.isText();
         boolean point = railway.getReducer() != null && railway.getReducer().getPoints().containsKey(tile);
         boolean standing = panel.locomotiveAt(tile) != null;
-        TileKey caption = railway.getCaptionTarget(tile);
+        TileKey caption = railway.captions().getCaptionTarget(tile);
 
         return (c == null ? "-" : c.getType() + "." + c.isText() + c.isLink() + c.isSwitch() + c.isSignal()
             + (c.getLabel() == null || c.getLabel().trim().isEmpty())) + "|" + live + point
-            + railway.getStore().isStation(tile) + standing + railway.isInTheDrawnArea(tile)
+            + railway.getStore().isStation(tile) + standing + railway.captions().isInTheDrawnArea(tile)
             + (caption == null ? "-" : String.valueOf(caption.equals(tile)))
             + (railway.getStore().getPortalPartner(tile) != null) + "|"
             + (live ? railway.directions().canCarryDirection(tile) + "," + railway.directions().getRoutes(tile).size() + ","
