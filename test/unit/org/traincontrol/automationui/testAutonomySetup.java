@@ -425,8 +425,9 @@ public class testAutonomySetup
 
         AutonomySetup.Station ashbyNow = AutonomySetup.over(() -> first, host).station("Ashby");
         ashbyNow.getPriority();
+        ashbyNow.getHome();
         AutonomySetup.over(() -> first, host).getMinDelay();
-        assertEquals(host.writes, 4, "a station's read or a setting's read was not made through the host");
+        assertEquals(host.writes, 5, "a station's read or a setting's read was not made through the host");
     }
 
     private void switchLayoutTo(String name, TileKey square) throws Exception
@@ -460,6 +461,7 @@ public class testAutonomySetup
         switchLayoutTo("Brook", ashby);
         refused(() -> kept.setPriority(5), IllegalStateException.class, I18n.f("autosetup.api.errorNoSuchStation", "Ashby"));
         assertEquals(AutonomySetup.over(() -> session, host).station("Brook").getPriority(), 0);
+        refused(kept::getHome, IllegalStateException.class, I18n.f("autosetup.api.errorNoSuchStation", "Ashby"));
 
         switchLayoutTo(null, ashby);
         refused(() -> kept.setPriority(5), IllegalStateException.class, I18n.f("autosetup.api.errorNoSuchStation", "Ashby"));

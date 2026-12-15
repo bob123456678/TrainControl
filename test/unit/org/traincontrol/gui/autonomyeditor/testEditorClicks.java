@@ -123,7 +123,7 @@ public class testEditorClicks
     /**
      * A station's sensor square only opens Station Settings, changing no direction, while the track beside it turns.
      *
-     * MUTATION: in `EditorClicks.clickChangesDirections`, drop `panel.session.isSensorSquare(target) ||`, and this fails.
+     * MUTATION: in `EditorClicks.clickChangesDirections`, drop `panel.session.stations().isSensorSquare(target) ||`, and this fails.
      */
     @Test
     public void testASensorsClickOnlyOpensWhileItsTrackTurns() throws Exception

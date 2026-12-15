@@ -2367,7 +2367,7 @@ public class testDiagramLooksRight
             "the first item on the menu is live, so it is a command and not a name. A heading has to "
             + "be unclickable or it is one more thing to press by accident");
 
-        // Compared against the name read independently above, not against session.describeTile(square): both sides
+        // Compared against the name read independently above, not against stations().describeTile(square): both sides
         // would come from the method under test, so a broken describeTile would move with the heading and still match.
         assertEquals(heading.getText(), expectedName,
             "the menu does not open with the name of the square it is about. That is OB-112, and it "

@@ -278,11 +278,6 @@ public final class AutonomySetup
         }
 
         /** The square the open session gives this station's name now, found as `station` found it; refused where none or two have it. */
-        private <T> T ask(BiFunction<SetupStations, TileKey, T> question)
-        {
-            return read(s -> question.apply(s.stations(), tile(s)));
-        }
-
         private TileKey tile(AutonomySession s)
         {
             try
@@ -293,6 +288,11 @@ public final class AutonomySetup
             {
                 throw new IllegalStateException(e.getMessage(), e);
             }
+        }
+
+        private <T> T ask(BiFunction<SetupStations, TileKey, T> question)
+        {
+            return read(s -> question.apply(s.stations(), tile(s)));
         }
 
         /** @return the name the editor shows */

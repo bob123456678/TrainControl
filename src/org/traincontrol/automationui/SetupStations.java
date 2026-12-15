@@ -15,7 +15,6 @@ import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.util.I18n;
 import org.json.JSONArray;
 import org.json.JSONObject;
-import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomySession.WhichTrains;
 
@@ -479,7 +478,7 @@ public final class SetupStations
         storeGrid(tile, kept);
     }
 
-    /** A list in its keys: All keeps it under a key the build leaves out, so a list held back is never in force. */
+    /** A list in its keys, held back under All as `setWhichTrains` says. */
     private static JSONObject cellOf(WhichTrains which, Collection<String> names)
     {
         JSONArray listed = names == null || names.isEmpty() ? null : new JSONArray(names);

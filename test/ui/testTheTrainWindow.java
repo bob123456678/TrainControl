@@ -2294,7 +2294,7 @@ public class testTheTrainWindow
      * Plain track is headed with what it is ("Straight Track"), not its grid square, and its Autonomy Setup holds no
      * second heading (OB-451).
      *
-     * MUTATION: head the menu with `session.describeTile` again in `DiagramAutonomyContextMenu.headline`, and this
+     * MUTATION: head the menu with `session.stations().describeTile` again in `DiagramAutonomyContextMenu.headline`, and this
      * fails.
      */
     @Test(timeOut = 120000)

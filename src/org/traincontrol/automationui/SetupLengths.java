@@ -21,8 +21,6 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
 import org.json.JSONArray;
 import org.json.JSONObject;
-import org.traincontrol.automation.Edge;
-import org.traincontrol.automation.Layout;
 
 /** A session's lengths: Mass Assign Lengths, track and station lengths, and the berth and run-in checks on them. */
 public final class SetupLengths

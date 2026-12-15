@@ -1056,7 +1056,7 @@ public class testTheAutonomyEditorsTriageNotes
      * The picture draws a way in only where the track diagram does (OB-494): on every arrival side of a station barring
      * one, TopR1ParkLong with its west barred here, and none on a square that is no station.
      *
-     * MUTATION: put back `session.arrivalSides(showing)` as the test in `StationPicture.stationMarks`, and this fails.
+     * MUTATION: put back `session.stations().arrivalSides(showing)` as the test in `StationPicture.stationMarks`, and this fails.
      */
     @Test(timeOut = 180000)
     public void testThePictureDrawsTheEditorsWaysIn() throws Exception

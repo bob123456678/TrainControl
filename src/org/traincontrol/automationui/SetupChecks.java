@@ -28,7 +28,6 @@ import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.util.I18n;
 import org.json.JSONArray;
 import org.json.JSONObject;
-import org.traincontrol.automation.Point;
 
 /** A session's findings: the check, the findings it keeps across events, and the inspections of the built setup. */
 public final class SetupChecks
