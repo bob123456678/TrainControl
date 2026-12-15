@@ -136,6 +136,10 @@ public class testEditNote
     @Test
     public void testANoteThatCannotGoIsStale() throws Exception
     {
+        // Only Windows refuses to delete an open file; elsewhere the note goes, and this would say nothing true
+        if (!System.getProperty("os.name").startsWith("Windows"))
+            throw new org.testng.SkipException("a note cannot be held undeletable here: only Windows refuses to delete an open file");
+
         assertTrue(store.editNote().rememberBeforeEdit(store.snapshotSetup()));
         File note = store.editNote().beforeEditFile();
 
