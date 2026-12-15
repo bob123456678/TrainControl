@@ -66,18 +66,64 @@ public class testRailwayFold
     /**
      * The fold of a setup newer than its railway takes the trains and settings, not what the setup gained since.
      *
-     * MUTATION: in `captureWhatTheRailwayOwns`, fold every key, not placements only, and this fails.
+     * MUTATION: in `captureWhatTheRailwayOwns`, fold every key, not placements only, and this fails; so it does with the
+     * `return` taken out of `capture`'s `placementsOnly` branch.
      */
     @Test
     public void testTheRailwaysOwnFoldLeavesTheSetupsSettings() throws Exception
     {
         AutonomySession session = theIceOnWest();
+        session.fold().setGlobal("ours", 5);
 
         session.fold().captureWhatTheRailwayOwns(theRailwaysIceOnEast(), "Trains", new JSONObject().put("pace", 1));
 
         assertEquals(session.trains().getLocomotiveNameAt(EAST), "ICE");
         assertEquals(session.stations().getPointProperty(EAST, "priority"), 3, "the fold wrote over a setup edit");
         assertEquals(session.fold().getGlobal("pace"), "2");
+        assertEquals(session.fold().getGlobal("ours"), "5", "the fold wrote over a setting the railway does not have");
+    }
+
+    /**
+     * A train whose stored facing no copy can hold stays where the setup has it, unless the railway has it elsewhere.
+     *
+     * MUTATION: in `capture`, leave out `capturedTrains.add(there)`, and the train is on two squares.
+     */
+    @Test
+    public void testATrainNoCopyCanHoldIsNotOnTwoSquares() throws Exception
+    {
+        for (String train : new String[] {"ICE", "BR 103"})
+        {
+            AutonomySession session = testSetupTrains.aLine();
+            session.trains().placeLocomotive(WEST, train);
+            session.writePointProperty(WEST, AutonomyBuilder.FACING, "N");
+            assertTrue(session.guards().facingsThatCannotBeHeld().containsKey(WEST), "precondition: a copy holds N");
+
+            session.fold().captureFromLayout(theRailwaysIceOnEast());
+
+            assertEquals(session.trains().getLocomotiveNameAt(WEST), "ICE".equals(train) ? null : train);
+            assertEquals(session.trains().getLocomotiveNameAt(EAST), "ICE");
+        }
+    }
+
+    /**
+     * A home keeps the way its train faces there where the railway's home records none, and loses it with the home.
+     *
+     * MUTATION: in `capture`, drop `!before.has("home")`, or the `HOME_FACING` removal it guards, and this fails.
+     */
+    @Test
+    public void testAHomeKeepsItsFacingThroughAFold() throws Exception
+    {
+        AutonomySession session = testSetupTrains.aLine();
+        session.stations().setPointProperty(EAST, "home", "ICE");
+        session.writePointProperty(EAST, AutonomyBuilder.HOME_FACING, "W");
+
+        JSONObject railway = new JSONObject(theRailwaysIceOnEast());
+        railway.getJSONArray("points").getJSONObject(1).put("home", "ICE");
+        session.fold().captureFromLayout(railway.toString());
+        assertEquals(session.stations().getPointProperty(EAST, AutonomyBuilder.HOME_FACING), "W", "the fold took it");
+
+        session.fold().captureFromLayout(theRailwaysIceOnEast());
+        assertNull(session.stations().getPointProperty(EAST, AutonomyBuilder.HOME_FACING), "left with no home");
     }
 
     /**

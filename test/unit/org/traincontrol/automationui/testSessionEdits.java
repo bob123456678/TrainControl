@@ -85,7 +85,7 @@ public class testSessionEdits
      * An edit whose program died is taken back at the next start, once; a note that cannot be read is said and kept.
      *
      * MUTATION: in `revertUnfinishedEdit`, leave out `restoreSetup`, and this fails; so it does with
-     * `unusableEditNote` asking only `editNoteWouldNotRead`.
+     * `unusableEditNote` asking only `editNoteWouldNotRead`, and with `restoreSetup`'s plain `owner.rebuild()` left out.
      */
     @Test
     public void testAnEditThatNeverEndedIsTakenBackAtTheNextStart() throws Exception
@@ -100,6 +100,7 @@ public class testSessionEdits
 
         assertTrue(next.edits().revertUnfinishedEdit(), "the unfinished edit was not taken back");
         assertNull(next.store.getPointName(WEST), "the unfinished edit is still in the setup");
+        assertFalse(next.buildConfiguration().contains("Omega"), "the railway is still built with the dead edit's name");
         assertFalse(next.edits().revertUnfinishedEdit(), "the note was used twice");
         assertFalse(next.edits().unusableEditNote(), "no note is left to complain about");
 
