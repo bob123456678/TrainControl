@@ -567,12 +567,12 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
 
     /**
      * Whether closing must ask about autonomy work (MT-406): the panel's own edits, or a setup changed since the undo
-     * point.
+     * point.  Never between pages: the user's was settled first, so a change is the page action's own.
      * @return true when there is something Cancel would throw away
      */
     private boolean hasUnsavedAutonomyWork()
     {
-        return autonomyPanel.isDirty() || undoPoint.setupChangedSince();
+        return !changingPage && (autonomyPanel.isDirty() || undoPoint.setupChangedSince());
     }
 
     /**

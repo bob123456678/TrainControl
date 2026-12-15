@@ -493,7 +493,8 @@ public class testTheAutonomyEditorsBulkDoors
      * The action is the editor's own (`stepOutFor`), its work held by a latch: it ends where the claim calls `arriveOn`.
      *
      * MUTATION: drop `changingPage` from `refusedWhileRunning`, and the bulk item asks; drop it from `heldByARun`, and
-     * the box asks; drop the check from `saveButtonActionPerformed` or `reopenInAutonomyEditor`, and the window closes.
+     * the box asks; drop the check from `saveButtonActionPerformed` or `reopenInAutonomyEditor`, and the window closes;
+     * drop `changingPage` from `hasUnsavedAutonomyWork`, and the action's change is asked about.
      */
     @Test
     public void testNoControlWritesUntilAPageActionFails() throws Exception
@@ -577,7 +578,12 @@ public class testTheAutonomyEditorsBulkDoors
 
         final CountDownLatch underWay = new CountDownLatch(1);
 
-        SwingUtilities.invokeLater(() -> editor.stepOutFor(underWay::countDown));
+        // The action writes the setup, as Combine Linked Pages does
+        SwingUtilities.invokeLater(() -> editor.stepOutFor(() ->
+        {
+            session.lengths().setTileLength(train.getKey(), session.getStore().getTileLength(train.getKey()) + 3);
+            underWay.countDown();
+        }));
 
         assertTrue(underWay.await(15, java.util.concurrent.TimeUnit.SECONDS), "precondition: the page action never ran");
 
@@ -599,7 +605,8 @@ public class testTheAutonomyEditorsBulkDoors
 
         assertTrue(editor.isDisplayable(), "Save closed the editor between pages");
 
-        asking(() -> editor.jumpToSquare(train.getKey()), message -> null);
+        assertEquals(asking(() -> editor.jumpToSquare(train.getKey()), message -> null), Collections.emptyList(),
+            "the page action's own change was offered to be discarded");
 
         assertTrue(editor.isDisplayable(), "a jump to a square closed the editor between pages");
     }
