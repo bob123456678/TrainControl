@@ -760,9 +760,9 @@ public final class SetupDirections
         String name = owner.store.getPointName(tile);
 
         // A plain point draws no badge: its art says it.  A shut square still draws its cross, as in the editor.
-        boolean shut = Boolean.FALSE.equals(owner.getPointProperty(tile, "active"));
+        boolean shut = Boolean.FALSE.equals(owner.stations().getPointProperty(tile, "active"));
 
-        boolean worthABadge = owner.store.isStation(tile) || owner.isTurnAround(tile) || shut;
+        boolean worthABadge = owner.store.isStation(tile) || owner.stations().isTurnAround(tile) || shut;
 
         // The marks go over whole with `blockedOnly` saying which to draw, so the two drawings cannot disagree.
         Route road = stationRoad(tile);
@@ -770,17 +770,17 @@ public final class SetupDirections
         return new TileAnnotation(marks, -1, false,
             !worthABadge ? null : new TileAnnotation.Badge(
                 owner.store.isStation(tile),
-                owner.store.isStation(tile) && owner.isTurnAround(tile),
-                !owner.store.isStation(tile) && owner.isTurnAround(tile),
-                shut || !owner.isAutoDestination(tile),
+                owner.store.isStation(tile) && owner.stations().isTurnAround(tile),
+                !owner.store.isStation(tile) && owner.stations().isTurnAround(tile),
+                shut || !owner.stations().isAutoDestination(tile),
                 name != null && !name.trim().isEmpty(),
                 road == null ? null : road.getA(),
                 road == null ? null : road.getB(),
-                owner.isTurnAround(tile) && !owner.isMustTurnAround(tile),
+                owner.stations().isTurnAround(tile) && !owner.stations().isMustTurnAround(tile),
                 shut,
                 // which way a station's track runs out, for a terminus's flat end (FR-118)
                 owner.store.isStation(tile) ? deadEndSide(tile) : null,
-                owner.isStopOnly(tile)),
+                owner.stations().isStopOnly(tile)),
             false, isCurveSquare(tile), false, null,
             // Restricted only: open both ways is the default and nearly every square
             arrows,
@@ -828,11 +828,11 @@ public final class SetupDirections
     {
         Map<TileKey, Boolean> out = new LinkedHashMap<>();
 
-        for (Map.Entry<TileKey, Set<Side>> entry : owner.barredArrivals().entrySet())
+        for (Map.Entry<TileKey, Set<Side>> entry : owner.stations().barredArrivals().entrySet())
         {
             if (!owner.store.isStation(entry.getKey())) continue;
 
-            List<Side> ways = owner.arrivalSides(entry.getKey());
+            List<Side> ways = owner.stations().arrivalSides(entry.getKey());
 
             if (ways.isEmpty()) continue;
 
@@ -859,11 +859,11 @@ public final class SetupDirections
 
         if (tile == null || !owner.store.isStation(tile)) return out;
 
-        Set<Side> barred = owner.getBarredArrivals(tile);
+        Set<Side> barred = owner.stations().getBarredArrivals(tile);
 
         if (barred.isEmpty()) return out;
 
-        for (Side side : owner.arrivalSides(tile)) out.add(new TileAnnotation.Arrival(side, !barred.contains(side)));
+        for (Side side : owner.stations().arrivalSides(tile)) out.add(new TileAnnotation.Arrival(side, !barred.contains(side)));
 
         return out;
     }

@@ -83,10 +83,10 @@ public class testAPastedTrainFacesTheWayTheOperatorChose
 
         if (square == null) throw new AssertionError("this railway has no " + SQUARE_NAME);
 
-        assertTrue(session.mayTurnTiles().contains(square), SQUARE_NAME + " is not a may-reverse square on this railway,"
+        assertTrue(session.stations().mayTurnTiles().contains(square), SQUARE_NAME + " is not a may-reverse square on this railway,"
             + " so no facing question is put there");
 
-        Map<String, Side> copies = session.facingsFor(square);
+        Map<String, Side> copies = session.stations().facingsFor(square);
 
         assertTrue(copies.containsValue(Side.E) && copies.containsValue(Side.W), SQUARE_NAME
             + " does not hold both east and west here: " + copies);
@@ -172,21 +172,21 @@ public class testAPastedTrainFacesTheWayTheOperatorChose
 
         // The may-reverse square demoted: it keeps its turning copies and is no station, which is the square that
         // could be asked both questions and then refused.
-        session.setStation(square, false);
+        session.stations().setStation(square, false);
 
         try
         {
             rebuild();
 
-            assertTrue(session.mayTurnTiles().contains(square), "precondition: " + SQUARE_NAME + " is no longer a"
+            assertTrue(session.stations().mayTurnTiles().contains(square), "precondition: " + SQUARE_NAME + " is no longer a"
                 + " may-reverse square once it is no station, so no question is put there");
 
             Point speaker = session.getStationIndex().speakerAt(layout, square);
 
             assertNotNull(speaker, "precondition: " + SQUARE_NAME + " has no Point once it is no station");
 
-            assertTrue(ArrivalSidePrompt.wouldAsk(layout, speaker, true, session.unbarredArrivalSides(square))
-                || FacingPrompt.wouldAsk(session.facingsFor(square).values()), "precondition: no question is put at "
+            assertTrue(ArrivalSidePrompt.wouldAsk(layout, speaker, true, session.stations().unbarredArrivalSides(square))
+                || FacingPrompt.wouldAsk(session.stations().facingsFor(square).values()), "precondition: no question is put at "
                 + SQUARE_NAME + " once it is no station, so this claim would assert nothing");
 
             // The rebuild stands the snapshot's trains again, this one among them.
@@ -220,7 +220,7 @@ public class testAPastedTrainFacesTheWayTheOperatorChose
         }
         finally
         {
-            session.setStation(square, true);
+            session.stations().setStation(square, true);
 
             rebuild();
         }
@@ -410,7 +410,7 @@ public class testAPastedTrainFacesTheWayTheOperatorChose
 
         // The tail question comes first at a may-reverse square; any side the square offers will do,
         // because this class is about the heading, not about the tail.
-        List<Side> sides = session.unbarredArrivalSides(square);
+        List<Side> sides = session.stations().unbarredArrivalSides(square);
 
         ArrivalSidePrompt.answerForTests(sides == null || sides.isEmpty() ? null : sides.get(0).name());
 
@@ -458,7 +458,7 @@ public class testAPastedTrainFacesTheWayTheOperatorChose
             "the paste over " + SQUARE_NAME + " put the train nowhere, so the door declined - and this"
             + " claim would otherwise report the heading of a train that was never placed");
 
-        return session.facingsFor(square).get(standing.getName());
+        return session.stations().facingsFor(square).get(standing.getName());
     }
 
     /** Takes the chosen train off wherever it is, and anything off the square, on the running layout. */
@@ -471,7 +471,7 @@ public class testAPastedTrainFacesTheWayTheOperatorChose
                 if (point.getCurrentLocomotive() == train) layout.moveLocomotive(null, point.getName(), true);
             }
 
-            for (String copy : session.facingsFor(square).keySet())
+            for (String copy : session.stations().facingsFor(square).keySet())
             {
                 Point point = layout.getPoint(copy);
 

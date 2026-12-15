@@ -420,7 +420,7 @@ public class testEditorSurfaceRules
 
         for (int i = 0; i < lines.length; i++)
         {
-            if (!lines[i].contains("session.setPointName(")) continue;
+            if (!lines[i].contains("session.stations().setPointName(")) continue;
 
             renames++;
 
@@ -1052,12 +1052,12 @@ public class testEditorSurfaceRules
             + " never sees it");
 
         // AND THE DOORS OFFER IT: a door handing null gets the geometric list.
-        assertTrue(layout.contains("getAutonomySession().unbarredArrivalSides(aimed)"),
+        assertTrue(layout.contains("getAutonomySession().stations().unbarredArrivalSides(aimed)"),
             "the paste door offers the geometric sides again - the side a NEIGHBOUR lies on rather than"
             + " the side the track comes in by, which is OB-182 as reported; and since OB-204 the sides"
             + " a train may actually have ARRIVED by, which leaves out the ones the operator has barred");
 
-        assertTrue(layout.contains("sidesOf(editor.session.unbarredArrivalSides(target))"),
+        assertTrue(layout.contains("sidesOf(editor.session.stations().unbarredArrivalSides(target))"),
             "the arrived-from menu offers the geometric sides again, so it and the paste prompt can"
             + " name different sides for the same square - and a side the operator barred is not one a"
             + " train arrived by at all (OB-204)");
@@ -1518,7 +1518,7 @@ public class testEditorSurfaceRules
 
         String byTile = codeOf("public String getLocomotiveNameAt(TileKey tile)");
 
-        assertTrue(byTile.contains("nameOfPlacedLocomotive(getPointProperty(tile, \"loc\"))"),
+        assertTrue(byTile.contains("nameOfPlacedLocomotive(stations().getPointProperty(tile, \"loc\"))"),
             "the by-square reader has its own copy of the shape knowledge again. There were three"
             + " before and they did not agree; the point of the fix was that there is one (RGD-C5)");
     }
@@ -1699,7 +1699,7 @@ public class testEditorSurfaceRules
         // Gone, `SourceOf.declaration` fails: every heading and caption item in the editor is named by it
         String describe = codeOf("    String describeTile(TileKey tile)");
 
-        assertTrue(describe.contains("session.describeTile(tile)"),
+        assertTrue(describe.contains("session.stations().describeTile(tile)"),
             "AutonomyEditorPanel names squares itself again instead of asking the session. The "
             + "diagram\u2019s menu asks the session, so this is one square with two names in two "
             + "windows - which is the defect this whole file is about");
@@ -3332,7 +3332,7 @@ public class testEditorSurfaceRules
         parts.add(new String[] { "public class AutonomySession\n", "session." });
 
         String[] each = ("SetupLengths lengths SetupChecks checks SetupGuards guards CoveredSquares covered SetupDirections"
-            + " directions SetupCaptions captions SetupMigration migration SessionImport imports").split(" ");
+            + " directions SetupCaptions captions SetupMigration migration SessionImport imports SetupStations stations").split(" ");
 
         for (int i = 0; i < each.length; i += 2)
             parts.add(new String[] { "public final class " + each[i] + "\n", "session." + each[i + 1] + "()." });

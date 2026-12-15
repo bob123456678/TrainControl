@@ -92,7 +92,7 @@ public class testTheActiveTickPausesATrain
                 if (point.getCurrentLocomotive() != null) railway().moveLocomotive(null, point.getName(), true);
             }
 
-            for (String copy : session.facingsFor(mainB).keySet())
+            for (String copy : session.stations().facingsFor(mainB).keySet())
             {
                 Point point = railway().getPoint(copy);
 
@@ -2317,7 +2317,7 @@ public class testTheActiveTickPausesATrain
 
                 assertNotNull(loco, "precondition: this data has no " + CROWD[i][0]);
 
-                for (String copy : session.facingsFor(squares.get(i)).keySet())
+                for (String copy : session.stations().facingsFor(squares.get(i)).keySet())
                 {
                     if (railway().getPoint(copy) != null && railway().getLocomotiveLocation(loco) == null)
                     {

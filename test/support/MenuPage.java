@@ -62,7 +62,7 @@ public final class MenuPage implements AutoCloseable
 
         TileKey station = new TileKey("main", 1, 1);
 
-        session.setStation(station, true);
+        session.stations().setStation(station, true);
         session.rebuild();
 
         return station;

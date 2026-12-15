@@ -212,7 +212,7 @@ public class testSeveralStationsAtOnce
 
         List<String> names = new ArrayList<>();
 
-        for (TileKey each : nine) names.add(on(() -> session.describeTile(each)));
+        for (TileKey each : nine) names.add(on(() -> session.stations().describeTile(each)));
 
         String shown = on(banner::getText).replaceAll("<[^>]*>", "");
 
@@ -596,11 +596,11 @@ public class testSeveralStationsAtOnce
 
         Components.onTheEventThread(() ->
         {
-            session.setPointProperty(three.get(0), "maxTrainLength", 10);
-            session.setPointProperty(three.get(1), "maxTrainLength", 20);
-            session.setAutoDestination(three.get(1), !session.isAutoDestination(three.get(0)));
+            session.stations().setPointProperty(three.get(0), "maxTrainLength", 10);
+            session.stations().setPointProperty(three.get(1), "maxTrainLength", 20);
+            session.stations().setAutoDestination(three.get(1), !session.stations().isAutoDestination(three.get(0)));
 
-            for (TileKey each : three) session.setPointProperty(each, "priority", null);
+            for (TileKey each : three) session.stations().setPointProperty(each, "priority", null);
 
             return null;
         });
@@ -608,7 +608,7 @@ public class testSeveralStationsAtOnce
         Map<TileKey, Object> lengths = read(three, "maxTrainLength");
         Map<TileKey, Boolean> chosen = new LinkedHashMap<>();
 
-        for (TileKey each : three) chosen.put(each, Components.onTheEventThread(() -> session.isAutoDestination(each)));
+        for (TileKey each : three) chosen.put(each, Components.onTheEventThread(() -> session.stations().isAutoDestination(each)));
 
         StationSettingsWindow window = pick(three);
 
@@ -640,7 +640,7 @@ public class testSeveralStationsAtOnce
 
         for (TileKey each : three)
         {
-            assertEquals(Components.onTheEventThread(() -> session.isAutoDestination(each)), chosen.get(each),
+            assertEquals(Components.onTheEventThread(() -> session.stations().isAutoDestination(each)), chosen.get(each),
                 "a change of priority wrote May choose this station, which they differ on");
         }
     }
@@ -659,7 +659,7 @@ public class testSeveralStationsAtOnce
 
         Components.onTheEventThread(() ->
         {
-            for (TileKey each : two) session.setPointProperty(each, "priority", null);
+            for (TileKey each : two) session.stations().setPointProperty(each, "priority", null);
 
             return null;
         });
@@ -673,7 +673,7 @@ public class testSeveralStationsAtOnce
 
         Components.onTheEventThread(() ->
         {
-            session.setPointProperty(two.get(1), "priority", 3);
+            session.stations().setPointProperty(two.get(1), "priority", 3);
             panel.refresh();
 
             return null;
@@ -705,12 +705,12 @@ public class testSeveralStationsAtOnce
 
         Components.onTheEventThread(() ->
         {
-            session.setAutoDestination(two.get(1), !session.isAutoDestination(two.get(0)));
+            session.stations().setAutoDestination(two.get(1), !session.stations().isAutoDestination(two.get(0)));
 
             for (String each : new String[] {"maxTrainLength", "priority"})
             {
-                session.setPointProperty(two.get(0), each, 1);
-                session.setPointProperty(two.get(1), each, 2);
+                session.stations().setPointProperty(two.get(0), each, 1);
+                session.stations().setPointProperty(two.get(1), each, 2);
             }
 
             return null;
@@ -782,13 +782,13 @@ public class testSeveralStationsAtOnce
 
         Components.onTheEventThread(() ->
         {
-            session.setPointProperty(homed, "home", train);
+            session.stations().setPointProperty(homed, "home", train);
 
-            for (TileKey each : three) session.setWhichTrains(each, WhichTrains.ALL, Collections.singletonList(train));
+            for (TileKey each : three) session.stations().setWhichTrains(each, WhichTrains.ALL, Collections.singletonList(train));
 
             return null;
         });
-        gridOn(after, on(() -> session.arrivalSides(after).get(0)), train);
+        gridOn(after, on(() -> session.stations().arrivalSides(after).get(0)), train);
 
         Components.settle();
 
@@ -806,11 +806,11 @@ public class testSeveralStationsAtOnce
 
         assertEquals(asked, askedAlone, "several stations did not ask what one station asks");
 
-        assertEquals(on(() -> session.getWhichTrains(other)), WhichTrains.BLACKLIST, "the station before the No did not change");
+        assertEquals(on(() -> session.stations().getWhichTrains(other)), WhichTrains.BLACKLIST, "the station before the No did not change");
 
-        assertEquals(on(() -> session.getWhichTrains(homed)), WhichTrains.ALL, "No did not keep the home's station as it was");
+        assertEquals(on(() -> session.stations().getWhichTrains(homed)), WhichTrains.ALL, "No did not keep the home's station as it was");
 
-        assertEquals(on(() -> session.getWhichTrains(after)), WhichTrains.ALL, "the station after the No changed all the same");
+        assertEquals(on(() -> session.stations().getWhichTrains(after)), WhichTrains.ALL, "the station after the No changed all the same");
 
         assertEquals(StationDoors.said(window, "station.strip"), I18n.f("autosetup.ui.stationPartlyChanged", 1, 3),
             "the window does not say that only some changed");
@@ -832,7 +832,7 @@ public class testSeveralStationsAtOnce
     {
         List<TileKey> two = twoAlike();
         String train = aTrain();
-        TilePorts.Side side = on(() -> session.arrivalSides(two.get(0)).get(0));
+        TilePorts.Side side = on(() -> session.stations().arrivalSides(two.get(0)).get(0));
 
         gridOn(two.get(0), side, train);
 
@@ -858,7 +858,7 @@ public class testSeveralStationsAtOnce
             "the same grid on both is not said to be set per side");
 
         StationDoors.press(panel, "autonomy.pickStations");
-        on(() -> { session.setWhichTrains(two.get(1), side, true, WhichTrains.BLACKLIST, Collections.singletonList(train)); return null; });
+        on(() -> { session.stations().setWhichTrains(two.get(1), side, true, WhichTrains.BLACKLIST, Collections.singletonList(train)); return null; });
 
         StationSettingsWindow apart = advanced(pick(two));
 
@@ -867,17 +867,17 @@ public class testSeveralStationsAtOnce
         // The same meaning in other data: a list kept under All is no difference
         StationDoors.press(panel, "autonomy.pickStations");
         gridOn(two.get(1), side, train);
-        on(() -> { session.setWhichTrains(two.get(0), side, false, WhichTrains.ALL, Collections.singletonList(train)); return null; });
+        on(() -> { session.stations().setWhichTrains(two.get(0), side, false, WhichTrains.ALL, Collections.singletonList(train)); return null; });
 
         assertFalse(showing(advanced(pick(two)), "station.whichMixed"), "grids that mean the same showed the row mixed");
 
         // Two pass-throughs differing only in stale Stop cells agree: a non-station's Stop column reads nothing
         on(() ->
         {
-            session.setWhichTrains(two.get(0), side, false, WhichTrains.BLACKLIST, Collections.singletonList(train));
-            for (TileKey each : two) session.setStopsAndRunsThrough(each, false, true);
+            session.stations().setWhichTrains(two.get(0), side, false, WhichTrains.BLACKLIST, Collections.singletonList(train));
+            for (TileKey each : two) session.stations().setStopsAndRunsThrough(each, false, true);
 
-            assertEquals(session.trainsRule(two.get(0)), session.trainsRule(two.get(1)), "stale Stop cells told two pass-throughs apart");
+            assertEquals(session.stations().trainsRule(two.get(0)), session.stations().trainsRule(two.get(1)), "stale Stop cells told two pass-throughs apart");
             return null;
         });
     }
@@ -887,7 +887,7 @@ public class testSeveralStationsAtOnce
      * Stop cells and keeps its Run through cell, the strip names it, the others take the choice as before; the editor's
      * Cancel puts the grid and the lists back.
      *
-     * MUTATION: have `AutonomySession.storeTrains` drop the grid, as before FR-260, and this fails.
+     * MUTATION: have `SetupStations.storeTrains` drop the grid, as before FR-260, and this fails.
      */
     @Test(timeOut = 180000)
     public void testAChoiceForSeveralKeepsAGridAndCancelPutsItBack() throws Exception
@@ -895,19 +895,19 @@ public class testSeveralStationsAtOnce
         List<TileKey> three = stations(3);
         TileKey gridded = three.get(1);
         String train = aTrain();
-        TilePorts.Side side = on(() -> session.arrivalSides(gridded).get(0));
+        TilePorts.Side side = on(() -> session.stations().arrivalSides(gridded).get(0));
 
         closeTheEditor();
 
         on(() ->
         {
-            for (TileKey each : three) session.setWhichTrains(each, WhichTrains.ALL, Collections.singletonList(train));
+            for (TileKey each : three) session.stations().setWhichTrains(each, WhichTrains.ALL, Collections.singletonList(train));
 
             return null;
         });
         gridOn(gridded, side, train);
 
-        String grid = on(() -> session.getPointProperty(gridded, Point.TRAINS_BY_SIDE).toString());
+        String grid = on(() -> session.stations().getPointProperty(gridded, Point.TRAINS_BY_SIDE).toString());
 
         open();
 
@@ -915,33 +915,33 @@ public class testSeveralStationsAtOnce
 
         StationDoors.press(window, "station.whichBlack", message -> Answering.pressAt(0));
 
-        assertTrue(on(() -> session.hasTrainsBySide(gridded)), "a choice for several dropped a grid per side");
-        assertEquals(on(() -> session.getWhichTrains(gridded, side, true)), WhichTrains.WHITELIST,
+        assertTrue(on(() -> session.stations().hasTrainsBySide(gridded)), "a choice for several dropped a grid per side");
+        assertEquals(on(() -> session.stations().getWhichTrains(gridded, side, true)), WhichTrains.WHITELIST,
             "a choice for several changed a station's Run through cell");
 
-        for (TilePorts.Side each : on(() -> session.arrivalSides(gridded)))
+        for (TilePorts.Side each : on(() -> session.stations().arrivalSides(gridded)))
         {
-            assertEquals(on(() -> session.getWhichTrains(gridded, each, false)), WhichTrains.BLACKLIST,
+            assertEquals(on(() -> session.stations().getWhichTrains(gridded, each, false)), WhichTrains.BLACKLIST,
                 "a Stop cell did not take the choice for several, from the " + each);
         }
 
         for (TileKey each : Arrays.asList(three.get(0), three.get(2)))
         {
-            assertEquals(on(() -> session.getWhichTrains(each)), WhichTrains.BLACKLIST, each + " did not take the choice");
+            assertEquals(on(() -> session.stations().getWhichTrains(each)), WhichTrains.BLACKLIST, each + " did not take the choice");
         }
 
         assertEquals(StationDoors.said(window, "station.strip"),
-            I18n.f("autosetup.ui.stationWhichKeptSides", on(() -> session.describeTile(gridded))),
+            I18n.f("autosetup.ui.stationWhichKeptSides", on(() -> session.stations().describeTile(gridded))),
             "the strip does not say which station kept its grid");
 
         support.AskingWindows.cancelTheEditor(editor);
 
-        assertTrue(on(() -> new org.json.JSONObject(grid).similar(session.getPointProperty(gridded, Point.TRAINS_BY_SIDE))),
+        assertTrue(on(() -> new org.json.JSONObject(grid).similar(session.stations().getPointProperty(gridded, Point.TRAINS_BY_SIDE))),
             "Cancel did not put the grid back");
 
         for (TileKey each : three)
         {
-            assertEquals(on(() -> session.getWhichTrains(each)), WhichTrains.ALL, "Cancel did not put " + each + "'s list back");
+            assertEquals(on(() -> session.stations().getWhichTrains(each)), WhichTrains.ALL, "Cancel did not put " + each + "'s list back");
         }
     }
 
@@ -957,12 +957,12 @@ public class testSeveralStationsAtOnce
         List<TileKey> two = twoAlike();
         TileKey gridded = two.get(1);
         String train = aTrain();
-        TilePorts.Side side = on(() -> session.arrivalSides(gridded).get(0));
+        TilePorts.Side side = on(() -> session.stations().arrivalSides(gridded).get(0));
 
         on(() ->
         {
-            for (TileKey each : two) session.setWhichTrains(each, WhichTrains.BLACKLIST, Collections.singletonList(train));
-            session.setWhichTrains(gridded, side, false, WhichTrains.WHITELIST, Collections.singletonList(train));
+            for (TileKey each : two) session.stations().setWhichTrains(each, WhichTrains.BLACKLIST, Collections.singletonList(train));
+            session.stations().setWhichTrains(gridded, side, false, WhichTrains.WHITELIST, Collections.singletonList(train));
 
             return null;
         });
@@ -971,7 +971,7 @@ public class testSeveralStationsAtOnce
 
         StationDoors.press(window, "station.whichBlack", message -> Answering.pressAt(0));
 
-        assertEquals(on(() -> session.getWhichTrains(gridded, side, false)), WhichTrains.BLACKLIST,
+        assertEquals(on(() -> session.stations().getWhichTrains(gridded, side, false)), WhichTrains.BLACKLIST,
             "a choice the one lists already read did not reach a grid's Stop cell");
     }
 
@@ -988,7 +988,7 @@ public class testSeveralStationsAtOnce
     {
         on(() ->
         {
-            session.setWhichTrains(station, side, true, WhichTrains.WHITELIST, Collections.singletonList(train));
+            session.stations().setWhichTrains(station, side, true, WhichTrains.WHITELIST, Collections.singletonList(train));
 
             return null;
         });
@@ -1005,7 +1005,7 @@ public class testSeveralStationsAtOnce
                 {
                     if (one.equals(other) || !plain(one) || !plain(other)) continue;
 
-                    if (session.arrivalSides(one).equals(session.arrivalSides(other))) return Arrays.asList(one, other);
+                    if (session.stations().arrivalSides(one).equals(session.stations().arrivalSides(other))) return Arrays.asList(one, other);
                 }
             }
 
@@ -1015,8 +1015,8 @@ public class testSeveralStationsAtOnce
 
     private static boolean plain(TileKey square)
     {
-        return PAGE.equals(square.getPage()) && session.getStore().isStation(square) && !session.isTurnAround(square)
-            && session.getStore().getPointName(square) != null && !session.arrivalSides(square).isEmpty();
+        return PAGE.equals(square.getPage()) && session.getStore().isStation(square) && !session.stations().isTurnAround(square)
+            && session.getStore().getPointName(square) != null && !session.stations().arrivalSides(square).isEmpty();
     }
 
     /**
@@ -1050,7 +1050,7 @@ public class testSeveralStationsAtOnce
         {
             List<String> out = new ArrayList<>();
 
-            for (TileKey each : three) out.add(session.describeTile(each));
+            for (TileKey each : three) out.add(session.stations().describeTile(each));
 
             return out;
         });
@@ -1097,8 +1097,8 @@ public class testSeveralStationsAtOnce
 
         Components.onTheEventThread(() ->
         {
-            session.setAutoDestination(two.get(0), true);
-            session.setAutoDestination(two.get(1), false);
+            session.stations().setAutoDestination(two.get(0), true);
+            session.stations().setAutoDestination(two.get(1), false);
 
             return null;
         });
@@ -1208,7 +1208,7 @@ public class testSeveralStationsAtOnce
 
         on(() ->
         {
-            for (TileKey each : three) session.setStopsAndRunsThrough(each, true, true);
+            for (TileKey each : three) session.stations().setStopsAndRunsThrough(each, true, true);
 
             return null;
         });
@@ -1245,7 +1245,7 @@ public class testSeveralStationsAtOnce
 
         on(() ->
         {
-            for (TileKey each : three) session.setStopsAndRunsThrough(each, true, true);
+            for (TileKey each : three) session.stations().setStopsAndRunsThrough(each, true, true);
 
             return snapshot.invoke(editor);
         });
@@ -1325,8 +1325,8 @@ public class testSeveralStationsAtOnce
         {
             for (String each : properties)
             {
-                session.setPointProperty(two.get(0), each, 1);
-                session.setPointProperty(two.get(1), each, 2);
+                session.stations().setPointProperty(two.get(0), each, 1);
+                session.stations().setPointProperty(two.get(1), each, 2);
             }
 
             return null;
@@ -1421,7 +1421,7 @@ public class testSeveralStationsAtOnce
             for (TileKey each : session.getReducer().getPoints().keySet())
             {
                 if (out.size() < count && PAGE.equals(each.getPage()) && session.getStore().isStation(each)
-                    && !session.isTurnAround(each) && session.getStore().getPointName(each) != null) out.add(each);
+                    && !session.stations().isTurnAround(each) && session.getStore().getPointName(each) != null) out.add(each);
             }
 
             assertEquals(out.size(), count, "precondition: too few plain stations on " + PAGE);
@@ -1493,7 +1493,7 @@ public class testSeveralStationsAtOnce
 
             for (TileKey each : squares)
             {
-                Object stored = session.getPointProperty(each, key);
+                Object stored = session.stations().getPointProperty(each, key);
 
                 out.put(each, stored instanceof Number ? ((Number) stored).intValue() : stored);
             }

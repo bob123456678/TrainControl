@@ -73,7 +73,7 @@ public class testPlaceAllAtTheirHomes
             TileKey secondary = square(session, "BottomSecondary");
 
             // Both plain copies of BottomMainA placeable, as testATrainComesHomeFacingTheWayItWasHomed has it
-            session.setBarredArrivals(mainA, Collections.<Side>emptySet());
+            session.stations().setBarredArrivals(mainA, Collections.<Side>emptySet());
 
             // NOTHING OF HIS STANDING OR HOMED, so the answer is about these three alone
             session.clearEveryPlacement();
@@ -103,10 +103,10 @@ public class testPlaceAllAtTheirHomes
             assertEquals(placed.get(mainA), HOMED, "the train homed on BottomMainA is not placed there: " + placed);
             assertEquals(placed.get(mainC), HOMED_TOO, "the train homed on BottomMainC is not placed there: " + placed);
 
-            assertEquals(String.valueOf(session.getPointProperty(mainA, AutonomyBuilder.FACING)), "W", "the train homed"
-                + " on BottomMainA facing west is placed facing " + session.getPointProperty(mainA, AutonomyBuilder.FACING));
+            assertEquals(String.valueOf(session.stations().getPointProperty(mainA, AutonomyBuilder.FACING)), "W", "the train homed"
+                + " on BottomMainA facing west is placed facing " + session.stations().getPointProperty(mainA, AutonomyBuilder.FACING));
 
-            assertEquals(String.valueOf(session.getPointProperty(mainC, AutonomyBuilder.FACING)), fallback.name(), "a home"
+            assertEquals(String.valueOf(session.stations().getPointProperty(mainC, AutonomyBuilder.FACING)), fallback.name(), "a home"
                 + " recorded with no facing did not take the facing it was given (" + fallback + ")");
 
             assertTrue(touched.containsAll(java.util.Arrays.asList(HOMED, HOMED_TOO, HOMELESS)), "the names the rebuild"
@@ -194,8 +194,8 @@ public class testPlaceAllAtTheirHomes
                     session.clearEveryHome();
 
                     // Written straight to the setup, as an older build left it: the editor's door would sweep the first
-                    session.setPointProperty(one, "home", TWICE);
-                    session.setPointProperty(other, "home", TWICE);
+                    session.stations().setPointProperty(one, "home", TWICE);
+                    session.stations().setPointProperty(other, "home", TWICE);
 
                     String where = names[first] + " and " + names[second];
 

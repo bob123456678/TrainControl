@@ -356,7 +356,7 @@ public class testATimetableEntryKeepsItsSquaresThroughRenames
 
         String[] first = firstLegOf(storedTimetable(session));
 
-        assertEquals(session.tileForPointName(first[0]), WEST_END, "the entry's first leg no longer starts on the square it"
+        assertEquals(session.stations().tileForPointName(first[0]), WEST_END, "the entry's first leg no longer starts on the square it"
             + " did: " + Arrays.toString(first));
     }
 
@@ -553,7 +553,7 @@ public class testATimetableEntryKeepsItsSquaresThroughRenames
 
         SwingUtilities.invokeAndWait(() ->
         {
-            for (int i = 0; i < squares.length; i++) session.setPointName(squares[i], names[i]);
+            for (int i = 0; i < squares.length; i++) session.stations().setPointName(squares[i], names[i]);
 
             try
             {
@@ -609,8 +609,8 @@ public class testATimetableEntryKeepsItsSquaresThroughRenames
         {
             org.json.JSONObject edge = edges.getJSONObject(i);
 
-            if (WEST_END.equals(session.tileForPointName(edge.getString("start")))
-                && APPROACH.equals(session.tileForPointName(edge.getString("end")))) return true;
+            if (WEST_END.equals(session.stations().tileForPointName(edge.getString("start")))
+                && APPROACH.equals(session.stations().tileForPointName(edge.getString("end")))) return true;
         }
 
         return false;
@@ -738,9 +738,9 @@ public class testATimetableEntryKeepsItsSquaresThroughRenames
 
         List<TileKey> squares = new ArrayList<>();
 
-        squares.add(of.tileForPointName(path.getJSONObject(0).getString("start")));
+        squares.add(of.stations().tileForPointName(path.getJSONObject(0).getString("start")));
 
-        for (int i = 0; i < path.length(); i++) squares.add(of.tileForPointName(path.getJSONObject(i).getString("end")));
+        for (int i = 0; i < path.length(); i++) squares.add(of.stations().tileForPointName(path.getJSONObject(i).getString("end")));
 
         assertEquals(squares, THE_WHOLE_WAY, "after " + after + ", the entry names the wrong squares: " + path);
 

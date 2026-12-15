@@ -107,11 +107,11 @@ public class testACurvedPlatformRecordsASideTheBuildUses
 
         // AND THE DOOR IS ON ITS ORDINARY-STATION BRANCH FOR BOTH: a square marked "trains may turn here" would be
         // asked about instead, and this test would be measuring a dialog.
-        assertFalse(scenario.getSession().mayTurnTiles().contains(scenario.tile(CURVED[0], CURVED[1])),
+        assertFalse(scenario.getSession().stations().mayTurnTiles().contains(scenario.tile(CURVED[0], CURVED[1])),
             "the curved platform has become a may-reverse square, so the placement door would put a"
             + " question to the operator instead of assuming - which is not the branch REV9-B3 is in");
 
-        assertFalse(scenario.getSession().mayTurnTiles()
+        assertFalse(scenario.getSession().stations().mayTurnTiles()
             .contains(scenario.tile(STRAIGHT[0], STRAIGHT[1])),
             "the control platform has become a may-reverse square, so it is no longer a control for"
             + " the same branch");
@@ -156,9 +156,9 @@ public class testACurvedPlatformRecordsASideTheBuildUses
 
         TileKey tile = scenario.tile(square[0], square[1]);
 
-        Set<Side> buildSides = new LinkedHashSet<>(scenario.getSession().arrivalSides(tile));
+        Set<Side> buildSides = new LinkedHashSet<>(scenario.getSession().stations().arrivalSides(tile));
 
-        Map<String, Side> facings = scenario.getSession().facingsFor(tile);
+        Map<String, Side> facings = scenario.getSession().stations().facingsFor(tile);
 
         assertFalse(facings.isEmpty(), what + " built to no copies at all, so nothing was asked");
 
@@ -172,7 +172,7 @@ public class testACurvedPlatformRecordsASideTheBuildUses
             // EXACTLY THE APPLICATION'S OWN CALL, argument for argument: a test that assembled the arguments
             // differently would be measuring its own arithmetic.
             String recorded = ArrivalSidePrompt.forPlacement(built, point, copy.getValue().name(),
-                false, null, scenario.getSession().arrivalSides(tile));
+                false, null, scenario.getSession().stations().arrivalSides(tile));
 
             assertNotNull(recorded, what + " copy " + copy.getKey()
                 + " was answered with nothing, so no tail is recorded at all");
@@ -209,7 +209,7 @@ public class testACurvedPlatformRecordsASideTheBuildUses
         // length 4 is standing at bottommainb").
         loc.setTrainLength(4);
 
-        Map<String, Side> facings = scenario.getSession().facingsFor(tile);
+        Map<String, Side> facings = scenario.getSession().stations().facingsFor(tile);
 
         int tried = 0;
 
@@ -220,7 +220,7 @@ public class testACurvedPlatformRecordsASideTheBuildUses
             if (point == null) continue;
 
             String recorded = ArrivalSidePrompt.forPlacement(built, point, copy.getValue().name(),
-                false, null, scenario.getSession().arrivalSides(tile));
+                false, null, scenario.getSession().stations().arrivalSides(tile));
 
             clearEveryPlatform(built);
 
@@ -269,7 +269,7 @@ public class testACurvedPlatformRecordsASideTheBuildUses
      */
     private String sidesText(int[] square)
     {
-        return scenario.getSession().arrivalSides(scenario.tile(square[0], square[1])).toString();
+        return scenario.getSession().stations().arrivalSides(scenario.tile(square[0], square[1])).toString();
     }
 
     /** Takes every train off the railway, so one method's placement cannot answer the next one's. */

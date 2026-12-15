@@ -378,7 +378,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
     {
         return Components.onTheEventThread(() ->
         {
-            Object stored = ui.getAutonomySession().getPointProperty(squareNamed("BottomMainB"), "loc");
+            Object stored = ui.getAutonomySession().stations().getPointProperty(squareNamed("BottomMainB"), "loc");
 
             return stored instanceof org.json.JSONObject ? ((org.json.JSONObject) stored).optInt("speed", -1) : -1;
         });
@@ -397,7 +397,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
         final String configuration = ui.getActiveDiagramConfiguration();
         final TileKey square = squareNamed("BottomMainB");
 
-        SwingUtilities.invokeAndWait(() -> session.setPointProperty(square, "loc",
+        SwingUtilities.invokeAndWait(() -> session.stations().setPointProperty(square, "loc",
             new org.json.JSONObject().put("name", TRAIN).put("speed", 20)));
 
         // What a file read does is unchanged: the stored speed is the train's after a load that does not fold
@@ -445,14 +445,14 @@ public class testThePresetSpeedSurvivesTheSetupDoors
     /** The square's record of the train, set to this, in every configuration there is. */
     private static void storeEverywhere(TileKey square, org.json.JSONObject record) throws Exception
     {
-        SwingUtilities.invokeAndWait(() -> session.setPointProperty(square, "loc", record));
+        SwingUtilities.invokeAndWait(() -> session.stations().setPointProperty(square, "loc", record));
     }
 
     /**
      * A second configuration that is a copy of the active one keeps the window's speed too: loaded without a fold, it
      * does not bring the stale one back.
      *
-     * MUTATION: walk only the active configuration in `AutonomySession.updateStoredRecord`, and this fails.
+     * MUTATION: walk only the active configuration in `SetupStations.updateStoredRecord`, and this fails.
      */
     @Test
     public void testAnotherConfigurationDoesNotBringTheStaleSpeedBack() throws Exception
@@ -483,7 +483,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
     /**
      * A train on an excluded page keeps the window's speed too: the page comes back and a load reads 66, not 20.
      *
-     * MUTATION: skip the points of excluded pages in `AutonomySession.updateStoredRecord`, and this fails.
+     * MUTATION: skip the points of excluded pages in `SetupStations.updateStoredRecord`, and this fails.
      */
     @Test
     public void testATrainOnAnExcludedPageDoesNotBringTheStaleSpeedBack() throws Exception
@@ -547,8 +547,8 @@ public class testThePresetSpeedSurvivesTheSetupDoors
             // Stores this speed already
             storeEverywhere(square, new org.json.JSONObject().put("name", TRAIN).put("speed", 40));
 
-            assertTrue(Components.onTheEventThread(() -> session.updateStoredSpeed(TRAIN, 41)), "a different speed was not stored");
-            assertFalse(Components.onTheEventThread(() -> session.updateStoredSpeed(TRAIN, 41)), "the same speed counted as a change");
+            assertTrue(Components.onTheEventThread(() -> session.stations().updateStoredSpeed(TRAIN, 41)), "a different speed was not stored");
+            assertFalse(Components.onTheEventThread(() -> session.stations().updateStoredSpeed(TRAIN, 41)), "the same speed counted as a change");
         }
         finally
         {
@@ -570,7 +570,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
 
         saveInTheWindow(0);
 
-        assertTrue(Components.onTheEventThread(() -> !((org.json.JSONObject) session.getPointProperty(square, "loc")).has("speed")),
+        assertTrue(Components.onTheEventThread(() -> !((org.json.JSONObject) session.stations().getPointProperty(square, "loc")).has("speed")),
             "a saved 0 left a speed in the setup");
 
         reloadWithoutFolding(configuration);
@@ -655,7 +655,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
 
         LayoutEditor editor = openEditor(true);
 
-        SwingUtilities.invokeAndWait(() -> session().setPointProperty(square, "priority", 7));
+        SwingUtilities.invokeAndWait(() -> session().stations().setPointProperty(square, "priority", 7));
 
         keySave(45);
 
@@ -665,7 +665,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
         {
             assertTrue(!asked.isEmpty(), "Cancel did not ask about the edit");
 
-            assertEquals(Components.onTheEventThread(() -> session().getPointProperty(square, "priority")), null,
+            assertEquals(Components.onTheEventThread(() -> session().stations().getPointProperty(square, "priority")), null,
                 "the edit outlived Cancel in memory");
             assertEquals(onDisk(original).opt("priority"), null, "the edit outlived Cancel on disk");
 
@@ -771,7 +771,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
     {
         final String original = ui.getActiveDiagramConfiguration();
 
-        SwingUtilities.invokeAndWait(() -> session().setPointProperty(squareNamed("BottomMainB"), "loc",
+        SwingUtilities.invokeAndWait(() -> session().stations().setPointProperty(squareNamed("BottomMainB"), "loc",
             new org.json.JSONObject().put("name", TRAIN).put("speed", 20)));
 
         if (session().getStore().getConfiguration(COPY) != null) session().getStore().deleteConfiguration(COPY);

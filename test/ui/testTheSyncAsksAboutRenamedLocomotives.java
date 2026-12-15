@@ -1943,7 +1943,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
                 ui.getAutonomySession().captions().setCaption(station, station);
                 ui.getAutonomySession().placeLocomotive(station, train.getName());
                 rig.model.getAutoLayout().moveLocomotive(train.getName(),
-                    ui.getAutonomySession().facingsFor(station).keySet().iterator().next(), false);
+                    ui.getAutonomySession().stations().facingsFor(station).keySet().iterator().next(), false);
                 ui.showLayoutTab();
                 ui.autonomySetupChanged();
                 ui.rebuildRunningLayoutFromSetup();

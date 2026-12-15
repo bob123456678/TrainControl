@@ -90,9 +90,9 @@ public class testAutonomySetupInTheApp
 
         assertEquals(railway.getDefaultLocSpeed(), 40, "the rebuilt railway does not carry the default speed");
         assertEquals(railway.getMaxLocInactiveSeconds(), 120, "the rebuilt railway does not carry the minutes");
-        assertFalse(session.pointNamesFor("BottomMainC").isEmpty(), "precondition: BottomMainC is a point");
+        assertFalse(session.stations().pointNamesFor("BottomMainC").isEmpty(), "precondition: BottomMainC is a point");
 
-        for (String copy : session.pointNamesFor("BottomMainC"))
+        for (String copy : session.stations().pointNamesFor("BottomMainC"))
         {
             Point point = railway.getPoint(copy);
 
@@ -548,7 +548,7 @@ public class testAutonomySetupInTheApp
             Components.settle();
             Layout railway = model.getAutoLayout();
             assertEquals(railway.getDefaultLocSpeed(), speed + 5, "the program's save built the old speed");
-            for (String copy : ui.getAutonomySession().pointNamesFor("BottomMainC"))
+            for (String copy : ui.getAutonomySession().stations().pointNamesFor("BottomMainC"))
                 assertEquals(railway.getPoint(copy).getPriority(), priority + 6, copy + " has the old priority");
             assertNull(standing(TRAIN), "the program's save put the cleared train back on the railway");
         }
@@ -1254,7 +1254,7 @@ public class testAutonomySetupInTheApp
     /** Asserts each of BottomMainC's points on the railway has `priority`. */
     private static void assertBuilt(int priority)
     {
-        for (String copy : ui.getAutonomySession().pointNamesFor("BottomMainC"))
+        for (String copy : ui.getAutonomySession().stations().pointNamesFor("BottomMainC"))
             assertEquals(model.getAutoLayout().getPoint(copy).getPriority(), priority, copy + " was not built with it");
     }
 
@@ -1298,7 +1298,7 @@ public class testAutonomySetupInTheApp
             return null;
         });
         String name = placed == null ? null : ui.getAutonomySession().getStore().getPointName(placed);
-        assertTrue(name != null && ui.getAutonomySession().pointNamesFor(name).contains(to),
+        assertTrue(name != null && ui.getAutonomySession().stations().pointNamesFor(name).contains(to),
             when + ": the setup places the train on " + name + ", where it stands is " + to);
         return placed;
     }
@@ -1699,7 +1699,7 @@ public class testAutonomySetupInTheApp
         AutonomySession session = ui.autonomySession();
         for (TileKey tile : session.getStore().getNamedTiles())
         {
-            Object value = session.getPointProperty(tile, "priority");
+            Object value = session.stations().getPointProperty(tile, "priority");
             if (station.equals(session.getStore().getPointName(tile))) return value instanceof Number ? ((Number) value).intValue() : 0;
         }
         throw new IllegalStateException("no square named " + station);
@@ -1816,7 +1816,7 @@ public class testAutonomySetupInTheApp
         for (GuardSignal each : session.guards().getGuards(tile, false)) onTheSquare |= signal.equals(each.square);
         assertTrue(onTheSquare, "the window's session has no guard on " + signal + ": " + c.getExitGuards());
 
-        for (String copy : session.pointNamesFor("BottomMainC"))
+        for (String copy : session.stations().pointNamesFor("BottomMainC"))
         {
             assertTrue(model.getAutoLayout().getPoint(copy).getProtectingSignals().contains(Narrowed.accessoryName(guard)),
                 copy + " is not guarded by " + Narrowed.accessoryName(guard) + " on the rebuilt railway");
@@ -1949,7 +1949,7 @@ public class testAutonomySetupInTheApp
         int diskC = -1;
         for (TileKey tile : disk.getStore().getNamedTiles())
         {
-            Object value = disk.getPointProperty(tile, "priority");
+            Object value = disk.stations().getPointProperty(tile, "priority");
             int number = value instanceof Number ? ((Number) value).intValue() : 0;
             if ("BottomMainB".equals(disk.getStore().getPointName(tile))) diskB = number;
             if ("BottomMainC".equals(disk.getStore().getPointName(tile))) diskC = number;

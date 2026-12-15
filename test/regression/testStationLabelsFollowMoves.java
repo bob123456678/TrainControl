@@ -263,11 +263,11 @@ public class testStationLabelsFollowMoves
 
                 // Through the SESSION, which rebuilds the graph: a name set straight into the store is not one the
                 // diagram can read back yet.
-                session.setStation(station, true);
-                session.setPointName(station, "Platform3");
+                session.stations().setStation(station, true);
+                session.stations().setPointName(station, "Platform3");
                 session.captions().setCaption(label, station);
 
-                assertEquals(session.pointNameForTile(station), "Platform3",
+                assertEquals(session.stations().pointNameForTile(station), "Platform3",
                     "the fixture is wrong - the name does not resolve before the move either");
 
                 // The diagram first, then the setup: the editor's order, and the graph is rebuilt from the pages.
@@ -283,7 +283,7 @@ public class testStationLabelsFollowMoves
                 assertNotNull(where, "the label is gone after moving the sensor to "
                     + to[0] + "," + to[1] + " - which is the empty placeholder on the diagram");
 
-                assertEquals(session.pointNameForTile(where), "Platform3",
+                assertEquals(session.stations().pointNameForTile(where), "Platform3",
                     "the label survived but no longer resolves to a name, so the diagram draws the "
                     + "empty placeholder - moved to " + to[0] + "," + to[1]);
             }

@@ -71,6 +71,7 @@ import org.traincontrol.util.Preference;
 import org.traincontrol.automationui.AutonomyChecks;
 import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.SetupStations;
 import org.traincontrol.automationui.StationPreset;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.automationui.TileGraph;
@@ -1985,7 +1986,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
 
         for (String name : names)
         {
-            if (tile.equals(session.tileForPointName(name))) return name;
+            if (tile.equals(session.stations().tileForPointName(name))) return name;
         }
 
         return null;
@@ -2159,7 +2160,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     {
         if (!setUsage(tile, preset.stops, preset.runsThrough)) return false;
 
-        session.applyPreset(tile, preset);
+        session.stations().applyPreset(tile, preset);
 
         setupChanged();
 
@@ -2347,7 +2348,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         tailPicks.clear();
 
         for (TailCrossedPrompt.Choice choice : TailCrossedPrompt.choicesFor(running, point, side,
-            point.getCurrentLocomotive().getTrainLength(), session::baseNameOf))
+            point.getCurrentLocomotive().getTrainLength(), session.stations()::baseNameOf))
         {
             TileKey square = session.getStationIndex().squareOf(choice.getFarthest());
 
@@ -2519,15 +2520,15 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     /** Applies the turning answer, clearing both flags and writing only what is meant, so "may" and "must" agree. */
     void setTurning(TileKey tile, boolean may, boolean must)
     {
-        session.setTurning(tile, may, must);
+        session.stations().setTurning(tile, may, must);
 
         setupChanged();
     }
 
-    /** Opens or shuts one side of a station to arriving trains (`AutonomySession.setArrivalAllowed`). */
+    /** Opens or shuts one side of a station to arriving trains (`SetupStations.setArrivalAllowed`). */
     void setArrivalAllowed(TileKey tile, TilePorts.Side side, boolean allowed)
     {
-        session.setArrivalAllowed(tile, side, allowed);
+        session.stations().setArrivalAllowed(tile, side, allowed);
 
         setupChanged();
     }
@@ -2541,7 +2542,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
             return false;
         }
 
-        session.setStopsAndRunsThrough(tile, stops, runsThrough);
+        session.stations().setStopsAndRunsThrough(tile, stops, runsThrough);
 
         // A new station gets its name on the diagram at once (OB-310).
         if (stops) captionIfNone(tile);
@@ -2578,14 +2579,14 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         {
             String answer = askForAName.apply(message, typed);
 
-            if (answer == null || AutonomySession.asAName(answer).isEmpty()) return false;
+            if (answer == null || SetupStations.asAName(answer).isEmpty()) return false;
 
             String refused = applyName(tile, answer);
 
             if (refused == null) return true;
 
             message = refused + "  " + prompt;
-            typed = AutonomySession.asAName(answer);
+            typed = SetupStations.asAName(answer);
         }
     }
 
@@ -2600,16 +2601,16 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     /** A stored number for a point, or the value meaning "not set". */
     int number(TileKey tile, String key, int fallback)
     {
-        Object value = session.getPointProperty(tile, key);
+        Object value = session.stations().getPointProperty(tile, key);
         return value instanceof Number ? ((Number) value).intValue() : fallback;
     }
 
-    /** Sets the speed multiplier from what was typed (`AutonomySession.setSpeedPercent`); why refused, or null. */
+    /** Sets the speed multiplier from what was typed (`SetupStations.setSpeedPercent`); why refused, or null. */
     String applyPercent(TileKey tile, String entered)
     {
         try
         {
-            String refused = session.setSpeedPercent(tile, Integer.parseInt(entered.trim()));
+            String refused = session.stations().setSpeedPercent(tile, Integer.parseInt(entered.trim()));
 
             if (refused != null) return refused;
         }
@@ -2958,7 +2959,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
 
         if (point == null) return null;
 
-        List<TilePorts.Side> sides = session.unbarredArrivalSides(tile);
+        List<TilePorts.Side> sides = session.stations().unbarredArrivalSides(tile);
 
         String side = ArrivalSidePrompt.suggestedFor(running, point,
             heading == null ? null : heading.name(), false, sides);
@@ -3207,14 +3208,14 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     /** Allowed trains (FR-111), the square's list or one cell, asking about a home it would break; false where kept. */
     boolean setWhichTrains(TileKey tile, TilePorts.Side side, boolean through, AutonomySession.WhichTrains which)
     {
-        List<String> listed = side == null ? session.getTrainList(tile) : session.getTrainList(tile, side, through);
+        List<String> listed = side == null ? session.stations().getTrainList(tile) : session.stations().getTrainList(tile, side, through);
         if (which != AutonomySession.WhichTrains.ALL && !through && !prompts.homeMayBeBroken(tile, listed, which))
         {
             return false;
         }
 
-        if (side == null) session.setWhichTrains(tile, which);
-        else session.setWhichTrains(tile, side, through, which, listed);
+        if (side == null) session.stations().setWhichTrains(tile, which);
+        else session.stations().setWhichTrains(tile, side, through, which, listed);
         setupChanged();
 
         return true;
@@ -3433,13 +3434,13 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     /** The same; `announce` is false only for a walk that calls `setupChanged` once at its end. */
     private String applyName(TileKey tile, String typed, boolean announce)
     {
-        String name = AutonomySession.asAName(typed);
-        String refused = session.whyNotNamed(tile, name);
+        String name = SetupStations.asAName(typed);
+        String refused = session.stations().whyNotNamed(tile, name);
 
         if (refused != null) return refused;
 
         // Cannot fail: captions point at the square.
-        session.setPointName(tile, name);
+        session.stations().setPointName(tile, name);
         captionIfNone(tile);
 
         // And the running layout is rebuilt, or the label goes blank (OB-034): it still holds the old name.  Persisted
@@ -3885,7 +3886,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     /** What a square is, for a message that would otherwise be a coordinate. */
     String describeTile(TileKey tile)
     {
-        return session.describeTile(tile);
+        return session.stations().describeTile(tile);
     }
 
     public Tool getTool()
@@ -4171,9 +4172,9 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
 
                 stations++;
 
-                if (session.isAutoDestination(point.getTile())
+                if (session.stations().isAutoDestination(point.getTile())
                     && !Boolean.FALSE.equals(
-                        session.getPointProperty(point.getTile(), "active"))) choosable++;
+                        session.stations().getPointProperty(point.getTile(), "active"))) choosable++;
             }
 
             banner.setText(I18n.f(warningRows.size() > 0
@@ -4373,7 +4374,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
             String refused;
 
             // Named as asked, or asked again on a refusal; a name given earlier in this walk counts as taken.
-            while (name != null && !AutonomySession.asAName(name).isEmpty()
+            while (name != null && !SetupStations.asAName(name).isEmpty()
                 && (refused = applyName(tile, name, false)) != null)
             {
                 JOptionPane.showMessageDialog(owner(), refused);

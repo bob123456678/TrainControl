@@ -162,8 +162,8 @@ public class testEditorClicks
 
         made.open(Arrays.asList(page));
         made.initialize(name);
-        made.setStation(new TileKey("main", 1, 1), true);
-        made.setStation(new TileKey("main", straights + 2, 1), true);
+        made.stations().setStation(new TileKey("main", 1, 1), true);
+        made.stations().setStation(new TileKey("main", straights + 2, 1), true);
 
         return made;
     }

@@ -300,7 +300,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
             Map<String, String[]> standing = TrainControlUI.whereTheTrainsAre(running);
 
-            session.setPointName(new org.traincontrol.automationui.TileGraph.TileKey("main", 3, 1), "Bravo");
+            session.stations().setPointName(new org.traincontrol.automationui.TileGraph.TileKey("main", 3, 1), "Bravo");
 
             model.parseAuto(session.buildConfiguration());
 
@@ -433,8 +433,8 @@ public class testAnEditedPlacementSurvivesTheRebuild
             org.traincontrol.automationui.TileGraph.TileKey square =
                 new org.traincontrol.automationui.TileGraph.TileKey("main", 1 + 2 * i, 1);
 
-            session.setStation(square, true);
-            session.setPointName(square, names[i]);
+            session.stations().setStation(square, true);
+            session.stations().setPointName(square, names[i]);
         }
 
         return session;
@@ -557,7 +557,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
             Map<String, String[]> standing = TrainControlUI.whereTheTrainsAre(running);
 
-            session.setPointName(new org.traincontrol.automationui.TileGraph.TileKey("main", 1, 1), "Alfa");
+            session.stations().setPointName(new org.traincontrol.automationui.TileGraph.TileKey("main", 1, 1), "Alfa");
 
             model.parseAuto(session.buildConfiguration());
 
@@ -604,7 +604,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
             Map<String, String[]> standing = TrainControlUI.whereTheTrainsAre(running);
 
-            session.setPointName(new org.traincontrol.automationui.TileGraph.TileKey("main", 3, 1), "Gamma");
+            session.stations().setPointName(new org.traincontrol.automationui.TileGraph.TileKey("main", 3, 1), "Gamma");
 
             model.parseAuto(session.buildConfiguration());
 
@@ -665,8 +665,8 @@ public class testAnEditedPlacementSurvivesTheRebuild
             org.traincontrol.automationui.TileGraph.TileKey square =
                 new org.traincontrol.automationui.TileGraph.TileKey("main", 1 + 2 * i, 1);
 
-            session.setStation(square, true);
-            session.setPointName(square, names[i]);
+            session.stations().setStation(square, true);
+            session.stations().setPointName(square, names[i]);
         }
 
         return session;
@@ -732,11 +732,11 @@ public class testAnEditedPlacementSurvivesTheRebuild
             assertEquals(session.getFacing(beta), org.traincontrol.automationui.TilePorts.Side.W, "the train recorded on"
                 + " Beta is not recorded facing west, as it stands");
 
-            assertEquals(session.getPointProperty(beta, "arrivedFrom"), "E", "the train recorded on Beta is recorded"
+            assertEquals(session.stations().getPointProperty(beta, "arrivedFrom"), "E", "the train recorded on Beta is recorded"
                 + " without the side it came in by");
 
-            assertTrue(sameRoad(session.getPointProperty(beta, "arrivedAlong"), roadNames), "the train recorded on Beta is"
-                + " recorded without the road it came in along: " + session.getPointProperty(beta, "arrivedAlong")
+            assertTrue(sameRoad(session.stations().getPointProperty(beta, "arrivedAlong"), roadNames), "the train recorded on Beta is"
+                + " recorded without the road it came in along: " + session.stations().getPointProperty(beta, "arrivedAlong")
                 + ", came along " + roadNames);
 
             model.parseAuto(session.buildConfiguration());
@@ -975,7 +975,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
         for (int x = 5; x <= 9; x += 2)
         {
-            session.setStation(new org.traincontrol.automationui.TileGraph.TileKey("main", x, 1), true);
+            session.stations().setStation(new org.traincontrol.automationui.TileGraph.TileKey("main", x, 1), true);
         }
 
         session.save();
@@ -1271,8 +1271,8 @@ public class testAnEditedPlacementSurvivesTheRebuild
             org.traincontrol.automationui.TileGraph.TileKey square =
                 new org.traincontrol.automationui.TileGraph.TileKey(i < 3 ? "main" : "second", 1 + 2 * (i % 3), 1);
 
-            session.setStation(square, true);
-            session.setPointName(square, names[i]);
+            session.stations().setStation(square, true);
+            session.stations().setPointName(square, names[i]);
         }
 
         org.json.JSONObject built = new org.json.JSONObject(session.buildConfiguration());
@@ -1325,9 +1325,9 @@ public class testAnEditedPlacementSurvivesTheRebuild
             org.traincontrol.automationui.TileGraph.TileKey gamma =
                 new org.traincontrol.automationui.TileGraph.TileKey("main", 5, 1);
 
-            session.setPointName(beta, "Tmp");
-            session.setPointName(gamma, "Beta");
-            session.setPointName(beta, "Gamma");
+            session.stations().setPointName(beta, "Tmp");
+            session.stations().setPointName(gamma, "Beta");
+            session.stations().setPointName(beta, "Gamma");
 
             assertFalse(legsOf(session).equals(before), "precondition: the legs did not follow the swapped names");
 
@@ -1443,8 +1443,8 @@ public class testAnEditedPlacementSurvivesTheRebuild
             org.traincontrol.automationui.TileGraph.TileKey square =
                 new org.traincontrol.automationui.TileGraph.TileKey(page.getName(), 1 + 2 * i, 1);
 
-            session.setStation(square, true);
-            session.setPointName(square, names[i]);
+            session.stations().setStation(square, true);
+            session.stations().setPointName(square, names[i]);
         }
 
         session.save();
@@ -1494,7 +1494,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
             Map<String, String[]> standing = TrainControlUI.whereTheTrainsAre(running);
 
-            session.setStation(beta, false);
+            session.stations().setStation(beta, false);
 
             model.parseAuto(session.buildConfiguration());
 
@@ -1538,7 +1538,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
         try
         {
             directBothRoadsBesideBeta(session, org.traincontrol.automationui.TileGraph.Direction.TOWARD_A);
-            session.setPointProperty(beta, org.traincontrol.automationui.AutonomyBuilder.CAN_REVERSE, Boolean.TRUE);
+            session.stations().setPointProperty(beta, org.traincontrol.automationui.AutonomyBuilder.CAN_REVERSE, Boolean.TRUE);
 
             model.parseAuto(session.buildConfiguration());
 
@@ -1575,7 +1575,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
             Map<String, String[]> standing = TrainControlUI.whereTheTrainsAre(running);
 
-            session.setPointProperty(beta, org.traincontrol.automationui.AutonomyBuilder.CAN_REVERSE, null);
+            session.stations().setPointProperty(beta, org.traincontrol.automationui.AutonomyBuilder.CAN_REVERSE, null);
 
             model.parseAuto(session.buildConfiguration());
 
@@ -1596,11 +1596,11 @@ public class testAnEditedPlacementSurvivesTheRebuild
             assertEquals(String.valueOf(session.getFacing(beta)), facing, MOVED + " is not recorded facing the way it"
                 + " stands");
 
-            assertEquals(session.getPointProperty(beta, "arrivedFrom"), "W", MOVED + " is recorded without the side it"
+            assertEquals(session.stations().getPointProperty(beta, "arrivedFrom"), "W", MOVED + " is recorded without the side it"
                 + " came in by");
 
-            assertTrue(sameRoad(session.getPointProperty(beta, "arrivedAlong"), roadNames), MOVED + " is recorded without"
-                + " the road it came in along: " + session.getPointProperty(beta, "arrivedAlong") + ", came along "
+            assertTrue(sameRoad(session.stations().getPointProperty(beta, "arrivedAlong"), roadNames), MOVED + " is recorded without"
+                + " the road it came in along: " + session.stations().getPointProperty(beta, "arrivedAlong") + ", came along "
                 + roadNames);
 
             boolean reported = false;
@@ -1710,8 +1710,8 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
         for (int i = 0; i < 3; i++)
         {
-            session.setStation(new org.traincontrol.automationui.TileGraph.TileKey("main", 1 + 2 * i, 1), true);
-            session.setPointName(new org.traincontrol.automationui.TileGraph.TileKey("main", 1 + 2 * i, 1), names[i]);
+            session.stations().setStation(new org.traincontrol.automationui.TileGraph.TileKey("main", 1 + 2 * i, 1), true);
+            session.stations().setPointName(new org.traincontrol.automationui.TileGraph.TileKey("main", 1 + 2 * i, 1), names[i]);
         }
 
         org.traincontrol.automationui.TileGraph.TileKey east = new org.traincontrol.automationui.TileGraph.TileKey("main", 6, 1);
@@ -1809,9 +1809,9 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
             session.homeEveryPlacedTrain();
 
-            assertEquals(session.getPointProperty(gamma, "home"), MOVED, MOVED + " was not homed on Gamma, where it stands");
+            assertEquals(session.stations().getPointProperty(gamma, "home"), MOVED, MOVED + " was not homed on Gamma, where it stands");
 
-            assertNull(session.getPointProperty(beta, "home"), MOVED + " was homed on Beta, where it set off from");
+            assertNull(session.stations().getPointProperty(beta, "home"), MOVED + " was homed on Beta, where it set off from");
         }
         finally
         {

@@ -270,7 +270,7 @@ public class testAPassingTrainMayStandAcrossThePoints
         assertEquals(scenario.getSession().getStore().getPointName(mainASquare), "BottomMainA",
             "precondition: 1 - Main 20,12 is not BottomMainA on this snapshot");
 
-        scenario.getSession().setBarredArrivals(mainASquare,
+        scenario.getSession().stations().setBarredArrivals(mainASquare,
             java.util.Collections.<org.traincontrol.automationui.TilePorts.Side>emptySet());
 
         Layout built = aThreeUnitTrainDrivenToBottomMainA();
@@ -286,7 +286,7 @@ public class testAPassingTrainMayStandAcrossThePoints
 
         assertNotNull(square, "precondition: BottomMainA is not a square of the setup");
 
-        Map<String, org.traincontrol.automationui.TilePorts.Side> copies = scenario.getSession().facingsFor(square);
+        Map<String, org.traincontrol.automationui.TilePorts.Side> copies = scenario.getSession().stations().facingsFor(square);
 
         org.traincontrol.automationui.TilePorts.Side now = copies.get(mainA.getName());
         org.traincontrol.automationui.TilePorts.Side other = null;
@@ -348,7 +348,7 @@ public class testAPassingTrainMayStandAcrossThePoints
 
         TileKey square = scenario.getSession().getStationIndex().squareOf(mainA);
 
-        if (scenario.getSession().facingsFor(square).size() < 2)
+        if (scenario.getSession().stations().facingsFor(square).size() < 2)
         {
             throw new AssertionError("BottomMainA is not split on the snapshot, so it has no other copy to hold a stale tail");
         }

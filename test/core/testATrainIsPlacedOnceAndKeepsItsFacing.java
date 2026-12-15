@@ -49,14 +49,14 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         session.rebuild();
 
-        assertTrue(session.arrivalSides(middle).contains(org.traincontrol.automationui.TilePorts.Side.E), "precondition:"
+        assertTrue(session.stations().arrivalSides(middle).contains(org.traincontrol.automationui.TilePorts.Side.E), "precondition:"
             + " trains do not arrive at the middle square from the east");
 
-        session.setBarredArrivals(middle, new java.util.HashSet<>(Arrays.asList(org.traincontrol.automationui.TilePorts.Side.E)));
+        session.stations().setBarredArrivals(middle, new java.util.HashSet<>(Arrays.asList(org.traincontrol.automationui.TilePorts.Side.E)));
 
         oneWayAwayFromTheMiddle();
 
-        assertTrue(session.arrivalSides(middle).isEmpty(), "precondition: something still arrives at the middle square");
+        assertTrue(session.stations().arrivalSides(middle).isEmpty(), "precondition: something still arrives at the middle square");
 
         org.json.JSONObject built = new org.json.JSONObject(session.buildConfiguration());
 
@@ -91,7 +91,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         oneWayAwayFromTheMiddle();
 
-        assertTrue(session.arrivalSides(middle).isEmpty(), "precondition: something still arrives at the middle square");
+        assertTrue(session.stations().arrivalSides(middle).isEmpty(), "precondition: something still arrives at the middle square");
 
         assertTrue(session.homeFacingsFor(middle).isEmpty(), "a home facing is offered on a square no train can arrive at"
             + " (RSA3-C6): " + session.homeFacingsFor(middle));
@@ -100,7 +100,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
         session.setFacing(middle, org.traincontrol.automationui.TilePorts.Side.E);
         session.setHome(middle, "C6 train");
 
-        session.setPointProperty(middle, AutonomyBuilder.HOME_FACING, "W");
+        session.stations().setPointProperty(middle, AutonomyBuilder.HOME_FACING, "W");
         session.rebuild();
 
         for (Object o : new org.json.JSONObject(session.buildConfiguration()).getJSONArray("points"))
@@ -140,7 +140,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         for (TileKey station : Arrays.asList(new TileKey("main", 2, 4), curve, new TileKey("main", 4, 2)))
         {
-            session.setStation(station, true);
+            session.stations().setStation(station, true);
         }
 
         awayOnly(new TileKey("main", 2, 3), org.traincontrol.automationui.TilePorts.Side.S);
@@ -244,7 +244,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
         session.open(Arrays.asList(page));
         session.initialize("C7");
 
-        for (int x : new int[] {1, 3, 5}) session.setStation(new TileKey("main", x, 1), true);
+        for (int x : new int[] {1, 3, 5}) session.stations().setStation(new TileKey("main", x, 1), true);
 
         session.directions().setDirection(new TileKey("main", 2, 1), new RouteId(0, 0), Direction.TOWARD_B);
         session.directions().setDirection(new TileKey("main", 4, 1), new RouteId(0, 0), Direction.TOWARD_A);
@@ -305,8 +305,8 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         TileKey sensor = onMain(1, 1);
 
-        session.setPointName(sensor, "Platform 1");
-        session.setStation(sensor, true);
+        session.stations().setPointName(sensor, "Platform 1");
+        session.stations().setStation(sensor, true);
 
         session.placeLocomotive(sensor, "Test Loc");
 
@@ -331,7 +331,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
             + " a save is worse than one that was never recorded: the diagram shows a direction the"
             + " operator chose until the next load, and something else afterwards");
 
-        assertTrue(String.valueOf(reopened.getPointProperty(sensor, "loc")).contains("Test Loc"),
+        assertTrue(String.valueOf(reopened.stations().getPointProperty(sensor, "loc")).contains("Test Loc"),
             "the locomotive itself did not survive the reload, so the facing above proved nothing");
     }
 
@@ -349,8 +349,8 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         TileKey sensor = onMain(3, 1);
 
-        session.setPointName(sensor, "Platform 1");
-        session.setStation(sensor, true);
+        session.stations().setPointName(sensor, "Platform 1");
+        session.stations().setStation(sensor, true);
         session.placeLocomotive(sensor, "Test Loc");
 
         java.util.List<org.traincontrol.automationui.TilePorts.Side> choices = session.facingChoices(sensor);
@@ -363,7 +363,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
         session.setFacing(sensor, chosen);
         session.setHome(sensor, "Test Loc");
 
-        assertEquals(session.getPointProperty(sensor, org.traincontrol.automationui.AutonomyBuilder.HOME_FACING),
+        assertEquals(session.stations().getPointProperty(sensor, org.traincontrol.automationui.AutonomyBuilder.HOME_FACING),
             chosen.name(), "the home was set with the train facing " + chosen + " and does not remember it");
 
         String built = session.buildConfiguration();
@@ -386,13 +386,13 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         assertNotNull(homedOn, "the build carries no home at all");
 
-        assertEquals(session.facingsFor(sensor).get(homedOn), chosen,
+        assertEquals(session.stations().facingsFor(sensor).get(homedOn), chosen,
             "the home was set facing " + chosen + " and the build put it on " + homedOn + ", which faces "
-            + session.facingsFor(sensor).get(homedOn));
+            + session.stations().facingsFor(sensor).get(homedOn));
 
         session.captureFromLayout(built);
 
-        assertEquals(session.getPointProperty(sensor, org.traincontrol.automationui.AutonomyBuilder.HOME_FACING),
+        assertEquals(session.stations().getPointProperty(sensor, org.traincontrol.automationui.AutonomyBuilder.HOME_FACING),
             chosen.name(), "a build and a capture changed the facing the home was set with");
 
         // Made by moving the home in the built configuration, as the running layout's `toJSON` writes it after
@@ -405,7 +405,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
         {
             org.json.JSONObject point = running.getJSONArray("points").getJSONObject(at);
 
-            org.traincontrol.automationui.TilePorts.Side faces = session.facingsFor(sensor).get(point.optString("name"));
+            org.traincontrol.automationui.TilePorts.Side faces = session.stations().facingsFor(sensor).get(point.optString("name"));
 
             if (faces == null) continue;
 
@@ -427,7 +427,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         session.captureFromLayout(running.toString());
 
-        assertEquals(session.getPointProperty(sensor, org.traincontrol.automationui.AutonomyBuilder.HOME_FACING),
+        assertEquals(session.stations().getPointProperty(sensor, org.traincontrol.automationui.AutonomyBuilder.HOME_FACING),
             other.name(), "a home set on the running diagram facing " + other + " was captured without its facing - the"
             + " next build puts it back on the copy facing " + chosen);
     }
@@ -444,8 +444,8 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         TileKey sensor = onMain(3, 1);
 
-        session.setPointName(sensor, "Platform 1");
-        session.setStation(sensor, true);
+        session.stations().setPointName(sensor, "Platform 1");
+        session.stations().setStation(sensor, true);
 
         java.util.Set<org.traincontrol.automationui.TilePorts.Side> canHold = session.homeFacingsFor(sensor);
 
@@ -455,7 +455,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         session.setHome(sensor, "Elsewhere Loc", asked);
 
-        assertEquals(session.getPointProperty(sensor, org.traincontrol.automationui.AutonomyBuilder.HOME_FACING),
+        assertEquals(session.stations().getPointProperty(sensor, org.traincontrol.automationui.AutonomyBuilder.HOME_FACING),
             asked.name(), "the facing asked for a home was not kept");
 
         org.traincontrol.automationui.TilePorts.Side impossible = null;
@@ -469,7 +469,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         session.setHome(sensor, "Elsewhere Loc", impossible);
 
-        assertNull(session.getPointProperty(sensor, org.traincontrol.automationui.AutonomyBuilder.HOME_FACING),
+        assertNull(session.stations().getPointProperty(sensor, org.traincontrol.automationui.AutonomyBuilder.HOME_FACING),
             "a home was saved facing " + impossible + ", which no copy of this square a train may arrive at holds");
     }
 
@@ -485,8 +485,8 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         TileKey sensor = onMain(1, 1);
 
-        session.setPointName(sensor, "Platform 1");
-        session.setStation(sensor, true);
+        session.stations().setPointName(sensor, "Platform 1");
+        session.stations().setStation(sensor, true);
         session.placeLocomotive(sensor, "Test Loc");
 
         java.util.List<org.traincontrol.automationui.TilePorts.Side> choices =
@@ -526,8 +526,8 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         TileKey sensor = onMain(1, 1);
 
-        session.setPointName(sensor, "Platform 1");
-        session.setStation(sensor, true);
+        session.stations().setPointName(sensor, "Platform 1");
+        session.stations().setStation(sensor, true);
 
         session.placeLocomotive(sensor, "Test Loc");
         session.setArrivedFrom(sensor, "W");
@@ -571,8 +571,8 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         TileKey sensor = onMain(1, 1);
 
-        session.setPointName(sensor, "Platform 1");
-        session.setStation(sensor, true);
+        session.stations().setPointName(sensor, "Platform 1");
+        session.stations().setStation(sensor, true);
 
         session.placeLocomotive(sensor, "Test Loc");
         session.setArrivedFrom(sensor, "W");
@@ -604,8 +604,8 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         TileKey sensor = onMain(1, 1);
 
-        session.setPointName(sensor, "Platform 1");
-        session.setStation(sensor, true);
+        session.stations().setPointName(sensor, "Platform 1");
+        session.stations().setStation(sensor, true);
         session.placeLocomotive(sensor, "Test Loc");
         session.setArrivedFrom(sensor, "W");
 
@@ -655,8 +655,8 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
         assertEquals(choices.size(), 2,
             "precondition: the square must offer two facings or flipFacing declines by design");
 
-        session.setPointName(departed, "Platform 1");
-        session.setStation(departed, true);
+        session.stations().setPointName(departed, "Platform 1");
+        session.stations().setStation(departed, true);
         session.placeLocomotive(departed, "Test Loc");
 
         session.setFacing(departed, choices.get(0));
@@ -708,7 +708,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         TileKey buffer = new TileKey("main", 2, 1), through = new TileKey("main", 5, 1), open = new TileKey("main", 8, 1);
 
-        for (TileKey station : new TileKey[] {buffer, through, open}) session.setStation(station, true);
+        for (TileKey station : new TileKey[] {buffer, through, open}) session.stations().setStation(station, true);
 
         session.rebuild();
 
@@ -870,13 +870,13 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         TileKey station = onMain(3, 1);
 
-        session.setStation(station, true);
+        session.stations().setStation(station, true);
 
         // "Trains may turn around here" (a berth or a stub platform) gives the square a turning copy of every arrival.
-        session.setPointProperty(station, org.traincontrol.automationui.AutonomyBuilder.CAN_REVERSE,
+        session.stations().setPointProperty(station, org.traincontrol.automationui.AutonomyBuilder.CAN_REVERSE,
             Boolean.TRUE);
 
-        session.setPointProperty(station, "home", "BR 218");
+        session.stations().setPointProperty(station, "home", "BR 218");
 
         session.rebuild();
 
@@ -918,13 +918,13 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         TileKey station = onMain(3, 1);
 
-        session.setStation(station, true);
-        session.setPointProperty(station, AutonomyBuilder.CAN_REVERSE, Boolean.TRUE);
-        session.setPointProperty(station, AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
-        session.setPointProperty(station, "home", "BR 218");
-        session.setPointProperty(station, AutonomyBuilder.LOCOMOTIVE, "BR 218");
+        session.stations().setStation(station, true);
+        session.stations().setPointProperty(station, AutonomyBuilder.CAN_REVERSE, Boolean.TRUE);
+        session.stations().setPointProperty(station, AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
+        session.stations().setPointProperty(station, "home", "BR 218");
+        session.stations().setPointProperty(station, AutonomyBuilder.LOCOMOTIVE, "BR 218");
         session.rebuild();
-        session.setBarredArrivals(station, new LinkedHashSet<>(Arrays.asList(session.arrivalSides(station).get(0))));
+        session.stations().setBarredArrivals(station, new LinkedHashSet<>(Arrays.asList(session.stations().arrivalSides(station).get(0))));
 
         org.json.JSONObject placed = copyCarrying(station, AutonomyBuilder.LOCOMOTIVE);
 
@@ -932,20 +932,20 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
         assertTrue(placed.optBoolean("station", false),
             "with no facing, a train on a square where every train turns was put on a copy no train may arrive at");
 
-        session.setPointProperty(station, AutonomyBuilder.MUST_REVERSE, Boolean.FALSE);
-        session.setBarredArrivals(station, new LinkedHashSet<Side>());
+        session.stations().setPointProperty(station, AutonomyBuilder.MUST_REVERSE, Boolean.FALSE);
+        session.stations().setBarredArrivals(station, new LinkedHashSet<Side>());
         session.rebuild();
 
         int checked = 0;
 
         for (boolean barred : new boolean[] {false, true})
         {
-            if (barred) session.setBarredArrivals(station, new LinkedHashSet<>(session.arrivalSides(station)));
+            if (barred) session.stations().setBarredArrivals(station, new LinkedHashSet<>(session.stations().arrivalSides(station)));
 
             for (Side facing : Side.values())
             {
-                session.setPointProperty(station, AutonomyBuilder.HOME_FACING, facing.name());
-                session.setPointProperty(station, AutonomyBuilder.FACING, facing.name());
+                session.stations().setPointProperty(station, AutonomyBuilder.HOME_FACING, facing.name());
+                session.stations().setPointProperty(station, AutonomyBuilder.FACING, facing.name());
 
                 if (!aPlainCopyFaces(station, facing)) continue;
 
@@ -1007,17 +1007,17 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         session.placeLocomotive(was, "065 001-0 DB");
 
-        ((org.json.JSONObject) session.getPointProperty(was, AutonomyBuilder.LOCOMOTIVE))
+        ((org.json.JSONObject) session.stations().getPointProperty(was, AutonomyBuilder.LOCOMOTIVE))
             .put("speed", 42);
 
         session.placeLocomotive(now, "065 001-0 DB");
 
-        assertNull(session.getPointProperty(was, AutonomyBuilder.LOCOMOTIVE),
+        assertNull(session.stations().getPointProperty(was, AutonomyBuilder.LOCOMOTIVE),
             "the locomotive is still recorded where it was, so the next build emits it twice and "
                 + "invalidates the whole layout");
 
         org.json.JSONObject standing =
-            (org.json.JSONObject) session.getPointProperty(now, AutonomyBuilder.LOCOMOTIVE);
+            (org.json.JSONObject) session.stations().getPointProperty(now, AutonomyBuilder.LOCOMOTIVE);
 
         assertNotNull(standing, "the locomotive is not recorded where it was put");
 
@@ -1043,7 +1043,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         session.placeLocomotive(tile, null);
 
-        assertNull(session.getPointProperty(tile, AutonomyBuilder.LOCOMOTIVE),
+        assertNull(session.stations().getPointProperty(tile, AutonomyBuilder.LOCOMOTIVE),
             "the next build would put the train straight back");
 
         assertNull(session.getFacing(tile), "the square kept a direction belonging to a train that has gone");
@@ -1060,9 +1060,9 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         TileKey station = onMain(1, 1);
 
-        session.setStation(station, true);
+        session.stations().setStation(station, true);
 
-        assertTrue(session.getBarredArrivals(station).isEmpty(),
+        assertTrue(session.stations().getBarredArrivals(station).isEmpty(),
             "a station nobody has restricted is carrying a restriction");
 
         assertTrue(session.directions().arrivalMarks(station).isEmpty(),
@@ -1077,9 +1077,9 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         assertTrue(session.directions().arrivalMarks(restricted).isEmpty(), "control: the second station is unrestricted too");
 
-        org.traincontrol.automationui.TilePorts.Side shut = session.arrivalSides(restricted).get(0);
+        org.traincontrol.automationui.TilePorts.Side shut = session.stations().arrivalSides(restricted).get(0);
 
-        session.setBarredArrivals(restricted, new java.util.LinkedHashSet<>(Arrays.asList(shut)));
+        session.stations().setBarredArrivals(restricted, new java.util.LinkedHashSet<>(Arrays.asList(shut)));
 
         boolean marked = false;
 
@@ -1108,13 +1108,13 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
         namedStationInSession(station, "Bahnhof");
 
         java.util.List<org.traincontrol.automationui.TilePorts.Side> ways =
-            session.arrivalSides(station);
+            session.stations().arrivalSides(station);
 
         assertTrue(ways.size() > 1, "precondition: this fixture has a square with two ways in");
 
         org.traincontrol.automationui.TilePorts.Side shut = ways.get(0);
 
-        session.setBarredArrivals(station,
+        session.stations().setBarredArrivals(station,
             new java.util.LinkedHashSet<>(Arrays.asList(shut)));
 
         org.json.JSONObject built = new org.json.JSONObject(session.buildConfiguration());
@@ -1160,12 +1160,12 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
         TileKey station = onMain(3, 1);
 
         namedStationInSession(station, "Kopfbahnhof");
-        session.setPointFlag(station, AutonomyBuilder.CAN_REVERSE, true);
+        session.stations().setPointFlag(station, AutonomyBuilder.CAN_REVERSE, true);
 
-        assertTrue(session.isTurnAround(station), "precondition: trains may turn around here");
+        assertTrue(session.stations().isTurnAround(station), "precondition: trains may turn around here");
 
-        session.setBarredArrivals(station, new java.util.LinkedHashSet<>(
-            Arrays.asList(session.arrivalSides(station).get(0))));
+        session.stations().setBarredArrivals(station, new java.util.LinkedHashSet<>(
+            Arrays.asList(session.stations().arrivalSides(station).get(0))));
 
         org.json.JSONObject built = new org.json.JSONObject(session.buildConfiguration());
         org.json.JSONArray points = built.getJSONArray("points");
@@ -1194,15 +1194,15 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         TileKey station = onMain(3, 1);
 
-        session.setStation(station, true);
+        session.stations().setStation(station, true);
 
-        org.traincontrol.automationui.TilePorts.Side shut = session.arrivalSides(station).get(0);
+        org.traincontrol.automationui.TilePorts.Side shut = session.stations().arrivalSides(station).get(0);
 
-        session.setBarredArrivals(station, new java.util.LinkedHashSet<>(Arrays.asList(shut)));
-        session.setBarredArrivals(station,
+        session.stations().setBarredArrivals(station, new java.util.LinkedHashSet<>(Arrays.asList(shut)));
+        session.stations().setBarredArrivals(station,
             new java.util.LinkedHashSet<org.traincontrol.automationui.TilePorts.Side>());
 
-        assertFalse(session.barredArrivals().containsKey(station),
+        assertFalse(session.stations().barredArrivals().containsKey(station),
             "the square kept an empty restriction, which is a setting that says nothing");
     }
 
@@ -1217,10 +1217,10 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         TileKey station = onMain(3, 1);
 
-        session.setStation(station, true);
+        session.stations().setStation(station, true);
 
         java.util.List<org.traincontrol.automationui.TilePorts.Side> both =
-            session.arrivalSides(station);
+            session.stations().arrivalSides(station);
 
         assertEquals(both.size(), 2, "precondition: two ways in");
 
@@ -1230,7 +1230,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         assertTrue(both.contains(doomed), "precondition: trains arrive from that side today");
 
-        session.setBarredArrivals(station, new java.util.LinkedHashSet<>(Arrays.asList(doomed)));
+        session.stations().setBarredArrivals(station, new java.util.LinkedHashSet<>(Arrays.asList(doomed)));
 
         session.save();
 
@@ -1242,10 +1242,10 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
         AutonomySession reopened = new AutonomySession(layout);
         reopened.open(Arrays.asList(shortened));
 
-        assertEquals(reopened.arrivalSides(station).size(), 1,
+        assertEquals(reopened.stations().arrivalSides(station).size(), 1,
             "precondition: the square lost a way in");
 
-        assertTrue(reopened.getBarredArrivals(station).isEmpty(),
+        assertTrue(reopened.stations().getBarredArrivals(station).isEmpty(),
             "a side that no longer exists is still being counted against the ways in");
 
         reopened.save();
@@ -1253,7 +1253,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
         AutonomySession again = new AutonomySession(layout);
         again.open(Arrays.asList(shortened));
 
-        assertFalse(again.barredArrivals().containsKey(station),
+        assertFalse(again.stations().barredArrivals().containsKey(station),
             "the dead side is still in the file, ready to come back the day the diagram does");
     }
 
@@ -1269,17 +1269,17 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         TileKey station = onMain(3, 1);
 
-        session.setStation(station, true);
+        session.stations().setStation(station, true);
 
         java.util.Set<org.traincontrol.automationui.TilePorts.Side> barred =
-            new java.util.LinkedHashSet<>(Arrays.asList(session.arrivalSides(station).get(0)));
+            new java.util.LinkedHashSet<>(Arrays.asList(session.stations().arrivalSides(station).get(0)));
 
-        session.setBarredArrivals(station, barred);
+        session.stations().setBarredArrivals(station, barred);
 
         session.getStore().setPageExcluded("main", true);
         session.rebuild();
 
-        assertTrue(session.arrivalSides(station).isEmpty(),
+        assertTrue(session.stations().arrivalSides(station).isEmpty(),
             "precondition: an excluded page is not in the graph, so the square has no sides");
 
         session.save();
@@ -1287,7 +1287,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
         session.getStore().setPageExcluded("main", false);
         session.rebuild();
 
-        assertEquals(session.getBarredArrivals(station), barred,
+        assertEquals(session.stations().getBarredArrivals(station), barred,
             "the restriction was destroyed by excluding the page, and re-including gave nothing back");
     }
 
@@ -1306,7 +1306,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         TileKey station = onMain(3, 1);
 
-        Set<Side> barred = session.getBarredArrivals(station);
+        Set<Side> barred = session.stations().getBarredArrivals(station);
 
         answerTheStationMenu(panel, station, false);
         answerTheStationMenu(panel, station, true);
@@ -1316,7 +1316,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
         assertEquals(session.captions().getCaptionTarget(new TileKey("main", 3, 3)), station, "the station's caption did not come"
             + " back with it (GSE-C4)");
 
-        assertEquals(session.getBarredArrivals(station), barred, "the sides the station barred arrivals by did not come"
+        assertEquals(session.stations().getBarredArrivals(station), barred, "the sides the station barred arrivals by did not come"
             + " back with it (GSE-C4)");
 
         assertEquals(session.guards().getProtectingSignals(station), Arrays.asList(new TileKey("main", 2, 1)), "the station's"
@@ -1325,7 +1325,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
         assertEquals(session.guards().getEntrySignals(station), Arrays.asList(new TileKey("main", 4, 1)), "the station's entry"
             + " guard did not come back with it (GSE-C4)");
 
-        assertEquals(session.getPointProperty(station, "terminus"), Boolean.TRUE, "the station's turn flag did not come"
+        assertEquals(session.stations().getPointProperty(station, "terminus"), Boolean.TRUE, "the station's turn flag did not come"
             + " back with it (GSE-C4)");
     }
 
@@ -1362,7 +1362,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
             TileKey curve = onMain(2, 2);
 
-            session.setStation(curve, true);
+            session.stations().setStation(curve, true);
 
             TileAnnotation annotation = session.directions().staticAnnotationFor(curve, false, false);
 
@@ -1409,14 +1409,14 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         namedStationInSession(station, "Platform");
         session.captions().setCaption(caption, station);
-        session.setBarredArrivals(station, new LinkedHashSet<>(Arrays.asList(session.arrivalSides(station).get(0))));
+        session.stations().setBarredArrivals(station, new LinkedHashSet<>(Arrays.asList(session.stations().arrivalSides(station).get(0))));
         session.guards().setProtectingSignal(station, exit);
         session.guards().setEntrySignals(station, Arrays.asList(entry));
-        session.setPointProperty(station, "terminus", Boolean.TRUE);
+        session.stations().setPointProperty(station, "terminus", Boolean.TRUE);
 
         assertEquals(session.captions().getCaptionTarget(caption), station, "precondition: the caption was not set");
 
-        assertFalse(session.getBarredArrivals(station).isEmpty(), "precondition: no arrival side was barred");
+        assertFalse(session.stations().getBarredArrivals(station).isEmpty(), "precondition: no arrival side was barred");
 
         assertEquals(session.guards().getProtectingSignals(station), Arrays.asList(exit), "precondition: the exit guard was not"
             + " paired");
@@ -1424,7 +1424,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
         assertEquals(session.guards().getEntrySignals(station), Arrays.asList(entry), "precondition: the entry guard was not"
             + " paired");
 
-        assertEquals(session.getPointProperty(station, "terminus"), Boolean.TRUE, "precondition: the turn flag was not"
+        assertEquals(session.stations().getPointProperty(station, "terminus"), Boolean.TRUE, "precondition: the turn flag was not"
             + " set");
 
         final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel[] panel = new org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel[1];
@@ -1450,7 +1450,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
         // 2,1 is certainly ON the page and not a Point, the state a sensor lands in when moved out of its run.
         TileKey adrift = onMain(2, 1);
 
-        session.setStation(new TileKey("main", 1, 1), true);
+        session.stations().setStation(new TileKey("main", 1, 1), true);
 
         org.json.JSONObject running = new org.json.JSONObject();
 
@@ -1519,7 +1519,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
         assertFalse(session.getStore().getEntrySignals(station).isEmpty(), "precondition: demoting the station took its"
             + " entry guard (GSE-C4)");
 
-        assertEquals(session.getPointProperty(station, "terminus"), Boolean.TRUE, "precondition: demoting the station"
+        assertEquals(session.stations().getPointProperty(station, "terminus"), Boolean.TRUE, "precondition: demoting the station"
             + " took its turn flag (GSE-C4)");
 
         assertNull(session.captions().getCaptionTarget(caption), "a plain point's kept caption is drawn - the diagram asks this -"
@@ -1527,9 +1527,9 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         assertFalse(session.captions().getLabelledStationTiles().contains(station), "a plain point counts as a labelled station");
 
-        assertTrue(session.getBarredArrivals(station).isEmpty(), "a plain point bars arrivals by its kept restriction");
+        assertTrue(session.stations().getBarredArrivals(station).isEmpty(), "a plain point bars arrivals by its kept restriction");
 
-        assertFalse(session.barredArrivals().containsKey(station), "the build and the checks are given a plain point's"
+        assertFalse(session.stations().barredArrivals().containsKey(station), "the build and the checks are given a plain point's"
             + " kept arrival restriction");
 
         assertNull(session.guards().getProtectingSignal(station), "a plain point has an exit guard");
@@ -1542,7 +1542,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
         assertFalse(session.guards().entrySignalNames().containsKey(station), "the build is given a plain point's kept entry"
             + " guard, and throws it red");
 
-        assertFalse(session.isTurnAround(station), "a plain point's kept turn flag turns trains round there");
+        assertFalse(session.stations().isTurnAround(station), "a plain point's kept turn flag turns trains round there");
 
         org.json.JSONArray points = new org.json.JSONObject(session.buildConfiguration()).getJSONArray("points");
 
@@ -1581,19 +1581,19 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         TileKey tile = onMain(1, 1);
 
-        session.setStation(tile, true);
+        session.stations().setStation(tile, true);
         session.placeLocomotive(tile, "SM31-108");
 
-        session.setStation(tile, false);
+        session.stations().setStation(tile, false);
 
         assertFalse(session.getStore().isStation(tile), "the square was demoted");
 
-        assertNotNull(session.getPointProperty(tile, AutonomyBuilder.LOCOMOTIVE),
+        assertNotNull(session.stations().getPointProperty(tile, AutonomyBuilder.LOCOMOTIVE),
             "demotion dropped the placement, so there would be nothing left to offer to remove");
 
         session.placeLocomotive(tile, null);
 
-        assertNull(session.getPointProperty(tile, AutonomyBuilder.LOCOMOTIVE),
+        assertNull(session.stations().getPointProperty(tile, AutonomyBuilder.LOCOMOTIVE),
             "a train could be left on a square with no way to take it off");
     }
 
@@ -1617,8 +1617,8 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
         namedStation(second, "BottomMainC");
 
         // Written straight into the configuration, as it happens: one placement from an import and one made by hand.
-        session.setPointProperty(first, "loc", new org.json.JSONObject().put("name", "065 001-0 DB"));
-        session.setPointProperty(second, "loc", new org.json.JSONObject().put("name", "065 001-0 DB"));
+        session.stations().setPointProperty(first, "loc", new org.json.JSONObject().put("name", "065 001-0 DB"));
+        session.stations().setPointProperty(second, "loc", new org.json.JSONObject().put("name", "065 001-0 DB"));
 
         session.rebuild();
 
@@ -1686,10 +1686,10 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
         session.placeLocomotive(was, "065 001-0 DB");
         session.placeLocomotive(now, "065 001-0 DB");
 
-        assertNull(session.getPointProperty(was, "loc"),
+        assertNull(session.stations().getPointProperty(was, "loc"),
             "the locomotive is still recorded where it was, which is what invalidates the layout");
 
-        assertNotNull(session.getPointProperty(now, "loc"),
+        assertNotNull(session.stations().getPointProperty(now, "loc"),
             "the locomotive is not recorded where it was put");
     }
 
@@ -1710,10 +1710,10 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
         final TileKey one = onMain(1, 1);
         final TileKey two = onMain(7, 1);
 
-        session.setPointProperty(one, "home", "Loc A");
-        session.setPointProperty(two, "home", "Loc B");
+        session.stations().setPointProperty(one, "home", "Loc A");
+        session.stations().setPointProperty(two, "home", "Loc B");
 
-        session.setPointProperty(new TileKey("main", 4, 1), "home", "");
+        session.stations().setPointProperty(new TileKey("main", 4, 1), "home", "");
 
         java.util.List<TileKey> bulk = session.tilesWithAHome();
 
@@ -1726,7 +1726,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
             "expected exactly the two squares carrying a home - a blank home is not a home, and a "
             + "walk that counts it would agree with itself while being wrong: " + bulk);
 
-        session.setPointProperty(two, "home", "Loc A");
+        session.stations().setPointProperty(two, "home", "Loc A");
 
         java.util.List<TileKey> elsewhere = session.homesElsewhereForTest(one, "Loc A");
 
@@ -1760,7 +1760,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         session.setFacing(tile, choices.get(0));
 
-        assertFalse(session.facingsFor(tile).isEmpty(),
+        assertFalse(session.stations().facingsFor(tile).isEmpty(),
             "precondition: the square has no copies in the station index, so there is nothing to "
             + "move a locomotive between");
 
@@ -1771,7 +1771,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
             + "something other than the name");
 
         // With no layout handed over, as a session with no running railway does.
-        session.setPointProperty(tile, "loc",
+        session.stations().setPointProperty(tile, "loc",
             new org.json.JSONObject().put("name", "Facing Test Loc"));
 
         final TileKey flipped = session.flipFacing("Facing Test Loc", null);

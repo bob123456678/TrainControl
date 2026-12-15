@@ -308,7 +308,7 @@ public class testReversalIsAboutTheTrainAndTheStation
 
                 Point east = null;
 
-                for (Map.Entry<String, Side> copy : session.facingsFor(mainA).entrySet())
+                for (Map.Entry<String, Side> copy : session.stations().facingsFor(mainA).entrySet())
                 {
                     Point point = running.getPoint(copy.getKey());
 
@@ -334,7 +334,7 @@ public class testReversalIsAboutTheTrainAndTheStation
                 }
 
                 assertNotNull(standing, "the flip took the train off the railway");
-                assertEquals(session.facingsFor(mainA).get(standing.getName()), Side.W, "the railway's train was not"
+                assertEquals(session.stations().facingsFor(mainA).get(standing.getName()), Side.W, "the railway's train was not"
                     + " turned with the setup, reversible=" + reversible);
             }
         }

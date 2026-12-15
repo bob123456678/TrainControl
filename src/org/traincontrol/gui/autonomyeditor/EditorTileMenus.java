@@ -642,7 +642,7 @@ final class EditorTileMenus
         // value they can match.
         List<String> sides = new ArrayList<>(
             // UNBARRED (OB-204): this records where a train CAME FROM, which a side nothing may arrive by is not.
-            ArrivalSidePrompt.sidesOf(editor.session.unbarredArrivalSides(target)));
+            ArrivalSidePrompt.sidesOf(editor.session.stations().unbarredArrivalSides(target)));
 
         final String recorded = editor.session.getArrivedFrom(target);
 
@@ -947,7 +947,7 @@ final class EditorTileMenus
         if (why[0] != null) return null;
 
         List<TailCrossedPrompt.Choice> choices =
-            TailCrossedPrompt.choicesFor(running, point, side, length, editor.session::baseNameOf);
+            TailCrossedPrompt.choicesFor(running, point, side, length, editor.session.stations()::baseNameOf);
 
         return new TailFacts(choices, TailCrossedPrompt.recordedChoice(choices, point.getArrivedAlong()));
     }

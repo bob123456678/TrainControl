@@ -595,7 +595,7 @@ final class EditorWhy extends SettledQuestion
         if (thereByHand || backByHand) notes.add(I18n.t("autosetup.ui.testColorLegend"));
 
         // On every known railway a purple leg ends at a station left alone (D184).
-        Set<TileKey> leftAlone = editor.session.manualOnlyStations();
+        Set<TileKey> leftAlone = editor.session.stations().manualOnlyStations();
 
         if (thereByHand && leftAlone.contains(tile)) notes.add(I18n.f("autosetup.ui.testNotAnAutoDestination", editor.describeTile(tile)));
         if (backByHand && leftAlone.contains(editor.testFrom)) notes.add(I18n.f("autosetup.ui.testNotAnAutoDestination", editor.describeTile(editor.testFrom)));

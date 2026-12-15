@@ -151,10 +151,10 @@ public class testTheCheckerAgreesWithTheBuild
             if (!session.getStore().isStation(square) || !arrivedAt.contains(point.getName())) continue;
 
             // not split at all, so there is no arrival for a train to be trapped by
-            if (session.arrivalSides(square).isEmpty()) continue;
+            if (session.stations().arrivalSides(square).isEmpty()) continue;
 
             // the turning copy is the answer to a dead end, not a report of one
-            if (session.isTurnAround(square)) continue;
+            if (session.stations().isTurnAround(square)) continue;
 
             // a station's copy that is no station is a side trains may not arrive by: no train is sent to it, and with no
             // way out none passes through
@@ -284,9 +284,9 @@ public class testTheCheckerAgreesWithTheBuild
         // to disagree with the menu on the way there.
         for (TileKey tile : session.getReducer().getPoints().keySet())
         {
-            if (!session.isTurnAround(tile)) continue;
+            if (!session.stations().isTurnAround(tile)) continue;
 
-            for (Side arrival : session.arrivalSides(tile))
+            for (Side arrival : session.stations().arrivalSides(tile))
             {
                 berth = tile;
                 turned = arrival;
@@ -343,7 +343,7 @@ public class testTheCheckerAgreesWithTheBuild
         for (TileKey square : index().squares())
         {
             List<Side> offered = session.facingChoices(square);
-            List<Side> arrivals = session.arrivalSides(square);
+            List<Side> arrivals = session.stations().arrivalSides(square);
 
             for (Map.Entry<String, Side> copy : index().facingsAt(square).entrySet())
             {
@@ -418,7 +418,7 @@ public class testTheCheckerAgreesWithTheBuild
 
         for (TileKey square : index().squares())
         {
-            if (!session.isTurnAround(square)) continue;
+            if (!session.stations().isTurnAround(square)) continue;
 
             berths++;
 
@@ -493,10 +493,10 @@ public class testTheCheckerAgreesWithTheBuild
 
             if (!walked.isEmpty()) split++;
 
-            if (!new ArrayList<>(walked).equals(session.arrivalSides(square)))
+            if (!new ArrayList<>(walked).equals(session.stations().arrivalSides(square)))
             {
                 wrong.append("\n  ").append(square).append(": the edges say ").append(walked)
-                     .append(", arrivalSides says ").append(session.arrivalSides(square));
+                     .append(", arrivalSides says ").append(session.stations().arrivalSides(square));
             }
         }
 

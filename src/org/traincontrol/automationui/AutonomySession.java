@@ -76,6 +76,8 @@ public class AutonomySession
 
     private final CoveredSquares coveredSquares = new CoveredSquares(this);
 
+    private final SetupStations setupStations = new SetupStations(this);
+
     public AutonomySession(File layoutFolder)
     {
         this.store = new AutonomyCompanionStore(layoutFolder);
@@ -952,7 +954,7 @@ public class AutonomySession
     private Map<String, Side> facingsWhere(TileKey square, Layout running,
         java.util.function.Predicate<Point> test)
     {
-        Map<String, Side> all = square == null ? new LinkedHashMap<String, Side>() : facingsFor(square);
+        Map<String, Side> all = square == null ? new LinkedHashMap<String, Side>() : stations().facingsFor(square);
 
         if (running == null) return all;
 
@@ -991,7 +993,7 @@ public class AutonomySession
         if (arriving != null) return arriving;
 
         // None a train may arrive at faces that way: any that does, the plain one first.
-        return plainFirst(facingsFor(square), facing, running);
+        return plainFirst(stations().facingsFor(square), facing, running);
     }
 
     /** The first of these copies facing that way that does not turn trains, else the first that does; null if none. */
@@ -1095,7 +1097,7 @@ public class AutonomySession
 
         List<Point> here = new ArrayList<>();
 
-        for (Map.Entry<String, Side> copy : facingsFor(tile).entrySet())
+        for (Map.Entry<String, Side> copy : stations().facingsFor(tile).entrySet())
         {
             Point point = running.getPoint(copy.getKey());
 
@@ -1121,7 +1123,7 @@ public class AutonomySession
 
         // Already on an arrivable copy facing that way: left, or a train turned on a turning copy would lose its
         // timetable place (as `Journeys.copyAfterTheTurn`)
-        if (from != null && facing == facingsFor(tile).get(from.getName()) && from.isDestination()) return;
+        if (from != null && facing == stations().facingsFor(tile).get(from.getName()) && from.isDestination()) return;
 
         // And the tail comes with it, which `setLocomotive` clears (behaviour/facing.md 4: turning around at the
         // platform does not move the tail); read from the copy it was on.
@@ -1434,7 +1436,7 @@ public class AutonomySession
     }
 
     /** The active configuration's section under this key ("points", "globals"), or null when there is none. */
-    private JSONObject activeSection(String key)
+    JSONObject activeSection(String key)
     {
         JSONObject configuration = activeConfiguration();
 
@@ -2012,10 +2014,10 @@ public class AutonomySession
     {
         return new AutonomyBuilder(reduction, globals)
             .withPointExtras(pointExtras())
-            .withReversibleTiles(reversibleTiles())
-            .withMandatoryTurns(mandatoryTurnTiles())
-            .withParkingTiles(parkingTiles())
-            .withBarredArrivals(barredArrivals())
+            .withReversibleTiles(stations().reversibleTiles())
+            .withMandatoryTurns(stations().mandatoryTurnTiles())
+            .withParkingTiles(stations().parkingTiles())
+            .withBarredArrivals(stations().barredArrivals())
             .withProtectingSignals(guards().protectingSignalNames())
             .withEntrySignals(guards().entrySignalNames())
             .withBlockingPoints(store.getBlockingPoints())
@@ -2023,64 +2025,15 @@ public class AutonomySession
             .withPiecesToMeasure(lengths().piecesToMeasure());
     }
 
-    /** Which sides each station refuses to let trains arrive by; only the squares that restrict anything. */
-    public Map<TileKey, Set<Side>> barredArrivals()
-    {
-        return guards().stationsOnly(store.getBarredArrivals());
-    }
-
-    /** The sides trains may not arrive by at a station; empty when it takes them from anywhere. */
-    public Set<Side> getBarredArrivals(TileKey tile)
-    {
-        Set<Side> barred = store.isStation(tile) ? store.getBarredArrivals(tile) : new LinkedHashSet<Side>();
-
-        if (barred.isEmpty()) return barred;
-
-        // Only sides that still exist: a stale one would count toward the menu's last-open-side rule, unseen.
-        barred.retainAll(arrivalSides(tile));
-
-        return barred;
-    }
-
-    /** Sets the sides trains may not arrive by at a station. */
-    public void setBarredArrivals(TileKey tile, Set<Side> barred)
-    {
-        store.setBarredArrivals(tile, barred);
-        touched();
-    }
-
-    /**
-     * The sides a train can arrive at a square by, from the split, in the build's order: a side no copy exists for
-     * cannot be restricted.
-     */
-    public List<Side> arrivalSides(TileKey tile)
-    {
-        return getStationIndex().arrivalSidesAt(tile);
-    }
-
-    /**
-     * The sides a train may have ARRIVED by (OB-204): `arrivalSides` less the barred ones, in the build's order.  The
-     * geometry is for the "Trains May Arrive" menu, which must offer a barred side to un-bar it.
-     */
-    public List<Side> unbarredArrivalSides(TileKey tile)
-    {
-        List<Side> sides = new ArrayList<>(arrivalSides(tile));
-
-        sides.removeAll(getBarredArrivals(tile));
-
-        // Every side barred (a diagram edit can do it): the geometry, not an empty list
-        return sides.isEmpty() ? arrivalSides(tile) : sides;
-    }
-
-    /** The diagram's name for a running Point: a split tile's copies share the base name its caption carries. */
-    public String baseNameOf(String pointName)
-    {
-        return pointName == null ? null : getStationIndex().baseNameOf(pointName);
-    }
-
     // Emitted Point name to caption, asked on every feedback event; dropped on rebuild.  Volatile: the feedback thread
     // reads it while the event thread replaces it.
     volatile StationIndex stationIndex;
+
+    /** Stations: their flags, presets, train lists and point properties, and the names the build gives them. */
+    public SetupStations stations()
+    {
+        return setupStations;
+    }
 
     /** The translation between squares and their Points, derived once per setup change so answers cannot disagree. */
     public StationIndex getStationIndex()
@@ -2112,118 +2065,6 @@ public class AutonomySession
         return derived;
     }
 
-    /**
-     * Every copy of a station and which way a train on it would face, in build order; the first copy may be one that
-     * cannot leave.  Empty with no setup or when not a Point.
-     */
-    public Map<String, Side> facingsFor(TileKey tile)
-    {
-        return getStationIndex().facingsAt(tile);
-    }
-
-    /**
-     * Whether two Points were built from one square (copies facing apart are no journey).  Asked here: the running
-     * layout's obvious key, the sensor, is shared by a station and its approach guard.
-     */
-    public boolean sameSquare(String a, String b)
-    {
-        if (a == null || b == null) return false;
-
-        return a.equals(b) || getStationIndex().sameSquare(a, b);
-    }
-
-    /** Every running Point that stands for one square of the diagram, by its caption, in emission order. */
-    public List<String> pointNamesFor(String baseName)
-    {
-        return getStationIndex().pointNamesFor(baseName);
-    }
-
-    /** The square a running Point stands on, split copies included; null if this setup never emitted that name. */
-    public TileKey tileForPointName(String pointName)
-    {
-        return getStationIndex().squareOf(pointName);
-    }
-
-    /** The BASE name the build gives a square's Point, not the authored name; null when the square is not a Point. */
-    public String pointNameForTile(TileKey tile)
-    {
-        return getStationIndex().nameOf(tile);
-    }
-
-    /** What to call a square in front of the user: its authored name, then its sensor, then where it is. */
-    public String describeTile(TileKey tile)
-    {
-        String named = store == null ? null : store.getPointName(tile);
-
-        if (named != null && !named.trim().isEmpty()) return named.trim();
-
-        LayoutDiagramComponent component = getGraph() == null ? null : getGraph().getTiles().get(tile);
-
-        return component != null && component.isFeedback()
-            ? "s88 " + component.getRawAddress() : tile.getX() + "," + tile.getY();
-    }
-
-    /**
-     * Squares where a train may turn around, emitted as several Points each: a TERMINUS station (as one Point it would
-     * block every path through it), and anything marked CAN REVERSE.
-     */
-    public Set<TileKey> reversibleTiles()
-    {
-        return pointsWhere(this::isTurnAround);
-    }
-
-    public Set<TileKey> parkingTiles()
-    {
-        return pointsWhere(this::isParking);
-    }
-
-    /** Whether every train arriving here must turn around, rather than merely being able to. */
-    public boolean isMustTurnAround(TileKey tile)
-    {
-        return Boolean.TRUE.equals(getPointProperty(tile, AutonomyBuilder.MUST_REVERSE));
-    }
-
-    /** Whether `mayTurnTiles` holds this square, asked without building the set. */
-    public boolean isMayTurn(TileKey tile)
-    {
-        return reducer != null && reducer.getPoints().containsKey(tile) && isTurnAround(tile) && !isMustTurnAround(tile);
-    }
-
-    /** Where a run may change direction: reversible minus compulsory; one source for the path test and reachability. */
-    public Set<TileKey> mayTurnTiles()
-    {
-        Set<TileKey> out = new LinkedHashSet<>(reversibleTiles());
-        out.removeAll(mandatoryTurnTiles());
-        return out;
-    }
-
-    /**
-     * The stations autonomy never chooses (OB-195), by the square's clauses of `Layout.isSendableDestination`:
-     * `isAutoDestination` (**Can Be Chosen in Full Autonomy**) and `isActive`.  `isMustTurnAround` is not a clause.
-     */
-    public Set<TileKey> stationsAutonomyWillNotChoose()
-    {
-        // The runtime's clauses only (OB-195): `isMustTurnAround` decides no destination.  Shut counts too:
-        // `isSendableDestination` requires `isActive()`.
-        return pointsWhere(tile -> store.isStation(tile)
-            && (Boolean.FALSE.equals(getPointProperty(tile, "active")) || !isAutoDestination(tile)));
-    }
-
-    /** The stations autonomy leaves alone that a person can still drive to: manual-only, not shut. */
-    public Set<TileKey> manualOnlyStations()
-    {
-        Set<TileKey> out = new LinkedHashSet<>(stationsAutonomyWillNotChoose());
-
-        out.removeAll(guards().shutTiles());
-
-        return out;
-    }
-
-    public Set<TileKey> mandatoryTurnTiles()
-    {
-        return pointsWhere(this::isMustTurnAround);
-    }
-
     /** The build's squares that pass a test, in the build's order; empty before a build. */
     Set<TileKey> pointsWhere(Predicate<TileKey> wanted)
     {
@@ -2239,144 +2080,6 @@ public class AutonomySession
         return out;
     }
 
-    /**
-     * Whether trains may turn around on this square, reading the older "terminus" and "reversing" keys too, or an older
-     * setup would lose its termini at the first rebuild.  The first edit writes the new spelling.
-     */
-    public boolean isTurnAround(TileKey tile)
-    {
-        if (isMustTurnAround(tile)) return true;
-
-        if (Boolean.TRUE.equals(getPointProperty(tile, AutonomyBuilder.CAN_REVERSE))) return true;
-
-        // A terminus turns trains only while the square is a station; the flag is kept for promotion
-        if (store.isStation(tile) && Boolean.TRUE.equals(getPointProperty(tile, "terminus"))) return true;
-
-        // A non-station "reversing" point turned trains on the way past
-        return Boolean.TRUE.equals(getPointProperty(tile, "reversing")) && !store.isStation(tile);
-    }
-
-    /** Whether this station is a parking berth: never chosen by autonomy, never routed through. */
-    public boolean isParking(TileKey tile)
-    {
-        if (!store.isStation(tile)) return false;
-
-        // The switch as stored now (written only when off), then the older "parking", then a reversing STATION
-        if (Boolean.FALSE.equals(getPointProperty(tile, AutonomyBuilder.AUTO_DESTINATION))) return true;
-
-        if (Boolean.TRUE.equals(getPointProperty(tile, AutonomyBuilder.PARKING))) return true;
-
-        return Boolean.TRUE.equals(getPointProperty(tile, "reversing"));
-    }
-
-    /** Whether full autonomy may choose this station: the switch the user sees. */
-    public boolean isAutoDestination(TileKey tile)
-    {
-        return !isParking(tile);
-    }
-
-    /** Sets whether autonomy may choose this station, clearing the two older spellings of the same idea. */
-    public void setAutoDestination(TileKey tile, boolean on)
-    {
-        setPointProperty(tile, AutonomyBuilder.AUTO_DESTINATION, on ? null : Boolean.FALSE);
-        setPointProperty(tile, AutonomyBuilder.PARKING, null);
-        setPointProperty(tile, "reversing", null);
-    }
-
-    /**
-     * Whether this square is a stop-only station: in service, trains stop here and none may run through (FR-111).  An
-     * old station reads false with no conversion, as the setting is stored only when off.
-     */
-    public boolean isStopOnly(TileKey tile)
-    {
-        return store.isStation(tile) && !Boolean.FALSE.equals(getPointProperty(tile, "active"))
-            && Boolean.FALSE.equals(getPointProperty(tile, Point.RUN_THROUGH));
-    }
-
-    /**
-     * Sets the two boxes of a square's use (FR-111): both ticked a station, only `stops` a stop-only station, only
-     * `runsThrough` a pass-through, neither Nothing Can Pass, which leaves what the square is alone so that ticking a
-     * box again brings it back.  Names nothing: a square becoming a station needs its name set first by whoever asks.
-     *
-     * @param tile the square, a sensor where `stops` is set
-     */
-    public void setStopsAndRunsThrough(TileKey tile, boolean stops, boolean runsThrough)
-    {
-        if (!stops && !runsThrough)
-        {
-            setPointProperty(tile, "active", Boolean.FALSE);
-
-            return;
-        }
-
-        setStation(tile, stops);
-
-        setPointProperty(tile, "active", null);
-
-        setPointProperty(tile, Point.RUN_THROUGH, runsThrough ? null : Boolean.FALSE);
-    }
-
-    /** Sets everything a preset names (FR-176); a square becoming a station must already have a name. */
-    public void applyPreset(TileKey tile, StationPreset preset)
-    {
-        setStopsAndRunsThrough(tile, preset.stops, preset.runsThrough);
-        if (preset.fullAutonomy != null) setAutoDestination(tile, preset.fullAutonomy);
-        setTurning(tile, preset.may, preset.must);
-    }
-
-    /** The turning answer, clearing both flags and writing only what is meant, so "may" and "must" agree. */
-    public void setTurning(TileKey tile, boolean may, boolean must)
-    {
-        setPointFlag(tile, AutonomyBuilder.CAN_REVERSE, may && !must);
-        setPointProperty(tile, AutonomyBuilder.MUST_REVERSE, must ? Boolean.TRUE : null);
-    }
-
-    /** Opens or shuts one side of a station to arriving trains, stored as barred sides. */
-    public void setArrivalAllowed(TileKey tile, Side side, boolean allowed)
-    {
-        Set<Side> barred = new LinkedHashSet<>(getBarredArrivals(tile));
-        if (allowed) barred.remove(side);
-        else barred.add(side);
-        setBarredArrivals(tile, barred);
-    }
-
-    /** Why this number cannot be stored under this key, or null: maximum train length floors at 0 (`Layout.fromJSON`). */
-    private static String whyNotThisNumber(String key, int value)
-    {
-        if ("maxTrainLength".equals(key) && value < 0) return I18n.t("autosetup.ui.errorMaxTrainLengthNegative");
-        return null;
-    }
-
-    /** Stores a whole-number point property, `unset` as nothing; returns why it was refused, or null. */
-    public String setPointNumber(TileKey tile, String key, int value, int unset)
-    {
-        String refused = whyNotThisNumber(key, value);
-        if (refused == null) setPointProperty(tile, key, value == unset ? null : value);
-        return refused;
-    }
-
-    /** The speed multiplier as a percentage; the model stores a factor in (0, 2] and refuses anything else. */
-    public int getSpeedPercent(TileKey tile)
-    {
-        Object stored = getPointProperty(tile, "speedMultiplier");
-        return stored instanceof Number ? (int) Math.round(((Number) stored).doubleValue() * 100) : 100;
-    }
-
-    /** Sets the speed multiplier as a percentage, 100% as nothing; returns why it was refused, or null. */
-    public String setSpeedPercent(TileKey tile, int percent)
-    {
-        if (percent <= 0 || percent > 200) return I18n.t("autolayout.ui.errorInvalidSpeedMultiplier");
-        setPointProperty(tile, "speedMultiplier", percent == 100 ? null : percent / 100.0);
-        return null;
-    }
-
-    /** Which locomotive calls this point home, or null; one, as Point.homeLoc is a single String. */
-    public String getHome(TileKey tile)
-    {
-        Object stored = getPointProperty(tile, "home");
-        return stored instanceof String && !((String) stored).trim().isEmpty() ? (String) stored : null;
-    }
-
     /** Which trains a square's list applies to (FR-111); the three share one list. */
     public enum WhichTrains
     {
@@ -2388,216 +2091,9 @@ public class AutonomySession
         WHITELIST
     }
 
-    /** @return which trains this square lets in; a square with no list in force reads ALL */
-    public WhichTrains getWhichTrains(TileKey tile)
-    {
-        return whichIn(listOf(tile));
-    }
-
-    /** @return this square's one list of locomotives, by name, whichever of the three is chosen */
-    public List<String> getTrainList(TileKey tile)
-    {
-        return listIn(listOf(tile));
-    }
-
-    /** Whether this square's Allowed trains differ by arrival side or by stopping and running through (FR-260). */
-    public boolean hasTrainsBySide(TileKey tile)
-    {
-        return getPointProperty(tile, Point.TRAINS_BY_SIDE) instanceof JSONObject;
-    }
-
-    /**
-     * Which trains may stop, or run through, arriving by a side (FR-260).  Without cells per side the one list reads
-     * as it always has: on a station it bars stopping and every train runs through; elsewhere it bars running through.
-     */
-    public WhichTrains getWhichTrains(TileKey tile, Side side, boolean through)
-    {
-        return whichIn(cellAt(tile, side, through));
-    }
-
-    /** @return one cell's list, by name, whichever of the three it chooses */
-    public List<String> getTrainList(TileKey tile, Side side, boolean through)
-    {
-        return listIn(cellAt(tile, side, through));
-    }
-
-    /**
-     * Sets one cell, keeping the others.  Cells that read as one list are written as it, without the grid, so a setup
-     * whose cells agree saves as an older build reads it.
-     */
-    public void setWhichTrains(TileKey tile, Side side, boolean through, WhichTrains which, Collection<String> names)
-    {
-        List<Side> sides = new ArrayList<>(getStationIndex().arrivalSidesAt(tile));
-        if (!sides.contains(side)) sides.add(side);
-        JSONObject grid = new JSONObject();
-        for (Side each : sides)
-        {
-            grid.put(each.name(), new JSONObject().put(Point.STOP, cellAt(tile, each, false))
-                .put(Point.THROUGH, cellAt(tile, each, true)));
-        }
-        grid.getJSONObject(side.name()).put(through ? Point.THROUGH : Point.STOP, cellOf(which, names));
-        storeGrid(tile, grid);
-    }
-
-    /**
-     * What this square's Allowed trains mean, for squares to compare: the one choice, or each cell's choice and set
-     * (a list kept under All reads nothing, nor a non-station's Stop column), so grids that mean the same compare equal.
-     */
-    public Object trainsRule(TileKey tile)
-    {
-        if (!hasTrainsBySide(tile)) return getWhichTrains(tile);
-        Map<String, List<Object>> rule = new LinkedHashMap<>();
-        for (Side side : arrivalSides(tile))
-        {
-            List<Object> cells = new ArrayList<>();
-            for (boolean through : store.isStation(tile) ? new boolean[] {false, true} : new boolean[] {true})
-            {
-                WhichTrains which = getWhichTrains(tile, side, through);
-                cells.add(which);
-                cells.add(which == WhichTrains.ALL ? Collections.emptySet() : new HashSet<>(getTrainList(tile, side, through)));
-            }
-            rule.put(side.name(), cells);
-        }
-        return rule;
-    }
-
-    /** A grid, or the one list where its cells read as one. */
-    void storeGrid(TileKey tile, JSONObject grid)
-    {
-        boolean station = store.isStation(tile);
-        JSONObject one = grid.getJSONObject(grid.keys().next()).getJSONObject(station ? Point.STOP : Point.THROUGH);
-        boolean uniform = true;
-        for (String each : grid.keySet())
-        {
-            JSONObject row = grid.getJSONObject(each);
-            uniform &= sameCell(row.getJSONObject(Point.THROUGH), station ? new JSONObject() : one)
-                && (!station || sameCell(row.getJSONObject(Point.STOP), one));
-        }
-
-        JSONObject base = cellOf(whichIn(one), listIn(one));
-        if (uniform) for (String key : LIST_KEYS) setPointProperty(tile, key, base.opt(key));
-        setPointProperty(tile, Point.TRAINS_BY_SIDE, uniform ? null : grid);
-    }
-
-    /** One cell, a copy: the grid's, or else the one list as it reads there. */
-    private JSONObject cellAt(TileKey tile, Side side, boolean through)
-    {
-        Object grid = getPointProperty(tile, Point.TRAINS_BY_SIDE);
-        JSONObject row = grid instanceof JSONObject ? ((JSONObject) grid).optJSONObject(side.name()) : null;
-        JSONObject cell = row == null ? null : row.optJSONObject(through ? Point.THROUGH : Point.STOP);
-
-        if (cell != null) return new JSONObject(cell.toString());
-        return through && store.isStation(tile) ? new JSONObject() : listOf(tile);
-    }
-
-    private static boolean sameCell(JSONObject one, JSONObject other)
-    {
-        return whichIn(one) == whichIn(other)
-            && (whichIn(one) == WhichTrains.ALL || new HashSet<>(listIn(one)).equals(new HashSet<>(listIn(other))));
-    }
-
-    /** Replaces this square's one list, under whichever of the three is chosen. */
-    public void setTrainList(TileKey tile, Collection<String> names)
-    {
-        storeTrains(tile, getWhichTrains(tile), names);
-    }
-
-    /**
-     * Chooses which trains this square lets in, keeping its one list: All keeps it under a key the build leaves out and
-     * an older build does not read, so a list held back is never a list in force.  Blacklist with an empty list reads
-     * All again, as nothing distinguishes the two; a window asks for a list first.
-     */
-    public void setWhichTrains(TileKey tile, WhichTrains which)
-    {
-        storeTrains(tile, which, getTrainList(tile));
-    }
-
-    /** Chooses which trains this square lets in and its list, together. */
-    public void setWhichTrains(TileKey tile, WhichTrains which, Collection<String> names)
-    {
-        storeTrains(tile, which, names);
-    }
-
-    /** The one list; a grid per side keeps its other column, the cells the one list stands for set to it (FR-260). */
-    private void storeTrains(TileKey tile, WhichTrains which, Collection<String> names)
-    {
-        JSONObject cell = cellOf(which, names);
-        for (String key : LIST_KEYS) setPointProperty(tile, key, cell.opt(key));
-        Object grid = getPointProperty(tile, Point.TRAINS_BY_SIDE);
-        if (!(grid instanceof JSONObject)) return;
-        JSONObject kept = new JSONObject(grid.toString());
-        for (String side : kept.keySet())
-        {
-            kept.getJSONObject(side).put(store.isStation(tile) ? Point.STOP : Point.THROUGH, new JSONObject(cell.toString()));
-        }
-        storeGrid(tile, kept);
-    }
-
     /** The keys a list is written under, the square's one list and each cell per side alike. */
-    private static final List<String> LIST_KEYS =
+    static final List<String> LIST_KEYS =
         Arrays.asList("excludedLocs", Point.EXCLUDED_LOCS_MODE, AutonomyBuilder.REMEMBERED_LOCS);
-
-    /** A list in its keys: All keeps it under a key the build leaves out, so a list held back is never in force. */
-    private static JSONObject cellOf(WhichTrains which, Collection<String> names)
-    {
-        JSONArray listed = names == null || names.isEmpty() ? null : new JSONArray(names);
-        JSONObject cell = new JSONObject();
-        String key = which == WhichTrains.ALL ? AutonomyBuilder.REMEMBERED_LOCS : "excludedLocs";
-        if (listed != null) cell.put(key, listed);
-        if (which == WhichTrains.WHITELIST) cell.put(Point.EXCLUDED_LOCS_MODE, Point.ALLOW_ONLY_LISTED);
-
-        return cell;
-    }
-
-    /** The square's one list in its keys, a copy. */
-    private JSONObject listOf(TileKey tile)
-    {
-        JSONObject out = new JSONObject();
-
-        for (String key : LIST_KEYS) out.putOpt(key, getPointProperty(tile, key));
-        return new JSONObject(out.toString());
-    }
-
-    private static WhichTrains whichIn(JSONObject cell)
-    {
-        if (Point.ALLOW_ONLY_LISTED.equals(cell.opt(Point.EXCLUDED_LOCS_MODE))) return WhichTrains.WHITELIST;
-        return namesUnder(cell, "excludedLocs").isEmpty() ? WhichTrains.ALL : WhichTrains.BLACKLIST;
-    }
-
-    private static List<String> listIn(JSONObject cell)
-    {
-        List<String> inForce = namesUnder(cell, "excludedLocs");
-        return !inForce.isEmpty() || whichIn(cell) != WhichTrains.ALL
-            ? inForce : namesUnder(cell, AutonomyBuilder.REMEMBERED_LOCS);
-    }
-
-    /** The names stored under a key of a list, in order; empty where there are none. */
-    private static List<String> namesUnder(JSONObject cell, String key)
-    {
-        List<String> out = new ArrayList<>();
-
-        Object value = cell.opt(key);
-
-        if (value instanceof JSONArray)
-        {
-            for (Object name : (JSONArray) value)
-            {
-                if (name instanceof String) out.add((String) name);
-            }
-        }
-
-        return out;
-    }
-
-    /** Sets one of the three switches (CAN_REVERSE or PARKING), clearing the older spellings. */
-    public void setPointFlag(TileKey tile, String key, boolean on)
-    {
-        setPointProperty(tile, key, on ? Boolean.TRUE : null);
-
-        // Derived at build now; one left behind would outlive the switch that set it.
-        setPointProperty(tile, "terminus", null);
-        setPointProperty(tile, "reversing", null);
-    }
 
     /** The same, laid out like the track it came from, for looking at in the graph window. */
     public String buildConfigurationForInspection()
@@ -3323,12 +2819,6 @@ public class AutonomySession
         return globals;
     }
 
-    /** @return every stop-only station (`isStopOnly`): somewhere to stop, never a way through */
-    public Set<TileKey> stopOnlyTiles()
-    {
-        return pointsWhere(this::isStopOnly);
-    }
-
     /**
      * The editor's Test a Path from one square to another, or null where there is none: the search with the sets the
      * build reads, starting on the copies a train stands on, past no other copy of either end and throwing no switch two
@@ -3343,8 +2833,8 @@ public class AutonomySession
     /** The same, given `startingArrivals`, which builds the setup, so asked once for several searches. */
     public List<GraphReducer.ReducedEdge> testPath(TileKey from, TileKey to, Map<TileKey, Set<Side>> arrivals)
     {
-        return reducer == null ? null : reducer.findPath(from, to, mayTurnTiles(), mandatoryTurnTiles(), barredArrivals(),
-            guards().shutTiles(), stopOnlyTiles(), arrivals.get(from));
+        return reducer == null ? null : reducer.findPath(from, to, stations().mayTurnTiles(), stations().mandatoryTurnTiles(), stations().barredArrivals(),
+            guards().shutTiles(), stations().stopOnlyTiles(), arrivals.get(from));
     }
 
     /**
@@ -3359,26 +2849,18 @@ public class AutonomySession
     /** The same, given `startingArrivals`. */
     public List<GraphReducer.ReducedEdge> testPathForAutonomy(TileKey from, TileKey to, Map<TileKey, Set<Side>> arrivals)
     {
-        if (reducer == null || manualOnlyStations().contains(to)) return null;
+        if (reducer == null || stations().manualOnlyStations().contains(to)) return null;
 
-        Set<TileKey> noTurn = new HashSet<>(mandatoryTurnTiles());
+        Set<TileKey> noTurn = new HashSet<>(stations().mandatoryTurnTiles());
 
         noTurn.remove(to);
         noTurn.addAll(guards().shutTiles());
 
-        Set<TileKey> turnAtTheStart = isMayTurn(from) ? Collections.singleton(from)
+        Set<TileKey> turnAtTheStart = stations().isMayTurn(from) ? Collections.singleton(from)
             : Collections.<TileKey>emptySet();
 
-        return reducer.findPath(from, to, turnAtTheStart, mandatoryTurnTiles(), barredArrivals(), noTurn,
-            stopOnlyTiles(), arrivals.get(from));
-    }
-
-    /** Whether a square is an s88 sensor's: a click on it opens Station Settings (OB-472). */
-    public boolean isSensorSquare(TileKey tile)
-    {
-        LayoutDiagramComponent component = graph == null || tile == null ? null : graph.getTiles().get(tile);
-
-        return component != null && component.isFeedback();
+        return reducer.findPath(from, to, turnAtTheStart, stations().mandatoryTurnTiles(), stations().barredArrivals(), noTurn,
+            stations().stopOnlyTiles(), arrivals.get(from));
     }
 
     /**
@@ -3502,7 +2984,7 @@ public class AutonomySession
 
             if (train.getValue().length > 3 && train.getValue()[3] != null)
             {
-                setPointProperty(square, "arrivedAlong", new JSONArray((String) train.getValue()[3]));
+                stations().setPointProperty(square, "arrivedAlong", new JSONArray((String) train.getValue()[3]));
             }
         }
     }
@@ -3596,79 +3078,12 @@ public class AutonomySession
         return builder(trial, null);
     }
 
-    /** Renames a station; captions point at its square, so they follow. */
-    public void setPointName(TileKey tile, String name)
-    {
-        // Refused, the guard behind every door that asks `whyNotAPointName` first; stored and imported names pass.
-        String why = whyNotAPointName(name);
-
-        if (why != null) throw new IllegalArgumentException(why);
-
-        store.setPointName(tile, name);
-        touched();
-    }
-
-    /** Whether a square other than `except` already has this name, in any case (FR-120). */
-    public boolean isPointNameTaken(String name, TileKey except)
-    {
-        if (name == null || name.trim().isEmpty()) return false;
-
-        String wanted = name.trim();
-
-        for (TileKey tile : store.getNamedTiles())
-        {
-            if (tile.equals(except)) continue;
-
-            String other = store.getPointName(tile);
-
-            if (other != null && other.trim().equalsIgnoreCase(wanted)) return true;
-        }
-
-        return false;
-    }
-
-    /**
-     * Why a typed name may not be given to a square, or null: one ending in the builder's own heading ("Main
-     * (eastbound)") reads as another square's copy.  Only `StationIndex.endsWithAnArrivalHeading`'s form is refused.
-     */
-    public static String whyNotAPointName(String name)
-    {
-        if (!StationIndex.endsWithAnArrivalHeading(name)) return null;
-
-        return I18n.f("autosetup.ui.errorNameEndsWithAHeading", name.trim());
-    }
-
-    /** A typed name as stored: trimmed, without quotation marks, which the running layout drops. */
-    public static String asAName(String typed)
-    {
-        return typed.replace("\"", "").trim();
-    }
-
-    /** Why a typed name may not go on this square, as unusable or as another square's (FR-120), or null. */
-    public String whyNotNamed(TileKey tile, String name)
-    {
-        String refused = whyNotAPointName(name);
-        if (refused == null && isPointNameTaken(name, tile)) refused = I18n.f("autosetup.ui.errorPointNameTaken", name.trim());
-        return refused;
-    }
-
-    public void setStation(TileKey tile, boolean station)
-    {
-        // A demoted square keeps its station settings (maximum train length, caption, barred arrivals, guards, the old
-        // "terminus" flag) for promotion, ignored where read while it is not a station (OB-291).
-        store.setStation(tile, station);
-
-        // Not unavailable-while-occupied, which stays in force on any square.
-
-        touched();
-    }
-
     /** The name of the locomotive this configuration puts on a square (see `nameOfPlacedLocomotive`), or null. */
     public String getLocomotiveNameAt(TileKey tile)
     {
         if (tile == null) return null;
 
-        return nameOfPlacedLocomotive(getPointProperty(tile, "loc"));
+        return nameOfPlacedLocomotive(stations().getPointProperty(tile, "loc"));
     }
 
     /** Whether this square can hold a name: only a Point of the reduced graph has one (MT-313). */
@@ -3682,19 +3097,19 @@ public class AutonomySession
     {
         if (name == null)
         {
-            setPointProperty(tile, "loc", null);
+            stations().setPointProperty(tile, "loc", null);
 
             // The facing, arrival side and road described the train, not the square, and would pass to the next one.
-            setPointProperty(tile, AutonomyBuilder.FACING, null);
+            stations().setPointProperty(tile, AutonomyBuilder.FACING, null);
 
-            setPointProperty(tile, "arrivedFrom", null);
+            stations().setPointProperty(tile, "arrivedFrom", null);
 
-            setPointProperty(tile, "arrivedAlong", null);
+            stations().setPointProperty(tile, "arrivedAlong", null);
 
             return;
         }
 
-        Object existing = getPointProperty(tile, "loc");
+        Object existing = stations().getPointProperty(tile, "loc");
 
         // The settings of the train standing here belong to it: a different train starts from none (FR-160).
         JSONObject loc = existing instanceof JSONObject && name.equals(nameOfPlacedLocomotive(existing))
@@ -3705,13 +3120,13 @@ public class AutonomySession
         // And off every other square: a train at two Points invalidates the WHOLE running layout.
         forgetPlacementsElsewhere(tile, name, loc);
 
-        setPointProperty(tile, "loc", loc);
+        stations().setPointProperty(tile, "loc", loc);
 
         // A new occupant does not inherit the old one's tail; the doors that know the side write it after this.
         if (!name.equals(nameOfPlacedLocomotive(existing)))
         {
-            setPointProperty(tile, "arrivedFrom", null);
-            setPointProperty(tile, "arrivedAlong", null);
+            stations().setPointProperty(tile, "arrivedFrom", null);
+            stations().setPointProperty(tile, "arrivedAlong", null);
         }
     }
 
@@ -3903,7 +3318,7 @@ public class AutonomySession
 
         for (LocomotiveLeftOut one : leftOut)
         {
-            String where = describeTile(one.square);
+            String where = stations().describeTile(one.square);
 
             String what;
 
@@ -4021,7 +3436,7 @@ public class AutonomySession
         //
         // the onward side (MT-125); the arrival side on a turn-around square (OB-145); the plain copy first; nothing on
         // a square emitted whole.
-        Set<Side> out = new LinkedHashSet<>(facingsFor(tile).values());
+        Set<Side> out = new LinkedHashSet<>(stations().facingsFor(tile).values());
 
         return new ArrayList<>(out);
     }
@@ -4056,7 +3471,7 @@ public class AutonomySession
     {
         if (running == null || tile == null) return false;
 
-        for (String name : facingsFor(tile).keySet())
+        for (String name : stations().facingsFor(tile).keySet())
         {
             Point point = running.getPoint(name);
 
@@ -4087,7 +3502,7 @@ public class AutonomySession
     {
         if (target == null) return null;
 
-        Map<String, Side> copies = facingsFor(target);
+        Map<String, Side> copies = stations().facingsFor(target);
 
         if (copies.isEmpty()) return null;
 
@@ -4253,7 +3668,7 @@ public class AutonomySession
     {
         if (running == null || fromPoint == null || target == null) return null;
 
-        Map<String, Side> copies = facingsFor(target);
+        Map<String, Side> copies = stations().facingsFor(target);
 
         if (copies.isEmpty()) return null;
 
@@ -4417,7 +3832,7 @@ public class AutonomySession
      */
     public void setArrivedFrom(TileKey tile, String side)
     {
-        setPointProperty(tile, "arrivedFrom", side);
+        stations().setPointProperty(tile, "arrivedFrom", side);
     }
 
     /**
@@ -4426,13 +3841,13 @@ public class AutonomySession
      */
     public void setArrivedAlong(TileKey tile, String road)
     {
-        setPointProperty(tile, "arrivedAlong", road == null ? null : new JSONArray(road));
+        stations().setPointProperty(tile, "arrivedAlong", road == null ? null : new JSONArray(road));
     }
 
     /** The recorded road as a JSON array string, or null. */
     public String getArrivedAlong(TileKey tile)
     {
-        Object value = getPointProperty(tile, "arrivedAlong");
+        Object value = stations().getPointProperty(tile, "arrivedAlong");
 
         return value == null ? null : value.toString();
     }
@@ -4443,7 +3858,7 @@ public class AutonomySession
      */
     public String getArrivedFrom(TileKey tile)
     {
-        Object value = getPointProperty(tile, "arrivedFrom");
+        Object value = stations().getPointProperty(tile, "arrivedFrom");
 
         return value == null ? null : value.toString();
     }
@@ -4465,7 +3880,7 @@ public class AutonomySession
      * @return the side its front faces, or null when nobody has said and nothing has run
      */    public Side getFacing(TileKey tile)
     {
-        Object value = getPointProperty(tile, AutonomyBuilder.FACING);
+        Object value = stations().getPointProperty(tile, AutonomyBuilder.FACING);
 
         if (value == null) return null;
 
@@ -4534,7 +3949,7 @@ public class AutonomySession
     /** Records which way the locomotive on this square is pointing (`facing` null to forget). */
     public void setFacing(TileKey tile, Side facing)
     {
-        setPointProperty(tile, AutonomyBuilder.FACING, facing == null ? null : facing.name());
+        stations().setPointProperty(tile, AutonomyBuilder.FACING, facing == null ? null : facing.name());
     }
 
     /**
@@ -4612,7 +4027,7 @@ public class AutonomySession
     {
         if (locomotive == null) return null;
 
-        Object loc = getPointProperty(tile, "loc");
+        Object loc = stations().getPointProperty(tile, "loc");
 
         String standing = loc instanceof JSONObject ? ((JSONObject) loc).optString("name", null) : null;
 
@@ -4634,7 +4049,7 @@ public class AutonomySession
 
                 if (!tile.equals(getStationIndex().squareOf(point.getName()))) continue;
 
-                Side onThisCopy = facingsFor(tile).get(point.getName());
+                Side onThisCopy = stations().facingsFor(tile).get(point.getName());
 
                 if (onThisCopy != null) return onThisCopy.name();
             }
@@ -4645,7 +4060,7 @@ public class AutonomySession
 
         if (!locomotive.equals(standing)) return null;
 
-        Object facing = getPointProperty(tile, AutonomyBuilder.FACING);
+        Object facing = stations().getPointProperty(tile, AutonomyBuilder.FACING);
 
         return facing instanceof String ? (String) facing : null;
     }
@@ -4709,7 +4124,7 @@ public class AutonomySession
         {
             if (store.getExcludedPages().contains(tile.getPage())) continue;
 
-            Object home = getPointProperty(tile, "home");
+            Object home = stations().getPointProperty(tile, "home");
 
             if (home == null || home.toString().trim().isEmpty()) continue;
 
@@ -4789,7 +4204,7 @@ public class AutonomySession
 
         for (Map.Entry<TileKey, String> placed : placedLocomotives().entrySet())
         {
-            Object loc = getPointProperty(placed.getKey(), "loc");
+            Object loc = stations().getPointProperty(placed.getKey(), "loc");
 
             if (loc instanceof JSONObject && placed.getValue() != null)
             {
@@ -4812,7 +4227,7 @@ public class AutonomySession
 
             writePointProperty(home.getKey(), "loc", loc);
 
-            Side facing = sideNamed(getPointProperty(home.getKey(), AutonomyBuilder.HOME_FACING));
+            Side facing = sideNamed(stations().getPointProperty(home.getKey(), AutonomyBuilder.HOME_FACING));
 
             if (facing == null && fallbackFacings != null) facing = fallbackFacings.get(home.getKey());
 
@@ -4871,54 +4286,6 @@ public class AutonomySession
         return tilesWhere((key, point) -> namedLocomotiveOn(point) != null);
     }
 
-    /**
-     * Sets one of a Point's operational properties in the active configuration, under the key parseAuto reads
-     * (terminus, reversing, active, maxTrainLength, speedMultiplier, priority, home, excludedLocs, excludedLocsMode);
-     * a null value removes it.
-     */
-    public void setPointProperty(TileKey tile, String key, Object value)
-    {
-        writePointProperty(tile, key, value);
-
-        // The split names are computed from these properties; this does not rebuild.
-        deriveStationIndex();
-    }
-
-    /**
-     * {@link #updateStoredRecord} for the preset speed: 0 removes it, so a load gives the layout's default.
-     *
-     * @return true when a stored speed was changed
-     */
-    public boolean updateStoredSpeed(String locomotive, int speed)
-    {
-        return updateStoredRecord(locomotive, "speed", speed > 0 ? speed : null);
-    }
-
-    /**
-     * Puts a value saved for a locomotive (its Settings window, Save Current Speed as Preset) over the stale copy an
-     * old-format setup keeps of a standing train under `key` (as `Point.toJSON` names it), which a load would otherwise
-     * read back.  Every configuration is walked, excluded pages included; a record that stores no such key, or already
-     * stores this value, is left alone.
-     *
-     * @param value the value, or null to remove the key, which a load reads as "keep the train's own"
-     */
-    public boolean updateStoredRecord(String locomotive, String key, Object value)
-    {
-        boolean changed = false;
-
-        for (String name : store.getConfigurationNames())
-        {
-            JSONObject configuration = store.getConfiguration(name);
-            JSONObject points = configuration == null ? null : configuration.optJSONObject("points");
-
-            changed |= SetupRepairs.updateRecordInPoints(points, locomotive, key, value);
-        }
-
-        if (changed) dirty = true;
-
-        return changed;
-    }
-
     /** The write alone, for a caller making several and re-deriving once. */
     void writePointProperty(TileKey tile, String key, Object value)
     {
@@ -4940,22 +4307,6 @@ public class AutonomySession
         else points.getJSONObject(id).put(key, value);
 
         dirty = true;
-    }
-
-    /** @return the stored value, or null when this Point has no such property */
-    public Object getPointProperty(TileKey tile, String key)
-    {
-        JSONObject points = activeSection("points");
-
-        if (points == null) return null;
-
-        String id = tile.toString();
-
-        if (!points.has(id)) return null;
-
-        JSONObject point = points.getJSONObject(id);
-
-        return point.has(key) ? point.get(key) : null;
     }
 
     public void setPageExcluded(String page, boolean excluded)
@@ -5020,6 +4371,11 @@ public class AutonomySession
         dirty = true;
 
         rebuild();
+    }
+
+    void noteEdited()
+    {
+        dirty = true;
     }
 
     /**

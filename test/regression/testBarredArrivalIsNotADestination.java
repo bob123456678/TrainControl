@@ -51,14 +51,14 @@ public class testBarredArrivalIsNotADestination
     {
         TileKey platform = twoEndedStation();
 
-        java.util.List<TilePorts.Side> sides = session.arrivalSides(platform);
+        java.util.List<TilePorts.Side> sides = session.stations().arrivalSides(platform);
 
         assertEquals(sides.size(), 2,
             "the fixture must be reachable from two sides or this test proves nothing - got " + sides);
 
         TilePorts.Side barred = sides.get(0);
 
-        session.setBarredArrivals(platform,
+        session.stations().setBarredArrivals(platform,
             new java.util.LinkedHashSet<>(java.util.Arrays.asList(barred)));
 
         org.json.JSONObject built =
@@ -97,18 +97,18 @@ public class testBarredArrivalIsNotADestination
     {
         TileKey platform = twoEndedStation();
 
-        java.util.List<TilePorts.Side> sides = session.arrivalSides(platform);
+        java.util.List<TilePorts.Side> sides = session.stations().arrivalSides(platform);
 
         TilePorts.Side side = sides.get(0);
 
-        session.setBarredArrivals(platform,
+        session.stations().setBarredArrivals(platform,
             new java.util.LinkedHashSet<>(java.util.Arrays.asList(side)));
 
-        assertTrue(session.getBarredArrivals(platform).contains(side), "the bar did not take");
+        assertTrue(session.stations().getBarredArrivals(platform).contains(side), "the bar did not take");
 
-        session.setBarredArrivals(platform, new java.util.LinkedHashSet<TilePorts.Side>());
+        session.stations().setBarredArrivals(platform, new java.util.LinkedHashSet<TilePorts.Side>());
 
-        assertFalse(session.getBarredArrivals(platform).contains(side),
+        assertFalse(session.stations().getBarredArrivals(platform).contains(side),
             "un-ticking the side left it barred, so the restriction cannot be undone from the menu "
             + "that set it");
     }
@@ -125,7 +125,7 @@ public class testBarredArrivalIsNotADestination
 
         TileKey platform = new TileKey("main", 2, 1);
 
-        session.setPointName(platform, "Bahnsteig");
+        session.stations().setPointName(platform, "Bahnsteig");
         session.getStore().setStation(platform, true);
 
         return platform;
@@ -162,11 +162,11 @@ public class testBarredArrivalIsNotADestination
     {
         TileKey platform = guardedTwoEndedStation();
 
-        java.util.List<TilePorts.Side> sides = session.arrivalSides(platform);
+        java.util.List<TilePorts.Side> sides = session.stations().arrivalSides(platform);
 
         assertEquals(sides.size(), 2, "the fixture must be reachable from two sides - got " + sides);
 
-        session.setBarredArrivals(platform,
+        session.stations().setBarredArrivals(platform,
             new java.util.LinkedHashSet<>(java.util.Arrays.asList(sides.get(0))));
 
         org.json.JSONObject built = new org.json.JSONObject(session.buildConfigurationForInspection());
@@ -238,12 +238,12 @@ public class testBarredArrivalIsNotADestination
 
         session.setHome(second, "BR 218");
 
-        assertNull(session.getPointProperty(first, "home"),
+        assertNull(session.stations().getPointProperty(first, "home"),
             "the locomotive is now the home of TWO squares. On the next load one of them is dropped "
             + "by iteration order, with a log line as the only notice - so an assignment the operator "
             + "made disappears and nothing says which (TD-8)");
 
-        assertEquals(session.getPointProperty(second, "home"), "BR 218",
+        assertEquals(session.stations().getPointProperty(second, "home"), "BR 218",
             "the home did not arrive at the square it was moved to");
 
         assertNull(session.homeElsewhere(second, "BR 218"),
@@ -269,12 +269,12 @@ public class testBarredArrivalIsNotADestination
         session.setHome(second, "V 200");
         session.setHome(third, "BR 218");
 
-        assertEquals(session.getPointProperty(second, "home"), "V 200",
+        assertEquals(session.stations().getPointProperty(second, "home"), "V 200",
             "moving one locomotive's home took another locomotive's with it");
 
-        assertEquals(session.getPointProperty(third, "home"), "BR 218");
+        assertEquals(session.stations().getPointProperty(third, "home"), "BR 218");
 
-        assertNull(session.getPointProperty(first, "home"));
+        assertNull(session.stations().getPointProperty(first, "home"));
     }
 
     /**
@@ -313,14 +313,14 @@ public class testBarredArrivalIsNotADestination
 
         for (TileKey tile : java.util.Arrays.asList(first, second, third))
         {
-            assertNull(session.getPointProperty(tile, "home"), tile + " kept its home");
+            assertNull(session.stations().getPointProperty(tile, "home"), tile + " kept its home");
         }
 
         // AND THE INDEX WAS RE-DERIVED.  A bulk path that skips it leaves the split names computed
         // from properties that have changed - which is what the single setter's own comment is about.
         session.setHome(first, "BR 218");
 
-        assertEquals(session.getPointProperty(first, "home"), "BR 218",
+        assertEquals(session.stations().getPointProperty(first, "home"), "BR 218",
             "the session stopped accepting homes after a bulk clear, so the clear left it in a state "
             + "the editor cannot use");
 
@@ -351,11 +351,11 @@ public class testBarredArrivalIsNotADestination
         session.placeLocomotive(first, "BR 218");
         session.placeLocomotive(second, "V 200");
 
-        session.setPointProperty(first, org.traincontrol.automationui.AutonomyBuilder.FACING, "N");
+        session.stations().setPointProperty(first, org.traincontrol.automationui.AutonomyBuilder.FACING, "N");
 
         assertEquals(session.tilesWithALocomotive().size(), 2, "precondition: two squares hold a train");
 
-        assertNotNull(session.getPointProperty(first, org.traincontrol.automationui.AutonomyBuilder.FACING),
+        assertNotNull(session.stations().getPointProperty(first, org.traincontrol.automationui.AutonomyBuilder.FACING),
             "precondition: one of them records a facing, which is the second property the clear writes");
 
         int cleared = session.clearEveryPlacement();
@@ -366,7 +366,7 @@ public class testBarredArrivalIsNotADestination
             "a square still holds a locomotive after clearing every one of them: "
             + session.tilesWithALocomotive());
 
-        assertNull(session.getPointProperty(first, org.traincontrol.automationui.AutonomyBuilder.FACING),
+        assertNull(session.stations().getPointProperty(first, org.traincontrol.automationui.AutonomyBuilder.FACING),
             "the facing was left behind, so the next locomotive placed there inherits the last one's "
             + "direction without being asked - which is what the single-square door is careful about");
 
@@ -399,11 +399,11 @@ public class testBarredArrivalIsNotADestination
     {
         TileKey platform = twoEndedStation();
 
-        java.util.List<TilePorts.Side> sides = session.arrivalSides(platform);
+        java.util.List<TilePorts.Side> sides = session.stations().arrivalSides(platform);
 
         assertEquals(sides.size(), 2, "the fixture must be reachable from two sides - got " + sides);
 
-        session.setBarredArrivals(platform, new java.util.LinkedHashSet<>(sides));
+        session.stations().setBarredArrivals(platform, new java.util.LinkedHashSet<>(sides));
 
         assertTrue(session.directions().shutStations().containsKey(platform),
             "barring every side did not shut the station, so nothing below tests anything");
@@ -439,8 +439,8 @@ public class testBarredArrivalIsNotADestination
 
         exporter.getStore().createConfiguration("Theirs", null);
         exporter.getStore().setActiveConfiguration("Theirs");
-        exporter.setStation(new TileKey("main", 2, 1), true);
-        exporter.setPointName(new TileKey("main", 2, 1), "Hauptbahnhof");
+        exporter.stations().setStation(new TileKey("main", 2, 1), true);
+        exporter.stations().setPointName(new TileKey("main", 2, 1), "Hauptbahnhof");
 
         org.json.JSONObject bundle = exporter.getStore().bundles().exportBundle("Theirs");
 
@@ -500,14 +500,14 @@ public class testBarredArrivalIsNotADestination
     {
         TileKey platform = twoEndedStation();
 
-        session.setPointProperty(platform,
+        session.stations().setPointProperty(platform,
             org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
 
-        java.util.List<TilePorts.Side> sides = session.arrivalSides(platform);
+        java.util.List<TilePorts.Side> sides = session.stations().arrivalSides(platform);
 
         assertEquals(sides.size(), 2, "the fixture must be reachable from two sides - got " + sides);
 
-        session.setBarredArrivals(platform,
+        session.stations().setBarredArrivals(platform,
             new java.util.LinkedHashSet<>(java.util.Arrays.asList(sides.get(0))));
 
         org.json.JSONObject built = new org.json.JSONObject(session.buildConfigurationForInspection());

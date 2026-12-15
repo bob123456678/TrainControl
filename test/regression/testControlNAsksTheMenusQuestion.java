@@ -155,8 +155,8 @@ public class testControlNAsksTheMenusQuestion
             TileKey here = new TileKey("main", 1, 1);
             TileKey other = new TileKey("main", 6, 1);
 
-            session.setStation(here, true);
-            session.setStation(other, true);
+            session.stations().setStation(here, true);
+            session.stations().setStation(other, true);
 
             // The other station's name on this station's square, and nowhere else - as a drag leaves it
             session.captions().setCaption(here, other);
@@ -178,7 +178,7 @@ public class testControlNAsksTheMenusQuestion
 
             // And it says the station is left off the diagram, which Yes does: this is its only name anywhere (OB-341)
             assertEquals(AutonomyEditorPanel.takeAnotherNameQuestionForTests(),
-                I18n.f("autosetup.ui.confirmTakeAnotherStationsOnlyName", session.describeTile(other), session.describeTile(here)),
+                I18n.f("autosetup.ui.confirmTakeAnotherStationsOnlyName", session.stations().describeTile(other), session.stations().describeTile(here)),
                 "the question does not say that Yes leaves the station shown nowhere");
 
             // And Yes still shows its own: the item is live, and asking is not refusing
@@ -211,8 +211,8 @@ public class testControlNAsksTheMenusQuestion
             TileKey here = new TileKey("main", 1, 1);
             TileKey other = new TileKey("main", 6, 1);
 
-            session.setStation(here, true);
-            session.setStation(other, true);
+            session.stations().setStation(here, true);
+            session.stations().setStation(other, true);
 
             // The other station's name on this station's square, and on the other page - its only one on this page
             session.getStore().setCaption(here, other);
@@ -231,7 +231,7 @@ public class testControlNAsksTheMenusQuestion
 
             // And it says only this page, since the station stays shown on the other (OB-341)
             assertEquals(AutonomyEditorPanel.takeAnotherNameQuestionForTests(),
-                I18n.f("autosetup.ui.confirmTakeAnotherStationsName", session.describeTile(other), session.describeTile(here)),
+                I18n.f("autosetup.ui.confirmTakeAnotherStationsName", session.stations().describeTile(other), session.stations().describeTile(here)),
                 "the question says more than that the station leaves this page");
 
             // Named on another square of this page too, through the store's door: not its only name
@@ -267,7 +267,7 @@ public class testControlNAsksTheMenusQuestion
             TileKey here = new TileKey("main", 1, 2);
             TileKey there = new TileKey("second", 3, 2);
 
-            session.setStation(station, true);
+            session.stations().setStation(station, true);
             session.getStore().setCaption(here, station);
             session.getStore().setCaption(there, station);
 
@@ -312,8 +312,8 @@ public class testControlNAsksTheMenusQuestion
             TileKey inside = new TileKey("main", 4, 2);
             TileKey outside = new TileKey("main", 9, 2);
 
-            session.setStation(station, true);
-            session.setPointName(station, "Hauptbahnhof");
+            session.stations().setStation(station, true);
+            session.stations().setPointName(station, "Hauptbahnhof");
             session.getStore().setCaption(new TileKey("main", 5, 2), station);
 
             AutonomyEditorPanel panel = new AutonomyEditorPanel(session, "main", () -> { });
@@ -384,7 +384,7 @@ public class testControlNAsksTheMenusQuestion
             TileKey station = new TileKey("main", 1, 1);
             TileKey track = new TileKey("main", 3, 1);
 
-            session.setStation(station, true);
+            session.stations().setStation(station, true);
 
             AutonomyEditorPanel panel = new AutonomyEditorPanel(session, "main", () -> { });
 
@@ -508,12 +508,12 @@ public class testControlNAsksTheMenusQuestion
             TileKey signal = new TileKey("main", 8, 1);
             TileKey track = new TileKey("main", 3, 1);
 
-            session.setStation(station, true);
-            session.setPointName(station, "Hauptbahnhof");
+            session.stations().setStation(station, true);
+            session.stations().setPointName(station, "Hauptbahnhof");
 
             AutonomyEditorPanel panel = new AutonomyEditorPanel(session, "main", () -> { });
 
-            String stop = I18n.f("autosetup.ui.menuClearStationHereNamed", session.describeTile(station));
+            String stop = I18n.f("autosetup.ui.menuClearStationHereNamed", session.stations().describeTile(station));
 
             // The control: plain track with no caption on it has nothing to stop
             assertFalse(itemNames(panel.buildTileMenu(track, null)).contains(stop),

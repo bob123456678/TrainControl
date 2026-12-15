@@ -72,7 +72,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
         // A station's capacity, not a track length: `maxTrainLength` is the longest train a STATION holds,
         // `tileLengths` is how long a piece of TRACK is.  Reading one as the other cost every imported station its
         // limit and gave squares a track length nobody measured.
-        assertEquals(session.getPointProperty(tile, "maxTrainLength"), 240,
+        assertEquals(session.stations().getPointProperty(tile, "maxTrainLength"), 240,
             "the station's own length limit did not come across, so autonomy will send a train of "
             + "any length onto it");
 
@@ -219,7 +219,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
 
         TileKey tile = onMain(1, 1);
 
-        session.setPointName(tile, "The name I typed");
+        session.stations().setPointName(tile, "The name I typed");
 
         org.json.JSONObject standing = new org.json.JSONObject();
         standing.put("name", "MY 1106");
@@ -281,17 +281,17 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
         TileKey terminusTile = onMain(1, 1);
         TileKey berthTile = onMain(4, 1);
 
-        assertEquals(session.getPointProperty(terminusTile, AutonomyBuilder.MUST_REVERSE),
+        assertEquals(session.stations().getPointProperty(terminusTile, AutonomyBuilder.MUST_REVERSE),
             Boolean.TRUE, "the terminus does not turn trains round");
 
-        assertEquals(session.getPointProperty(berthTile, AutonomyBuilder.MUST_REVERSE),
+        assertEquals(session.stations().getPointProperty(berthTile, AutonomyBuilder.MUST_REVERSE),
             Boolean.TRUE, "the reversing station does not turn trains round");
 
-        assertEquals(session.getPointProperty(berthTile, AutonomyBuilder.PARKING), Boolean.TRUE,
+        assertEquals(session.stations().getPointProperty(berthTile, AutonomyBuilder.PARKING), Boolean.TRUE,
             "an old reversing STATION is a berth, and without the parking flag autonomy would start "
                 + "choosing it as a destination");
 
-        assertNull(session.getPointProperty(terminusTile, AutonomyBuilder.PARKING),
+        assertNull(session.stations().getPointProperty(terminusTile, AutonomyBuilder.PARKING),
             "a terminus is an ordinary destination, and must not have been shut to autonomy");
     }
 
@@ -304,7 +304,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
         TileKey tile = onMain(1, 1);
 
         // Somebody has already said this square MAY turn trains, which is not the same as must
-        session.setPointFlag(tile, AutonomyBuilder.CAN_REVERSE, true);
+        session.stations().setPointFlag(tile, AutonomyBuilder.CAN_REVERSE, true);
 
         org.json.JSONObject point = new org.json.JSONObject();
         point.put("name", "St01rev");
@@ -322,10 +322,10 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
 
         assertEquals(result.reversing, 0, "nothing should have been marked");
 
-        assertNull(session.getPointProperty(tile, AutonomyBuilder.MUST_REVERSE),
+        assertNull(session.stations().getPointProperty(tile, AutonomyBuilder.MUST_REVERSE),
             "importing promoted a may-turn square to must-turn, which is a different instruction");
 
-        assertEquals(session.getPointProperty(tile, AutonomyBuilder.CAN_REVERSE), Boolean.TRUE,
+        assertEquals(session.stations().getPointProperty(tile, AutonomyBuilder.CAN_REVERSE), Boolean.TRUE,
             "the may-turn marking somebody made was lost");
     }
 
@@ -363,20 +363,20 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
 
         TileKey tile = onMain(1, 1);
 
-        assertEquals(session.getPointProperty(tile, "priority"), -3, "the priority did not come across");
+        assertEquals(session.stations().getPointProperty(tile, "priority"), -3, "the priority did not come across");
 
-        assertEquals(session.getPointProperty(tile, "speedMultiplier"), 0.75,
+        assertEquals(session.stations().getPointProperty(tile, "speedMultiplier"), 0.75,
             "the speed multiplier did not come across");
 
         // A switched-off station arrives as on but not an autonomy destination (Adam: "translate as on but not auto
         // destination"); carried as `active: false` it would be a square nothing may pass through or end on.
-        assertEquals(session.getPointProperty(tile, "active"), null,
+        assertEquals(session.stations().getPointProperty(tile, "active"), null,
             "a station the 2.8.1 file switched off arrived switched off, so no train may be sent there by hand");
 
-        assertFalse(session.isAutoDestination(tile), "a station the 2.8.1 file switched off arrived as one autonomy"
+        assertFalse(session.stations().isAutoDestination(tile), "a station the 2.8.1 file switched off arrived as one autonomy"
             + " chooses, which is what switching it off kept it from");
 
-        org.json.JSONArray carried = (org.json.JSONArray) session.getPointProperty(tile, "excludedLocs");
+        org.json.JSONArray carried = (org.json.JSONArray) session.stations().getPointProperty(tile, "excludedLocs");
 
         assertNotNull(carried, "the exclusions did not come across");
 
@@ -396,7 +396,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
 
         TileKey tile = onMain(1, 1);
 
-        session.setPointProperty(tile, "priority", 5);
+        session.stations().setPointProperty(tile, "priority", 5);
 
         org.json.JSONObject point = new org.json.JSONObject();
         point.put("name", "St21");
@@ -414,7 +414,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
 
         assertEquals(result.settings, 0, "nothing should have been carried");
 
-        assertEquals(session.getPointProperty(tile, "priority"), 5,
+        assertEquals(session.stations().getPointProperty(tile, "priority"), 5,
             "importing overwrote a priority that had already been set");
     }
 
@@ -470,8 +470,8 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
         namedStation(tile, "Hauptbahnhof");
 
         // What a terminus is authored as, and a station's own switch
-        session.setPointProperty(tile, AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
-        session.setPointProperty(tile, "active", Boolean.FALSE);
+        session.stations().setPointProperty(tile, AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
+        session.stations().setPointProperty(tile, "active", Boolean.FALSE);
 
         session.rebuild();
 
@@ -746,7 +746,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
             source.open(Arrays.asList(page));
 
             source.getStore().setStation(station, true);
-            source.setPointName(station, "Hauptbahnhof");
+            source.stations().setPointName(station, "Hauptbahnhof");
             source.getStore().createConfiguration("Adam 1", null);
 
             org.json.JSONObject bundle = source.getStore().bundles().exportBundle("Adam 1");
@@ -791,7 +791,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
             source.open(Arrays.asList(page));
 
             source.getStore().setStation(here, true);
-            source.setPointName(here, "Hauptbahnhof");
+            source.stations().setPointName(here, "Hauptbahnhof");
 
             // authored against track this layout does not have
             source.getStore().setPointName(elsewhere, "Goods Arrival");
@@ -979,7 +979,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
 
         for (TileKey square : new TileKey[] {new TileKey("main", 1, 1), new TileKey("main", 4, 1)})
         {
-            if ("BR 232".equals(session.getPointProperty(square, "home"))) homes++;
+            if ("BR 232".equals(session.stations().getPointProperty(square, "home"))) homes++;
         }
 
         assertEquals(homes, 1,
@@ -1032,13 +1032,13 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
             + " train was skipped without a word (OB-304)");
 
         // AND THE SQUARES KEPT WHAT THEY HAD
-        Object standing = session.getPointProperty(west, "loc");
+        Object standing = session.stations().getPointProperty(west, "loc");
 
         assertTrue(standing instanceof org.json.JSONObject
             && "BR 01".equals(((org.json.JSONObject) standing).optString("name")), "the import put another train on a"
             + " square that had one: " + standing);
 
-        assertEquals(session.getPointProperty(east, "home"), "BR 01", "the import took a square's home away for another"
+        assertEquals(session.stations().getPointProperty(east, "home"), "BR 01", "the import took a square's home away for another"
             + " train");
     }
 
@@ -1059,22 +1059,22 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
         TileKey middle = onMain(3, 1);
 
         // A STATION, whose barred sides are read - a square that is not one has them ignored
-        session.setStation(middle, true);
-        session.setBarredArrivals(middle, java.util.EnumSet.of(Side.E));
+        session.stations().setStation(middle, true);
+        session.stations().setBarredArrivals(middle, java.util.EnumSet.of(Side.E));
         session.rebuild();
 
         Set<Side> mayArrive = session.homeFacingsFor(middle);
 
         Side barredWay = null;
 
-        for (Side way : session.facingsFor(middle).values())
+        for (Side way : session.stations().facingsFor(middle).values())
         {
             if (!mayArrive.contains(way)) barredWay = way;
         }
 
         assertFalse(mayArrive.isEmpty(), "precondition: no copy of the middle square is one trains may arrive at");
         assertNotNull(barredWay, "precondition: no copy of the middle square faces a way trains may not arrive in: "
-            + session.facingsFor(middle) + ", " + mayArrive);
+            + session.stations().facingsFor(middle) + ", " + mayArrive);
 
         // THE LAST OCCUPANT'S FACING: the barred way
         session.setFacing(middle, barredWay);
@@ -1093,7 +1093,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
         assertEquals(barred.facingsInvented, 1, "the facing the import chose for the train is not counted as a guess");
 
         // THE BAR LIFTED, in a configuration of its own: the same way is now one trains may arrive in, and stays
-        session.setBarredArrivals(middle, java.util.EnumSet.noneOf(Side.class));
+        session.stations().setBarredArrivals(middle, java.util.EnumSet.noneOf(Side.class));
 
         activeConfiguration("Open");
         session.rebuild();

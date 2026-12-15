@@ -146,7 +146,7 @@ public class testNoSelfRecursiveWrappers
     /** The session's parts (FR-343), each "accessor class", the accessor call standing for its field. */
     private static final String[][] SESSION_PARTS = java.util.stream.Stream.of("lengths() SetupLengths",
         "checks() SetupChecks", "guards() SetupGuards", "covered() CoveredSquares", "directions() SetupDirections",
-        "captions() SetupCaptions", "migration() SetupMigration", "imports() SessionImport")
+        "captions() SetupCaptions", "migration() SetupMigration", "imports() SessionImport", "stations() SetupStations")
         .map(part -> part.split(" ")).toArray(String[][]::new);
 
     /** The store's parts (FR-343): the accessor, the class, and the field the store calls it through. */
@@ -585,7 +585,7 @@ public class testNoSelfRecursiveWrappers
             }
         }
 
-        assertTrue(checked >= 14, "only " + checked + " of the session's delegators were found, so this checked almost"
+        assertTrue(checked >= 17, "only " + checked + " of the session's delegators were found, so this checked almost"
             + " nothing - the shape it looks for has probably changed");
     }
 

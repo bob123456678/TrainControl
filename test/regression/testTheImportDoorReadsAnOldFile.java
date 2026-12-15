@@ -148,14 +148,14 @@ public class testTheImportDoorReadsAnOldFile
 
             try
             {
-                assertFalse(session.isAutoDestination(parking), "ParkingTrack7, switched off in the old file, can be chosen"
+                assertFalse(session.stations().isAutoDestination(parking), "ParkingTrack7, switched off in the old file, can be chosen"
                     + " in full autonomy in the imported configuration (MT-502)");
 
-                assertEquals(session.getPointProperty(parking, org.traincontrol.automationui.AutonomyBuilder.AUTO_DESTINATION),
+                assertEquals(session.stations().getPointProperty(parking, org.traincontrol.automationui.AutonomyBuilder.AUTO_DESTINATION),
                     Boolean.FALSE, "the old file's switched-off ParkingTrack7 was not carried as a station autonomy does"
                     + " not choose (MT-502)");
 
-                assertFalse(Boolean.FALSE.equals(session.getPointProperty(parking, "active")), "the old file's switched-off"
+                assertFalse(Boolean.FALSE.equals(session.stations().getPointProperty(parking, "active")), "the old file's switched-off"
                     + " ParkingTrack7 arrived switched off, where it should arrive as one trains can stop at (MT-502)");
 
                 assertEquals(session.placementsAutonomyWillWrite().size(), 4, "the imported configuration does not hold"
@@ -300,7 +300,7 @@ public class testTheImportDoorReadsAnOldFile
 
             SwingUtilities.invokeAndWait(() ->
             {
-                editing.setPointProperty(changed, "maxTrainLength", corrected);
+                editing.stations().setPointProperty(changed, "maxTrainLength", corrected);
                 editing.getStore().setActiveConfiguration(inUse);
                 editing.rebuild();
             });
@@ -700,7 +700,7 @@ public class testTheImportDoorReadsAnOldFile
 
             SwingUtilities.invokeAndWait(() ->
             {
-                clearing.setPointProperty(prioritised, "priority", null);
+                clearing.stations().setPointProperty(prioritised, "priority", null);
                 ui[0].getAutonomyViewerPanel().load(inUse, false, false);
             });
 
@@ -840,7 +840,7 @@ public class testTheImportDoorReadsAnOldFile
 
             SwingUtilities.invokeAndWait(() ->
             {
-                editing.setPointProperty(changed, "maxTrainLength", corrected);
+                editing.stations().setPointProperty(changed, "maxTrainLength", corrected);
                 ui.getAutonomyViewerPanel().load("MT-298 run", false, false);
             });
 
@@ -985,7 +985,7 @@ public class testTheImportDoorReadsAnOldFile
 
             final AutonomySession editing = session;
 
-            SwingUtilities.invokeAndWait(() -> editing.setPointProperty(edited, "priority", 5));
+            SwingUtilities.invokeAndWait(() -> editing.stations().setPointProperty(edited, "priority", 5));
 
             declined.set(ui, true);
 
@@ -1000,7 +1000,7 @@ public class testTheImportDoorReadsAnOldFile
 
             final AutonomySession again = session;
 
-            SwingUtilities.invokeAndWait(() -> again.setPointProperty(edited, "priority", 6));
+            SwingUtilities.invokeAndWait(() -> again.stations().setPointProperty(edited, "priority", 6));
 
             declined.set(ui, true);
 
@@ -1622,7 +1622,7 @@ public class testTheImportDoorReadsAnOldFile
 
             SwingUtilities.invokeAndWait(() ->
             {
-                editing.setPointProperty(second, AutonomyBuilder.LOCOMOTIVE, new org.json.JSONObject().put("name", move[0]));
+                editing.stations().setPointProperty(second, AutonomyBuilder.LOCOMOTIVE, new org.json.JSONObject().put("name", move[0]));
 
                 try
                 {
@@ -2826,7 +2826,7 @@ public class testTheImportDoorReadsAnOldFile
                 org.traincontrol.gui.autonomyeditor.StationSettingsWindow.class), "station.fullAutonomy",
                 javax.swing.AbstractButton.class);
 
-            final boolean was = session.isAutoDestination(at);
+            final boolean was = session.stations().isAutoDestination(at);
 
             final Object[] dispatched = dispatchATrain(ui, null);
 
@@ -2839,7 +2839,7 @@ public class testTheImportDoorReadsAnOldFile
 
             for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
 
-            assertEquals(session.isAutoDestination(at), was, "a window opened at rest wrote the setup when pressed"
+            assertEquals(session.stations().isAutoDestination(at), was, "a window opened at rest wrote the setup when pressed"
                 + " while " + dispatched[0] + " was under way - no setup edit is made during a run: " + asked);
 
             assertFalse((Boolean) declined.get(ui), "a setup menu clicked during a run left an edit waiting against"
@@ -3611,7 +3611,7 @@ public class testTheImportDoorReadsAnOldFile
 
         SwingUtilities.invokeAndWait(() ->
         {
-            session.setPointProperty(at, "priority", edit);
+            session.stations().setPointProperty(at, "priority", edit);
 
             try
             {
@@ -3914,7 +3914,7 @@ public class testTheImportDoorReadsAnOldFile
 
                 String facing = extras.getString(AutonomyBuilder.FACING);
 
-                for (Object side : session.facingsFor(key).values())
+                for (Object side : session.stations().facingsFor(key).values())
                 {
                     if (!String.valueOf(side).equals(facing) && other == null)
                     {
@@ -4606,7 +4606,7 @@ public class testTheImportDoorReadsAnOldFile
     /** A square's maximum train length in the configuration in use, 0 for none. */
     private static int maxOf(AutonomySession session, TileKey square)
     {
-        Object value = session.getPointProperty(square, "maxTrainLength");
+        Object value = session.stations().getPointProperty(square, "maxTrainLength");
 
         return value instanceof Number ? ((Number) value).intValue() : 0;
     }
@@ -4722,7 +4722,7 @@ public class testTheImportDoorReadsAnOldFile
 
             SwingUtilities.invokeAndWait(() ->
             {
-                session.setPointName(square, renamed);
+                session.stations().setPointName(square, renamed);
 
                 ui.rebuildRunningLayoutFromSetup(true, null);
             });

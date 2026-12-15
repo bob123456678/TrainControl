@@ -74,7 +74,7 @@ public class testACutTrainArrivesTheWayItWouldDrive
         secondary = squareNamed(session, "BottomSecondary");
 
         // BOTTOMMAINA WITH BOTH PLAIN COPIES PLACEABLE AGAIN - see the class comment.
-        SwingUtilities.invokeAndWait(() -> session.setBarredArrivals(mainA, java.util.Collections.<Side>emptySet()));
+        SwingUtilities.invokeAndWait(() -> session.stations().setBarredArrivals(mainA, java.util.Collections.<Side>emptySet()));
 
         model.parseAuto(session.buildConfiguration());
 
@@ -140,7 +140,7 @@ public class testACutTrainArrivesTheWayItWouldDrive
         // THE COPY FACING WEST, where the square has copies: the journey he described is a train going west, and
         // on a split square the copy IS the heading, so the copy cut from has to be the westbound one - the heading forced
         // below is only what the cut remembers.  BottomSecondary is one Point on his railway, and then it is that one.
-        Map<String, Side> copies = session.facingsFor(secondary);
+        Map<String, Side> copies = session.stations().facingsFor(secondary);
 
         for (Map.Entry<String, Side> copy : copies.entrySet())
         {
@@ -172,7 +172,7 @@ public class testACutTrainArrivesTheWayItWouldDrive
         // CONTROL+V, with every question answered so nothing waits for a person.
         FacingPrompt.answerForTests(null);
 
-        List<Side> sides = session.unbarredArrivalSides(mainA);
+        List<Side> sides = session.stations().unbarredArrivalSides(mainA);
 
         ArrivalSidePrompt.answerForTests(sides == null || sides.isEmpty() ? null : sides.get(0).name());
 
@@ -184,7 +184,7 @@ public class testACutTrainArrivesTheWayItWouldDrive
 
         assertNotNull(standing, "the paste put the train nowhere");
 
-        assertEquals(session.facingsFor(mainA).get(standing.getName()), Side.E,
+        assertEquals(session.stations().facingsFor(mainA).get(standing.getName()), Side.E,
             "a train cut going west at BottomSecondary stands on " + standing.getName() + " at BottomMainA.  Adam:"
             + " \"a loc going west from bottomsecondary should always face east when pasted on bottommaina\" - the route"
             + " loops round, and the heading it was cut with is not the one it would arrive with");
@@ -209,7 +209,7 @@ public class testACutTrainArrivesTheWayItWouldDrive
     {
         Map<String, Side> out = new LinkedHashMap<>();
 
-        for (Map.Entry<String, Side> copy : session.facingsFor(square).entrySet())
+        for (Map.Entry<String, Side> copy : session.stations().facingsFor(square).entrySet())
         {
             Point point = layout.getPoint(copy.getKey());
 

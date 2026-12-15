@@ -118,8 +118,8 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
 
         session.getStore().setStation(station, true);
         session.getStore().setStation(other, true);
-        session.setPointName(station, "Hauptbahnhof");
-        session.setPointName(other, "Nebenbahnhof");
+        session.stations().setPointName(station, "Hauptbahnhof");
+        session.stations().setPointName(other, "Nebenbahnhof");
         session.captions().setCaption(beside, station);
         session.captions().setCaption(other, other);
         session.save();
@@ -205,8 +205,8 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
 
         session.getStore().setStation(station, true);
         session.getStore().setStation(other, true);
-        session.setPointName(station, "Hauptbahnhof");
-        session.setPointName(other, "Nebenbahnhof");
+        session.stations().setPointName(station, "Hauptbahnhof");
+        session.stations().setPointName(other, "Nebenbahnhof");
 
         // Through the store's own door, which does not sweep - as a file edited by hand does not
         for (TileKey where : new TileKey[] {station, first, second, third})
@@ -347,8 +347,8 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
 
         session.getStore().setStation(alone, true);
         session.getStore().setStation(left, true);
-        session.setPointName(alone, "Einzelgleis");
-        session.setPointName(left, "Nebengleis");
+        session.stations().setPointName(alone, "Einzelgleis");
+        session.stations().setPointName(left, "Nebengleis");
 
         session.getStore().setCaption(new TileKey("main", 6, 4), alone);
         session.getStore().setCaption(new TileKey("main", 7, 4), alone);
@@ -393,7 +393,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
         session.getStore().setStation(open, true);
 
         // UNNAMED, and out of service
-        session.setPointProperty(shut, "active", Boolean.FALSE);
+        session.stations().setPointProperty(shut, "active", Boolean.FALSE);
         session.getStore().setCaption(new TileKey("main", 1, 2), shut);
         session.getStore().setCaption(new TileKey("main", 1, 3), shut);
 
@@ -402,7 +402,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
         session.getStore().setCaption(new TileKey("main", 4, 3), open);
         session.rebuild();
 
-        assertEquals(session.getPointProperty(shut, "active"), Boolean.FALSE, "precondition: the station is not out of service");
+        assertEquals(session.stations().getPointProperty(shut, "active"), Boolean.FALSE, "precondition: the station is not out of service");
 
         assertFalse(session.captions().isCaptionDrawn(new TileKey("main", 1, 2)), "a caption of a station unnamed and out of service is"
             + " drawn, though the diagram draws none");
@@ -416,7 +416,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
             + session.checks().check());
 
         // NAMED, it keeps its caption however it is switched
-        session.setPointName(shut, "Gesperrt");
+        session.stations().setPointName(shut, "Gesperrt");
         session.rebuild();
 
         assertNotNull(findingFor(shownTwice(session), shut), "a named station out of service is not reported: "
@@ -439,7 +439,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
 
         session.getStore().setStation(station, true);
         session.getStore().setStation(new TileKey("main", 4, 1), true);
-        session.setPointName(station, "Hauptbahnhof");
+        session.stations().setPointName(station, "Hauptbahnhof");
 
         session.getStore().setCaption(thereOne, station);
         session.getStore().setCaption(thereTwo, station);
@@ -501,7 +501,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
 
         session.getStore().setStation(station, true);
         session.getStore().setStation(new TileKey("main", 4, 1), true);
-        session.setPointName(station, "Hauptbahnhof");
+        session.stations().setPointName(station, "Hauptbahnhof");
 
         session.getStore().setCaption(station, station);
         session.getStore().setCaption(elsewhere, station);
@@ -552,7 +552,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
 
         session.getStore().setStation(station, true);
         session.getStore().setStation(new TileKey("main", 4, 1), true);
-        session.setPointName(station, "Hauptbahnhof");
+        session.stations().setPointName(station, "Hauptbahnhof");
 
         // ONE BESIDE IT ON EACH PAGE: nothing to report
         session.getStore().setCaption(hereOne, station);
@@ -587,7 +587,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
         assertEquals(found.get(0).getRelated(), Arrays.asList(thereOne, thereTwo),
             "the finding does not name exactly the other page's two");
 
-        String said = org.traincontrol.util.I18n.f(found.get(0).getMessageKey(), session.describeTile(station),
+        String said = org.traincontrol.util.I18n.f(found.get(0).getMessageKey(), session.stations().describeTile(station),
             found.get(0).getSubject(), found.get(0).getCount(), found.get(0).getDetail(), found.get(0).getThird());
 
         assertTrue(said.contains("second 3,2") && said.contains("second 3,3"),
@@ -627,8 +627,8 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
 
         session.getStore().setStation(early, true);
         session.getStore().setStation(late, true);
-        session.setPointName(early, "Hauptbahnhof");
-        session.setPointName(late, "Nebenbahnhof");
+        session.stations().setPointName(early, "Hauptbahnhof");
+        session.stations().setPointName(late, "Nebenbahnhof");
 
         // The later station's, and the later square's, first
         session.getStore().setCaption(new TileKey("main", 4, 3), late);
@@ -674,10 +674,10 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
 
             from.open(Arrays.asList(runOfTrack()));
             from.initialize("Evening");
-            from.setStation(shown, true);
-            from.setStation(notShown, true);
-            from.setPointName(shown, "Hauptbahnhof");
-            from.setPointName(notShown, "Nebenbahnhof");
+            from.stations().setStation(shown, true);
+            from.stations().setStation(notShown, true);
+            from.stations().setPointName(shown, "Hauptbahnhof");
+            from.stations().setPointName(notShown, "Nebenbahnhof");
             from.captions().setCaption(new TileKey("main", 1, 2), shown);
             from.captions().setCaption(new TileKey("main", 4, 2), notShown);
 
@@ -686,10 +686,10 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
             // This setup: one of them captioned on its own square, as the old-file import leaves it, the other not at all
             session.open(Arrays.asList(runOfTrack()));
             session.initialize("Morning");
-            session.setStation(shown, true);
-            session.setStation(notShown, true);
-            session.setPointName(shown, "Hauptbahnhof");
-            session.setPointName(notShown, "Nebenbahnhof");
+            session.stations().setStation(shown, true);
+            session.stations().setStation(notShown, true);
+            session.stations().setPointName(shown, "Hauptbahnhof");
+            session.stations().setPointName(notShown, "Nebenbahnhof");
             session.captions().setCaption(shown, shown);
 
             session.imports().importBundle("Imported", new org.json.JSONObject(bundle.toString()));
@@ -728,8 +728,8 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
 
             from.open(Arrays.asList(runOfTrack()));
             from.initialize("Evening");
-            from.setStation(shown, true);
-            from.setPointName(shown, "Hauptbahnhof");
+            from.stations().setStation(shown, true);
+            from.stations().setPointName(shown, "Hauptbahnhof");
             from.captions().setCaption(new TileKey("main", 1, 2), shown);
 
             org.json.JSONObject bundle = from.getStore().bundles().exportBundle("Evening");
@@ -776,8 +776,8 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
 
             from.open(Arrays.asList(runOfTrack(), secondPage()));
             from.initialize("Evening");
-            from.setStation(shown, true);
-            from.setPointName(shown, "Hauptbahnhof");
+            from.stations().setStation(shown, true);
+            from.stations().setPointName(shown, "Hauptbahnhof");
             from.getStore().setCaption(new TileKey("main", 1, 2), shown);
             from.getStore().setCaption(new TileKey("second", 3, 2), shown);
 
@@ -821,7 +821,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
 
         session.getStore().setStation(station, true);
         session.getStore().setStation(new TileKey("main", 4, 1), true);
-        session.setPointName(station, "Bahnhof");
+        session.stations().setPointName(station, "Bahnhof");
 
         session.captions().setCaption(station, station);
 
@@ -975,7 +975,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
     /** What the reader is told, as the editor renders it: {0} the station, {1} the finding's subject, {2} the count. */
     private static String sentenceOf(AutonomySession from, org.traincontrol.automationui.AutonomyChecks.Finding finding)
     {
-        return org.traincontrol.util.I18n.f(finding.getMessageKey(), from.describeTile(finding.getAbout()),
+        return org.traincontrol.util.I18n.f(finding.getMessageKey(), from.stations().describeTile(finding.getAbout()),
             finding.getSubject(), finding.getCount(), finding.getDetail(), finding.getThird());
     }
 

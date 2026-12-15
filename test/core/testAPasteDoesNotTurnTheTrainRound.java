@@ -124,7 +124,7 @@ public class testAPasteDoesNotTurnTheTrainRound
         // not a turning copy", but `AutonomyBuilder` emits a square's plain copy before the turning copy of the same
         // arrival side, so the tie-break never decides anything HERE; this line makes a change in emission order show
         // up.
-        java.util.List<String> order = new java.util.ArrayList<>(session.facingsFor(onto).keySet());
+        java.util.List<String> order = new java.util.ArrayList<>(session.stations().facingsFor(onto).keySet());
 
         // Per ARRIVAL SIDE, the pair the tie-break chooses between: the plain and turning copies of one side sit the
         // same distance away.  The twin is found by name, `base + " (" + heading + (reverse ? ", reverse)" : ")")`.
@@ -149,7 +149,7 @@ public class testAPasteDoesNotTurnTheTrainRound
 
         Map<String, Integer> reach = distances();
 
-        Map<String, Side> copies = session.facingsFor(onto);
+        Map<String, Side> copies = session.stations().facingsFor(onto);
 
         assertTrue(copies.size() > 1,
             ONTO + " builds to one copy, so there is one answer and nothing to choose between: "
@@ -217,7 +217,7 @@ public class testAPasteDoesNotTurnTheTrainRound
             "put down on " + ONTO + ", " + LOCO + " faces " + answer + ". The nearest copy a train"
             + " could have DRIVEN to faces " + standingCopyFacing() + "; the other side belongs to"
             + " that square's turn-round copy, which is where a train is after it has decided to"
-            + " reverse - not where a paste puts one. Copies: " + session.facingsFor(onto));
+            + " reverse - not where a paste puts one. Copies: " + session.stations().facingsFor(onto));
 
         assertEquals(answer, Side.E,
             "Adam, 2026-09-12: \"When 2-8-4 is pasted, it should always face east.\" It faces "
@@ -237,7 +237,7 @@ public class testAPasteDoesNotTurnTheTrainRound
 
         for (TileKey square : session.getStore().getNamedTiles())
         {
-            Map<String, Side> copies = session.facingsFor(square);
+            Map<String, Side> copies = session.stations().facingsFor(square);
 
             if (copies.isEmpty()) continue;
 
@@ -287,7 +287,7 @@ public class testAPasteDoesNotTurnTheTrainRound
 
         for (TileKey square : session.getStore().getNamedTiles())
         {
-            Map<String, Side> copies = session.facingsFor(square);
+            Map<String, Side> copies = session.stations().facingsFor(square);
 
             if (copies.size() < 2) continue;
 
@@ -347,7 +347,7 @@ public class testAPasteDoesNotTurnTheTrainRound
     @Test
     public void testPastingOntoItsOwnSquareDoesNotTurnIt()
     {
-        Map<String, Side> here = session.facingsFor(from);
+        Map<String, Side> here = session.stations().facingsFor(from);
 
         assertTrue(here.size() > 1,
             FROM + " builds to one copy, so there is nothing to get wrong here: " + here);
@@ -386,7 +386,7 @@ public class testAPasteDoesNotTurnTheTrainRound
 
             for (TileKey square : session.getStore().getNamedTiles())
             {
-                Map<String, Side> copies = session.facingsFor(square);
+                Map<String, Side> copies = session.stations().facingsFor(square);
 
                 if (copies.size() < 2 || !copies.values().contains(its)) continue;
 
@@ -438,7 +438,7 @@ public class testAPasteDoesNotTurnTheTrainRound
         // first is what the arm answers without the rule, so the heading kept must not be the first.
         List<Side> departable = new java.util.ArrayList<>();
 
-        for (Map.Entry<String, Side> copy : session.facingsFor(onto).entrySet())
+        for (Map.Entry<String, Side> copy : session.stations().facingsFor(onto).entrySet())
         {
             Point point = built.getPoint(copy.getKey());
 
@@ -493,9 +493,9 @@ public class testAPasteDoesNotTurnTheTrainRound
 
         for (TileKey square : session.getStore().getNamedTiles())
         {
-            if (square.equals(onto) || session.getPointProperty(square, "loc") != null) continue;
+            if (square.equals(onto) || session.stations().getPointProperty(square, "loc") != null) continue;
 
-            if (session.facingsFor(square).containsValue(kept))
+            if (session.stations().facingsFor(square).containsValue(kept))
             {
                 placedAt = square;
 
@@ -539,7 +539,7 @@ public class testAPasteDoesNotTurnTheTrainRound
     @Test
     public void testOnlyAMayReverseSquareAsksWhichWayItFaces() throws Exception
     {
-        java.util.Set<TileKey> mayTurn = session.mayTurnTiles();
+        java.util.Set<TileKey> mayTurn = session.stations().mayTurnTiles();
 
         assertFalse(mayTurn.isEmpty(),
             "this railway has no may-reverse squares at all, so the question below is about nothing");
@@ -548,7 +548,7 @@ public class testAPasteDoesNotTurnTheTrainRound
 
         for (TileKey square : mayTurn)
         {
-            if (org.traincontrol.gui.autonomy.FacingPrompt.wouldAsk(session.facingsFor(square).values()))
+            if (org.traincontrol.gui.autonomy.FacingPrompt.wouldAsk(session.stations().facingsFor(square).values()))
             {
                 asked++;
             }
@@ -639,7 +639,7 @@ public class testAPasteDoesNotTurnTheTrainRound
     {
         // THE QUESTION, on the railway.  A landing that cannot hold a heading does not get it.
         java.util.Collection<org.traincontrol.automationui.TilePorts.Side> canHold =
-            session.facingsFor(onto).values();
+            session.stations().facingsFor(onto).values();
 
         assertFalse(canHold.isEmpty(),
             "the landing square offers no headings at all, so the branch's test of it cannot fail"
@@ -701,7 +701,7 @@ public class testAPasteDoesNotTurnTheTrainRound
             "the clipboard branch no longer requires all three of a remembered heading, the train"
             + " being the cut one, and that train being off the railway (MT-368, SVV-C5)");
 
-        assertTrue(flat.contains("ui.getAutonomySession().facingsFor(aimed).containsValue(this.cutFacing)"),
+        assertTrue(flat.contains("ui.getAutonomySession().stations().facingsFor(aimed).containsValue(this.cutFacing)"),
             "the clipboard heading is no longer checked against what the landing can hold, so a paste"
             + " can leave a train facing a way its new square has no rail for (MT-377: \"as long as"
             + " the direction isnt flipped\")");
@@ -761,7 +761,7 @@ public class testAPasteDoesNotTurnTheTrainRound
     {
         Map<String, Integer> reach = distances();
 
-        Map<String, Side> copies = session.facingsFor(onto);
+        Map<String, Side> copies = session.stations().facingsFor(onto);
 
         Side best = null;
         int at = Integer.MAX_VALUE;

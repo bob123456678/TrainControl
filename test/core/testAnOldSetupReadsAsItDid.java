@@ -66,7 +66,7 @@ public class testAnOldSetupReadsAsItDid
     /**
      * Stored only when off: no station of an old setup reads stop-only, on the setup or on the railway it builds.
      *
-     * MUTATION: read an absent key as off in `AutonomySession.isStopOnly` or `Layout.parseAuto` and this fails.
+     * MUTATION: read an absent key as off in `SetupStations.isStopOnly` or `Layout.parseAuto` and this fails.
      */
     @Test
     public void testAnOldStationReadsBothOn() throws Exception
@@ -83,7 +83,7 @@ public class testAnOldSetupReadsAsItDid
 
             stations++;
 
-            assertFalse(session.isStopOnly(square), key + " reads stop-only in a setup written before there was such a thing");
+            assertFalse(session.stations().isStopOnly(square), key + " reads stop-only in a setup written before there was such a thing");
         }
 
         assertTrue(stations > 0, "the fixture has no station with settings, so this says nothing");
@@ -121,9 +121,9 @@ public class testAnOldSetupReadsAsItDid
 
         for (TileKey square : shut)
         {
-            assertFalse(session.isStopOnly(square), square + " is out of service and reads stop-only");
+            assertFalse(session.stations().isStopOnly(square), square + " is out of service and reads stop-only");
 
-            assertNull(session.getPointProperty(square, Point.RUN_THROUGH), "an old square gained a key on load");
+            assertNull(session.stations().getPointProperty(square, Point.RUN_THROUGH), "an old square gained a key on load");
         }
 
         // And it means what it did: `active: false` on a through station, as an old file has it, stops a route through it
@@ -139,7 +139,7 @@ public class testAnOldSetupReadsAsItDid
 
         TileKey station = keyOf(through.getSquare());
 
-        session.setPointProperty(station, "active", Boolean.FALSE);
+        session.stations().setPointProperty(station, "active", Boolean.FALSE);
 
         try
         {
@@ -161,11 +161,11 @@ public class testAnOldSetupReadsAsItDid
                 org.traincontrol.util.I18n.f("autolayout.errorInactiveIntermediatePoint", "").trim()),
                 "refused, but not for being out of service: " + Layout.getLastError());
 
-            assertFalse(session.isStopOnly(station), "a square out of service reads stop-only");
+            assertFalse(session.stations().isStopOnly(station), "a square out of service reads stop-only");
         }
         finally
         {
-            session.setPointProperty(station, "active", null);
+            session.stations().setPointProperty(station, "active", null);
         }
     }
 

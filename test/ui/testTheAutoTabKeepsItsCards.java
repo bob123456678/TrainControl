@@ -569,7 +569,7 @@ public class testTheAutoTabKeepsItsCards
         {
             session.placeLocomotive(tile, train.getName());
 
-            String copy = session.facingsFor(tile).keySet().iterator().next();
+            String copy = session.stations().facingsFor(tile).keySet().iterator().next();
 
             railway().moveLocomotive(train.getName(), copy, false);
         });

@@ -108,9 +108,9 @@ public class testATrainMustStopAndCannotPassThrough
 
     private static Layout stopOnly() throws Exception
     {
-        session.setStopsAndRunsThrough(approach, true, false);
+        session.stations().setStopsAndRunsThrough(approach, true, false);
 
-        assertTrue(session.isStopOnly(approach), "the setter did not make the station stop-only");
+        assertTrue(session.stations().isStopOnly(approach), "the setter did not make the station stop-only");
 
         return build();
     }
@@ -227,7 +227,7 @@ public class testATrainMustStopAndCannotPassThrough
     {
         Layout railway = build();
 
-        assertFalse(session.isStopOnly(approach), "the fixture's station reads stop-only with nothing set");
+        assertFalse(session.stations().isStopOnly(approach), "the fixture's station reads stop-only with nothing set");
 
         railway.getPoint("WestEnd").setLocomotive(train);
 
@@ -455,8 +455,8 @@ public class testATrainMustStopAndCannotPassThrough
         assertEquals(railway.getLocomotiveLocation(train).getName(), "MainPlatform", "the train did not go on");
 
         // The control: Must turns a train at the same place, and offers no way on.
-        session.setStopsAndRunsThrough(approach, true, true);
-        session.setPointProperty(approach, org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
+        session.stations().setStopsAndRunsThrough(approach, true, true);
+        session.stations().setPointProperty(approach, org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
 
         Layout must = trainAtWestEnd(build());
 
@@ -481,7 +481,7 @@ public class testATrainMustStopAndCannotPassThrough
     @Test
     public void testMayDepartOffGivesNoWayOn() throws Exception
     {
-        session.setStopsAndRunsThrough(approach, true, false);
+        session.stations().setStopsAndRunsThrough(approach, true, false);
 
         Direction onlyWest = directionThatClosesTheWayOn();
 
@@ -546,8 +546,8 @@ public class testATrainMustStopAndCannotPassThrough
     {
         TileKey home = new TileKey(pages.get(0).getName(), 7, 3);
 
-        session.setPointProperty(home, "home", train.getName());
-        session.setPointProperty(home, org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
+        session.stations().setPointProperty(home, "home", train.getName());
+        session.stations().setPointProperty(home, org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
 
         boolean wasReversible = train.isReversible();
 
@@ -589,9 +589,9 @@ public class testATrainMustStopAndCannotPassThrough
     @Test
     public void testReturnHomeRunsThroughIt() throws Exception
     {
-        session.setStopsAndRunsThrough(approach, true, false);
+        session.stations().setStopsAndRunsThrough(approach, true, false);
 
-        session.setPointProperty(new TileKey(pages.get(0).getName(), 7, 3), "home", train.getName());
+        session.stations().setPointProperty(new TileKey(pages.get(0).getName(), 7, 3), "home", train.getName());
 
         Layout railway = trainAtWestEnd(build());
 
@@ -636,8 +636,8 @@ public class testATrainMustStopAndCannotPassThrough
     @Test
     public void testAReturnHomeLegDuringTheAuditKeepsItsPass() throws Exception
     {
-        session.setStopsAndRunsThrough(approach, true, false);
-        session.setPointProperty(new TileKey(pages.get(0).getName(), 7, 3), "home", train.getName());
+        session.stations().setStopsAndRunsThrough(approach, true, false);
+        session.stations().setPointProperty(new TileKey(pages.get(0).getName(), 7, 3), "home", train.getName());
         Layout railway = trainAtWestEnd(build());
         assertTrue(railway.loadReturnToHomeTimetable().isPossible(), "precondition: no plan home");
         org.traincontrol.automation.TimetablePath leg = railway.getTimetable().get(0);
@@ -756,7 +756,7 @@ public class testATrainMustStopAndCannotPassThrough
         assertFalse(support.Scenario.endsOffered(railway, train).contains("MainPlatform"), "the rule has gone from the menu's door");
 
         // And the planner itself reaches the far side, so the zero is about a station past the rule
-        session.setPointProperty(new TileKey(pages.get(0).getName(), 7, 3), "home", train.getName());
+        session.stations().setPointProperty(new TileKey(pages.get(0).getName(), 7, 3), "home", train.getName());
 
         Layout homed = trainAtWestEnd(build());
 
@@ -794,7 +794,7 @@ public class testATrainMustStopAndCannotPassThrough
         assertNull(railway.explainCannotStart(train), "a train with a station to go to was told it cannot start");
 
         // The station not chosen by autonomy: nothing else to choose from here, and the walk stops at it
-        session.setAutoDestination(approach, false);
+        session.stations().setAutoDestination(approach, false);
 
         Layout berth = trainAtWestEnd(build());
 
@@ -802,7 +802,7 @@ public class testATrainMustStopAndCannotPassThrough
             "a train whose only stations lie past a berth it may not pass was told nothing stops it starting");
 
         // The control: the same berth, no rule, and the train can start.
-        session.setStopsAndRunsThrough(approach, true, true);
+        session.stations().setStopsAndRunsThrough(approach, true, true);
 
         Layout open = trainAtWestEnd(build());
 
@@ -824,7 +824,7 @@ public class testATrainMustStopAndCannotPassThrough
         String middle = copyArrivingFromTheWest(plain).getName();
 
         // Two legs, as a recording that stopped would keep them
-        session.setStopsAndRunsThrough(approach, true, false);
+        session.stations().setStopsAndRunsThrough(approach, true, false);
 
         session.setGlobal("timetable", timetableOf(
             new String[][] {{"WestEnd", middle}},
@@ -898,7 +898,7 @@ public class testATrainMustStopAndCannotPassThrough
     @Test
     public void testItStaysStopOnlySavedAndReopened() throws Exception
     {
-        session.setStopsAndRunsThrough(approach, true, false);
+        session.stations().setStopsAndRunsThrough(approach, true, false);
 
         session.save();
 
@@ -906,7 +906,7 @@ public class testATrainMustStopAndCannotPassThrough
 
         reopened.open(pages);
 
-        assertTrue(reopened.isStopOnly(approach), "the setting did not survive a save and a reopen");
+        assertTrue(reopened.stations().isStopOnly(approach), "the setting did not survive a save and a reopen");
 
         model.parseAuto(reopened.buildConfiguration());
 
@@ -924,14 +924,14 @@ public class testATrainMustStopAndCannotPassThrough
         // The exit's capture from the railway leaves the choice alone
         reopened.captureFromLayout(file);
 
-        assertTrue(reopened.isStopOnly(approach), "a capture from the running railway lost it");
+        assertTrue(reopened.stations().isStopOnly(approach), "a capture from the running railway lost it");
 
         // An undo of the page puts back what was there
         Map<String, Object> snapshot = reopened.getStore().snapshotPage(pages.get(0).getName());
 
-        reopened.setStopsAndRunsThrough(approach, true, true);
+        reopened.stations().setStopsAndRunsThrough(approach, true, true);
 
-        assertFalse(reopened.isStopOnly(approach), "precondition: the station is still stop-only");
+        assertFalse(reopened.stations().isStopOnly(approach), "precondition: the station is still stop-only");
 
         assertFalse(reopened.getStore().getConfiguration(reopened.getStore().getActiveConfiguration())
             .getJSONObject("points").optJSONObject(approach.toString()).has(Point.RUN_THROUGH),
@@ -939,14 +939,14 @@ public class testATrainMustStopAndCannotPassThrough
 
         reopened.getStore().restorePage(pages.get(0).getName(), snapshot);
 
-        assertTrue(reopened.isStopOnly(approach), "an undo did not put it back");
+        assertTrue(reopened.stations().isStopOnly(approach), "an undo did not put it back");
 
         // A square moved takes it along
         TileKey moved = new TileKey(pages.get(0).getName(), 3, 5);
 
         assertTrue(reopened.moveTile(approach, moved), "the square did not move");
 
-        assertEquals(reopened.getPointProperty(moved, Point.RUN_THROUGH), Boolean.FALSE, "the setting stayed behind");
+        assertEquals(reopened.stations().getPointProperty(moved, Point.RUN_THROUGH), Boolean.FALSE, "the setting stayed behind");
 
         assertTrue(reopened.moveTile(moved, approach), "the square did not move back");
 
@@ -968,11 +968,11 @@ public class testATrainMustStopAndCannotPassThrough
     @Test
     public void testItMeansAStation() throws Exception
     {
-        session.setPointProperty(approach, Point.RUN_THROUGH, Boolean.FALSE);
+        session.stations().setPointProperty(approach, Point.RUN_THROUGH, Boolean.FALSE);
 
-        session.setStation(approach, false);
+        session.stations().setStation(approach, false);
 
-        assertFalse(session.isStopOnly(approach), "a square that is no station reads stop-only");
+        assertFalse(session.stations().isStopOnly(approach), "a square that is no station reads stop-only");
 
         Layout railway = trainAtWestEnd(build());
 
@@ -980,12 +980,12 @@ public class testATrainMustStopAndCannotPassThrough
             "a square that is no station stopped trains passing");
 
         // Both off: Nothing Can Pass, what the square is left alone
-        session.setStation(approach, true);
-        session.setStopsAndRunsThrough(approach, false, false);
+        session.stations().setStation(approach, true);
+        session.stations().setStopsAndRunsThrough(approach, false, false);
 
-        assertFalse(session.isStopOnly(approach), "a square out of service reads stop-only");
+        assertFalse(session.stations().isStopOnly(approach), "a square out of service reads stop-only");
 
-        assertEquals(session.getPointProperty(approach, "active"), Boolean.FALSE, "both off is not Nothing Can Pass");
+        assertEquals(session.stations().getPointProperty(approach, "active"), Boolean.FALSE, "both off is not Nothing Can Pass");
 
         assertTrue(session.getStore().isStation(approach), "both off changed what the square is");
 
@@ -994,18 +994,18 @@ public class testATrainMustStopAndCannotPassThrough
         assertEquals(support.Scenario.endsOffered(shut, train), Collections.emptyList(), "a train was offered somewhere past a shut square");
 
         // Only Running through: a pass-through
-        session.setStopsAndRunsThrough(approach, false, true);
+        session.stations().setStopsAndRunsThrough(approach, false, true);
 
         assertFalse(session.getStore().isStation(approach), "only Running through left a station");
 
-        assertNull(session.getPointProperty(approach, "active"), "only Running through left the square shut");
+        assertNull(session.stations().getPointProperty(approach, "active"), "only Running through left the square shut");
 
         // Both on: a station again, as an old one is, with no key at all
-        session.setStopsAndRunsThrough(approach, true, true);
+        session.stations().setStopsAndRunsThrough(approach, true, true);
 
         assertTrue(session.getStore().isStation(approach), "both on is not a station");
 
-        assertNull(session.getPointProperty(approach, Point.RUN_THROUGH), "both on left a key");
+        assertNull(session.stations().getPointProperty(approach, Point.RUN_THROUGH), "both on left a key");
     }
 
     /**
@@ -1025,7 +1025,7 @@ public class testATrainMustStopAndCannotPassThrough
 
         session.captureFromLayout(before.toJSON());
 
-        session.setStopsAndRunsThrough(approach, true, false);
+        session.stations().setStopsAndRunsThrough(approach, true, false);
 
         Layout railway = build();
 
@@ -1050,7 +1050,7 @@ public class testATrainMustStopAndCannotPassThrough
     @Test
     public void testABarredSideCannotBeRunThroughEither() throws Exception
     {
-        session.setBarredArrivals(approach, EnumSet.of(Side.W));
+        session.stations().setBarredArrivals(approach, EnumSet.of(Side.W));
 
         Layout barred = trainAtWestEnd(build());
 
@@ -1058,7 +1058,7 @@ public class testATrainMustStopAndCannotPassThrough
 
         assertTrue(support.Scenario.endsOffered(barred, train).contains("MainPlatform"), "the control: a barred side stops trains passing");
 
-        session.setPointProperty(approach, Point.RUN_THROUGH, Boolean.FALSE);
+        session.stations().setPointProperty(approach, Point.RUN_THROUGH, Boolean.FALSE);
 
         Layout railway = trainAtWestEnd(build());
 
@@ -1078,9 +1078,9 @@ public class testATrainMustStopAndCannotPassThrough
     @Test
     public void testAMayTurnSquareIsStopOnlyOnEveryCopy() throws Exception
     {
-        session.setPointFlag(approach, org.traincontrol.automationui.AutonomyBuilder.CAN_REVERSE, true);
+        session.stations().setPointFlag(approach, org.traincontrol.automationui.AutonomyBuilder.CAN_REVERSE, true);
 
-        session.setStopsAndRunsThrough(approach, true, false);
+        session.stations().setStopsAndRunsThrough(approach, true, false);
 
         Layout railway = build();
 
@@ -1111,11 +1111,11 @@ public class testATrainMustStopAndCannotPassThrough
     @Test
     public void testTheFixtureForOlderBuildsIsWhatThisBuildSaves() throws Exception
     {
-        session.setStopsAndRunsThrough(approach, true, false);
+        session.stations().setStopsAndRunsThrough(approach, true, false);
 
         TileKey main = new TileKey(pages.get(0).getName(), 7, 3);
 
-        session.setTrainList(main, Collections.singletonList("Saved list train"));
+        session.stations().setTrainList(main, Collections.singletonList("Saved list train"));
 
         session.save();
 
@@ -1152,7 +1152,7 @@ public class testATrainMustStopAndCannotPassThrough
         assertTrue(reach().get(west).contains(main),
             "the control: the fixture's WestEnd does not reach MainPlatform with the rule off");
 
-        session.setStopsAndRunsThrough(approach, true, false);
+        session.stations().setStopsAndRunsThrough(approach, true, false);
 
         Set<TileKey> reached = reach().get(west);
 

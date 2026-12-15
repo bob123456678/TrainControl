@@ -710,7 +710,7 @@ public class testCancelUndoesAutonomyEdits
                 }
             }
             if (second == null) throw new AssertionError("no square to record a second copy of a placed train on");
-            session.setPointProperty(second, "loc", new org.json.JSONObject().put("name", twice));
+            session.stations().setPointProperty(second, "loc", new org.json.JSONObject().put("name", twice));
             SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup());
             Components.drain(8);
             // WHAT "DECLINED" MEANS HERE: the load ran and produced nothing usable.  A locomotive on two squares does
@@ -969,7 +969,7 @@ public class testCancelUndoesAutonomyEdits
         Map<String, String> out = new java.util.TreeMap<>();
         for (TileKey tile : session.getReducer().getPoints().keySet())
         {
-            Object home = of.getPointProperty(tile, "home");
+            Object home = of.stations().getPointProperty(tile, "home");
             if (home != null) out.put(tile.toString(), String.valueOf(home));
         }
         return out;
@@ -997,7 +997,7 @@ public class testCancelUndoesAutonomyEdits
         {
             String name = session.getLocomotiveNameAt(tile);
 
-            if (name != null && session.getPointProperty(tile, "home") == null)
+            if (name != null && session.stations().getPointProperty(tile, "home") == null)
             {
                 return new java.util.AbstractMap.SimpleEntry<>(tile, name);
             }

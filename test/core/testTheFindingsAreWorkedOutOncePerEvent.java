@@ -633,7 +633,7 @@ public class testTheFindingsAreWorkedOutOncePerEvent
 
         final TileKey square = placed.keySet().iterator().next();
 
-        final Object priority = session.getPointProperty(square, "priority");
+        final Object priority = session.stations().getPointProperty(square, "priority");
 
         org.json.JSONObject asFound = session.snapshotSetup();
 
@@ -647,7 +647,7 @@ public class testTheFindingsAreWorkedOutOncePerEvent
 
             List<List<AutonomyChecks.Finding>> got = acrossEvents(() ->
             {
-                session.setPointProperty(square, "priority", priority);
+                session.stations().setPointProperty(square, "priority", priority);
 
                 return null;
             });

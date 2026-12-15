@@ -53,7 +53,7 @@ public class testSetupChecks
         AutonomySession opened = new AutonomySession(folder);
         opened.open(Collections.singletonList(page));
         opened.initialize("Checks");
-        opened.setStation(new TileKey("only", 4, 2), true);
+        opened.stations().setStation(new TileKey("only", 4, 2), true);
         opened.rebuild();
 
         return opened;

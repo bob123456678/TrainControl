@@ -643,7 +643,7 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
 
             rank.put(shown, new String[] {
                 square == null ? "2" : square.getPage().equals(occupied.getPage()) ? "0" : "1" + square.getPage(),
-                square == null ? shown : session.describeTile(square) });
+                square == null ? shown : session.stations().describeTile(square) });
 
             if (elsewhere == null && square != null && !square.getPage().equals(occupied.getPage())) elsewhere = shown;
         }
@@ -717,7 +717,7 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
 
         if (square == null) return pointName;
 
-        String name = session.describeTile(square);
+        String name = session.stations().describeTile(square);
 
         return square.getPage() != null && !square.getPage().equals(from.getPage())
             ? org.traincontrol.util.I18n.f("autosetup.ui.whyStationOnPage", name, square.getPage()) : name;

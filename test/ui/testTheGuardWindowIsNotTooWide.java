@@ -59,8 +59,8 @@ public class testTheGuardWindowIsNotTooWide
 
         session.open(Arrays.asList(page));
         session.initialize("Guards");
-        session.setPointName(STATION, "A Platform With A Long Enough Name");
-        session.setStation(STATION, true);
+        session.stations().setPointName(STATION, "A Platform With A Long Enough Name");
+        session.stations().setStation(STATION, true);
         session.rebuild();
     }
 

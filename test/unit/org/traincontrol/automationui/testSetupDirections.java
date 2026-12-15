@@ -39,7 +39,7 @@ public class testSetupDirections
         session.open(java.util.Arrays.asList(page));
         session.initialize("Directions");
 
-        for (int x : new int[] {1, 5}) session.setStation(new TileKey("only", x, 2), true);
+        for (int x : new int[] {1, 5}) session.stations().setStation(new TileKey("only", x, 2), true);
 
         session.save();
         return session;

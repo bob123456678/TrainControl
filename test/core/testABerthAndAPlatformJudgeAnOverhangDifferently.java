@@ -81,7 +81,7 @@ public class testABerthAndAPlatformJudgeAnOverhangDifferently
         assertEquals(session.getStationIndex().nameOf(THE_BERTH), "TunnelLongPark",
             "the square this class clears the capacity of is no longer TunnelLongPark");
 
-        session.setPointProperty(THE_BERTH, "maxTrainLength", null);
+        session.stations().setPointProperty(THE_BERTH, "maxTrainLength", null);
 
         session.rebuild();
 

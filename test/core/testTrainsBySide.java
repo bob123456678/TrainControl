@@ -71,13 +71,13 @@ public class testTrainsBySide
     {
         session.restoreSetup(new JSONObject(pristine.toString()));
 
-        session.setStopsAndRunsThrough(approach, true, true);
-        session.setPointFlag(approach, AutonomyBuilder.CAN_REVERSE, true);
-        session.setAutoDestination(approach, true);
+        session.stations().setStopsAndRunsThrough(approach, true, true);
+        session.stations().setPointFlag(approach, AutonomyBuilder.CAN_REVERSE, true);
+        session.stations().setAutoDestination(approach, true);
 
-        session.setWhichTrains(approach, Side.W, false, WhichTrains.WHITELIST, Collections.<String>emptyList());
-        session.setWhichTrains(approach, Side.E, false, WhichTrains.WHITELIST, Collections.singletonList(q.getName()));
-        session.setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
+        session.stations().setWhichTrains(approach, Side.W, false, WhichTrains.WHITELIST, Collections.<String>emptyList());
+        session.stations().setWhichTrains(approach, Side.E, false, WhichTrains.WHITELIST, Collections.singletonList(q.getName()));
+        session.stations().setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
     }
 
     private static Layout build() throws Exception
@@ -218,31 +218,31 @@ public class testTrainsBySide
      * A square-wide choice keeps a grid per side, setting only the cells the one list stands for: a station's Stop cells,
      * its Run through cells kept; a non-station's Run through cells, which agree then and fold the grid (FR-260).
      *
-     * MUTATION: in `AutonomySession.storeTrains`, set the Stop cells at a non-station too, and this fails.
+     * MUTATION: in `SetupStations.storeTrains`, set the Stop cells at a non-station too, and this fails.
      */
     @Test
     public void testASquareWideChoiceSetsTheCellsTheOneListStandsFor()
     {
         session.restoreSetup(new JSONObject(pristine.toString()));
-        session.setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
-        session.setWhichTrains(approach, WhichTrains.WHITELIST, Collections.singletonList(q.getName()));
+        session.stations().setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
+        session.stations().setWhichTrains(approach, WhichTrains.WHITELIST, Collections.singletonList(q.getName()));
 
-        assertTrue(session.hasTrainsBySide(approach), "a square-wide choice dropped a station's grid");
-        assertEquals(session.getTrainList(approach, Side.E, true), Collections.singletonList(mx.getName()),
+        assertTrue(session.stations().hasTrainsBySide(approach), "a square-wide choice dropped a station's grid");
+        assertEquals(session.stations().getTrainList(approach, Side.E, true), Collections.singletonList(mx.getName()),
             "a square-wide choice changed a station's Run through cell");
-        assertEquals(session.getTrainList(approach, Side.W, false), Collections.singletonList(q.getName()),
+        assertEquals(session.stations().getTrainList(approach, Side.W, false), Collections.singletonList(q.getName()),
             "a station's Stop cell did not take the square-wide choice");
 
-        session.setStopsAndRunsThrough(approach, false, true);
-        session.setWhichTrains(approach, WhichTrains.BLACKLIST, Collections.singletonList(q.getName()));
+        session.stations().setStopsAndRunsThrough(approach, false, true);
+        session.stations().setWhichTrains(approach, WhichTrains.BLACKLIST, Collections.singletonList(q.getName()));
 
         for (Side side : Arrays.asList(Side.E, Side.W))
         {
-            assertEquals(session.getWhichTrains(approach, side, true), WhichTrains.BLACKLIST,
+            assertEquals(session.stations().getWhichTrains(approach, side, true), WhichTrains.BLACKLIST,
                 "a non-station's Run through cell from the " + side + " did not take the square-wide choice");
         }
 
-        assertFalse(session.hasTrainsBySide(approach), "a non-station's cells agree but kept the grid");
+        assertFalse(session.stations().hasTrainsBySide(approach), "a non-station's cells agree but kept the grid");
     }
 
     /**
@@ -255,9 +255,9 @@ public class testTrainsBySide
     public void testANonStationLetsTrainsThroughOneWayOnly() throws Exception
     {
         session.restoreSetup(new JSONObject(pristine.toString()));
-        session.setStopsAndRunsThrough(approach, false, true);
-        session.setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
-        session.setWhichTrains(approach, Side.E, false, WhichTrains.WHITELIST, Collections.<String>emptyList());
+        session.stations().setStopsAndRunsThrough(approach, false, true);
+        session.stations().setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
+        session.stations().setWhichTrains(approach, Side.E, false, WhichTrains.WHITELIST, Collections.<String>emptyList());
 
         Layout railway = build();
 
@@ -268,40 +268,40 @@ public class testTrainsBySide
                 loc.getName() + " east to west, which only MX 26 may pass");
         }
 
-        session.setWhichTrains(approach, Side.E, true, WhichTrains.ALL, null);
+        session.stations().setWhichTrains(approach, Side.E, true, WhichTrains.ALL, null);
 
-        assertFalse(session.hasTrainsBySide(approach), "run-through cells that agree were kept per side");
+        assertFalse(session.stations().hasTrainsBySide(approach), "run-through cells that agree were kept per side");
     }
 
     /**
      * An old setup's one list reads, routes and saves as before: a station's list bars stopping, every train still runs
      * through, and a cell set to what it already reads leaves the file byte for byte as it was.
      *
-     * MUTATION: in `AutonomySession.setWhichTrains` by side, always write the grid and the file changes; read a
+     * MUTATION: in `SetupStations.setWhichTrains` by side, always write the grid and the file changes; read a
      * station's through cells as its list and the first read fails.
      */
     @Test
     public void testAnOldSetupReadsRoutesAndSavesAsBefore() throws Exception
     {
         session.restoreSetup(new JSONObject(pristine.toString()));
-        session.setWhichTrains(approach, WhichTrains.WHITELIST, Collections.singletonList(q.getName()));
+        session.stations().setWhichTrains(approach, WhichTrains.WHITELIST, Collections.singletonList(q.getName()));
         session.save();
 
         byte[] before = savedSetup();
 
-        assertEquals(session.getWhichTrains(approach, Side.E, true), WhichTrains.ALL,
+        assertEquals(session.stations().getWhichTrains(approach, Side.E, true), WhichTrains.ALL,
             "a station's one list reads as keeping trains from running through");
-        assertEquals(session.getTrainList(approach, Side.W, false), Collections.singletonList(q.getName()),
+        assertEquals(session.stations().getTrainList(approach, Side.W, false), Collections.singletonList(q.getName()),
             "a station's one list does not read as who may stop");
 
-        session.setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
+        session.stations().setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
 
-        assertTrue(session.hasTrainsBySide(approach), "a cell unlike the others was not kept per side");
+        assertTrue(session.stations().hasTrainsBySide(approach), "a cell unlike the others was not kept per side");
 
-        session.setWhichTrains(approach, Side.E, true, WhichTrains.ALL, null);
-        session.setWhichTrains(approach, Side.E, false, WhichTrains.WHITELIST, Collections.singletonList(q.getName()));
+        session.stations().setWhichTrains(approach, Side.E, true, WhichTrains.ALL, null);
+        session.stations().setWhichTrains(approach, Side.E, false, WhichTrains.WHITELIST, Collections.singletonList(q.getName()));
 
-        assertFalse(session.hasTrainsBySide(approach), "cells that read as the one list were kept per side");
+        assertFalse(session.stations().hasTrainsBySide(approach), "cells that read as the one list were kept per side");
 
         session.save();
 
@@ -348,7 +348,7 @@ public class testTrainsBySide
         for (Locomotive loc : Arrays.asList(q, mx))
         {
             st31();
-            session.setPointProperty(westEnd, "home", loc.getName());
+            session.stations().setPointProperty(westEnd, "home", loc.getName());
 
             Layout railway = build();
 
@@ -371,7 +371,7 @@ public class testTrainsBySide
         for (Locomotive loc : Arrays.asList(q, plain))
         {
             st31();
-            session.setPointProperty(scenario.tile(7, 3), "home", loc.getName());
+            session.stations().setPointProperty(scenario.tile(7, 3), "home", loc.getName());
 
             Layout railway = build();
 
@@ -442,7 +442,7 @@ public class testTrainsBySide
         assertEquals(railway.getPoint("MainPlatform").getCurrentLocomotive(), q, "Q did not arrive");
 
         // Barred both ways, it sets off from the turning copy for the side it came in by, each way
-        session.setWhichTrains(approach, Side.W, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
+        session.stations().setWhichTrains(approach, Side.W, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
 
         Layout both = build();
 
@@ -460,8 +460,8 @@ public class testTrainsBySide
         }
 
         // Nor is it told it reaches no station when only the way it may not go has none
-        session.setAutoDestination(westEnd, false);
-        session.setPointFlag(westEnd, AutonomyBuilder.MUST_REVERSE, false);
+        session.stations().setAutoDestination(westEnd, false);
+        session.stations().setPointFlag(westEnd, AutonomyBuilder.MUST_REVERSE, false);
 
         Layout noWest = build();
 
@@ -847,10 +847,10 @@ public class testTrainsBySide
     public void testANonStationThatMayTurnTurnsATrainItBarsFromRunningThrough() throws Exception
     {
         session.restoreSetup(new JSONObject(pristine.toString()));
-        session.setStopsAndRunsThrough(approach, false, true);
-        session.setPointFlag(approach, AutonomyBuilder.CAN_REVERSE, true);
-        session.setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
-        session.setWhichTrains(approach, Side.W, true, WhichTrains.WHITELIST,
+        session.stations().setStopsAndRunsThrough(approach, false, true);
+        session.stations().setPointFlag(approach, AutonomyBuilder.CAN_REVERSE, true);
+        session.stations().setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
+        session.stations().setWhichTrains(approach, Side.W, true, WhichTrains.WHITELIST,
             Arrays.asList(mx.getName(), plain.getName()));
 
         Layout railway = build();
@@ -914,10 +914,10 @@ public class testTrainsBySide
     public void testWhatIsAllowedHereAtAStationThatNeverTurns() throws Exception
     {
         session.restoreSetup(new JSONObject(pristine.toString()));
-        session.setStopsAndRunsThrough(approach, true, true);
-        session.setAutoDestination(approach, true);
-        session.setWhichTrains(approach, Side.E, false, WhichTrains.WHITELIST, Collections.singletonList(q.getName()));
-        session.setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
+        session.stations().setStopsAndRunsThrough(approach, true, true);
+        session.stations().setAutoDestination(approach, true);
+        session.stations().setWhichTrains(approach, Side.E, false, WhichTrains.WHITELIST, Collections.singletonList(q.getName()));
+        session.stations().setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
 
         Layout railway = build();
 
@@ -945,35 +945,35 @@ public class testTrainsBySide
     {
         st31();
         session.setLocomotiveSource(scenario.getModel()::getLocByName);
-        session.setWhichTrains(approach, Side.E, false, WhichTrains.WHITELIST,
+        session.stations().setWhichTrains(approach, Side.E, false, WhichTrains.WHITELIST,
             Arrays.asList(q.getName(), plain.getName()));
 
         assertEquals(said(), Collections.singletonList(plain.getName()), "the checks said: " + said());
 
-        session.setWhichTrains(approach, Side.E, true, WhichTrains.BLACKLIST,
+        session.stations().setWhichTrains(approach, Side.E, true, WhichTrains.BLACKLIST,
             Collections.singletonList(plain.getName()));
 
         assertEquals(said(), Collections.singletonList(plain.getName()), "a blacklist from the east: " + said());
 
         // Where trains never turn, every train the stop cell names and the run-through cell bars is named
-        session.setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
-        session.setPointFlag(approach, AutonomyBuilder.CAN_REVERSE, false);
+        session.stations().setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
+        session.stations().setPointFlag(approach, AutonomyBuilder.CAN_REVERSE, false);
 
         assertEquals(said(), Collections.singletonList(q.getName() + ", " + plain.getName()),
             "where trains never turn: " + said());
 
-        session.setPointFlag(approach, AutonomyBuilder.CAN_REVERSE, true);
+        session.stations().setPointFlag(approach, AutonomyBuilder.CAN_REVERSE, true);
 
         // Not where nothing arrives from the east, nor where every train must turn, nor at a square that is no station
         int[] none = new int[3];
 
-        session.setBarredArrivals(approach, Collections.singleton(Side.E));
+        session.stations().setBarredArrivals(approach, Collections.singleton(Side.E));
         none[0] = cannotTurn();
-        session.setBarredArrivals(approach, Collections.<Side>emptySet());
-        session.setPointProperty(approach, AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
+        session.stations().setBarredArrivals(approach, Collections.<Side>emptySet());
+        session.stations().setPointProperty(approach, AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
         none[1] = cannotTurn();
-        session.setPointProperty(approach, AutonomyBuilder.MUST_REVERSE, null);
-        session.setStopsAndRunsThrough(approach, false, true);
+        session.stations().setPointProperty(approach, AutonomyBuilder.MUST_REVERSE, null);
+        session.stations().setStopsAndRunsThrough(approach, false, true);
         none[2] = cannotTurn();
 
         assertEquals(none, new int[3], "findings where trains may not arrive by the east side, where every train must"
@@ -990,10 +990,10 @@ public class testTrainsBySide
     public void testABarredSidesRunThroughListStillApplies() throws Exception
     {
         session.restoreSetup(new JSONObject(pristine.toString()));
-        session.setStopsAndRunsThrough(approach, true, true);
-        session.setWhichTrains(approach, Side.E, false, WhichTrains.WHITELIST, Collections.singletonList(q.getName()));
-        session.setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
-        session.setBarredArrivals(approach, Collections.singleton(Side.E));
+        session.stations().setStopsAndRunsThrough(approach, true, true);
+        session.stations().setWhichTrains(approach, Side.E, false, WhichTrains.WHITELIST, Collections.singletonList(q.getName()));
+        session.stations().setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
+        session.stations().setBarredArrivals(approach, Collections.singleton(Side.E));
 
         Layout barred = build();
 
@@ -1056,16 +1056,16 @@ public class testTrainsBySide
 
         session.getStore().repairs().locomotiveRenamed(mx.getName(), "Sides MX renamed");
 
-        assertEquals(session.getTrainList(approach, Side.E, true), Collections.singletonList("Sides MX renamed"),
+        assertEquals(session.stations().getTrainList(approach, Side.E, true), Collections.singletonList("Sides MX renamed"),
             "a rename missed a cell");
 
         session.getStore().repairs().locomotiveDeleted("Sides MX renamed");
 
-        assertEquals(session.getTrainList(approach, Side.E, true), Collections.emptyList(), "a deletion missed a cell");
+        assertEquals(session.stations().getTrainList(approach, Side.E, true), Collections.emptyList(), "a deletion missed a cell");
 
         assertFalse(session.forgetLocomotivesNotIn("Main", Collections.singleton(mx.getName())).isEmpty(),
             "Q, named on a cell and not in the database given, was not let go of");
-        assertEquals(session.getTrainList(approach, Side.E, false), Collections.emptyList(), "Q is still on the cell");
+        assertEquals(session.stations().getTrainList(approach, Side.E, false), Collections.emptyList(), "Q is still on the cell");
     }
 
     /**
@@ -1119,7 +1119,7 @@ public class testTrainsBySide
     public void testOneTrainTurnsWhereTheOthersRunThrough() throws Exception
     {
         st31();
-        session.setWhichTrains(approach, Side.E, true, WhichTrains.BLACKLIST, Collections.singletonList(q.getName()));
+        session.stations().setWhichTrains(approach, Side.E, true, WhichTrains.BLACKLIST, Collections.singletonList(q.getName()));
 
         Layout railway = build();
         Point turning = copy(railway, "E", true);

@@ -865,13 +865,13 @@ public final class StationSettingsWindow extends StationWindowBase
         final boolean another = anotherShown(home, homeOffered);
         final String chosen = home.getSelectedIndex() <= 0 ? null : (String) home.getSelectedItem();
 
-        if (!another && Objects.equals(chosen, editor.session.getHome(tile))) return;
+        if (!another && Objects.equals(chosen, editor.session.stations().getHome(tile))) return;
 
         // Cancel in the picker changes nothing, and the reload puts the list back
         act(() ->
         {
             String picked = another ? pickHome() : chosen;
-            if (another && (picked == null || picked.equals(editor.session.getHome(tile)))) return false;
+            if (another && (picked == null || picked.equals(editor.session.stations().getHome(tile)))) return false;
             editor.applyHome(tile, picked);
             return true;
         });
@@ -880,7 +880,7 @@ public final class StationSettingsWindow extends StationWindowBase
     /** Home's picker (D438 A): the home chosen, and Use current and Use active for the trains here and in hand. */
     private String pickHome()
     {
-        String current = editor.session.getHome(tile);
+        String current = editor.session.stations().getHome(tile);
         String parked = editor.locomotiveAt(tile);
         AutonomyEditorPanel.Main main = editor.parentWindow();
         String driving = main == null || main.getActiveLoc() == null ? null : main.getActiveLoc().getName();
@@ -913,14 +913,14 @@ public final class StationSettingsWindow extends StationWindowBase
     void pressWhich(WhichTrains which)
     {
         AutonomySession session = editor.session;
-        if (reading || which == agreed(each -> session.hasTrainsBySide(each) ? null : session.getWhichTrains(each))) return;
+        if (reading || which == agreed(each -> session.stations().hasTrainsBySide(each) ? null : session.stations().getWhichTrains(each))) return;
         List<TileKey> bySide = new ArrayList<>();
-        for (TileKey each : targets()) if (session.hasTrainsBySide(each)) bySide.add(each);
+        for (TileKey each : targets()) if (session.stations().hasTrainsBySide(each)) bySide.add(each);
 
         // Either list picked with nothing on it opens the list (FR-111), each square's own; a grid per side keeps the
         // column the one list does not stand for, and the strip says so (FR-260)
-        boolean whole = actOnEach(each -> bySide.contains(each) || which != session.getWhichTrains(each),
-            each -> which != WhichTrains.ALL && session.getTrainList(each).isEmpty()
+        boolean whole = actOnEach(each -> bySide.contains(each) || which != session.stations().getWhichTrains(each),
+            each -> which != WhichTrains.ALL && session.stations().getTrainList(each).isEmpty()
                 ? editor.prompts.promptTrainList(each, null, false, which)
                 : editor.setWhichTrains(each, null, false, which));
         if (whole && !bySide.isEmpty()) sayOnTheStrip(I18n.f("autosetup.ui.stationWhichKeptSides", namesOf(bySide)));
@@ -928,7 +928,7 @@ public final class StationSettingsWindow extends StationWindowBase
 
     void pressChoose()
     {
-        final WhichTrains which = editor.session.getWhichTrains(tile);
+        final WhichTrains which = editor.session.stations().getWhichTrains(tile);
         act(() -> editor.prompts.promptTrainList(tile, null, false, which));
     }
 
@@ -936,7 +936,7 @@ public final class StationSettingsWindow extends StationWindowBase
     void pressPerSide()
     {
         if (reading) return;
-        if (whichPerSide.isSelected() || !editor.session.hasTrainsBySide(tile))
+        if (whichPerSide.isSelected() || !editor.session.stations().hasTrainsBySide(tile))
         {
             perSideAsked = whichPerSide.isSelected();
             reload();
@@ -948,7 +948,7 @@ public final class StationSettingsWindow extends StationWindowBase
     /** One list per side, as the row's radios: either list with nothing on it opens the list (FR-260). */
     void pressCell(TilePorts.Side side, boolean through, WhichTrains which)
     {
-        act(() -> which != WhichTrains.ALL && editor.session.getTrainList(tile, side, through).isEmpty()
+        act(() -> which != WhichTrains.ALL && editor.session.stations().getTrainList(tile, side, through).isEmpty()
             ? editor.prompts.promptTrainList(tile, side, through, which)
             : editor.setWhichTrains(tile, side, through, which));
     }
@@ -1037,7 +1037,7 @@ public final class StationSettingsWindow extends StationWindowBase
     /** A way in ticks or unticks that side's May Arrive From box. */
     private String[] wayIn(StationPicture.Mark mark, boolean press)
     {
-        boolean barred = editor.session.getBarredArrivals(tile).contains(mark.side);
+        boolean barred = editor.session.stations().getBarredArrivals(tile).contains(mark.side);
 
         String means = I18n.t(barred || !mark.open ? "autosetup.ui.stationPicMeansInShut" : "autosetup.ui.stationPicMeansInOpen");
 
@@ -1054,7 +1054,7 @@ public final class StationSettingsWindow extends StationWindowBase
 
         if (box == null || !box.isEnabled())
         {
-            return said(means, editor.session.arrivalSides(tile).size() == 1
+            return said(means, editor.session.stations().arrivalSides(tile).size() == 1
                 ? I18n.f("autosetup.ui.hintOneWayIn", I18n.t("autosetup.ui.side" + mark.side.name()))
                 : I18n.t(box == null ? "autosetup.ui.stationPicCannot" : "autosetup.ui.stationPicInKept"));
         }

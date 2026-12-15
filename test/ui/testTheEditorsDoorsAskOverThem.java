@@ -172,7 +172,7 @@ public class testTheEditorsDoorsAskOverThem extends support.ChangeRouteIdWindow
                 Components.onTheEventThread(() ->
                 {
                     org.traincontrol.automationui.AutonomySession setup = ui.getAutonomySession();
-                    setup.setPointProperty(setup.getReducer().getPoints().keySet().iterator().next(), "maxTrainLength", 7);
+                    setup.stations().setPointProperty(setup.getReducer().getPoints().keySet().iterator().next(), "maxTrainLength", 7);
                     return null;
                 });
 

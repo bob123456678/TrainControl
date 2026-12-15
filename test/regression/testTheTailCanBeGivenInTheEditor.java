@@ -1290,7 +1290,7 @@ public class testTheTailCanBeGivenInTheEditor
             Point point = standing();
 
             return TailCrossedPrompt.choicesFor(model.getAutoLayout(), point, point.getArrivedFrom(), LONG,
-                session::baseNameOf);
+                session.stations()::baseNameOf);
         }
 
         /** The "...'s Tail Reaches Back To..." submenu of the train's items (FR-181); fails where there is none. */

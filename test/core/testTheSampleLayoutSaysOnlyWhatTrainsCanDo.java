@@ -289,7 +289,7 @@ public class testTheSampleLayoutSaysOnlyWhatTrainsCanDo
             if (fresh.directions().directionMarks(arrow).isEmpty() || fresh.directions().followsItsRun(arrow)) continue;
 
             // An s88 square's click opens Station Settings and changes no arrow (OB-472)
-            if (fresh.isSensorSquare(arrow)) continue;
+            if (fresh.stations().isSensorSquare(arrow)) continue;
 
             TileKey leader = fresh.directions().runLeaders().get(arrow);
 

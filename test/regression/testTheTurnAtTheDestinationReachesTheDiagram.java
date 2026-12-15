@@ -320,7 +320,7 @@ public class testTheTurnAtTheDestinationReachesTheDiagram
 
             if (square == null) { count(why, "no square"); continue; }
 
-            Map<String, Side> copies = session.facingsFor(square);
+            Map<String, Side> copies = session.stations().facingsFor(square);
 
             // EXACTLY TWO FACINGS, so "the other one" means something, which `flipFacing` needs before it writes at
             // all.  Not two COPIES: a may-reverse square with two arrival sides builds to FOUR Points here, holding two
@@ -337,7 +337,7 @@ public class testTheTurnAtTheDestinationReachesTheDiagram
 
                 if (!start.isDestination()) { count(why, "start not a destination"); continue; }
 
-                if (session.sameSquare(start.getName(), plain.getName())) continue;
+                if (session.stations().sameSquare(start.getName(), plain.getName())) continue;
 
                 List<Edge> path = layout.bfs(start, plain, null);
 
@@ -432,7 +432,7 @@ public class testTheTurnAtTheDestinationReachesTheDiagram
     /** The copy of the journey's square the train stands on, or null. */
     private static Point standingOn(Turn turn)
     {
-        for (Map.Entry<String, Side> copy : session.facingsFor(turn.square).entrySet())
+        for (Map.Entry<String, Side> copy : session.stations().facingsFor(turn.square).entrySet())
         {
             Point point = layout.getPoint(copy.getKey());
 
@@ -460,7 +460,7 @@ public class testTheTurnAtTheDestinationReachesTheDiagram
     {
         Point standing = null;
 
-        for (Map.Entry<String, Side> copy : session.facingsFor(turn.square).entrySet())
+        for (Map.Entry<String, Side> copy : session.stations().facingsFor(turn.square).entrySet())
         {
             Point point = layout.getPoint(copy.getKey());
 
@@ -471,10 +471,10 @@ public class testTheTurnAtTheDestinationReachesTheDiagram
 
         assertNotNull(standing, "the train is on no copy of " + turn.square + " at all");
 
-        assertEquals(session.facingsFor(turn.square).get(standing.getName()), turn.arrival,
+        assertEquals(session.stations().facingsFor(turn.square).get(standing.getName()), turn.arrival,
             "the setup was corrected and the running layout was not: " + turn.train.getName()
             + " is standing on " + standing.getName() + ", which faces "
-            + session.facingsFor(turn.square).get(standing.getName()) + " and leaves the way the"
+            + session.stations().facingsFor(turn.square).get(standing.getName()) + " and leaves the way the"
             + " train came in - so the next dispatch is offered paths for the heading it no longer"
             + " has. Which copy a train is on IS its direction");
 

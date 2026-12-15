@@ -297,7 +297,7 @@ public class testTheLengthPromptHasTheKeyboard
             if (sensor[0] == null) return;
 
             itsName[0] = session.getStore().getPointName(sensor[0]);
-            session.setPointName(sensor[0], "");
+            session.stations().setPointName(sensor[0], "");
             AutonomyEditorPanel.of(editor).refresh();
         });
 
@@ -338,7 +338,7 @@ public class testTheLengthPromptHasTheKeyboard
         {
             SwingUtilities.invokeAndWait(() ->
             {
-                session.setPointName(sensor[0], itsName[0] == null ? "" : itsName[0]);
+                session.stations().setPointName(sensor[0], itsName[0] == null ? "" : itsName[0]);
                 AutonomyEditorPanel.of(editor).refresh();
             });
         }
@@ -380,7 +380,7 @@ public class testTheLengthPromptHasTheKeyboard
             }
 
             itsName[0] = session.getStore().getPointName(sensor[0]);
-            session.setPointName(sensor[0], "");
+            session.stations().setPointName(sensor[0], "");
             AutonomyEditorPanel.of(editor).refresh();
 
             // Every square the walk can ask about, any of which may come first
@@ -454,9 +454,9 @@ public class testTheLengthPromptHasTheKeyboard
 
             SwingUtilities.invokeAndWait(() ->
             {
-                for (org.traincontrol.automationui.TileGraph.TileKey tile : unnamed) session.setPointName(tile, "");
+                for (org.traincontrol.automationui.TileGraph.TileKey tile : unnamed) session.stations().setPointName(tile, "");
 
-                session.setPointName(sensor[0], itsName[0] == null ? "" : itsName[0]);
+                session.stations().setPointName(sensor[0], itsName[0] == null ? "" : itsName[0]);
                 AutonomyEditorPanel.of(editor).refresh();
             });
         }
@@ -480,7 +480,7 @@ public class testTheLengthPromptHasTheKeyboard
         {
             SwingUtilities.invokeAndWait(() ->
             {
-                session.setPointName(before.keySet().iterator().next(), "");
+                session.stations().setPointName(before.keySet().iterator().next(), "");
                 AutonomyEditorPanel.of(editor).refresh();
             });
 
@@ -556,7 +556,7 @@ public class testTheLengthPromptHasTheKeyboard
         {
             SwingUtilities.invokeAndWait(() ->
             {
-                for (TileKey tile : blanked.subList(0, 3)) session.setPointName(tile, "");
+                for (TileKey tile : blanked.subList(0, 3)) session.stations().setPointName(tile, "");
                 AutonomyEditorPanel.of(editor).refresh();
             });
             support.Components.settle();
@@ -624,7 +624,7 @@ public class testTheLengthPromptHasTheKeyboard
 
                 if (!java.util.Objects.equals(session.getStore().getPointName(each.getKey()), each.getValue()))
                 {
-                    session.setPointName(each.getKey(), was);
+                    session.stations().setPointName(each.getKey(), was);
                 }
             }
 

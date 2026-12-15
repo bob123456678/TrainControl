@@ -207,7 +207,7 @@ public class testStationBlockedByAnotherPoint
      * Setting the station to pass through keeps its restriction, and the build still applies it: a route into the
      * square still waits on the watched one.
      *
-     * MUTATION: clear the restriction in `AutonomySession.setStation` again, and this fails.
+     * MUTATION: clear the restriction in `SetupStations.setStation` again, and this fails.
      */
     @Test
     public void testDemotingTheStationKeepsTheRestriction() throws IOException
@@ -222,7 +222,7 @@ public class testStationBlockedByAnotherPoint
         assertEquals(session.getStore().getBlockingPoints(platform), Arrays.asList(yard),
             "precondition: the restriction did not take");
 
-        session.setStation(platform, false);
+        session.stations().setStation(platform, false);
 
         assertEquals(session.getStore().getBlockingPoints(platform), Arrays.asList(yard), "the square was made pass-through"
             + " and lost 'unavailable while the yard is occupied' - Adam, 2026-09-24: \"let's not clear them when the"
@@ -269,7 +269,7 @@ public class testStationBlockedByAnotherPoint
         assertEquals(noticesAbout(platform), 1, "a station unavailable while the yard is occupied is not listed as a"
             + " notice - Adam, 2026-09-24: \"a simple info notice on restrictions\"");
 
-        session.setStation(platform, false);
+        session.stations().setStation(platform, false);
 
         assertEquals(noticesAbout(platform), 1, "a square that is not a station, unavailable while the yard is occupied,"
             + " is not listed - \"in the list for any type of station or non station\"");
@@ -339,14 +339,14 @@ public class testStationBlockedByAnotherPoint
         session.getStore().createConfiguration("Only", null);
         session.getStore().setActiveConfiguration("Only");
 
-        session.setStation(new TileKey("main", 1, 1), true);
-        session.setPointName(new TileKey("main", 1, 1), "Einfahrt");
+        session.stations().setStation(new TileKey("main", 1, 1), true);
+        session.stations().setPointName(new TileKey("main", 1, 1), "Einfahrt");
 
-        session.setStation(new TileKey("main", 3, 1), true);
-        session.setPointName(new TileKey("main", 3, 1), "Bahnsteig");
+        session.stations().setStation(new TileKey("main", 3, 1), true);
+        session.stations().setPointName(new TileKey("main", 3, 1), "Bahnsteig");
 
-        session.setStation(new TileKey("main", 3, 3), true);
-        session.setPointName(new TileKey("main", 3, 3), "Abstellgleis");
+        session.stations().setStation(new TileKey("main", 3, 3), true);
+        session.stations().setPointName(new TileKey("main", 3, 3), "Abstellgleis");
     }
 
     /** A run into a platform, and a yard reached from the same throat. */

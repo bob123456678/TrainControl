@@ -104,7 +104,7 @@ public class testDeleteAndInsertKeepTheSetup
             session.getStore().setActiveConfiguration("Only");
         }
 
-        session.setPointName(tile, name);
+        session.stations().setPointName(tile, name);
         session.getStore().setStation(tile, true);
         session.placeLocomotive(tile, locomotive);
 

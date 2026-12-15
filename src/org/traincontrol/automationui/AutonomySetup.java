@@ -15,6 +15,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.TreeSet;
+import java.util.function.BiFunction;
 import java.util.function.Consumer;
 import java.util.function.Function;
 import java.util.function.Supplier;
@@ -277,6 +278,11 @@ public final class AutonomySetup
         }
 
         /** The square the open session gives this station's name now, found as `station` found it; refused where none or two have it. */
+        private <T> T ask(BiFunction<SetupStations, TileKey, T> question)
+        {
+            return read(s -> question.apply(s.stations(), tile(s)));
+        }
+
         private TileKey tile(AutonomySession s)
         {
             try
@@ -301,9 +307,9 @@ public final class AutonomySetup
             edit(s ->
             {
                 TileKey tile = tile(s);
-                String typed = AutonomySession.asAName(newName);
-                refuse(s.whyNotNamed(tile, typed));
-                s.setPointName(tile, typed);
+                String typed = SetupStations.asAName(newName);
+                refuse(s.stations().whyNotNamed(tile, typed));
+                s.stations().setPointName(tile, typed);
                 caption(s, tile, false);
                 name = typed;
             });
@@ -347,7 +353,7 @@ public final class AutonomySetup
         /** @return whether trains stop here and none runs through */
         public boolean isStopOnly()
         {
-            return read(s -> s.isStopOnly(tile(s)));
+            return ask(SetupStations::isStopOnly);
         }
 
         /** Sets the two boxes: both a station, only `stops` stop only, only `runsThrough` pass through. */
@@ -355,7 +361,7 @@ public final class AutonomySetup
         {
             edit(s ->
             {
-                s.setStopsAndRunsThrough(tile(s), stops, runsThrough);
+                s.stations().setStopsAndRunsThrough(tile(s), stops, runsThrough);
                 if (stops) caption(s, tile(s), false);
             });
         }
@@ -371,7 +377,7 @@ public final class AutonomySetup
         {
             edit(s ->
             {
-                s.applyPreset(tile(s), preset);
+                s.stations().applyPreset(tile(s), preset);
                 caption(s, tile(s), false);
             });
         }
@@ -379,36 +385,36 @@ public final class AutonomySetup
         /** @return whether full autonomy may choose this station */
         public boolean getMayChoose()
         {
-            return read(s -> s.isAutoDestination(tile(s)));
+            return ask(SetupStations::isAutoDestination);
         }
 
         /** @param on as the getter reads it */
         public void setMayChoose(boolean on)
         {
-            edit(s -> s.setAutoDestination(tile(s), on));
+            edit(s -> s.stations().setAutoDestination(tile(s), on));
         }
 
         /** @return whether trains may change direction here */
         public boolean getMayTurn()
         {
-            return read(s -> s.isTurnAround(tile(s)) && !s.isMustTurnAround(tile(s)));
+            return read(s -> s.stations().isTurnAround(tile(s)) && !s.stations().isMustTurnAround(tile(s)));
         }
 
         /** @return whether trains must change direction here */
         public boolean getMustTurn()
         {
-            return read(s -> s.isMustTurnAround(tile(s)));
+            return ask(SetupStations::isMustTurnAround);
         }
 
         /** Sets whether trains may, and must, change direction here. */
         public void setTurning(boolean may, boolean must)
         {
-            edit(s -> s.setTurning(tile(s), may, must));
+            edit(s -> s.stations().setTurning(tile(s), may, must));
         }
 
         private int number(String key)
         {
-            Object value = read(s -> s.getPointProperty(tile(s), key));
+            Object value = read(s -> s.stations().getPointProperty(tile(s), key));
             return value instanceof Number ? ((Number) value).intValue() : 0;
         }
 
@@ -421,7 +427,7 @@ public final class AutonomySetup
         /** @param length the maximum train length, 0 for any; a negative one is refused */
         public void setMaxTrainLength(int length)
         {
-            refuse(answer(s -> s.setPointNumber(tile(s), "maxTrainLength", length, 0)));
+            refuse(answer(s -> s.stations().setPointNumber(tile(s), "maxTrainLength", length, 0)));
         }
 
         /** @return the importance, 0 when unset */
@@ -433,25 +439,25 @@ public final class AutonomySetup
         /** @param priority the importance, 0 for none */
         public void setPriority(int priority)
         {
-            refuse(answer(s -> s.setPointNumber(tile(s), "priority", priority, 0)));
+            refuse(answer(s -> s.stations().setPointNumber(tile(s), "priority", priority, 0)));
         }
 
         /** @return the speed into here, in percent of the train's own */
         public int getSpeedPercent()
         {
-            return read(s -> s.getSpeedPercent(tile(s)));
+            return ask(SetupStations::getSpeedPercent);
         }
 
         /** @param percent the speed into here, 1 to 200 percent */
         public void setSpeedPercent(int percent)
         {
-            refuse(answer(s -> s.setSpeedPercent(tile(s), percent)));
+            refuse(answer(s -> s.stations().setSpeedPercent(tile(s), percent)));
         }
 
         /** @return the home locomotive, or null */
         public String getHome()
         {
-            return read(s -> s.getHome(tile(s)));
+            return ask(SetupStations::getHome);
         }
 
         /** @param locomotive the home locomotive, null for none */
@@ -467,19 +473,19 @@ public final class AutonomySetup
         /** @return which trains the whole station lets in */
         public WhichTrains getWhichTrains()
         {
-            return read(s -> s.getWhichTrains(tile(s)));
+            return ask(SetupStations::getWhichTrains);
         }
 
         /** @return the station's list of trains */
         public List<String> getTrainList()
         {
-            return read(s -> s.getTrainList(tile(s)));
+            return ask(SetupStations::getTrainList);
         }
 
         /** @return whether the allowed trains differ by side */
         public boolean hasTrainsBySide()
         {
-            return read(s -> s.hasTrainsBySide(tile(s)));
+            return ask(SetupStations::hasTrainsBySide);
         }
 
         /** Sets Allowed trains for the whole station, by locomotive name. */
@@ -488,20 +494,20 @@ public final class AutonomySetup
             edit(s ->
             {
                 knownLocomotives(names);
-                s.setWhichTrains(tile(s), which, names);
+                s.stations().setWhichTrains(tile(s), which, names);
             });
         }
 
         /** @return which trains this side lets in, stopping or (`through`) running through */
         public WhichTrains getWhichTrains(Side side, boolean through)
         {
-            return read(s -> s.getWhichTrains(tile(s), side, through));
+            return read(s -> s.stations().getWhichTrains(tile(s), side, through));
         }
 
         /** @return this side's list of trains, stopping or (`through`) running through */
         public List<String> getTrainList(Side side, boolean through)
         {
-            return read(s -> s.getTrainList(tile(s), side, through));
+            return read(s -> s.stations().getTrainList(tile(s), side, through));
         }
 
         /** Sets Allowed trains for one side, stopping or (`through`) running through. */
@@ -510,20 +516,20 @@ public final class AutonomySetup
             edit(s ->
             {
                 knownLocomotives(names);
-                s.setWhichTrains(tile(s), side, through, which, names);
+                s.stations().setWhichTrains(tile(s), side, through, which, names);
             });
         }
 
         /** @return the sides a train can arrive by */
         public List<Side> getArrivalSides()
         {
-            return read(s -> s.arrivalSides(tile(s)));
+            return ask(SetupStations::arrivalSides);
         }
 
         /** @return the sides trains may not arrive by */
         public Set<Side> getBarredArrivals()
         {
-            return read(s -> s.getBarredArrivals(tile(s)));
+            return ask(SetupStations::getBarredArrivals);
         }
 
         /** Sets May arrive from for one of a station's ways in; the last one cannot be shut. */
@@ -532,11 +538,11 @@ public final class AutonomySetup
             edit(s ->
             {
                 refuse(!s.getStore().isStation(tile(s)) ? I18n.t("autolayout.rules.notAStation")
-                    : !s.arrivalSides(tile(s)).contains(side) ? I18n.t("autosetup.ui.stationPicCannot")
-                    : allowed || s.getBarredArrivals(tile(s)).contains(side)
+                    : !s.stations().arrivalSides(tile(s)).contains(side) ? I18n.t("autosetup.ui.stationPicCannot")
+                    : allowed || s.stations().getBarredArrivals(tile(s)).contains(side)
                         || s.checks().arrivalsCanBeClosed(tile(s), Collections.singleton(side)) ? null
                     : I18n.f("autosetup.ui.hintOneWayIn", I18n.t("autosetup.ui.side" + side.name())));
-                s.setArrivalAllowed(tile(s), side, allowed);
+                s.stations().setArrivalAllowed(tile(s), side, allowed);
             });
         }
 

@@ -187,7 +187,7 @@ final class StationSettingsForm
             // Through `act` itself, which the editor's surface rules read as announcing the write
             if (!window.reading) window.act(() ->
             {
-                for (TileKey each : window.targets()) window.editor.session.setAutoDestination(each, window.fullAutonomy.isSelected());
+                for (TileKey each : window.targets()) window.editor.session.stations().setAutoDestination(each, window.fullAutonomy.isSelected());
                 return true;
             });
         });
@@ -265,7 +265,7 @@ final class StationSettingsForm
         speedRow.add(new JLabel("%"));
 
         typedRow("autosetup.ui.stationSpeed", "speed", window.speed, speedRow, otherControls,
-            each -> String.valueOf(window.editor.session.getSpeedPercent(each)), (each, typed) -> window.editor.applyPercent(each, typed));
+            each -> String.valueOf(window.editor.session.stations().getSpeedPercent(each)), (each, typed) -> window.editor.applyPercent(each, typed));
 
         window.whichAll.addActionListener(e -> window.pressWhich(WhichTrains.ALL));
         window.whichBlack.addActionListener(e -> window.pressWhich(WhichTrains.BLACKLIST));
@@ -285,13 +285,13 @@ final class StationSettingsForm
             AutonomySession session = window.editor.session;
             if (!asked(I18n.f("autosetup.ui.stationWhichOneList", window.editor.describeTile(window.tile),
                 I18n.t("autosetup.ui.stationWhichAll")))) return false;
-            if (session.hasTrainsBySide(window.tile))
+            if (session.stations().hasTrainsBySide(window.tile))
             {
-                session.setPointProperty(window.tile, org.traincontrol.automation.Point.TRAINS_BY_SIDE, null);
+                session.stations().setPointProperty(window.tile, org.traincontrol.automation.Point.TRAINS_BY_SIDE, null);
             }
-            if (session.getWhichTrains(window.tile) != WhichTrains.ALL || !session.getTrainList(window.tile).isEmpty())
+            if (session.stations().getWhichTrains(window.tile) != WhichTrains.ALL || !session.stations().getTrainList(window.tile).isEmpty())
             {
-                session.setWhichTrains(window.tile, WhichTrains.ALL, Collections.emptyList());
+                session.stations().setWhichTrains(window.tile, WhichTrains.ALL, Collections.emptyList());
             }
             window.perSideAsked = false;
             return true;
@@ -302,9 +302,9 @@ final class StationSettingsForm
         window.whichChooseRoom = withReset(window.whichChoose, window.whichReset, otherControls);
         window.whichReset.addActionListener(e -> window.act(() ->
         {
-            if (!asked(resetToAll(I18n.t("autosetup.ui.stationWhich"), window.editor.session.getWhichTrains(window.tile),
-                window.editor.session.getTrainList(window.tile)))) return false;
-            window.editor.session.setWhichTrains(window.tile, WhichTrains.ALL, Collections.emptyList());
+            if (!asked(resetToAll(I18n.t("autosetup.ui.stationWhich"), window.editor.session.stations().getWhichTrains(window.tile),
+                window.editor.session.stations().getTrainList(window.tile)))) return false;
+            window.editor.session.stations().setWhichTrains(window.tile, WhichTrains.ALL, Collections.emptyList());
             return true;
         }));
         window.whichButtons.add(Box.createHorizontalStrut(4));
@@ -716,7 +716,7 @@ final class StationSettingsForm
 
     private int turningOf(TileKey square)
     {
-        return window.editor.session.isMustTurnAround(square) ? MUST : window.editor.session.isTurnAround(square) ? MAY : NEVER;
+        return window.editor.session.stations().isMustTurnAround(square) ? MUST : window.editor.session.stations().isTurnAround(square) ? MAY : NEVER;
     }
 
     void fill(boolean readOnly)
@@ -773,7 +773,7 @@ final class StationSettingsForm
         fly("runsThrough", stopping == null || through == null || turning == null ? mixedTip()
             : StationFlyovers.through(boxes, must));
 
-        Boolean autonomy = window.agreed(session::isAutoDestination);
+        Boolean autonomy = window.agreed(session.stations()::isAutoDestination);
 
         window.fullAutonomy.setSelected(Boolean.TRUE.equals(autonomy));
         window.autoMixed.setVisible(autonomy == null);
@@ -820,17 +820,17 @@ final class StationSettingsForm
 
         showTyped(window.speed);
 
-        Integer pace = window.agreed(session::getSpeedPercent);
+        Integer pace = window.agreed(session.stations()::getSpeedPercent);
 
         fly("speed", pace == null ? mixedTip() : StationFlyovers.speed(pace));
 
         // Squares agree only where their whole grids per side do (FR-260); a grid they share has no one radio, and its
         // (i) says it is set per side
-        Object allowed = window.agreed(session::trainsRule);
+        Object allowed = window.agreed(session.stations()::trainsRule);
         WhichTrains which = allowed instanceof WhichTrains ? (WhichTrains) allowed : null;
-        Integer listed = window.agreed(each -> session.getTrainList(each).size());
+        Integer listed = window.agreed(each -> session.stations().getTrainList(each).size());
         // Lists per side keep the box ticked until the user unticks it, though a cell edit makes them agree again
-        if (!many && session.hasTrainsBySide(window.tile)) window.perSideAsked = true;
+        if (!many && session.stations().hasTrainsBySide(window.tile)) window.perSideAsked = true;
         boolean bySide = !many && window.perSideAsked;
 
         if (which == null) clearOneOf(window.whichAll);
@@ -950,8 +950,8 @@ final class StationSettingsForm
     {
         AutonomySession session = window.editor.session;
 
-        List<TilePorts.Side> ways = session.arrivalSides(window.tile);
-        Set<TilePorts.Side> barred = session.getBarredArrivals(window.tile);
+        List<TilePorts.Side> ways = session.stations().arrivalSides(window.tile);
+        Set<TilePorts.Side> barred = session.stations().getBarredArrivals(window.tile);
 
         // The boxes stay while the sides do: one rebuilt under a press would never see its release (OB-436)
         boolean same = !ways.isEmpty() && ways.equals(arriveSides);
@@ -1045,7 +1045,7 @@ final class StationSettingsForm
 
     private void fillHome()
     {
-        String current = window.editor.session.getHome(window.tile);
+        String current = window.editor.session.stations().getHome(window.tile);
 
         List<String> names = AutonomyEditorPanel.homeChoices(I18n.t("autosetup.ui.labelNone"), window.editor.placedLocomotives(), current);
         Set<String> offered = new LinkedHashSet<>(names.subList(1, names.size()));
@@ -1162,7 +1162,7 @@ final class StationSettingsForm
     /** A row per side trains arrive from under each heading: stopping under the first, running through the second (FR-263). */
     private void fillSides(boolean stopLive, boolean throughLive)
     {
-        List<TilePorts.Side> sides = window.editor.session.arrivalSides(window.tile);
+        List<TilePorts.Side> sides = window.editor.session.stations().arrivalSides(window.tile);
         // The rows stay while the sides do, as the arrival boxes (OB-436)
         if (!sides.equals(sideRowsFor))
         {
@@ -1198,7 +1198,7 @@ final class StationSettingsForm
         choice.setName(part);
         pencil.addActionListener(e ->
         {
-            WhichTrains now = window.editor.session.getWhichTrains(window.tile, side, through);
+            WhichTrains now = window.editor.session.stations().getWhichTrains(window.tile, side, through);
             window.act(() -> window.editor.prompts.promptTrainList(window.tile, side, through, now));
         });
         controls.add(choice);
@@ -1214,14 +1214,14 @@ final class StationSettingsForm
         sideCells.add((stopLive, throughLive) ->
         {
             // A side trains cannot arrive from grays its stop row, list kept; its run-through list still applies (FR-291)
-            boolean shut = !through && window.editor.session.getBarredArrivals(window.tile).contains(side);
+            boolean shut = !through && window.editor.session.stations().getBarredArrivals(window.tile).contains(side);
             boolean live = (through ? throughLive : stopLive) && !shut;
             String why = shut ? TooltipText.wrapped(I18n.f("autosetup.ui.stationWhichSideShut",
                 I18n.t("autosetup.ui.side" + side.name()), I18n.t("autosetup.ui.menuArrivalsGroup"))) : null;
             label.setToolTipText(why);
             choice.setToolTipText(why);
-            WhichTrains which = window.editor.session.getWhichTrains(window.tile, side, through);
-            List<String> listed = window.editor.session.getTrainList(window.tile, side, through);
+            WhichTrains which = window.editor.session.stations().getWhichTrains(window.tile, side, through);
+            List<String> listed = window.editor.session.stations().getTrainList(window.tile, side, through);
             String said = which == WhichTrains.ALL ? "" : listed.isEmpty() ? noneShown : String.join(", ", listed);
             choice.setSelectedIndex(which.ordinal());
             choice.setEnabled(live);

@@ -773,7 +773,7 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
             + " south");
 
         // Every question a placement may ask, answered so nothing waits for a person
-        List<Side> sides = session.unbarredArrivalSides(PLATFORM);
+        List<Side> sides = session.stations().unbarredArrivalSides(PLATFORM);
 
         org.traincontrol.gui.autonomy.ArrivalSidePrompt.answerForTests(sides == null || sides.isEmpty() ? "N" : sides.get(0).name());
         org.traincontrol.gui.autonomy.TailCrossedPrompt.answerForTests(org.traincontrol.gui.autonomy.TailCrossedPrompt.DISMISSED);

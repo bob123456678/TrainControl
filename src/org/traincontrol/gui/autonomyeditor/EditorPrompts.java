@@ -40,7 +40,7 @@ final class EditorPrompts
     /** Asks for a number, storing nothing when it is left at the value that means "no setting". */
     void promptNumber(TileKey tile, String key, String promptKey, int unset)
     {
-        Object current = editor.session.getPointProperty(tile, key);
+        Object current = editor.session.stations().getPointProperty(tile, key);
 
         // An input dialog whose field takes at most 5 digits or Any, so a "-" or a letter cannot be typed (MT-1178).
         // I18n.f, not t: two of these prompts name the point they are about, and I18n.t does no substitution.
@@ -84,7 +84,7 @@ final class EditorPrompts
             int value = Integer.parseInt(("maxTrainLength".equals(key) ? lengthTyped(entered) : entered).trim());
 
             // Refused before it is written, rather than by the layer that loads it.
-            String refused = editor.session.setPointNumber(tile, key, value, unset);
+            String refused = editor.session.stations().setPointNumber(tile, key, value, unset);
 
             if (refused != null) return refused;
         }
@@ -207,7 +207,7 @@ final class EditorPrompts
         // Which of these autonomy would never choose (FR-074: "lightly grey out stations that can't be chosen in full
         // autonomy.").  Read once, outside the loop, because the rule walks the reduction;
         // `stationsAutonomyWillNotChoose` is the runtime's own rule, the same the diagram's captions ask.
-        Set<TileKey> notChosen = editor.session.stationsAutonomyWillNotChoose();
+        Set<TileKey> notChosen = editor.session.stations().stationsAutonomyWillNotChoose();
 
         for (TileKey tile : choices)
         {
@@ -337,8 +337,8 @@ final class EditorPrompts
         placed.retainAll(names);
         List<String> rest = new ArrayList<>(names);
         rest.removeAll(placed);
-        List<String> chosen = new ArrayList<>(side == null ? editor.session.getTrainList(tile)
-            : editor.session.getTrainList(tile, side, through));
+        List<String> chosen = new ArrayList<>(side == null ? editor.session.stations().getTrainList(tile)
+            : editor.session.stations().getTrainList(tile, side, through));
         chosen.retainAll(names);
 
         // Titled by what the list does: the trains it keeps out, or the only ones it lets in
@@ -360,8 +360,8 @@ final class EditorPrompts
 
         if (!through && !homeMayBeBroken(tile, picked, which) || editor.refusedWhileRunning()) return false;
 
-        if (side == null) editor.session.setWhichTrains(tile, which, picked);
-        else editor.session.setWhichTrains(tile, side, through, which, picked);
+        if (side == null) editor.session.stations().setWhichTrains(tile, which, picked);
+        else editor.session.stations().setWhichTrains(tile, side, through, which, picked);
 
         // Persisted, and the running layout told (MT-246).
         editor.setupChanged();
@@ -378,7 +378,7 @@ final class EditorPrompts
     boolean homeMayBeBroken(TileKey tile, List<String> chosen,
         AutonomySession.WhichTrains which)
     {
-        String broken = AutonomyEditorPanel.homeBrokenBy(editor.session.getHome(tile), chosen,
+        String broken = AutonomyEditorPanel.homeBrokenBy(editor.session.stations().getHome(tile), chosen,
             which == AutonomySession.WhichTrains.WHITELIST);
 
         return broken == null || JOptionPane.showOptionDialog(editor.owner(),

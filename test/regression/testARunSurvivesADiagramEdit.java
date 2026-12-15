@@ -339,7 +339,7 @@ public class testARunSurvivesADiagramEdit
         {
             if (!movedName.equals(placed.getValue())) continue;
 
-            String at = after.pointNameForTile(parse(placed.getKey()));
+            String at = after.stations().pointNameForTile(parse(placed.getKey()));
 
             if (destination.equals(at)) return "kept";
         }

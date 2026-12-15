@@ -199,7 +199,7 @@ public class testAPageWindowsSetupMenuAsksOverIt
     /** A number typed into a field of each window's settings, refused beside the field, and nothing written. */
     private static void assertARefusal(String field, String problem, String property, String typed, String said) throws Exception
     {
-        Object was = session.getPointProperty(station, property);
+        Object was = session.stations().getPointProperty(station, property);
 
         for (Window window : new Window[] {ui, page})
         {
@@ -215,7 +215,7 @@ public class testAPageWindowsSetupMenuAsksOverIt
 
             assertEquals(StationDoors.text(settings, field), typed, "the refusal took back what was typed");
 
-            assertEquals(session.getPointProperty(station, property), was, "a refused value was written");
+            assertEquals(session.stations().getPointProperty(station, property), was, "a refused value was written");
 
             // Back, or closing would try it again
             StationDoors.typeAndEnter(settings, field, was == null ? "" : String.valueOf(was));
@@ -273,7 +273,7 @@ public class testAPageWindowsSetupMenuAsksOverIt
 
         StationDoors.typeAndEnter(settings, "station.speed", "150");
 
-        assertEquals(((Number) session.getPointProperty(station, "speedMultiplier")).doubleValue(), 1.5, 0.001,
+        assertEquals(((Number) session.stations().getPointProperty(station, "speedMultiplier")).doubleValue(), 1.5, 0.001,
             "the number in the page's window was not written");
 
         StationDoors.typeAndEnter(settings, "station.speed", "100");
@@ -368,9 +368,9 @@ public class testAPageWindowsSetupMenuAsksOverIt
 
         assertNotNull(train, "precondition: no standing train is homed away from " + station);
 
-        Object was = session.getPointProperty(station, "home");
+        Object was = session.stations().getPointProperty(station, "home");
 
-        String asked = I18n.f("autolayout.ui.confirmHomeIsAlreadySet", train, session.describeTile(elsewhere));
+        String asked = I18n.f("autolayout.ui.confirmHomeIsAlreadySet", train, session.stations().describeTile(elsewhere));
 
         for (Window window : new Window[] {ui, page})
         {
@@ -386,9 +386,9 @@ public class testAPageWindowsSetupMenuAsksOverIt
             StationDoors.close(settings);
         }
 
-        assertEquals(session.getPointProperty(station, "home"), was, "No changed the home here");
+        assertEquals(session.stations().getPointProperty(station, "home"), was, "No changed the home here");
 
-        assertEquals(session.getPointProperty(elsewhere, "home"), train, "No changed the home there");
+        assertEquals(session.stations().getPointProperty(elsewhere, "home"), train, "No changed the home there");
     }
 
     /**
@@ -406,7 +406,7 @@ public class testAPageWindowsSetupMenuAsksOverIt
             JPopupMenu menu = AskingWindows.menuOn(ui, window, station);
 
             Mouse.choose(AskingWindows.itemOf(menu, session.getLocomotiveNameAt(station) == null ? placeHere(menu)
-                : I18n.f("autosetup.ui.menuChangeTrainAt", session.describeTile(station))));
+                : I18n.f("autosetup.ui.menuChangeTrainAt", session.stations().describeTile(station))));
 
             Components.settle();
 
@@ -450,12 +450,12 @@ public class testAPageWindowsSetupMenuAsksOverIt
     @Test(priority = -1)
     public void testExcludedLocomotivesAsksOverTheWindow() throws Exception
     {
-        Object was = String.valueOf(session.getPointProperty(station, "excludedLocs"));
+        Object was = String.valueOf(session.stations().getPointProperty(station, "excludedLocs"));
 
         asksOverTheSettings(station, "station.whichBlack", message -> cancel(), I18n.t("autosetup.ui.labelLocomotiveExclusions"),
             JOptionPane.PLAIN_MESSAGE, null, ok(), UIManager.getString("OptionPane.cancelButtonText"));
 
-        assertEquals(String.valueOf(session.getPointProperty(station, "excludedLocs")), was, "Cancel changed the list");
+        assertEquals(String.valueOf(session.stations().getPointProperty(station, "excludedLocs")), was, "Cancel changed the list");
 
         AskingWindows.withOnlyTheseLocomotives(model, Collections.emptyList(), () ->
         {
@@ -479,7 +479,7 @@ public class testAPageWindowsSetupMenuAsksOverIt
 
         try
         {
-            String warned = I18n.f("autolayout.ui.confirmExcludingHome", home, session.describeTile(station));
+            String warned = I18n.f("autolayout.ui.confirmExcludingHome", home, session.stations().describeTile(station));
 
             for (Window window : new Window[] {ui, page})
             {
@@ -495,7 +495,7 @@ public class testAPageWindowsSetupMenuAsksOverIt
                 StationDoors.close(settings);
             }
 
-            assertEquals(String.valueOf(session.getPointProperty(station, "excludedLocs")), was, "No wrote the list");
+            assertEquals(String.valueOf(session.stations().getPointProperty(station, "excludedLocs")), was, "No wrote the list");
         }
         finally
         {
@@ -580,7 +580,7 @@ public class testAPageWindowsSetupMenuAsksOverIt
 
         assertBulk("autolayout.ui.menuClearAllTrackLengths", () -> session.lengths().tilesWithALength().size());
 
-        session.setPointProperty(station, "maxTrainLength", 3);
+        session.stations().setPointProperty(station, "maxTrainLength", 3);
 
         assertBulk("autolayout.ui.menuClearAllMaxTrainLengths", () -> session.lengths().tilesWithAMaxTrainLength().size());
     }

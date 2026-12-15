@@ -75,7 +75,7 @@ public final class TimetableTab
 
         AutonomySession session = this.ui.autonomySession();
 
-        String base = session == null || name == null ? null : session.baseNameOf(name);
+        String base = session == null || name == null ? null : session.stations().baseNameOf(name);
 
         return base == null ? String.valueOf(name) : base;
     }

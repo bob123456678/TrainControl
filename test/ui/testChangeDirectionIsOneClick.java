@@ -479,13 +479,13 @@ public class testChangeDirectionIsOneClick
     {
         TileKey square = null;
 
-        for (TileKey at : stationsWithATrain()) if (square == null && session.arrivalSides(at).size() == 2) square = at;
+        for (TileKey at : stationsWithATrain()) if (square == null && session.stations().arrivalSides(at).size() == 2) square = at;
 
         assertNotNull(square, "precondition: no train on the snapshot stands where the track has two arrival sides");
 
         final TileKey opened = square;
 
-        SwingUtilities.invokeAndWait(() -> session.setBarredArrivals(opened, new java.util.HashSet<>()));
+        SwingUtilities.invokeAndWait(() -> session.stations().setBarredArrivals(opened, new java.util.HashSet<>()));
 
         rebuild();
 
@@ -502,7 +502,7 @@ public class testChangeDirectionIsOneClick
 
     private static List<String> sides(TileKey square)
     {
-        return ArrivalSidePrompt.sidesOf(session.unbarredArrivalSides(square));
+        return ArrivalSidePrompt.sidesOf(session.stations().unbarredArrivalSides(square));
     }
 
     private static Side facingOnTheRailway(TileKey square)

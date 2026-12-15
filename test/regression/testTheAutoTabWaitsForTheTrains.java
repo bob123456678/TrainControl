@@ -562,11 +562,11 @@ public class testTheAutoTabWaitsForTheTrains
 
             final org.traincontrol.automationui.TileGraph.TileKey edited = station;
 
-            final Object was = session.getPointProperty(edited, "maxTrainLength");
+            final Object was = session.stations().getPointProperty(edited, "maxTrainLength");
 
             final int length = was instanceof Number && ((Number) was).intValue() == 7 ? 6 : 7;
 
-            SwingUtilities.invokeAndWait(() -> session.setPointProperty(edited, "maxTrainLength", length));
+            SwingUtilities.invokeAndWait(() -> session.stations().setPointProperty(edited, "maxTrainLength", length));
 
             final java.lang.reflect.Method unsaved = Reflect.method(editor.getClass(), "hasUnsavedAutonomyWork");
 
@@ -602,7 +602,7 @@ public class testTheAutoTabWaitsForTheTrains
 
             waitForTheSwitch(ui, editor);
 
-            Object kept = session.getPointProperty(edited, "maxTrainLength");
+            Object kept = session.stations().getPointProperty(edited, "maxTrainLength");
 
             assertTrue(kept instanceof Number && ((Number) kept).intValue() == length, "the saved edit was lost: " + kept);
 

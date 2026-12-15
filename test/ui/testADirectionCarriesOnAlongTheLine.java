@@ -89,7 +89,7 @@ public class testADirectionCarriesOnAlongTheLine
 
             session.initialize("OB-609");
 
-            for (TileKey station : Arrays.asList(at(1), at(3), new TileKey("main", 5, 0))) session.setStation(station, true);
+            for (TileKey station : Arrays.asList(at(1), at(3), new TileKey("main", 5, 0))) session.stations().setStation(station, true);
 
             // Every run one way toward the double curve: west on row 1, south into it on row 0
             for (TileKey leader : new ArrayList<>(session.directions().runs().keySet()))
@@ -289,7 +289,7 @@ public class testADirectionCarriesOnAlongTheLine
 
         for (int i = 0; i < squares.length(); i++)
         {
-            if (squares.charAt(i) == 'S') session.setStation(at(i + 1), true);
+            if (squares.charAt(i) == 'S') session.stations().setStation(at(i + 1), true);
         }
 
         for (TileKey leader : new ArrayList<>(session.directions().runs().keySet()))
