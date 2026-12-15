@@ -487,6 +487,34 @@ public class testAPageWindowsSquaresAskOverIt
         return signal;
     }
 
+    /**
+     * A platform's signal saved under its other name ("Switch 40" for "Signal 40") still protects it: over a standing
+     * train a click that sets it green asks first, and a route that would is held; Cancel at each leaves it red.
+     *
+     * MUTATION: drop `named != null && named.equals(accessory)` in `PathLocks.isProtectedBy`, and neither door asks.
+     */
+    @Test
+    public void testASignalSavedUnderItsOtherNameIsStillAskedAbout() throws Exception
+    {
+        Accessory signal = aRouteOverTheProtection();
+
+        String own = signal.getName();
+
+        String saved = own.startsWith("Signal") ? own.replace("Signal", "Switch") : own.replace("Switch", "Signal");
+
+        assertFalse(saved.equals(own), "precondition: " + own + " has no other name");
+        assertSame(model.getAccessoryByName(saved), signal, "precondition: " + saved + " is not this signal");
+
+        model.getAutoLayout().getPoint(PLATFORM).setProtectingSignal(saved);
+
+        assertTheProtectionQuestion(page, I18n.t("ui.cancel"));
+        assertTheRouteQuestion(page, signal, I18n.t("ui.cancel"));
+
+        switchingHasFinished();
+
+        assertTrue(signal.isSwitched(), "a canceled question set the protecting signal green");
+    }
+
     private static RouteCommand commandFor(Accessory accessory)
     {
         return RouteCommand.RouteCommandAccessory(((MarklinAccessory) accessory).getAddress() + 1,

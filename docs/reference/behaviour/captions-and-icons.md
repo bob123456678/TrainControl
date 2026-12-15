@@ -81,7 +81,7 @@ aligned on curves"*): `testAClassicStationsDiamondOnACurveIsOnItsRails`. `TileAn
 **A terminus is a station whose track runs out on one side** (at a buffer stop, or where the drawn track stops) before
 it reaches another sensor (Adam, asked *"a station with only one way out becomes a terminus,
 correct?"*: yes). It is drawn flat against that side whatever its turning setting. The TRACK is asked, not the setup: a
-station trains can leave only one way because of a one-way run or a barred arrival keeps its own shape. It is the big square. `AutonomySession.deadEndSide`; `core.testATrainIsPlacedOnceAndKeepsItsFacing.testAStationWhoseTrackRunsOutIsATerminus`.
+station trains can leave only one way because of a one-way run or a barred arrival keeps its own shape. It is the big square. `SetupDirections.deadEndSide`; `core.testATrainIsPlacedOnceAndKeepsItsFacing.testAStationWhoseTrackRunsOutIsATerminus`.
 
 The red and green arrows are drawn over the icon (MT-710: *"We need to render red arrows on top of stations"*):
 `core.testAutonomyDiagramMonitor.testTheArrowsAreDrawnOverAStationsIcon`.

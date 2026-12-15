@@ -152,7 +152,7 @@ public class Point
 
     /**
      * The locomotive this station is the home of, or null.  Held as the object; the file holds its name (the boundary
-     * is `Layout.parseAuto` and `toJSON`).  An assignment outlives placement: an absent locomotive keeps its station.
+     * is `Layout.fromJSON` and `toJSON`).  An assignment outlives placement: an absent locomotive keeps its station.
      */
     private Locomotive homeLoc;
 
@@ -717,7 +717,7 @@ public class Point
 
     /**
      * Points whose occupancy makes this station unavailable to autonomy (FR-001).  The Points themselves, not names:
-     * `Layout.parseAuto` resolves names once every point exists.  Never null.
+     * `Layout.fromJSON` resolves names once every point exists.  Never null.
      */
     private final List<Point> blockedBy = new ArrayList<>();
 
@@ -1146,7 +1146,7 @@ public class Point
         
         if (this.homeLoc != null)
         {
-            // By NAME, because a file has to (the other side is Layout.parseAuto).
+            // By NAME, because a file has to (the other side is Layout.fromJSON).
             jsonObj.put("home", this.homeLoc.getName());
 
             if (this.homeFacingFixed) jsonObj.put("homeFacingFixed", true);
@@ -1206,7 +1206,7 @@ public class Point
         if (this.arrivalSide != null) jsonObj.put(ARRIVAL_SIDE, this.arrivalSide);
         if (!this.blockedBy.isEmpty())
         {
-            // By NAME, because a file has to; Layout.parseAuto resolves them once every point exists.
+            // By NAME, because a file has to; Layout.fromJSON resolves them once every point exists.
             List<String> named = new ArrayList<>();
 
             for (Point blocker : this.blockedBy) named.add(blocker.getName());

@@ -328,7 +328,7 @@ public class AutonomySession
         }
 
         // Said and marked unsaved whichever door brought them in (OB-351): an import waits for
-        // `takeSquaresBroughtToTheirArrows` like `open`
+        // `SetupMigration.takeSquaresBroughtToTheirArrows` like `open`
         if (!brought.isEmpty())
         {
             migration().broughtToTheirArrows.putAll(migration().sentencesForWhatWasBrought());
@@ -443,7 +443,7 @@ public class AutonomySession
         return reducer;
     }
 
-    /** What a caption looked like in the layout file; only the one-time `migrateStationLabels` reads it. */
+    /** What a caption looked like in the layout file; only `SetupMigration.migrateStationLabels` reads it. */
     public static final String STATION_LABEL_PREFIX = "Point:";
     /**
      * Writes the setup out without reconciling it, for the diagram editor: its edits must reach disk as they happen,
@@ -794,7 +794,7 @@ public class AutonomySession
         return testPath(from, to, checks().startingArrivals());
     }
 
-    /** The same, given `startingArrivals`, which builds the setup, so asked once for several searches. */
+    /** The same, given `SetupChecks.startingArrivals`, which builds the setup, so asked once for several searches. */
     public List<GraphReducer.ReducedEdge> testPath(TileKey from, TileKey to, Map<TileKey, Set<Side>> arrivals)
     {
         return reducer == null ? null : reducer.findPath(from, to, stations().mayTurnTiles(), stations().mandatoryTurnTiles(), stations().barredArrivals(),
@@ -810,7 +810,7 @@ public class AutonomySession
         return testPathForAutonomy(from, to, checks().startingArrivals());
     }
 
-    /** The same, given `startingArrivals`. */
+    /** The same, given `SetupChecks.startingArrivals`. */
     public List<GraphReducer.ReducedEdge> testPathForAutonomy(TileKey from, TileKey to, Map<TileKey, Set<Side>> arrivals)
     {
         if (reducer == null || stations().manualOnlyStations().contains(to)) return null;
@@ -916,7 +916,7 @@ public class AutonomySession
      * Asked of the railway: `Layout` decides which edges a train covers, joined back by square, both directions, end
      * squares excluded (the points are technically unoccupied).  Walked only as far as the train's length reaches
      * (MT-309), a subset of what the railway holds, the safe direction.  Where the train IS, not what is unavailable
-     * (`tilesBlockedByStandingTrains`).
+     * (`CoveredSquares.tilesBlockedByStandingTrains`).
      *
      * @param running the layout, which is what knows where the trains are
      * @return the squares to draw as covered, empty when nothing is
@@ -1120,7 +1120,7 @@ public class AutonomySession
      * (behaviour/editing-while-running.md 6a).  The setup's record is written only where the railway has that train, or
      * none.
      *
-     * Silently a plain `setFacing` when no layout is running, which is every headless use.
+     * Silently a plain `SetupTrains.setFacing` when no layout is running, which is every headless use.
      *
      * @param tile the square
      * @param facing the side its front faces

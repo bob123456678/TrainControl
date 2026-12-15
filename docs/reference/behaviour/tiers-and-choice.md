@@ -137,7 +137,7 @@ the config, not the UI."*).
 | **At random, respecting priority** (`RANDOM`), the default | the first clear route found; the shuffle makes that random |
 | **Completely at random** (`RANDOM_ANY_STATION`) | the first clear route found, **with priority ignored** (OB-156, Adam: *"one completely random, and one that respects priority"*) |
 | **Fewest / most stations** | the route passing the fewest, or most, OTHER stations |
-| **Shortest / longest track** | the route over the least, or most, measured track; a section with no length counts ONE (Adam: *"a min length option that tries to minimize total track length, where we count each s88 as length 1 by default"*; `Layout.lengthOf`) |
+| **Shortest / longest track** | the route over the least, or most, measured track; a section with no length counts ONE (Adam: *"a min length option that tries to minimize total track length, where we count each s88 as length 1 by default"*; `RouteSearch.lengthOf`) |
 | **Fewest / most sensors** | the route over the fewest, or most, distinct s88s: sensors, not graph hops, because a square is several Points |
 | **Least recently visited** | the station longest without a train arriving; one never visited wins outright |
 | **Balanced priority** (`BALANCED_PRIORITY`) | the most priority per unit of track, **the one rule that crosses priorities**, so a nearer, less important station can beat a far important one (Adam: *"one that balances priority vs distance as a ratio"*). With every priority at 0 it is the shortest route |
@@ -183,7 +183,7 @@ side's included, so a train arriving by a barred side can neither stop nor pass.
 **Return Home may still run through it** (Adam's choice). `HomeStaging` does not ask the rule, and each leg of a plan is
 marked, so `isPathClear` lets it pass; `auditAgainstRuntime` asks the runtime about those same trips.
 
-The one question is `Layout.stopOnlyStationRunThrough`; `bfsBySettings` asks it step by step. A timetable entry recorded
+The one question is `RouteSearch.stopOnlyStationRunThrough`; `bfsBySettings` asks it step by step. A timetable entry recorded
 through the station before the setting changed stops the run at once and says why, as an entry the railway cannot build
 does: waiting would not help. Stored as `runThrough: false` and only then, so an old station reads as both boxes on with
 no conversion; an old out-of-service square is both off, Nothing Can Pass. A demoted square keeps the setting (2a).
