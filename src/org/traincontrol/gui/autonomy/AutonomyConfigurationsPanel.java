@@ -1205,7 +1205,7 @@ public class AutonomyConfigurationsPanel extends JPanel
             if (ui.getModel() != null) ui.getModel().log(e);
         }
 
-        JSONObject was = session().snapshotSetup();
+        JSONObject was = session().edits().snapshotSetup();
 
         // AND THE RECORD OF HOW THE RAILWAY WAS BUILT WITH IT (OB-343): the fold below updates it, and the setup put
         // back must not keep what the fold took
@@ -1255,7 +1255,7 @@ public class AutonomyConfigurationsPanel extends JPanel
             {
                 try
                 {
-                    session().captureFromLayout(ui.getModel().getAutoLayout().toJSON(), into,
+                    session().fold().captureFromLayout(ui.getModel().getAutoLayout().toJSON(), into,
                         ui.runningLayoutSync().settingsAsBuiltFor(ui.getModel().getAutoLayout()));
 
                     captured = true;

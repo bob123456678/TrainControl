@@ -126,7 +126,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
             "precondition: the setting on a square the first page does not have did not reach the reopened setup,"
             + " so the control below cannot show the capture prunes");
 
-        withAStandIn.captureFromLayout("{\"points\": [], \"edges\": []}", "Evening");
+        withAStandIn.fold().captureFromLayout("{\"points\": [], \"edges\": []}", "Evening");
 
         assertEquals(String.valueOf(withAStandIn.stations().getPointProperty(onTheSecondPage, "priority")), "7",
             "a capture removed the priority on a page whose file would not read - it judged the page by the one"
@@ -175,7 +175,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
 
         built.remove(org.traincontrol.automation.Point.EXCLUDED_LOCS_MODE);
 
-        session.captureFromLayout(running.toString());
+        session.fold().captureFromLayout(running.toString());
 
         assertNull(session.stations().getPointProperty(station, org.traincontrol.automation.Point.EXCLUDED_LOCS_MODE), "a capture of"
             + " a railway whose station no longer lets in only its list left the setup reading it that way");
@@ -238,7 +238,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
 
         org.json.JSONObject without = loadedFrom(next);
 
-        next.captureFromLayout(without.toString());
+        next.fold().captureFromLayout(without.toString());
         next.save();
 
         assertEquals(entriesKept(next), 2, "an entry of a page whose file did not load was lost to the load and the fold"
@@ -392,7 +392,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
         running.put("edges", new org.json.JSONArray());
         running.put("pathPreference", "SHORTEST_LENGTH");
 
-        session.captureFromLayout(running.toString());
+        session.fold().captureFromLayout(running.toString());
 
         org.json.JSONObject globals =
             session.getStore().getConfiguration("Default").getJSONObject("globals");
@@ -616,7 +616,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
         running.put("points", points);
         running.put("edges", new org.json.JSONArray());
 
-        session.captureFromLayout(running.toString());
+        session.fold().captureFromLayout(running.toString());
 
         org.json.JSONObject config = session.getStore().getConfiguration("Default");
         org.json.JSONObject captured = config.getJSONObject("points");
@@ -666,7 +666,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
 
         assertEquals(session.getStore().getActiveConfiguration(), "Default");
 
-        session.captureFromLayout(running.toString(), "Other");
+        session.fold().captureFromLayout(running.toString(), "Other");
 
         assertTrue(session.getStore().getConfiguration("Other").has("points"),
             "the named configuration should receive the capture");
@@ -1115,7 +1115,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
      * and reopened as a fresh session, one row per key of the matrix.  `facing` and `homeFacing` need a train standing
      * there to be built or captured, so their rows cover save and reopen only.
      *
-     * MUTATION: skip one of the ten operational keys in `AutonomySession.capture`'s copy loop, or leave it out of
+     * MUTATION: skip one of the ten operational keys in `RailwayFold.capture`'s copy loop, or leave it out of
      * `AutonomyBuilder`'s point output, and this fails on that key.
      */
     @Test
@@ -1133,7 +1133,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
             session.stations().setPointProperty(station, row.getKey(), row.getValue());
         }
 
-        session.captureFromLayout(session.buildConfiguration());
+        session.fold().captureFromLayout(session.buildConfiguration());
         session.save();
 
         AutonomySession reopened = new AutonomySession(layout);

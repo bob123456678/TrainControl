@@ -78,7 +78,7 @@ public class testPathTypeRedrawsTheTestInTheEditor
         final TileKey from = pair[0];
         final TileKey to = pair[1];
 
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         final LayoutEditor[] built = new LayoutEditor[1];
 
@@ -135,7 +135,7 @@ public class testPathTypeRedrawsTheTestInTheEditor
         {
             closeTheEditor(built);
 
-            session.restoreSetup(asFound);
+            session.edits().restoreSetup(asFound);
         }
     }
 

@@ -1082,7 +1082,7 @@ public class testTheTailCanBeGivenInTheEditor
 
         static Fixture open(boolean needsAJunction) throws Exception
         {
-            final org.json.JSONObject asFound = Components.onTheEventThread(() -> session.snapshotSetup());
+            final org.json.JSONObject asFound = Components.onTheEventThread(() -> session.edits().snapshotSetup());
 
             // On the event thread: a findings refresh still posted there reads the lengths
             SwingUtilities.invokeAndWait(() ->
@@ -1125,7 +1125,7 @@ public class testTheTailCanBeGivenInTheEditor
 
             if (found == null)
             {
-                session.restoreSetup(asFound);
+                session.edits().restoreSetup(asFound);
 
                 throw new AssertionError(needsAJunction
                     ? "no standing train on the snapshot, measured at one unit, has a tail of " + LONG
@@ -1401,7 +1401,7 @@ public class testTheTailCanBeGivenInTheEditor
             {
                 train.setTrainLength(lengthWas);
 
-                session.restoreSetup(asFound);
+                session.edits().restoreSetup(asFound);
             }
         }
     }

@@ -43,7 +43,7 @@ public class testStandingRulesForChosenTrains
     {
         scenario = support.Scenario.openSimulated("single-switch");
         session = scenario.getSession();
-        pristine = session.snapshotSetup();
+        pristine = session.edits().snapshotSetup();
         approach = scenario.tile(3, 3);
 
         shortOne = scenario.newTrain("Chosen short", 3141);
@@ -66,7 +66,7 @@ public class testStandingRulesForChosenTrains
     /** Approach a station autonomy may end trips at, up to 30 long, with the three listed in this way. */
     private static Layout station(WhichTrains which, List<Locomotive> listed, boolean terminus) throws Exception
     {
-        session.restoreSetup(new JSONObject(pristine.toString()));
+        session.edits().restoreSetup(new JSONObject(pristine.toString()));
 
         session.stations().setStopsAndRunsThrough(approach, true, true);
         session.stations().setAutoDestination(approach, true);

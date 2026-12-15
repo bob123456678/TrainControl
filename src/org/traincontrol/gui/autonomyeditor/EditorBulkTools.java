@@ -288,7 +288,7 @@ final class EditorBulkTools
 
         if (panel.session != null)
         {
-            for (String name : panel.session.getPausedLocomotives())
+            for (String name : panel.session.fold().getPausedLocomotives())
             {
                 if (modelTrain(name) == null) names.add(name);
             }
@@ -300,7 +300,7 @@ final class EditorBulkTools
     /** Every going train standing on the layout (FR-126): what Deactivate All Trains pauses. */
     private List<String> goingTrainsStanding()
     {
-        Set<String> listed = panel.session == null ? new HashSet<String>() : panel.session.getPausedLocomotives();
+        Set<String> listed = panel.session == null ? new HashSet<String>() : panel.session.fold().getPausedLocomotives();
 
         List<String> going = new ArrayList<>();
 
@@ -330,7 +330,7 @@ final class EditorBulkTools
 
         // Trains already as asked go through the door too, so an outrun list entry does not stand: the rebuild would
         // pause them again (OB-343).
-        if (active) names.addAll(panel.session.getPausedLocomotives());
+        if (active) names.addAll(panel.session.fold().getPausedLocomotives());
         else names.addAll(trainsStanding());
 
         AutonomyEditorPanel.Main window = panel.parentWindow();
@@ -350,7 +350,7 @@ final class EditorBulkTools
         {
             if (window != null) window.setLocomotivesActive(panel.session, trains, active);
 
-            if (!unknown.isEmpty()) panel.session.setLocomotivesPaused(unknown, !active);
+            if (!unknown.isEmpty()) panel.session.fold().setLocomotivesPaused(unknown, !active);
         }
         catch (IOException cannotSave)
         {

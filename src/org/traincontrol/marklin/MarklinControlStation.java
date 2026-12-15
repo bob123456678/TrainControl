@@ -4986,7 +4986,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
         {
             try
             {
-                s.setActive(getLocByName(locomotive), active);
+                s.fold().setActive(getLocByName(locomotive), active);
             }
             catch (java.io.IOException e)
             {

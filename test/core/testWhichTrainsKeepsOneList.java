@@ -53,7 +53,7 @@ public class testWhichTrainsKeepsOneList
         listed = scenario.newTrain("Which trains listed", 2211);
         unlisted = scenario.newTrain("Which trains unlisted", 2212);
 
-        pristine = session.snapshotSetup();
+        pristine = session.edits().snapshotSetup();
     }
 
     @AfterClass(alwaysRun = true)
@@ -65,7 +65,7 @@ public class testWhichTrainsKeepsOneList
     @BeforeMethod
     public void aFreshSetup() throws Exception
     {
-        session.restoreSetup(new JSONObject(pristine.toString()));
+        session.edits().restoreSetup(new JSONObject(pristine.toString()));
     }
 
     private static Point built() throws Exception
@@ -206,7 +206,7 @@ public class testWhichTrainsKeepsOneList
      * A remembered list stays through a save and reopen and a capture from the running railway, which reads the list off
      * the railway and has none to read.
      *
-     * MUTATION: add `REMEMBERED_LOCS` to `AutonomySession.POINT_OPERATIONAL_KEYS` and this fails.
+     * MUTATION: add `REMEMBERED_LOCS` to `RailwayFold.POINT_OPERATIONAL_KEYS` and this fails.
      */
     @Test
     public void testARememberedListSurvivesASaveAndACapture() throws Exception
@@ -225,7 +225,7 @@ public class testWhichTrainsKeepsOneList
 
         model.parseAuto(reopened.buildConfiguration());
 
-        reopened.captureFromLayout(model.getAutoLayout().toJSON());
+        reopened.fold().captureFromLayout(model.getAutoLayout().toJSON());
 
         assertEquals(reopened.stations().getWhichTrains(square), WhichTrains.ALL, "a capture changed the choice");
 

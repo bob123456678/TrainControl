@@ -457,7 +457,7 @@ public final class SetupTrains
     {
         turnsMade.merge(turnKey(locomotive), 1, Integer::sum);
 
-        owner.store.editNote().rewriteTheUnfinishedEditNote(note -> turnInSetup(note, locomotive, owner.choicesAsTheEditBegan));
+        owner.store.editNote().rewriteTheUnfinishedEditNote(note -> turnInSetup(note, locomotive, owner.edits().choicesAsTheEditBegan));
     }
 
     /** A setup snapshot with each of these trains turned where it places them, by `choices`; a copy if any. */
@@ -552,7 +552,7 @@ public final class SetupTrains
     {
         Set<TileKey> out = new LinkedHashSet<>();
 
-        Set<String> paused = owner.getPausedLocomotives();
+        Set<String> paused = owner.fold().getPausedLocomotives();
 
         if (paused.isEmpty()) return out;
 

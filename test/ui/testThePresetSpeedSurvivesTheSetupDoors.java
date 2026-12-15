@@ -744,7 +744,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
             assertTrue(session().getStore().editNote().hasUnfinishedEditNote(), "precondition: the open editor wrote no pre-edit note");
 
             // As at the next start, which reverts before any editor opens
-            assertTrue(Components.onTheEventThread(() -> session().revertUnfinishedEdit()), "the note was not reverted");
+            assertTrue(Components.onTheEventThread(() -> session().edits().revertUnfinishedEdit()), "the note was not reverted");
 
             assertEquals(storedOnDisk(COPY), 49, "the crash note's revert put the old speed back in the copy");
             assertEquals(loaded(COPY), 49, "the copy configuration loaded the speed the crash note put back");

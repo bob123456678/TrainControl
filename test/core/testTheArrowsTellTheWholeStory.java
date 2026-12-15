@@ -554,7 +554,7 @@ public class testTheArrowsTellTheWholeStory
     @Test
     public void testADoorOtherThanOpeningSaysWhichSquaresItBroughtToTheirArrows() throws Exception
     {
-        org.json.JSONObject was = session.snapshotSetup();
+        org.json.JSONObject was = session.edits().snapshotSetup();
 
         try
         {
@@ -584,7 +584,7 @@ public class testTheArrowsTellTheWholeStory
         }
         finally
         {
-            session.restoreSetup(was);
+            session.edits().restoreSetup(was);
 
             session.migration().takeSquaresBroughtToTheirArrows();
         }
@@ -594,7 +594,7 @@ public class testTheArrowsTellTheWholeStory
     @Test
     public void testABundleImportSaysWhichSquaresItBroughtToTheirArrows() throws Exception
     {
-        org.json.JSONObject was = session.snapshotSetup();
+        org.json.JSONObject was = session.edits().snapshotSetup();
 
         try
         {
@@ -630,7 +630,7 @@ public class testTheArrowsTellTheWholeStory
         }
         finally
         {
-            session.restoreSetup(was);
+            session.edits().restoreSetup(was);
 
             session.migration().takeSquaresBroughtToTheirArrows();
         }

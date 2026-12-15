@@ -390,7 +390,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
             "the home was set facing " + chosen + " and the build put it on " + homedOn + ", which faces "
             + session.stations().facingsFor(sensor).get(homedOn));
 
-        session.captureFromLayout(built);
+        session.fold().captureFromLayout(built);
 
         assertEquals(session.stations().getPointProperty(sensor, org.traincontrol.automationui.AutonomyBuilder.HOME_FACING),
             chosen.name(), "a build and a capture changed the facing the home was set with");
@@ -425,7 +425,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         assertNotNull(other, "precondition: the square has no copy facing another way to move the home to");
 
-        session.captureFromLayout(running.toString());
+        session.fold().captureFromLayout(running.toString());
 
         assertEquals(session.stations().getPointProperty(sensor, org.traincontrol.automationui.AutonomyBuilder.HOME_FACING),
             other.name(), "a home set on the running diagram facing " + other + " was captured without its facing - the"
@@ -504,7 +504,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
             "the build does not carry the locomotive, so the capture below has nothing to say about"
             + " it and this test would pass on an empty railway");
 
-        session.captureFromLayout(built);
+        session.fold().captureFromLayout(built);
 
         assertEquals(session.trains().getFacing(sensor), chosen,
             "a build and a capture changed which way the train is pointing. That is the mechanism"
@@ -1462,7 +1462,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         running.put("points", points);
 
-        session.captureFromLayout(running.toString());
+        session.fold().captureFromLayout(running.toString());
 
         org.json.JSONObject config = session.getStore().getConfiguration("Default");
 
@@ -1473,7 +1473,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         config.getJSONObject("points").put(adrift.toString(), standing);
 
-        session.captureFromLayout(running.toString());
+        session.fold().captureFromLayout(running.toString());
 
         org.json.JSONObject after = session.getStore()
             .getConfiguration("Default").getJSONObject("points");

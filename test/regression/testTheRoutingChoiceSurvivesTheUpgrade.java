@@ -240,7 +240,7 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
             org.traincontrol.automationui.AutonomySession session =
                 aSessionWithRoom(java.nio.file.Files.createTempDirectory("tc-routing-blank").toFile());
 
-            assertNull(session.getGlobal("pathPreference"),
+            assertNull(session.fold().getGlobal("pathPreference"),
                 "the fixture already carries an answer, so this test would prove nothing");
 
             giveTheWindowThisSession(ui, session);
@@ -249,7 +249,7 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
 
             migrateTheStoredChoice(ui, live);
 
-            assertEquals(session.getGlobal("pathPreference"), "SHORTEST_LENGTH",
+            assertEquals(session.fold().getGlobal("pathPreference"), "SHORTEST_LENGTH",
                 "the choice was not written into the configuration that had room for it - which is "
                 + "the migration doing its job, and the only test that watches it happen");
 
@@ -307,7 +307,7 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
                 aSessionWithRoom(java.nio.file.Files.createTempDirectory("tc-routing-choice").toFile());
 
             // The user's answer, already in the configuration, whether by an earlier migration or by the dropdown.
-            assertTrue(session.setGlobal("pathPreference", "LONGEST_LENGTH"),
+            assertTrue(session.fold().setGlobal("pathPreference", "LONGEST_LENGTH"),
                 "the fixture could not store a global, so this test would pass for the wrong reason");
 
             giveTheWindowThisSession(ui, session);
@@ -321,7 +321,7 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
                 + "choice the user makes from the dropdown is overruled by the old one at every start "
                 + "(RC-A2)");
 
-            assertEquals(session.getGlobal("pathPreference"), "LONGEST_LENGTH",
+            assertEquals(session.fold().getGlobal("pathPreference"), "LONGEST_LENGTH",
                 "the migration overwrote the configuration's own answer with the pre-upgrade one");
         });
     }
@@ -624,7 +624,7 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
             pick(ui, rule);
 
             assertEquals(model.getAutoLayout().getPathPreference(), rule, "the chosen rule is not the layout's");
-            assertEquals(session.getGlobal("pathPreference"), rule.name(), "the chosen rule did not reach the setup");
+            assertEquals(session.fold().getGlobal("pathPreference"), rule.name(), "the chosen rule did not reach the setup");
 
             assertTrue(dropdownOf(ui).getToolTipText().contains(
                 org.traincontrol.util.I18n.t("autolayout.ui.tooltip.pathPreference" + rule.name())),
@@ -640,11 +640,11 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
 
             model.getAutoLayout().setPathPreference(inForce);
 
-            session.setGlobal("pathPreference", "MOST_POINTS");
+            session.fold().setGlobal("pathPreference", "MOST_POINTS");
 
             pick(ui, inForce);
 
-            assertEquals(session.getGlobal("pathPreference"), "MOST_POINTS", "choosing the rule in force wrote the setup");
+            assertEquals(session.fold().getGlobal("pathPreference"), "MOST_POINTS", "choosing the rule in force wrote the setup");
 
             final javax.swing.JComboBox<?> none = dropdownOf(ui);
 

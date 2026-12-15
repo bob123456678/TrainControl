@@ -663,7 +663,7 @@ public class testThePlaceDoorsKeepTheHeading
     @Test
     public void testWithNoHeadingTheRightClickPlaceGoesWhereItCanBeSentOn() throws Exception
     {
-        final org.json.JSONObject asFound = session.snapshotSetup();
+        final org.json.JSONObject asFound = session.edits().snapshotSetup();
         final TileKey rampDown = squareNamed(session, "RampDown");
 
         try
@@ -708,7 +708,7 @@ public class testThePlaceDoorsKeepTheHeading
     @Test
     public void testWithNoWayOutTheRightClickPlaceUsesTheBuildsCopy() throws Exception
     {
-        final org.json.JSONObject asFound = session.snapshotSetup();
+        final org.json.JSONObject asFound = session.edits().snapshotSetup();
         final String turning = "BottomMainB (eastbound, reverse)";
 
         try
@@ -1440,7 +1440,7 @@ public class testThePlaceDoorsKeepTheHeading
     {
         ArrivalSidePrompt.answerForTests(null);
 
-        session.restoreSetup(asFound);
+        session.edits().restoreSetup(asFound);
 
         SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup());
 

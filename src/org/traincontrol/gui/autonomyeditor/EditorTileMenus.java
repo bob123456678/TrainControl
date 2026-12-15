@@ -188,7 +188,7 @@ final class EditorTileMenus
                 {
                     menu.add(editor.toggle(I18n.f("autolayout.ui.menuLocomotiveActive", standing),
                         "autolayout.ui.hintLocomotiveActive",
-                        !editor.bulk.isPaused(standing, editor.session.getPausedLocomotives()),
+                        !editor.bulk.isPaused(standing, editor.session.fold().getPausedLocomotives()),
                         on -> editor.setActive(standing, on)));
                 }
 

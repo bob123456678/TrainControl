@@ -203,7 +203,7 @@ public class testRenameRoundTripThroughTheUIPath
 
         // And what the window does next, on the same session: resetAutonomySession captures the running layout's state
         // before letting the session go. This is the step that did the damage.
-        session.captureFromLayout(model.getAutoLayout().toJSON(), active);
+        session.fold().captureFromLayout(model.getAutoLayout().toJSON(), active);
         session.saveWithoutReconciling();
 
         // THE LOAD.

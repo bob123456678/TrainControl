@@ -154,7 +154,7 @@ public class testSetupTrains
         trains.turned("BR 111");
 
         Object then = trains.turnsSoFar();
-        JSONObject picture = session.snapshotSetup();
+        JSONObject picture = session.edits().snapshotSetup();
 
         for (String turned : new String[] {"ICE", "BR 103", "BR 103"}) trains.turned(turned);
 
@@ -164,7 +164,7 @@ public class testSetupTrains
 
         assertEquals(after.getJSONObject("configurations").getJSONObject("Trains").getJSONObject("points")
             .getJSONObject(WEST.toString()).getString(AutonomyBuilder.FACING), "W", "the picture's train was not turned");
-        assertTrue(session.restoreSetup(picture) && trains.getFacing(WEST) == Side.E, "the picture itself was turned");
+        assertTrue(session.edits().restoreSetup(picture) && trains.getFacing(WEST) == Side.E, "the picture itself was turned");
     }
 
     /**

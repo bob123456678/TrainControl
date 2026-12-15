@@ -1766,7 +1766,7 @@ public class testDiagramLooksRight
         final String neither = "both boxes off";
         final String stop = "both boxes on";
 
-        final org.json.JSONObject asItWas = session.snapshotSetup();
+        final org.json.JSONObject asItWas = session.edits().snapshotSetup();
 
         java.util.List<String> moved = new java.util.ArrayList<>();
         java.util.List<String> said = new java.util.ArrayList<>();
@@ -1836,7 +1836,7 @@ public class testDiagramLooksRight
         }
         finally
         {
-            session.restoreSetup(asItWas);
+            session.edits().restoreSetup(asItWas);
         }
 
         assertTrue(stations > 5, "precondition: only " + stations + " named stations with a caption in the fixture");

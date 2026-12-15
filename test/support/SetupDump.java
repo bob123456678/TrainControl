@@ -113,7 +113,7 @@ public final class SetupDump
 
             writeText(new File(out, "railway.json"), railway.toJSON());
 
-            session.captureFromLayout(railway.toJSON());
+            session.fold().captureFromLayout(railway.toJSON());
             session.save();
 
             copyTree(files, new File(out, "saved-captured"));

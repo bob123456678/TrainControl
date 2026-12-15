@@ -69,7 +69,7 @@ public class testEditorUndoPoint
     @Test
     public void testTheUndoPointIsTakenAndGivenBack()
     {
-        JSONObject opened = session.snapshotSetup();
+        JSONObject opened = session.edits().snapshotSetup();
 
         point.takeTheUndoPoint(session);
 
@@ -81,7 +81,7 @@ public class testEditorUndoPoint
 
         point.undoAutonomyEdits();
 
-        assertTrue(session.snapshotSetup().similar(opened), "Cancel did not put the setup back as the point took it");
+        assertTrue(session.edits().snapshotSetup().similar(opened), "Cancel did not put the setup back as the point took it");
         assertTrue(asked.contains("standTheTrainsBack"), "Cancel did not stand the trains back: " + asked);
         assertFalse(point.setupChangedSince(), "the point is still held after Cancel used it");
 
@@ -100,14 +100,14 @@ public class testEditorUndoPoint
     @Test
     public void testADiscardPutsTheOpeningSetupBack()
     {
-        JSONObject opened = session.snapshotSetup();
+        JSONObject opened = session.edits().snapshotSetup();
 
         point.takeTheUndoPoint(session);
 
         session.setPageExcluded("main", true);
 
         assertNull(point.discardAutonomyWork(() -> "the panel's"), "the discard failed");
-        assertTrue(session.snapshotSetup().similar(opened), "Discard did not put the opening setup back");
+        assertTrue(session.edits().snapshotSetup().similar(opened), "Discard did not put the opening setup back");
         assertTrue(asked.contains("rebuildRunningLayoutFromSetup"), "the railway was not rebuilt from the setup put "
             + "back: " + asked);
 

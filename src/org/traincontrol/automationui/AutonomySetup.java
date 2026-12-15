@@ -108,7 +108,7 @@ public final class AutonomySetup
         {
             try
             {
-                s.setLocomotivePaused(locomotive, !active);
+                s.fold().setLocomotivePaused(locomotive, !active);
             }
             catch (IOException e)
             {
@@ -941,7 +941,7 @@ public final class AutonomySetup
         host.foldTheRailway();
         return read(s ->
         {
-            Set<String> paused = s.getPausedLocomotives();
+            Set<String> paused = s.fold().getPausedLocomotives();
             // The fold waits for the run's end, so each train the railway knows is read off its own pause, as its tick is
             if (host.running() && host.model() != null)
             {
@@ -1184,7 +1184,7 @@ public final class AutonomySetup
     private Object global(String key)
     {
         host.foldTheRailway();
-        return read(s -> s.activeGlobals() == null ? null : s.activeGlobals().opt(key));
+        return read(s -> s.fold().activeGlobals() == null ? null : s.fold().activeGlobals().opt(key));
     }
 
     private int globalInt(String key, int fallback)
@@ -1226,7 +1226,7 @@ public final class AutonomySetup
         Object value = checked(check);
         boolean active = answer(s ->
         {
-            if (!s.putGlobal(key, value)) return false;
+            if (!s.fold().putGlobal(key, value)) return false;
             s.touched();
             return true;
         });

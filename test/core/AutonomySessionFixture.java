@@ -103,7 +103,7 @@ abstract class AutonomySessionFixture
 
         assertTrue(onMain != null && onSecond != null, "precondition: the two pages' edges are not built");
 
-        session.setGlobal("timetable", aTimetableOf(onMain, onSecond));
+        session.fold().setGlobal("timetable", aTimetableOf(onMain, onSecond));
 
         return new String[][] {onMain, onSecond};
     }
@@ -122,7 +122,7 @@ abstract class AutonomySessionFixture
     {
         of.buildConfiguration();
 
-        return new org.json.JSONArray(String.valueOf(of.getGlobal("timetable")));
+        return new org.json.JSONArray(String.valueOf(of.fold().getGlobal("timetable")));
     }
 
     /** The first leg of each entry of the configuration's timetable, as "start -> end". */
@@ -130,7 +130,7 @@ abstract class AutonomySessionFixture
     {
         List<String> out = new ArrayList<>();
 
-        org.json.JSONArray table = new org.json.JSONArray(String.valueOf(of.getGlobal("timetable")));
+        org.json.JSONArray table = new org.json.JSONArray(String.valueOf(of.fold().getGlobal("timetable")));
 
         for (int i = 0; i < table.length(); i++)
         {

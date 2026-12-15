@@ -181,7 +181,7 @@ public abstract class ChangeRouteIdWindow extends LiveSnapshotWindow
     {
         Components.onTheEventThread(() ->
         {
-            ui.getAutonomySession().setGlobal("activateRouteIDs", new org.json.JSONArray(Collections.singletonList(id)));
+            ui.getAutonomySession().fold().setGlobal("activateRouteIDs", new org.json.JSONArray(Collections.singletonList(id)));
             ui.rebuildRunningLayoutFromSetup();
             return null;
         });

@@ -306,7 +306,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
             Layout built = model.getAutoLayout();
 
-            RunningLayoutSync.putTheTrainsBack(built, standing, null, null, session::pointNamedNow);
+            RunningLayoutSync.putTheTrainsBack(built, standing, null, null, session.edits()::pointNamedNow);
 
             String renamed = "Bravo" + atBeta.substring("Beta".length());
 
@@ -384,7 +384,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
             assertNotNull(built.getPoint("Beta (eastbound)"), "precondition: Beta did not split: " + namesOf(built));
 
-            RunningLayoutSync.putTheTrainsBack(built, standing, null, null, session::pointNamedNow);
+            RunningLayoutSync.putTheTrainsBack(built, standing, null, null, session.edits()::pointNamedNow);
 
             Point back = built.getPoint("Beta (eastbound)");
 
@@ -484,7 +484,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
         Layout built = model.getAutoLayout();
 
-        RunningLayoutSync.putTheTrainsBack(built, standing, null, null, next::pointNamedNow);
+        RunningLayoutSync.putTheTrainsBack(built, standing, null, null, next.edits()::pointNamedNow);
 
         return built;
     }
@@ -565,7 +565,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
             assertNotNull(built.getPoint("Alfa"), "precondition: no Point Alfa after the rename: " + namesOf(built));
 
-            RunningLayoutSync.putTheTrainsBack(built, standing, null, null, session::pointNamedNow);
+            RunningLayoutSync.putTheTrainsBack(built, standing, null, null, session.edits()::pointNamedNow);
 
             Point back = built.getPoint("Alfa");
 
@@ -613,7 +613,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
             assertNotNull(built.getPoint("Gamma (2) (eastbound)"), "precondition: main 5,1 is not Gamma (2): "
                 + namesOf(built));
 
-            RunningLayoutSync.putTheTrainsBack(built, standing, null, null, session::pointNamedNow);
+            RunningLayoutSync.putTheTrainsBack(built, standing, null, null, session.edits()::pointNamedNow);
 
             Point renamed = built.getPoint("Gamma (eastbound)");
             Point other = built.getPoint("Gamma (2) (eastbound)");
@@ -750,7 +750,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
                     + " copy facing another way: the copy is the facing");
             }
 
-            session.captureWhatTheRailwayOwns(rebuilt.toJSON(rebuilt.standingTrains().getLastPointsReached()),
+            session.fold().captureWhatTheRailwayOwns(rebuilt.toJSON(rebuilt.standingTrains().getLastPointsReached()),
                 session.getStore().getActiveConfiguration(), null);
 
             assertEquals(session.trains().getLocomotiveNameAt(beta), MOVED, "the fold of a railway that cannot stand the train"
@@ -766,7 +766,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
             assertFalse(session.trains().pausedTrainsOnNoPoint().contains(beta), "control: the train on no Point is listed as"
                 + " paused before anybody paused it");
 
-            session.setLocomotivePaused(MOVED, true);
+            session.fold().setLocomotivePaused(MOVED, true);
 
             try
             {
@@ -775,7 +775,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
             }
             finally
             {
-                session.setLocomotivePaused(MOVED, false);
+                session.fold().setLocomotivePaused(MOVED, false);
             }
         }
         finally
@@ -869,14 +869,14 @@ public class testAnEditedPlacementSurvivesTheRebuild
         {
             Layout running = runningWithTheMoverOn(session, "Gamma (eastbound)", "Gamma");
 
-            org.json.JSONObject asOpened = session.snapshotSetup();
+            org.json.JSONObject asOpened = session.edits().snapshotSetup();
 
             session.moveTiles(theRowTwoColumnsRight());
 
             assertTrue(stoodOn(running, MOVED, "main:7,1", "Gamma"), "precondition: the move did not move the railway's"
                 + " squares: " + standingOn(running));
 
-            assertTrue(session.restoreSetup(asOpened), "precondition: Cancel could not put the setup back");
+            assertTrue(session.edits().restoreSetup(asOpened), "precondition: Cancel could not put the setup back");
 
             Layout built = carriedOver(running, folder, aRowPage("main", 0, 8461, 4));
 
@@ -924,11 +924,11 @@ public class testAnEditedPlacementSurvivesTheRebuild
         org.traincontrol.base.LayoutDiagram page = (org.traincontrol.base.LayoutDiagram) fixture[1];
         String before = (String) fixture[2];
 
-        org.json.JSONObject asOpened = session.snapshotSetup();
+        org.json.JSONObject asOpened = session.edits().snapshotSetup();
 
         session.moveTiles(shiftRow(page, 2));
 
-        assertTrue(session.restoreSetup(asOpened), "precondition: Cancel could not put the setup back");
+        assertTrue(session.edits().restoreSetup(asOpened), "precondition: Cancel could not put the setup back");
 
         assertEquals(legsOf(session), before, "a move cancelled carried the timetable's legs to other stations (RSA8-B2)");
     }
@@ -948,12 +948,12 @@ public class testAnEditedPlacementSurvivesTheRebuild
         org.traincontrol.base.LayoutDiagram page = (org.traincontrol.base.LayoutDiagram) fixture[1];
         String before = (String) fixture[2];
 
-        java.util.Map<String, Object> undoPoint = session.snapshotPage("main");
+        java.util.Map<String, Object> undoPoint = session.edits().snapshotPage("main");
 
         session.moveTiles(shiftRow(page, 2));
 
         shiftRow(page, -2);
-        session.restorePage("main", undoPoint);
+        session.edits().restorePage("main", undoPoint);
 
         assertEquals(legsOf(session), before, "a move undone carried the timetable's legs to other stations (RSA8-B2)");
     }
@@ -984,13 +984,13 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
         assertNotNull(leg, "precondition: no edge from Beta to the unnamed station after it");
 
-        session.setGlobal("timetable", new org.json.JSONArray().put(new org.json.JSONObject().put("loc", MOVED)
+        session.fold().setGlobal("timetable", new org.json.JSONArray().put(new org.json.JSONObject().put("loc", MOVED)
             .put("executionTime", 1L).put("secondsToNext", 5L)
             .put("path", new org.json.JSONArray().put(new org.json.JSONObject().put("start", leg[0]).put("end", leg[1])))));
 
         String before = legsOf(session);
 
-        java.util.Map<String, Object> undoPoint = session.snapshotPage("main");
+        java.util.Map<String, Object> undoPoint = session.edits().snapshotPage("main");
 
         session.moveTiles(shiftRow(page, 2));
 
@@ -998,7 +998,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
             + " leg: " + legsOf(session));
 
         shiftRow(page, -2);
-        session.restorePage("main", undoPoint);
+        session.edits().restorePage("main", undoPoint);
 
         assertEquals(legsOf(session), before, "a move undone left the leg naming the unnamed station by its moved square"
             + " (RSA8-B2)");
@@ -1024,7 +1024,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
         {
             Layout running = runningWithTheMoverOn(session, "Gamma (eastbound)", "Gamma");
 
-            java.util.Map<String, Object> undoPoint = session.snapshotPage("main");
+            java.util.Map<String, Object> undoPoint = session.edits().snapshotPage("main");
 
             session.moveTiles(shiftRow(page, 2));
 
@@ -1032,7 +1032,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
                 + " squares: " + standingOn(running));
 
             shiftRow(page, -2);
-            session.restorePage("main", undoPoint);
+            session.edits().restorePage("main", undoPoint);
 
             assertTrue(stoodOn(running, MOVED, "main:5,1", "Gamma"), "a move undone left the railway's squares moved, so"
                 + " the carry puts each train on the station its moved square holds (RSA8-B3): " + standingOn(running));
@@ -1072,7 +1072,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
                 .put("end", leg[1]))));
         }
 
-        session.setGlobal("timetable", table);
+        session.fold().setGlobal("timetable", table);
 
         return new Object[] {session, page, legsOf(session)};
     }
@@ -1096,7 +1096,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
     {
         StringBuilder out = new StringBuilder();
 
-        org.json.JSONArray table = new org.json.JSONArray(String.valueOf(session.getGlobal("timetable")));
+        org.json.JSONArray table = new org.json.JSONArray(String.valueOf(session.fold().getGlobal("timetable")));
 
         for (int i = 0; i < table.length(); i++)
         {
@@ -1178,7 +1178,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
             assertFalse(running.getTimetable().get(1).isRunnable(), "the entry through the page left out reads as"
                 + " runnable");
 
-            session.captureFromLayout(running.toJSON(running.standingTrains().getLastPointsReached()));
+            session.fold().captureFromLayout(running.toJSON(running.standingTrains().getLastPointsReached()));
 
             assertEquals(legsOf(session), before, "the fold of the railway built without the page changed the timetable");
 
@@ -1294,7 +1294,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
                 .put("end", legs[i][1]))));
         }
 
-        session.setGlobal("timetable", table);
+        session.fold().setGlobal("timetable", table);
         session.save();
 
         return session;
@@ -1314,9 +1314,9 @@ public class testAnEditedPlacementSurvivesTheRebuild
         org.traincontrol.automationui.AutonomySession session = (org.traincontrol.automationui.AutonomySession) fixture[0];
         String before = (String) fixture[2];
 
-        org.json.JSONObject asOpened = session.snapshotSetup();
+        org.json.JSONObject asOpened = session.edits().snapshotSetup();
 
-        session.beginEditSession();
+        session.edits().beginEditSession();
 
         try
         {
@@ -1331,14 +1331,14 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
             assertFalse(legsOf(session).equals(before), "precondition: the legs did not follow the swapped names");
 
-            assertTrue(session.restoreSetup(asOpened), "precondition: Cancel could not put the setup back");
+            assertTrue(session.edits().restoreSetup(asOpened), "precondition: Cancel could not put the setup back");
 
             assertEquals(legsOf(session), before, "a Cancel after two names were swapped carried the timetable's legs to"
                 + " the other stations (RSA9-B2)");
         }
         finally
         {
-            session.endEditSession();
+            session.edits().endEditSession();
         }
     }
 
@@ -1372,12 +1372,12 @@ public class testAnEditedPlacementSurvivesTheRebuild
 
             assertNotNull(z, "precondition: no edge from Beta westward to Alpha");
 
-            org.json.JSONArray table = new org.json.JSONArray(String.valueOf(session.getGlobal("timetable")));
+            org.json.JSONArray table = new org.json.JSONArray(String.valueOf(session.fold().getGlobal("timetable")));
 
             table.put(new org.json.JSONObject().put("loc", other).put("executionTime", 0L).put("secondsToNext", 0L)
                 .put("path", new org.json.JSONArray().put(new org.json.JSONObject().put("start", z[0]).put("end", z[1]))));
 
-            session.setGlobal("timetable", table);
+            session.fold().setGlobal("timetable", table);
 
             session.setPageExcluded("second", true);
             session.rebuild();
@@ -1501,7 +1501,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
             Layout rebuilt = model.getAutoLayout();
 
             java.util.Set<String> notBack = RunningLayoutSync.putTheTrainsBack(rebuilt, standing, line -> { }, null,
-                session::pointNamedNow);
+                session.edits()::pointNamedNow);
 
             Point on = null;
 
@@ -1582,7 +1582,7 @@ public class testAnEditedPlacementSurvivesTheRebuild
             Layout rebuilt = model.getAutoLayout();
 
             java.util.Set<String> notBack = RunningLayoutSync.putTheTrainsBack(rebuilt, standing, line -> { }, null,
-                session::pointNamedNow);
+                session.edits()::pointNamedNow);
 
             assertTrue(notBack.contains(MOVED), MOVED + " could not be put back - no copy of Beta faces its way - and the"
                 + " put-back did not say so: " + notBack + ", " + standingOn(rebuilt));

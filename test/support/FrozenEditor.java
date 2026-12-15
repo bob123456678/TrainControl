@@ -33,7 +33,7 @@ public final class FrozenEditor implements AutoCloseable
         this.model = model;
         this.ui = ui;
         this.session = ui.getAutonomySession();
-        this.asOpened = session == null ? null : Components.onTheEventThread(() -> session.snapshotSetup());
+        this.asOpened = session == null ? null : Components.onTheEventThread(() -> session.edits().snapshotSetup());
     }
 
     /** Opens the railway in its hidden window; skips the class on a machine with no display. */
@@ -106,7 +106,7 @@ public final class FrozenEditor implements AutoCloseable
     {
         Components.onTheEventThread(() ->
         {
-            session.restoreSetup(setup);
+            session.edits().restoreSetup(setup);
 
             Set<String> trains = new LinkedHashSet<>(session.trains().placementsAutonomyWillWrite().values());
 

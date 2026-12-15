@@ -141,7 +141,7 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
     @Test
     public void testAFacingWrittenLaterReachesTheIcon() throws Exception
     {
-        final org.json.JSONObject asFound = session.snapshotSetup();
+        final org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         Point copy = null;
 
@@ -172,7 +172,7 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
     @Test
     public void testAFacingTheTrackDoesNotRunIsShownNowhere() throws Exception
     {
-        final org.json.JSONObject asFound = session.snapshotSetup();
+        final org.json.JSONObject asFound = session.edits().snapshotSetup();
         final LayoutEditor[] editor = new LayoutEditor[1];
 
         Point copy = null;
@@ -245,7 +245,7 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
     public void testOffTheTrackTheMenuAndTheCaptionAgreeWhereThereIsAWayOut() throws Exception
     {
         final TileKey tunnel = new TileKey(PAGE, 7, 7);
-        final org.json.JSONObject asFound = session.snapshotSetup();
+        final org.json.JSONObject asFound = session.edits().snapshotSetup();
         final LayoutEditor[] editor = new LayoutEditor[1];
 
         try
@@ -308,7 +308,7 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
     @Test
     public void testWithOneWayOutTheCaptionPointsWhereTheIconDoes() throws Exception
     {
-        final org.json.JSONObject asFound = session.snapshotSetup();
+        final org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         Point copy = null;
 
@@ -355,7 +355,7 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
     @Test
     public void testWithOneWayOutChangeDirectionTicksIt() throws Exception
     {
-        final org.json.JSONObject asFound = session.snapshotSetup();
+        final org.json.JSONObject asFound = session.edits().snapshotSetup();
         final LayoutEditor[] editor = new LayoutEditor[1];
 
         Point copy = null;
@@ -394,7 +394,7 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
     @Test
     public void testEverySquareWithOneWayOutGuessesIt()
     {
-        final org.json.JSONObject asFound = session.snapshotSetup();
+        final org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         int asked = 0;
 
@@ -430,7 +430,7 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
         }
         finally
         {
-            session.restoreSetup(asFound);
+            session.edits().restoreSetup(asFound);
         }
 
         assertTrue(asked > 0, "precondition: no square of the snapshot offers one facing");
@@ -447,7 +447,7 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
     public void testOffTheTrackWithOneWayOutItFacesThatWay() throws Exception
     {
         final TileKey square = new TileKey(PAGE, 10, 6);
-        final org.json.JSONObject asFound = session.snapshotSetup();
+        final org.json.JSONObject asFound = session.edits().snapshotSetup();
         final LayoutEditor[] editor = new LayoutEditor[1];
 
         try
@@ -493,7 +493,7 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
     @Test
     public void testTheDiagramsPlaceStandsItWhereTheEditorsDoes() throws Exception
     {
-        final org.json.JSONObject asFound = session.snapshotSetup();
+        final org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         try
         {
@@ -521,7 +521,7 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
     @Test
     public void testThePasteStandsItWhereTheEditorsPlaceDoes() throws Exception
     {
-        final org.json.JSONObject asFound = session.snapshotSetup();
+        final org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         try
         {
@@ -574,7 +574,7 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
     @Test
     public void testTheDiagramsPlaceThereIsSaved() throws Exception
     {
-        final org.json.JSONObject asFound = session.snapshotSetup();
+        final org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         try
         {
@@ -614,7 +614,7 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
     @Test
     public void testAFailedSaveOfTheDiagramsPlaceIsLogged() throws Exception
     {
-        final org.json.JSONObject asFound = session.snapshotSetup();
+        final org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         final boolean wasDebug = model.isDebug();
 
@@ -850,7 +850,7 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
      */
     private static TileOverlay standItThereAndLook(Side recorded) throws Exception
     {
-        final org.json.JSONObject asFound = session.snapshotSetup();
+        final org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         Point copy = null;
 
@@ -1039,7 +1039,7 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
     {
         if (copy != null) copy.setLocomotive(null);
 
-        session.restoreSetup(asFound);
+        session.edits().restoreSetup(asFound);
 
         SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup());
 

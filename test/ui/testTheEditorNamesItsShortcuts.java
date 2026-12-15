@@ -1398,7 +1398,7 @@ public class testTheEditorNamesItsShortcuts
 
         final org.traincontrol.base.LayoutDiagramComponent what = session.getGraph().getTiles().get(square);
 
-        final org.json.JSONObject asFound = session.snapshotSetup();
+        final org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         final int[] refreshed = {0};
 
@@ -1417,7 +1417,7 @@ public class testTheEditorNamesItsShortcuts
         }
         finally
         {
-            session.restoreSetup(asFound);
+            session.edits().restoreSetup(asFound);
         }
     }
 

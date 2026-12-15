@@ -276,7 +276,7 @@ public class testTheFindingsAreWorkedOutOncePerEvent
 
         final TileKey on = labelled;
 
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         try
         {
@@ -293,7 +293,7 @@ public class testTheFindingsAreWorkedOutOncePerEvent
         }
         finally
         {
-            session.restoreSetup(asFound);
+            session.edits().restoreSetup(asFound);
         }
     }
 
@@ -466,7 +466,7 @@ public class testTheFindingsAreWorkedOutOncePerEvent
 
         java.util.Locale other = java.util.Locale.GERMAN.equals(was) ? java.util.Locale.FRENCH : java.util.Locale.GERMAN;
 
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         try
         {
@@ -495,7 +495,7 @@ public class testTheFindingsAreWorkedOutOncePerEvent
         {
             org.traincontrol.util.I18n.setLocale(was);
 
-            session.restoreSetup(asFound);
+            session.edits().restoreSetup(asFound);
         }
     }
 
@@ -585,7 +585,7 @@ public class testTheFindingsAreWorkedOutOncePerEvent
 
         final org.traincontrol.base.Accessory second = threeWay.getAccessory2();
 
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         try
         {
@@ -606,7 +606,7 @@ public class testTheFindingsAreWorkedOutOncePerEvent
         {
             threeWay.setAccessory2(second);
 
-            session.restoreSetup(asFound);
+            session.edits().restoreSetup(asFound);
 
             inOneEvent(() ->
             {
@@ -635,7 +635,7 @@ public class testTheFindingsAreWorkedOutOncePerEvent
 
         final Object priority = session.stations().getPointProperty(square, "priority");
 
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         try
         {
@@ -663,7 +663,7 @@ public class testTheFindingsAreWorkedOutOncePerEvent
         }
         finally
         {
-            session.restoreSetup(asFound);
+            session.edits().restoreSetup(asFound);
 
             inOneEvent(() ->
             {

@@ -187,7 +187,7 @@ public class testOneChangeSticks
 
         // THE CAPTURE, which is where a value that the running layout does not itself carry can be
         // dropped - the running layout is the authority for what it knows, and the file for the rest.
-        session.captureFromLayout(model.getAutoLayout().toJSON());
+        session.fold().captureFromLayout(model.getAutoLayout().toJSON());
 
         session.save();
     }

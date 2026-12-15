@@ -229,7 +229,7 @@ public class testTheActiveTickPausesATrain
     {
         train.setAutonomyPaused(false);
 
-        session.setLocomotivePaused(HIS_TRAIN, false);
+        session.fold().setLocomotivePaused(HIS_TRAIN, false);
 
         Components.drain(1);
     }
@@ -259,8 +259,8 @@ public class testTheActiveTickPausesATrain
 
         assertTrue(train.isAutonomyPaused(), "unticking " + label + " on the diagram did not pause the train");
 
-        assertTrue(session.getPausedLocomotives().contains(HIS_TRAIN), "unticking " + label + " on the diagram paused the"
-            + " train and did not record it in the setup: " + session.getPausedLocomotives());
+        assertTrue(session.fold().getPausedLocomotives().contains(HIS_TRAIN), "unticking " + label + " on the diagram paused the"
+            + " train and did not record it in the setup: " + session.fold().getPausedLocomotives());
 
         tick = diagramMenuItem(mainB, label);
 
@@ -270,7 +270,7 @@ public class testTheActiveTickPausesATrain
 
         assertFalse(train.isAutonomyPaused(), "ticking " + label + " on the diagram did not set the train going");
 
-        assertFalse(session.getPausedLocomotives().contains(HIS_TRAIN), "ticking " + label + " left the train paused in"
+        assertFalse(session.fold().getPausedLocomotives().contains(HIS_TRAIN), "ticking " + label + " left the train paused in"
             + " the setup");
 
         // AND NONE WHERE NOBODY STANDS
@@ -321,8 +321,8 @@ public class testTheActiveTickPausesATrain
 
             assertTrue(train.isAutonomyPaused(), "unticking " + label + " in the editor did not pause the train");
 
-            assertTrue(edited.getPausedLocomotives().contains(HIS_TRAIN), "unticking " + label + " in the editor paused"
-                + " the train and did not record it in the setup: " + edited.getPausedLocomotives());
+            assertTrue(edited.fold().getPausedLocomotives().contains(HIS_TRAIN), "unticking " + label + " in the editor paused"
+                + " the train and did not record it in the setup: " + edited.fold().getPausedLocomotives());
         }
         finally
         {
@@ -518,8 +518,8 @@ public class testTheActiveTickPausesATrain
         assertEquals(LayoutFile.pausedNamesOf(model).contains(name), paused, name + " is not " + word + " in the railway's list "
             + after + ": " + LayoutFile.pausedNamesOf(model));
 
-        assertEquals(session.getPausedLocomotives().contains(name), paused, name + " is not " + word + " in the setup "
-            + after + ": " + session.getPausedLocomotives());
+        assertEquals(session.fold().getPausedLocomotives().contains(name), paused, name + " is not " + word + " in the setup "
+            + after + ": " + session.fold().getPausedLocomotives());
 
         assertEquals(cardsButtonOnceBuilt(who).isSelected(), paused, "the Auto tab's card of " + name + " does not read "
             + word + " " + after);
@@ -547,8 +547,8 @@ public class testTheActiveTickPausesATrain
 
             pressTheCardsButton(card, true);
 
-            assertFalse(session.getPausedLocomotives().contains(CARD_TRAIN), "precondition: the setup already lists "
-                + CARD_TRAIN + ", which the card's button paused on the train alone: " + session.getPausedLocomotives());
+            assertFalse(session.fold().getPausedLocomotives().contains(CARD_TRAIN), "precondition: the setup already lists "
+                + CARD_TRAIN + ", which the card's button paused on the train alone: " + session.fold().getPausedLocomotives());
 
             String label = I18n.f("autolayout.ui.menuLocomotiveActive", HIS_TRAIN);
 
@@ -608,14 +608,14 @@ public class testTheActiveTickPausesATrain
 
             assertTrue(card.isAutonomyPaused(), "precondition: unticking " + cardsLabel + " did not pause the train");
 
-            assertTrue(session.getPausedLocomotives().contains(CARD_TRAIN), "precondition: the setup does not list "
+            assertTrue(session.fold().getPausedLocomotives().contains(CARD_TRAIN), "precondition: the setup does not list "
                 + CARD_TRAIN + " after its tick");
 
             // SET GOING BY ITS CARD'S BUTTON: the train alone, and the list still names it
             pressTheCardsButton(card, false);
 
-            assertTrue(session.getPausedLocomotives().contains(CARD_TRAIN), "precondition: the setup has already been told "
-                + CARD_TRAIN + " is going: " + session.getPausedLocomotives());
+            assertTrue(session.fold().getPausedLocomotives().contains(CARD_TRAIN), "precondition: the setup has already been told "
+                + CARD_TRAIN + " is going: " + session.fold().getPausedLocomotives());
 
             String label = I18n.f("autolayout.ui.menuLocomotiveActive", HIS_TRAIN);
 
@@ -683,8 +683,8 @@ public class testTheActiveTickPausesATrain
             // SET GOING BY ITS CARD'S BUTTON, the setup listing it now, and the other train ticked again
             pressTheCardsButton(card, false);
 
-            assertTrue(session.getPausedLocomotives().contains(CARD_TRAIN), "precondition: the setup has already been told "
-                + CARD_TRAIN + " is going: " + session.getPausedLocomotives());
+            assertTrue(session.fold().getPausedLocomotives().contains(CARD_TRAIN), "precondition: the setup has already been told "
+                + CARD_TRAIN + " is going: " + session.fold().getPausedLocomotives());
 
             clickTheEditorsTick(panel, label);
 
@@ -765,14 +765,14 @@ public class testTheActiveTickPausesATrain
             // PAUSED BY ITS CARD'S BUTTON: the train alone
             pressTheCardsButton(card, true);
 
-            assertFalse(session.getPausedLocomotives().contains(CARD_TRAIN), "precondition: the setup already lists "
+            assertFalse(session.fold().getPausedLocomotives().contains(CARD_TRAIN), "precondition: the setup already lists "
                 + CARD_TRAIN);
 
             // THE EDITOR OPENS: the fold takes the pause into the setup, and nothing rebuilds after it
             editor = openTheEditor();
 
-            assertTrue(session.getPausedLocomotives().contains(CARD_TRAIN), "precondition: opening the editor did not fold"
-                + " the railway's pause of " + CARD_TRAIN + " into the setup: " + session.getPausedLocomotives());
+            assertTrue(session.fold().getPausedLocomotives().contains(CARD_TRAIN), "precondition: opening the editor did not fold"
+                + " the railway's pause of " + CARD_TRAIN + " into the setup: " + session.fold().getPausedLocomotives());
 
             // SET GOING BY ITS CARD'S BUTTON: the railway lists nobody again, as when it was built
             pressTheCardsButton(card, false);
@@ -816,8 +816,8 @@ public class testTheActiveTickPausesATrain
 
             editor = openTheEditor();
 
-            assertFalse(session.getPausedLocomotives().contains(CARD_TRAIN), "precondition: opening the editor did not fold"
-                + " the railway's " + CARD_TRAIN + ", going, into the setup: " + session.getPausedLocomotives());
+            assertFalse(session.fold().getPausedLocomotives().contains(CARD_TRAIN), "precondition: opening the editor did not fold"
+                + " the railway's " + CARD_TRAIN + ", going, into the setup: " + session.fold().getPausedLocomotives());
 
             // PAUSED AGAIN BY ITS CARD'S BUTTON: the railway lists what it was built with
             pressTheCardsButton(card, true);
@@ -860,7 +860,7 @@ public class testTheActiveTickPausesATrain
     @Test
     public void testAnOldFileImportThatFailsAfterItsFoldLeavesWhatTheRailwayChangedAlone() throws Exception
     {
-        final org.json.JSONObject asFound = session.snapshotSetup();
+        final org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         final int[] delayAsFound = {-1};
 
@@ -960,7 +960,7 @@ public class testTheActiveTickPausesATrain
                 if (delayAsFound[0] >= 0) now.setMinDelay(delayAsFound[0]);
             }
 
-            session.restoreSetup(asFound);
+            session.edits().restoreSetup(asFound);
 
             theNextSetupGestureRebuilds();
 
@@ -1003,7 +1003,7 @@ public class testTheActiveTickPausesATrain
             {
                 try
                 {
-                    session.captureTheRailwaysSettings(running.toJSON(), ui.getActiveDiagramConfiguration(),
+                    session.fold().captureTheRailwaysSettings(running.toJSON(), ui.getActiveDiagramConfiguration(),
                         recordOf(running));
                 }
                 catch (Exception cannot)
@@ -1012,8 +1012,8 @@ public class testTheActiveTickPausesATrain
                 }
             });
 
-            assertTrue(session.getPausedLocomotives().contains(CARD_TRAIN), "precondition: the fold did not take the pause into"
-                + " the setup: " + session.getPausedLocomotives());
+            assertTrue(session.fold().getPausedLocomotives().contains(CARD_TRAIN), "precondition: the fold did not take the pause into"
+                + " the setup: " + session.fold().getPausedLocomotives());
 
             assertSame(railway(), running, "precondition: the railway was replaced");
 
@@ -1045,7 +1045,7 @@ public class testTheActiveTickPausesATrain
     {
         java.awt.Window editor = null;
 
-        final org.json.JSONObject asFound = session.snapshotSetup();
+        final org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         final int[] delayAsFound = {-1};
 
@@ -1110,8 +1110,8 @@ public class testTheActiveTickPausesATrain
 
             assertFalse(train.isAutonomyPaused(), "the editor's own tick of " + HIS_TRAIN + " was kept by its Cancel");
 
-            assertFalse(session.getPausedLocomotives().contains(HIS_TRAIN), "the editor's own tick of " + HIS_TRAIN + " is"
-                + " still in the setup after its Cancel: " + session.getPausedLocomotives());
+            assertFalse(session.fold().getPausedLocomotives().contains(HIS_TRAIN), "the editor's own tick of " + HIS_TRAIN + " is"
+                + " still in the setup after its Cancel: " + session.fold().getPausedLocomotives());
         }
         finally
         {
@@ -1121,7 +1121,7 @@ public class testTheActiveTickPausesATrain
 
             if (now != null && delayAsFound[0] >= 0) now.setMinDelay(delayAsFound[0]);
 
-            session.restoreSetup(asFound);
+            session.edits().restoreSetup(asFound);
 
             theNextSetupGestureRebuilds();
 
@@ -1151,7 +1151,7 @@ public class testTheActiveTickPausesATrain
 
             SwingUtilities.invokeAndWait(() -> ui.pressIsActive(session, train, false));
 
-            assertTrue(train.isAutonomyPaused() && session.getPausedLocomotives().contains(HIS_TRAIN), "precondition: the"
+            assertTrue(train.isAutonomyPaused() && session.fold().getPausedLocomotives().contains(HIS_TRAIN), "precondition: the"
                 + " door did not pause " + HIS_TRAIN + " and list it");
 
             assertSame(railway(), opened, "precondition: the railway was replaced");
@@ -1165,8 +1165,8 @@ public class testTheActiveTickPausesATrain
             assertFalse(train.isAutonomyPaused(), "the tick made in the editor, whose rebuild was refused, was kept by the"
                 + " editor's Cancel (OB-343)");
 
-            assertFalse(session.getPausedLocomotives().contains(HIS_TRAIN), "the tick is still in the setup after Cancel: "
-                + session.getPausedLocomotives());
+            assertFalse(session.fold().getPausedLocomotives().contains(HIS_TRAIN), "the tick is still in the setup after Cancel: "
+                + session.fold().getPausedLocomotives());
         }
         finally
         {
@@ -1216,8 +1216,8 @@ public class testTheActiveTickPausesATrain
             assertFalse(train.isAutonomyPaused(), "the editor's own tick of " + HIS_TRAIN + " was kept by its Cancel, taken"
                 + " back into the setup with the card's pause of " + CARD_TRAIN + " (OB-343)");
 
-            assertFalse(session.getPausedLocomotives().contains(HIS_TRAIN), "the tick is still in the setup after Cancel: "
-                + session.getPausedLocomotives());
+            assertFalse(session.fold().getPausedLocomotives().contains(HIS_TRAIN), "the tick is still in the setup after Cancel: "
+                + session.fold().getPausedLocomotives());
 
             assertPausedEverywhere(card, true, "after the editor's Cancel");
         }
@@ -1257,7 +1257,7 @@ public class testTheActiveTickPausesATrain
 
             theNextSetupGestureRebuilds();
 
-            assertTrue(train.isAutonomyPaused() && session.getPausedLocomotives().contains(HIS_TRAIN), "precondition: "
+            assertTrue(train.isAutonomyPaused() && session.fold().getPausedLocomotives().contains(HIS_TRAIN), "precondition: "
                 + HIS_TRAIN + " was not built paused");
 
             rebuildTheCards();
@@ -1284,8 +1284,8 @@ public class testTheActiveTickPausesATrain
             assertTrue(train.isAutonomyPaused(), HIS_TRAIN + ", which the setup had paused, came out running after the editor's"
                 + " Cancel (OB-343)");
 
-            assertTrue(session.getPausedLocomotives().contains(HIS_TRAIN), "the setup lost the pause it opened with: "
-                + session.getPausedLocomotives());
+            assertTrue(session.fold().getPausedLocomotives().contains(HIS_TRAIN), "the setup lost the pause it opened with: "
+                + session.fold().getPausedLocomotives());
 
             assertPausedEverywhere(card, true, "after the editor's Cancel");
         }
@@ -1371,7 +1371,7 @@ public class testTheActiveTickPausesATrain
 
         reread.open(support.LayoutSandbox.wiredPages(model));
 
-        return reread.getPausedLocomotives();
+        return reread.fold().getPausedLocomotives();
     }
 
     /**
@@ -1524,8 +1524,8 @@ public class testTheActiveTickPausesATrain
 
             assertFalse(card.isAutonomyPaused(), "precondition: the tick did not set " + CARD_TRAIN + " going");
 
-            assertEquals(session.getPausedLocomotives().size(), 0, "precondition: the setup does not list as the editor"
-                + " opened it: " + session.getPausedLocomotives());
+            assertEquals(session.fold().getPausedLocomotives().size(), 0, "precondition: the setup does not list as the editor"
+                + " opened it: " + session.fold().getPausedLocomotives());
         }, testTheActiveTickPausesATrain::closeTheEditor,
             card -> assertPausedEverywhere(card, true, "after the tick and the editor's Cancel"));
     }
@@ -1545,8 +1545,8 @@ public class testTheActiveTickPausesATrain
 
             clickTheEditorsTickAndSettle(editor, I18n.f("autolayout.ui.menuLocomotiveActive", HIS_TRAIN));
 
-            assertTrue(session.getPausedLocomotives().contains(CARD_TRAIN), "precondition: the rebuild's fold did not take"
-                + " the card's pause: " + session.getPausedLocomotives());
+            assertTrue(session.fold().getPausedLocomotives().contains(CARD_TRAIN), "precondition: the rebuild's fold did not take"
+                + " the card's pause: " + session.fold().getPausedLocomotives());
 
             clickTheCardTrainsTickInTheEditor(editor);
 
@@ -1622,8 +1622,8 @@ public class testTheActiveTickPausesATrain
                 assertFalse(model.getLocByName(name).isAutonomyPaused(), name + " came out of Cancel paused");
             }
 
-            assertEquals(session.getPausedLocomotives().size(), 0, "the setup came out of Cancel with "
-                + session.getPausedLocomotives());
+            assertEquals(session.fold().getPausedLocomotives().size(), 0, "the setup came out of Cancel with "
+                + session.fold().getPausedLocomotives());
         });
     }
 
@@ -1700,7 +1700,7 @@ public class testTheActiveTickPausesATrain
 
             org.json.JSONObject note = session.getStore().editNote().unfinishedEdit();
 
-            assertTrue(note != null && note.similar(session.snapshotSetup()), "the crash note after the Save is not what"
+            assertTrue(note != null && note.similar(session.edits().snapshotSetup()), "the crash note after the Save is not what"
                 + " was saved, so a restart after a crash would undo the Save");
         }, testTheActiveTickPausesATrain::closeTheEditor, card ->
         {
@@ -1748,7 +1748,7 @@ public class testTheActiveTickPausesATrain
 
         final Locomotive card = model.getLocByName(CARD_TRAIN);
 
-        assertTrue(card.isAutonomyPaused() && session.getPausedLocomotives().contains(CARD_TRAIN), "precondition: "
+        assertTrue(card.isAutonomyPaused() && session.fold().getPausedLocomotives().contains(CARD_TRAIN), "precondition: "
             + CARD_TRAIN + " was not built paused");
 
         rebuildTheCards();
@@ -1782,8 +1782,8 @@ public class testTheActiveTickPausesATrain
             assertFalse(card.isAutonomyPaused(), CARD_TRAIN + ", set going by its card and then renamed, was paused again by the"
                 + " next rebuild (OB-343)");
 
-            assertFalse(session.getPausedLocomotives().contains(RENAMED_TRAIN) || session.getPausedLocomotives().contains(CARD_TRAIN),
-                "the setup still lists the train, set going by its card, after it was renamed: " + session.getPausedLocomotives());
+            assertFalse(session.fold().getPausedLocomotives().contains(RENAMED_TRAIN) || session.fold().getPausedLocomotives().contains(CARD_TRAIN),
+                "the setup still lists the train, set going by its card, after it was renamed: " + session.fold().getPausedLocomotives());
         }
         finally
         {
@@ -1814,8 +1814,8 @@ public class testTheActiveTickPausesATrain
             assertFalse(card.isAutonomyPaused(), CARD_TRAIN + ", renamed and then set going by its card, was paused again by the"
                 + " next rebuild (OB-343)");
 
-            assertFalse(session.getPausedLocomotives().contains(RENAMED_TRAIN) || session.getPausedLocomotives().contains(CARD_TRAIN),
-                "the setup still lists the train, set going by its card, after it was renamed: " + session.getPausedLocomotives());
+            assertFalse(session.fold().getPausedLocomotives().contains(RENAMED_TRAIN) || session.fold().getPausedLocomotives().contains(CARD_TRAIN),
+                "the setup still lists the train, set going by its card, after it was renamed: " + session.fold().getPausedLocomotives());
         }
         finally
         {
@@ -1850,7 +1850,7 @@ public class testTheActiveTickPausesATrain
             // AN EDIT whose rebuild folds the card's change
             clickTheEditorsTickAndSettle(editor, I18n.f("autolayout.ui.menuLocomotiveActive", HIS_TRAIN));
 
-            assertFalse(session.getPausedLocomotives().contains(CARD_TRAIN), "precondition: the fold did not take the card's going");
+            assertFalse(session.fold().getPausedLocomotives().contains(CARD_TRAIN), "precondition: the fold did not take the card's going");
 
             renameATrain(CARD_TRAIN, RENAMED_TRAIN);
 
@@ -1863,8 +1863,8 @@ public class testTheActiveTickPausesATrain
             assertFalse(card.isAutonomyPaused(), CARD_TRAIN + ", set going by its card and renamed with the editor open, came out"
                 + " paused after the editor's Cancel (OB-343)");
 
-            assertFalse(session.getPausedLocomotives().contains(RENAMED_TRAIN) || session.getPausedLocomotives().contains(CARD_TRAIN),
-                "the setup lists the train after Cancel: " + session.getPausedLocomotives());
+            assertFalse(session.fold().getPausedLocomotives().contains(RENAMED_TRAIN) || session.fold().getPausedLocomotives().contains(CARD_TRAIN),
+                "the setup lists the train after Cancel: " + session.fold().getPausedLocomotives());
         }
         finally
         {
@@ -1898,7 +1898,7 @@ public class testTheActiveTickPausesATrain
 
             clickTheEditorsTickAndSettle(editor, I18n.f("autolayout.ui.menuLocomotiveActive", HIS_TRAIN));
 
-            assertTrue(session.getPausedLocomotives().contains(CARD_TRAIN), "precondition: the fold did not take the card's pause");
+            assertTrue(session.fold().getPausedLocomotives().contains(CARD_TRAIN), "precondition: the fold did not take the card's pause");
 
             renameATrain(CARD_TRAIN, RENAMED_TRAIN);
 
@@ -1911,9 +1911,9 @@ public class testTheActiveTickPausesATrain
             assertTrue(card.isAutonomyPaused(), CARD_TRAIN + ", paused by its card and renamed with the editor open, came out"
                 + " running after the editor's Cancel (OB-343)");
 
-            assertTrue(session.getPausedLocomotives().contains(RENAMED_TRAIN) && !session.getPausedLocomotives().contains(CARD_TRAIN),
+            assertTrue(session.fold().getPausedLocomotives().contains(RENAMED_TRAIN) && !session.fold().getPausedLocomotives().contains(CARD_TRAIN),
                 "the setup does not list the train under its new name, and only that, after Cancel: "
-                + session.getPausedLocomotives());
+                + session.fold().getPausedLocomotives());
         }
         finally
         {
@@ -1950,7 +1950,7 @@ public class testTheActiveTickPausesATrain
 
             clickTheEditorsTickAndSettle(editor, I18n.f("autolayout.ui.menuLocomotiveActive", HIS_TRAIN));
 
-            assertTrue(session.getPausedLocomotives().contains(doomed), "precondition: the fold did not take the pause");
+            assertTrue(session.fold().getPausedLocomotives().contains(doomed), "precondition: the fold did not take the pause");
 
             SwingUtilities.invokeAndWait(() -> model.deleteLoc(doomed));
 
@@ -1960,8 +1960,8 @@ public class testTheActiveTickPausesATrain
 
             settleTheRenderer();
 
-            assertFalse(session.getPausedLocomotives().contains(doomed), "Cancel wrote the name of a locomotive that was deleted"
-                + " back into the setup's list of the paused: " + session.getPausedLocomotives());
+            assertFalse(session.fold().getPausedLocomotives().contains(doomed), "Cancel wrote the name of a locomotive that was deleted"
+                + " back into the setup's list of the paused: " + session.fold().getPausedLocomotives());
         }
         finally
         {
@@ -2090,8 +2090,8 @@ public class testTheActiveTickPausesATrain
             assertTrue(away.isAutonomyPaused(), NOWHERE + ", paused from its card's button, was set going by " + deactivate
                 + ", which does not reach a train off the layout (OB-343)");
 
-            assertTrue(session.getPausedLocomotives().contains(NOWHERE), NOWHERE + ", paused from its card's button, is not"
-                + " in the setup after " + deactivate + ": " + session.getPausedLocomotives());
+            assertTrue(session.fold().getPausedLocomotives().contains(NOWHERE), NOWHERE + ", paused from its card's button, is not"
+                + " in the setup after " + deactivate + ": " + session.fold().getPausedLocomotives());
         }
         finally
         {
@@ -2124,15 +2124,15 @@ public class testTheActiveTickPausesATrain
 
             Components.drain(1);
 
-            assertTrue(session.getPausedLocomotives().contains(NOWHERE), "precondition: the setup does not list " + NOWHERE);
+            assertTrue(session.fold().getPausedLocomotives().contains(NOWHERE), "precondition: the setup does not list " + NOWHERE);
 
             settleTheCards();
 
             // SET GOING BY ITS CARD'S BUTTON: the train alone, and the setup still lists it
             pressTheCardsButton(away, false);
 
-            assertTrue(session.getPausedLocomotives().contains(NOWHERE), "precondition: the setup has already been told "
-                + NOWHERE + " is going: " + session.getPausedLocomotives());
+            assertTrue(session.fold().getPausedLocomotives().contains(NOWHERE), "precondition: the setup has already been told "
+                + NOWHERE + " is going: " + session.fold().getPausedLocomotives());
 
             String deactivate = I18n.f("autosetup.ui.menuDeactivateAllTrains", standing.size());
 
@@ -2147,8 +2147,8 @@ public class testTheActiveTickPausesATrain
             assertFalse(away.isAutonomyPaused(), NOWHERE + ", set going from its card's button, was paused again by "
                 + deactivate + ", which does not reach a train off the layout (OB-343)");
 
-            assertFalse(session.getPausedLocomotives().contains(NOWHERE), NOWHERE + ", set going from its card's button, is"
-                + " still listed paused in the setup after " + deactivate + ": " + session.getPausedLocomotives());
+            assertFalse(session.fold().getPausedLocomotives().contains(NOWHERE), NOWHERE + ", set going from its card's button, is"
+                + " still listed paused in the setup after " + deactivate + ": " + session.fold().getPausedLocomotives());
         }
         finally
         {
@@ -2181,7 +2181,7 @@ public class testTheActiveTickPausesATrain
             pressTheCardsButton(card, true);
 
             // LISTED, AND GOING: the setup names it, and the railway was built with nobody paused
-            session.setLocomotivePaused(LISTED_TRAIN, true);
+            session.fold().setLocomotivePaused(LISTED_TRAIN, true);
 
             assertFalse(listed.isAutonomyPaused(), "precondition: " + LISTED_TRAIN + " is paused");
 
@@ -2195,11 +2195,11 @@ public class testTheActiveTickPausesATrain
             assertFalse(listed.isAutonomyPaused(), LISTED_TRAIN + ", going, and listed paused by the setup, was paused by the"
                 + " rebuild " + activate + " asked for (OB-343)");
 
-            assertFalse(session.getPausedLocomotives().contains(LISTED_TRAIN), activate + " left " + LISTED_TRAIN
-                + ", which is going, listed as paused in the setup: " + session.getPausedLocomotives());
+            assertFalse(session.fold().getPausedLocomotives().contains(LISTED_TRAIN), activate + " left " + LISTED_TRAIN
+                + ", which is going, listed as paused in the setup: " + session.fold().getPausedLocomotives());
 
-            assertTrue(session.getPausedLocomotives().isEmpty() && LayoutFile.pausedNamesOf(model).isEmpty(), "trains are still"
-                + " paused after " + activate + ": the setup lists " + session.getPausedLocomotives() + ", the railway "
+            assertTrue(session.fold().getPausedLocomotives().isEmpty() && LayoutFile.pausedNamesOf(model).isEmpty(), "trains are still"
+                + " paused after " + activate + ": the setup lists " + session.fold().getPausedLocomotives() + ", the railway "
                 + LayoutFile.pausedNamesOf(model));
         }
         finally
@@ -2359,7 +2359,7 @@ public class testTheActiveTickPausesATrain
 
                     loco.setAutonomyPaused(false);
 
-                    session.setLocomotivePaused(CROWD[i][0], false);
+                    session.fold().setLocomotivePaused(CROWD[i][0], false);
 
                     Point at = railway().getLocomotiveLocation(loco);
 
@@ -2383,20 +2383,20 @@ public class testTheActiveTickPausesATrain
 
                     railway().getLocomotivesToRun().remove(loco);
 
-                    session.setLocomotivePaused(name, false);
+                    session.fold().setLocomotivePaused(name, false);
                 }
 
-                session.setLocomotivePaused(GHOST, false);
+                session.fold().setLocomotivePaused(GHOST, false);
 
                 train.setAutonomyPaused(false);
 
-                session.setLocomotivePaused(HIS_TRAIN, false);
+                session.fold().setLocomotivePaused(HIS_TRAIN, false);
 
                 // EVERY OTHER TRAIN, so a claim that fails part way - after a tool has paused all that stand - leaves the
                 // next one a railway with nobody paused
                 for (Locomotive each : model.getLocomotives()) each.setAutonomyPaused(false);
 
-                session.setLocomotivesPaused(new ArrayList<>(session.getPausedLocomotives()), false);
+                session.fold().setLocomotivesPaused(new ArrayList<>(session.fold().getPausedLocomotives()), false);
             }
             catch (java.io.IOException cannotSave)
             {
@@ -2744,8 +2744,8 @@ public class testTheActiveTickPausesATrain
                     + (OUT_OF_USE[0].equals(name) || OUT_OF_USE[1].equals(name) ? ", though its station is out of use" : ""));
             }
 
-            assertTrue(session.getPausedLocomotives().containsAll(standing), deactivate + " paused the trains and did not"
-                + " record them all in the setup: " + session.getPausedLocomotives());
+            assertTrue(session.fold().getPausedLocomotives().containsAll(standing), deactivate + " paused the trains and did not"
+                + " record them all in the setup: " + session.fold().getPausedLocomotives());
 
             assertTrue(hintText().contains(I18n.f("autosetup.ui.infoTrainsDeactivated", standing.size() - 1)),
                 deactivate + " did not say how many it paused: " + hintText());
@@ -2754,8 +2754,8 @@ public class testTheActiveTickPausesATrain
 
             reloaded.open(pages());
 
-            assertTrue(reloaded.getPausedLocomotives().containsAll(standing), "the pauses were not saved with the"
-                + " configuration: a reload lists " + reloaded.getPausedLocomotives());
+            assertTrue(reloaded.fold().getPausedLocomotives().containsAll(standing), "the pauses were not saved with the"
+                + " configuration: a reload lists " + reloaded.fold().getPausedLocomotives());
 
             // AND NOTHING LEFT FOR IT: grayed
             javax.swing.JMenuItem spent = diagramMenuItem(mainB, I18n.f("autosetup.ui.menuDeactivateAllTrains", 0));
@@ -2781,8 +2781,8 @@ public class testTheActiveTickPausesATrain
                 assertFalse(model.getLocByName(name).isAutonomyPaused(), name + " is still paused after " + activate);
             }
 
-            assertTrue(java.util.Collections.disjoint(session.getPausedLocomotives(), standing), activate + " left"
-                + " trains paused in the setup: " + session.getPausedLocomotives());
+            assertTrue(java.util.Collections.disjoint(session.fold().getPausedLocomotives(), standing), activate + " left"
+                + " trains paused in the setup: " + session.fold().getPausedLocomotives());
 
             assertTrue(hintText().contains(I18n.f("autosetup.ui.infoTrainsActivated", standing.size())),
                 activate + " did not say how many it set going: " + hintText());
@@ -2791,8 +2791,8 @@ public class testTheActiveTickPausesATrain
 
             reloaded.open(pages());
 
-            assertTrue(java.util.Collections.disjoint(reloaded.getPausedLocomotives(), standing), "the trains set going"
-                + " are paused again after a reload: " + reloaded.getPausedLocomotives());
+            assertTrue(java.util.Collections.disjoint(reloaded.fold().getPausedLocomotives(), standing), "the trains set going"
+                + " are paused again after a reload: " + reloaded.fold().getPausedLocomotives());
 
             spent = diagramMenuItem(mainB, I18n.f("autosetup.ui.menuActivateAllTrains", 0));
 
@@ -2839,13 +2839,13 @@ public class testTheActiveTickPausesATrain
             card.setAutonomyPaused(true);
 
             // SET GOING BY ITS CARD'S BUTTON after the list had it: the list alone
-            session.setLocomotivePaused(resumed.getName(), true);
+            session.fold().setLocomotivePaused(resumed.getName(), true);
 
             // NOT ON THE LAYOUT: one paused as a configuration load leaves it, the train, the list and the window's
             // record agreeing (no card has a button to pause it), and a name with no train at all
             SwingUtilities.invokeAndWait(() -> ui.pressIsActive(session, away, false));
 
-            session.setLocomotivePaused(GHOST, true);
+            session.fold().setLocomotivePaused(GHOST, true);
 
             Components.drain(1);
 
@@ -2875,7 +2875,7 @@ public class testTheActiveTickPausesATrain
             assertFalse(waiting.isAutonomyPaused(), deactivate + " paused " + UNPLACED_GOING + ", which stands on no square"
                 + " of the layout");
 
-            assertFalse(session.getPausedLocomotives().contains(UNPLACED_GOING), deactivate + " listed " + UNPLACED_GOING
+            assertFalse(session.fold().getPausedLocomotives().contains(UNPLACED_GOING), deactivate + " listed " + UNPLACED_GOING
                 + ", which stands on no square of the layout");
 
             assertTrue(away.isAutonomyPaused(), deactivate + " set " + UNPLACED_PAUSED + " going");
@@ -2900,7 +2900,7 @@ public class testTheActiveTickPausesATrain
             assertFalse(away.isAutonomyPaused(), activate + " left " + UNPLACED_PAUSED + " paused, which stands on no square of"
                 + " the layout");
 
-            assertFalse(session.getPausedLocomotives().contains(GHOST), activate + " left " + GHOST + " listed, which no"
+            assertFalse(session.fold().getPausedLocomotives().contains(GHOST), activate + " left " + GHOST + " listed, which no"
                 + " train answers to");
 
             assertTrue(hintText().contains(I18n.f("autosetup.ui.infoTrainsActivated", standing.size() + 2)),
@@ -2917,8 +2917,8 @@ public class testTheActiveTickPausesATrain
             covered.add(UNPLACED_PAUSED);
             covered.add(GHOST);
 
-            assertTrue(java.util.Collections.disjoint(reloaded.getPausedLocomotives(), covered), "a reload lists trains"
-                + " paused that " + activate + " set going: " + reloaded.getPausedLocomotives());
+            assertTrue(java.util.Collections.disjoint(reloaded.fold().getPausedLocomotives(), covered), "a reload lists trains"
+                + " paused that " + activate + " set going: " + reloaded.fold().getPausedLocomotives());
         }
         finally
         {
@@ -2981,7 +2981,7 @@ public class testTheActiveTickPausesATrain
                     + " Bulk Tools item clicked while autonomy ran");
             }
 
-            assertEquals(new java.util.TreeSet<>(session.getPausedLocomotives()), java.util.Collections.singleton("ALCO UP"),
+            assertEquals(new java.util.TreeSet<>(session.fold().getPausedLocomotives()), java.util.Collections.singleton("ALCO UP"),
                 "a Bulk Tools item clicked while autonomy ran changed the setup's paused trains");
         }
         finally

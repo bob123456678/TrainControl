@@ -1571,7 +1571,7 @@ public class testTheAutonomyEditorsTriageNotes
     {
         return Components.onTheEventThread(() ->
         {
-            org.json.JSONObject shared = of.snapshotSetup().optJSONObject("shared");
+            org.json.JSONObject shared = of.edits().snapshotSetup().optJSONObject("shared");
             org.json.JSONObject all = shared == null ? null : shared.optJSONObject("tileDirections");
 
             return all == null ? new java.util.TreeMap<>() : new java.util.TreeMap<>(all.toMap());

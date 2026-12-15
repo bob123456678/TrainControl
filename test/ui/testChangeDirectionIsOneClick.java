@@ -81,7 +81,7 @@ public class testChangeDirectionIsOneClick
     @BeforeMethod
     public void railwayFromTheSetup() throws Exception
     {
-        asFound = session.snapshotSetup();
+        asFound = session.edits().snapshotSetup();
 
         rebuild();
     }
@@ -100,7 +100,7 @@ public class testChangeDirectionIsOneClick
             SwingUtilities.invokeAndWait(() -> closing.dispose());
         }
 
-        session.restoreSetup(asFound);
+        session.edits().restoreSetup(asFound);
 
         rebuild();
     }

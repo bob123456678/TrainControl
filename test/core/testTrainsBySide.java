@@ -44,7 +44,7 @@ public class testTrainsBySide
     {
         scenario = support.Scenario.openSimulated("single-switch");
         session = scenario.getSession();
-        pristine = session.snapshotSetup();
+        pristine = session.edits().snapshotSetup();
         approach = scenario.tile(3, 3);
         westEnd = scenario.tile(1, 3);
 
@@ -69,7 +69,7 @@ public class testTrainsBySide
     /** St31Apost, from the pristine setup. */
     private static void st31()
     {
-        session.restoreSetup(new JSONObject(pristine.toString()));
+        session.edits().restoreSetup(new JSONObject(pristine.toString()));
 
         session.stations().setStopsAndRunsThrough(approach, true, true);
         session.stations().setPointFlag(approach, AutonomyBuilder.CAN_REVERSE, true);
@@ -223,7 +223,7 @@ public class testTrainsBySide
     @Test
     public void testASquareWideChoiceSetsTheCellsTheOneListStandsFor()
     {
-        session.restoreSetup(new JSONObject(pristine.toString()));
+        session.edits().restoreSetup(new JSONObject(pristine.toString()));
         session.stations().setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
         session.stations().setWhichTrains(approach, WhichTrains.WHITELIST, Collections.singletonList(q.getName()));
 
@@ -254,7 +254,7 @@ public class testTrainsBySide
     @Test
     public void testANonStationLetsTrainsThroughOneWayOnly() throws Exception
     {
-        session.restoreSetup(new JSONObject(pristine.toString()));
+        session.edits().restoreSetup(new JSONObject(pristine.toString()));
         session.stations().setStopsAndRunsThrough(approach, false, true);
         session.stations().setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
         session.stations().setWhichTrains(approach, Side.E, false, WhichTrains.WHITELIST, Collections.<String>emptyList());
@@ -283,7 +283,7 @@ public class testTrainsBySide
     @Test
     public void testAnOldSetupReadsRoutesAndSavesAsBefore() throws Exception
     {
-        session.restoreSetup(new JSONObject(pristine.toString()));
+        session.edits().restoreSetup(new JSONObject(pristine.toString()));
         session.stations().setWhichTrains(approach, WhichTrains.WHITELIST, Collections.singletonList(q.getName()));
         session.save();
 
@@ -846,7 +846,7 @@ public class testTrainsBySide
     @Test
     public void testANonStationThatMayTurnTurnsATrainItBarsFromRunningThrough() throws Exception
     {
-        session.restoreSetup(new JSONObject(pristine.toString()));
+        session.edits().restoreSetup(new JSONObject(pristine.toString()));
         session.stations().setStopsAndRunsThrough(approach, false, true);
         session.stations().setPointFlag(approach, AutonomyBuilder.CAN_REVERSE, true);
         session.stations().setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));
@@ -913,7 +913,7 @@ public class testTrainsBySide
     @Test
     public void testWhatIsAllowedHereAtAStationThatNeverTurns() throws Exception
     {
-        session.restoreSetup(new JSONObject(pristine.toString()));
+        session.edits().restoreSetup(new JSONObject(pristine.toString()));
         session.stations().setStopsAndRunsThrough(approach, true, true);
         session.stations().setAutoDestination(approach, true);
         session.stations().setWhichTrains(approach, Side.E, false, WhichTrains.WHITELIST, Collections.singletonList(q.getName()));
@@ -989,7 +989,7 @@ public class testTrainsBySide
     @Test
     public void testABarredSidesRunThroughListStillApplies() throws Exception
     {
-        session.restoreSetup(new JSONObject(pristine.toString()));
+        session.edits().restoreSetup(new JSONObject(pristine.toString()));
         session.stations().setStopsAndRunsThrough(approach, true, true);
         session.stations().setWhichTrains(approach, Side.E, false, WhichTrains.WHITELIST, Collections.singletonList(q.getName()));
         session.stations().setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(mx.getName()));

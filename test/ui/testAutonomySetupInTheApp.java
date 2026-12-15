@@ -81,7 +81,7 @@ public class testAutonomySetupInTheApp
 
         AutonomySession session = ui.getAutonomySession();
 
-        assertEquals(session.getGlobal("defaultLocSpeed"), "40", "the editor's session does not have the write");
+        assertEquals(session.fold().getGlobal("defaultLocSpeed"), "40", "the editor's session does not have the write");
 
         setup.save();
         Components.settle();
@@ -481,7 +481,7 @@ public class testAutonomySetupInTheApp
      * a configuration step does not rebuild the railway.  A speed the Autonomy tab changed still makes the step save
      * and rebuild.
      *
-     * MUTATION: in `AutonomySession.captureTheRailwaysSettings`, mark the setup unsaved with nothing changed, and the
+     * MUTATION: in `RailwayFold.captureTheRailwaysSettings`, mark the setup unsaved with nothing changed, and the
      * Export after a read rebuilds the railway.
      */
     @Test(timeOut = 120000)
@@ -908,7 +908,7 @@ public class testAutonomySetupInTheApp
      * A program's Clear Locomotives, not saved, survives a fold whose save is refused: the train standing on the
      * railway is not put back on the setup, and the program's save then takes it off the railway.
      *
-     * MUTATION: in `AutonomySession.capture`, drop the `lifted` check and the fold places the cleared train again.
+     * MUTATION: in `RailwayFold.capture`, drop the `lifted` check and the fold places the cleared train again.
      */
     @Test(timeOut = 120000)
     public void testAPendingClearSurvivesARefusedFold() throws Exception
@@ -1084,7 +1084,7 @@ public class testAutonomySetupInTheApp
     /**
      * The control: a priority the program saved and built survives the same reload, before and after the fix.
      *
-     * MUTATION: in `AutonomySession.capture`, write each point's priority as the default.
+     * MUTATION: in `RailwayFold.capture`, write each point's priority as the default.
      */
     @Test(timeOut = 120000)
     public void testReloadingTheRunningConfigurationKeepsABuiltPriority() throws Exception

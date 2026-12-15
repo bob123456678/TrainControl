@@ -108,7 +108,7 @@ public class testNoSetupEditWhileARouteRuns
 
             List<String> running;
 
-            final String before = ui.getAutonomySession().snapshotSetup().toString();
+            final String before = ui.getAutonomySession().edits().snapshotSetup().toString();
 
             aRouteRuns(ui, true);
 
@@ -137,7 +137,7 @@ public class testNoSetupEditWhileARouteRuns
                 assertTrue(standing.getCurrentLocomotive().isAutonomyPaused(), "unticking Is Active while a route runs"
                     + " did not pause the train");
 
-                assertEquals(ui.getAutonomySession().snapshotSetup().toString(), before, "Is Active while a route runs"
+                assertEquals(ui.getAutonomySession().edits().snapshotSetup().toString(), before, "Is Active while a route runs"
                     + " edited the setup");
             }
             finally
@@ -994,7 +994,7 @@ public class testNoSetupEditWhileARouteRuns
             final TileKey station = aStationOn(session, page.getName());
             final TileKey[] drag = aLabelThatMoves(session, panel, page);
 
-            final org.json.JSONObject before = session.snapshotSetup();
+            final org.json.JSONObject before = session.edits().snapshotSetup();
 
             final java.lang.reflect.Field button =
                 Reflect.field(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, "oneWayButton");
@@ -1011,7 +1011,7 @@ public class testNoSetupEditWhileARouteRuns
                 String said = saidBy(panel, () -> panel.tileClicked(square, page.getComponent(square.getX(), square.getY()),
                     false));
 
-                assertTrue(session.snapshotSetup().similar(before), "a left click on " + square + " in the autonomy editor"
+                assertTrue(session.edits().snapshotSetup().similar(before), "a left click on " + square + " in the autonomy editor"
                     + " changed the setup while a route runs");
 
                 assertTrue(said.contains(refusal), "the arrow click, while a route runs, did not say why on the message"
@@ -1029,7 +1029,7 @@ public class testNoSetupEditWhileARouteRuns
 
                 answering.pickFirstOption(false);
 
-                assertTrue(session.snapshotSetup().similar(before), "the One-Way tool, used in the autonomy editor while a"
+                assertTrue(session.edits().snapshotSetup().similar(before), "the One-Way tool, used in the autonomy editor while a"
                     + " route runs, changed the setup");
 
                 assertTrue(said.contains(refusal), "the One-Way tool, while a route runs, did not say why on the message"
@@ -1050,7 +1050,7 @@ public class testNoSetupEditWhileARouteRuns
                     assertTrue(said.contains(refusal), key.getKey() + " over " + station + ", while a route runs, did not"
                         + " say why on the message strip: " + said);
 
-                    assertTrue(session.snapshotSetup().similar(before), key.getKey() + " over " + station + " changed the"
+                    assertTrue(session.edits().snapshotSetup().similar(before), key.getKey() + " over " + station + " changed the"
                         + " setup while a route runs");
                 }
 
@@ -1064,7 +1064,7 @@ public class testNoSetupEditWhileARouteRuns
                 assertTrue(said.contains(refusal), "dragging a label, while a route runs, did not say why on the message"
                     + " strip: " + said);
 
-                assertTrue(session.snapshotSetup().similar(before), "dragging a label changed the setup while a route runs");
+                assertTrue(session.edits().snapshotSetup().similar(before), "dragging a label changed the setup while a route runs");
 
                 said = saidBy(panel, () -> ((javax.swing.AbstractButton) fieldOf(excludeBox, panel)).doClick());
 
@@ -1074,7 +1074,7 @@ public class testNoSetupEditWhileARouteRuns
                 assertFalse(((javax.swing.AbstractButton) fieldOf(excludeBox, panel)).isSelected(), "the Leave This Page"
                     + " Out box stays ticked though the setup was not changed");
 
-                assertTrue(session.snapshotSetup().similar(before), "the Leave This Page Out box changed the setup while a"
+                assertTrue(session.edits().snapshotSetup().similar(before), "the Leave This Page Out box changed the setup while a"
                     + " route runs");
             }
             finally
@@ -1092,7 +1092,7 @@ public class testNoSetupEditWhileARouteRuns
 
             Components.drain(6);
 
-            assertFalse(session.snapshotSetup().similar(before), "precondition: the arrow click wrote nothing at rest, so"
+            assertFalse(session.edits().snapshotSetup().similar(before), "precondition: the arrow click wrote nothing at rest, so"
                 + " its refusal while a route runs shows nothing");
 
             final boolean[] movedAtRest = new boolean[1];
@@ -1242,13 +1242,13 @@ public class testNoSetupEditWhileARouteRuns
 
                 if (session.directions().getRoutes(middle).size() != 1 || !session.directions().canCarryDirection(middle)) continue;
 
-                org.json.JSONObject was = session.snapshotSetup();
+                org.json.JSONObject was = session.edits().snapshotSetup();
 
                 int changed = session.directions().setOneWayRun(a, b);
 
-                boolean wrote = !session.snapshotSetup().similar(was);
+                boolean wrote = !session.edits().snapshotSetup().similar(was);
 
-                session.restoreSetup(was);
+                session.edits().restoreSetup(was);
 
                 if (changed > 0 && wrote) return new TileKey[] {a, middle, b};
             }
@@ -1473,7 +1473,7 @@ public class testNoSetupEditWhileARouteRuns
                 // A TRAIN TURNED AROUND BY HAND is not followed into the setup
                 Point standing = aTrainOnASquareWithTwoFacings(window, session);
 
-                final org.json.JSONObject before = session.snapshotSetup();
+                final org.json.JSONObject before = session.edits().snapshotSetup();
                 final java.lang.reflect.Method follow =
                     Reflect.method(TrainControlUI.class, "followTheTurn", String.class);
 
@@ -1495,7 +1495,7 @@ public class testNoSetupEditWhileARouteRuns
 
                 assertNull(followed[0], "a train turned around by hand was followed into the setup while a route runs");
 
-                assertTrue(session.snapshotSetup().similar(before), "a train turned around by hand changed the setup while a"
+                assertTrue(session.edits().snapshotSetup().similar(before), "a train turned around by hand changed the setup while a"
                     + " route runs");
             }
             finally
@@ -1509,7 +1509,7 @@ public class testNoSetupEditWhileARouteRuns
             }
 
             // AND THE TURN IS FOLLOWED at rest, so its refusal above hides something
-            final org.json.JSONObject unturned = session.snapshotSetup();
+            final org.json.JSONObject unturned = session.edits().snapshotSetup();
             final String trainTurned = aTrainOnASquareWithTwoFacings(window, session).getCurrentLocomotive().getName();
             final java.lang.reflect.Method turn = Reflect.method(TrainControlUI.class, "followTheTurn", String.class);
 
@@ -1530,7 +1530,7 @@ public class testNoSetupEditWhileARouteRuns
             assertNotNull(turned[0], "precondition: a turn was not followed at rest, so its refusal while a route runs shows"
                 + " nothing");
 
-            assertFalse(session.snapshotSetup().similar(unturned), "precondition: following a turn wrote nothing at rest");
+            assertFalse(session.edits().snapshotSetup().similar(unturned), "precondition: following a turn wrote nothing at rest");
         }, ui ->
         {
             answering.stop();

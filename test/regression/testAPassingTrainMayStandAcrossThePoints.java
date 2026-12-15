@@ -247,7 +247,7 @@ public class testAPassingTrainMayStandAcrossThePoints
 
         assertNotNull(active, "precondition: the scenario has no active configuration to capture into");
 
-        scenario.getSession().captureFromLayout(built.toJSON(), active);
+        scenario.getSession().fold().captureFromLayout(built.toJSON(), active);
 
         Layout restarted = scenario.build();
 
@@ -333,7 +333,7 @@ public class testAPassingTrainMayStandAcrossThePoints
 
         assertNotNull(active, "precondition: no active configuration");
 
-        scenario.getSession().captureFromLayout(built.toJSON(), active);
+        scenario.getSession().fold().captureFromLayout(built.toJSON(), active);
 
         Layout rebuilt = scenario.build();
 
@@ -357,7 +357,7 @@ public class testAPassingTrainMayStandAcrossThePoints
 
         assertTrue(rebuilt.moveLocomotive(null, mainA.getName(), true), "could not take the train off BottomMainA");
 
-        scenario.getSession().captureFromLayout(rebuilt.toJSON(), active);
+        scenario.getSession().fold().captureFromLayout(rebuilt.toJSON(), active);
 
         assertNull(scenario.getSession().getArrivedFrom(square), "the train left BottomMainA and the setup still records"
             + " the side it came in by - read back from another copy of the square, so a restart gives it to the next train");

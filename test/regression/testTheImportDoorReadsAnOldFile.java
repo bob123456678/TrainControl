@@ -4600,7 +4600,7 @@ public class testTheImportDoorReadsAnOldFile
     /** The diagram's directions, as the setup holds them. */
     private static String directionsHeld(AutonomySession session)
     {
-        return String.valueOf(session.snapshotSetup().getJSONObject("shared").opt("tileDirections"));
+        return String.valueOf(session.edits().snapshotSetup().getJSONObject("shared").opt("tileDirections"));
     }
 
     /** A square's maximum train length in the configuration in use, 0 for none. */
@@ -4761,7 +4761,7 @@ public class testTheImportDoorReadsAnOldFile
         {
             final AutonomySession session = ui.getAutonomySession();
 
-            String kept = session.getGlobal("timetable");
+            String kept = session.fold().getGlobal("timetable");
 
             assertTrue(kept != null && new org.json.JSONArray(kept).length() > 0, "precondition: his railway keeps no"
                 + " timetable: " + kept);
@@ -4782,7 +4782,7 @@ public class testTheImportDoorReadsAnOldFile
 
             for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
 
-            String after = session.getGlobal("timetable");
+            String after = session.fold().getGlobal("timetable");
 
             assertTrue(after == null || new org.json.JSONArray(after).length() == 0, "Clear left the timetable the"
                 + " configuration keeps, which comes back with a page ticked out of autonomy (RSA5-C1): " + after);

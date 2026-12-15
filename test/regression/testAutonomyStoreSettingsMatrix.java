@@ -20,6 +20,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomyBuilder;
 import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.RailwayFold;
 import org.traincontrol.automationui.TileGraph.Direction;
 import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
@@ -394,7 +395,7 @@ public class testAutonomyStoreSettingsMatrix
     @SuppressWarnings("unchecked")
     public static Set<String> stationKeys() throws Exception
     {
-        Field constant = AutonomySession.class.getDeclaredField("POINT_OPERATIONAL_KEYS");
+        Field constant = RailwayFold.class.getDeclaredField("POINT_OPERATIONAL_KEYS");
 
         constant.setAccessible(true);
 
@@ -407,10 +408,10 @@ public class testAutonomyStoreSettingsMatrix
     }
 
     /**
-     * Every per-station key `AutonomySession` captures (and facing and homeFacing) is written to the file and read back,
+     * Every per-station key `RailwayFold` captures (and facing and homeFacing) is written to the file and read back,
      * one row each, the rows driven by the session's own list: a key added there without a row here fails.
      *
-     * MUTATION: adding a key to `AutonomySession.POINT_OPERATIONAL_KEYS` with no row fails this; so does a store that
+     * MUTATION: adding a key to `RailwayFold.POINT_OPERATIONAL_KEYS` with no row fails this; so does a store that
      * writes or reads a configuration's `points` object without its stations' settings.
      */
     @Test

@@ -486,7 +486,7 @@ public class testAnImportedFacingGuessCanStart
     /** The directions the setup holds, as the setup's snapshot writes them - shared by every configuration. */
     private static String directionsHeld(AutonomySession session)
     {
-        return String.valueOf(session.snapshotSetup().getJSONObject("shared").opt("tileDirections"));
+        return String.valueOf(session.edits().snapshotSetup().getJSONObject("shared").opt("tileDirections"));
     }
 
     /** For a failure message: the named squares a walk leaving each side of a square meets first. */

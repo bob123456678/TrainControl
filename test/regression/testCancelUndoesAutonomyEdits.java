@@ -89,7 +89,7 @@ public class testCancelUndoesAutonomyEdits
     @Test
     public void testCancelPutsTheArrowsBack() throws Exception
     {
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         final LayoutEditor editor = opened();
 
@@ -132,7 +132,7 @@ public class testCancelUndoesAutonomyEdits
 
             dispose(editor);
 
-            session.restoreSetup(asFound);
+            session.edits().restoreSetup(asFound);
         }
     }
 
@@ -143,7 +143,7 @@ public class testCancelUndoesAutonomyEdits
     @Test
     public void testCancelAsksBeforeThrowingTheEditAway() throws Exception
     {
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         final LayoutEditor editor = opened();
 
@@ -170,7 +170,7 @@ public class testCancelUndoesAutonomyEdits
 
             dispose(editor);
 
-            session.restoreSetup(asFound);
+            session.edits().restoreSetup(asFound);
         }
     }
 
@@ -182,7 +182,7 @@ public class testCancelUndoesAutonomyEdits
     @Test
     public void testCancelPutsTheLengthsBack() throws Exception
     {
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         TileKey square = aSquareWithOneRoute();
 
@@ -221,7 +221,7 @@ public class testCancelUndoesAutonomyEdits
 
             dispose(editor);
 
-            session.restoreSetup(asFound);
+            session.edits().restoreSetup(asFound);
         }
     }
 
@@ -229,7 +229,7 @@ public class testCancelUndoesAutonomyEdits
     @Test
     public void testSaveKeepsTheArrows() throws Exception
     {
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         final LayoutEditor editor = opened();
 
@@ -263,7 +263,7 @@ public class testCancelUndoesAutonomyEdits
 
             dispose(editor);
 
-            session.restoreSetup(asFound);
+            session.edits().restoreSetup(asFound);
         }
     }
 
@@ -276,7 +276,7 @@ public class testCancelUndoesAutonomyEdits
     @Test
     public void testCancelPutsBackALengthGivenToASelection() throws Exception
     {
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         final List<TileKey> picked = new ArrayList<>();
 
@@ -341,7 +341,7 @@ public class testCancelUndoesAutonomyEdits
 
             dispose(editor);
 
-            session.restoreSetup(asFound);
+            session.edits().restoreSetup(asFound);
         }
     }
 
@@ -352,7 +352,7 @@ public class testCancelUndoesAutonomyEdits
     @Test
     public void testCancelPutsBackTheLocomotivesABulkClearTook() throws Exception
     {
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         final LayoutEditor editor = opened();
 
@@ -404,7 +404,7 @@ public class testCancelUndoesAutonomyEdits
 
             dispose(editor);
 
-            session.restoreSetup(asFound);
+            session.edits().restoreSetup(asFound);
         }
     }
 
@@ -417,7 +417,7 @@ public class testCancelUndoesAutonomyEdits
     @Test
     public void testDiscardOnTheWayOutPutsBackTheLocomotivesABulkClearTook() throws Exception
     {
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
         final LayoutEditor editor = opened();
         Answerer answerer = null;
         try
@@ -455,7 +455,7 @@ public class testCancelUndoesAutonomyEdits
         {
             if (answerer != null) answerer.stop();
             dispose(editor);
-            session.restoreSetup(asFound);
+            session.edits().restoreSetup(asFound);
         }
     }
 
@@ -468,7 +468,7 @@ public class testCancelUndoesAutonomyEdits
     @Test
     public void testTheExitAsksOneQuestionPerEditor() throws Exception
     {
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         final LayoutEditor editor = opened();
 
@@ -516,7 +516,7 @@ public class testCancelUndoesAutonomyEdits
 
             if (answerer != null) answerer.stop();
 
-            session.restoreSetup(asFound);
+            session.edits().restoreSetup(asFound);
         }
     }
 
@@ -527,7 +527,7 @@ public class testCancelUndoesAutonomyEdits
     @Test
     public void testDiscardOnTheWayOutPutsTheArrowsBack() throws Exception
     {
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
         final LayoutEditor editor = opened();
         Answerer answerer = null;
         try
@@ -553,7 +553,7 @@ public class testCancelUndoesAutonomyEdits
         {
             if (answerer != null) answerer.stop();
             dispose(editor);
-            session.restoreSetup(asFound);
+            session.edits().restoreSetup(asFound);
         }
     }
 
@@ -566,7 +566,7 @@ public class testCancelUndoesAutonomyEdits
     @Test
     public void testDiscardOnTheWayOutPutsTheHomeBack() throws Exception
     {
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
         final LayoutEditor editor = opened();
         Answerer answerer = null;
         try
@@ -596,7 +596,7 @@ public class testCancelUndoesAutonomyEdits
         {
             if (answerer != null) answerer.stop();
             dispose(editor);
-            session.restoreSetup(asFound);
+            session.edits().restoreSetup(asFound);
         }
     }
 
@@ -608,7 +608,7 @@ public class testCancelUndoesAutonomyEdits
     @Test
     public void testADeclinedEditSurvivesTheNextCapture() throws Exception
     {
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
         final Reflect.RunField declined = Reflect.runField("setupEditDeclinedDuringRun");
         try
         {
@@ -644,7 +644,7 @@ public class testCancelUndoesAutonomyEdits
         finally
         {
             declined.setBoolean(ui, false);
-            session.restoreSetup(asFound);
+            session.edits().restoreSetup(asFound);
         }
     }
 
@@ -686,7 +686,7 @@ public class testCancelUndoesAutonomyEdits
     public void testADeclinedRebuildLeavesTheDeclinedEditGuardUp() throws Exception
     {
         final Reflect.RunField declined = Reflect.runField("setupEditDeclinedDuringRun");
-        final org.json.JSONObject asFound = session.snapshotSetup();
+        final org.json.JSONObject asFound = session.edits().snapshotSetup();
         try
         {
             declined.setBoolean(ui, true);
@@ -725,7 +725,7 @@ public class testCancelUndoesAutonomyEdits
         }
         finally
         {
-            session.restoreSetup(asFound);
+            session.edits().restoreSetup(asFound);
             declined.setBoolean(ui, false);
         }
     }
@@ -735,7 +735,7 @@ public class testCancelUndoesAutonomyEdits
      * and the session survive: `restoreSetup` reads with strict accessors and must not throw part way with nothing to
      * put back.  The revert says it did nothing, and the note is kept and reported as unusable.
      *
-     * MUTATION: let the throw out of `AutonomySession.revertUnfinishedEdit` again, and this fails.
+     * MUTATION: let the throw out of `SessionEdits.revertUnfinishedEdit` again, and this fails.
      */
     @Test
     public void testANoteThatWillNotReadLeavesTheSetupAndTheSession() throws Exception
@@ -744,7 +744,7 @@ public class testCancelUndoesAutonomyEdits
 
         assertFalse(note.exists(), "precondition: a pre-edit note is in the sandbox already");
 
-        org.json.JSONObject written = session.snapshotSetup();
+        org.json.JSONObject written = session.edits().snapshotSetup();
 
         org.json.JSONObject shared = written.getJSONObject("shared");
 
@@ -768,13 +768,13 @@ public class testCancelUndoesAutonomyEdits
             assertNotNull(restarted.getStore().editNote().unfinishedEdit(), "precondition: the note failed the shape check, so it is"
                 + " refused before anything reads it and this is not the case GSP-C4 is about");
 
-            org.json.JSONObject before = restarted.snapshotSetup();
+            org.json.JSONObject before = restarted.edits().snapshotSetup();
 
             boolean reverted;
 
             try
             {
-                reverted = restarted.revertUnfinishedEdit();
+                reverted = restarted.edits().revertUnfinishedEdit();
             }
             catch (RuntimeException thrown)
             {
@@ -786,13 +786,13 @@ public class testCancelUndoesAutonomyEdits
 
             assertFalse(reverted, "a note that would not read was reported as put back");
 
-            assertTrue(restarted.snapshotSetup().similar(before), "a note that would not read changed the setup it was"
+            assertTrue(restarted.edits().snapshotSetup().similar(before), "a note that would not read changed the setup it was"
                 + " refused over (GSP-C4)");
 
             assertTrue(note.isFile(), "a note this build could not read was deleted rather than left for the build that"
                 + " can");
 
-            assertTrue(restarted.unusableEditNote(), "a note refused for a value of the wrong type is not reported, so it"
+            assertTrue(restarted.edits().unusableEditNote(), "a note refused for a value of the wrong type is not reported, so it"
                 + " is refused at every start in silence");
         }
         finally
@@ -806,7 +806,7 @@ public class testCancelUndoesAutonomyEdits
     /** Makes one edit, then Saves with the note held as asked; returns what the Save logged. */
     private List<String> logOfASaveWithTheNote(Held held) throws Exception
     {
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
 
         final LayoutEditor editor = opened();
 
@@ -844,7 +844,7 @@ public class testCancelUndoesAutonomyEdits
 
             AutonomySession restarted = fromDisk();
 
-            restarted.revertUnfinishedEdit();
+            restarted.edits().revertUnfinishedEdit();
 
             if (held != Held.LOCKED)
             {
@@ -860,9 +860,9 @@ public class testCancelUndoesAutonomyEdits
 
             dispose(editor);
 
-            session.restoreSetup(asFound);
+            session.edits().restoreSetup(asFound);
 
-            session.endEditSession();
+            session.edits().endEditSession();
 
             java.nio.file.Files.deleteIfExists(note.toPath());
         }
@@ -925,7 +925,7 @@ public class testCancelUndoesAutonomyEdits
 
         final TileKey square = placed;
         final String name = session.trains().getLocomotiveNameAt(square);
-        final org.json.JSONObject opened = session.snapshotSetup();
+        final org.json.JSONObject opened = session.edits().snapshotSetup();
         final org.traincontrol.automationui.TilePorts.Side before = session.trains().getFacing(square);
         final org.traincontrol.automationui.TilePorts.Side turned = session.trains().facingChoices(square).get(0) == before
             ? session.trains().facingChoices(square).get(1) : session.trains().facingChoices(square).get(0);
@@ -933,7 +933,7 @@ public class testCancelUndoesAutonomyEdits
         try
         {
             // As an editor opening takes it, with the build the note goes back to
-            assertTrue(session.beginEditSession(), "precondition: the crash note was not written");
+            assertTrue(session.edits().beginEditSession(), "precondition: the crash note was not written");
 
             session.trains().placeLocomotive(empty, name);
             session.trains().setFacing(empty, session.trains().facingChoices(empty).get(0));
@@ -948,16 +948,16 @@ public class testCancelUndoesAutonomyEdits
 
             AutonomySession restarted = fromDisk();
 
-            assertTrue(restarted.revertUnfinishedEdit(), "precondition: the crash note was not put back");
+            assertTrue(restarted.edits().revertUnfinishedEdit(), "precondition: the crash note was not put back");
             assertEquals(restarted.trains().getLocomotiveNameAt(square) + " facing " + restarted.trains().getFacing(square),
                 name + " facing " + turned, "after a restart, " + name + " moved to " + empty + " and reversed there"
                 + " came back to " + square + " facing as at opening (" + before + ")");
         }
         finally
         {
-            session.restoreSetup(opened);
+            session.edits().restoreSetup(opened);
 
-            session.endEditSession();
+            session.edits().endEditSession();
 
             java.nio.file.Files.deleteIfExists(note.toPath());
         }
@@ -1068,7 +1068,7 @@ public class testCancelUndoesAutonomyEdits
     @Test(priority = 1)
     public void testCancelInTheTrackEditorPutsTheSetupBackAsOpened() throws Exception
     {
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
         final TileKey square = aSquareWithOneRoute();
         final int asOpened = session.getStore().getTileLength(square);
         final LayoutEditor[] built = new LayoutEditor[1];
@@ -1091,7 +1091,7 @@ public class testCancelUndoesAutonomyEdits
         finally
         {
             if (built[0] != null) dispose(built[0]);
-            session.restoreSetup(asFound);
+            session.edits().restoreSetup(asFound);
         }
     }
 
@@ -1373,7 +1373,7 @@ public class testCancelUndoesAutonomyEdits
     @Test
     public void testAFoldBehindCancelKeepsTheHomeBack() throws Exception
     {
-        org.json.JSONObject asFound = session.snapshotSetup();
+        org.json.JSONObject asFound = session.edits().snapshotSetup();
         final LayoutEditor editor = opened();
         try
         {
@@ -1426,7 +1426,7 @@ public class testCancelUndoesAutonomyEdits
         finally
         {
             dispose(editor);
-            session.restoreSetup(asFound);
+            session.edits().restoreSetup(asFound);
         }
     }
 }

@@ -75,7 +75,7 @@ public class testStartingAutonomyFromTheWindow
             throw new SkipException("no autonomy configuration, so there is nothing to start");
         }
 
-        asOpened = Components.onTheEventThread(() -> session.snapshotSetup());
+        asOpened = Components.onTheEventThread(() -> session.edits().snapshotSetup());
     }
 
     @AfterClass(alwaysRun = true)
@@ -99,7 +99,7 @@ public class testStartingAutonomyFromTheWindow
 
         Components.onTheEventThread(() ->
         {
-            session.restoreSetup(asOpened);
+            session.edits().restoreSetup(asOpened);
 
             ui.rebuildRunningLayoutFromSetup(false, new java.util.LinkedHashSet<>(
                 session.trains().placementsAutonomyWillWrite().values()));

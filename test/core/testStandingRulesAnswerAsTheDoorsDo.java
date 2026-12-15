@@ -56,7 +56,7 @@ public class testStandingRulesAnswerAsTheDoorsDo
 
         oneWay.setReversible(false);
 
-        pristine = session.snapshotSetup();
+        pristine = session.edits().snapshotSetup();
     }
 
     @AfterClass(alwaysRun = true)
@@ -68,7 +68,7 @@ public class testStandingRulesAnswerAsTheDoorsDo
     @BeforeMethod
     public void aFreshSetup() throws Exception
     {
-        session.restoreSetup(new JSONObject(pristine.toString()));
+        session.edits().restoreSetup(new JSONObject(pristine.toString()));
     }
 
     private static List<Point> copiesOf(Layout railway)
@@ -329,7 +329,7 @@ public class testStandingRulesAnswerAsTheDoorsDo
                     {
                         for (Direction way : ways)
                         {
-                            session.restoreSetup(new JSONObject(pristine.toString()));
+                            session.edits().restoreSetup(new JSONObject(pristine.toString()));
 
                             session.stations().setStopsAndRunsThrough(approach, box[0], box[1]);
                             session.stations().setPointFlag(approach, AutonomyBuilder.CAN_REVERSE, turn[0] && !turn[1]);
@@ -621,7 +621,7 @@ public class testStandingRulesAnswerAsTheDoorsDo
     {
         for (int limit = 0; limit < 3; limit++)
         {
-            session.restoreSetup(new JSONObject(pristine.toString()));
+            session.edits().restoreSetup(new JSONObject(pristine.toString()));
 
             String named;
 
@@ -719,7 +719,7 @@ public class testStandingRulesAnswerAsTheDoorsDo
 
         for (boolean empty : new boolean[] {false, true})
         {
-            session.restoreSetup(new JSONObject(pristine.toString()));
+            session.edits().restoreSetup(new JSONObject(pristine.toString()));
             session.stations().setStopsAndRunsThrough(approach, false, true);
             session.stations().setWhichTrains(approach, empty ? AutonomySession.WhichTrains.WHITELIST : AutonomySession.WhichTrains.BLACKLIST,
                 empty ? java.util.Collections.<String>emptyList() : java.util.Collections.singletonList(oneWay.getName()));

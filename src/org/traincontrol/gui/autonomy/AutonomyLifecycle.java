@@ -403,11 +403,11 @@ public final class AutonomyLifecycle
             // while the layout editor is open: `resetAutonomySession` throws the session away mid-edit.
             boolean editorOpen = ui.openEditorIsDisplayable();
 
-            if (!editorOpen && session.revertUnfinishedEdit())
+            if (!editorOpen && session.edits().revertUnfinishedEdit())
             {
                 ui.getModel().logf("autosetup.log.unfinishedEditReverted");
             }
-            else if (!editorOpen && session.unusableEditNote())
+            else if (!editorOpen && session.edits().unusableEditNote())
             {
                 // Logged: an unreadable note is kept for a newer build and refused at every start.
                 ui.getModel().logf(java.util.logging.Level.WARNING, "autosetup.log.unfinishedEditNoteUnusable");
@@ -554,7 +554,7 @@ public final class AutonomyLifecycle
         if (run.settingsAsBuilt != null)
             SetupRepairs.repairLocomotiveInPausedList(run.settingsAsBuilt, from, to);
 
-        if (session != null) session.followALocomotiveName(from, to);
+        if (session != null) session.edits().followALocomotiveName(from, to);
 
         // No session: repair the FILE without building one (OB-062), which would open pages, migrate and raise dialogs.
         if (session == null)

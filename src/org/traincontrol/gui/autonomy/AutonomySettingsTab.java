@@ -494,7 +494,7 @@ public final class AutonomySettingsTab
             // A refresh must not run the lazy session builder.
             AutonomySession session = mayBuildSession ? this.ui.getAutonomySession() : this.ui.autonomySession();
 
-            return session != null && session.setGlobal("pathPreference", option.name());
+            return session != null && session.fold().setGlobal("pathPreference", option.name());
         }
         catch (Exception e)
         {
@@ -529,7 +529,7 @@ public final class AutonomySettingsTab
             return;
         }
 
-        if (stored != null && stored.getGlobal("pathPreference") != null)
+        if (stored != null && stored.fold().getGlobal("pathPreference") != null)
         {
             // The configuration has its own answer: the old one is stale.
             Preference.node().remove(legacy);

@@ -181,7 +181,7 @@ public class testAnOldSetupReadsAsItDid
 
         model.parseAuto(session.buildConfiguration());
 
-        session.captureFromLayout(model.getAutoLayout().toJSON());
+        session.fold().captureFromLayout(model.getAutoLayout().toJSON());
 
         session.save();
 

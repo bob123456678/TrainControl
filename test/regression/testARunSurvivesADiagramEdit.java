@@ -267,13 +267,13 @@ public class testARunSurvivesADiagramEdit
         // THE CAPTURE, or its absence.  This is the whole variable.
         if (captureFirst)
         {
-            session.captureFromLayout(layout.toJSON(), active);
+            session.fold().captureFromLayout(layout.toJSON(), active);
             session.saveWithoutReconciling();
         }
 
         // THE EDITOR OPENING.  Its constructor snapshots the setup for Cancel to restore; whatever the
         // setup says at this instant is what Save will eventually write.
-        org.json.JSONObject asOpened = session.snapshotSetup();
+        org.json.JSONObject asOpened = session.edits().snapshotSetup();
 
         assertNotNull(asOpened, "the editor's undo point is empty, so this is not modelling an open");
 
@@ -315,7 +315,7 @@ public class testARunSurvivesADiagramEdit
         // THE GESTURE, with the capture on one side of it or the other.
         if (captureFirst)
         {
-            session.captureFromLayout(layout.toJSON(), active);
+            session.fold().captureFromLayout(layout.toJSON(), active);
             session.saveWithoutReconciling();
         }
 
@@ -324,7 +324,7 @@ public class testARunSurvivesADiagramEdit
 
         if (!captureFirst)
         {
-            session.captureFromLayout(layout.toJSON(), active);
+            session.fold().captureFromLayout(layout.toJSON(), active);
         }
 
         session.saveWithoutReconciling();
