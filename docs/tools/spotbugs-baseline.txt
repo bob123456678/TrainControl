@@ -217,6 +217,7 @@ EI_EXPOSE_REP	org.traincontrol.automation.TimetablePath	getLoc	loc	1
 EI_EXPOSE_REP	org.traincontrol.automation.TimetablePath	getPath	path	1
 EI_EXPOSE_REP	org.traincontrol.automationui.AutonomyChecks$Finding	getRelated	related	1
 EI_EXPOSE_REP	org.traincontrol.automationui.AutonomyCompanionStore	bundles	bundles	1
+EI_EXPOSE_REP	org.traincontrol.automationui.AutonomyCompanionStore	configurationFiles	configurationFiles	1
 EI_EXPOSE_REP	org.traincontrol.automationui.AutonomyCompanionStore	editNote	editNote	1
 EI_EXPOSE_REP	org.traincontrol.automationui.AutonomyCompanionStore	pages	pageIndex	1
 EI_EXPOSE_REP	org.traincontrol.automationui.AutonomyCompanionStore	repairs	repairs	1
@@ -624,8 +625,8 @@ REC_CATCH_EXCEPTION	org.traincontrol.marklin.udp.CSDetect	askWebServer		1
 REC_CATCH_EXCEPTION	org.traincontrol.marklin.udp.CSDetect	isReachable		1
 RV_RETURN_VALUE_IGNORED	org.traincontrol.gui.layout.DiagramExport	awaitTiles		1
 RV_RETURN_VALUE_IGNORED	org.traincontrol.marklin.udp.NetworkProxy	awaitTheBacklog		1
-RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	org.traincontrol.automationui.AutonomyCompanionStore	deleteEverything		1
 RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	org.traincontrol.automationui.AutonomyCompanionStore	save		1
+RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	org.traincontrol.automationui.ConfigurationFiles	deleteEverything		1
 RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	org.traincontrol.automationui.EditNote	rememberBeforeEdit		1
 RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	org.traincontrol.base.LayoutDiagram	writeLayoutIndex		1
 RV_RETURN_VALUE_IGNORED_BAD_PRACTICE	org.traincontrol.gui.app.BackupAction	writeTheBackup		1

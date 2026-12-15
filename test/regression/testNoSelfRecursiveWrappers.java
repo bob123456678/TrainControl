@@ -156,6 +156,7 @@ public class testNoSelfRecursiveWrappers
         { "bundles()", "SetupBundles", "bundles" },
         { "repairs()", "SetupRepairs", "repairs" },
         { "editNote()", "EditNote", "editNote" },
+        { "configurationFiles()", "ConfigurationFiles", "configurationFiles" },
     };
 
     /**
