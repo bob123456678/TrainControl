@@ -5,6 +5,7 @@ import org.json.JSONObject;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession.WhichTrains;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.automationui.TilePorts.Side;
 import static org.testng.Assert.*;
 
 /**
@@ -35,6 +36,40 @@ public class testSetupStations
         assertEquals(stations.getTrainList(STATION), Arrays.asList("BR 111"));
         assertEquals(stations.getWhichTrains(STATION), WhichTrains.WHITELIST, "a new list let every train in");
         assertFalse(stations.hasTrainsBySide(STATION), "one list reads as a list by side");
+    }
+
+    /**
+     * A side the track does not bring trains in by still keeps the list given to it.
+     *
+     * MUTATION: in `setWhichTrains` by side, do not add a side missing from `arrivalSidesAt`, and this fails.
+     */
+    @Test
+    public void testASideTheTrackDoesNotOfferKeepsItsList() throws Exception
+    {
+        SetupStations stations = testSetupDirections.aRunOfThree().stations();
+
+        assertFalse(stations.arrivalSides(STATION).contains(Side.N), "precondition: trains arrive from the north");
+
+        stations.setWhichTrains(STATION, Side.N, false, WhichTrains.BLACKLIST, Arrays.asList("ICE"));
+
+        assertEquals(stations.getTrainList(STATION, Side.N, false), Arrays.asList("ICE"));
+    }
+
+    /**
+     * Parking is a station full autonomy never chooses.
+     *
+     * MUTATION: in `applyPreset`, leave out `setAutoDestination`, and this fails.
+     */
+    @Test
+    public void testTheParkingPresetLeavesFullAutonomyOut() throws Exception
+    {
+        SetupStations stations = testSetupDirections.aRunOfThree().stations();
+
+        assertTrue(stations.isAutoDestination(STATION), "precondition: autonomy does not choose the station");
+
+        stations.applyPreset(STATION, StationPreset.PARKING);
+
+        assertFalse(stations.isAutoDestination(STATION), "full autonomy still chooses a parking station");
     }
 
     /**
