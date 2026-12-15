@@ -11,6 +11,7 @@ import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomyCompanionStore;
+import org.traincontrol.automationui.SetupRepairs;
 import org.traincontrol.automationui.PageIndex;
 import org.traincontrol.automationui.TileGraph.Direction;
 import org.traincontrol.automationui.TileGraph.RouteId;
@@ -1380,15 +1381,15 @@ public class testAutonomyDiagramStore
     @Test
     public void testARenamedConfigurationsFileLacksNothing() throws IOException
     {
-        AutonomyCompanionStore.Lacking record = new AutonomyCompanionStore.Lacking();
-        store.shareLacking(record);
+        SetupRepairs.Lacking record = new SetupRepairs.Lacking();
+        store.repairs().shareLacking(record);
         store.createConfiguration("Main", null);
         place(store.getConfiguration("Main"), "1:4,4", "Kept");
         store.save();
 
         // As a failed save of a deletion of Kept and a rename onto it leaves the file
-        store.lacks(record, java.util.Arrays.asList("Main"), "Kept", null);
-        store.lacks(record, java.util.Arrays.asList("Main"), "Was", "Kept");
+        store.repairs().lacks(record, java.util.Arrays.asList("Main"), "Kept", null);
+        store.repairs().lacks(record, java.util.Arrays.asList("Main"), "Was", "Kept");
         store.renameConfiguration("Main", "Tmp");
         store.renameConfiguration("Tmp", "Main");
         store.load();
@@ -1406,9 +1407,9 @@ public class testAutonomyDiagramStore
     @Test
     public void testADeletedConfigurationsFileLacksNothing() throws IOException
     {
-        AutonomyCompanionStore.Lacking record = new AutonomyCompanionStore.Lacking();
+        SetupRepairs.Lacking record = new SetupRepairs.Lacking();
         File file = new File(layout, "config/autonomy/configuration-Other.json");
-        store.shareLacking(record);
+        store.repairs().shareLacking(record);
         store.createConfiguration("Main", null);
         store.createConfiguration("Other", null);
         place(store.getConfiguration("Other"), "1:4,4", "Kept");
@@ -1416,7 +1417,7 @@ public class testAutonomyDiagramStore
         assertTrue(file.isFile(), "precondition: the configuration is not kept in " + file);
 
         byte[] written = Files.readAllBytes(file.toPath());
-        store.lacks(record, java.util.Arrays.asList("Other"), "Kept", null);
+        store.repairs().lacks(record, java.util.Arrays.asList("Other"), "Kept", null);
         store.deleteConfiguration("Other");
         Files.write(file.toPath(), written);
         store.load();
@@ -1429,23 +1430,23 @@ public class testAutonomyDiagramStore
      * What a layout folder held at the start owes (FR-261): a rename until it reads, when a folder with no setup owes
      * nothing and one with a setup has it written.
      *
-     * MUTATION: in `AutonomyCompanionStore.repairOnDisk`, keep the folder's record when it reads with no setup; and this
+     * MUTATION: in `SetupRepairs.repairOnDisk`, keep the folder's record when it reads with no setup; and this
      * fails.
      */
     @Test
     public void testAHeldFoldersRenameIsOwedUntilItReads() throws Exception
     {
-        AutonomyCompanionStore.Lacking record = new AutonomyCompanionStore.Lacking();
-        store.lacksAll(record, "Was", "Kept");
+        SetupRepairs.Lacking record = new SetupRepairs.Lacking();
+        store.repairs().lacksAll(record, "Was", "Kept");
         assertTrue(new File(layout, "config/gleisbilder").mkdirs(), "the layout's pages folder was not made");
-        assertFalse(AutonomyCompanionStore.saveOnDisk(layout, record), "a folder with no setup was written");
+        assertFalse(SetupRepairs.saveOnDisk(layout, record), "a folder with no setup was written");
         assertFalse(owes(record), "a folder with no setup still owes the rename");
 
         store.createConfiguration("Main", null);
         place(store.getConfiguration("Main"), "1:4,4", "Was");
         store.save();
-        store.lacksAll(record, "Was", "Kept");
-        assertTrue(AutonomyCompanionStore.saveOnDisk(layout, record), "the setup was not written");
+        store.repairs().lacksAll(record, "Was", "Kept");
+        assertTrue(SetupRepairs.saveOnDisk(layout, record), "the setup was not written");
         String main = new String(Files.readAllBytes(new File(layout, "config/autonomy/configuration-Main.json")
             .toPath()), java.nio.charset.StandardCharsets.UTF_8);
         assertTrue(main.contains("\"Kept\"") && !main.contains("\"Was\""), "the setup lacks the rename: " + main);
@@ -1461,27 +1462,27 @@ public class testAutonomyDiagramStore
     @Test
     public void testNoFileIsLeftLackingOnceTheFolderIsWrittenOrEmptied() throws Exception
     {
-        AutonomyCompanionStore.Lacking record = new AutonomyCompanionStore.Lacking();
-        store.shareLacking(record);
+        SetupRepairs.Lacking record = new SetupRepairs.Lacking();
+        store.repairs().shareLacking(record);
         store.createConfiguration("Main", null);
         store.save();
 
-        store.lacks(record, java.util.Arrays.asList("Gone"), "Was", "Kept");
+        store.repairs().lacks(record, java.util.Arrays.asList("Gone"), "Was", "Kept");
         store.save();
         assertFalse(owes(record), "a full save left a file that is no configuration lacking");
 
-        store.lacks(record, java.util.Arrays.asList("Main"), "Was", "Kept");
-        store.lacksAll(record, "Old", "New");
+        store.repairs().lacks(record, java.util.Arrays.asList("Main"), "Was", "Kept");
+        store.repairs().lacksAll(record, "Old", "New");
         store.deleteEverything();
         assertFalse(owes(record), "Delete Everything left the folder owing renames");
     }
 
     /** Whether `record` still holds a repair some file or folder lacks. */
-    private static boolean owes(AutonomyCompanionStore.Lacking record) throws Exception
+    private static boolean owes(SetupRepairs.Lacking record) throws Exception
     {
         for (String map : new String[] {"files", "folders"})
         {
-            if (!((java.util.Map<?, ?>) support.Reflect.get(AutonomyCompanionStore.Lacking.class, record, map)).isEmpty())
+            if (!((java.util.Map<?, ?>) support.Reflect.get(SetupRepairs.Lacking.class, record, map)).isEmpty())
             {
                 return true;
             }
@@ -1792,7 +1793,7 @@ public class testAutonomyDiagramStore
         place(store.getConfiguration("Running"), "1:4,4", "Old Name");
         place(store.getConfiguration("Put away"), "1:9,2", "Old Name");
 
-        store.locomotiveRenamed("Old Name", "New Name");
+        store.repairs().locomotiveRenamed("Old Name", "New Name");
 
         for (String which : new String[]{"Running", "Put away"})
         {
@@ -1826,7 +1827,7 @@ public class testAutonomyDiagramStore
         place(store.getConfiguration("Running"), "1:4,4", "Gone");
         place(store.getConfiguration("Put away"), "1:9,2", "Gone");
 
-        store.locomotiveDeleted("Gone");
+        store.repairs().locomotiveDeleted("Gone");
 
         for (String which : new String[]{"Running", "Put away"})
         {
@@ -1856,7 +1857,7 @@ public class testAutonomyDiagramStore
         place(store.getConfiguration("Only"), "1:4,4", "BR 01");
         place(store.getConfiguration("Only"), "1:5,4", "BR 011");
 
-        store.locomotiveRenamed("BR 01", "Renamed");
+        store.repairs().locomotiveRenamed("BR 01", "Renamed");
 
         assertEquals(store.getConfiguration("Only").getJSONObject("points")
             .getJSONObject("1:5,4").getJSONObject("loc").getString("name"), "BR 011",
@@ -2224,9 +2225,9 @@ public class testAutonomyDiagramStore
         // What the editor takes when it opens
         org.json.JSONObject asOpened = store.snapshotSetup();
 
-        store.locomotiveRenamed("Old Name", "New Name");
+        store.repairs().locomotiveRenamed("Old Name", "New Name");
 
-        AutonomyCompanionStore.repairLocomotiveInSetup(asOpened, "Old Name", "New Name");
+        SetupRepairs.repairLocomotiveInSetup(asOpened, "Old Name", "New Name");
 
         // What Cancel does
         store.restoreSetup(asOpened);
@@ -2259,9 +2260,9 @@ public class testAutonomyDiagramStore
 
         org.json.JSONObject asOpened = store.snapshotSetup();
 
-        store.locomotiveDeleted("Gone");
+        store.repairs().locomotiveDeleted("Gone");
 
-        AutonomyCompanionStore.repairLocomotiveInSetup(asOpened, "Gone", null);
+        SetupRepairs.repairLocomotiveInSetup(asOpened, "Gone", null);
 
         store.restoreSetup(asOpened);
 
@@ -2291,9 +2292,9 @@ public class testAutonomyDiagramStore
         // What the editor pushes onto its undo stack for every edit
         java.util.Map<String, Object> pushed = store.snapshotPage("1");
 
-        store.locomotiveRenamed("Old Name", "New Name");
+        store.repairs().locomotiveRenamed("Old Name", "New Name");
 
-        AutonomyCompanionStore.repairLocomotiveInPageSnapshot(pushed, "Old Name", "New Name");
+        SetupRepairs.repairLocomotiveInPageSnapshot(pushed, "Old Name", "New Name");
 
         // What Ctrl+Z does
         store.restorePage("1", pushed);
@@ -2384,7 +2385,7 @@ public class testAutonomyDiagramStore
 
         store.save();
 
-        assertTrue(AutonomyCompanionStore.repairLocomotiveOnDisk(layout, "Old Name", "New Name", null),
+        assertTrue(SetupRepairs.repairLocomotiveOnDisk(layout, "Old Name", "New Name", null),
             "the setup on disk was not found, so nothing below tests anything");
 
         AutonomyCompanionStore reloaded = reloadedStore();
@@ -2428,7 +2429,7 @@ public class testAutonomyDiagramStore
 
         try (java.io.RandomAccessFile held = new java.io.RandomAccessFile(night, "r"))
         {
-            AutonomyCompanionStore.repairLocomotiveOnDisk(layout, "Old Name", "New Name", null);
+            SetupRepairs.repairLocomotiveOnDisk(layout, "Old Name", "New Name", null);
         }
         catch (AutonomyCompanionStore.NotWritten e)
         {
@@ -2443,7 +2444,7 @@ public class testAutonomyDiagramStore
         try (java.io.RandomAccessFile held = new java.io.RandomAccessFile(night, "rw");
             java.nio.channels.FileLock lock = held.getChannel().lock())
         {
-            AutonomyCompanionStore.repairLocomotiveOnDisk(layout, "Old Name", "New Name", null);
+            SetupRepairs.repairLocomotiveOnDisk(layout, "Old Name", "New Name", null);
         }
         catch (AutonomyCompanionStore.NotWritten e)
         {
@@ -2467,7 +2468,7 @@ public class testAutonomyDiagramStore
 
         store.save();
 
-        assertTrue(AutonomyCompanionStore.repairLocomotiveOnDisk(layout, "Going", null, null),
+        assertTrue(SetupRepairs.repairLocomotiveOnDisk(layout, "Going", null, null),
             "the setup on disk was not found, so nothing below tests anything");
 
         AutonomyCompanionStore reloaded = reloadedStore();
@@ -2492,7 +2493,7 @@ public class testAutonomyDiagramStore
 
         try
         {
-            assertFalse(AutonomyCompanionStore.repairLocomotiveOnDisk(bare, "Old Name", "New Name", null),
+            assertFalse(SetupRepairs.repairLocomotiveOnDisk(bare, "Old Name", "New Name", null),
                 "a layout with no setup reported that it had repaired one");
 
             assertFalse(new File(bare, "config/autonomy").exists(),
@@ -2531,7 +2532,7 @@ public class testAutonomyDiagramStore
         assertTrue(before.contains("\"Main\""),
             "the fixture never recorded its page names, so nothing below tests anything: " + before);
 
-        assertTrue(AutonomyCompanionStore.repairLocomotiveOnDisk(layout, "Old Name", "New Name", null));
+        assertTrue(SetupRepairs.repairLocomotiveOnDisk(layout, "Old Name", "New Name", null));
 
         AutonomyCompanionStore reloaded = reloadedUnder(twoPages());
 
@@ -2651,7 +2652,7 @@ public class testAutonomyDiagramStore
         TileKey elsewhere = oneOfEverythingOnTwoPagesSaved();
 
         // the mutation, by the door the window uses when no session is open
-        assertTrue(AutonomyCompanionStore.renamePageOnDisk(layout, "Main", "Mainline"),
+        assertTrue(SetupRepairs.renamePageOnDisk(layout, "Main", "Mainline"),
             "the setup on disk was not found, so nothing below tests anything");
 
         java.util.Map<String, String> after = pageIds("Mainline", "1", "Yard", "2");
@@ -2727,7 +2728,7 @@ public class testAutonomyDiagramStore
 
         store.save();
 
-        assertTrue(AutonomyCompanionStore.deletePageOnDisk(layout, "Yard"),
+        assertTrue(SetupRepairs.deletePageOnDisk(layout, "Yard"),
             "the setup on disk was not found, so nothing below tests anything");
 
         // reloaded under the numbering that survives the delete
@@ -2767,7 +2768,7 @@ public class testAutonomyDiagramStore
         store.save();
 
         // the mutation
-        store.locomotiveRenamed("Old Name", "New Name");
+        store.repairs().locomotiveRenamed("Old Name", "New Name");
 
         assertEquals(legOf(store, 0), "New Name", "in memory, the renamed leg");
         assertEquals(legOf(store, 1), "Other Loco", "in memory, the leg that was not renamed");
@@ -2799,7 +2800,7 @@ public class testAutonomyDiagramStore
 
         store.save();
 
-        store.locomotiveDeleted("Going");
+        store.repairs().locomotiveDeleted("Going");
 
         store.save();
 
@@ -2913,7 +2914,7 @@ public class testAutonomyDiagramStore
         other.getJSONObject("globals").put(org.traincontrol.automation.Layout.PAUSED_LOCOMOTIVES,
             new org.json.JSONArray(java.util.Arrays.asList("Another", "Old Name")));
 
-        store.locomotiveRenamed("Old Name", "New Name");
+        store.repairs().locomotiveRenamed("Old Name", "New Name");
 
         org.json.JSONArray paused = store.getConfiguration("Other").getJSONObject("globals")
             .getJSONArray(org.traincontrol.automation.Layout.PAUSED_LOCOMOTIVES);
@@ -2923,8 +2924,8 @@ public class testAutonomyDiagramStore
         assertTrue(names.contains("New Name") && !names.contains("Old Name"), "a rename did not reach the paused trains of a"
             + " configuration not loaded: " + names + " - the renamed train runs there again (RSA60-C2)");
 
-        store.locomotiveDeleted("Another");
-        store.locomotiveDeleted("New Name");
+        store.repairs().locomotiveDeleted("Another");
+        store.repairs().locomotiveDeleted("New Name");
 
         org.json.JSONObject globals = store.getConfiguration("Other").getJSONObject("globals");
 

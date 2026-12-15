@@ -138,7 +138,7 @@ public class testLocomotiveIdentityPropagates
                 .put("home", GOING)
                 .put("excludedLocs", new org.json.JSONArray().put(GOING))));
 
-        store.locomotiveRenamed(GOING, KEPT);
+        store.repairs().locomotiveRenamed(GOING, KEPT);
 
         org.json.JSONObject point =
             store.getConfiguration("Only").getJSONObject("points").getJSONObject("1:4,4");

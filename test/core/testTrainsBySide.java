@@ -1054,12 +1054,12 @@ public class testTrainsBySide
                 "an export names a deleted train: " + each.toJSON());
         }
 
-        session.getStore().locomotiveRenamed(mx.getName(), "Sides MX renamed");
+        session.getStore().repairs().locomotiveRenamed(mx.getName(), "Sides MX renamed");
 
         assertEquals(session.getTrainList(approach, Side.E, true), Collections.singletonList("Sides MX renamed"),
             "a rename missed a cell");
 
-        session.getStore().locomotiveDeleted("Sides MX renamed");
+        session.getStore().repairs().locomotiveDeleted("Sides MX renamed");
 
         assertEquals(session.getTrainList(approach, Side.E, true), Collections.emptyList(), "a deletion missed a cell");
 

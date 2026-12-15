@@ -201,7 +201,7 @@ public class LayoutPageEdit
                 if (session == null)
                 {
                     // No session: rewrite the file itself, which writes nothing unless the setup is already there.
-                    AutonomyCompanionStore.renamePageOnDisk(new java.io.File(layoutPath), currentLayout, newLayoutName);
+                    SetupRepairs.renamePageOnDisk(new java.io.File(layoutPath), currentLayout, newLayoutName);
                 }
                 else if (session.exists())
                 {

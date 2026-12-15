@@ -243,12 +243,12 @@ public class testWhichTrainsKeepsOneList
     {
         session.setTrainList(square, theList());
 
-        session.getStore().locomotiveRenamed(listed.getName(), "Which trains renamed");
+        session.getStore().repairs().locomotiveRenamed(listed.getName(), "Which trains renamed");
 
         assertEquals(session.getTrainList(square), Collections.singletonList("Which trains renamed"),
             "a rename missed the remembered list");
 
-        session.getStore().locomotiveDeleted("Which trains renamed");
+        session.getStore().repairs().locomotiveDeleted("Which trains renamed");
 
         assertEquals(session.getTrainList(square), Collections.emptyList(), "a deletion left the name on the list");
     }

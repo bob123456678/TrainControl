@@ -138,7 +138,7 @@ public final class LayoutFileActions
             {
                 if (session == null)
                 {
-                    org.traincontrol.automationui.AutonomyCompanionStore.deletePageOnDisk(
+                    org.traincontrol.automationui.SetupRepairs.deletePageOnDisk(
                         new java.io.File(this.ui.localLayoutPath()), going);
                 }
                 else

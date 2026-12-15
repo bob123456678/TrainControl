@@ -5146,7 +5146,7 @@ public class testTheTrainWindow
 
             final String turned = copyOf(name);
             final Object facing = session.getFacing(square);
-            final org.json.JSONObject note = session.getStore().unfinishedEdit();
+            final org.json.JSONObject note = session.getStore().editNote().unfinishedEdit();
 
             assertNotNull(note, "precondition: no crash note while the editor is open");
             assertEquals(note.getJSONObject("configurations").getJSONObject(session.getStore().getActiveConfiguration())
@@ -6238,7 +6238,7 @@ public class testTheTrainWindow
 
             followed(train.name);
 
-            org.json.JSONObject note = Components.onTheEventThread(() -> session.getStore().unfinishedEdit());
+            org.json.JSONObject note = Components.onTheEventThread(() -> session.getStore().editNote().unfinishedEdit());
 
             assertNotNull(note, "precondition: the track editor wrote no crash note");
 
