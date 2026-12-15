@@ -527,7 +527,11 @@ public class LayoutDiagram
     /** Deletes the page's file once `list` has taken it off the page list of the layout at `path` (OB-616). */
     public void deleteLayoutFile(String path, FileEdit list) throws URISyntaxException, IOException
     {
-        listThenDelete(path, list, this.getFilePath());
+        Path file = this.getFilePath();
+        // With its folder away the page is not deleted, and the list would be the start of a second layout
+        if (!Files.isDirectory(file.getParent())) throw new java.nio.file.NoSuchFileException(
+            file.getParent().toString(), null, I18n.t("autosetup.ui.folderNotFound"));
+        listThenDelete(path, list, file);
     }
 
     /** Writes the page list, then deletes `old`, which it no longer names; one that will not go puts the list back. */
@@ -745,14 +749,7 @@ public class LayoutDiagram
 
             try
             {
-                if (sameFile)
-                {
-                    // Only the spelling is left, through a temporary name: a move onto an "identical" path is rejected.
-                    Path staged = originalFilePath.resolveSibling(renaming + ".cs2.renaming");
-
-                    Files.move(originalFilePath, staged);
-                    Files.move(staged, newFilePath);
-                }
+                // The write above gave the same file its new spelling
                 Path old = renames && !sameFile ? originalFilePath : null;
                 if (list != null) listThenDelete(path, list, old);
                 else if (old != null) Files.delete(old);

@@ -441,6 +441,40 @@ public class testTheArrowsKeepTheirAim
         }
     }
 
+    /**
+     * A page renamed to another spelling of its name has it, though a `.renaming` file of that spelling was left there;
+     * that file may hold the only copy of a page, so it stays as it was.
+     *
+     * MUTATION: rename through a `.renaming` file in `LayoutDiagram.saveChanges`, as before, and this fails.
+     */
+    @Test
+    public void testANewSpellingNeitherNeedsNorTakesALeftOverFile() throws Exception
+    {
+        final support.SandboxedWindow opened = new support.SandboxedWindow();
+
+        try (AutoCloseable closing = opened::close)
+        {
+            final File folder = opened.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")))
+                .getFolder();
+            final org.traincontrol.marklin.MarklinControlStation model = support.TestStation.simulated();
+
+            final File leftOver = new File(folder, "config/gleisbilder/1 - MAIN.cs2.renaming");
+
+            java.nio.file.Files.write(leftOver.toPath(), new byte[] {1, 2, 3});
+
+            gesture(model, null, folder, "1 - Main", "1 - MAIN", "rename");
+
+            List<String> files = Arrays.asList(leftOver.getParentFile().list());
+
+            assertTrue(files.contains("1 - MAIN.cs2") && !files.contains("1 - Main.cs2"), "the page's file is not"
+                + " spelled as the page: " + files);
+            assertTrue(LayoutDiagram.readLayoutIndexIds(folder.getAbsolutePath()).containsKey("1 - MAIN"),
+                "the page list does not have the new spelling");
+            assertEquals(java.nio.file.Files.readAllBytes(leftOver.toPath()), new byte[] {1, 2, 3},
+                "the file left over was changed");
+        }
+    }
+
     /** Makes the gesture with `held` open in another program's place; what its error says. */
     private static String refused(org.traincontrol.marklin.MarklinControlStation model,
         org.traincontrol.automationui.AutonomySession session, File folder, String page, String made, String gesture,

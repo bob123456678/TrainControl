@@ -146,6 +146,17 @@ public final class LayoutFileActions
                     // Before forgetting the page, or the capture would write its settings back.
                     this.ui.captureRunningLayout();
 
+                    // The IDs just written: a page that shared the deleted one's may have a new one.  A page that was
+                    // not read stays out, as in `AutonomySession.open`.
+                    Map<String, Integer> written = LayoutDiagram.readLayoutIndexIds(this.ui.localLayoutPath());
+                    Map<String, String> ids = new java.util.LinkedHashMap<>();
+                    for (LayoutDiagram page : this.everyLoadedPage())
+                    {
+                        Integer id = page.isUnreadable() ? null : written.get(page.getName());
+                        if (id != null) ids.put(page.getName(), id.toString());
+                    }
+                    if (!ids.isEmpty()) session.getStore().pages().setPageIds(ids);
+
                     // The session's page list loses it too, or the reset below would write it back.
                     int forgotten = session.deletePage(going);
 

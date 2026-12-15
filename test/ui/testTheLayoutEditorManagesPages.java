@@ -245,9 +245,7 @@ public class testTheLayoutEditorManagesPages extends support.EditedPages
         Watched editor = editPage(page, false);
 
         try (java.io.RandomAccessFile held = new java.io.RandomAccessFile(pageFile(page), "r");
-            Answering answering = Answering.start(message ->
-                Answering.press(I18n.t(message.startsWith(I18n.t("layout.ui.errorSavingLayoutWithMessage")
-                    .replace("{0}", "")) ? "ui.ok" : "ui.yes"))))
+            Answering answering = Answering.start(this::yesThenOk))
         {
             click(editor, "ui.main.toolbar.deleteCurrentPage");
 
@@ -316,21 +314,64 @@ public class testTheLayoutEditorManagesPages extends support.EditedPages
             }
         }
 
-        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.yes"))))
-        {
-            SwingUtilities.invokeLater(menuItem("ui.main.toolbar.deleteCurrentPage")::doClick);
-
-            assertTrue(Components.waitFor(() -> !model.getLayoutList().contains(page), 15000), "the page was not deleted"
-                + " once the page list was let go: " + answering.asked());
-
-            Components.settle();
-        }
+        deleteFromTheMenu(page);
 
         assertFalse(pageFile(page).exists(), "the deleted page's file is there");
 
         assertFalse(index().contains(".name=" + page), "the layout's index still lists the deleted page");
 
         assertFalse(namesInTheSetup().containsValue(page), "the setup still names the deleted page");
+    }
+
+    /**
+     * Delete Current Page while the layout's `config` folder, or its folder of pages, is not where it was says the folder
+     * cannot be found and makes nothing in its place; with the folder back, a page whose file alone is missing is deleted.
+     *
+     * MUTATION: drop the refusal from `LayoutDiagram.deleteLayoutFile(String, FileEdit)`, and this fails.
+     */
+    @Test
+    public void testDeleteWithTheLayoutsFolderAwaySaysSoAndMakesNothing() throws Exception
+    {
+        final String page = "5 - Test";
+
+        onPage(page);
+
+        for (String folder : new String[] {"config", "config/gleisbilder"})
+        {
+            final File was = new File(sandbox.getFolder(), folder), away = new File(sandbox.getFolder(), "away");
+
+            Files.move(was.toPath(), away.toPath());
+
+            final Map<String, String> before = fingerprint();
+
+            try (Answering answering = Answering.start(this::yesThenOk))
+            {
+                SwingUtilities.invokeLater(menuItem("ui.main.toolbar.deleteCurrentPage")::doClick);
+
+                assertTrue(answering.awaitAsked(2, 15000), "a delete with " + folder + " away said nothing: "
+                    + answering.asked());
+
+                Components.settle();
+
+                assertTrue(answering.asked().size() == 2 && answering.asked().get(1).contains(
+                    I18n.t("autosetup.ui.folderNotFound")), "a delete with " + folder + " away said: "
+                    + answering.asked());
+            }
+
+            assertFalse(was.exists(), "the delete made a new " + folder);
+
+            assertEquals(fingerprint(), before, "the delete with " + folder + " away changed a file");
+
+            assertTrue(model.getLayoutList().contains(page), "the page left the list with " + folder + " away");
+
+            Files.move(away.toPath(), was.toPath());
+        }
+
+        Files.delete(pageFile(page).toPath());
+
+        deleteFromTheMenu(page);
+
+        assertFalse(index().contains(".name=" + page), "the layout's index still lists the deleted page");
     }
 
     /**
@@ -1824,6 +1865,27 @@ public class testTheLayoutEditorManagesPages extends support.EditedPages
                 }
             }
         }
+    }
+
+    /** Deletes the page shown with Delete Current Page, answered Yes, and waits until it is gone. */
+    private void deleteFromTheMenu(final String page) throws Exception
+    {
+        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.yes"))))
+        {
+            SwingUtilities.invokeLater(menuItem("ui.main.toolbar.deleteCurrentPage")::doClick);
+
+            assertTrue(Components.waitFor(() -> !model.getLayoutList().contains(page), 15000), "the page was not"
+                + " deleted: " + answering.asked());
+
+            Components.settle();
+        }
+    }
+
+    /** Yes to the question, OK to an error. */
+    private Answering.Answer yesThenOk(String message)
+    {
+        return Answering.press(I18n.t(message.startsWith(I18n.t("layout.ui.errorSavingLayoutWithMessage")
+            .replace("{0}", "")) ? "ui.ok" : "ui.yes"));
     }
 
     /** Picks a page in the page list, as the user does. */

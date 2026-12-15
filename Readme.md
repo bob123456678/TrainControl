@@ -508,7 +508,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where clicking a route on the track diagram could run it as it was before you changed it, when you had used `Clear Local Locomotive Icon` or reset a locomotive's functions in `Locomotive Settings` just before.
             - Fixed a bug where the track diagram stayed empty until you pressed `Sync Database w/ Central Station` when you used `Clear Local Locomotive Icon` or reset a locomotive's functions in `Locomotive Settings` while no page was shown.
             - Fixed a bug where the track diagram jumped to another page when you used `Sync Database w/ Central Station` after a page before it was added or removed.
-            - Fixed a bug where a page was empty and autonomy was not loaded the next time you started TrainControl when you renamed or deleted the page while another program was using the layout's page list in the layout editor.
+            - Fixed a bug where a page could go missing from the layout when you renamed or deleted it while another program was using the layout's page list.
 * v3.1.7 [12/09/2026]
     - New Features
         - Autonomy

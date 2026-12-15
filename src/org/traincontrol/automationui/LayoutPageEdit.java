@@ -87,7 +87,8 @@ public class LayoutPageEdit
      * Handed the pages rather than asked for them: `saveChanges` writes where the DIAGRAM came from, not where the
      * path points, so taking the list and the diagram makes a mismatch unrepresentable.
      *
-     * When it throws, the folder, the setup and the pages are as they were (OB-616).
+     * When it throws, the setup, the arrows, the page list and every page's file are as they were (OB-616); a first
+     * `.bak` may stay, and so may a new file that would not go, which the message names.
      *
      * @param layoutList the page names in the order they are to appear - MUTATED, as the caller's own live list
      * @param page the diagram being renamed, which is also where the file is written
