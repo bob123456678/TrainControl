@@ -3755,7 +3755,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     private void reopenInAutonomyEditor(Runnable open)
     {
         if (switching || changingPage) return;
-
         layout.setEdit(false);
 
         final boolean clicked = squareClicked;
@@ -5352,7 +5351,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         {
             // Between pages it would write the page being left, and close the window under the action
             if (switching || changingPage) return;
-
             if (parent.refuseWhileARunHoldsTheSetup(this)) return;
 
             // In autonomy mode Save means the setup, the only thing edited.
