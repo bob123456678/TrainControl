@@ -353,7 +353,7 @@ public class testBothProtectingSignalsAreThrown
      * the guard's rule must read the claims first (`pathHeldBy`); the straddle is forced by a journeys' map whose read
      * performs the hand-over.
      *
-     * MUTATION: read the journey first again, and this fails.
+     * MUTATION: read the journey first again, and this fails; so does `onlyPassing` true for any point off its ends.
      */
     @Test
     public void testAPassedStationReadsAsPassedAcrossTheHandOver() throws Exception
@@ -415,6 +415,10 @@ public class testBothProtectingSignalsAreThrown
 
         assertTrue(passed, "a train passing HO M, read while it handed over from its claim to its journey, was read as"
             + " standing there - so HO M's exit guard turns red in front of it (RSA30-C1)");
+
+        // A station its road does not touch: held by it for another reason, so claimed, and its guard red
+        assertFalse((boolean) passing.invoke(layout.standingTrains(), train, layout.createPoint("HO Z", true, "47464")),
+            "a station off the train's road was read as only passed, so its guard stays green");
     }
 
     /**

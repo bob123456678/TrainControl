@@ -808,7 +808,7 @@ public class Layout
     /** Where each train under way is last known to be: its last station reached, or where it set off. */
     public Map<Locomotive, Point> getLastPointsReached()
     {
-        return standingTrains().getLastPointsReached();
+        return this.standingTrains.getLastPointsReached();
     }
     /**
      * Gets the S88 of the latest milestone reached by a locomotive
