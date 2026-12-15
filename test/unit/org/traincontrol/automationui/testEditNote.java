@@ -127,4 +127,29 @@ public class testEditNote
         assertFalse(store.editNote().didTheNoteRepairFail(), "the same miss was said twice");
         assertNotNull(store.editNote().unfinishedEdit(), "the failed rewrite damaged the note");
     }
+
+    /**
+     * A note that can be neither deleted nor rewritten in place is STALE, the one outcome the editor warns about.
+     *
+     * MUTATION: empty the catch in `EditNote.forgetTheNote`, and this fails.
+     */
+    @Test
+    public void testANoteThatCannotGoIsStale() throws Exception
+    {
+        assertTrue(store.editNote().rememberBeforeEdit(store.snapshotSetup()));
+        File note = store.editNote().beforeEditFile();
+
+        store.configurations.get("Main").put("unwritable", (JSONString) () ->
+        {
+            throw new IllegalStateException("cannot be written");
+        });
+
+        // Open, the note cannot be deleted (Windows)
+        try (java.io.RandomAccessFile held = new java.io.RandomAccessFile(note, "r"))
+        {
+            assertEquals(store.editNote().forgetTheNote(), EditNote.Note.STALE);
+        }
+
+        assertTrue(note.isFile(), "the note went");
+    }
 }
