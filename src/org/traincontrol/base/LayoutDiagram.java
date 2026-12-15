@@ -517,6 +517,62 @@ public class LayoutDiagram
         Files.delete(this.getFilePath());
     }
     
+    /** Writes the page list. */
+    @FunctionalInterface
+    public interface PageListWrite
+    {
+        void write() throws IOException;
+    }
+
+    /** Deletes the page's file once `list` has taken it off the page list of the layout at `path` (OB-616). */
+    public void deleteLayoutFile(String path, PageListWrite list) throws URISyntaxException, IOException
+    {
+        listThenDelete(path, list, this.getFilePath());
+    }
+
+    /**
+     * Writes the page list, then deletes the file no page of it uses any more, so no listed page is without a file.  A
+     * file that will not go puts the list back; where the list will not go back either, the edit stands.
+     */
+    private static void listThenDelete(String path, PageListWrite list, Path old) throws IOException
+    {
+        Path index = Paths.get(path, "config", "gleisbild.cs2");
+        byte[] was = bytesOf(index);
+
+        list.write();
+
+        try
+        {
+            if (old != null) Files.deleteIfExists(old);
+        }
+        catch (IOException refused)
+        {
+            try
+            {
+                putBack(index, was);
+            }
+            catch (IOException listStands)
+            {
+                return;
+            }
+
+            throw refused;
+        }
+    }
+
+    /** A file's bytes, or null where there is none. */
+    private static byte[] bytesOf(Path file) throws IOException
+    {
+        return Files.exists(file) ? Files.readAllBytes(file) : null;
+    }
+
+    /** Puts a file back as `bytesOf` read it. */
+    private static void putBack(Path file, byte[] was) throws IOException
+    {
+        if (was == null) Files.deleteIfExists(file);
+        else Util.writeAtomically(file.toFile(), out -> out.write(was));
+    }
+
     /**
      * Writes the page index and re-aims every arrow at the page it was aimed at, saving what changed.  The one place
      * the rule lives: a link holds a POSITION in the name-sorted page list, so adding, renaming, duplicating, deleting
@@ -531,12 +587,10 @@ public class LayoutDiagram
         Map<String, String> renamed, int floor, java.util.Collection<String> keepAbsent,
         java.util.Collection<LayoutDiagram> pages) throws IOException
     {
-        // Both ends are the sorted list a link's number indexes into; `before` comes from the PAGES, not `layoutList`.
-        List<LayoutDiagram> changed = repointLinksForNewOrder(pages, layoutList, renamed);
-
         writeLayoutIndex(path, layoutList, renamed, floor, keepAbsent);
 
-        return changed;
+        // Both ends are the sorted list a link's number indexes into; `before` comes from the PAGES, not `layoutList`.
+        return repointLinksForNewOrder(pages, layoutList, renamed);
     }
 
     /**
@@ -658,6 +712,15 @@ public class LayoutDiagram
      */
     public void saveChanges(String filename, boolean duplicate) throws Exception
     {
+        saveChanges(filename, duplicate, null, null);
+    }
+
+    /**
+     * The same under a new name, with the page list of the layout at `path` written by `list` between the new file and
+     * the old one's removal (OB-616).  A failure leaves both as they were, or its message names the file left over.
+     */
+    public void saveChanges(String filename, boolean duplicate, String path, PageListWrite list) throws Exception
+    {
         // A placeholder is never written: its file is the one being recovered.
         if (this.unreadable) throw new Exception(I18n.f("layout.errorPageWasNotReadSoNotSaved", this.getName()));
 
@@ -675,6 +738,13 @@ public class LayoutDiagram
                     ? originalFilePath.resolveSibling(renaming + ".cs2")
                     : originalFilePath;
 
+            boolean renames = filename != null && !duplicate;
+
+            // On Windows and macOS "Main" and "MAIN" name one file.
+            boolean sameFile = renames && Files.exists(newFilePath) && Files.isSameFile(originalFilePath, newFilePath);
+
+            final byte[] was = filename == null ? null : bytesOf(newFilePath);
+
             // Staged and moved into place, never truncated where it stands; a copy is kept beside it the first time a
             // page is rewritten.
             backUpOnce(newFilePath);
@@ -686,10 +756,9 @@ public class LayoutDiagram
                 out.write(contents.getBytes(java.nio.charset.StandardCharsets.UTF_8));
             });
 
-            // Not when it IS the new file: on Windows and macOS "Main" and "MAIN" name one file.
-            if (filename != null && !duplicate)
+            try
             {
-                if (Files.isSameFile(originalFilePath, newFilePath))
+                if (sameFile)
                 {
                     // Only the spelling is left, through a temporary name: a move onto an "identical" path is rejected.
                     Path staged = originalFilePath.resolveSibling(renaming + ".cs2.renaming");
@@ -697,10 +766,26 @@ public class LayoutDiagram
                     Files.move(originalFilePath, staged);
                     Files.move(staged, newFilePath);
                 }
-                else
+
+                Path old = renames && !sameFile ? originalFilePath : null;
+
+                if (list != null) listThenDelete(path, list, old);
+                else if (old != null) Files.delete(old);
+            }
+            catch (IOException | RuntimeException failed)
+            {
+                String why = failed.getMessage();
+
+                try
                 {
-                    Files.delete(originalFilePath);
+                    putBack(sameFile ? originalFilePath : newFilePath, was);
                 }
+                catch (IOException leftOver)
+                {
+                    why += "\n" + leftOver.getMessage();
+                }
+
+                throw new Exception(why, failed);
             }
         } 
         catch (IOException | URISyntaxException e)

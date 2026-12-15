@@ -4,6 +4,7 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import org.traincontrol.base.LayoutDiagram;
+import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.model.ViewListener;
 import org.traincontrol.util.Util;
 
@@ -86,6 +87,8 @@ public class LayoutPageEdit
      * Handed the pages rather than asked for them: `saveChanges` writes where the DIAGRAM came from, not where the
      * path points, so taking the list and the diagram makes a mismatch unrepresentable.
      *
+     * When it throws, the folder, the setup and the pages are as they were (OB-616).
+     *
      * @param layoutList the page names in the order they are to appear - MUTATED, as the caller's own live list
      * @param page the diagram being renamed, which is also where the file is written
      * @param layoutPath the layout folder, which must be the one `page` was parsed from
@@ -96,7 +99,7 @@ public class LayoutPageEdit
      * @param blank true to empty the page before writing it
      * @param session the autonomy session ALREADY BUILT, or null if none is
      * @param log where to report a setup that could not be written, or null
-     * @throws Exception if the page file cannot be written
+     * @throws Exception if the page file or the page list cannot be written
      */
     public static void renameOrDuplicate(List<String> layoutList, LayoutDiagram page,
         String layoutPath, String currentLayout, String newLayoutName, boolean rename,
@@ -142,14 +145,40 @@ public class LayoutPageEdit
         // name-sorted page list, and re-aiming upstream of every write fixes Add Page, Duplicate and Rename at once.
         List<LayoutDiagram> pages = loadedPages(log);
 
-        // Held, so the page this gesture is about can be asked the same question.
+        Map<LayoutDiagramComponent, Integer> aims = new java.util.IdentityHashMap<>();
+
+        for (LayoutDiagram each : pages)
+        {
+            for (LayoutDiagramComponent tile : each.getAll()) if (tile.isLink()) aims.put(tile, tile.getRawAddress());
+        }
+
         List<LayoutDiagram> changed = LayoutDiagram.repointLinksForNewOrder(pages, layoutList, renamed);
 
+        // A blank page is written from an empty one: the page it was added from may still be open after a failure
+        LayoutDiagram written = blank
+            ? new LayoutDiagram(newLayoutName, page.getSx(), page.getSy(), page.getUrl(), null) : page;
+
+        try
+        {
+            written.saveChanges(newLayoutName, duplicate, layoutPath, () -> LayoutDiagram.writeLayoutIndex(layoutPath,
+                layoutList, renamed, pageIdFloor(session), keepAbsent));
+        }
+        catch (Exception nothingChanged)
+        {
+            aims.forEach((tile, aim) ->
+            {
+                if (tile.getRawAddress() != aim) tile.setLinkedPageIndex(aim);
+            });
+
+            throw nothingChanged;
+        }
+
+        // The other pages the re-aim changed, and no more: rewriting an unchanged page would make a `.bak` on OneDrive
+        // for nothing.
         for (LayoutDiagram moved : changed)
         {
-            // The page this gesture is about is written below under its new name; saving it here would also write
-            // the correction to its old path, which a rename is about to delete.
-            if (moved == page) continue;
+            // Written above under its new name; its old file has gone.
+            if (rename && moved == page) continue;
 
             try
             {
@@ -161,25 +190,6 @@ public class LayoutPageEdit
                 if (log != null) log.log(cannotSave);
             }
         }
-
-        // A page that keeps its own file is saved to it, but only when the re-aim changed it: Add and Duplicate write
-        // a NEW file, and the loop above saves exactly the pages `repointLinksForNewOrder` reported, not this one.
-        // Rewriting an unchanged page would make a `.bak` on OneDrive for nothing.
-        if (!rename && changed.contains(page))
-        {
-            try
-            {
-                page.saveChanges(null, false);
-            }
-            catch (Exception cannotSave)
-            {
-                if (log != null) log.log(cannotSave);
-            }
-        }
-
-        if (blank) page.clear();
-
-        page.saveChanges(newLayoutName, duplicate);
 
         // The autonomy setup keys everything by PAGE NAME (OB-049): rekey it before the caller rebuilds the session
         // from the renamed pages, or the next reconcile treats every square of the page as deleted.
@@ -216,12 +226,6 @@ public class LayoutPageEdit
                 if (log != null) log.log(e);
             }
         }
-
-        // A link tile holds a POSITION in the name-sorted page list, so each gesture changes what every arrow means.
-        // The arrows were re-aimed above; the index is what is left.  The rule lives in LayoutDiagram because
-        // TrainControlUI writes the same index for Delete and Combine.
-        LayoutDiagram.writeLayoutIndex(layoutPath, layoutList, renamed, pageIdFloor(session),
-            keepAbsent);
     }
 
     /** Every page of the layout as objects; empty when there is no model (nothing to re-aim). */

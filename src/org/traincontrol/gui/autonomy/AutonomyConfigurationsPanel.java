@@ -560,20 +560,11 @@ public class AutonomyConfigurationsPanel extends JPanel
      * reported now.
      *
      * @param name the configuration to bring up, or null to leave things alone
+     * @param captureRunningState whether the reload captures the running layout first - false where the import captured
+     * it before writing, so the reload does not write it back over what the import brought
+     * @param saved whether the import's save succeeded; if not, the load's save does not say so again
      */
-    private void loadAfterImport(String name)
-    {
-        loadAfterImport(name, true);
-    }
-
-    /**
-     * The same, told whether the running layout still has to be folded back in first - false where the import captured
-     * it before writing, so the reload does not write it back over what the import brought.
-     *
-     * @param name the configuration to bring up, or null to leave things alone
-     * @param captureRunningState whether the reload captures the running layout first
-     */
-    private void loadAfterImport(String name, boolean captureRunningState)
+    private void loadAfterImport(String name, boolean captureRunningState, boolean saved)
     {
         if (name == null || name.trim().isEmpty()) return;
 
@@ -585,7 +576,16 @@ public class AutonomyConfigurationsPanel extends JPanel
 
         session().getStore().setActiveConfiguration(toLoad);
 
-        load(toLoad, true, captureRunningState);
+        saveFailureSaid = !saved;
+
+        try
+        {
+            load(toLoad, true, captureRunningState);
+        }
+        finally
+        {
+            saveFailureSaid = false;
+        }
 
         // Rebuild the diagram, which makes the captions live: updateVisiblePoints only writes to labels the grid has
         // registered, so it cannot reach a station an import just created; repaintLayout rebuilds the grid and then
@@ -1074,15 +1074,15 @@ public class AutonomyConfigurationsPanel extends JPanel
             List<SetupTrains.LocomotiveLeftOut> leftOut =
                 session().trains().forgetLocomotivesNotInTheDatabase(name.trim(), ui.getModel());
 
-            save();
+            final boolean saved = save();
 
             // Said out loud, so nobody wonders whether their station names came across; a file written before exports
             // carried the track decisions fills nothing, and that is worth knowing too.
-            JOptionPane.showMessageDialog(ui.frame(), I18n.f("autosetup.ui.infoImported", filled));
+            if (saved) JOptionPane.showMessageDialog(ui.frame(), I18n.f("autosetup.ui.infoImported", filled));
 
             showLocomotivesLeftOut(name.trim(), leftOut);
 
-            loadAfterImport(name.trim());
+            loadAfterImport(name.trim(), true, saved);
         }
         catch (IOException | RuntimeException e)
         {
@@ -1288,7 +1288,7 @@ public class AutonomyConfigurationsPanel extends JPanel
 
             saved = true;
 
-            save();
+            final boolean written = save();
 
             // LOAD AUTONOMY IS LEFT AS IT WAS: it resumes the active setup, which the import has just made (OB-254).
 
@@ -1405,7 +1405,7 @@ public class AutonomyConfigurationsPanel extends JPanel
             if (!details.isEmpty() && ui.getModel() != null)
                 ui.getModel().log(SetupTrains.listForTheLog(counted, details));
 
-            JOptionPane.showMessageDialog(ui.frame(),
+            if (written) JOptionPane.showMessageDialog(ui.frame(),
                 details.isEmpty() ? counted : DetailsArea.message(counted, details));
 
             session().trains().logLocomotivesLeftOut(into, leftOut, ui.getModel());
@@ -1413,7 +1413,7 @@ public class AutonomyConfigurationsPanel extends JPanel
 
             // The one just created when nothing was running - so the import is loaded rather than left sitting on disk -
             // and otherwise the one running, loaded again over the shared half the import merged.
-            loadAfterImport(into, !captured);
+            loadAfterImport(into, !captured, written);
         }
         // RuntimeException alone: the Import action decides what a file IS, so nothing in here is checked; a malformed
         // file lands as a JSONException.
@@ -1651,7 +1651,11 @@ public class AutonomyConfigurationsPanel extends JPanel
         refresh();
     }
 
-    private void save()
+    /** Whether the user has just been told the setup cannot be saved, so `save` does not say it again (OB-617). */
+    private boolean saveFailureSaid = false;
+
+    /** Saves the setup; false when it could not, which the user has been told. */
+    private boolean save()
     {
         try
         {
@@ -1664,15 +1668,17 @@ public class AutonomyConfigurationsPanel extends JPanel
             if (!ui.autonomyLifecycle().run().savingOnTheWayOut)
             {
                 AutonomyReport.show(ui.frame(), report);
-                return;
+                return true;
             }
             ui.noteIfTheSetupWasNotTidied(report);
             String tidied = report == null || report.wasDeclined() ? "" : AutonomyReport.describe(report);
             if (!tidied.isEmpty()) ui.getModel().log(tidied);
+            return true;
         }
         catch (IOException e)
         {
-            JOptionPane.showMessageDialog(ui.frame(), String.valueOf(e.getMessage()));
+            if (!saveFailureSaid) JOptionPane.showMessageDialog(ui.frame(), String.valueOf(e.getMessage()));
+            return false;
         }
     }
 

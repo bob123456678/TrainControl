@@ -488,6 +488,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where tips, messages and log lines about home locomotives, among them the question for choosing one, named `Return Home` differently from its button when you used TrainControl in any language.
             - Fixed a bug where a page just made with `Combine Linked Pages` could be put back into autonomy when you clicked a finding on another page, or closed the window, before the new page had opened in the autonomy editor.
             - Fixed a bug where `Clear All Track Lengths` and the items like it did nothing after you answered `Yes` when you chose one just as another page was opening in the autonomy editor.
+            - Fixed a bug where a message said the configuration was imported, although it could not be saved, when you imported a configuration from the `Autonomy` menu.
         - Automation API
             - Fixed a bug where `Execute Timetable`, autonomy or a train sent by hand stopped with an error when a program that uses the Java API deleted a locomotive just as its journey was starting.
             - Fixed a bug where a locomotive deleted by a program that uses the Java API was put back on its starting point, so the saved autonomy setup could not be loaded, when the trains were stopped just as its journey was starting.
@@ -507,6 +508,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where clicking a route on the track diagram could run it as it was before you changed it, when you had used `Clear Local Locomotive Icon` or reset a locomotive's functions in `Locomotive Settings` just before.
             - Fixed a bug where the track diagram stayed empty until you pressed `Sync Database w/ Central Station` when you used `Clear Local Locomotive Icon` or reset a locomotive's functions in `Locomotive Settings` while no page was shown.
             - Fixed a bug where the track diagram jumped to another page when you used `Sync Database w/ Central Station` after a page before it was added or removed.
+            - Fixed a bug where a page was empty and autonomy was not loaded the next time you started TrainControl when you renamed or deleted the page while another program was using the layout's page list in the layout editor.
 * v3.1.7 [12/09/2026]
     - New Features
         - Autonomy
