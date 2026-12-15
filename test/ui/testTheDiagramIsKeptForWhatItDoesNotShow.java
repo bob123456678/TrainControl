@@ -1575,7 +1575,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
 
             SwingUtilities.invokeAndWait(() ->
             {
-                now.setPointName(renamed, name + " renamed");
+                now.stations().setPointName(renamed, name + " renamed");
                 ui.autonomySetupChanged();
             });
 
@@ -1586,7 +1586,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         {
             SwingUtilities.invokeAndWait(() ->
             {
-                now.setPointName(renamed, name);
+                now.stations().setPointName(renamed, name);
                 ui.autonomySetupChanged();
             });
 

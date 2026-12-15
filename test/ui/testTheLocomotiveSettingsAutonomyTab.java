@@ -106,7 +106,7 @@ public class testTheLocomotiveSettingsAutonomyTab
             if (departure != null) record.put("departureFunc", departure);
             if (arrival != null) record.put("arrivalFunc", arrival);
 
-            session.setPointProperty(square, "loc", record);
+            session.stations().setPointProperty(square, "loc", record);
 
             return null;
         });
@@ -177,7 +177,7 @@ public class testTheLocomotiveSettingsAutonomyTab
 
         assertEquals(values(), "6 true 3 null", "Save did not write the tab onto the train");
 
-        org.json.JSONObject record = Components.onTheEventThread(() -> (org.json.JSONObject) session.getPointProperty(square, "loc"));
+        org.json.JSONObject record = Components.onTheEventThread(() -> (org.json.JSONObject) session.stations().getPointProperty(square, "loc"));
 
         assertEquals(record.optInt("trainLength", -1), 6, "the setup's copy kept the old length: " + record);
         assertEquals(record.optBoolean("reversible", false), true, "the setup's copy kept the old reversible: " + record);
@@ -248,7 +248,7 @@ public class testTheLocomotiveSettingsAutonomyTab
 
             assertEquals(train.getDepartureFunc(), null, "MM2 kept a departure function it does not have");
 
-            org.json.JSONObject record = Components.onTheEventThread(() -> (org.json.JSONObject) session.getPointProperty(square, "loc"));
+            org.json.JSONObject record = Components.onTheEventThread(() -> (org.json.JSONObject) session.stations().getPointProperty(square, "loc"));
 
             assertFalse(record.has("departureFunc"), "the setup recorded a function MM2 does not have: " + record);
         }
@@ -489,7 +489,7 @@ public class testTheLocomotiveSettingsAutonomyTab
 
             assertNotNull(SettingsWindow.showing(), "a refused Save closed the window");
             assertEquals(values(), "5 false null null", "Save during a route wrote the train");
-            assertEquals(Components.onTheEventThread(() -> ((org.json.JSONObject) session.getPointProperty(square, "loc"))
+            assertEquals(Components.onTheEventThread(() -> ((org.json.JSONObject) session.stations().getPointProperty(square, "loc"))
                 .optInt("trainLength", -1)), Integer.valueOf(5), "Save during a route wrote the setup");
         }
         finally
@@ -656,7 +656,7 @@ public class testTheLocomotiveSettingsAutonomyTab
         final String was = "AU held name", name = "AU held renamed";
         final String configuration = session.getStore().getActiveConfiguration();
         final java.io.File file = configurationFile(configuration);
-        final Object excluded = Components.onTheEventThread(() -> session.getPointProperty(square, "excludedLocs"));
+        final Object excluded = Components.onTheEventThread(() -> session.stations().getPointProperty(square, "excludedLocs"));
         final Locomotive loc = model.newMFXLocomotive(was, 0xCEA);
         final String line = refused(configuration);
         final java.util.concurrent.atomic.AtomicInteger said = new java.util.concurrent.atomic.AtomicInteger();
@@ -742,7 +742,7 @@ public class testTheLocomotiveSettingsAutonomyTab
         final String doomed = "AU held doomed";
         final String configuration = session.getStore().getActiveConfiguration();
         final java.io.File file = configurationFile(configuration);
-        final Object excluded = Components.onTheEventThread(() -> session.getPointProperty(square, "excludedLocs"));
+        final Object excluded = Components.onTheEventThread(() -> session.stations().getPointProperty(square, "excludedLocs"));
         final String line = refused(configuration);
         final String yes = String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[0]);
         model.newMFXLocomotive(doomed, 0xCE3);
@@ -800,7 +800,7 @@ public class testTheLocomotiveSettingsAutonomyTab
     @Test
     public void testAnImportsRenameTheLockedSetupCannotTakeIsRefusedWithRetry() throws Exception
     {
-        final Object excluded = Components.onTheEventThread(() -> session.getPointProperty(square, "excludedLocs"));
+        final Object excluded = Components.onTheEventThread(() -> session.stations().getPointProperty(square, "excludedLocs"));
         final String configuration = session.getStore().getActiveConfiguration();
         final java.io.File file = configurationFile(configuration);
         final String line = refused(configuration);
@@ -884,7 +884,7 @@ public class testTheLocomotiveSettingsAutonomyTab
         final String configuration = session.getStore().getActiveConfiguration();
         final java.io.File file = configurationFile(configuration);
         final String was = "AU unbuilt was", name = "AU unbuilt renamed";
-        final Object excluded = Components.onTheEventThread(() -> session.getPointProperty(square, "excludedLocs"));
+        final Object excluded = Components.onTheEventThread(() -> session.stations().getPointProperty(square, "excludedLocs"));
         final String line = I18n.f("loc.ui.renameSetupNotUpdated", named(configuration), unbroken(name));
         model.newMFXLocomotive(was, 0xCF3);
 
@@ -1022,7 +1022,7 @@ public class testTheLocomotiveSettingsAutonomyTab
         model.newMFXLocomotive(doomed, 0xCEB);
         model.newMFXLocomotive(was, 0xCEC);
         final java.io.File file = configurationFile(configuration);
-        final Object excluded = Components.onTheEventThread(() -> session.getPointProperty(square, "excludedLocs"));
+        final Object excluded = Components.onTheEventThread(() -> session.stations().getPointProperty(square, "excludedLocs"));
 
         try
         {
@@ -1090,7 +1090,7 @@ public class testTheLocomotiveSettingsAutonomyTab
         final java.io.File file = configurationFile(session.getStore().getActiveConfiguration()),
             second = configurationFile("Zzz"), setupFile = new java.io.File(ui.localLayoutPath(),
             "config/autonomy/setup.json");
-        final Object excluded = Components.onTheEventThread(() -> session.getPointProperty(square, "excludedLocs"));
+        final Object excluded = Components.onTheEventThread(() -> session.stations().getPointProperty(square, "excludedLocs"));
         final byte[] setup = java.nio.file.Files.readAllBytes(setupFile.toPath());
         java.io.RandomAccessFile held = null;
         model.newMFXLocomotive(doomed, 0xCEB);
@@ -1169,7 +1169,7 @@ public class testTheLocomotiveSettingsAutonomyTab
         final String configuration = session.getStore().getActiveConfiguration();
         final String line = I18n.f("loc.ui.renameSetupNotUpdated", named(configuration), unbroken(name));
         final java.io.File file = configurationFile(configuration);
-        final Object excluded = Components.onTheEventThread(() -> session.getPointProperty(square, "excludedLocs"));
+        final Object excluded = Components.onTheEventThread(() -> session.stations().getPointProperty(square, "excludedLocs"));
         model.newMFXLocomotive(was, 0xCED);
 
         try
@@ -1216,7 +1216,7 @@ public class testTheLocomotiveSettingsAutonomyTab
     {
         final String was = "AU cancel was", name = "AU cancel renamed";
         final java.io.File file = configurationFile(session.getStore().getActiveConfiguration());
-        final Object excluded = Components.onTheEventThread(() -> session.getPointProperty(square, "excludedLocs"));
+        final Object excluded = Components.onTheEventThread(() -> session.stations().getPointProperty(square, "excludedLocs"));
         final java.lang.reflect.Field open = support.Reflect.field(TrainControlUI.class, "openEditor");
         final Object before = open.get(ui);
         final LayoutEditor[] editor = new LayoutEditor[1];
@@ -1275,7 +1275,7 @@ public class testTheLocomotiveSettingsAutonomyTab
     {
         final String a = "AU since one", b = "AU since one renamed", c = "AU since two", d = "AU since two renamed";
         final java.io.File file = configurationFile(session.getStore().getActiveConfiguration());
-        final Object excluded = Components.onTheEventThread(() -> session.getPointProperty(square, "excludedLocs"));
+        final Object excluded = Components.onTheEventThread(() -> session.stations().getPointProperty(square, "excludedLocs"));
         final String start = renameWarning();
         model.newMFXLocomotive(a, freeAddress(11000));
         model.newMFXLocomotive(c, freeAddress(11000));
@@ -1325,7 +1325,7 @@ public class testTheLocomotiveSettingsAutonomyTab
         final java.io.File file = configurationFile(configuration);
         final java.io.File layout = new java.io.File(ui.localLayoutPath());
         final java.io.File away = new java.io.File(layout.getPath() + "-away");
-        final Object excluded = Components.onTheEventThread(() -> session.getPointProperty(square, "excludedLocs"));
+        final Object excluded = Components.onTheEventThread(() -> session.stations().getPointProperty(square, "excludedLocs"));
 
         // No setup built and the folder unread this run, then read, then a setup built
         for (int k = 0; k < 3; k++)
@@ -1376,7 +1376,7 @@ public class testTheLocomotiveSettingsAutonomyTab
                 String after = new String(java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8);
                 assertTrue(after.contains(name) && !after.contains(was), "Retry did not write the new name, with the"
                     + " setup built: " + built);
-                if (built) assertTrue(String.valueOf(Components.onTheEventThread(() -> session.getPointProperty(square,
+                if (built) assertTrue(String.valueOf(Components.onTheEventThread(() -> session.stations().getPointProperty(square,
                     "excludedLocs"))).contains(name), "the setup built kept the old name in memory");
             }
             finally
@@ -1418,7 +1418,7 @@ public class testTheLocomotiveSettingsAutonomyTab
     {
         final String configuration = session.getStore().getActiveConfiguration();
         final String path = ui.localLayoutPath();
-        final Object excluded = Components.onTheEventThread(() -> session.getPointProperty(square, "excludedLocs"));
+        final Object excluded = Components.onTheEventThread(() -> session.stations().getPointProperty(square, "excludedLocs"));
         model.newMFXLocomotive(was, uid);
 
         try
@@ -1543,7 +1543,7 @@ public class testTheLocomotiveSettingsAutonomyTab
         final java.io.File file = configurationFile(configuration), second = configurationFile("Zzz"),
             setupFile = new java.io.File(ui.localLayoutPath(), "config/autonomy/setup.json");
         final byte[] setup = java.nio.file.Files.readAllBytes(setupFile.toPath());
-        final Object excluded = Components.onTheEventThread(() -> session.getPointProperty(square, "excludedLocs"));
+        final Object excluded = Components.onTheEventThread(() -> session.stations().getPointProperty(square, "excludedLocs"));
         final java.util.Locale language = I18n.getLocale();
         final String[] names = {"AU two named", "AU two named en", "AU two named de"};
         final String[] expected = {"the autonomy setups \u201c" + configuration + "\u201d and \u201cZzz\u201d",
@@ -1602,7 +1602,7 @@ public class testTheLocomotiveSettingsAutonomyTab
         final String[] was = {"AU split one", "AU split two"};
         final String[] names = {"AU Baureihe 103 137-6 Rheingold eins",
             "AU Baureihe 103 137-6 Rheingold zwei Fernverkehr"};
-        final Object excluded = Components.onTheEventThread(() -> session.getPointProperty(square, "excludedLocs"));
+        final Object excluded = Components.onTheEventThread(() -> session.stations().getPointProperty(square, "excludedLocs"));
         final java.io.File file = configurationFile(session.getStore().getActiveConfiguration());
         final java.util.Locale language = I18n.getLocale();
         final java.util.List<String> lines = new java.util.concurrent.CopyOnWriteArrayList<>();
@@ -1802,7 +1802,7 @@ public class testTheLocomotiveSettingsAutonomyTab
         final String configuration = session.getStore().getActiveConfiguration();
         final java.io.File file = configurationFile(configuration);
         final String question = I18n.t("ui.exitRenamesNotWritten"), retry = I18n.t("ui.exitSaveRetry");
-        final Object excluded = Components.onTheEventThread(() -> session.getPointProperty(square, "excludedLocs"));
+        final Object excluded = Components.onTheEventThread(() -> session.stations().getPointProperty(square, "excludedLocs"));
         final Locomotive loc = model.newMFXLocomotive(was, 0xCF6), other = model.newMFXLocomotive(gone, 0xCF7);
         final java.util.concurrent.atomic.AtomicInteger said = new java.util.concurrent.atomic.AtomicInteger();
         final java.util.List<String> logged = java.util.Collections.synchronizedList(new java.util.ArrayList<>());
@@ -2197,7 +2197,7 @@ public class testTheLocomotiveSettingsAutonomyTab
     {
         final String configuration = session.getStore().getActiveConfiguration();
         final java.io.File file = configurationFile(configuration);
-        final Object excluded = Components.onTheEventThread(() -> session.getPointProperty(square, "excludedLocs"));
+        final Object excluded = Components.onTheEventThread(() -> session.stations().getPointProperty(square, "excludedLocs"));
         final Locomotive loc = model.newMFXLocomotive(was, address);
 
         try
@@ -2366,7 +2366,7 @@ public class testTheLocomotiveSettingsAutonomyTab
     {
         Components.onTheEventThread(() ->
         {
-            session.setPointProperty(square, "excludedLocs", value);
+            session.stations().setPointProperty(square, "excludedLocs", value);
             if (save) session.getStore().save();
             return null;
         });

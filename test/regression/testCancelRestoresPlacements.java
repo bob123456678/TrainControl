@@ -116,7 +116,7 @@ public class testCancelRestoresPlacements
 
         TileKey sensor = new TileKey("main", 1, 1);
 
-        session.setPointName(sensor, "Bahnhof");
+        session.stations().setPointName(sensor, "Bahnhof");
         session.getStore().setStation(sensor, true);
         session.placeLocomotive(sensor, "BR 218");
 
@@ -305,7 +305,7 @@ public class testCancelRestoresPlacements
         org.json.JSONObject asOpened = afterSave.snapshotSetup();
 
         afterSave.beginEditSession();
-        afterSave.setPointName(new TileKey("main", 3, 1), "Somewhere");
+        afterSave.stations().setPointName(new TileKey("main", 3, 1), "Somewhere");
         afterSave.saveWithoutReconciling();
         afterSave.restoreSetup(asOpened);
         afterSave.endEditSession();
@@ -430,7 +430,7 @@ public class testCancelRestoresPlacements
 
         TileKey sensor = new TileKey("main", 1, 1);
 
-        session.setPointName(sensor, "Bahnhof");
+        session.stations().setPointName(sensor, "Bahnhof");
         session.getStore().setStation(sensor, true);
         session.placeLocomotive(sensor, "BR 218");
 

@@ -327,7 +327,7 @@ public class testWhereHisTrainsMayBeSent
             // STEP 3.
             standOn(other, leftPark, null);
 
-            standOn(his, tunnel, session.facingsFor(tunnel).get("Tunnel (southbound)"));
+            standOn(his, tunnel, session.stations().facingsFor(tunnel).get("Tunnel (southbound)"));
 
             // STEP 4.
             String blocked = I18n.f("autolayout.errorDestinationBlockedByPoint", "BottomMainAPre", "TunnelLeftPark");
@@ -457,7 +457,7 @@ public class testWhereHisTrainsMayBeSent
 
             boolean placeable = false;
 
-            for (String copy : session.facingsFor(station).keySet())
+            for (String copy : session.stations().facingsFor(station).keySet())
             {
                 Point point = railway().getPoint(copy);
 
@@ -963,7 +963,7 @@ public class testWhereHisTrainsMayBeSent
     {
         String copy = null;
 
-        for (Map.Entry<String, Side> each : session.facingsFor(square).entrySet())
+        for (Map.Entry<String, Side> each : session.stations().facingsFor(square).entrySet())
         {
             Point point = railway().getPoint(each.getKey());
 
@@ -978,7 +978,7 @@ public class testWhereHisTrainsMayBeSent
         }
 
         assertNotNull(copy, "precondition: " + name(square) + " has no copy to stand " + loc.getName() + " on facing "
-            + heading + ": " + session.facingsFor(square));
+            + heading + ": " + session.stations().facingsFor(square));
 
         final String onto = copy;
 
@@ -995,7 +995,7 @@ public class testWhereHisTrainsMayBeSent
 
         Point at = railway().getLocomotiveLocation(loc);
 
-        assertTrue(at != null && session.facingsFor(square).containsKey(at.getName()), "precondition: " + loc.getName()
+        assertTrue(at != null && session.stations().facingsFor(square).containsKey(at.getName()), "precondition: " + loc.getName()
             + " could not be stood on " + onto);
     }
 

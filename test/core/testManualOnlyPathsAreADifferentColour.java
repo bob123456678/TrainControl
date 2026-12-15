@@ -96,7 +96,7 @@ public class testManualOnlyPathsAreADifferentColour
     {
         // The session outlives this class in the same JVM under a battery; a station left marked as parking would
         // change what every later class sees.
-        if (session != null && parked != null) session.setAutoDestination(parked, true);
+        if (session != null && parked != null) session.stations().setAutoDestination(parked, true);
 
         // AND THE PREFERENCE GOES BACK, whatever happened above (`alwaysRun` covers a set-up that threw): an open
         // sandbox changes which railway the application opens the next time Adam starts it.
@@ -181,12 +181,12 @@ public class testManualOnlyPathsAreADifferentColour
         TileKey to = pair[1];
 
         parked = to;
-        session.setAutoDestination(to, false);
+        session.stations().setAutoDestination(to, false);
 
-        assertTrue(session.stationsAutonomyWillNotChoose().contains(to),
+        assertTrue(session.stations().stationsAutonomyWillNotChoose().contains(to),
             "the fixture did not take: " + to + " has to be a station autonomy will not choose");
 
-        assertFalse(session.stationsAutonomyWillNotChoose().contains(from),
+        assertFalse(session.stations().stationsAutonomyWillNotChoose().contains(from),
             "and the other end must be an ordinary one, or the two legs cannot be told apart");
 
         Map<TileKey, List<TileAnnotation.Trace>> traces = traceBetween(from, to);
@@ -251,7 +251,7 @@ public class testManualOnlyPathsAreADifferentColour
     {
         parked = pair[1];
 
-        session.setAutoDestination(parked, false);
+        session.stations().setAutoDestination(parked, false);
 
         return tested(pair);
     }
@@ -276,7 +276,7 @@ public class testManualOnlyPathsAreADifferentColour
     @org.testng.annotations.AfterMethod(alwaysRun = true)
     public void unpark()
     {
-        if (session != null && parked != null) session.setAutoDestination(parked, true);
+        if (session != null && parked != null) session.stations().setAutoDestination(parked, true);
 
         parked = null;
     }
@@ -364,7 +364,7 @@ public class testManualOnlyPathsAreADifferentColour
 
         String legend = escaped(org.traincontrol.util.I18n.t("autosetup.ui.testColorLegend"));
         String why = escaped(org.traincontrol.util.I18n.f("autosetup.ui.testNotAnAutoDestination",
-            session.describeTile(pair[1])));
+            session.stations().describeTile(pair[1])));
 
         String ordinary = said(tested(pair));
 
@@ -377,7 +377,7 @@ public class testManualOnlyPathsAreADifferentColour
             + toAParkedStation);
 
         assertTrue(toAParkedStation.contains(why), "the strip does not say why autonomy will not go to "
-            + session.describeTile(pair[1]) + ": " + toAParkedStation);
+            + session.stations().describeTile(pair[1]) + ": " + toAParkedStation);
     }
 
     private static String escaped(String text)
@@ -408,7 +408,7 @@ public class testManualOnlyPathsAreADifferentColour
 
         for (TileKey tile : reducer.getPoints().keySet())
         {
-            if (session.getStore().isStation(tile) && session.isAutoDestination(tile))
+            if (session.getStore().isStation(tile) && session.stations().isAutoDestination(tile))
             {
                 stations.add(tile);
             }

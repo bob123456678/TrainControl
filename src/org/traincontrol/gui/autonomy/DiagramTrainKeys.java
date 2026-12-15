@@ -253,7 +253,7 @@ public final class DiagramTrainKeys
                 onto.facingOf(placing.getName(), running), null)) : onto.copyWithNoFacing(aimed, running);
 
             point = kept != null ? kept : firstToSendFrom(aimed, point);
-            this.facingAtTheLanding = anyWayOut ? onto.facingsFor(aimed).get(point.getName()) : null;
+            this.facingAtTheLanding = anyWayOut ? onto.stations().facingsFor(aimed).get(point.getName()) : null;
         }
         else
         {
@@ -282,7 +282,7 @@ public final class DiagramTrainKeys
             }
             else if (this.cutFacing != null && placing == this.cutLocomotive && stillLifted
                 && ui.getAutonomySession() != null
-                && ui.getAutonomySession().facingsFor(aimed).containsValue(this.cutFacing))
+                && ui.getAutonomySession().stations().facingsFor(aimed).containsValue(this.cutFacing))
             {
                 this.facingAtTheLanding = this.cutFacing;
             }
@@ -296,12 +296,12 @@ public final class DiagramTrainKeys
         // The build's sides, which the model reads too (OB-182): the geometric answer names where the neighboring
         // POINT lies, and a reduced run turns corners.  `StandingTrains.entrySideOf` is what both writes and the walk read.
             mayTurnHere(aimed) && !dropping, ui.dialogParent(),
-            ui.getAutonomySession() == null ? null : ui.getAutonomySession().unbarredArrivalSides(aimed));
+            ui.getAutonomySession() == null ? null : ui.getAutonomySession().stations().unbarredArrivalSides(aimed));
 
         if (!dropping && this.tailAtTheLanding == null && ArrivalSidePrompt.wouldAsk(
             ui.getModel() == null ? null : ui.getModel().getAutoLayout(), point,
             mayTurnHere(aimed), ui.getAutonomySession() == null
-                ? null : ui.getAutonomySession().unbarredArrivalSides(aimed)))
+                ? null : ui.getAutonomySession().stations().unbarredArrivalSides(aimed)))
         {
             return true;
         }
@@ -312,13 +312,13 @@ public final class DiagramTrainKeys
 
         if (mayTurnHere(aimed) && ui.getAutonomySession() != null)
         {
-            java.util.Collection<TilePorts.Side> canHold = ui.getAutonomySession().facingsFor(aimed).values();
+            java.util.Collection<TilePorts.Side> canHold = ui.getAutonomySession().stations().facingsFor(aimed).values();
 
             if (!dropping && !keepHeading && FacingPrompt.wouldAsk(canHold))
             {
                 // Named as the square: a copy's name states a heading, which is what this asks.
                 this.facingChosenAtTheLanding = FacingPrompt.forPlacement(
-                    canHold, this.facingAtTheLanding, ui.getAutonomySession().baseNameOf(point.getName()),
+                    canHold, this.facingAtTheLanding, ui.getAutonomySession().stations().baseNameOf(point.getName()),
                     ui.dialogParent());
 
                 if (this.facingChosenAtTheLanding == null) return true;
@@ -441,7 +441,7 @@ public final class DiagramTrainKeys
     private boolean mayTurnHere(TileGraph.TileKey tile)
     {
         return ui.getAutonomySession() != null && tile != null
-            && ui.getAutonomySession().isMayTurn(tile);
+            && ui.getAutonomySession().stations().isMayTurn(tile);
     }
 
     /** The copy of a square a train facing this way stands on, preferring one that does not turn it; null if none. */

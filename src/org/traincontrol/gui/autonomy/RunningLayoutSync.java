@@ -393,7 +393,7 @@ public final class RunningLayoutSync
             {
                 try
                 {
-                    setup.setPointProperty(square, "arrivedAlong", new JSONArray(was[2]));
+                    setup.stations().setPointProperty(square, "arrivedAlong", new JSONArray(was[2]));
                 }
                 catch (JSONException notARoad)
                 {

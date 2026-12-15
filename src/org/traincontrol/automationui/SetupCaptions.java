@@ -106,7 +106,7 @@ public final class SetupCaptions
 
     private boolean isUnnamedAndSwitchedOff(TileKey station)
     {
-        if (!Boolean.FALSE.equals(owner.getPointProperty(station, "active"))) return false;
+        if (!Boolean.FALSE.equals(owner.stations().getPointProperty(station, "active"))) return false;
 
         String named = owner.store.getPointName(station);
 

@@ -154,7 +154,7 @@ public final class LiveSetupMenus
     /** A square's heading, as the editor's menu heads it. */
     public String heading(TileGraph.TileKey tile)
     {
-        return liveSetupPanel() == null ? ui.getAutonomySession().describeTile(tile)
+        return liveSetupPanel() == null ? ui.getAutonomySession().stations().describeTile(tile)
             : autonomyTileMenus.menuHeading(tile);
     }
 

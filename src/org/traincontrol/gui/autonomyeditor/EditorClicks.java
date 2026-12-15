@@ -286,7 +286,7 @@ final class EditorClicks
         TileKey target = panel.annotations.leaderOf(tile);
 
         // An s88 square's click opens Station Settings (OB-472); nor a link, nor stationless track (OB-353)
-        if (panel.session.isSensorSquare(target) || isALink(target) || panel.session.checks().reachesNoStation(target)) return false;
+        if (panel.session.stations().isSensorSquare(target) || isALink(target) || panel.session.checks().reachesNoStation(target)) return false;
 
         Map<RouteId, TilePorts.Route> routes = panel.session.directions().getRoutes(target);
 
@@ -304,7 +304,7 @@ final class EditorClicks
     /** Whether a click here only opens Station Settings, a read, which a run does not stop (OB-472). */
     private boolean clickOnlyOpens(TileKey tile)
     {
-        return panel.session.isSensorSquare(panel.annotations.leaderOf(tile));
+        return panel.session.stations().isSensorSquare(panel.annotations.leaderOf(tile));
     }
 
     /** Whether a square is a link, which has no direction of its own. */

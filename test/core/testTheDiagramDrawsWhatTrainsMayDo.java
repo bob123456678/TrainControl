@@ -230,7 +230,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
 
         session.open(Arrays.asList(page));
         session.initialize("OB-361 end of the track");
-        session.setStation(new TileKey("main", 1, 1), true);
+        session.stations().setStation(new TileKey("main", 1, 1), true);
 
         TileKey leader = session.directions().runLeaders().get(new TileKey("main", 3, 1));
 
@@ -276,7 +276,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
 
         session.open(Arrays.asList(page));
         session.initialize("RSA75-C1");
-        session.setStation(new TileKey("main", 1, 1), true);
+        session.stations().setStation(new TileKey("main", 1, 1), true);
 
         TileKey leader = session.directions().runLeaders().get(new TileKey("main", 3, 1));
 
@@ -685,7 +685,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
         namedStationInSession(station, "Platform");
         session.rebuild();
 
-        final List<Side> ways = session.arrivalSides(station);
+        final List<Side> ways = session.stations().arrivalSides(station);
 
         assertTrue(ways.size() > 1, "precondition: the station has fewer than two ways in");
 
@@ -703,7 +703,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
 
             for (Set<Side> barred : Arrays.asList(java.util.EnumSet.noneOf(Side.class), java.util.EnumSet.of(ways.get(0))))
             {
-                session.setBarredArrivals(station, barred);
+                session.stations().setBarredArrivals(station, barred);
 
                 javax.swing.SwingUtilities.invokeAndWait(() ->
                 {
@@ -719,7 +719,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
             assertEquals(drawn.get(1).size(), ways.size(), "control: with a side barred the Arrivals view does not mark"
                 + " every way in");
 
-            assertEquals(session.arrivalSides(station), ways, "the station no longer offers every side to bar");
+            assertEquals(session.stations().arrivalSides(station), ways, "the station no longer offers every side to bar");
         }
         finally
         {
@@ -929,7 +929,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
         session.open(Arrays.asList(page));
         session.initialize(configuration);
 
-        for (int x : new int[] {1, 6}) session.setStation(new TileKey("main", x, 1), true);
+        for (int x : new int[] {1, 6}) session.stations().setStation(new TileKey("main", x, 1), true);
 
         List<TileKey> run = new ArrayList<>();
 
@@ -973,7 +973,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
             "control: an ordinary plain sensor already carries a badge on the running diagram, so "
             + "this fixture cannot show what switching one off adds.  Got: " + open);
 
-        session.setPointProperty(plain, "active", Boolean.FALSE);
+        session.stations().setPointProperty(plain, "active", Boolean.FALSE);
 
         session.rebuild();
 
@@ -1015,7 +1015,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
         // BASE name `pointNameForTile` gives.  It catches a fixture that ships the square already inactive, which would
         // make the whole test vacuous.
         java.util.List<String> beforeAnything =
-            session.pointNamesFor(session.pointNameForTile(plain));
+            session.stations().pointNamesFor(session.stations().pointNameForTile(plain));
 
         assertFalse(beforeAnything.isEmpty(), "the square emitted no Points to begin with");
 
@@ -1026,18 +1026,18 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
                 + "it off, so this fixture cannot show the flag arriving");
         }
 
-        session.setPointProperty(plain, "active", Boolean.FALSE);
+        session.stations().setPointProperty(plain, "active", Boolean.FALSE);
 
         session.rebuild();
 
-        String name = session.pointNameForTile(plain);
+        String name = session.stations().pointNameForTile(plain);
 
         assertNotNull(name, "the square stopped being a Point when it was switched off");
 
         // EVERY COPY OF IT, not just one: a square with track on both sides is emitted once per arrival side, and a
         // train barred from one side and admitted from the other is a square half switched off, which neither the menu
         // nor the cross can express.
-        java.util.List<String> copies = session.pointNamesFor(name);
+        java.util.List<String> copies = session.stations().pointNamesFor(name);
 
         // TWO, not one: a fixture that emits one satisfies the loop below while testing nothing it is written for.
         assertTrue(copies.size() >= 2,
@@ -1179,8 +1179,8 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
         {
             org.json.JSONObject edge = (org.json.JSONObject) o;
 
-            Set<TileKey> ends = new LinkedHashSet<>(Arrays.asList(session.tileForPointName(edge.getString("start")),
-                session.tileForPointName(edge.getString("end"))));
+            Set<TileKey> ends = new LinkedHashSet<>(Arrays.asList(session.stations().tileForPointName(edge.getString("start")),
+                session.stations().tileForPointName(edge.getString("end"))));
 
             assertFalse(ends.contains(curve) && (ends.contains(north) || ends.contains(west)), "a train on the arc"
                 + " without the contact still stops at the station, where no sensor can see it: " + edge);
@@ -1196,8 +1196,8 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
             {
                 org.json.JSONObject lock = locks.getJSONObject(i);
 
-                assertFalse(curve.equals(session.tileForPointName(lock.getString("start")))
-                    || curve.equals(session.tileForPointName(lock.getString("end"))), "the way past on the other arc is"
+                assertFalse(curve.equals(session.stations().tileForPointName(lock.getString("start")))
+                    || curve.equals(session.stations().tileForPointName(lock.getString("end"))), "the way past on the other arc is"
                     + " locked against the station's own track, though a train on one arc does not stand on the other: "
                     + edge);
             }
@@ -1226,9 +1226,9 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
 
             TileKey curve = onMain(2, 2);
 
-            session.setStation(curve, true);
+            session.stations().setStation(curve, true);
 
-            assertEquals(new LinkedHashSet<>(session.arrivalSides(curve)),
+            assertEquals(new LinkedHashSet<>(session.stations().arrivalSides(curve)),
                 new LinkedHashSet<>(contactRoadOnTheArt(page.getComponent(2, 2), orientation)), "a double-curve station"
                 + " turned " + orientation + " is arrived at by other sides than its curve with the contact");
         }
@@ -1281,16 +1281,16 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
         // Straight to the file: the session's own save drops sides that no longer exist
         AutonomySession reopened = reopenedAfter(page, curve ->
         {
-            session.setStation(curve, true);
+            session.stations().setStation(curve, true);
             session.getStore().setBarredArrivals(curve, java.util.EnumSet.of(Side.W));
         });
 
         TileKey curve = onMain(2, 2);
 
-        assertTrue(reopened.getBarredArrivals(curve).isEmpty(), "the bar on the curve without the contact is still"
-            + " counted: " + reopened.getBarredArrivals(curve));
+        assertTrue(reopened.stations().getBarredArrivals(curve).isEmpty(), "the bar on the curve without the contact is still"
+            + " counted: " + reopened.stations().getBarredArrivals(curve));
 
-        assertEquals(new LinkedHashSet<>(reopened.arrivalSides(curve)), contact, "the station's ways in are not its"
+        assertEquals(new LinkedHashSet<>(reopened.stations().arrivalSides(curve)), contact, "the station's ways in are not its"
             + " contact curve's");
 
         assertEquals(said(reopened, "arrivalOffTheContact"), 1, "the load does not say the bar is ignored");
@@ -1309,11 +1309,11 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
     {
         AutonomySession reopened = reopenedAfter(doubleCurveCrossroads(0), curve ->
         {
-            session.setStation(curve, true);
-            session.setWhichTrains(curve, Side.E, false, AutonomySession.WhichTrains.WHITELIST, Arrays.asList("Kept"));
-            session.setWhichTrains(curve, Side.W, false, AutonomySession.WhichTrains.WHITELIST, Arrays.asList("Somebody"));
+            session.stations().setStation(curve, true);
+            session.stations().setWhichTrains(curve, Side.E, false, AutonomySession.WhichTrains.WHITELIST, Arrays.asList("Kept"));
+            session.stations().setWhichTrains(curve, Side.W, false, AutonomySession.WhichTrains.WHITELIST, Arrays.asList("Somebody"));
 
-            assertTrue(session.hasTrainsBySide(curve), "precondition: the station has no trains listed by side");
+            assertTrue(session.stations().hasTrainsBySide(curve), "precondition: the station has no trains listed by side");
         });
 
         TileKey curve = onMain(2, 2);
@@ -1325,11 +1325,11 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
 
         reopened.save();
 
-        Object rows = reopened.getPointProperty(curve, org.traincontrol.automation.Point.TRAINS_BY_SIDE);
+        Object rows = reopened.stations().getPointProperty(curve, org.traincontrol.automation.Point.TRAINS_BY_SIDE);
 
-        assertNotEquals(reopened.getTrainList(curve, Side.W, false), Arrays.asList("Somebody"), "the save keeps the"
+        assertNotEquals(reopened.stations().getTrainList(curve, Side.W, false), Arrays.asList("Somebody"), "the save keeps the"
             + " trains listed by the curve without the contact: " + rows);
-        assertEquals(reopened.getTrainList(curve, Side.E, false), Arrays.asList("Kept"), "the save drops the trains"
+        assertEquals(reopened.stations().getTrainList(curve, Side.E, false), Arrays.asList("Kept"), "the save drops the trains"
             + " listed by the contact curve: " + rows);
     }
 
@@ -1345,8 +1345,8 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
     {
         AutonomySession reopened = reopenedAfter(doubleCurveCrossroads(0), curve ->
         {
-            session.setPointProperty(curve, "active", Boolean.FALSE);
-            session.setWhichTrains(curve, Side.W, true, AutonomySession.WhichTrains.WHITELIST, Arrays.asList("Somebody"));
+            session.stations().setPointProperty(curve, "active", Boolean.FALSE);
+            session.stations().setWhichTrains(curve, Side.W, true, AutonomySession.WhichTrains.WHITELIST, Arrays.asList("Somebody"));
         });
 
         assertEquals(reopened.migration().takeSquaresBroughtToTheirArrows(), Arrays.asList(sentence(reopened, "listsOffTheContact"),
@@ -1373,7 +1373,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
 
         assertFalse(contactRoadOnTheArt(page.getComponent(2, 2), 0).contains(Side.W), "precondition: the west side is on"
             + " the contact's curve");
-        assertTrue(reopenedAfter(page, curve -> session.setPointProperty(curve, "active", Boolean.FALSE))
+        assertTrue(reopenedAfter(page, curve -> session.stations().setPointProperty(curve, "active", Boolean.FALSE))
             .migration().takeSquaresBroughtToTheirArrows().isEmpty(), "out of service is said for a dead-end other curve");
     }
 
@@ -1388,7 +1388,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
     {
         AutonomySession reopened = reopenedAfter(doubleCurveCrossroads(0), curve ->
         {
-            session.setStation(curve, true);
+            session.stations().setStation(curve, true);
             try
             {
                 session.getStore().createConfiguration("B", null);
@@ -1398,8 +1398,8 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
                 throw new java.io.UncheckedIOException(e);
             }
             session.getStore().setActiveConfiguration("B");
-            session.setStation(curve, true);
-            session.setWhichTrains(curve, Side.W, false, AutonomySession.WhichTrains.WHITELIST, Arrays.asList("Somebody"));
+            session.stations().setStation(curve, true);
+            session.stations().setWhichTrains(curve, Side.W, false, AutonomySession.WhichTrains.WHITELIST, Arrays.asList("Somebody"));
             session.getStore().setActiveConfiguration("older");
         });
 
@@ -1410,7 +1410,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
         reopened.save();
 
         assertEquals(said(reopened, "arrivalOffTheContact"), 1, "B's list on the curve without the contact was dropped"
-            + " by its save with nothing said: " + reopened.getPointProperty(onMain(2, 2),
+            + " by its save with nothing said: " + reopened.stations().getPointProperty(onMain(2, 2),
             org.traincontrol.automation.Point.TRAINS_BY_SIDE));
     }
 
@@ -1440,7 +1440,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
 
         reopened.getStore().createConfiguration("B", null);
         reopened.getStore().setActiveConfiguration("B");
-        reopened.setPointProperty(onMain(2, 2), "active", Boolean.FALSE);
+        reopened.stations().setPointProperty(onMain(2, 2), "active", Boolean.FALSE);
         reopened.getStore().setActiveConfiguration("older");
         withoutTheWindow(reopened, logged).setActiveConfiguration("B");
 
@@ -1565,8 +1565,8 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
     {
         return reopenedAfter(doubleCurveCrossroads(0), curve ->
         {
-            session.setStation(curve, true);
-            session.setWhichTrains(curve, Side.W, false, AutonomySession.WhichTrains.WHITELIST, Arrays.asList("Somebody"));
+            session.stations().setStation(curve, true);
+            session.stations().setWhichTrains(curve, Side.W, false, AutonomySession.WhichTrains.WHITELIST, Arrays.asList("Somebody"));
         });
     }
 
@@ -1607,7 +1607,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
     /** The `autosetup.log.` sentence of this name for the double curve at 2,2. */
     private static String sentence(AutonomySession reopened, String name)
     {
-        return org.traincontrol.util.I18n.f("autosetup.log." + name, reopened.describeTile(new TileKey("main", 2, 2)),
+        return org.traincontrol.util.I18n.f("autosetup.log." + name, reopened.stations().describeTile(new TileKey("main", 2, 2)),
             "2,2", "main");
     }
 
@@ -1631,7 +1631,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
 
             TileKey curve = onMain(2, 2);
 
-            session.setStation(curve, true);
+            session.stations().setStation(curve, true);
 
             Set<Side> contact = contactRoadOnTheArt(page.getComponent(2, 2), orientation);
 
@@ -1802,12 +1802,12 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
     {
         TileKey curve = onMain(2, 2);
 
-        session.setStation(curve, true);
+        session.stations().setStation(curve, true);
 
         for (Side side : Side.values())
         {
-            session.setStation(curve.beside(side), true);
-            session.setPointFlag(curve.beside(side), org.traincontrol.automationui.AutonomyBuilder.CAN_REVERSE, true);
+            session.stations().setStation(curve.beside(side), true);
+            session.stations().setPointFlag(curve.beside(side), org.traincontrol.automationui.AutonomyBuilder.CAN_REVERSE, true);
         }
 
         return curve;
@@ -1943,13 +1943,13 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
         session.rebuild();
 
         java.util.List<org.traincontrol.automationui.TilePorts.Side> ways =
-            session.arrivalSides(station);
+            session.stations().arrivalSides(station);
 
         assertTrue(ways.size() > 1,
             "precondition: the station has fewer than two ways in, so barring one leaves nothing to "
             + "draw a chevron about");
 
-        session.setBarredArrivals(station,
+        session.stations().setBarredArrivals(station,
             new java.util.LinkedHashSet<>(Arrays.asList(ways.get(0))));
 
         session.rebuild();
@@ -2081,7 +2081,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
         final TileKey unnamed = onMain(5, 1);
         final TileKey named = onMain(1, 1);
 
-        session.setPointName(named, "North Yard");
+        session.stations().setPointName(named, "North Yard");
 
         final List<String[]> asked = new java.util.ArrayList<>();
         final java.util.LinkedList<String> answers = new java.util.LinkedList<>();
@@ -2395,11 +2395,11 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
         final TileKey square = onMain(3, 1);
         final RouteId road = session.directions().getRoutes(square).keySet().iterator().next();
 
-        assertTrue(session.isSensorSquare(square), "precondition: the square at main 3,1 is not an s88 square");
+        assertTrue(session.stations().isSensorSquare(square), "precondition: the square at main 3,1 is not an s88 square");
 
         for (Boolean active : new Boolean[] {null, Boolean.FALSE})
         {
-            session.setPointProperty(square, "active", active);
+            session.stations().setPointProperty(square, "active", active);
 
             for (Direction way : new Direction[] {Direction.BOTH, Direction.TOWARD_A})
             {
@@ -2427,7 +2427,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
 
         TileKey station = onMain(3, 1);
 
-        session.setStation(station, true);
+        session.stations().setStation(station, true);
 
         TileAnnotation drawn = session.directions().staticAnnotations(java.util.Collections.singleton(station), true, true).get(station);
 

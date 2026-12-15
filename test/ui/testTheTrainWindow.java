@@ -292,7 +292,7 @@ public class testTheTrainWindow
 
         assertFalse(StationDoors.showsTheTrainTab(open), "precondition: Station Settings opened on its Train tab");
 
-        fromTheEditorsMenu(panel, full, I18n.f("autosetup.ui.menuChangeTrainAt", session.describeTile(full)));
+        fromTheEditorsMenu(panel, full, I18n.f("autosetup.ui.menuChangeTrainAt", session.stations().describeTile(full)));
 
         assertSame(StationDoors.showing(StationSettingsWindow.class), open, "Change Train at did not bring forward the"
             + " Station Settings already open");
@@ -987,7 +987,7 @@ public class testTheTrainWindow
             assertEquals(session.getLocomotiveNameAt(square), setupTrain, "precondition: the setup no longer has its train here");
 
             Mouse.choose(AskingWindows.itemOf(AskingWindows.menuOn(ui, ui, square),
-                I18n.f("autosetup.ui.menuChangeTrainAt", session.describeTile(square))));
+                I18n.f("autosetup.ui.menuChangeTrainAt", session.stations().describeTile(square))));
 
             Components.settle();
 
@@ -1142,7 +1142,7 @@ public class testTheTrainWindow
             {
                 final TileKey square = support.StandingTrain.squareNamed(session, each[0]);
 
-                assertEquals(Components.onTheEventThread(() -> session.unbarredArrivalSides(square)).toString(),
+                assertEquals(Components.onTheEventThread(() -> session.stations().unbarredArrivalSides(square)).toString(),
                     "[" + each[1] + "]", "precondition: " + each[0] + "'s ways in have changed");
 
                 Components.onTheEventThread(() -> { session.placeLocomotive(square, null); return null; });
@@ -1255,7 +1255,7 @@ public class testTheTrainWindow
             final TileKey standing = square;
 
             Mouse.choose(AskingWindows.itemOf(AskingWindows.menuOn(ui, ui, standing),
-                I18n.f("autosetup.ui.menuChangeTrainAt", session.describeTile(standing))));
+                I18n.f("autosetup.ui.menuChangeTrainAt", session.stations().describeTile(standing))));
 
             Components.settle();
 
@@ -1338,7 +1338,7 @@ public class testTheTrainWindow
     private static StationSettingsWindow theDiagramsTrainWindow(TileKey square) throws Exception
     {
         Mouse.choose(AskingWindows.itemOf(AskingWindows.menuOn(ui, ui, square),
-            I18n.f("autosetup.ui.menuChangeTrainAt", session.describeTile(square))));
+            I18n.f("autosetup.ui.menuChangeTrainAt", session.stations().describeTile(square))));
 
         Components.settle();
 
@@ -2057,7 +2057,7 @@ public class testTheTrainWindow
         JPopupMenu menu = Components.onTheEventThread(() -> panel.buildTileMenu(square, null));
 
         for (String item : new String[] {I18n.t("autosetup.ui.menuStationSettings"),
-            I18n.f("autosetup.ui.menuChangeTrainAt", session.describeTile(square)),
+            I18n.f("autosetup.ui.menuChangeTrainAt", session.stations().describeTile(square)),
             I18n.f("layout.ui.menuRemoveLocomotive", train), I18n.f("autolayout.ui.menuLocomotiveActive", train)})
         {
             assertNotNull(Components.withText(menu, item), "the editor's menu has no \"" + item + "\"");
@@ -2100,7 +2100,7 @@ public class testTheTrainWindow
 
         for (String item : new String[] {I18n.f("layout.ui.menuRemoveLocomotive", train),
             I18n.f("layout.ui.menuPlaceLocomotive", active), I18n.t("autosetup.ui.menuStationSettings"),
-            I18n.f("autosetup.ui.menuChangeTrainAt", session.describeTile(full))})
+            I18n.f("autosetup.ui.menuChangeTrainAt", session.stations().describeTile(full))})
         {
             assertTrue(AskingWindows.hasItem(onTheTrain, item), "the diagram's menu over a train has no \"" + item + "\"");
         }
@@ -2155,7 +2155,7 @@ public class testTheTrainWindow
 
         Mouse.closeMenus();
 
-        assertEquals(groups.get(0), java.util.Arrays.asList(session.describeTile(full),
+        assertEquals(groups.get(0), java.util.Arrays.asList(session.stations().describeTile(full),
             I18n.t("autosetup.ui.menuStationSettings")), "the menu does not start with the station's name and Station"
             + " Settings...: " + groups);
 
@@ -2175,7 +2175,7 @@ public class testTheTrainWindow
         int hand = groups.get(2).get(0).equals(said("autolayout.ui.menuSendTo", train)) ? 3 : 2;
 
         assertEquals(groups.subList(hand, groups.size()), java.util.Arrays.asList(
-            java.util.Arrays.asList(said("autosetup.ui.menuChangeTrainAt", session.describeTile(full)),
+            java.util.Arrays.asList(said("autosetup.ui.menuChangeTrainAt", session.stations().describeTile(full)),
                 said("layout.ui.menuPlaceLocomotive", active), said("layout.ui.menuRemoveLocomotive", train),
                 said("autolayout.ui.menuEditLocomotive", train)),
             java.util.Collections.singletonList(I18n.t("autosetup.ui.menuAutonomySetup")),
@@ -2223,7 +2223,7 @@ public class testTheTrainWindow
         expected.put("blank", java.util.Arrays.asList(atRest));
         expected.put("running, over a train", java.util.Arrays.asList(headed(full, settings),
             java.util.Collections.singletonList(said("autolayout.ui.menuLocomotiveActive", train)), java.util.Arrays.asList(
-            said("autosetup.ui.menuChangeTrainAt", session.describeTile(full)), said("autolayout.ui.menuEditLocomotive", train)),
+            said("autosetup.ui.menuChangeTrainAt", session.stations().describeTile(full)), said("autolayout.ui.menuEditLocomotive", train)),
             java.util.Collections.singletonList(I18n.t("autolayout.ui.menuStopAutonomyGracefully"))));
 
         for (Map.Entry<String, TileKey> each : new java.util.LinkedHashMap<String, TileKey>()
@@ -2568,7 +2568,7 @@ public class testTheTrainWindow
 
         java.util.List<String> shape = shape(menu);
 
-        assertEquals(shape, java.util.Arrays.asList("(heading) " + session.describeTile(full), "----",
+        assertEquals(shape, java.util.Arrays.asList("(heading) " + session.stations().describeTile(full), "----",
             "(heading) " + I18n.t("autosetup.ui.menuEditorIsOpen"), I18n.t("autosetup.ui.menuGoToOpenEditor")),
             "with an editor open, the diagram's menu is not its name, the line and the way to the editor");
 
@@ -2641,7 +2641,7 @@ public class testTheTrainWindow
     {
         java.util.List<String> out = new java.util.ArrayList<>();
 
-        out.add(session.describeTile(square));
+        out.add(session.stations().describeTile(square));
         out.addAll(items);
 
         return out;
@@ -2843,7 +2843,7 @@ public class testTheTrainWindow
             "Change Arrived From is not the last of the train's own items: " + groups);
 
         assertEquals(groups.get(groups.indexOf(own) + 1), java.util.Arrays.asList(
-            said("autosetup.ui.menuChangeTrainAt", session.describeTile(full)),
+            said("autosetup.ui.menuChangeTrainAt", session.stations().describeTile(full)),
             said("layout.ui.menuPlaceLocomotive", active), said("layout.ui.menuRemoveLocomotive", train)),
             "Change Train at, Place and Remove do not follow the train's own items as a group: " + groups);
     }
@@ -2903,7 +2903,7 @@ public class testTheTrainWindow
 
         Components.onTheEventThread(() ->
         {
-            session.setBarredArrivals(sensor, new java.util.HashSet<>(session.arrivalSides(sensor)));
+            session.stations().setBarredArrivals(sensor, new java.util.HashSet<>(session.stations().arrivalSides(sensor)));
             ui.rebuildRunningLayoutFromSetup(false, new java.util.LinkedHashSet<>(session.placementsAutonomyWillWrite().values()));
 
             return null;
@@ -3054,7 +3054,7 @@ public class testTheTrainWindow
 
         for (String item : new String[] {I18n.f("autolayout.ui.menuEditLocomotive", train),
             I18n.f("layout.ui.menuPlaceLocomotive", ui.getActiveLoc().getName()),
-            I18n.f("autosetup.ui.menuChangeTrainAt", session.describeTile(full))})
+            I18n.f("autosetup.ui.menuChangeTrainAt", session.stations().describeTile(full))})
         {
             assertTrue(AskingWindows.hasItem(menu, item), "the diagram's menu over a train has no \"" + item + "\"");
         }
@@ -3221,7 +3221,7 @@ public class testTheTrainWindow
         both.retainAll(inRunning);
 
         for (String item : new String[] {said("autolayout.ui.menuLocomotiveActive", train),
-            I18n.t("autosetup.ui.menuStationSettings"), said("autosetup.ui.menuChangeTrainAt", session.describeTile(full)),
+            I18n.t("autosetup.ui.menuStationSettings"), said("autosetup.ui.menuChangeTrainAt", session.stations().describeTile(full)),
             said("autolayout.ui.menuEditLocomotive", train)})
         {
             assertTrue(both.contains(item), "precondition: \"" + item + "\" is not on both menus: " + atRest + " and "
@@ -3369,7 +3369,7 @@ public class testTheTrainWindow
             "the diagram's menu offers to place the train already standing there");
         assertTrue(AskingWindows.hasItem(menu, I18n.f("autolayout.ui.menuEditLocomotive", train)),
             "the diagram's menu lost Edit Locomotive... with its own train selected");
-        assertTrue(AskingWindows.hasItem(menu, I18n.f("autosetup.ui.menuChangeTrainAt", session.describeTile(full))),
+        assertTrue(AskingWindows.hasItem(menu, I18n.f("autosetup.ui.menuChangeTrainAt", session.stations().describeTile(full))),
             "the diagram's menu lost the train window with its own train selected");
 
         Mouse.closeMenus();
@@ -3419,7 +3419,7 @@ public class testTheTrainWindow
 
         assertFalse(offersEdit(menu),
             "the editor's menu offers Edit Locomotive...");
-        assertNotNull(Components.withText(menu, I18n.f("autosetup.ui.menuChangeTrainAt", session.describeTile(square))),
+        assertNotNull(Components.withText(menu, I18n.f("autosetup.ui.menuChangeTrainAt", session.stations().describeTile(square))),
             "the editor's menu has no train window");
     }
 
@@ -3509,7 +3509,7 @@ public class testTheTrainWindow
     {
         org.traincontrol.automation.Layout railway = model.getAutoLayout();
 
-        org.traincontrol.automation.Point copy = railway.getPoint(session.facingsFor(tunnel).keySet().iterator().next());
+        org.traincontrol.automation.Point copy = railway.getPoint(session.stations().facingsFor(tunnel).keySet().iterator().next());
 
         org.traincontrol.gui.autonomy.TailCrossedPrompt.Choice tunnelPre = org.traincontrol.gui.autonomy.TailCrossedPrompt
             .choicesFor(railway, copy, "N", 5, null).stream()
@@ -4110,24 +4110,24 @@ public class testTheTrainWindow
 
             final TileKey sq = each;
 
-            Components.onTheEventThread(() -> { session.setStation(sq, true); ui.rebuildRunningLayoutFromSetup(); return null; });
+            Components.onTheEventThread(() -> { session.stations().setStation(sq, true); ui.rebuildRunningLayoutFromSetup(); return null; });
 
             Components.settle();
 
-            if (session.unbarredArrivalSides(each).size() >= 2 && aFreeCopyOf(each) != null)
+            if (session.stations().unbarredArrivalSides(each).size() >= 2 && aFreeCopyOf(each) != null)
             {
                 two = each;
                 break;
             }
 
-            Components.onTheEventThread(() -> { session.setStation(sq, false); return null; });
+            Components.onTheEventThread(() -> { session.stations().setStation(sq, false); return null; });
         }
 
         assertNotNull(two, "precondition: no plain sensor on " + PAGE + " makes a station with two sides");
 
         final TileKey square = two;
         final String name = aTrainNotPlaced();
-        final java.util.List<org.traincontrol.automationui.TilePorts.Side> sides = session.unbarredArrivalSides(square);
+        final java.util.List<org.traincontrol.automationui.TilePorts.Side> sides = session.stations().unbarredArrivalSides(square);
 
         try
         {
@@ -4389,7 +4389,7 @@ public class testTheTrainWindow
         final java.lang.reflect.Method changed = Reflect.method(AutonomyEditorPanel.class, "setupChanged");
         final Map<String, String> before = standingNow();
 
-        Components.onTheEventThread(() -> { session.setPointProperty(empty, "active", false); changed.invoke(panel); return null; });
+        Components.onTheEventThread(() -> { session.stations().setPointProperty(empty, "active", false); changed.invoke(panel); return null; });
 
         Components.settle();
 
@@ -4684,7 +4684,7 @@ public class testTheTrainWindow
     {
         Components.onTheEventThread(() ->
         {
-            for (String copy : session.facingsFor(square).keySet())
+            for (String copy : session.stations().facingsFor(square).keySet())
             {
                 org.traincontrol.automation.Point point = model.getAutoLayout().getPoint(copy);
 
@@ -5064,10 +5064,10 @@ public class testTheTrainWindow
 
             for (String property : new String[] {"facing", "arrivedFrom", "arrivedAlong"})
             {
-                out.append(' ').append(property).append('=').append(session.getPointProperty(square, property));
+                out.append(' ').append(property).append('=').append(session.stations().getPointProperty(square, property));
             }
 
-            for (String copy : new java.util.TreeSet<>(session.facingsFor(square).keySet()))
+            for (String copy : new java.util.TreeSet<>(session.stations().facingsFor(square).keySet()))
             {
                 org.traincontrol.automation.Point point = model.getAutoLayout().getPoint(copy);
 

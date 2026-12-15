@@ -263,7 +263,7 @@ public class TailCrossedPrompt
         if (savedEarly != null) savedEarly.accept(saved);
 
         Answer answer = askAfterPlacement(layout, point, tail, lengthOf(point), train, asker,
-            session::baseNameOf, roadBefore);
+            session.stations()::baseNameOf, roadBefore);
 
         boolean setupStands = sameSetup(session, ui.getAutonomySession()) && !answer.anEditorOpenedInTheWait();
 
@@ -281,7 +281,7 @@ public class TailCrossedPrompt
         }
         else if (answer.wasAnswered())
         {
-            noteADroppedAnswer(ui.getModel(), train, session.baseNameOf(point.getName()), answer);
+            noteADroppedAnswer(ui.getModel(), train, session.stations().baseNameOf(point.getName()), answer);
         }
 
         return setupStands;

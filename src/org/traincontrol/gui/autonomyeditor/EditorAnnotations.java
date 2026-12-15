@@ -332,22 +332,22 @@ final class EditorAnnotations
         boolean station = panel.session.getStore().isStation(tile);
 
         // Read off the three switches, not their derived flags: a station that turns trains is a terminus badge.
-        boolean turns = panel.session.isTurnAround(tile);
+        boolean turns = panel.session.stations().isTurnAround(tile);
 
         return new TileAnnotation.Badge(
             station,
             station && turns,
             !station && turns,
-            Boolean.FALSE.equals(panel.session.getPointProperty(tile, "active"))
-                || !panel.session.isAutoDestination(tile),
+            Boolean.FALSE.equals(panel.session.stations().getPointProperty(tile, "active"))
+                || !panel.session.stations().isAutoDestination(tile),
             name != null && !name.trim().isEmpty(),
             route == null ? null : route.getA(),
             route == null ? null : route.getB(),
-            turns && !panel.session.isMustTurnAround(tile),
-            Boolean.FALSE.equals(panel.session.getPointProperty(tile, "active")),
+            turns && !panel.session.stations().isMustTurnAround(tile),
+            Boolean.FALSE.equals(panel.session.stations().getPointProperty(tile, "active")),
             // which way a station's track runs out, for the terminus's flat end (FR-118)
             station ? panel.session.directions().deadEndSide(tile) : null,
-            panel.session.isStopOnly(tile));
+            panel.session.stations().isStopOnly(tile));
     }
 
     /**

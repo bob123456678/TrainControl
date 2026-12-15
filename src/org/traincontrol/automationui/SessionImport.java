@@ -83,7 +83,7 @@ public final class SessionImport
         {
             TileKey tile = each.getKey();
 
-            List<Side> ways = new ArrayList<>(owner.facingsFor(tile).values());
+            List<Side> ways = new ArrayList<>(owner.stations().facingsFor(tile).values());
 
             Side ran = sideTheEdgesLeaveBy(tile, edgesLeadTo.get(each.getValue()), pointSquares);
 
@@ -597,17 +597,17 @@ public final class SessionImport
                 || point.optBoolean("reversing", false);
 
             // Left alone if the square already says something about reversing: this fills gaps.
-            boolean alreadyMarked = owner.getPointProperty(tile, AutonomyBuilder.MUST_REVERSE) != null
-                || owner.getPointProperty(tile, AutonomyBuilder.CAN_REVERSE) != null;
+            boolean alreadyMarked = owner.stations().getPointProperty(tile, AutonomyBuilder.MUST_REVERSE) != null
+                || owner.stations().getPointProperty(tile, AutonomyBuilder.CAN_REVERSE) != null;
 
             if (turnsTrains && !alreadyMarked)
             {
-                owner.setPointFlag(tile, AutonomyBuilder.CAN_REVERSE, false);
-                owner.setPointProperty(tile, AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
+                owner.stations().setPointFlag(tile, AutonomyBuilder.CAN_REVERSE, false);
+                owner.stations().setPointProperty(tile, AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
 
                 if (point.optBoolean("reversing", false) && point.optBoolean("station", false))
                 {
-                    owner.setPointFlag(tile, AutonomyBuilder.PARKING, true);
+                    owner.stations().setPointFlag(tile, AutonomyBuilder.PARKING, true);
                 }
 
                 result.reversing++;

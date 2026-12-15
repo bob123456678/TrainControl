@@ -531,7 +531,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     /**
      * Writes values saved in the Locomotive Settings window into the loaded setup's copies of the train, where it keeps
-     * them (`AutonomySession.updateStoredRecord`), and saves the setup if any changed.
+     * them (`SetupStations.updateStoredRecord`), and saves the setup if any changed.
      */
     public void recordInTheSetup(Locomotive l, Map<String, Object> values)
     {
@@ -543,7 +543,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         for (Map.Entry<String, Object> each : values.entrySet())
         {
-            changed |= session.updateStoredRecord(l.getName(), each.getKey(), each.getValue());
+            changed |= session.stations().updateStoredRecord(l.getName(), each.getKey(), each.getValue());
 
             // The train's, not the open editor's work: its Cancel, its undo and the crash note keep it
             if (this.openEditor != null && this.openEditor.isDisplayable())
@@ -17149,7 +17149,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         if (session == null) return point.getName();
 
-        String base = session.baseNameOf(point.getName());
+        String base = session.stations().baseNameOf(point.getName());
 
         return base == null ? point.getName() : base;
     }

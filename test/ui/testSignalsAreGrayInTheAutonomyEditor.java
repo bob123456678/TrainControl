@@ -177,7 +177,7 @@ public class testSignalsAreGrayInTheAutonomyEditor
                 return null;
             });
             TileKey station = Components.onTheEventThread(() -> frozen.session.getStore().getNamedTiles().stream()
-                .filter(k -> frozen.session.getStore().isStation(k) && "TopMainR1Inter".equals(frozen.session.describeTile(k)))
+                .filter(k -> frozen.session.getStore().isStation(k) && "TopMainR1Inter".equals(frozen.session.stations().describeTile(k)))
                 .findFirst().get());
             java.util.Map.Entry<TileKey, LayoutDiagramComponent> signal = Components.onTheEventThread(() -> frozen.session
                 .getGraph().getTiles().entrySet().stream().filter(e -> e.getKey().getPage().equals(station.getPage())

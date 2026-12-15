@@ -107,19 +107,19 @@ public class testAStationClosedOnEverySideCannotBeSentTo
 
         for (int i = 0; i < 3; i++)
         {
-            s.setStation(squares[i], true);
+            s.stations().setStation(squares[i], true);
 
-            s.setPointName(squares[i], "OB411" + new String[] {"Alpha", "Beta", "Gamma"}[i]);
+            s.stations().setPointName(squares[i], "OB411" + new String[] {"Alpha", "Beta", "Gamma"}[i]);
         }
 
-        s.setPointProperty(alpha, org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
-        s.setPointProperty(gamma, org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
+        s.stations().setPointProperty(alpha, org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
+        s.stations().setPointProperty(gamma, org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
 
         s.setHome(beta, LOC);
 
         s.placeLocomotive(alpha, LOC);
 
-        if (closed) s.setBarredArrivals(beta, new LinkedHashSet<>(s.arrivalSides(beta)));
+        if (closed) s.stations().setBarredArrivals(beta, new LinkedHashSet<>(s.stations().arrivalSides(beta)));
 
         s.rebuild();
 

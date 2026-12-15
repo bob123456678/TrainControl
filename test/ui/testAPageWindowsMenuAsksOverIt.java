@@ -171,7 +171,7 @@ public class testAPageWindowsMenuAsksOverIt
         train.setTrainLength(0);
         train.setReversible(false);
 
-        barredWere.forEach(session::setBarredArrivals);
+        barredWere.forEach(session.stations()::setBarredArrivals);
 
         barredWere.clear();
 
@@ -878,7 +878,7 @@ public class testAPageWindowsMenuAsksOverIt
 
     private static boolean turnsThere(Point end)
     {
-        return session.mayTurnTiles().contains(session.getStationIndex().squareOf(end.getName()));
+        return session.stations().mayTurnTiles().contains(session.getStationIndex().squareOf(end.getName()));
     }
 
     /**
@@ -1099,17 +1099,17 @@ public class testAPageWindowsMenuAsksOverIt
     /** A station that asks which side a train put down there arrived from. */
     private static TileKey aStationThatAsksTheSide()
     {
-        for (TileKey square : session.mayTurnTiles())
+        for (TileKey square : session.stations().mayTurnTiles())
         {
             Point point = ui.stationCaptions().getAutonomyPointForTile(square);
 
             if (!square.getPage().equals(mainB.getPage()) || point == null || !point.isDestination()) continue;
 
-            barredWere.putIfAbsent(square, new java.util.HashSet<>(session.getBarredArrivals(square)));
+            barredWere.putIfAbsent(square, new java.util.HashSet<>(session.stations().getBarredArrivals(square)));
 
-            session.setBarredArrivals(square, java.util.Collections.emptySet());
+            session.stations().setBarredArrivals(square, java.util.Collections.emptySet());
 
-            if (ArrivalSidePrompt.wouldAsk(railway(), point, true, session.unbarredArrivalSides(square))) return square;
+            if (ArrivalSidePrompt.wouldAsk(railway(), point, true, session.stations().unbarredArrivalSides(square))) return square;
         }
 
         throw new AssertionError("precondition: no station on this page asks which side a train arrived from");
@@ -1121,7 +1121,7 @@ public class testAPageWindowsMenuAsksOverIt
 
         Point point = ui.stationCaptions().getAutonomyPointForTile(square);
 
-        for (String side : ArrivalSidePrompt.choicesFor(railway(), point, session.unbarredArrivalSides(square)))
+        for (String side : ArrivalSidePrompt.choicesFor(railway(), point, session.stations().unbarredArrivalSides(square)))
         {
             labels.add(ArrivalSidePrompt.labelFor(side));
         }
@@ -1233,7 +1233,7 @@ public class testAPageWindowsMenuAsksOverIt
 
         List<String> facings = new ArrayList<>();
 
-        for (Side each : session.facingsFor(square).values())
+        for (Side each : session.stations().facingsFor(square).values())
         {
             if (!facings.contains(FacingPrompt.labelFor(each))) facings.add(FacingPrompt.labelFor(each));
         }

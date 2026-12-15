@@ -71,17 +71,17 @@ public class testTestAPathStartsWhereTheFindingsDo extends AutonomySessionFixtur
         TileKey middle = new TileKey("main", 3, 1);
         TileKey east = new TileKey("main", 5, 1);
 
-        session.setStation(middle, true);
-        session.setPointName(middle, "Middle");
-        session.setStation(east, true);
-        session.setPointName(east, "EastEnd");
-        session.setPointFlag(east, AutonomyBuilder.CAN_REVERSE, true);
+        session.stations().setStation(middle, true);
+        session.stations().setPointName(middle, "Middle");
+        session.stations().setStation(east, true);
+        session.stations().setPointName(east, "EastEnd");
+        session.stations().setPointFlag(east, AutonomyBuilder.CAN_REVERSE, true);
         session.rebuild();
 
         assertTrue(session.directions().setOneWayRun(middle, west) > 0, "precondition: the run west of Middle could not be made one-way");
         session.rebuild();
 
-        assertEquals(session.arrivalSides(middle), Arrays.asList(Side.E), "precondition: Middle is not reached from the east only");
+        assertEquals(session.stations().arrivalSides(middle), Arrays.asList(Side.E), "precondition: Middle is not reached from the east only");
 
         assertTrue(subjectsOf(AutonomyChecks.STATION_REACHES_NOTHING).contains("Middle"),
             "precondition: the check does not say Middle reaches nothing: " + session.checks().check());
@@ -161,8 +161,8 @@ public class testTestAPathStartsWhereTheFindingsDo extends AutonomySessionFixtur
 
         TileKey east = new TileKey("main", 5, 1);
 
-        session.setPointName(east, "EastTurn");
-        session.setPointFlag(east, AutonomyBuilder.CAN_REVERSE, true);
+        session.stations().setPointName(east, "EastTurn");
+        session.stations().setPointFlag(east, AutonomyBuilder.CAN_REVERSE, true);
         session.rebuild();
 
         assertNull(session.testPath(west, middle), "precondition: Test a Path finds a way from WestEnd to Middle");
@@ -212,13 +212,13 @@ public class testTestAPathStartsWhereTheFindingsDo extends AutonomySessionFixtur
         TileKey turn = new TileKey("main", 7, 2);
         TileKey start = new TileKey("main", 13, 2);
 
-        session.setStation(westEnd, true);
-        session.setPointName(westEnd, "WestEnd");
-        session.setStation(start, true);
-        session.setPointName(start, "Start");
-        session.setPointName(new TileKey("main", 5, 2), "Junction");
-        session.setPointName(turn, "Turn");
-        session.setPointFlag(turn, AutonomyBuilder.CAN_REVERSE, true);
+        session.stations().setStation(westEnd, true);
+        session.stations().setPointName(westEnd, "WestEnd");
+        session.stations().setStation(start, true);
+        session.stations().setPointName(start, "Start");
+        session.stations().setPointName(new TileKey("main", 5, 2), "Junction");
+        session.stations().setPointName(turn, "Turn");
+        session.stations().setPointFlag(turn, AutonomyBuilder.CAN_REVERSE, true);
         session.rebuild();
 
         assertNotNull(session.testPath(start, westEnd), "Test a Path finds no way from Start to WestEnd, though the way"
@@ -270,13 +270,13 @@ public class testTestAPathStartsWhereTheFindingsDo extends AutonomySessionFixtur
 
         TileKey[] squares = {new TileKey("main", 1, 2), new TileKey("main", 5, 2), new TileKey("main", 3, 3)};
 
-        session.setPointName(squares[1], "EastTurn");
-        session.setStation(squares[0], true);
-        session.setPointName(squares[0], "WestEnd");
-        session.setStation(squares[2], true);
-        session.setPointName(squares[2], "Middle");
+        session.stations().setPointName(squares[1], "EastTurn");
+        session.stations().setStation(squares[0], true);
+        session.stations().setPointName(squares[0], "WestEnd");
+        session.stations().setStation(squares[2], true);
+        session.stations().setPointName(squares[2], "Middle");
 
-        for (TileKey square : squares) session.setPointFlag(square, AutonomyBuilder.CAN_REVERSE, true);
+        for (TileKey square : squares) session.stations().setPointFlag(square, AutonomyBuilder.CAN_REVERSE, true);
 
         session.rebuild();
 
@@ -297,15 +297,15 @@ public class testTestAPathStartsWhereTheFindingsDo extends AutonomySessionFixtur
 
         TileKey east = new TileKey("main", 5, 1);
 
-        session.setStation(west, true);
-        session.setPointName(west, "WestEnd");
-        session.setPointFlag(west, AutonomyBuilder.CAN_REVERSE, true);
-        session.setStation(east, true);
-        session.setPointName(east, "EastEnd");
-        session.setPointFlag(east, AutonomyBuilder.MUST_REVERSE, true);
+        session.stations().setStation(west, true);
+        session.stations().setPointName(west, "WestEnd");
+        session.stations().setPointFlag(west, AutonomyBuilder.CAN_REVERSE, true);
+        session.stations().setStation(east, true);
+        session.stations().setPointName(east, "EastEnd");
+        session.stations().setPointFlag(east, AutonomyBuilder.MUST_REVERSE, true);
         session.rebuild();
 
-        assertTrue(session.mandatoryTurnTiles().contains(east), "precondition: every train does not turn at EastEnd");
+        assertTrue(session.stations().mandatoryTurnTiles().contains(east), "precondition: every train does not turn at EastEnd");
 
         AutonomyEditorPanel panel = armed();
 
@@ -391,8 +391,8 @@ public class testTestAPathStartsWhereTheFindingsDo extends AutonomySessionFixtur
 
                         if (tested[leg] != found[leg])
                         {
-                            disagree.add(session.describeTile(leg == 0 ? a : b) + " to "
-                                + session.describeTile(leg == 0 ? b : a) + (tested[leg] ? " drawn" : " not drawn"));
+                            disagree.add(session.stations().describeTile(leg == 0 ? a : b) + " to "
+                                + session.stations().describeTile(leg == 0 ? b : a) + (tested[leg] ? " drawn" : " not drawn"));
                         }
                     }
                 }
@@ -459,7 +459,7 @@ public class testTestAPathStartsWhereTheFindingsDo extends AutonomySessionFixtur
 
                     if (found != (frozen.testPath(a, b, arrivals) != null))
                     {
-                        disagree.add(frozen.describeTile(a) + " to " + frozen.describeTile(b) + (found ? " reached" : ""));
+                        disagree.add(frozen.stations().describeTile(a) + " to " + frozen.stations().describeTile(b) + (found ? " reached" : ""));
                     }
                 }
             }
@@ -526,12 +526,12 @@ public class testTestAPathStartsWhereTheFindingsDo extends AutonomySessionFixtur
         session.open(Arrays.asList(pageWithATwoEndedStation()));
         session.initialize(configuration);
 
-        session.setStation(west, true);
-        session.setPointName(west, "WestEnd");
-        session.setPointFlag(west, AutonomyBuilder.CAN_REVERSE, true);
-        session.setStation(middle, true);
-        session.setPointName(middle, "Middle");
-        session.setBarredArrivals(middle, new LinkedHashSet<>(Arrays.asList(barred)));
+        session.stations().setStation(west, true);
+        session.stations().setPointName(west, "WestEnd");
+        session.stations().setPointFlag(west, AutonomyBuilder.CAN_REVERSE, true);
+        session.stations().setStation(middle, true);
+        session.stations().setPointName(middle, "Middle");
+        session.stations().setBarredArrivals(middle, new LinkedHashSet<>(Arrays.asList(barred)));
     }
 
     /** Test a Path pressed and the two squares clicked: what the strip says of the leg there and of the leg back. */
@@ -567,7 +567,7 @@ public class testTestAPathStartsWhereTheFindingsDo extends AutonomySessionFixtur
         String said = ((javax.swing.JLabel) Reflect.get(AutonomyEditorPanel.class, panel, "hint")).getText();
 
         // The legs read out between the message's fixed words, so the claim holds in any language
-        String shape = I18n.f("autosetup.ui.testBothWays", session.describeTile(from), session.describeTile(to),
+        String shape = I18n.f("autosetup.ui.testBothWays", session.stations().describeTile(from), session.stations().describeTile(to),
             "\u0001", "\u0002", "\u0003", colorOf(from, to, "autosetup.ui.testColorYellow"),
             colorOf(to, from, "autosetup.ui.testColorAmber"));
 

@@ -106,8 +106,8 @@ public class testASetupFromANewerBuildOpens
 
         org.json.JSONObject held = session.snapshotSetup();
 
-        session.setPointProperty(approach, STOP_ONLY_KEY, null);
-        session.setPointProperty(main, REMEMBERED_KEY, null);
+        session.stations().setPointProperty(approach, STOP_ONLY_KEY, null);
+        session.stations().setPointProperty(main, REMEMBERED_KEY, null);
 
         List<String> without = new ArrayList<>();
 
@@ -204,12 +204,12 @@ public class testASetupFromANewerBuildOpens
 
     private static void assertKept(AutonomySession from, String when)
     {
-        assertEquals(from.getPointProperty(approach, STOP_ONLY_KEY), Boolean.FALSE, "the stop-only choice was lost " + when);
+        assertEquals(from.stations().getPointProperty(approach, STOP_ONLY_KEY), Boolean.FALSE, "the stop-only choice was lost " + when);
 
-        assertEquals(String.valueOf(from.getPointProperty(main, REMEMBERED_KEY)), "[\"" + LISTED + "\"]",
+        assertEquals(String.valueOf(from.stations().getPointProperty(main, REMEMBERED_KEY)), "[\"" + LISTED + "\"]",
             "the remembered list was lost " + when);
 
-        assertNull(from.getPointProperty(main, "excludedLocs"), "the remembered list came to be in force " + when);
+        assertNull(from.stations().getPointProperty(main, "excludedLocs"), "the remembered list came to be in force " + when);
     }
 
     /**
@@ -259,8 +259,8 @@ public class testASetupFromANewerBuildOpens
 
         org.json.JSONObject held = session.snapshotSetup();
 
-        session.setPointProperty(approach, STOP_ONLY_KEY, null);
-        session.setPointProperty(main, REMEMBERED_KEY, null);
+        session.stations().setPointProperty(approach, STOP_ONLY_KEY, null);
+        session.stations().setPointProperty(main, REMEMBERED_KEY, null);
 
         Layout control = build();
 

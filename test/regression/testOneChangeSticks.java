@@ -114,7 +114,7 @@ public class testOneChangeSticks
 
         // A side the square can actually be entered by, where the build knows one; any side at all where it does not,
         // since the VALUE surviving is what is tested.
-        for (org.traincontrol.automationui.TilePorts.Side side : session.arrivalSides(station))
+        for (org.traincontrol.automationui.TilePorts.Side side : session.stations().arrivalSides(station))
         {
             recorded = side.name();
 
@@ -155,9 +155,9 @@ public class testOneChangeSticks
 
         roundTrip();
 
-        assertTrue(train.equals(String.valueOf(reopened().getPointProperty(station, "home"))),
+        assertTrue(train.equals(String.valueOf(reopened().stations().getPointProperty(station, "home"))),
             "a home locomotive was assigned to " + station + " and after the round trip the setup says "
-            + reopened().getPointProperty(station, "home") + ". A home has no source but the operator, so anything that"
+            + reopened().stations().getPointProperty(station, "home") + ". A home has no source but the operator, so anything that"
             + " loses one has invented the loss");
     }
 
@@ -166,11 +166,11 @@ public class testOneChangeSticks
     /** Writes one property and reports it if the round trip loses it. */
     private void check(List<String> lost, TileKey station, String key, Object value) throws Exception
     {
-        session.setPointProperty(station, key, value);
+        session.stations().setPointProperty(station, key, value);
 
         roundTrip();
 
-        Object back = reopened().getPointProperty(station, key);
+        Object back = reopened().stations().getPointProperty(station, key);
 
         if (!String.valueOf(value).equals(String.valueOf(back)))
         {

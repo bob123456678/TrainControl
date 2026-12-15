@@ -234,7 +234,7 @@ public class testNoSetupEditWhileARouteRuns
             final Layout railway = ui.getModel().getAutoLayout();
             final org.traincontrol.base.Locomotive placing = ui.getModel().getLocByName(active);
             final Point wasAt = railway.getLocomotiveLocation(placing);
-            final String setupBefore = session.isAutoDestination(chosen) + " " + setupOf(session, chosen);
+            final String setupBefore = session.stations().isAutoDestination(chosen) + " " + setupOf(session, chosen);
             final String refusal = I18n.t(NO_EDITS);
 
             answering.start();
@@ -278,7 +278,7 @@ public class testNoSetupEditWhileARouteRuns
                     ? ui.getModel().getLocByName(train) : standing.getCurrentLocomotive()), standing, "Remove, clicked"
                     + " while a route runs, took " + train + " off " + square);
 
-                assertEquals(session.isAutoDestination(chosen) + " " + setupOf(session, chosen), setupBefore, "a setup"
+                assertEquals(session.stations().isAutoDestination(chosen) + " " + setupOf(session, chosen), setupBefore, "a setup"
                     + " item, clicked while a route runs, wrote the setup of " + chosen);
             }
             finally
@@ -299,7 +299,7 @@ public class testNoSetupEditWhileARouteRuns
 
             assertFalse(answering.since(from).contains(refusal), "a setup item refused at rest: " + answering.since(from));
 
-            assertNotEquals(session.isAutoDestination(chosen) + " " + setupOf(session, chosen), setupBefore,
+            assertNotEquals(session.stations().isAutoDestination(chosen) + " " + setupOf(session, chosen), setupBefore,
                 "precondition: the setup item wrote nothing at rest, so its refusal while a route runs shows nothing");
         }, ui ->
         {

@@ -29,7 +29,7 @@ import support.Display;
  *
  * ON THE FROZEN SNAPSHOT, never `cs2_sample_layout`.
  *
- * MUTATION: count barred sides in `AutonomySession.unbarredArrivalSides`, and the barred-side claim fails.
+ * MUTATION: count barred sides in `SetupStations.unbarredArrivalSides`, and the barred-side claim fails.
  *
  * @author Adam
  */
@@ -79,7 +79,7 @@ public class testAPlacedTrainRecordsWhereItCameFrom
         // A station with two ways in, made in this copy: on Adam's railway his one-way track and barred sides close the
         // second way into every square a train may stop at.  RampDown's barred south side is lifted here, in the
         // sandbox only; BottomMainA keeps its bar, which the barred-side claim needs.
-        session.setBarredArrivals(new TileKey("1 - Main", 21, 6),
+        session.stations().setBarredArrivals(new TileKey("1 - Main", 21, 6),
             java.util.Collections.<org.traincontrol.automationui.TilePorts.Side>emptySet());
 
         model.parseAuto(session.buildConfiguration());
@@ -132,13 +132,13 @@ public class testAPlacedTrainRecordsWhereItCameFrom
 
             // The shape the defect needs, defined from the STORED data rather than the method under test: otherwise
             // breaking that method would SKIP this test rather than fail it.
-            if (session.arrivalSides(at).size() > 1
-                && session.arrivalSides(at).size() - session.getBarredArrivals(at).size() == 1)
+            if (session.stations().arrivalSides(at).size() > 1
+                && session.stations().arrivalSides(at).size() - session.stations().getBarredArrivals(at).size() == 1)
             {
                 // And one where the control below can see the defect: the raw sides give the two facings different
                 // answers.
-                String rawOne = ArrivalSidePrompt.suggestedFor(layout, point, "E", false, session.arrivalSides(at));
-                String rawOther = ArrivalSidePrompt.suggestedFor(layout, point, "W", false, session.arrivalSides(at));
+                String rawOne = ArrivalSidePrompt.suggestedFor(layout, point, "E", false, session.stations().arrivalSides(at));
+                String rawOther = ArrivalSidePrompt.suggestedFor(layout, point, "W", false, session.stations().arrivalSides(at));
 
                 tried.add(at);
 
@@ -158,18 +158,18 @@ public class testAPlacedTrainRecordsWhereItCameFrom
                 + " two facings apart (tried " + tried + "), so there is nothing here that the barred list changes");
         }
 
-        assertEquals(session.unbarredArrivalSides(square).size(), 1,
-            "this square has " + session.arrivalSides(square).size() + " sides and "
-            + session.getBarredArrivals(square) + " barred, so one way in is left - and"
-            + " `unbarredArrivalSides` answered " + session.unbarredArrivalSides(square)
+        assertEquals(session.stations().unbarredArrivalSides(square).size(), 1,
+            "this square has " + session.stations().arrivalSides(square).size() + " sides and "
+            + session.stations().getBarredArrivals(square) + " barred, so one way in is left - and"
+            + " `unbarredArrivalSides` answered " + session.stations().unbarredArrivalSides(square)
             + ". A side the operator has closed is not a side a train arrived by (Adam, OB-204)");
 
         // THE CLAIM: the same square, two facings, one answer.
         String facingOne = ArrivalSidePrompt.suggestedFor(layout, narrowed, "E", false,
-            session.unbarredArrivalSides(square));
+            session.stations().unbarredArrivalSides(square));
 
         String facingOther = ArrivalSidePrompt.suggestedFor(layout, narrowed, "W", false,
-            session.unbarredArrivalSides(square));
+            session.stations().unbarredArrivalSides(square));
 
         assertEquals(facingOne, facingOther,
             "the arrival side recorded at " + square + " depends on which way the train happens to be"
@@ -184,10 +184,10 @@ public class testAPlacedTrainRecordsWhereItCameFrom
         // The control: with the raw geometry the two facings really do disagree here, so the claim above is measuring
         // something.
         String rawOne = ArrivalSidePrompt.suggestedFor(layout, narrowed, "E", false,
-            session.arrivalSides(square));
+            session.stations().arrivalSides(square));
 
         String rawOther = ArrivalSidePrompt.suggestedFor(layout, narrowed, "W", false,
-            session.arrivalSides(square));
+            session.stations().arrivalSides(square));
 
         if (java.util.Objects.equals(rawOne, rawOther))
         {
@@ -213,7 +213,7 @@ public class testAPlacedTrainRecordsWhereItCameFrom
 
             if (square == null) continue;
 
-            int sides = ArrivalSidePrompt.choicesFor(layout, point, session.unbarredArrivalSides(square)).size();
+            int sides = ArrivalSidePrompt.choicesFor(layout, point, session.stations().unbarredArrivalSides(square)).size();
 
             if (sides > 1 && junction == null)
             {

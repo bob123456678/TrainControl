@@ -113,7 +113,7 @@ public class testARunLeavesItsStateBehind
         session.placeLocomotive(west(), TRAIN);
 
         // AUTONOMY LEAVES THE BRANCH ALONE, so every journey over the switch sets it straight; it starts turned
-        session.setAutoDestination(branch(), false);
+        session.stations().setAutoDestination(branch(), false);
 
         autonomy = scenario.build();
 
@@ -189,7 +189,7 @@ public class testARunLeavesItsStateBehind
         AutonomySession session = scenario.getSession();
 
         session.placeLocomotive(west(), TRAIN);
-        session.setAutoDestination(branch(), true);
+        session.stations().setAutoDestination(branch(), true);
         session.setHome(branch(), TRAIN);
 
         homeRun = scenario.build();

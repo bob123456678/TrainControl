@@ -146,7 +146,7 @@ public class testEveryLanguageFitsTheSettingsWindows
                 // A priority, so the Advanced heading wears its * (FR-226)
                 Components.onTheEventThread(() ->
                 {
-                    railway.session.setPointProperty(station, "priority", 5);
+                    railway.session.stations().setPointProperty(station, "priority", 5);
                     awayFromTheDefaults(station);
                     return null;
                 });
@@ -295,7 +295,7 @@ public class testEveryLanguageFitsTheSettingsWindows
         railway.session.guards().setProtectingSignals(station, signals.subList(0, 1));
         railway.session.guards().setEntrySignals(station, signals.subList(1, 2));
         railway.session.getStore().setBlockingPoints(station, java.util.Collections.singletonList(other));
-        railway.session.setWhichTrains(station, org.traincontrol.automationui.AutonomySession.WhichTrains.BLACKLIST,
+        railway.session.stations().setWhichTrains(station, org.traincontrol.automationui.AutonomySession.WhichTrains.BLACKLIST,
             java.util.Collections.singletonList(railway.model.getLocList().stream()
                 .min(java.util.Comparator.comparingInt(String::length)).get()));
     }

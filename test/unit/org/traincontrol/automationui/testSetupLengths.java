@@ -42,7 +42,7 @@ public class testSetupLengths
         session = new AutonomySession(folder);
         session.open(Arrays.asList(page));
         session.initialize("Lengths");
-        session.setStation(key(4, 1), true);
+        session.stations().setStation(key(4, 1), true);
         session.rebuild();
     }
 

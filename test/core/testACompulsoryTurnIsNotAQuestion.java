@@ -135,26 +135,26 @@ public class testACompulsoryTurnIsNotAQuestion
     {
         TileKey square = anOrdinaryStation();
 
-        session.setPointProperty(square, "canReverse", true);
-        session.setPointProperty(square, "mustReverse", true);
+        session.stations().setPointProperty(square, "canReverse", true);
+        session.stations().setPointProperty(square, "mustReverse", true);
 
         try
         {
-            java.util.Set<TileKey> mayTurn = session.mayTurnTiles();
+            java.util.Set<TileKey> mayTurn = session.stations().mayTurnTiles();
 
             assertFalse(mayTurn.isEmpty(), "the railway has no may-turn square, so this compares nothing");
-            assertTrue(session.reversibleTiles().contains(square), "the marked square turns no trains");
+            assertTrue(session.stations().reversibleTiles().contains(square), "the marked square turns no trains");
 
             for (TileKey each : session.getGraph().getTiles().keySet())
             {
-                assertTrue(session.isMayTurn(each) == mayTurn.contains(each), "isMayTurn and mayTurnTiles disagree at "
+                assertTrue(session.stations().isMayTurn(each) == mayTurn.contains(each), "isMayTurn and mayTurnTiles disagree at "
                     + each);
             }
         }
         finally
         {
-            session.setPointProperty(square, "mustReverse", null);
-            session.setPointProperty(square, "canReverse", null);
+            session.stations().setPointProperty(square, "mustReverse", null);
+            session.stations().setPointProperty(square, "canReverse", null);
         }
     }
 
@@ -167,7 +167,7 @@ public class testACompulsoryTurnIsNotAQuestion
         TileKey square = anOrdinaryStation();
 
         // "Trains must turn here" - the instruction the builder DOES emit, as `reversing`.
-        session.setPointProperty(square, "mustReverse", true);
+        session.stations().setPointProperty(square, "mustReverse", true);
 
         model.parseAuto(session.buildConfiguration());
 
@@ -175,7 +175,7 @@ public class testACompulsoryTurnIsNotAQuestion
 
         assertNotNull(built, "the configuration did not build, so nothing was asked of anything");
 
-        assertTrue(session.mandatoryTurnTiles().contains(square),
+        assertTrue(session.stations().mandatoryTurnTiles().contains(square),
             "the square did not become a compulsory turn, so this test is not about one and proves"
             + " nothing about REG6-A1");
 
@@ -225,7 +225,7 @@ public class testACompulsoryTurnIsNotAQuestion
             + (thisLayoutCanBuildTheShape ? "" : " (This layout cannot build a reversing copy, so"
             + " the assertion above could not catch it.)"));
 
-        session.setPointProperty(square, "mustReverse", null);
+        session.stations().setPointProperty(square, "mustReverse", null);
     }
 
     /**
@@ -238,11 +238,11 @@ public class testACompulsoryTurnIsNotAQuestion
     {
         TileKey square = anOrdinaryStation();
 
-        session.setPointProperty(square, "canReverse", true);
+        session.stations().setPointProperty(square, "canReverse", true);
 
         model.parseAuto(session.buildConfiguration());
 
-        assertTrue(session.mayTurnTiles().contains(square),
+        assertTrue(session.stations().mayTurnTiles().contains(square),
             "the square did not become a may-turn one, so the control cannot run");
 
         Point copy = copyOf(model.getAutoLayout(), square);
@@ -253,7 +253,7 @@ public class testACompulsoryTurnIsNotAQuestion
             "a square marked may-reverse is no longer put to the operator, which is Adam's ruling"
             + " undone: \"may reverse should always prompt in manual mode\"");
 
-        session.setPointProperty(square, "canReverse", null);
+        session.stations().setPointProperty(square, "canReverse", null);
     }
 
     /**
@@ -332,8 +332,8 @@ public class testACompulsoryTurnIsNotAQuestion
             TileKey square = session.getStationIndex().squareOf(point.getName());
 
             if (square != null
-                && !session.mandatoryTurnTiles().contains(square)
-                && !session.mayTurnTiles().contains(square))
+                && !session.stations().mandatoryTurnTiles().contains(square)
+                && !session.stations().mayTurnTiles().contains(square))
             {
                 return square;
             }
@@ -395,28 +395,28 @@ public class testACompulsoryTurnIsNotAQuestion
         TileKey beta = new TileKey("main", 3, 1);
         TileKey gamma = new TileKey("main", 5, 1);
 
-        for (TileKey t : new TileKey[] {alpha, beta, gamma}) line.setStation(t, true);
+        for (TileKey t : new TileKey[] {alpha, beta, gamma}) line.stations().setStation(t, true);
 
-        line.setPointName(alpha, tag + "Alpha");
-        line.setPointName(beta, tag + "Beta");
-        line.setPointName(gamma, tag + "Gamma");
+        line.stations().setPointName(alpha, tag + "Alpha");
+        line.stations().setPointName(beta, tag + "Beta");
+        line.stations().setPointName(gamma, tag + "Gamma");
 
-        line.setPointProperty(alpha, org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
+        line.stations().setPointProperty(alpha, org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
 
         if (gammaMay)
         {
-            line.setPointFlag(gamma, org.traincontrol.automationui.AutonomyBuilder.CAN_REVERSE, true);
-            line.setPointProperty(gamma, org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE, null);
+            line.stations().setPointFlag(gamma, org.traincontrol.automationui.AutonomyBuilder.CAN_REVERSE, true);
+            line.stations().setPointProperty(gamma, org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE, null);
         }
         else
         {
-            line.setPointProperty(gamma, org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
+            line.stations().setPointProperty(gamma, org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
         }
 
         if (betaMay)
         {
-            line.setPointFlag(beta, org.traincontrol.automationui.AutonomyBuilder.CAN_REVERSE, true);
-            line.setPointProperty(beta, org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE, null);
+            line.stations().setPointFlag(beta, org.traincontrol.automationui.AutonomyBuilder.CAN_REVERSE, true);
+            line.stations().setPointProperty(beta, org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE, null);
         }
 
         line.rebuild();

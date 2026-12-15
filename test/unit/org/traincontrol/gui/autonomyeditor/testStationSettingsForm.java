@@ -61,7 +61,7 @@ public class testStationSettingsForm
 
         session.open(Arrays.asList(page));
         session.initialize("Form");
-        session.setStation(STATION, true);
+        session.stations().setStation(STATION, true);
         session.rebuild();
 
         window = Components.onTheEventThread(() ->
@@ -175,7 +175,7 @@ public class testStationSettingsForm
         Components.onTheEventThread(() ->
         {
             session.setHome(STATION, "BR 01");
-            session.setPointProperty(STATION, "priority", 7);
+            session.stations().setPointProperty(STATION, "priority", 7);
             return null;
         });
 

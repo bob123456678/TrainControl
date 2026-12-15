@@ -55,8 +55,8 @@ public class testTheEditorSaysWhatItsToolsDo
 
         session.open(Arrays.asList(page));
         session.initialize("Tools");
-        session.setStation(EMPTY, true);
-        session.setStation(WITH_A_TRAIN, true);
+        session.stations().setStation(EMPTY, true);
+        session.stations().setStation(WITH_A_TRAIN, true);
         session.placeLocomotive(WITH_A_TRAIN, "FR-102 train");
         session.rebuild();
     }
@@ -702,7 +702,7 @@ public class testTheEditorSaysWhatItsToolsDo
         final AutonomySession his = withTwoSignals();
         final TileKey other = new TileKey("main", 3, 1);
 
-        his.setStation(other, true);
+        his.stations().setStation(other, true);
         his.rebuild();
         his.guards().setProtectingSignals(other, Arrays.asList(SIGNAL_86));
         his.guards().setEntrySignals(other, Arrays.asList(SIGNAL_87));
@@ -946,7 +946,7 @@ public class testTheEditorSaysWhatItsToolsDo
 
         his.open(Arrays.asList(page));
         his.initialize("Signals");
-        his.setStation(SIGNALLED, true);
+        his.stations().setStation(SIGNALLED, true);
         his.rebuild();
 
         return his;
@@ -1657,7 +1657,7 @@ public class testTheEditorSaysWhatItsToolsDo
 
         setup.open(Arrays.asList(row, out));
         setup.initialize("Doors");
-        setup.setStation(new TileKey("kinds", 1 + componentType.FEEDBACK.ordinal(), 1), true);
+        setup.stations().setStation(new TileKey("kinds", 1 + componentType.FEEDBACK.ordinal(), 1), true);
         setup.setPageExcluded("left out", true);
         setup.rebuild();
 

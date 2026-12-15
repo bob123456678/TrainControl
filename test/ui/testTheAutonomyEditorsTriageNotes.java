@@ -455,7 +455,7 @@ public class testTheAutonomyEditorsTriageNotes
 
         StationDoors.current(window);
 
-        assertEquals(((Number) session.getPointProperty(square, "maxTrainLength")).intValue(), 37, "the click away did not apply the length");
+        assertEquals(((Number) session.stations().getPointProperty(square, "maxTrainLength")).intValue(), 37, "the click away did not apply the length");
         assertTrue(line.get().contains("37"), "the hover did not follow: " + line.get());
 
         StationDoors.close(window);
@@ -465,8 +465,8 @@ public class testTheAutonomyEditorsTriageNotes
 
         Components.onTheEventThread(() ->
         {
-            session.setPointProperty(two.get(0), "maxTrainLength", 11);
-            session.setPointProperty(two.get(1), "maxTrainLength", 12);
+            session.stations().setPointProperty(two.get(0), "maxTrainLength", 11);
+            session.stations().setPointProperty(two.get(1), "maxTrainLength", 12);
 
             return null;
         });
@@ -480,8 +480,8 @@ public class testTheAutonomyEditorsTriageNotes
 
         StationDoors.current(several);
 
-        assertEquals(String.valueOf(session.getPointProperty(two.get(0), "maxTrainLength")), "11", "a blank field wrote the first");
-        assertEquals(String.valueOf(session.getPointProperty(two.get(1), "maxTrainLength")), "12", "a blank field wrote the second");
+        assertEquals(String.valueOf(session.stations().getPointProperty(two.get(0), "maxTrainLength")), "11", "a blank field wrote the first");
+        assertEquals(String.valueOf(session.stations().getPointProperty(two.get(1), "maxTrainLength")), "12", "a blank field wrote the second");
     }
 
     /**
@@ -541,7 +541,7 @@ public class testTheAutonomyEditorsTriageNotes
 
         StationDoors.current(window);
 
-        assertEquals(((Number) session.getPointProperty(at, "maxTrainLength")).intValue(), 300, "the press away did not apply the length");
+        assertEquals(((Number) session.stations().getPointProperty(at, "maxTrainLength")).intValue(), 300, "the press away did not apply the length");
         assertEquals(barred(at, side), !barred, "the press on the arrive-from box was lost");
 
         // A press on May depart opens its list
@@ -568,7 +568,7 @@ public class testTheAutonomyEditorsTriageNotes
             Components.onTheEventThread(() -> { StationDoors.part(open, "station.depart.0", javax.swing.JComboBox.class).hidePopup(); return null; });
         }
 
-        assertEquals(((Number) session.getPointProperty(at, "maxTrainLength")).intValue(), 301, "the press on May depart did not apply the length");
+        assertEquals(((Number) session.stations().getPointProperty(at, "maxTrainLength")).intValue(), 301, "the press on May depart did not apply the length");
     }
 
     /** Station Settings open on the first station with an arrival side to shut, and a live May depart list if asked. */
@@ -603,7 +603,7 @@ public class testTheAutonomyEditorsTriageNotes
     /** Whether the station bars arrivals from the side. */
     private boolean barred(TileKey at, String side)
     {
-        return Components.onTheEventThread(() -> session.getBarredArrivals(at).contains(org.traincontrol.automationui.TilePorts.Side.valueOf(side)));
+        return Components.onTheEventThread(() -> session.stations().getBarredArrivals(at).contains(org.traincontrol.automationui.TilePorts.Side.valueOf(side)));
     }
 
     /**
@@ -1039,7 +1039,7 @@ public class testTheAutonomyEditorsTriageNotes
         StationDoors.press(window, "station.preset.STATION");
         StationDoors.current(window);
 
-        String said = I18n.f("autosetup.ui.checkStationAtTheEndOfALine", Components.onTheEventThread(() -> session.describeTile(square)))
+        String said = I18n.f("autosetup.ui.checkStationAtTheEndOfALine", Components.onTheEventThread(() -> session.stations().describeTile(square)))
             .replaceAll("\\s+", " ");
 
         assertTrue(Components.onTheEventThread(problem::isVisible), "no warning under the picture for a station trains cannot leave");
@@ -1065,7 +1065,7 @@ public class testTheAutonomyEditorsTriageNotes
         {
             for (TileKey k : session.getReducer().getPoints().keySet())
             {
-                if (PAGE.equals(k.getPage()) && !session.getStore().isStation(k) && !session.arrivalSides(k).isEmpty()) return k;
+                if (PAGE.equals(k.getPage()) && !session.getStore().isStation(k) && !session.stations().arrivalSides(k).isEmpty()) return k;
             }
 
             return null;
@@ -1075,7 +1075,7 @@ public class testTheAutonomyEditorsTriageNotes
 
         Components.onTheEventThread(() ->
         {
-            session.setBarredArrivals(named("TopR1ParkLong"), java.util.EnumSet.of(org.traincontrol.automationui.TilePorts.Side.W));
+            session.stations().setBarredArrivals(named("TopR1ParkLong"), java.util.EnumSet.of(org.traincontrol.automationui.TilePorts.Side.W));
 
             return null;
         });
@@ -1423,9 +1423,9 @@ public class testTheAutonomyEditorsTriageNotes
         List<String> rows = guardRows(station);
 
         int address = drawnAt(here).getAddress();
-        assertEquals(rows, java.util.Arrays.asList(more == 0 ? row(here, session.describeTile(here))
-            : I18n.f("autosetup.ui.signalListEntryMore" + I18n.countForm(more), address, session.describeTile(here), more),
-            row(there, I18n.f("autosetup.ui.signalOnPage", session.describeTile(there), there.getPage()))), "the guard rows");
+        assertEquals(rows, java.util.Arrays.asList(more == 0 ? row(here, session.stations().describeTile(here))
+            : I18n.f("autosetup.ui.signalListEntryMore" + I18n.countForm(more), address, session.stations().describeTile(here), more),
+            row(there, I18n.f("autosetup.ui.signalOnPage", session.stations().describeTile(there), there.getPage()))), "the guard rows");
     }
 
     /**
@@ -1444,7 +1444,7 @@ public class testTheAutonomyEditorsTriageNotes
         List<TileKey> all = Components.onTheEventThread(() -> session.guards().squaresOf(session.guards().guardAt(signal)));
         java.util.Map<String, List<String>> pages = new java.util.LinkedHashMap<>();
         pages.put(PAGE, new ArrayList<>());
-        for (TileKey one : all) pages.computeIfAbsent(one.getPage(), p -> new ArrayList<>()).add(session.describeTile(one));
+        for (TileKey one : all) pages.computeIfAbsent(one.getPage(), p -> new ArrayList<>()).add(session.stations().describeTile(one));
         long more = all.size() - pages.get(PAGE).size();
         StringBuilder byPage = new StringBuilder("<html>");
         pages.forEach((page, on) -> byPage.append(byPage.length() > 6 ? "<br>" : "").append(page).append(": ").append(I18n.andJoined(on)));
@@ -1488,7 +1488,7 @@ public class testTheAutonomyEditorsTriageNotes
         List<String> here = new ArrayList<>();
         for (TileKey one : all)
         {
-            if (PAGE.equals(one.getPage())) here.add(session.describeTile(one));
+            if (PAGE.equals(one.getPage())) here.add(session.stations().describeTile(one));
             else left.add(one.getPage());
         }
 

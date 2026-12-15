@@ -54,10 +54,10 @@ public final class SetupMigration
         owner.graph.getTiles().forEach((square, component) ->
         {
             Predicate<Side> off = side -> TilePorts.passesTheSensor(component, side);
-            Function<String, String> say = key -> I18n.f(key, owner.describeTile(square), square.getX() + "," + square.getY(),
+            Function<String, String> say = key -> I18n.f(key, owner.stations().describeTile(square), square.getX() + "," + square.getY(),
                 square.getPage());
             boolean station = owner.store.isStation(square);
-            Object rows = owner.getPointProperty(square, Point.TRAINS_BY_SIDE);
+            Object rows = owner.stations().getPointProperty(square, Point.TRAINS_BY_SIDE);
             boolean listed = rows instanceof JSONObject
                 && Arrays.stream(Side.values()).anyMatch(side -> off.test(side) && ((JSONObject) rows).has(side.name()));
             Set<Side> track = Arrays.stream(Side.values()).filter(side -> owner.graph.landing(square, side) != null)
@@ -66,7 +66,7 @@ public final class SetupMigration
                 : station && (listed || owner.store.getBarredArrivals(square).stream().anyMatch(off))
                 ? "autosetup.log.arrivalOffTheContact" : listed ? "autosetup.log.listsOffTheContact" : null;
             if (key != null) out.add(say.apply(key));
-            if (Boolean.FALSE.equals(owner.getPointProperty(square, "active")) && track.stream().filter(off).count() > 1)
+            if (Boolean.FALSE.equals(owner.stations().getPointProperty(square, "active")) && track.stream().filter(off).count() > 1)
                 out.add(say.apply("autosetup.log.outOfServiceOffTheContact"));
         });
         return out;
@@ -244,20 +244,20 @@ public final class SetupMigration
 
             Set<Side> live = new LinkedHashSet<>(entry.getValue());
 
-            live.retainAll(owner.arrivalSides(entry.getKey()));
+            live.retainAll(owner.stations().arrivalSides(entry.getKey()));
 
             if (live.size() != entry.getValue().size()) owner.store.setBarredArrivals(entry.getKey(), live);
         }
         // And trains listed by a side of a double curve's road without the contact (OB-609)
         owner.graph.getTiles().forEach((square, component) ->
         {
-            Object grid = owner.getPointProperty(square, Point.TRAINS_BY_SIDE);
+            Object grid = owner.stations().getPointProperty(square, Point.TRAINS_BY_SIDE);
             if (!(grid instanceof JSONObject)) return;
             JSONObject rows = new JSONObject(grid.toString());
             for (Side side : Side.values()) if (TilePorts.passesTheSensor(component, side)) rows.remove(side.name());
             if (rows.length() == ((JSONObject) grid).length()) return;
-            if (rows.length() == 0) owner.setPointProperty(square, Point.TRAINS_BY_SIDE, null);
-            else owner.storeGrid(square, rows);
+            if (rows.length() == 0) owner.stations().setPointProperty(square, Point.TRAINS_BY_SIDE, null);
+            else owner.stations().storeGrid(square, rows);
         });
     }
 

@@ -50,7 +50,7 @@ public final class SetupLengths
 
         for (TileKey tile : owner.reducer.getPoints().keySet())
         {
-            if (!owner.isTurnAround(tile)) continue;
+            if (!owner.stations().isTurnAround(tile)) continue;
 
             Set<TileKey> missing = new LinkedHashSet<>();
 
@@ -309,7 +309,7 @@ public final class SetupLengths
 
         for (TileKey tile : stretch.getTiles())
         {
-            if (owner.store.isStation(tile) || owner.isTurnAround(tile)) order.add(tile);
+            if (owner.store.isStation(tile) || owner.stations().isTurnAround(tile)) order.add(tile);
         }
 
         for (TileKey tile : stretch.getTiles())
@@ -382,7 +382,7 @@ public final class SetupLengths
     {
         if (station == null || length < 1 || !hasNoMaximumTrainLength(station)) return false;
 
-        owner.setPointProperty(station, "maxTrainLength", length);
+        owner.stations().setPointProperty(station, "maxTrainLength", length);
 
         return true;
     }
@@ -395,7 +395,7 @@ public final class SetupLengths
             return false;
         }
 
-        Object value = owner.getPointProperty(square, "maxTrainLength");
+        Object value = owner.stations().getPointProperty(square, "maxTrainLength");
 
         return !(value instanceof Number) || ((Number) value).intValue() <= 0;
     }
@@ -745,7 +745,7 @@ public final class SetupLengths
             {
                 if (!owner.store.isStation(square)) continue;
 
-                Object value = owner.getPointProperty(square, "maxTrainLength");
+                Object value = owner.stations().getPointProperty(square, "maxTrainLength");
 
                 if (value instanceof Number && ((Number) value).intValue() > 0) return true;
             }
@@ -858,9 +858,9 @@ public final class SetupLengths
             if (!owner.store.isStation(square)) continue;
 
             // Stations autonomy chooses are exempt from the rule, so not warned about.
-            if (owner.isAutoDestination(square)) continue;
+            if (owner.stations().isAutoDestination(square)) continue;
 
-            Object stated = owner.getPointProperty(square, "maxTrainLength");
+            Object stated = owner.stations().getPointProperty(square, "maxTrainLength");
 
             int longest = stated instanceof Number ? ((Number) stated).intValue() : 0;
 
@@ -872,7 +872,7 @@ public final class SetupLengths
                 if (!arriving.getEnd().equals(square)) continue;
 
                 // Not a side no train stops from (MT-552).
-                if (owner.getBarredArrivals(square).contains(arriving.getEntrySide())) continue;
+                if (owner.stations().getBarredArrivals(square).contains(arriving.getEntrySide())) continue;
 
                 boolean anyMeasured = false;
 
@@ -933,7 +933,7 @@ public final class SetupLengths
         {
             if (!owner.store.isStation(square)) continue;
 
-            Object value = owner.getPointProperty(square, "maxTrainLength");
+            Object value = owner.stations().getPointProperty(square, "maxTrainLength");
 
             int max = value instanceof Number ? ((Number) value).intValue() : 0;
 
@@ -945,7 +945,7 @@ public final class SetupLengths
             {
                 if (!arriving.getEnd().equals(square)) continue;
 
-                if (owner.getBarredArrivals(square).contains(arriving.getEntrySide())) continue;
+                if (owner.stations().getBarredArrivals(square).contains(arriving.getEntrySide())) continue;
 
                 int room = arriving.getRoomAtTheEnd();
 
@@ -954,7 +954,7 @@ public final class SetupLengths
                 // figure is quoted.
                 boolean theBerthRulesFigure = false;
 
-                if (!owner.isAutoDestination(square))
+                if (!owner.stations().isAutoDestination(square))
                 {
                     List<TileKey> squares = new ArrayList<>();
 
@@ -984,7 +984,7 @@ public final class SetupLengths
                 if (room == Integer.MIN_VALUE)
                 {
                     // No switch: the guard keeps walking back, unless the train turns where this edge starts.
-                    if (!owner.isTurnAround(arriving.getStart())) continue;
+                    if (!owner.stations().isTurnAround(arriving.getStart())) continue;
 
                     room = arriving.getLength();
                 }
@@ -996,7 +996,7 @@ public final class SetupLengths
             }
 
             // At a platform, the shortest way in: a longer train is refused there.
-            Integer refusedAbove = owner.isAutoDestination(square) ? refusing.get(square) : null;
+            Integer refusedAbove = owner.stations().isAutoDestination(square) ? refusing.get(square) : null;
 
             if (worst >= 0)
             {
@@ -1224,9 +1224,9 @@ public final class SetupLengths
 
         if (owner.reducer == null || owner.store == null) return out;
 
-        Map<TileKey, Set<Side>> barred = owner.barredArrivals();
+        Map<TileKey, Set<Side>> barred = owner.stations().barredArrivals();
 
-        for (TileKey tile : owner.mandatoryTurnTiles())
+        for (TileKey tile : owner.stations().mandatoryTurnTiles())
         {
             if (!owner.store.isStation(tile)) continue;
 

@@ -121,8 +121,8 @@ public class testEverySquareBuildsToTheCopiesTheSetupImplies
 
         Map<TileKey, List<String>> emitted = namesPerSquare(builder);
 
-        Set<TileKey> mayTurn = new LinkedHashSet<>(session.reversibleTiles());
-        Set<TileKey> must = new LinkedHashSet<>(session.mandatoryTurnTiles());
+        Set<TileKey> mayTurn = new LinkedHashSet<>(session.stations().reversibleTiles());
+        Set<TileKey> must = new LinkedHashSet<>(session.stations().mandatoryTurnTiles());
 
         List<String> wrong = new ArrayList<>();
 
@@ -228,7 +228,7 @@ public class testEverySquareBuildsToTheCopiesTheSetupImplies
      * adds, marks may-reverse or joins to a second approach moves these numbers legitimately; update them here and
      * re-read that document.
      *
-     * MUTATION: `AutonomySession.reversibleTiles` returning nothing takes the turning copy off every may-turn square.
+     * MUTATION: `SetupStations.reversibleTiles` returning nothing takes the turning copy off every may-turn square.
      * The RULE TEST STAYS GREEN (a square with no turn is correctly one Point per arrival side) while this reports
      * fewer split squares: a different railway, which only a census can see.
      */

@@ -120,7 +120,7 @@ public class testHomeAssignmentRules
             "the home dialog no longer builds its list with homeChoices, so the rule about keeping a "
             + "retired home is written down and not asked (MT-112)");
 
-        assertTrue(source.contains("homeBrokenBy(editor.session.getHome(tile)"),
+        assertTrue(source.contains("homeBrokenBy(editor.session.stations().getHome(tile)"),
             "nothing asks homeBrokenBy about a station's actual home, so the exclusion warning is "
             + "unreachable - which is the exact fault DD-A6 found");
 
@@ -151,7 +151,7 @@ public class testHomeAssignmentRules
             + "unreachable from the assignment path (TA-B4)");
 
         // The kept list is the square's, or its Stop cell's: running through breaks no home (FR-260)
-        assertTrue(source.contains("listed = side == null ? session.getTrainList(tile)")
+        assertTrue(source.contains("listed = side == null ? session.stations().getTrainList(tile)")
             && source.contains("!through && !prompts.homeMayBeBroken(tile, listed, which)"),
             "turning on a kept list no longer asks homeMayBeBroken, so the exclusion warning is "
             + "unreachable from the assignment path (TA-B4)");

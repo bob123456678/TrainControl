@@ -252,15 +252,15 @@ public final class SetupChecks
             if (!owner.store.isStation(tile) || !reached.contains(name)) continue;
 
             // Turning is the way out of a square trains may turn at.
-            if (owner.isTurnAround(tile)) continue;
+            if (owner.stations().isTurnAround(tile)) continue;
 
             // A square never split has no arrival to trap: with no way out it is a dead end.
-            if (owner.arrivalSides(tile).isEmpty()) continue;
+            if (owner.stations().arrivalSides(tile).isEmpty()) continue;
 
             Side side = arrivals == null ? null : arrivals.get(name);
 
             // A barred side is no trap: closing it is advice the finding gives, and must silence it.
-            if (side != null && owner.getBarredArrivals(tile).contains(side)) continue;
+            if (side != null && owner.stations().getBarredArrivals(tile).contains(side)) continue;
 
             Set<Side> sides = out.computeIfAbsent(tile, k -> new LinkedHashSet<Side>());
 
@@ -270,7 +270,7 @@ public final class SetupChecks
         // A copy with no side named takes the square's ways in
         for (Map.Entry<TileKey, Set<Side>> square : out.entrySet())
         {
-            if (square.getValue().isEmpty()) square.getValue().addAll(owner.arrivalSides(square.getKey()));
+            if (square.getValue().isEmpty()) square.getValue().addAll(owner.stations().arrivalSides(square.getKey()));
         }
 
         return out;
@@ -348,9 +348,9 @@ public final class SetupChecks
     {
         if (!owner.store.isStation(tile)) return false;
 
-        List<Side> ways = owner.arrivalSides(tile);
+        List<Side> ways = owner.stations().arrivalSides(tile);
 
-        Set<Side> closed = new LinkedHashSet<>(owner.getBarredArrivals(tile));
+        Set<Side> closed = new LinkedHashSet<>(owner.stations().getBarredArrivals(tile));
 
         closed.addAll(sides);
         closed.retainAll(ways);
@@ -620,7 +620,7 @@ public final class SetupChecks
 
             for (TileKey other : beside)
             {
-                if (owner.isSensorSquare(other) && !done.contains(other)) out.add(Arrays.asList(sensor, other));
+                if (owner.stations().isSensorSquare(other) && !done.contains(other)) out.add(Arrays.asList(sensor, other));
             }
         }
 
@@ -668,7 +668,7 @@ public final class SetupChecks
             if (edge.getStart().equals(tile) && edge.getExitSide() != null) departures.add(edge.getExitSide());
         }
 
-        Collection<Side> arrivals = owner.arrivalSides(tile);
+        Collection<Side> arrivals = owner.stations().arrivalSides(tile);
 
         // Nothing arrives: the unreachable-square checks' business.
         if (arrivals.isEmpty()) return false;
@@ -801,7 +801,7 @@ public final class SetupChecks
 
         for (TileKey tile : owner.reducer.getPoints().keySet())
         {
-            if (owner.store.isStation(tile) && Boolean.TRUE.equals(owner.getPointProperty(tile, "terminus"))) termini.add(tile);
+            if (owner.store.isStation(tile) && Boolean.TRUE.equals(owner.stations().getPointProperty(tile, "terminus"))) termini.add(tile);
         }
 
         // "May turn around here" where no arriving train could do anything else (OB-123), judged per ARRIVAL against
@@ -810,7 +810,7 @@ public final class SetupChecks
 
         for (TileKey tile : owner.reducer.getPoints().keySet())
         {
-            if (!owner.isTurnAround(tile) || owner.isMustTurnAround(tile)) continue;
+            if (!owner.stations().isTurnAround(tile) || owner.stations().isMustTurnAround(tile)) continue;
 
             if (everyArrivalMustTurn(owner.graph, owner.reducer, tile)) pointless.add(tile);
         }
@@ -855,7 +855,7 @@ public final class SetupChecks
 
         List<AutonomyChecks.Finding> found = AutonomyChecks.run(owner.graph, owner.reducer, termini, owner.captions().getLabelledStationTiles(), pointless,
             trapped, arrivalsClosableAt(trapped), covered, owner.placedLocomotives(), owner.directions().shutStations(),
-            owner.mayTurnTiles(), owner.mandatoryTurnTiles(), owner.homeTiles(), owner.guards().signalsThatAreGone(),
+            owner.stations().mayTurnTiles(), owner.stations().mandatoryTurnTiles(), owner.homeTiles(), owner.guards().signalsThatAreGone(),
             owner.guards().stationsWithNoSignal(), owner.guards().facingsThatCannotBeHeld(),
             // Where trains can get to, off the same build, red arrows (OB-120) and shut squares included
             reachForInspection(inspected, namesForInspection),
@@ -867,7 +867,7 @@ public final class SetupChecks
             repeatedSensorPages(),
             owner.lengths().reversalsWithoutLength(),
             // Stations never chosen, so a pocket of only those still leads nowhere
-            owner.stationsAutonomyWillNotChoose(),
+            owner.stations().stationsAutonomyWillNotChoose(),
             berthsATrainCanBackInto(inspected, namesForInspection),
             // Per-copy checks, all off one build: three builds per right-click would be too slow
             destinationCopiesWithNoWayOut(inspected, namesForInspection),
@@ -891,7 +891,7 @@ public final class SetupChecks
 
         found.addAll(AutonomyChecks.checkSensorAddressesShared(sensorAddressesSharedByPlaces()));
 
-        found.addAll(AutonomyChecks.checkSensorsTouching(sensorSquaresTouching(), owner::describeTile));
+        found.addAll(AutonomyChecks.checkSensorsTouching(sensorSquaresTouching(), owner.stations()::describeTile));
 
         // One finding for a station at the end of a line: "may" would draw a notice saying "must", and its error
         // already says no train sent there can leave
@@ -911,16 +911,16 @@ public final class SetupChecks
         Map<TileKey, String> out = new LinkedHashMap<>();
         for (TileKey tile : owner.reducer == null ? Collections.<TileKey>emptySet() : owner.reducer.getPoints().keySet())
         {
-            if (!owner.hasTrainsBySide(tile) || !owner.store.isStation(tile) || owner.isMustTurnAround(tile)) continue;
-            boolean mayTurn = owner.isTurnAround(tile);
+            if (!owner.stations().hasTrainsBySide(tile) || !owner.store.isStation(tile) || owner.stations().isMustTurnAround(tile)) continue;
+            boolean mayTurn = owner.stations().isTurnAround(tile);
             Set<String> names = new TreeSet<>();
             for (Side side : owner.getStationIndex().arrivalSidesAt(tile))
             {
-                if (owner.getBarredArrivals(tile).contains(side)
-                    || owner.getWhichTrains(tile, side, false) != AutonomySession.WhichTrains.WHITELIST) continue;
-                AutonomySession.WhichTrains through = owner.getWhichTrains(tile, side, true);
-                List<String> listed = owner.getTrainList(tile, side, true);
-                for (String name : owner.getTrainList(tile, side, false))
+                if (owner.stations().getBarredArrivals(tile).contains(side)
+                    || owner.stations().getWhichTrains(tile, side, false) != AutonomySession.WhichTrains.WHITELIST) continue;
+                AutonomySession.WhichTrains through = owner.stations().getWhichTrains(tile, side, true);
+                List<String> listed = owner.stations().getTrainList(tile, side, true);
+                for (String name : owner.stations().getTrainList(tile, side, false))
                 {
                     Locomotive loc = owner.locomotives == null ? null : owner.locomotives.apply(name);
                     if ((!mayTurn || loc != null && !loc.isReversible()) && through != AutonomySession.WhichTrains.ALL
@@ -1092,7 +1092,7 @@ public final class SetupChecks
 
         for (TileKey tile : owner.reducer.getPoints().keySet())
         {
-            if (!owner.store.isStation(tile) || Boolean.FALSE.equals(owner.getPointProperty(tile, "active")) || owner.isTurnAround(tile))
+            if (!owner.store.isStation(tile) || Boolean.FALSE.equals(owner.stations().getPointProperty(tile, "active")) || owner.stations().isTurnAround(tile))
             {
                 continue;
             }

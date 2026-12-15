@@ -45,7 +45,7 @@ public class testCoveredSquares
         folder.deleteOnExit();
         session.open(Collections.singletonList(page));
         session.initialize("Covered");
-        session.setStation(new TileKey(page.getName(), 4, 2), true);
+        session.stations().setStation(new TileKey(page.getName(), 4, 2), true);
         session.rebuild();
 
         Layout empty = new Layout((ViewListener) Proxy.newProxyInstance(ViewListener.class.getClassLoader(),

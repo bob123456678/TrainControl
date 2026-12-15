@@ -92,8 +92,8 @@ abstract class AutonomySessionFixture
         {
             TileKey square = new TileKey(i < 3 ? "main" : "second", 1 + 2 * (i % 3), 1);
 
-            session.setStation(square, true);
-            session.setPointName(square, names[i]);
+            session.stations().setStation(square, true);
+            session.stations().setPointName(square, names[i]);
         }
 
         org.json.JSONObject built = new org.json.JSONObject(session.buildConfiguration());
@@ -159,7 +159,7 @@ abstract class AutonomySessionFixture
         session.open(Arrays.asList(page));
         session.initialize(configuration);
 
-        for (int x : new int[] {1, 3, 5}) session.setStation(new TileKey("main", x, 1), true);
+        for (int x : new int[] {1, 3, 5}) session.stations().setStation(new TileKey("main", x, 1), true);
 
         return page;
     }
@@ -368,14 +368,14 @@ abstract class AutonomySessionFixture
     void namedStation(TileKey square, String name)
     {
         session.getStore().setStation(square, true);
-        session.setPointName(square, name);
+        session.stations().setPointName(square, name);
     }
 
     /** A station through the session's door, and its name. */
     void namedStationInSession(TileKey square, String name)
     {
-        session.setStation(square, true);
-        session.setPointName(square, name);
+        session.stations().setStation(square, true);
+        session.stations().setPointName(square, name);
     }
 
     /** A square of the page `main`. */
@@ -533,11 +533,11 @@ abstract class AutonomySessionFixture
         TileKey station = new TileKey("main", 1, 1);
         TileKey far = new TileKey("main", 4, 1);
 
-        session.setStation(station, true);
-        session.setStation(far, true);
+        session.stations().setStation(station, true);
+        session.stations().setStation(far, true);
         session.initialize("Guards");
-        session.setPointFlag(station, AutonomyBuilder.CAN_REVERSE, true);
-        session.setPointFlag(far, AutonomyBuilder.CAN_REVERSE, true);
+        session.stations().setPointFlag(station, AutonomyBuilder.CAN_REVERSE, true);
+        session.stations().setPointFlag(far, AutonomyBuilder.CAN_REVERSE, true);
         session.rebuild();
 
         assertFalse(session.checks().check().stream().anyMatch(f -> "autosetup.ui.checkStationAtTheEndOfALine".equals(f.getMessageKey())),

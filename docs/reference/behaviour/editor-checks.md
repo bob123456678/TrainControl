@@ -104,7 +104,7 @@ berth), is drawn in purple, whichever direction it runs.
 **Two squares are deliberately not purple.** A **compulsory turn** is chosen like any other station (OB-195) when *May
 choose this station* is on. A square **switched out of service** is not a manual-only point: nothing may be sent
 there by any tier, and the routing check says so in its own sentence. The color asks
-`AutonomySession.manualOnlyStations`, the runtime rule less the shut squares. Adam: *"just use a different color going to manual-only points.
+`SetupStations.manualOnlyStations`, the runtime rule less the shut squares. Adam: *"just use a different color going to manual-only points.
 yellow is currently forward, and orange is backwards — path, not the chevron arrows."* Every square of that leg carries
 the color; the chevrons still say the direction.
 

@@ -329,7 +329,7 @@ public class testASecondImportFillsGapsAndDoesNotOverwrite
         // `assignMaxTrainLength` (the bulk walk's door, which fills only a square with NO maximum).
         int corrected = maxOf(named) + 3;
 
-        session.setPointProperty(named, "maxTrainLength", corrected);
+        session.stations().setPointProperty(named, "maxTrainLength", corrected);
         session.rebuild();
 
         assertEquals(maxOf(named), corrected,
@@ -371,7 +371,7 @@ public class testASecondImportFillsGapsAndDoesNotOverwrite
      */
     private static int maxOf(TileKey square)
     {
-        Object value = session.getPointProperty(square, "maxTrainLength");
+        Object value = session.stations().getPointProperty(square, "maxTrainLength");
 
         return value instanceof Number ? ((Number) value).intValue() : 0;
     }

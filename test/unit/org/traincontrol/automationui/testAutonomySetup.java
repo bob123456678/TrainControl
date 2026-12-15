@@ -392,7 +392,7 @@ public class testAutonomySetup
         a.addExitGuard(88);
         refused(() -> a.addExitGuard(88), IllegalArgumentException.class, I18n.f("autosetup.ui.signalAlreadyPaired", "88"));
         refused(() -> a.addEntryGuard(88), IllegalArgumentException.class,
-            I18n.f("autosetup.ui.signalIsTheExitGuard", "88", session.describeTile(ashby)));
+            I18n.f("autosetup.ui.signalIsTheExitGuard", "88", session.stations().describeTile(ashby)));
 
         assertEquals(a.getExitGuards(), Collections.singletonList("88"));
         assertTrue(a.getEntryGuards().isEmpty(), "a refused entry guard was kept");

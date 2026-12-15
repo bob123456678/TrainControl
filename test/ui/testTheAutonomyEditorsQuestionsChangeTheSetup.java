@@ -119,9 +119,9 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
 
         for (Map.Entry<TileKey, String> e : standing.entrySet())
         {
-            if (!e.getValue().equals(saved.getPointProperty(e.getKey(), "home")))
+            if (!e.getValue().equals(saved.stations().getPointProperty(e.getKey(), "home")))
             {
-                wrong.put(e.getKey(), String.valueOf(saved.getPointProperty(e.getKey(), "home")));
+                wrong.put(e.getKey(), String.valueOf(saved.stations().getPointProperty(e.getKey(), "home")));
             }
         }
 
@@ -262,11 +262,11 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     {
         TileKey square = aStationWithATrain();
 
-        assertNull(session.getPointProperty(square, "speedMultiplier"), "precondition: the square has a multiplier");
+        assertNull(session.stations().getPointProperty(square, "speedMultiplier"), "precondition: the square has a multiplier");
 
         support.StationDoors.typeAndEnter(support.StationDoors.open(panel(), square), "station.speed", "150");
 
-        assertEquals(numberOf(saveAndReadBack().getPointProperty(square, "speedMultiplier")), 1.5,
+        assertEquals(numberOf(saveAndReadBack().stations().getPointProperty(square, "speedMultiplier")), 1.5,
             "after 150% and Save, the square's multiplier is not 1.5");
     }
 
@@ -296,7 +296,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     {
         TileKey square = aStationWithATrain();
 
-        assertNull(session.getPointProperty(square, "speedMultiplier"), "precondition: the square has a multiplier");
+        assertNull(session.stations().getPointProperty(square, "speedMultiplier"), "precondition: the square has a multiplier");
 
         org.traincontrol.gui.autonomyeditor.StationSettingsWindow window = support.StationDoors.open(panel(), square);
 
@@ -307,7 +307,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
 
         assertEquals(support.StationDoors.text(window, "station.speed"), typed, "the refusal took back what was typed");
 
-        assertNull(saveAndReadBack().getPointProperty(square, "speedMultiplier"), typed + " was written as the square's"
+        assertNull(saveAndReadBack().stations().getPointProperty(square, "speedMultiplier"), typed + " was written as the square's"
             + " multiplier");
     }
 
@@ -321,7 +321,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     {
         TileKey square = aStationWithATrain();
 
-        String home = (String) session.getPointProperty(square, "home");
+        String home = (String) session.stations().getPointProperty(square, "home");
 
         String chosen = null;
 
@@ -337,7 +337,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
 
         assertEquals(asked.size(), 1, "keeping " + chosen + " out asked more than its question: " + asked);
 
-        assertEquals(String.valueOf(saveAndReadBack().getPointProperty(square, "excludedLocs")),
+        assertEquals(String.valueOf(saveAndReadBack().stations().getPointProperty(square, "excludedLocs")),
             new org.json.JSONArray().put(chosen).toString(), "after choosing " + chosen + " and Save, the square does not"
             + " keep it out");
     }
@@ -355,12 +355,12 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
         for (Map.Entry<TileKey, String> e : session.homesToPlace().entrySet())
         {
             if (square == null && PAGE.equals(e.getKey().getPage())
-                && session.getPointProperty(e.getKey(), "excludedLocs") == null) square = e.getKey();
+                && session.stations().getPointProperty(e.getKey(), "excludedLocs") == null) square = e.getKey();
         }
 
         assertNotNull(square, "precondition: no square on " + PAGE + " has a home");
 
-        final String home = (String) session.getPointProperty(square, "home");
+        final String home = (String) session.stations().getPointProperty(square, "home");
 
         final boolean[] listed = {false};
 
@@ -377,7 +377,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
 
         assertTrue(asked.get(1).contains(home), "the question does not name the home train " + home + ": " + asked.get(1));
 
-        assertNull(saveAndReadBack().getPointProperty(square, "excludedLocs"), "after No and Save, the square keeps a"
+        assertNull(saveAndReadBack().stations().getPointProperty(square, "excludedLocs"), "after No and Save, the square keeps a"
             + " train out");
     }
 
@@ -407,9 +407,9 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
 
         AutonomySession saved = saveAndReadBack();
 
-        assertEquals(saved.getPointProperty(square, "home"), train, "after Yes and Save, " + train + " is not at home here");
+        assertEquals(saved.stations().getPointProperty(square, "home"), train, "after Yes and Save, " + train + " is not at home here");
 
-        assertNull(saved.getPointProperty(elsewhere, "home"), "after Yes and Save, " + train + " is still at home"
+        assertNull(saved.stations().getPointProperty(elsewhere, "home"), "after Yes and Save, " + train + " is still at home"
             + " where it was");
     }
 
@@ -427,7 +427,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
         String train = (String) picked[1];
         TileKey elsewhere = (TileKey) picked[2];
 
-        Object homeHere = session.getPointProperty(square, "home");
+        Object homeHere = session.stations().getPointProperty(square, "home");
 
         List<Answering.Question> asked = support.StationDoors.pickAndAnswer(support.StationDoors.open(panel(), square),
             "station.home", train, message -> noAnswer());
@@ -436,9 +436,9 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
 
         AutonomySession saved = saveAndReadBack();
 
-        assertEquals(saved.getPointProperty(square, "home"), homeHere, "after No and Save, the square's home changed");
+        assertEquals(saved.stations().getPointProperty(square, "home"), homeHere, "after No and Save, the square's home changed");
 
-        assertEquals(saved.getPointProperty(elsewhere, "home"), train, "after No and Save, " + train + " lost its home");
+        assertEquals(saved.stations().getPointProperty(elsewhere, "home"), train, "after No and Save, " + train + " lost its home");
     }
 
     /**
@@ -1400,7 +1400,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     {
         Map<TileKey, String> out = new LinkedHashMap<>();
 
-        for (TileKey tile : setup.tilesWithAHome()) out.put(tile, String.valueOf(setup.getPointProperty(tile, "home")));
+        for (TileKey tile : setup.tilesWithAHome()) out.put(tile, String.valueOf(setup.stations().getPointProperty(tile, "home")));
 
         return out;
     }

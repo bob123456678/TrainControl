@@ -62,7 +62,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         // And the running layout rebuilt, as a gesture does, or the exit's fold of the railway would undo the edit itself
         SwingUtilities.invokeAndWait(() ->
         {
-            session.setPointProperty(edited, "maxTrainLength", length);
+            session.stations().setPointProperty(edited, "maxTrainLength", length);
 
             ui.rebuildRunningLayoutFromSetup();
         });
@@ -79,7 +79,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
 
     private int longestTrainAt(org.traincontrol.automationui.TileGraph.TileKey station)
     {
-        Object value = ui.getAutonomySession().getPointProperty(station, "maxTrainLength");
+        Object value = ui.getAutonomySession().stations().getPointProperty(station, "maxTrainLength");
 
         return value instanceof Number ? ((Number) value).intValue() : -1;
     }

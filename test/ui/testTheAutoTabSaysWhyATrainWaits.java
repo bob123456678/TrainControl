@@ -914,7 +914,7 @@ public class testTheAutoTabSaysWhyATrainWaits
     {
         SwingUtilities.invokeAndWait(() ->
         {
-            for (String copy : session.facingsFor(tile).keySet())
+            for (String copy : session.stations().facingsFor(tile).keySet())
             {
                 if (railway().getPoint(copy) != null && railway().getLocomotiveLocation(model.getLocByName(name)) == null)
                 {

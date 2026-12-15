@@ -40,7 +40,7 @@ public final class StandingTrain
             railway.getPoints().stream().filter(p -> p.getCurrentLocomotive() != null)
                 .forEach(p -> railway.moveLocomotive(null, p.getName(), true));
 
-            session.facingsFor(square).keySet().stream().map(railway::getPoint).filter(p -> p != null).findFirst()
+            session.stations().facingsFor(square).keySet().stream().map(railway::getPoint).filter(p -> p != null).findFirst()
                 .ifPresent(p -> railway.moveLocomotive(train, p.getName(), false));
 
             session.placeLocomotive(square, train);

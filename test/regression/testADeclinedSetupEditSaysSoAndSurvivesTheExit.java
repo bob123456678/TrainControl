@@ -336,8 +336,8 @@ public class testADeclinedSetupEditSaysSoAndSurvivesTheExit
 
         assertNotNull(railway.getPoint(turned), "precondition: the snapshot's railway has no " + turned);
 
-        final Object mayTurn = session.getPointProperty(square, org.traincontrol.automationui.AutonomyBuilder.CAN_REVERSE);
-        final Object mustTurn = session.getPointProperty(square, org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE);
+        final Object mayTurn = session.stations().getPointProperty(square, org.traincontrol.automationui.AutonomyBuilder.CAN_REVERSE);
+        final Object mustTurn = session.stations().getPointProperty(square, org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE);
 
         final String train = model.getLocList().get(0);
 
@@ -361,8 +361,8 @@ public class testADeclinedSetupEditSaysSoAndSurvivesTheExit
             // TRAINS NEVER CHANGE DIRECTION HERE, and the rebuild the diagram's menu makes
             SwingUtilities.invokeAndWait(() ->
             {
-                session.setPointProperty(square, org.traincontrol.automationui.AutonomyBuilder.CAN_REVERSE, null);
-                session.setPointProperty(square, org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE, null);
+                session.stations().setPointProperty(square, org.traincontrol.automationui.AutonomyBuilder.CAN_REVERSE, null);
+                session.stations().setPointProperty(square, org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE, null);
 
                 ui.rebuildRunningLayoutFromSetup(false, null);
             });
@@ -392,8 +392,8 @@ public class testADeclinedSetupEditSaysSoAndSurvivesTheExit
         {
             SwingUtilities.invokeAndWait(() ->
             {
-                session.setPointProperty(square, org.traincontrol.automationui.AutonomyBuilder.CAN_REVERSE, mayTurn);
-                session.setPointProperty(square, org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE, mustTurn);
+                session.stations().setPointProperty(square, org.traincontrol.automationui.AutonomyBuilder.CAN_REVERSE, mayTurn);
+                session.stations().setPointProperty(square, org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE, mustTurn);
 
                 ui.rebuildRunningLayoutFromSetup(false, null);
             });
@@ -421,7 +421,7 @@ public class testADeclinedSetupEditSaysSoAndSurvivesTheExit
 
         final org.traincontrol.automation.Layout railway = model.getAutoLayout();
 
-        final Object lengthWas = session.getPointProperty(station, "maxTrainLength");
+        final Object lengthWas = session.stations().getPointProperty(station, "maxTrainLength");
 
         final String tableWas = session.getGlobal("timetable");
 
@@ -486,9 +486,9 @@ public class testADeclinedSetupEditSaysSoAndSurvivesTheExit
 
             SwingUtilities.invokeAndWait(() ->
             {
-                session.setPointProperty(station, "maxTrainLength", 9);
+                session.stations().setPointProperty(station, "maxTrainLength", 9);
 
-                set[0] = session.getPointProperty(station, "maxTrainLength");
+                set[0] = session.stations().getPointProperty(station, "maxTrainLength");
 
                 ((AutonomyLifecycle.Main) ui).captureRunningLayout();
             });
@@ -497,7 +497,7 @@ public class testADeclinedSetupEditSaysSoAndSurvivesTheExit
 
             assertEquals(String.valueOf(set[0]), "9", "precondition: the edit was not made");
 
-            assertEquals(String.valueOf(session.getPointProperty(station, "maxTrainLength")), "9", "the fold of the"
+            assertEquals(String.valueOf(session.stations().getPointProperty(station, "maxTrainLength")), "9", "the fold of the"
                 + " railway built before the edit took the edit away (RSA19-B1)");
 
             // AND KEPT WHAT THE RAILWAY OWNS: where the run left the train, and the settings it holds
@@ -531,7 +531,7 @@ public class testADeclinedSetupEditSaysSoAndSurvivesTheExit
             assertEquals(session.getGlobal("maxDelay"), String.valueOf(delayWas + 4), "the exit's fold while the setup is"
                 + " newer wrote nothing of the railway's settings (RSA20-A1)");
 
-            assertEquals(String.valueOf(session.getPointProperty(station, "maxTrainLength")), "9", "the exit's fold took"
+            assertEquals(String.valueOf(session.stations().getPointProperty(station, "maxTrainLength")), "9", "the exit's fold took"
                 + " the edit away (RSA19-B1)");
         }
         finally
@@ -547,7 +547,7 @@ public class testADeclinedSetupEditSaysSoAndSurvivesTheExit
 
                 session.pairPortals(link, partner);
 
-                session.setPointProperty(station, "maxTrainLength", lengthWas);
+                session.stations().setPointProperty(station, "maxTrainLength", lengthWas);
 
                 ui.rebuildRunningLayoutFromSetup(false, null);
             });

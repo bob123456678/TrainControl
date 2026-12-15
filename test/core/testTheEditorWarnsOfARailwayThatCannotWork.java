@@ -199,7 +199,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
         List<List<TileKey>> said = session.checks().check().stream()
             .filter(each -> org.traincontrol.automationui.AutonomyChecks.SENSORS_TOUCHING.equals(each.getMessageKey()))
             .peek(finding -> assertEquals(finding.getSeverity() + " " + finding.getSubject(), "INFO "
-                + session.describeTile(finding.getRelated().get(1)), "not INFO naming the second square: " + finding))
+                + session.stations().describeTile(finding.getRelated().get(1)), "not INFO naming the second square: " + finding))
             .map(org.traincontrol.automationui.AutonomyChecks.Finding::getRelated)
             .collect(java.util.stream.Collectors.toList());
 
@@ -223,7 +223,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         assertNotNull(session.testPath(from, past), "precondition: no path to the station past the next");
 
-        session.setStopsAndRunsThrough(stopOnly, true, false);
+        session.stations().setStopsAndRunsThrough(stopOnly, true, false);
 
         assertNull(session.testPath(from, past), "Test a Path runs through a stop-only station");
         assertNotNull(session.testPath(from, stopOnly), "Test a Path does not end a run at a stop-only station");
@@ -236,7 +236,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
         session.open(Arrays.asList(page));
         session.initialize("stations");
 
-        for (TileKey each : new ArrayList<>(session.getReducer().getPoints().keySet())) session.setStation(each, true);
+        for (TileKey each : new ArrayList<>(session.getReducer().getPoints().keySet())) session.stations().setStation(each, true);
     }
 
     /** A 10 by 4 page with one row of squares eastward from (1,1), as `Diagrams.row` draws them. */
@@ -255,7 +255,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
     {
         List<String> said = new ArrayList<>();
 
-        for (Object[] row : org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel.findingRows(session.checks().check(), session::describeTile)
+        for (Object[] row : org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel.findingRows(session.checks().check(), session.stations()::describeTile)
             .get(org.traincontrol.automationui.AutonomyChecks.Severity.ERROR))
         {
             if (String.valueOf(row[1]).contains(" s88 ")) said.add(String.valueOf(row[1]));
@@ -312,9 +312,9 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         TileKey beta = onMain(3, 1);
 
-        session.setPointName(new TileKey("main", 1, 1), "Alpha");
-        session.setPointName(beta, "Beta");
-        session.setPointName(new TileKey("main", 5, 1), "Gamma");
+        session.stations().setPointName(new TileKey("main", 1, 1), "Alpha");
+        session.stations().setPointName(beta, "Beta");
+        session.stations().setPointName(new TileKey("main", 5, 1), "Gamma");
 
         session.placeLocomotive(beta, "R34 facing train");
         session.setFacing(beta, org.traincontrol.automationui.TilePorts.Side.W);
@@ -348,9 +348,9 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
         TileKey beta = onMain(3, 1);
         TileKey west = onMain(2, 1);
 
-        session.setPointName(new TileKey("main", 1, 1), "Alpha");
-        session.setPointName(beta, "Beta");
-        session.setPointName(new TileKey("main", 5, 1), "Gamma");
+        session.stations().setPointName(new TileKey("main", 1, 1), "Alpha");
+        session.stations().setPointName(beta, "Beta");
+        session.stations().setPointName(new TileKey("main", 5, 1), "Gamma");
 
         session.placeLocomotive(beta, "R34 towards train");
         session.setFacing(beta, org.traincontrol.automationui.TilePorts.Side.W);
@@ -441,7 +441,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
             + " the warning does not offer to close arrivals from the west, where the arrivals menu can");
 
         // THE ADVICE TAKEN, as the arrivals menu takes it
-        session.setBarredArrivals(beta, new LinkedHashSet<>(Arrays.asList(Side.W)));
+        session.stations().setBarredArrivals(beta, new LinkedHashSet<>(Arrays.asList(Side.W)));
         session.rebuild();
 
         assertNull(trappedAt(beta), "closing arrivals from the side the warning names left the warning in place, still"
@@ -487,7 +487,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
             + " refuses (RSA37-B1)");
 
         // ONE SIDE CLOSED: the other still trapped, and now the last way in
-        session.setBarredArrivals(beta, new LinkedHashSet<>(Arrays.asList(Side.W)));
+        session.stations().setBarredArrivals(beta, new LinkedHashSet<>(Arrays.asList(Side.W)));
         session.rebuild();
 
         org.traincontrol.automationui.AutonomyChecks.Finding last = trappedAt(beta);
@@ -509,9 +509,9 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
             + " arrivals names the side other than as where the train comes from: " + said);
 
         // A PLAIN POINT, trapped from the west, where trains from 1,1 arrive: nothing is sent there, so nothing is said
-        session.setBarredArrivals(beta, new LinkedHashSet<Side>());
+        session.stations().setBarredArrivals(beta, new LinkedHashSet<Side>());
         session.directions().setDirection(west, new RouteId(0, 0), Direction.BOTH);
-        session.setStation(beta, false);
+        session.stations().setStation(beta, false);
         session.rebuild();
 
         assertTrue(hasACopyWithNoWayOut(beta), "precondition: the plain point 3,1 has no copy a train cannot leave");
@@ -541,7 +541,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
             + session.checks().check());
 
         // AND NOW NO TRAIN ARRIVES FROM THE WEST: trains reaching 1,1, the end of the line, no longer turn around there
-        session.setPointProperty(new TileKey("main", 1, 1), "mustReverse", null);
+        session.stations().setPointProperty(new TileKey("main", 1, 1), "mustReverse", null);
         session.rebuild();
 
         assertTrue(hasACopyWithNoWayOut(beta), "precondition: 3,1 no longer has a copy a train cannot leave, so nothing"
@@ -602,9 +602,9 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         TileKey alpha = onMain(1, 1);
 
-        session.setPointName(alpha, "Alpha");
-        session.setPointName(new TileKey("main", 3, 1), "Beta");
-        session.setPointName(new TileKey("main", 5, 1), "Gamma");
+        session.stations().setPointName(alpha, "Alpha");
+        session.stations().setPointName(new TileKey("main", 3, 1), "Beta");
+        session.stations().setPointName(new TileKey("main", 5, 1), "Gamma");
         session.rebuild();
 
         assertTrue(findingAt(org.traincontrol.automationui.AutonomyChecks.STATION_AT_THE_END_OF_A_LINE,
@@ -626,7 +626,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
             "a station at the end of a line is also said to reach nothing, which its error already says: " + session.checks().check());
 
         // TRAINS MUST CHANGE DIRECTION THERE
-        session.setPointProperty(alpha, "mustReverse", Boolean.TRUE);
+        session.stations().setPointProperty(alpha, "mustReverse", Boolean.TRUE);
         session.rebuild();
 
         assertFalse(findingAt(org.traincontrol.automationui.AutonomyChecks.STATION_AT_THE_END_OF_A_LINE,
@@ -637,8 +637,8 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
     /** Trains must change direction at both ends of `threeStationsInARow`, so each sets off back along the line. */
     private void turnTrainsRoundAtBothEnds()
     {
-        session.setPointProperty(new TileKey("main", 1, 1), "mustReverse", Boolean.TRUE);
-        session.setPointProperty(new TileKey("main", 5, 1), "mustReverse", Boolean.TRUE);
+        session.stations().setPointProperty(new TileKey("main", 1, 1), "mustReverse", Boolean.TRUE);
+        session.stations().setPointProperty(new TileKey("main", 5, 1), "mustReverse", Boolean.TRUE);
         session.rebuild();
     }
 
@@ -756,8 +756,8 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
         namedStationInSession(stub, "FarEnd");
 
         // Both ends may turn: an unmarked dead end traps its arrivals, and the fixture would start with two.
-        session.setPointFlag(near, AutonomyBuilder.CAN_REVERSE, true);
-        session.setPointFlag(stub, AutonomyBuilder.CAN_REVERSE, true);
+        session.stations().setPointFlag(near, AutonomyBuilder.CAN_REVERSE, true);
+        session.stations().setPointFlag(stub, AutonomyBuilder.CAN_REVERSE, true);
 
         session.rebuild();
 
@@ -897,9 +897,9 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         namedStationInSession(middle, "Middle");
 
-        session.setPointFlag(near, AutonomyBuilder.CAN_REVERSE, true);
-        session.setPointFlag(stub, AutonomyBuilder.CAN_REVERSE, true);
-        session.setStation(stub, true);
+        session.stations().setPointFlag(near, AutonomyBuilder.CAN_REVERSE, true);
+        session.stations().setPointFlag(stub, AutonomyBuilder.CAN_REVERSE, true);
+        session.stations().setStation(stub, true);
 
         session.rebuild();
 
@@ -909,7 +909,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         // NOW THE STUB IS NO STATION, which is the whole change: the train gets there and still has nowhere it may stop,
         // the control for reporting on STATIONS rather than Points.
-        session.setStation(stub, false);
+        session.stations().setStation(stub, false);
 
         session.rebuild();
 
@@ -965,20 +965,20 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
         TileKey reversing = onMain(4, 3);
 
         namedStation(station, "Bahnhof");
-        session.setPointName(farEnd, "Siding End");
-        session.setPointName(reversing, "Turnback");
+        session.stations().setPointName(farEnd, "Siding End");
+        session.stations().setPointName(reversing, "Turnback");
 
         // Reversing is a property of the ACTIVE configuration, and setPointProperty returns quietly
         // when there is none - so without these two lines the flag below does nothing at all.
         activeConfiguration("Reversing");
 
-        session.setPointFlag(reversing, AutonomyBuilder.CAN_REVERSE, true);
+        session.stations().setPointFlag(reversing, AutonomyBuilder.CAN_REVERSE, true);
 
         session.rebuild();
 
         // Precondition: a fixture that never set the flag looks like a check that did not fire.
-        assertTrue(session.mayTurnTiles().contains(reversing)
-            || session.mandatoryTurnTiles().contains(reversing),
+        assertTrue(session.stations().mayTurnTiles().contains(reversing)
+            || session.stations().mandatoryTurnTiles().contains(reversing),
             "precondition: the square is not actually one where trains change direction");
 
         if (!hasFinding(org.traincontrol.automationui.AutonomyChecks.REVERSING_LEADS_NOWHERE))
@@ -1035,20 +1035,20 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
         TileKey reversing = onMain(4, 3);
 
         namedStation(station, "Bahnhof");
-        session.setPointName(farEnd, "Siding End");
-        session.setPointName(reversing, "Turnback");
+        session.stations().setPointName(farEnd, "Siding End");
+        session.stations().setPointName(reversing, "Turnback");
 
         activeConfiguration("Reversing");
 
-        session.setPointFlag(reversing, AutonomyBuilder.CAN_REVERSE, true);
+        session.stations().setPointFlag(reversing, AutonomyBuilder.CAN_REVERSE, true);
 
         // The pocket gets its station, which is what silences the notice above.
         session.getStore().setStation(farEnd, true);
 
         session.rebuild();
 
-        assertTrue(session.mayTurnTiles().contains(reversing)
-            || session.mandatoryTurnTiles().contains(reversing),
+        assertTrue(session.stations().mayTurnTiles().contains(reversing)
+            || session.stations().mandatoryTurnTiles().contains(reversing),
             "precondition: the square is not actually one where trains change direction");
 
         assertFalse(hasFinding(org.traincontrol.automationui.AutonomyChecks.REVERSING_LEADS_NOWHERE),
@@ -1056,11 +1056,11 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
             + "half below proves nothing");
 
         // AND NOW IT IS A BERTH AUTONOMY MAY NEVER CHOOSE.
-        session.setAutoDestination(farEnd, false);
+        session.stations().setAutoDestination(farEnd, false);
 
         session.rebuild();
 
-        assertFalse(session.isAutoDestination(farEnd),
+        assertFalse(session.stations().isAutoDestination(farEnd),
             "the fixture did not take: the station is still one autonomy may choose");
 
         assertTrue(hasFinding(org.traincontrol.automationui.AutonomyChecks.REVERSING_LEADS_NOWHERE),
@@ -1095,19 +1095,19 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
         TileKey sensor = onMain(4, 1);
         TileKey plain = onMain(2, 1);
 
-        session.setPointName(named, "  Bahnhof  ");
+        session.stations().setPointName(named, "  Bahnhof  ");
 
-        assertEquals(session.describeTile(named), "Bahnhof",
+        assertEquals(session.stations().describeTile(named), "Bahnhof",
             "a square somebody named is called that - trimmed, because the name is going into a menu "
             + "heading and the padding a text field leaves behind is not part of it");
 
-        String sensorName = session.describeTile(sensor);
+        String sensorName = session.stations().describeTile(sensor);
 
         assertTrue(sensorName.startsWith("s88 "),
             "an unnamed sensor square is known by the address printed on the diagram next to it, "
             + "which is the only thing about it the user can already see. Got: " + sensorName);
 
-        assertEquals(session.describeTile(plain), "2,1",
+        assertEquals(session.stations().describeTile(plain), "2,1",
             "a square with neither a name nor a sensor has only where it is");
     }
 
@@ -1131,16 +1131,16 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
         TileKey east = onMain(5, 1);
         TileKey west = onMain(1, 1);
 
-        session.setPointName(middle, "LowerBack");
-        session.setPointName(west, "Stub");
+        session.stations().setPointName(middle, "LowerBack");
+        session.stations().setPointName(west, "Stub");
 
-        session.setPointFlag(middle, AutonomyBuilder.CAN_REVERSE, true);
-        session.setPointFlag(west, AutonomyBuilder.CAN_REVERSE, true);
+        session.stations().setPointFlag(middle, AutonomyBuilder.CAN_REVERSE, true);
+        session.stations().setPointFlag(west, AutonomyBuilder.CAN_REVERSE, true);
 
         session.rebuild();
 
         // Precondition: with track running both ways the middle is not the case under test at all.
-        assertEquals(session.arrivalSides(middle).size(), 2,
+        assertEquals(session.stations().arrivalSides(middle).size(), 2,
             "precondition: the middle square does not have two arrivals to begin with, so making it "
             + "one-way below proves nothing");
 
@@ -1151,7 +1151,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         session.rebuild();
 
-        assertEquals(session.arrivalSides(middle).size(), 1,
+        assertEquals(session.stations().arrivalSides(middle).size(), 1,
             "precondition: the middle square still has two arrival sides after the run was made "
             + "one-way, so this is not the one-in-two-out case Adam described");
 
@@ -1189,9 +1189,9 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
         TileKey middle = onMain(3, 1);
         TileKey west = onMain(1, 1);
 
-        session.setPointName(middle, "LowerBack");
+        session.stations().setPointName(middle, "LowerBack");
 
-        session.setPointFlag(middle, AutonomyBuilder.CAN_REVERSE, true);
+        session.stations().setPointFlag(middle, AutonomyBuilder.CAN_REVERSE, true);
 
         // Trains may run only EASTWARD over the western half, so the middle square can be arrived at
         // from the west but not departed to it.
@@ -1200,7 +1200,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         session.rebuild();
 
-        assertEquals(session.arrivalSides(middle).size(), 2,
+        assertEquals(session.stations().arrivalSides(middle).size(), 2,
             "precondition: the middle square no longer has two arrivals, so this is not the "
             + "two-in-one-out case this test is about");
 
@@ -1237,7 +1237,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
         namedStationInSession(east, "EastEnd");
 
         // Trains turn around at the west end, or a train standing there faces the buffers and is sent nowhere
-        session.setPointFlag(west, AutonomyBuilder.CAN_REVERSE, true);
+        session.stations().setPointFlag(west, AutonomyBuilder.CAN_REVERSE, true);
 
         session.rebuild();
 
@@ -1250,11 +1250,11 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         // Now shut the only way into the east end.
         java.util.List<org.traincontrol.automationui.TilePorts.Side> ways =
-            session.arrivalSides(east);
+            session.stations().arrivalSides(east);
 
         assertFalse(ways.isEmpty(), "precondition: the east end has no arrival sides to bar");
 
-        session.setBarredArrivals(east, new java.util.LinkedHashSet<>(ways));
+        session.stations().setBarredArrivals(east, new java.util.LinkedHashSet<>(ways));
 
         session.rebuild();
 
@@ -1291,13 +1291,13 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         namedStationInSession(east, "EastEnd");
 
-        session.setPointFlag(west, AutonomyBuilder.MUST_REVERSE, true);
+        session.stations().setPointFlag(west, AutonomyBuilder.MUST_REVERSE, true);
 
-        session.setBarredArrivals(east, new java.util.LinkedHashSet<>(session.arrivalSides(east)));
+        session.stations().setBarredArrivals(east, new java.util.LinkedHashSet<>(session.stations().arrivalSides(east)));
 
         session.rebuild();
 
-        assertTrue(session.mandatoryTurnTiles().contains(west), "precondition: the west end is not a compulsory turn");
+        assertTrue(session.stations().mandatoryTurnTiles().contains(west), "precondition: the west end is not a compulsory turn");
 
         java.util.List<String> stranded =
             subjectsOf(org.traincontrol.automationui.AutonomyChecks.STATION_REACHES_NOTHING);
@@ -1352,7 +1352,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         namedStationInSession(middle, "Middle");
         namedStationInSession(east, "EastEnd");
-        session.setPointFlag(east, AutonomyBuilder.CAN_REVERSE, true);
+        session.stations().setPointFlag(east, AutonomyBuilder.CAN_REVERSE, true);
         session.rebuild();
 
         assertFalse(strandedNames().contains("Middle"),
@@ -1361,7 +1361,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
         assertTrue(session.directions().setOneWayRun(middle, west) > 0, "precondition: the run west of Middle could not be made one-way");
         session.rebuild();
 
-        assertEquals(session.arrivalSides(middle), Arrays.asList(Side.E),
+        assertEquals(session.stations().arrivalSides(middle), Arrays.asList(Side.E),
             "precondition: Middle is not reached from the east only, so it is not the one-copy shape");
 
         assertTrue(strandedNames().contains("Middle"),
@@ -1387,17 +1387,17 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
         TileKey middle = onMain(3, 1);
 
         namedStationInSession(west, "WestEnd");
-        session.setPointFlag(west, AutonomyBuilder.CAN_REVERSE, true);
+        session.stations().setPointFlag(west, AutonomyBuilder.CAN_REVERSE, true);
         namedStationInSession(middle, "Middle");
         session.rebuild();
 
         assertFalse(strandedNames().contains("Middle"),
             "precondition: unbarred, Middle already reaches no station: " + strandedNames());
 
-        session.setBarredArrivals(middle, new LinkedHashSet<>(Arrays.asList(Side.E)));
+        session.stations().setBarredArrivals(middle, new LinkedHashSet<>(Arrays.asList(Side.E)));
         session.rebuild();
 
-        assertEquals(session.getBarredArrivals(middle), new LinkedHashSet<>(Arrays.asList(Side.E)),
+        assertEquals(session.stations().getBarredArrivals(middle), new LinkedHashSet<>(Arrays.asList(Side.E)),
             "precondition: Middle does not refuse arrivals from the east");
 
         assertTrue(strandedNames().contains("Middle"),
@@ -1429,9 +1429,9 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
         TileKey platform = onMain(5, 1);
         TileKey other = onMain(1, 1);
 
-        session.setStation(platform, true);
-        session.setStation(other, true);
-        session.setStation(new TileKey("main", 7, 1), true);
+        session.stations().setStation(platform, true);
+        session.stations().setStation(other, true);
+        session.stations().setStation(new TileKey("main", 7, 1), true);
         session.rebuild();
 
         String unreachable = org.traincontrol.automationui.AutonomyChecks.STATION_UNREACHABLE;
@@ -1440,7 +1440,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
         assertEquals(findingsAbout(unreachable, platform), 0, "precondition: in service, the platform is already"
             + " reported as one no train can reach");
 
-        session.setPointProperty(platform, "active", Boolean.FALSE);
+        session.stations().setPointProperty(platform, "active", Boolean.FALSE);
         session.rebuild();
 
         assertEquals(findingsAbout(closed, platform), 1, "a station set to No - Nothing Can Pass is not said to be -"
@@ -1532,11 +1532,11 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         TileKey middle = onMain(3, 1);
 
-        session.setStation(middle, true);
-        session.setPointProperty(middle, "mustReverse", Boolean.TRUE);
+        session.stations().setStation(middle, true);
+        session.stations().setPointProperty(middle, "mustReverse", Boolean.TRUE);
         session.rebuild();
 
-        assertTrue(session.isMustTurnAround(middle),
+        assertTrue(session.stations().isMustTurnAround(middle),
             "the fixture did not take: " + middle + " has to be a square every train must turn at");
 
         assertTrue(session.getStore().isStation(middle),
@@ -1564,7 +1564,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
             + " question - the Start button, the refusal - would still offer to run this setup");
 
         // REMEDY ONE: bar one way in with the arrows.
-        session.setBarredArrivals(middle,
+        session.stations().setBarredArrivals(middle,
             java.util.Collections.singleton(org.traincontrol.automationui.TilePorts.Side.W));
         session.rebuild();
 
@@ -1573,9 +1573,9 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
             + " operator to fix that way is still there, which would leave them nothing to do");
 
         // REMEDY TWO: let trains run through it instead.
-        session.setBarredArrivals(middle, java.util.Collections.<org.traincontrol.automationui.TilePorts.Side>emptySet());
-        session.setPointProperty(middle, "mustReverse", Boolean.FALSE);
-        session.setPointProperty(middle, "canReverse", Boolean.TRUE);
+        session.stations().setBarredArrivals(middle, java.util.Collections.<org.traincontrol.automationui.TilePorts.Side>emptySet());
+        session.stations().setPointProperty(middle, "mustReverse", Boolean.FALSE);
+        session.stations().setPointProperty(middle, "canReverse", Boolean.TRUE);
         session.rebuild();
 
         assertFalse(hasFinding(org.traincontrol.automationui.AutonomyChecks.TERMINUS_WITH_TWO_WAYS_IN),
@@ -1585,9 +1585,9 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         // REMEDY THREE, and the square this rule must leave alone: a must-turn square that is not a
         // station is a reversing point, and two ways into one of those is a mid-layout turn-round.
-        session.setPointProperty(middle, "canReverse", Boolean.FALSE);
-        session.setPointProperty(middle, "mustReverse", Boolean.TRUE);
-        session.setStation(middle, false);
+        session.stations().setPointProperty(middle, "canReverse", Boolean.FALSE);
+        session.stations().setPointProperty(middle, "mustReverse", Boolean.TRUE);
+        session.stations().setStation(middle, false);
         session.rebuild();
 
         assertFalse(session.getStore().isStation(middle),
@@ -1626,8 +1626,8 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         namedStationInSession(station, "Bahnhof");
 
-        session.setBarredArrivals(station,
-            new java.util.LinkedHashSet<>(session.arrivalSides(station)));
+        session.stations().setBarredArrivals(station,
+            new java.util.LinkedHashSet<>(session.stations().arrivalSides(station)));
 
         assertTrue(session.directions().shutStations().containsKey(station),
             "a station no train can reach is not being noticed");
@@ -1669,11 +1669,11 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
         final TileKey middle = onMain(4, 1);
         final TileKey far = onMain(7, 1);
 
-        session.setStation(near, true);
-        session.setStation(far, true);
+        session.stations().setStation(near, true);
+        session.stations().setStation(far, true);
 
         // Trains turn around at the near end, or a train standing there faces the buffers and is sent nowhere
-        session.setPointFlag(near, AutonomyBuilder.CAN_REVERSE, true);
+        session.stations().setPointFlag(near, AutonomyBuilder.CAN_REVERSE, true);
 
         session.rebuild();
 
@@ -1683,7 +1683,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
             "control: the far station is already unreachable with every square in service, so this "
             + "fixture cannot show what closing one does.  Findings: " + session.checks().check());
 
-        session.setPointProperty(middle, "active", Boolean.FALSE);
+        session.stations().setPointProperty(middle, "active", Boolean.FALSE);
 
         session.rebuild();
 
@@ -1695,7 +1695,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
 
         // The closed square is not a destination either: in manual mode inactive endpoints and intermediates are
         // refused, just not inactive start points.  The START is exempt by construction, so it is not tested here.
-        session.setStation(middle, true);
+        session.stations().setStation(middle, true);
 
         session.rebuild();
 

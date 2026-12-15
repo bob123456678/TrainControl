@@ -337,7 +337,7 @@ public final class SetupRepairs
         }
     }
 
-    /** `AutonomySession.updateStoredRecord`'s write on a snapshotSetup-shaped snapshot, in place; true if changed. */
+    /** `SetupStations.updateStoredRecord`'s write on a snapshotSetup-shaped snapshot, in place; true if changed. */
     public static boolean updateRecordInSetup(JSONObject setup, String locomotive, String key, Object value)
     {
         JSONObject copies = setup == null ? null : setup.optJSONObject("configurations");

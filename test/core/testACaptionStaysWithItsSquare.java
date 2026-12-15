@@ -58,7 +58,7 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
 
         byte[] before = Files.readAllBytes(pageFile.toPath());
 
-        reopened.setPointName(station, "Hauptbahnhof");
+        reopened.stations().setPointName(station, "Hauptbahnhof");
 
         assertEquals(Files.readAllBytes(pageFile.toPath()), before,
             "renaming a station rewrote the track diagram, which is the thing this design removes");
@@ -536,7 +536,7 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
 
         session.rebuild();
 
-        java.util.List<String> copies = session.pointNamesFor(session.pointNameForTile(first));
+        java.util.List<String> copies = session.stations().pointNamesFor(session.stations().pointNameForTile(first));
 
         assertTrue(copies.size() >= 2,
             "precondition: this needs a square that became SEVERAL Points, and it got " + copies.size()
@@ -548,23 +548,23 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
         {
             for (String other : copies)
             {
-                assertTrue(session.sameSquare(one, other),
+                assertTrue(session.stations().sameSquare(one, other),
                     one + " and " + other + " are copies of one square and should count as one place");
             }
         }
 
         // And a different square is not, however its Points are named
-        String elsewhere = session.pointNameForTile(second);
+        String elsewhere = session.stations().pointNameForTile(second);
 
         assertNotNull(elsewhere, "precondition: the second station is a Point");
 
         for (String one : copies)
         {
-            assertFalse(session.sameSquare(one, elsewhere),
+            assertFalse(session.stations().sameSquare(one, elsewhere),
                 "two different squares were treated as one place, which would refuse real journeys");
         }
 
-        assertFalse(session.sameSquare(null, copies.get(0)), "nothing is not somewhere");
+        assertFalse(session.stations().sameSquare(null, copies.get(0)), "nothing is not somewhere");
     }
 
     /**
@@ -646,7 +646,7 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
         TileKey station = onMain(3, 1);
         TileKey plaque = onMain(3, 2);
 
-        session.setStation(station, true);
+        session.stations().setStation(station, true);
         session.captions().setCaption(plaque, station);
 
         assertEquals(session.captions().getCaptionTarget(plaque), station, "precondition: the plaque is up");
@@ -677,7 +677,7 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
         TileKey first = onMain(3, 2);
         TileKey later = onMain(3, 0);
 
-        session.setStation(station, true);
+        session.stations().setStation(station, true);
         session.captions().setCaption(first, station);
 
         java.util.Map<String, Object> before = session.snapshotPage("main");
@@ -707,7 +707,7 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
         TileKey station = onMain(3, 1);
         TileKey plaque = onMain(3, 2);
 
-        session.setStation(station, true);
+        session.stations().setStation(station, true);
         session.captions().setCaption(plaque, station);
 
         assertEquals(session.captions().getCaptionTarget(plaque), station, "precondition: the plaque is up");
@@ -738,7 +738,7 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
         TileKey station = onMain(1, 1);
         TileKey caption = onMain(1, 2);
 
-        session.setStation(station, true);
+        session.stations().setStation(station, true);
         session.captions().setCaption(caption, station);
 
         session.getStore().setStation(station, false);
@@ -752,7 +752,7 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
         assertEquals(reopened.getStore().getCaptionTarget(caption), station, "opening the setup forgot the caption of a"
             + " square that is not a station now, which is kept for when it is one again (GSE-C4)");
 
-        reopened.setStation(station, true);
+        reopened.stations().setStation(station, true);
 
         assertEquals(reopened.captions().getCaptionTarget(caption), station, "the square is a station again and its caption is not"
             + " drawn (GSE-C4)");

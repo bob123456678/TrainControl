@@ -278,7 +278,7 @@ public class testAPendingTurnSurvivesTheRebuild
 
         try
         {
-            session.setPointName(station, name + " MT670");
+            session.stations().setPointName(station, name + " MT670");
 
             javax.swing.SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup(true,
                 new java.util.LinkedHashSet<String>()));
@@ -290,7 +290,7 @@ public class testAPendingTurnSurvivesTheRebuild
         }
         finally
         {
-            session.setPointName(station, name);
+            session.stations().setPointName(station, name);
 
             javax.swing.SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup(true,
                 new java.util.LinkedHashSet<String>()));
@@ -592,7 +592,7 @@ public class testAPendingTurnSurvivesTheRebuild
 
         try
         {
-            session.setPointName(station, name + " C3");
+            session.stations().setPointName(station, name + " C3");
 
             javax.swing.SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup(true,
                 new java.util.LinkedHashSet<String>()));
@@ -601,7 +601,7 @@ public class testAPendingTurnSurvivesTheRebuild
         }
         finally
         {
-            session.setPointName(station, name);
+            session.stations().setPointName(station, name);
 
             javax.swing.SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup(true,
                 new java.util.LinkedHashSet<String>()));
@@ -1295,7 +1295,7 @@ public class testAPendingTurnSurvivesTheRebuild
         {
             // THE SETUP UNABLE TO BUILD, and the station renamed through the editor's door
             session.setPageExcluded(String.valueOf(out), true);
-            session.setPointName(at, name + " C2");
+            session.stations().setPointName(at, name + " C2");
 
             // THE BUILD REFUSES, as in testARefusedRebuildStillTellsTheDiagram
             assertTrue(refusedForALinkToAPageLeftOut(), "precondition: leaving page " + out + " out does not leave the"
@@ -1318,7 +1318,7 @@ public class testAPendingTurnSurvivesTheRebuild
             if (inactiveWere == null) prefs.remove(org.traincontrol.util.Preference.INACTIVE_LABELS.key);
             else prefs.put(org.traincontrol.util.Preference.INACTIVE_LABELS.key, inactiveWere);
 
-            session.setPointName(at, name);
+            session.stations().setPointName(at, name);
             session.setPageExcluded(String.valueOf(out), false);
 
             javax.swing.SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup(true,
@@ -1575,7 +1575,7 @@ public class testAPendingTurnSurvivesTheRebuild
             // THE RENAME, from the diagram's setup menu, and the rebuild it makes
             javax.swing.SwingUtilities.invokeAndWait(() ->
             {
-                session.setPointName(renamedSquare, renamed);
+                session.stations().setPointName(renamedSquare, renamed);
 
                 ui.rebuildRunningLayoutFromSetup(true, null);
             });
@@ -1606,7 +1606,7 @@ public class testAPendingTurnSurvivesTheRebuild
         {
             javax.swing.SwingUtilities.invokeAndWait(() ->
             {
-                session.setPointName(renamedSquare, oldName);
+                session.stations().setPointName(renamedSquare, oldName);
 
                 ui.rebuildRunningLayoutFromSetup(true, null);
             });

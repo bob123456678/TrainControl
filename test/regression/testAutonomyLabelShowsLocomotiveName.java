@@ -63,14 +63,14 @@ public class testAutonomyLabelShowsLocomotiveName
     {
         TileKey tile = placedAt("V 200 150");
 
-        session.setPointProperty(tile, "loc",
-            new org.json.JSONObject(session.getPointProperty(tile, "loc").toString())
+        session.stations().setPointProperty(tile, "loc",
+            new org.json.JSONObject(session.stations().getPointProperty(tile, "loc").toString())
                 .put("arrivalFunc", 15).put("trainLength", 240));
 
         assertEquals(session.getLocomotiveNameAt(tile), "V 200 150", "the name");
 
         org.json.JSONObject stored =
-            (org.json.JSONObject) session.getPointProperty(tile, "loc");
+            (org.json.JSONObject) session.stations().getPointProperty(tile, "loc");
 
         assertEquals(stored.getInt("arrivalFunc"), 15, "the arrival function was lost");
         assertEquals(stored.getInt("trainLength"), 240, "the train length was lost");
@@ -108,7 +108,7 @@ public class testAutonomyLabelShowsLocomotiveName
 
         TileKey tile = new TileKey("main", 1, 1);
 
-        session.setPointProperty(tile, "loc", "BR 218");
+        session.stations().setPointProperty(tile, "loc", "BR 218");
 
         assertEquals(session.getLocomotiveNameAt(tile), "BR 218",
             "a bare name is still a name");
@@ -175,7 +175,7 @@ public class testAutonomyLabelShowsLocomotiveName
 
         // The bug is in the READING, so the test has to know the writing really did store an object -
         // otherwise a test that passes proves only that the shape changed underneath it.
-        assertTrue(session.getPointProperty(tile, "loc") instanceof org.json.JSONObject,
+        assertTrue(session.stations().getPointProperty(tile, "loc") instanceof org.json.JSONObject,
             "a placement is stored as an object, and this test is about unwrapping one");
 
         return tile;

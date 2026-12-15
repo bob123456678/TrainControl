@@ -603,27 +603,27 @@ public class testLocomotiveExclusions
             gamma = new org.traincontrol.automationui.TileGraph.TileKey("main", 5, 1),
             delta = new org.traincontrol.automationui.TileGraph.TileKey("main", 7, 1);
 
-        for (org.traincontrol.automationui.TileGraph.TileKey t : Arrays.asList(alpha, gamma, delta)) s.setStation(t, true);
+        for (org.traincontrol.automationui.TileGraph.TileKey t : Arrays.asList(alpha, gamma, delta)) s.stations().setStation(t, true);
 
-        if (betaStation) s.setStation(beta, true);
+        if (betaStation) s.stations().setStation(beta, true);
 
-        s.setPointName(alpha, tag + "Alpha");
-        s.setPointName(beta, tag + "Beta");
-        s.setPointName(gamma, tag + "Gamma");
-        s.setPointName(delta, tag + "Delta");
+        s.stations().setPointName(alpha, tag + "Alpha");
+        s.stations().setPointName(beta, tag + "Beta");
+        s.stations().setPointName(gamma, tag + "Gamma");
+        s.stations().setPointName(delta, tag + "Delta");
 
-        s.setPointProperty(alpha, org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
-        s.setPointProperty(delta, org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
+        s.stations().setPointProperty(alpha, org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
+        s.stations().setPointProperty(delta, org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
 
         if (barredFromWest)
         {
-            s.setBarredArrivals(beta, new java.util.LinkedHashSet<>(java.util.Collections.singletonList(
+            s.stations().setBarredArrivals(beta, new java.util.LinkedHashSet<>(java.util.Collections.singletonList(
                 org.traincontrol.automationui.TilePorts.Side.W)));
         }
 
-        if (list.length > 0) s.setPointProperty(beta, "excludedLocs", new org.json.JSONArray(Arrays.asList(list)));
+        if (list.length > 0) s.stations().setPointProperty(beta, "excludedLocs", new org.json.JSONArray(Arrays.asList(list)));
 
-        if (mode != null) s.setPointProperty(beta, Point.EXCLUDED_LOCS_MODE, mode);
+        if (mode != null) s.stations().setPointProperty(beta, Point.EXCLUDED_LOCS_MODE, mode);
 
         s.rebuild();
 

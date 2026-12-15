@@ -743,8 +743,8 @@ public class testTheLengthGuardsOnTheRealLayout
         Map<TileKey, Object[]> standing = liftEveryTrain();
 
         session.placeLocomotive(BOTTOM_MAIN_A, "75 407 DB");
-        session.setPointProperty(BOTTOM_MAIN_A, "facing", "E");
-        session.setPointProperty(BOTTOM_MAIN_A, "arrivedFrom", "W");
+        session.stations().setPointProperty(BOTTOM_MAIN_A, "facing", "E");
+        session.stations().setPointProperty(BOTTOM_MAIN_A, "arrivedFrom", "W");
 
         try
         {
@@ -1055,8 +1055,8 @@ public class testTheLengthGuardsOnTheRealLayout
 
         for (TileKey tile : session.tilesWithALocomotive())
         {
-            standing.put(tile, new Object[] {session.getPointProperty(tile, "loc"), session.getPointProperty(tile, "facing"),
-                session.getPointProperty(tile, "arrivedFrom"), session.getPointProperty(tile, "arrivedAlong")});
+            standing.put(tile, new Object[] {session.stations().getPointProperty(tile, "loc"), session.stations().getPointProperty(tile, "facing"),
+                session.stations().getPointProperty(tile, "arrivedFrom"), session.stations().getPointProperty(tile, "arrivedAlong")});
         }
 
         session.clearEveryPlacement();
@@ -1073,10 +1073,10 @@ public class testTheLengthGuardsOnTheRealLayout
 
         for (Map.Entry<TileKey, Object[]> at : standing.entrySet())
         {
-            session.setPointProperty(at.getKey(), "loc", at.getValue()[0]);
-            session.setPointProperty(at.getKey(), "facing", at.getValue()[1]);
-            session.setPointProperty(at.getKey(), "arrivedFrom", at.getValue()[2]);
-            session.setPointProperty(at.getKey(), "arrivedAlong", at.getValue()[3]);
+            session.stations().setPointProperty(at.getKey(), "loc", at.getValue()[0]);
+            session.stations().setPointProperty(at.getKey(), "facing", at.getValue()[1]);
+            session.stations().setPointProperty(at.getKey(), "arrivedFrom", at.getValue()[2]);
+            session.stations().setPointProperty(at.getKey(), "arrivedAlong", at.getValue()[3]);
         }
     }
 

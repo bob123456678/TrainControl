@@ -78,7 +78,7 @@ public final class StationCaptionText
 
         if (session == null || station == null) return null;
 
-        Object stored = session.getPointProperty(station, "home");
+        Object stored = session.stations().getPointProperty(station, "home");
 
         return stored instanceof String && !((String) stored).trim().isEmpty()
             ? (String) stored : null;
@@ -103,7 +103,7 @@ public final class StationCaptionText
     {
         AutonomySession session = this.ui.getAutonomySession();
 
-        return session == null ? null : session.pointNameForTile(station);
+        return session == null ? null : session.stations().pointNameForTile(station);
     }
 
     /**
@@ -227,7 +227,7 @@ public final class StationCaptionText
         // A caption points at the Point's square; the Point's own name misses once a station is several Points.
         AutonomySession labelSession = this.ui.getAutonomySession();
 
-        final TileGraph.TileKey named = labelSession == null ? null : labelSession.tileForPointName(point.getName());
+        final TileGraph.TileKey named = labelSession == null ? null : labelSession.stations().tileForPointName(point.getName());
 
         // Falls back to the square the railway built, where the setup no longer knows the name.
         final TileGraph.TileKey square = named != null || labelSession == null ? named

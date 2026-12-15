@@ -48,14 +48,14 @@ public enum StationPreset
     {
         StationBoxes boxes = StationBoxes.of(session, tile);
 
-        boolean must = session.isMustTurnAround(tile);
-        boolean may = session.isTurnAround(tile) && !must;
+        boolean must = session.stations().isMustTurnAround(tile);
+        boolean may = session.stations().isTurnAround(tile) && !must;
 
         for (StationPreset preset : values())
         {
             if (preset.stops == boxes.stops && preset.runsThrough == boxes.runsThrough && preset.may == may
                 && preset.must == must
-                && (preset.fullAutonomy == null || preset.fullAutonomy == session.isAutoDestination(tile)))
+                && (preset.fullAutonomy == null || preset.fullAutonomy == session.stations().isAutoDestination(tile)))
             {
                 return preset;
             }

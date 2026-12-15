@@ -68,16 +68,16 @@ public class testStandingRulesForChosenTrains
     {
         session.restoreSetup(new JSONObject(pristine.toString()));
 
-        session.setStopsAndRunsThrough(approach, true, true);
-        session.setAutoDestination(approach, true);
-        session.setPointFlag(approach, AutonomyBuilder.MUST_REVERSE, terminus);
-        session.setPointProperty(approach, "maxTrainLength", 30);
+        session.stations().setStopsAndRunsThrough(approach, true, true);
+        session.stations().setAutoDestination(approach, true);
+        session.stations().setPointFlag(approach, AutonomyBuilder.MUST_REVERSE, terminus);
+        session.stations().setPointProperty(approach, "maxTrainLength", 30);
 
         List<String> names = new ArrayList<>();
 
         for (Locomotive each : listed) names.add(each.getName());
 
-        session.setWhichTrains(approach, which, names);
+        session.stations().setWhichTrains(approach, which, names);
 
         Layout railway = scenario.build();
 
@@ -262,15 +262,15 @@ public class testStandingRulesForChosenTrains
 
         for (Side side : session.getStationIndex().arrivalSidesAt(approach))
         {
-            session.setWhichTrains(approach, side, false, WhichTrains.WHITELIST,
+            session.stations().setWhichTrains(approach, side, false, WhichTrains.WHITELIST,
                 Arrays.asList(shortOne.getName(), longOne.getName()));
-            session.setWhichTrains(approach, side, true, WhichTrains.WHITELIST, Collections.singletonList(longOne.getName()));
+            session.stations().setWhichTrains(approach, side, true, WhichTrains.WHITELIST, Collections.singletonList(longOne.getName()));
         }
 
         railway = scenario.build();
 
         assertTrue(railway.isValid(), "the setup does not build: " + Layout.getLastError());
-        assertTrue(session.hasTrainsBySide(approach), "precondition: the lists differ by side");
+        assertTrue(session.stations().hasTrainsBySide(approach), "precondition: the lists differ by side");
 
         StandingRules forLong = rules(railway, longOne);
         int seen = 0;

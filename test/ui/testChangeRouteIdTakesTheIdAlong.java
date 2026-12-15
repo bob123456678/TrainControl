@@ -97,7 +97,7 @@ public class testChangeRouteIdTakesTheIdAlong extends support.ChangeRouteIdWindo
             Components.onTheEventThread(() ->
             {
                 org.traincontrol.automationui.AutonomySession setup = ui.getAutonomySession();
-                setup.setPointProperty(setup.getReducer().getPoints().keySet().iterator().next(), "maxTrainLength",
+                setup.stations().setPointProperty(setup.getReducer().getPoints().keySet().iterator().next(), "maxTrainLength",
                     save ? 7 : 8);
                 return null;
             });

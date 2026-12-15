@@ -91,21 +91,21 @@ public class testWhichTrainsKeepsOneList
      * All remembers the list and keeps nobody out, and the build carries none of it.
      *
      * MUTATION: stop leaving `REMEMBERED_LOCS` out in `AutonomyBuilder`, or keep All's list under `excludedLocs` in
-     * `AutonomySession.storeTrains`, and this fails.
+     * `SetupStations.storeTrains`, and this fails.
      */
     @Test
     public void testAllKeepsTheListAndTheBuildLeavesItOut() throws Exception
     {
-        session.setTrainList(square, theList());
-        session.setWhichTrains(square, WhichTrains.BLACKLIST);
+        session.stations().setTrainList(square, theList());
+        session.stations().setWhichTrains(square, WhichTrains.BLACKLIST);
 
-        assertEquals(session.getWhichTrains(square), WhichTrains.BLACKLIST, "a list in force does not read Blacklist");
+        assertEquals(session.stations().getWhichTrains(square), WhichTrains.BLACKLIST, "a list in force does not read Blacklist");
 
-        session.setWhichTrains(square, WhichTrains.ALL);
+        session.stations().setWhichTrains(square, WhichTrains.ALL);
 
-        assertEquals(session.getWhichTrains(square), WhichTrains.ALL, "All did not read back");
+        assertEquals(session.stations().getWhichTrains(square), WhichTrains.ALL, "All did not read back");
 
-        assertEquals(session.getTrainList(square), theList(), "All forgot the list");
+        assertEquals(session.stations().getTrainList(square), theList(), "All forgot the list");
 
         String build = session.buildConfiguration();
 
@@ -123,33 +123,33 @@ public class testWhichTrainsKeepsOneList
     /**
      * One list, through all three: each reads it its own way, and coming back to All it is the same list.
      *
-     * MUTATION: have `AutonomySession.setWhichTrains` pass an empty list on and this fails.
+     * MUTATION: have `SetupStations.setWhichTrains` pass an empty list on and this fails.
      */
     @Test
     public void testTheThreeShareOneList() throws Exception
     {
-        session.setWhichTrains(square, WhichTrains.WHITELIST);
-        session.setTrainList(square, theList());
+        session.stations().setWhichTrains(square, WhichTrains.WHITELIST);
+        session.stations().setTrainList(square, theList());
 
         Point whitelist = built();
 
         assertFalse(whitelist.excludes(listed), "a Whitelist kept out the train it lists");
         assertTrue(whitelist.excludes(unlisted), "a Whitelist let in a train it does not list");
 
-        session.setWhichTrains(square, WhichTrains.BLACKLIST);
+        session.stations().setWhichTrains(square, WhichTrains.BLACKLIST);
 
-        assertEquals(session.getTrainList(square), theList(), "Blacklist has another list");
+        assertEquals(session.stations().getTrainList(square), theList(), "Blacklist has another list");
 
         Point blacklist = built();
 
         assertTrue(blacklist.excludes(listed), "a Blacklist let in the train it lists");
         assertFalse(blacklist.excludes(unlisted), "a Blacklist kept out a train it does not list");
 
-        session.setWhichTrains(square, WhichTrains.ALL);
+        session.stations().setWhichTrains(square, WhichTrains.ALL);
 
-        session.setWhichTrains(square, WhichTrains.WHITELIST);
+        session.stations().setWhichTrains(square, WhichTrains.WHITELIST);
 
-        assertEquals(session.getTrainList(square), theList(), "the list did not come back from All");
+        assertEquals(session.stations().getTrainList(square), theList(), "the list did not come back from All");
 
         assertFalse(built().excludes(listed), "the list came back and is not in force");
     }
@@ -157,49 +157,49 @@ public class testWhichTrainsKeepsOneList
     /**
      * An empty Whitelist keeps every train out; an empty All or Blacklist is nothing at all, with no key to show for it.
      *
-     * MUTATION: write the mode only with a list in `AutonomySession.storeTrains` and this fails.
+     * MUTATION: write the mode only with a list in `SetupStations.storeTrains` and this fails.
      */
     @Test
     public void testAnEmptyListMeansWhatItSays() throws Exception
     {
-        session.setWhichTrains(square, WhichTrains.WHITELIST);
+        session.stations().setWhichTrains(square, WhichTrains.WHITELIST);
 
-        assertEquals(session.getWhichTrains(square), WhichTrains.WHITELIST, "an empty Whitelist did not read back");
+        assertEquals(session.stations().getWhichTrains(square), WhichTrains.WHITELIST, "an empty Whitelist did not read back");
 
         assertTrue(built().excludes(listed), "an empty Whitelist let a train in");
 
-        session.setWhichTrains(square, WhichTrains.ALL);
+        session.stations().setWhichTrains(square, WhichTrains.ALL);
 
         for (String key : Arrays.asList("excludedLocs", Point.EXCLUDED_LOCS_MODE, AutonomyBuilder.REMEMBERED_LOCS))
         {
-            assertNull(session.getPointProperty(square, key), "All with no list left " + key + " behind");
+            assertNull(session.stations().getPointProperty(square, key), "All with no list left " + key + " behind");
         }
 
-        session.setWhichTrains(square, WhichTrains.BLACKLIST);
+        session.stations().setWhichTrains(square, WhichTrains.BLACKLIST);
 
-        assertEquals(session.getWhichTrains(square), WhichTrains.ALL, "a Blacklist of nobody is not All");
+        assertEquals(session.stations().getWhichTrains(square), WhichTrains.ALL, "a Blacklist of nobody is not All");
     }
 
     /**
      * A file written before this reads as it did: a list with no mode is a Blacklist, the whitelist key a Whitelist,
      * neither key All.
      *
-     * MUTATION: read an absent mode as ALL in `AutonomySession.getWhichTrains` and this fails.
+     * MUTATION: read an absent mode as ALL in `SetupStations.getWhichTrains` and this fails.
      */
     @Test
     public void testAnOldListReadsAsItDid() throws Exception
     {
-        assertEquals(session.getWhichTrains(square), WhichTrains.ALL, "a square with nothing set is not All");
+        assertEquals(session.stations().getWhichTrains(square), WhichTrains.ALL, "a square with nothing set is not All");
 
-        session.setPointProperty(square, "excludedLocs", new JSONArray(theList()));
+        session.stations().setPointProperty(square, "excludedLocs", new JSONArray(theList()));
 
-        assertEquals(session.getWhichTrains(square), WhichTrains.BLACKLIST, "an old list did not read as a Blacklist");
+        assertEquals(session.stations().getWhichTrains(square), WhichTrains.BLACKLIST, "an old list did not read as a Blacklist");
 
-        assertEquals(session.getTrainList(square), theList(), "an old list was not found");
+        assertEquals(session.stations().getTrainList(square), theList(), "an old list was not found");
 
-        session.setPointProperty(square, Point.EXCLUDED_LOCS_MODE, Point.ALLOW_ONLY_LISTED);
+        session.stations().setPointProperty(square, Point.EXCLUDED_LOCS_MODE, Point.ALLOW_ONLY_LISTED);
 
-        assertEquals(session.getWhichTrains(square), WhichTrains.WHITELIST, "an old whitelist did not read back");
+        assertEquals(session.stations().getWhichTrains(square), WhichTrains.WHITELIST, "an old whitelist did not read back");
     }
 
     /**
@@ -211,9 +211,9 @@ public class testWhichTrainsKeepsOneList
     @Test
     public void testARememberedListSurvivesASaveAndACapture() throws Exception
     {
-        session.setTrainList(square, theList());
+        session.stations().setTrainList(square, theList());
 
-        assertEquals(session.getWhichTrains(square), WhichTrains.ALL, "setting a list changed the choice");
+        assertEquals(session.stations().getWhichTrains(square), WhichTrains.ALL, "setting a list changed the choice");
 
         session.save();
 
@@ -221,15 +221,15 @@ public class testWhichTrainsKeepsOneList
 
         reopened.open(pages);
 
-        assertEquals(reopened.getTrainList(square), theList(), "a reopen lost the list");
+        assertEquals(reopened.stations().getTrainList(square), theList(), "a reopen lost the list");
 
         model.parseAuto(reopened.buildConfiguration());
 
         reopened.captureFromLayout(model.getAutoLayout().toJSON());
 
-        assertEquals(reopened.getWhichTrains(square), WhichTrains.ALL, "a capture changed the choice");
+        assertEquals(reopened.stations().getWhichTrains(square), WhichTrains.ALL, "a capture changed the choice");
 
-        assertEquals(reopened.getTrainList(square), theList(), "a capture from the railway lost the list");
+        assertEquals(reopened.stations().getTrainList(square), theList(), "a capture from the railway lost the list");
     }
 
     /**
@@ -241,15 +241,15 @@ public class testWhichTrainsKeepsOneList
     @Test
     public void testARenameFollowsARememberedList() throws Exception
     {
-        session.setTrainList(square, theList());
+        session.stations().setTrainList(square, theList());
 
         session.getStore().repairs().locomotiveRenamed(listed.getName(), "Which trains renamed");
 
-        assertEquals(session.getTrainList(square), Collections.singletonList("Which trains renamed"),
+        assertEquals(session.stations().getTrainList(square), Collections.singletonList("Which trains renamed"),
             "a rename missed the remembered list");
 
         session.getStore().repairs().locomotiveDeleted("Which trains renamed");
 
-        assertEquals(session.getTrainList(square), Collections.emptyList(), "a deletion left the name on the list");
+        assertEquals(session.stations().getTrainList(square), Collections.emptyList(), "a deletion left the name on the list");
     }
 }

@@ -22,7 +22,7 @@ public class testSetupMigration
     {
         AutonomySession session = testSetupDirections.aRunOfThree();
 
-        session.setPointName(STATION, "Alpha");
+        session.stations().setPointName(STATION, "Alpha");
         session.save();
         session.pages.get(0).addComponent(componentType.TEXT, LABEL.getX(), LABEL.getY(), 0, 0, 0, 0,
             accessoryDecoderType.MM2, AutonomySession.STATION_LABEL_PREFIX + "Alpha");

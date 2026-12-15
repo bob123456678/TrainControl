@@ -183,7 +183,7 @@ public class testMassAssignLengths
 
         session.open(Arrays.asList(page));
         session.initialize("Lengths");
-        session.setStation(key(1, 1), true);
+        session.stations().setStation(key(1, 1), true);
         session.rebuild();
 
         assertTrue(edge(key(5, 1), key(1, 1)).getPath().stream().anyMatch(step -> key(3, 1).equals(step.getTile())),
@@ -535,15 +535,15 @@ public class testMassAssignLengths
     {
         openBerthBehindASwitch(key(5, 1));
 
-        session.setStation(key(3, 0), true);
-        session.setPointProperty(key(3, 0), "maxTrainLength", 6);
+        session.stations().setStation(key(3, 0), true);
+        session.stations().setPointProperty(key(3, 0), "maxTrainLength", 6);
 
         assertFalse(session.getStore().measuresAnyTrack(), "precondition: something on this railway is measured");
 
         assertEquals(session.lengths().stationsWithoutAMaximumOn("main"), Arrays.asList(key(5, 1)),
             "the stations without a maximum are not the ones asked about - 3,0 has one and 1,1 is no station");
 
-        session.setPointProperty(key(3, 0), "maxTrainLength", 0);
+        session.stations().setPointProperty(key(3, 0), "maxTrainLength", 0);
 
         assertEquals(session.lengths().stationsWithoutAMaximumOn("main"), Arrays.asList(key(3, 0), key(5, 1)),
             "a maximum of 0 is any length, so that station is asked about too - and the upper row first");
@@ -561,13 +561,13 @@ public class testMassAssignLengths
         openBerthBehindASwitch(key(5, 1));
 
         assertFalse(session.lengths().assignMaxTrainLength(key(5, 1), 0), "a maximum of 0 was taken");
-        assertNull(session.getPointProperty(key(5, 1), "maxTrainLength"), "a refused 0 was written anyway");
+        assertNull(session.stations().getPointProperty(key(5, 1), "maxTrainLength"), "a refused 0 was written anyway");
 
         assertTrue(session.lengths().assignMaxTrainLength(key(5, 1), 8), "a real maximum was refused");
-        assertEquals(session.getPointProperty(key(5, 1), "maxTrainLength"), 8);
+        assertEquals(session.stations().getPointProperty(key(5, 1), "maxTrainLength"), 8);
 
         assertFalse(session.lengths().assignMaxTrainLength(key(5, 1), 9), "a station that has a maximum was given another");
-        assertEquals(session.getPointProperty(key(5, 1), "maxTrainLength"), 8, "the maximum already set was overwritten");
+        assertEquals(session.stations().getPointProperty(key(5, 1), "maxTrainLength"), 8, "the maximum already set was overwritten");
 
         assertFalse(session.lengths().assignMaxTrainLength(key(1, 1), 5), "a square that is not a station was given a maximum");
     }
@@ -583,7 +583,7 @@ public class testMassAssignLengths
 
         openBerthBehindASwitch(key(5, 1));
 
-        session.setStation(key(3, 0), true);
+        session.stations().setStation(key(3, 0), true);
 
         assertEquals(session.lengths().stationsWithoutAMaximumOn("main"), Arrays.asList(key(3, 0), key(5, 1)), "precondition");
 
@@ -612,10 +612,10 @@ public class testMassAssignLengths
 
         awaitNoPrompt(MAXIMA);
 
-        assertEquals(session.getPointProperty(key(3, 0), "maxTrainLength"), 7,
+        assertEquals(session.stations().getPointProperty(key(3, 0), "maxTrainLength"), 7,
             "the maximum typed for the first station was not written to it");
 
-        assertNull(session.getPointProperty(key(5, 1), "maxTrainLength"), "the skipped station was given a maximum");
+        assertNull(session.stations().getPointProperty(key(5, 1), "maxTrainLength"), "the skipped station was given a maximum");
 
         assertEquals(session.lengths().stationsWithoutAMaximumOn("main"), Arrays.asList(key(5, 1)),
             "the walk's own list does not know the first station now has a maximum");
@@ -631,18 +631,18 @@ public class testMassAssignLengths
     {
         openBerthAndASecondPage();
 
-        session.setPointProperty(key(5, 1), "maxTrainLength", 8);
-        session.setStation(key(3, 0), true);
-        session.setPointProperty(key(3, 0), "maxTrainLength", 0);
-        session.setPointProperty(new TileKey("other", 3, 1), "maxTrainLength", 5);
+        session.stations().setPointProperty(key(5, 1), "maxTrainLength", 8);
+        session.stations().setStation(key(3, 0), true);
+        session.stations().setPointProperty(key(3, 0), "maxTrainLength", 0);
+        session.stations().setPointProperty(new TileKey("other", 3, 1), "maxTrainLength", 5);
 
         assertEquals(new HashSet<>(session.lengths().tilesWithAMaxTrainLength()),
             set(key(5, 1), new TileKey("other", 3, 1)), "the stations with a maximum are not the ones counted");
 
         assertEquals(session.lengths().clearEveryMaxTrainLength(), 2, "the clear did not report the two maxima it took");
 
-        assertNull(session.getPointProperty(key(5, 1), "maxTrainLength"), "the maximum on this page survived");
-        assertNull(session.getPointProperty(new TileKey("other", 3, 1), "maxTrainLength"),
+        assertNull(session.stations().getPointProperty(key(5, 1), "maxTrainLength"), "the maximum on this page survived");
+        assertNull(session.stations().getPointProperty(new TileKey("other", 3, 1), "maxTrainLength"),
             "the maximum on the other page survived - Clear All is across every page");
 
         assertTrue(session.lengths().tilesWithAMaxTrainLength().isEmpty());
@@ -660,8 +660,8 @@ public class testMassAssignLengths
     {
         openBerthAndASecondPage();
 
-        session.setPointProperty(key(5, 1), "maxTrainLength", 8);
-        session.setPointProperty(new TileKey("other", 3, 1), "maxTrainLength", 5);
+        session.stations().setPointProperty(key(5, 1), "maxTrainLength", 8);
+        session.stations().setPointProperty(new TileKey("other", 3, 1), "maxTrainLength", 5);
 
         final AutonomyEditorPanel panel = new AutonomyEditorPanel(session, "main", () -> { });
 
@@ -825,8 +825,8 @@ public class testMassAssignLengths
             final TileKey first = stations.get(0);
             final TileKey second = stations.get(1);
 
-            final Object firstBefore = session.getPointProperty(first, "maxTrainLength");
-            final Object secondBefore = session.getPointProperty(second, "maxTrainLength");
+            final Object firstBefore = session.stations().getPointProperty(first, "maxTrainLength");
+            final Object secondBefore = session.stations().getPointProperty(second, "maxTrainLength");
 
             final AutonomyEditorPanel panel = support.StationDoors.inAWindow(session, MAIN);
 
@@ -856,7 +856,7 @@ public class testMassAssignLengths
             assertEquals(promptText(prompt).trim(), question, "after refusing 0 the walk did not ask about the same"
                 + " station again (MT-521)");
 
-            assertEquals(session.getPointProperty(first, "maxTrainLength"), firstBefore, "a refused 0 was written"
+            assertEquals(session.stations().getPointProperty(first, "maxTrainLength"), firstBefore, "a refused 0 was written"
                 + " (MT-521)");
 
             type(prompt, "7");
@@ -874,13 +874,13 @@ public class testMassAssignLengths
 
             javax.swing.SwingUtilities.invokeAndWait(() -> { });
 
-            assertEquals(session.getPointProperty(first, "maxTrainLength"), 7, "the number typed and entered was not"
+            assertEquals(session.stations().getPointProperty(first, "maxTrainLength"), 7, "the number typed and entered was not"
                 + " recorded for " + session.getStore().getPointName(first) + " (MT-520)");
 
             assertEquals(maximumShown(MAIN, first), shownAs(7), "Station Settings of "
                 + session.getStore().getPointName(first) + " does not show the number typed (MT-520 step 5)");
 
-            assertEquals(session.getPointProperty(second, "maxTrainLength"), secondBefore, "Cancel gave the next station"
+            assertEquals(session.stations().getPointProperty(second, "maxTrainLength"), secondBefore, "Cancel gave the next station"
                 + " a maximum");
 
             assertTrue(selectionOf(panel).isEmpty(), "the outline stayed on the diagram after the walk ended");
@@ -1191,7 +1191,7 @@ public class testMassAssignLengths
 
         for (TileKey station : session.lengths().tilesWithAMaxTrainLength())
         {
-            out.put(station, session.getPointProperty(station, "maxTrainLength"));
+            out.put(station, session.stations().getPointProperty(station, "maxTrainLength"));
         }
 
         return out;
@@ -1493,7 +1493,7 @@ public class testMassAssignLengths
     {
         openARouteTileInARun();
 
-        session.setAutoDestination(key(5, 1), false);
+        session.stations().setAutoDestination(key(5, 1), false);
 
         session.getStore().setTileLength(key(5, 1), 2);
 
@@ -1532,7 +1532,7 @@ public class testMassAssignLengths
 
         session.open(Arrays.asList(page));
         session.initialize("Lengths");
-        session.setStation(key(5, 1), true);
+        session.stations().setStation(key(5, 1), true);
         session.rebuild();
 
         GraphReducer.ReducedEdge arriving = null;
@@ -1569,7 +1569,7 @@ public class testMassAssignLengths
 
         session.open(Arrays.asList(page));
         session.initialize("Lengths");
-        session.setStation(key(5, 1), true);
+        session.stations().setStation(key(5, 1), true);
         session.rebuild();
     }
 
@@ -1615,9 +1615,9 @@ public class testMassAssignLengths
         openARouteTileInARun();
 
         // Both ends are stations trains turn at, so the leg is one a train is sent along and the build emits it.
-        session.setStation(key(1, 1), true);
-        session.setPointProperty(key(1, 1), "canReverse", Boolean.TRUE);
-        session.setPointProperty(key(5, 1), "canReverse", Boolean.TRUE);
+        session.stations().setStation(key(1, 1), true);
+        session.stations().setPointProperty(key(1, 1), "canReverse", Boolean.TRUE);
+        session.stations().setPointProperty(key(5, 1), "canReverse", Boolean.TRUE);
         session.rebuild();
 
         assertFalse(session.lengths().stretchesNeedingALength().isEmpty(), "precondition: nothing on the leg is measured, and Mass"
@@ -1873,10 +1873,10 @@ public class testMassAssignLengths
 
         session.open(Arrays.asList(page));
         session.initialize("Lengths");
-        session.setStation(key(2, 1), true);
-        session.setStation(key(2, 3), true);
-        session.setStation(key(1, 2), true);
-        session.setStation(key(3, 2), true);
+        session.stations().setStation(key(2, 1), true);
+        session.stations().setStation(key(2, 3), true);
+        session.stations().setStation(key(1, 2), true);
+        session.stations().setStation(key(3, 2), true);
         session.rebuild();
     }
 
@@ -2612,14 +2612,14 @@ public class testMassAssignLengths
 
         openBerthBehindASwitch(key(5, 1));
 
-        session.setPointProperty(key(5, 1), "maxTrainLength", -3);
+        session.stations().setPointProperty(key(5, 1), "maxTrainLength", -3);
 
         assertEquals(session.lengths().tilesWithAMaxTrainLength(), Arrays.asList(key(5, 1)),
             "Clear All Station Max Train Lengths cannot see a negative maximum, so it greys itself on the setting that is"
             + " stopping the railway loading");
 
         assertEquals(session.lengths().clearEveryMaxTrainLength(), 1, "the clear did not take it off");
-        assertNull(session.getPointProperty(key(5, 1), "maxTrainLength"));
+        assertNull(session.stations().getPointProperty(key(5, 1), "maxTrainLength"));
     }
 
     /**
@@ -2759,7 +2759,7 @@ public class testMassAssignLengths
     {
         openARouteTileInARun();
 
-        session.setAutoDestination(key(5, 1), false);
+        session.stations().setAutoDestination(key(5, 1), false);
 
         session.getStore().setTileLength(key(5, 1), 2);
 
@@ -2797,7 +2797,7 @@ public class testMassAssignLengths
             "a berth whose own square measures 3, taking trains of 3 at most, is warned that it can refuse trains that"
             + " would otherwise fit - no train it takes ever reaches an unmeasured square (OB-288)");
 
-        session.setPointProperty(key(5, 1), "maxTrainLength", 4);
+        session.stations().setPointProperty(key(5, 1), "maxTrainLength", 4);
 
         assertTrue(session.lengths().stationsWithAHalfMeasuredApproach().containsKey(key(5, 1)),
             "a berth taking trains of 4, with 3 measured before an unmeasured square, is no longer warned about - and a"
@@ -2821,14 +2821,14 @@ public class testMassAssignLengths
         session.lengths().setTileLength(berth, 1);
         session.lengths().setTileLength(key(5, 1), 1);
         session.lengths().setTileLength(key(4, 1), 1);
-        session.setPointProperty(berth, "maxTrainLength", 3);
+        session.stations().setPointProperty(berth, "maxTrainLength", 3);
 
         assertFalse(session.lengths().stationsWithAHalfMeasuredApproach().containsKey(berth), "a berth taking trains of 3, with 1"
             + " on its own square, nothing on the next and 1 on each of the two before the switch, is warned that it can"
             + " refuse trains that would otherwise fit - the walk passes the square with no length and a three-unit train"
             + " is spent before the switch.  Adam, MT-552: \"trains of length 3 can hold there\"");
 
-        session.setPointProperty(berth, "maxTrainLength", 4);
+        session.stations().setPointProperty(berth, "maxTrainLength", 4);
 
         assertTrue(session.lengths().stationsWithAHalfMeasuredApproach().containsKey(berth), "a berth taking trains of 4, with 3"
             + " measured before the switch, is not warned about - so the claim above could pass by never firing");
@@ -2856,7 +2856,7 @@ public class testMassAssignLengths
 
         session.lengths().setTileLength(atTheTurnout, 1);
         session.lengths().setTileLength(key(4, 1), 5);
-        session.setPointProperty(atTheTurnout, "maxTrainLength", 2);
+        session.stations().setPointProperty(atTheTurnout, "maxTrainLength", 2);
 
         assertTrue(session.lengths().stationsWithAHalfMeasuredApproach().containsKey(atTheTurnout), "a berth taking trains of 2,"
             + " with 1 measured before a permanent turnout, is not warned about - the count ran on past the turnout and"
@@ -2873,7 +2873,7 @@ public class testMassAssignLengths
 
         session.lengths().setTileLength(berth, 1);
         session.lengths().setTileLength(key(4, 1), 3);
-        session.setPointProperty(berth, "maxTrainLength", 3);
+        session.stations().setPointProperty(berth, "maxTrainLength", 3);
 
         assertTrue(session.lengths().stationsWithAHalfMeasuredApproach().containsKey(berth), "a berth taking trains of 3, with 1"
             + " measured before a crossing, is not warned about - the count ran on past the crossing and counted the 3"
@@ -2903,7 +2903,7 @@ public class testMassAssignLengths
         session.lengths().setTileLength(key(3, 1), 1);
         session.lengths().setTileLength(key(2, 1), 1);
         session.lengths().answerTileLengthsZero(Arrays.asList(berth, key(6, 1)));
-        session.setPointProperty(berth, "maxTrainLength", 5);
+        session.stations().setPointProperty(berth, "maxTrainLength", 5);
         session.rebuild();
 
         java.util.Map<TileKey, int[]> said = runInsSaid();
@@ -3087,7 +3087,7 @@ public class testMassAssignLengths
 
         session.lengths().answerTileLengthsZero(Arrays.asList(key(4, 1), key(5, 1), key(6, 1), berth));
         session.lengths().setTileLength(key(2, 1), 1);
-        session.setPointProperty(berth, "maxTrainLength", 3);
+        session.stations().setPointProperty(berth, "maxTrainLength", 3);
         session.rebuild();
 
         java.util.Map<TileKey, int[]> said = runInsSaid();
@@ -3115,7 +3115,7 @@ public class testMassAssignLengths
         TileKey berth = key(7, 1);
 
         session.lengths().answerTileLengthsZero(Arrays.asList(key(2, 1), key(3, 1), key(4, 1), key(5, 1), key(6, 1), berth));
-        session.setPointProperty(berth, "maxTrainLength", 5);
+        session.stations().setPointProperty(berth, "maxTrainLength", 5);
 
         // Something is measured off the approach, or the railway reads as one that models no lengths and gives no
         // length notice (`measuresAnyTrack`: a deliberate 0 alone does not arm them).
@@ -3165,7 +3165,7 @@ public class testMassAssignLengths
 
         session.lengths().answerTileLengthsZero(Arrays.asList(berth, key(2, 1)));
         session.lengths().setTileLength(key(4, 1), 5);
-        session.setPointProperty(berth, "maxTrainLength", 3);
+        session.stations().setPointProperty(berth, "maxTrainLength", 3);
         session.rebuild();
 
         java.util.Map<TileKey, int[]> said = runInsSaid();
@@ -3194,7 +3194,7 @@ public class testMassAssignLengths
 
         session.lengths().answerTileLengthsZero(Arrays.asList(berth, key(6, 1)));
         session.lengths().setTileLength(key(5, 2), 1);
-        session.setPointProperty(berth, "maxTrainLength", 5);
+        session.stations().setPointProperty(berth, "maxTrainLength", 5);
         session.rebuild();
 
         java.util.Map<TileKey, int[]> said = runInsSaid();
@@ -3221,7 +3221,7 @@ public class testMassAssignLengths
 
         for (int x = 2; x <= 7; x++) session.lengths().setTileLength(key(x, 1), x == 4 ? 3 : 1);
 
-        session.setPointProperty(berth, "maxTrainLength", 3);
+        session.stations().setPointProperty(berth, "maxTrainLength", 3);
         session.rebuild();
 
         java.util.Map<TileKey, int[]> said = runInsSaid();
@@ -3250,7 +3250,7 @@ public class testMassAssignLengths
         session.lengths().setTileLength(key(4, 1), 3);
         session.lengths().setTileLength(key(3, 1), 1);
         session.lengths().setTileLength(key(2, 1), 1);
-        session.setPointProperty(berth, "maxTrainLength", 3);
+        session.stations().setPointProperty(berth, "maxTrainLength", 3);
         session.rebuild();
 
         assertFalse(session.lengths().stationsWithAHalfMeasuredApproach().containsKey(berth), "precondition: every square is"
@@ -3262,7 +3262,7 @@ public class testMassAssignLengths
             + " before a crossing, is not warned that a train longer than 2 is refused - the berth rule refuses it at the"
             + " crossing: " + (said.containsKey(berth) ? Arrays.toString(said.get(berth)) : "no entry"));
 
-        session.setAutoDestination(berth, true);
+        session.stations().setAutoDestination(berth, true);
         session.rebuild();
 
         said = runInsSaid();
@@ -3289,8 +3289,8 @@ public class testMassAssignLengths
 
         session.open(Arrays.asList(page));
         session.initialize("Lengths");
-        session.setStation(berth, true);
-        session.setAutoDestination(berth, false);
+        session.stations().setStation(berth, true);
+        session.stations().setAutoDestination(berth, false);
         session.rebuild();
     }
 
@@ -3343,9 +3343,9 @@ public class testMassAssignLengths
 
         session.open(Arrays.asList(page));
         session.initialize("Crossing");
-        session.setStation(key(7, 1), true);
-        session.setAutoDestination(key(7, 1), false);
-        session.setStation(key(5, 2), true);
+        session.stations().setStation(key(7, 1), true);
+        session.stations().setAutoDestination(key(7, 1), false);
+        session.stations().setStation(key(5, 2), true);
         session.rebuild();
     }
 
@@ -3370,8 +3370,8 @@ public class testMassAssignLengths
 
         session.open(Arrays.asList(page));
         session.initialize("Lengths");
-        session.setStation(key(7, 1), true);
-        session.setAutoDestination(key(7, 1), false);
+        session.stations().setStation(key(7, 1), true);
+        session.stations().setAutoDestination(key(7, 1), false);
         session.rebuild();
     }
 
@@ -3389,7 +3389,7 @@ public class testMassAssignLengths
 
         session.open(Arrays.asList(page));
         session.initialize("Lengths");
-        session.setStation(key(4, 1), true);
+        session.stations().setStation(key(4, 1), true);
         session.rebuild();
     }
 
@@ -3522,8 +3522,8 @@ public class testMassAssignLengths
 
         session.open(Arrays.asList(page));
         session.initialize("Lengths");
-        session.setStation(berth, true);
-        session.setAutoDestination(berth, false);
+        session.stations().setStation(berth, true);
+        session.stations().setAutoDestination(berth, false);
         session.rebuild();
     }
 
@@ -3551,8 +3551,8 @@ public class testMassAssignLengths
 
         session.open(Arrays.asList(page, other));
         session.initialize("Lengths");
-        session.setStation(key(5, 1), true);
-        session.setStation(new TileKey("other", 3, 1), true);
+        session.stations().setStation(key(5, 1), true);
+        session.stations().setStation(new TileKey("other", 3, 1), true);
         session.rebuild();
     }
 
@@ -3575,7 +3575,7 @@ public class testMassAssignLengths
 
         session.open(Arrays.asList(page));
         session.initialize("Lengths");
-        session.setStation(key(4, 1), true);
+        session.stations().setStation(key(4, 1), true);
         session.rebuild();
     }
 
@@ -3682,7 +3682,7 @@ public class testMassAssignLengths
      * restored if it is changed back to a station.  don't modify the behavior of this attribute: it is still to be
      * ignored for non-stations."*  The bulk clear counts only stations.
      *
-     * MUTATION: clear the maximum in `AutonomySession.setStation` again, or count every square that carries one, and
+     * MUTATION: clear the maximum in `SetupStations.setStation` again, or count every square that carries one, and
      * this fails.
      */
     @Test
@@ -3690,13 +3690,13 @@ public class testMassAssignLengths
     {
         openBerthBehindASwitch(key(5, 1));
 
-        session.setPointProperty(key(5, 1), "maxTrainLength", 8);
+        session.stations().setPointProperty(key(5, 1), "maxTrainLength", 8);
 
         assertEquals(session.lengths().tilesWithAMaxTrainLength(), Arrays.asList(key(5, 1)), "precondition");
 
-        session.setStation(key(5, 1), false);
+        session.stations().setStation(key(5, 1), false);
 
-        assertEquals(session.getPointProperty(key(5, 1), "maxTrainLength"), 8, "the square was made pass-through and lost"
+        assertEquals(session.stations().getPointProperty(key(5, 1), "maxTrainLength"), 8, "the square was made pass-through and lost"
             + " its maximum of 8 - Adam, OB-291: \"make max train length be remembered if a station is changed to a"
             + " non-station\"");
 
@@ -3704,7 +3704,7 @@ public class testMassAssignLengths
             + " Clear All Station Max Train Lengths, which says \"on {0} stations\" (SET-C2) - \"it is still to be ignored for"
             + " non-stations\"");
 
-        session.setStation(key(5, 1), true);
+        session.stations().setStation(key(5, 1), true);
 
         assertEquals(session.lengths().tilesWithAMaxTrainLength(), Arrays.asList(key(5, 1)), "made a station again, the square does"
             + " not have its maximum back - Adam, OB-291: \"and then restored if it is changed back to a station\"");
@@ -3721,18 +3721,18 @@ public class testMassAssignLengths
     {
         openBerthBehindASwitch(key(5, 1));
 
-        session.setPointProperty(key(5, 1), "maxTrainLength", -1);
+        session.stations().setPointProperty(key(5, 1), "maxTrainLength", -1);
 
-        session.setStation(key(5, 1), false);
+        session.stations().setStation(key(5, 1), false);
 
-        assertEquals(session.getPointProperty(key(5, 1), "maxTrainLength"), -1, "precondition: the negative was not kept");
+        assertEquals(session.stations().getPointProperty(key(5, 1), "maxTrainLength"), -1, "precondition: the negative was not kept");
 
         assertEquals(session.lengths().tilesWithAMaxTrainLength(), Arrays.asList(key(5, 1)), "a negative maximum on a square that"
             + " is not a station stops the railway loading, and Clear All Station Max Train Lengths does not offer to clear it");
 
         assertEquals(session.lengths().clearEveryMaxTrainLength(), 1);
 
-        assertNull(session.getPointProperty(key(5, 1), "maxTrainLength"), "the bulk clear left the negative in place");
+        assertNull(session.stations().getPointProperty(key(5, 1), "maxTrainLength"), "the bulk clear left the negative in place");
     }
 
     /**
@@ -3747,14 +3747,14 @@ public class testMassAssignLengths
     {
         openBerthBehindASwitch(key(5, 1));
 
-        session.setStation(key(1, 1), true);
+        session.stations().setStation(key(1, 1), true);
 
-        session.setPointProperty(key(5, 1), "maxTrainLength", 8);
+        session.stations().setPointProperty(key(5, 1), "maxTrainLength", 8);
 
         assertEquals(noMaximumNoticesAbout(key(1, 1)), 1, "precondition: with a station carrying a maximum, the other"
             + " station is not listed as having none, so this fixture cannot show the notice at all");
 
-        session.setStation(key(5, 1), false);
+        session.stations().setStation(key(5, 1), false);
 
         assertEquals(noMaximumNoticesAbout(key(1, 1)), 0, "the only maximum on the railway is remembered on a square that"
             + " is no longer a station, and it still makes the railway one that models lengths: 1,1 is listed as having"
@@ -3932,7 +3932,7 @@ public class testMassAssignLengths
         assertTrue(session.lengths().stationsWithAHalfMeasuredApproach().containsKey(key(5, 1)),
             "precondition: the parking berth is not warned about, so the exemption below shows nothing");
 
-        session.setAutoDestination(key(5, 1), true);
+        session.stations().setAutoDestination(key(5, 1), true);
 
         assertTrue(session.lengths().stationsWithAHalfMeasuredApproach().isEmpty(),
             "an ordinary platform is warned about a refusal that never happens there - the berth rule exempts"

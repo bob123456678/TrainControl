@@ -97,7 +97,7 @@ public class testATrainIsPutOnlyWhereItCanStart
         // What the menu offers Place over - the station copies that reach a station - and the westbound one is not.
         List<String> usable = new ArrayList<>();
 
-        for (String name : session.facingsFor(mainA).keySet())
+        for (String name : session.stations().facingsFor(mainA).keySet())
         {
             Point copy = running.getPoint(name);
 
@@ -112,7 +112,7 @@ public class testATrainIsPutOnlyWhereItCanStart
 
         for (TileKey station : session.getStore().getNamedTiles())
         {
-            if (!session.getStore().isStation(station) || session.facingsFor(station).size() < 2) continue;
+            if (!session.getStore().isStation(station) || session.stations().facingsFor(station).size() < 2) continue;
 
             for (Side side : Side.values())
             {
@@ -173,9 +173,9 @@ public class testATrainIsPutOnlyWhereItCanStart
 
         assertNotNull(standing, "the build put the train nowhere");
 
-        assertEquals(session.facingsFor(mainA).get(standing.getName()), Side.W, "the setup records the train at"
+        assertEquals(session.stations().facingsFor(mainA).get(standing.getName()), Side.W, "the setup records the train at"
             + " BottomMainA facing west, and the build stood it on " + standing.getName() + ", which faces "
-            + session.facingsFor(mainA).get(standing.getName()) + " - turned around in the model, so its next route is"
+            + session.stations().facingsFor(mainA).get(standing.getName()) + " - turned around in the model, so its next route is"
             + " locked one way while its decoder drives it the other (AUT2-A1)");
     }
 
@@ -235,9 +235,9 @@ public class testATrainIsPutOnlyWhereItCanStart
 
         assertNotNull(standing, "the flip took the train off the railway");
 
-        assertEquals(session.facingsFor(mainA).get(standing.getName()), Side.W, "reversed on the throttle at"
+        assertEquals(session.stations().facingsFor(mainA).get(standing.getName()), Side.W, "reversed on the throttle at"
             + " BottomMainA, the train was recorded facing west and left on " + standing.getName() + " - facing "
-            + session.facingsFor(mainA).get(standing.getName()) + " in the model, so its next route is locked that way"
+            + session.stations().facingsFor(mainA).get(standing.getName()) + " in the model, so its next route is locked that way"
             + " while its decoder drives it west (TDY2-A1)");
 
         assertTrue(eastbound != standing, "precondition: the train did not move at all");
@@ -259,9 +259,9 @@ public class testATrainIsPutOnlyWhereItCanStart
 
         assertNotNull(standing, "the Facing menu took the train off the railway");
 
-        assertEquals(session.facingsFor(mainA).get(standing.getName()), Side.W, "told the train at BottomMainA faces"
+        assertEquals(session.stations().facingsFor(mainA).get(standing.getName()), Side.W, "told the train at BottomMainA faces"
             + " west, the Facing menu recorded west and left it on " + standing.getName() + ", facing "
-            + session.facingsFor(mainA).get(standing.getName()) + " in the model (GUI2-A1)");
+            + session.stations().facingsFor(mainA).get(standing.getName()) + " in the model (GUI2-A1)");
     }
 
     /** The Facing door moves a train onto a copy facing that way, one it can be started from where there is one. */
@@ -336,7 +336,7 @@ public class testATrainIsPutOnlyWhereItCanStart
     /** The first copy of the square, in the build's order, facing this way. */
     private static String copyFacing(AutonomySession session, TileKey square, Side facing)
     {
-        for (Map.Entry<String, Side> copy : session.facingsFor(square).entrySet())
+        for (Map.Entry<String, Side> copy : session.stations().facingsFor(square).entrySet())
         {
             if (copy.getValue() == facing) return copy.getKey();
         }
@@ -371,7 +371,7 @@ public class testATrainIsPutOnlyWhereItCanStart
 
             assertNotNull(standing, "the flip took the train off the railway");
 
-            assertEquals(session.facingsFor(mainA).get(standing.getName()), Side.W, "the train stood facing east at"
+            assertEquals(session.stations().facingsFor(mainA).get(standing.getName()), Side.W, "the train stood facing east at"
                 + " BottomMainA and was reversed on the throttle, with the setup saying " + lastSaid + " - and it was"
                 + " left on " + standing.getName() + ", so its next route is locked the way its decoder no longer"
                 + " drives (TDY3-A2)");
@@ -437,7 +437,7 @@ public class testATrainIsPutOnlyWhereItCanStart
         Point barred = null;
         Point twin = null;
 
-        for (Map.Entry<String, Side> copy : session.facingsFor(post).entrySet())
+        for (Map.Entry<String, Side> copy : session.stations().facingsFor(post).entrySet())
         {
             Point point = running.getPoint(copy.getKey());
 
@@ -505,7 +505,7 @@ public class testATrainIsPutOnlyWhereItCanStart
         {
             session.setHome(mainA, PROBE, null);
 
-            Object saved = session.getPointProperty(mainA, org.traincontrol.automationui.AutonomyBuilder.HOME_FACING);
+            Object saved = session.stations().getPointProperty(mainA, org.traincontrol.automationui.AutonomyBuilder.HOME_FACING);
 
             assertFalse("W".equals(saved), "a home at BottomMainA was saved facing west, a way no train may arrive"
                 + " there - a facing Return Home can never bring a train back in (GUI3-C2)");
@@ -560,7 +560,7 @@ public class testATrainIsPutOnlyWhereItCanStart
         // AND RETURN HOME'S SENTENCE, for a train whose home is elsewhere.
         String home = null;
 
-        for (Map.Entry<String, Side> copy : session.facingsFor(post).entrySet())
+        for (Map.Entry<String, Side> copy : session.stations().facingsFor(post).entrySet())
         {
             Point point = running.getPoint(copy.getKey());
 
@@ -609,7 +609,7 @@ public class testATrainIsPutOnlyWhereItCanStart
 
         assertNotNull(standing, "the build put the train nowhere");
 
-        assertEquals(session.facingsFor(post).get(standing.getName()), Side.S, "precondition: the build turned the train");
+        assertEquals(session.stations().facingsFor(post).get(standing.getName()), Side.S, "precondition: the build turned the train");
 
         assertTrue(standing.isDestination(), "recorded facing south at BottomMainPost, the train was stood on "
             + standing.getName() + " - no station - where a copy facing south that trains may arrive at exists");
@@ -629,7 +629,7 @@ public class testATrainIsPutOnlyWhereItCanStart
 
         TileKey mainA = square(session, "BottomMainA");
 
-        session.setPointProperty(mainA, org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
+        session.stations().setPointProperty(mainA, org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE, Boolean.TRUE);
 
         try
         {
@@ -653,7 +653,7 @@ public class testATrainIsPutOnlyWhereItCanStart
         }
         finally
         {
-            session.setPointProperty(mainA, org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE, null);
+            session.stations().setPointProperty(mainA, org.traincontrol.automationui.AutonomyBuilder.MUST_REVERSE, null);
         }
     }
 
@@ -720,7 +720,7 @@ public class testATrainIsPutOnlyWhereItCanStart
 
     private static Point stoodFacing(AutonomySession session, Layout running, TileKey square, Side facing)
     {
-        for (Map.Entry<String, Side> copy : session.facingsFor(square).entrySet())
+        for (Map.Entry<String, Side> copy : session.stations().facingsFor(square).entrySet())
         {
             Point point = running.getPoint(copy.getKey());
 

@@ -156,7 +156,7 @@ final class StationFlyovers
             StationBoxes boxes = StationBoxes.of(session, each);
 
             lines.add(I18n.t(!session.getStore().isStation(each) ? "autosetup.ui.flyWhichTrack"
-                : boxes.stops && boxes.runsThrough && !session.isMustTurnAround(each) ? "autosetup.ui.flyWhichStation"
+                : boxes.stops && boxes.runsThrough && !session.stations().isMustTurnAround(each) ? "autosetup.ui.flyWhichStation"
                 : "autosetup.ui.flyWhichStop"));
         }
 

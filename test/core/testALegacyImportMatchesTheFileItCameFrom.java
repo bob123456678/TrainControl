@@ -243,7 +243,7 @@ public class testALegacyImportMatchesTheFileItCameFrom
 
             checked++;
 
-            Object carried = session.getPointProperty(square, "maxTrainLength");
+            Object carried = session.stations().getPointProperty(square, "maxTrainLength");
 
             // As a NUMBER: an Integer and a JSON number are the same capacity.
             assertTrue(carried instanceof Number

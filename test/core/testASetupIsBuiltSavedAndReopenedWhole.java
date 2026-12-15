@@ -42,7 +42,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
 
         TileKey onTheSecondPage = new TileKey("second", 1, 1);
 
-        session.setPointName(onTheSecondPage, "Second Platform");
+        session.stations().setPointName(onTheSecondPage, "Second Platform");
         session.save();
 
         // Now the second page's file will not read, so CS2File hands over a blank stand-in: same name, same id.
@@ -106,8 +106,8 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
         TileKey onTheSecondPage = new TileKey("second", 1, 1);
         TileKey nowhereOnTheFirst = onMain(7, 3);
 
-        session.setPointProperty(onTheSecondPage, "priority", 7);
-        session.setPointProperty(nowhereOnTheFirst, "priority", 3);
+        session.stations().setPointProperty(onTheSecondPage, "priority", 7);
+        session.stations().setPointProperty(nowhereOnTheFirst, "priority", 3);
         session.save();
 
         LayoutDiagram standIn = new LayoutDiagram("second", 6, 4, null, null);
@@ -120,19 +120,19 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
 
         withAStandIn.open(Arrays.asList(runOfTrack(), standIn));
 
-        assertEquals(String.valueOf(withAStandIn.getPointProperty(onTheSecondPage, "priority")), "7",
+        assertEquals(String.valueOf(withAStandIn.stations().getPointProperty(onTheSecondPage, "priority")), "7",
             "precondition: the priority on the second page did not reach the reopened setup");
-        assertEquals(String.valueOf(withAStandIn.getPointProperty(nowhereOnTheFirst, "priority")), "3",
+        assertEquals(String.valueOf(withAStandIn.stations().getPointProperty(nowhereOnTheFirst, "priority")), "3",
             "precondition: the setting on a square the first page does not have did not reach the reopened setup,"
             + " so the control below cannot show the capture prunes");
 
         withAStandIn.captureFromLayout("{\"points\": [], \"edges\": []}", "Evening");
 
-        assertEquals(String.valueOf(withAStandIn.getPointProperty(onTheSecondPage, "priority")), "7",
+        assertEquals(String.valueOf(withAStandIn.stations().getPointProperty(onTheSecondPage, "priority")), "7",
             "a capture removed the priority on a page whose file would not read - it judged the page by the one"
             + " text tile its stand-in carries, and the editor's close or the exit save writes that (AMS-A1)");
 
-        assertNull(withAStandIn.getPointProperty(nowhereOnTheFirst, "priority"),
+        assertNull(withAStandIn.stations().getPointProperty(nowhereOnTheFirst, "priority"),
             "control: a setting on a square the loaded page does not have survived the capture, so the capture is"
             + " not pruning at all and the assertion above proves nothing");
     }
@@ -150,10 +150,10 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
 
         TileKey station = onMain(1, 1);
 
-        session.setPointName(station, "FR121 Platform");
-        session.setStation(station, true);
-        session.setPointProperty(station, "excludedLocs", new org.json.JSONArray().put("FR121 Loco"));
-        session.setPointProperty(station, org.traincontrol.automation.Point.EXCLUDED_LOCS_MODE,
+        session.stations().setPointName(station, "FR121 Platform");
+        session.stations().setStation(station, true);
+        session.stations().setPointProperty(station, "excludedLocs", new org.json.JSONArray().put("FR121 Loco"));
+        session.stations().setPointProperty(station, org.traincontrol.automation.Point.EXCLUDED_LOCS_MODE,
             org.traincontrol.automation.Point.ALLOW_ONLY_LISTED);
 
         org.json.JSONObject running = new org.json.JSONObject(session.buildConfiguration());
@@ -177,7 +177,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
 
         session.captureFromLayout(running.toString());
 
-        assertNull(session.getPointProperty(station, org.traincontrol.automation.Point.EXCLUDED_LOCS_MODE), "a capture of"
+        assertNull(session.stations().getPointProperty(station, org.traincontrol.automation.Point.EXCLUDED_LOCS_MODE), "a capture of"
             + " a railway whose station no longer lets in only its list left the setup reading it that way");
     }
 
@@ -197,21 +197,21 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
         String name = "AMS C1 train";
 
         session.placeLocomotive(from, name);
-        session.setPointProperty(from, "arrivedFrom", "WEST");
-        session.setPointProperty(from, "arrivedAlong", new org.json.JSONArray().put("a rail"));
+        session.stations().setPointProperty(from, "arrivedFrom", "WEST");
+        session.stations().setPointProperty(from, "arrivedAlong", new org.json.JSONArray().put("a rail"));
 
-        assertNotNull(session.getPointProperty(from, "arrivedFrom"), "precondition: the arrival side did not take");
-        assertNotNull(session.getPointProperty(from, "arrivedAlong"), "precondition: the road did not take");
+        assertNotNull(session.stations().getPointProperty(from, "arrivedFrom"), "precondition: the arrival side did not take");
+        assertNotNull(session.stations().getPointProperty(from, "arrivedAlong"), "precondition: the road did not take");
 
         session.placeLocomotive(to, name);
 
         assertNull(session.getLocomotiveNameAt(from), "precondition: placing the train elsewhere did not move it");
 
-        assertNull(session.getPointProperty(from, "arrivedFrom"),
+        assertNull(session.stations().getPointProperty(from, "arrivedFrom"),
             "the square the train was moved off still records which side it came in by - the next train placed there"
             + " inherits the last one's tail (AMS-C1, the sibling of IND9-A1)");
 
-        assertNull(session.getPointProperty(from, "arrivedAlong"),
+        assertNull(session.stations().getPointProperty(from, "arrivedAlong"),
             "the square the train was moved off still records the road it came in along (AMS-C1, WK7-B1)");
     }
 
@@ -493,8 +493,8 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
 
         TileKey sensor = onMain(1, 1);
 
-        session.setPointName(sensor, "Platform 1");
-        session.setStation(sensor, true);
+        session.stations().setPointName(sensor, "Platform 1");
+        session.stations().setStation(sensor, true);
         session.lengths().setTileLength(new TileKey("main", 2, 1), 7);
         session.save();
 
@@ -684,7 +684,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
 
         assertFalse(session.isDirty(), "freshly written, so nothing is owed");
 
-        session.setPointName(new TileKey("main", 1, 1), "Platform 1");
+        session.stations().setPointName(new TileKey("main", 1, 1), "Platform 1");
 
         assertTrue(session.isDirty());
 
@@ -827,7 +827,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
 
         TileKey station = onMain(3, 1);
 
-        session.setStation(station, true);
+        session.stations().setStation(station, true);
 
         org.traincontrol.automationui.StationIndex index = session.getStationIndex();
 
@@ -875,17 +875,17 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
 
         TileKey station = onMain(3, 1);
 
-        session.setStation(station, true);
+        session.stations().setStation(station, true);
 
-        org.traincontrol.automationui.TilePorts.Side shut = session.arrivalSides(station).get(0);
+        org.traincontrol.automationui.TilePorts.Side shut = session.stations().arrivalSides(station).get(0);
 
-        session.setBarredArrivals(station, new java.util.LinkedHashSet<>(Arrays.asList(shut)));
+        session.stations().setBarredArrivals(station, new java.util.LinkedHashSet<>(Arrays.asList(shut)));
         session.save();
 
         AutonomySession reopened = new AutonomySession(layout);
         reopened.open(Arrays.asList(pageWithATwoEndedStation()));
 
-        assertEquals(reopened.getBarredArrivals(station),
+        assertEquals(reopened.stations().getBarredArrivals(station),
             new java.util.LinkedHashSet<>(Arrays.asList(shut)),
             "the restriction did not survive the file");
     }
@@ -942,7 +942,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
 
         assertEquals(session.getStationIndex().nameOf(station), "Bahnhof");
 
-        session.setPointName(station, "Hauptbahnhof");
+        session.stations().setPointName(station, "Hauptbahnhof");
 
         assertEquals(session.getStationIndex().nameOf(station), "Hauptbahnhof",
             "the index answered with a name the setup no longer uses");
@@ -960,7 +960,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
 
         activeConfiguration("Only");
 
-        session.setPointName(new TileKey("second", 1, 1), "Second Platform");
+        session.stations().setPointName(new TileKey("second", 1, 1), "Second Platform");
         session.save();
 
         // Everything is here, so nothing stops it and nothing is said.
@@ -1011,10 +1011,10 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
         TileKey onSecond = new TileKey("second", 1, 1);
         TileKey onFirst = onMain(2, 1);
 
-        session.setPointName(onSecond, "Second Platform");
+        session.stations().setPointName(onSecond, "Second Platform");
         session.getStore().setStation(onSecond, true);
 
-        session.setPointName(onFirst, "First Platform");
+        session.stations().setPointName(onFirst, "First Platform");
         session.getStore().setStation(onFirst, true);
 
         session.save();
@@ -1130,7 +1130,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
 
         for (java.util.Map.Entry<String, Object> row : regression.testAutonomyStoreSettingsMatrix.STATION_KEY_VALUES.entrySet())
         {
-            session.setPointProperty(station, row.getKey(), row.getValue());
+            session.stations().setPointProperty(station, row.getKey(), row.getValue());
         }
 
         session.captureFromLayout(session.buildConfiguration());
@@ -1142,7 +1142,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
 
         for (String key : regression.testAutonomyStoreSettingsMatrix.stationKeys())
         {
-            assertEquals(String.valueOf(reopened.getPointProperty(station, key)),
+            assertEquals(String.valueOf(reopened.stations().getPointProperty(station, key)),
                 String.valueOf(regression.testAutonomyStoreSettingsMatrix.STATION_KEY_VALUES.get(key)),
                 "the station key '" + key + "' did not survive being built, captured, saved and reopened");
         }

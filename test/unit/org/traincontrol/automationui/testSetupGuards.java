@@ -60,7 +60,7 @@ public class testSetupGuards
         session = new AutonomySession(folder);
         session.open(Collections.singletonList(page));
         session.initialize("Guards");
-        session.setStation(STATION, true);
+        session.stations().setStation(STATION, true);
         session.rebuild();
     }
 

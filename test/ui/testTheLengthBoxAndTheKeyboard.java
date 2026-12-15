@@ -45,7 +45,7 @@ public class testTheLengthBoxAndTheKeyboard
         AutonomySession session = frozen.session;
         station = Components.onTheEventThread(() -> session.getReducer().getPoints().keySet().stream()
             .filter(each -> "1 - Main".equals(each.getPage()) && session.getStore().isStation(each)
-                && !session.isTurnAround(each) && session.getStore().getPointName(each) != null)
+                && !session.stations().isTurnAround(each) && session.getStore().getPointName(each) != null)
             .findFirst().orElseThrow(() -> new AssertionError("precondition: no plain named station")));
 
         window = StationDoors.open(Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor)), station);
@@ -132,7 +132,7 @@ public class testTheLengthBoxAndTheKeyboard
 
         support.Keys.chord(length, java.awt.event.KeyEvent.VK_ENTER, java.awt.event.InputEvent.CTRL_DOWN_MASK);
 
-        assertEquals(Double.parseDouble(String.valueOf(frozen.session.getPointProperty(station, "maxTrainLength"))), 43.0,
+        assertEquals(Double.parseDouble(String.valueOf(frozen.session.stations().getPointProperty(station, "maxTrainLength"))), 43.0,
             "Control+Enter did not apply the length typed");
 
         assertFalse(Components.onTheEventThread(window::isShowing), "Control+Enter left the window open");
@@ -204,7 +204,7 @@ public class testTheLengthBoxAndTheKeyboard
     public void testTheMaximumPromptTakesDigitsOnly() throws Exception
     {
         org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel = Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor));
-        Object was = frozen.session.getPointProperty(station, "maxTrainLength");
+        Object was = frozen.session.stations().getPointProperty(station, "maxTrainLength");
 
         for (String[] typed : new String[][] { { "-5", null }, { "abc", null }, { "37", "37" }, { "Any", "null" } })
         {
@@ -218,12 +218,12 @@ public class testTheLengthBoxAndTheKeyboard
 
             if (typed[1] != null)
             {
-                assertEquals(String.valueOf(frozen.session.getPointProperty(station, "maxTrainLength")), typed[1],
+                assertEquals(String.valueOf(frozen.session.stations().getPointProperty(station, "maxTrainLength")), typed[1],
                     "\"" + typed[0] + "\" was not stored");
             }
         }
 
-        frozen.session.setPointProperty(station, "maxTrainLength", was);
+        frozen.session.stations().setPointProperty(station, "maxTrainLength", was);
     }
 
     /**
@@ -237,12 +237,12 @@ public class testTheLengthBoxAndTheKeyboard
     public void testTheMaximumPromptStartsOnTheStoredLength() throws Exception
     {
         org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel = Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor));
-        Object was = frozen.session.getPointProperty(station, "maxTrainLength");
+        Object was = frozen.session.stations().getPointProperty(station, "maxTrainLength");
         String[] shown = new String[1];
 
         try
         {
-            frozen.session.setPointProperty(station, "maxTrainLength", 123456);
+            frozen.session.stations().setPointProperty(station, "maxTrainLength", 123456);
 
             try (Answering answering = Answering.start(message -> Answering.pressAt(0))
                 .looking(dialog -> shown[0] = Components.find(dialog, JTextField.class, f -> true).getText()))
@@ -253,7 +253,7 @@ public class testTheLengthBoxAndTheKeyboard
             }
 
             assertEquals(shown[0], "123456", "the question did not start on the stored length");
-            assertEquals(String.valueOf(frozen.session.getPointProperty(station, "maxTrainLength")), "123456",
+            assertEquals(String.valueOf(frozen.session.stations().getPointProperty(station, "maxTrainLength")), "123456",
                 "OK on the length shown did not keep it");
 
             try (Answering answering = Answering.start(message -> Answering.pressAt(1))
@@ -264,12 +264,12 @@ public class testTheLengthBoxAndTheKeyboard
                 assertEquals(answering.asked().size(), 1, "Cancel was followed by another question: " + answering.asked());
             }
 
-            assertEquals(String.valueOf(frozen.session.getPointProperty(station, "maxTrainLength")), "123456",
+            assertEquals(String.valueOf(frozen.session.stations().getPointProperty(station, "maxTrainLength")), "123456",
                 "Cancel stored what was typed");
         }
         finally
         {
-            frozen.session.setPointProperty(station, "maxTrainLength", was);
+            frozen.session.stations().setPointProperty(station, "maxTrainLength", was);
         }
     }
 

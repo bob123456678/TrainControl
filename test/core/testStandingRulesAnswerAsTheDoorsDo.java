@@ -331,12 +331,12 @@ public class testStandingRulesAnswerAsTheDoorsDo
                         {
                             session.restoreSetup(new JSONObject(pristine.toString()));
 
-                            session.setStopsAndRunsThrough(approach, box[0], box[1]);
-                            session.setPointFlag(approach, AutonomyBuilder.CAN_REVERSE, turn[0] && !turn[1]);
-                            session.setPointProperty(approach, AutonomyBuilder.MUST_REVERSE, turn[1] ? Boolean.TRUE : null);
-                            session.setAutoDestination(approach, auto);
+                            session.stations().setStopsAndRunsThrough(approach, box[0], box[1]);
+                            session.stations().setPointFlag(approach, AutonomyBuilder.CAN_REVERSE, turn[0] && !turn[1]);
+                            session.stations().setPointProperty(approach, AutonomyBuilder.MUST_REVERSE, turn[1] ? Boolean.TRUE : null);
+                            session.stations().setAutoDestination(approach, auto);
 
-                            if (bar != null) session.setBarredArrivals(approach, java.util.Collections.singleton(bar));
+                            if (bar != null) session.stations().setBarredArrivals(approach, java.util.Collections.singleton(bar));
 
                             session.directions().setRunDirection(approach, THE_ROAD, way);
 
@@ -386,8 +386,8 @@ public class testStandingRulesAnswerAsTheDoorsDo
 
             for (TileKey square : setup.getStationIndex().squares())
             {
-                setup.setWhichTrains(square, AutonomySession.WhichTrains.ALL);
-                setup.setPointProperty(square, "maxTrainLength", 0);
+                setup.stations().setWhichTrains(square, AutonomySession.WhichTrains.ALL);
+                setup.stations().setPointProperty(square, "maxTrainLength", 0);
             }
 
             Locomotive[] trains = {live.newTrain("Live reversible", 2311), live.newTrain("Live one way", 2312)};
@@ -562,7 +562,7 @@ public class testStandingRulesAnswerAsTheDoorsDo
 
                 if (!sent.equals(new java.util.TreeSet<>(rules.waysOut())))
                 {
-                    wrong.add(setup.describeTile(square) + " says " + sent + ", trains leave by " + rules.waysOut());
+                    wrong.add(setup.stations().describeTile(square) + " says " + sent + ", trains leave by " + rules.waysOut());
                 }
             }
 
@@ -627,14 +627,14 @@ public class testStandingRulesAnswerAsTheDoorsDo
 
             if (limit == 0)
             {
-                session.setPointProperty(approach, "maxTrainLength", 3);
+                session.stations().setPointProperty(approach, "maxTrainLength", 3);
                 named = org.traincontrol.util.I18n.f("autolayout.rules.limitLength", 3);
             }
             else
             {
                 AutonomySession.WhichTrains which = limit == 1 ? AutonomySession.WhichTrains.BLACKLIST : AutonomySession.WhichTrains.WHITELIST;
 
-                session.setWhichTrains(approach, which, java.util.Collections.singletonList(oneWay.getName()));
+                session.stations().setWhichTrains(approach, which, java.util.Collections.singletonList(oneWay.getName()));
                 named = org.traincontrol.util.I18n.f(limit == 1 ? "autolayout.rules.limitBlacklist" : "autolayout.rules.limitWhitelist", oneWay.getName());
             }
 
@@ -668,7 +668,7 @@ public class testStandingRulesAnswerAsTheDoorsDo
     @Test
     public void testAnEmptyWhitelistSaysNoTrainEndsHere() throws Exception
     {
-        session.setWhichTrains(approach, AutonomySession.WhichTrains.WHITELIST, java.util.Collections.<String>emptyList());
+        session.stations().setWhichTrains(approach, AutonomySession.WhichTrains.WHITELIST, java.util.Collections.<String>emptyList());
 
         Layout railway = scenario.build();
 
@@ -711,7 +711,7 @@ public class testStandingRulesAnswerAsTheDoorsDo
     public void testAListOnASquareThatIsNoStationLimitsRunningThroughAndStarting() throws Exception
     {
         // Before any list: the Sent from cells that say Yes, which the list must limit
-        session.setStopsAndRunsThrough(approach, false, true);
+        session.stations().setStopsAndRunsThrough(approach, false, true);
 
         Map<String, StandingRules.Cell> before = rules(scenario.build()).cells(Row.SENT_FROM, true);
 
@@ -720,8 +720,8 @@ public class testStandingRulesAnswerAsTheDoorsDo
         for (boolean empty : new boolean[] {false, true})
         {
             session.restoreSetup(new JSONObject(pristine.toString()));
-            session.setStopsAndRunsThrough(approach, false, true);
-            session.setWhichTrains(approach, empty ? AutonomySession.WhichTrains.WHITELIST : AutonomySession.WhichTrains.BLACKLIST,
+            session.stations().setStopsAndRunsThrough(approach, false, true);
+            session.stations().setWhichTrains(approach, empty ? AutonomySession.WhichTrains.WHITELIST : AutonomySession.WhichTrains.BLACKLIST,
                 empty ? java.util.Collections.<String>emptyList() : java.util.Collections.singletonList(oneWay.getName()));
 
             Layout railway = scenario.build();

@@ -38,7 +38,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
         threeStationsInARow("B1 rename");
 
         nameTheThreeStations();
-        session.setPointFlag(new TileKey("main", 3, 1), AutonomyBuilder.CAN_REVERSE, true);
+        session.stations().setPointFlag(new TileKey("main", 3, 1), AutonomyBuilder.CAN_REVERSE, true);
 
         org.json.JSONObject before = new org.json.JSONObject(session.buildConfiguration());
 
@@ -53,7 +53,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
         session.setGlobal("timetable", aTimetableOf(leg, turned));
 
         // THE RENAME, as the editor's Name item makes it
-        session.setPointName(new TileKey("main", 3, 1), "Bravo");
+        session.stations().setPointName(new TileKey("main", 3, 1), "Bravo");
 
         assertTheTimetableIsLoadable(session, "renaming Beta to Bravo", 2);
 
@@ -112,7 +112,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
         session.save();
 
         // THE RENAME, with A in use
-        session.setPointName(new TileKey("main", 3, 1), "Bravo");
+        session.stations().setPointName(new TileKey("main", 3, 1), "Bravo");
         session.save();
 
         // THE NEXT START, with B made the one in use
@@ -147,7 +147,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
         session.setArrivedAlong(gamma, new org.json.JSONArray().put(new org.json.JSONArray().put(leg[0]).put(leg[1]))
             .toString());
 
-        session.setPointName(new TileKey("main", 3, 1), "Bravo");
+        session.stations().setPointName(new TileKey("main", 3, 1), "Bravo");
 
         org.json.JSONArray road = new org.json.JSONArray(String.valueOf(session.getArrivedAlong(gamma)));
 
@@ -171,14 +171,14 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
 
         TileKey beta = onMain(3, 1);
 
-        session.setPointName(new TileKey("main", 1, 1), "Alpha");
-        session.setPointName(beta, "Beta");
-        session.setPointName(new TileKey("main", 5, 1), "Gamma");
+        session.stations().setPointName(new TileKey("main", 1, 1), "Alpha");
+        session.stations().setPointName(beta, "Beta");
+        session.stations().setPointName(new TileKey("main", 5, 1), "Gamma");
 
         // B, A's copy, where Beta alone turns trains round - and a leg from the turning copy
         session.getStore().createConfiguration("B", "A");
         session.getStore().setActiveConfiguration("B");
-        session.setPointFlag(beta, AutonomyBuilder.CAN_REVERSE, true);
+        session.stations().setPointFlag(beta, AutonomyBuilder.CAN_REVERSE, true);
 
         String[] turned = betasTurningCopyToAlpha(new org.json.JSONObject(session.buildConfiguration()));
 
@@ -197,7 +197,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
 
         assertEquals(next.getStore().getActiveConfiguration(), "A", "precondition: A is not the one in use");
 
-        next.setPointName(beta, "Bravo");
+        next.stations().setPointName(beta, "Bravo");
         next.save();
 
         // AND B CHOSEN, by a session of its own
@@ -225,7 +225,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
         session.setGlobal("timetable", aTimetableOf(leg));
 
         // BETA RENAMED GAMMA: main 3,1 takes the name, main 5,1 becomes Gamma (2)
-        session.setPointName(new TileKey("main", 3, 1), "Gamma");
+        session.stations().setPointName(new TileKey("main", 3, 1), "Gamma");
 
         assertEquals(legOf(session, 0)[0], "Gamma (2)" + leg[0].substring("Gamma".length()), "the leg out of the station"
             + " that was Gamma was not carried to what it is called now (RSA5-A1)");
@@ -345,7 +345,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
         try
         {
             // GAMMA RENAMED in the editor, and the railway rebuilt with the new name
-            session.setPointName(new TileKey("main", 5, 1), "Omega");
+            session.stations().setPointName(new TileKey("main", 5, 1), "Omega");
 
             org.json.JSONObject built = new org.json.JSONObject(session.buildConfiguration());
 
@@ -393,7 +393,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
 
         try
         {
-            session.setPointName(new TileKey("main", 5, 1), "Omega");
+            session.stations().setPointName(new TileKey("main", 5, 1), "Omega");
 
             org.json.JSONObject built = new org.json.JSONObject(session.buildConfiguration());
 
@@ -442,7 +442,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
         try
         {
             // GAMMA BECOMES OMEGA, and the railway captures a leg through it
-            session.setPointName(new TileKey("main", 5, 1), "Omega");
+            session.stations().setPointName(new TileKey("main", 5, 1), "Omega");
 
             org.json.JSONObject built = new org.json.JSONObject(session.buildConfiguration());
 
@@ -455,8 +455,8 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
             session.captureTheRailwaysSettings(built.toString(), "C1 reuse", asBuilt);
 
             // THAT STATION GIVES THE NAME UP and the first one takes it
-            session.setPointName(new TileKey("main", 5, 1), "Beta");
-            session.setPointName(new TileKey("main", 1, 1), "Omega");
+            session.stations().setPointName(new TileKey("main", 5, 1), "Beta");
+            session.stations().setPointName(new TileKey("main", 1, 1), "Omega");
 
             // CANCEL
             session.restoreSetup(opened);
@@ -489,7 +489,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
 
         session.beginEditSession();
 
-        session.setPointName(new TileKey("main", 5, 1), "Omega");
+        session.stations().setPointName(new TileKey("main", 5, 1), "Omega");
 
         session.restoreSetup(opened);
 
@@ -554,9 +554,9 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
 
         TileKey alpha = onMain(1, 1);
 
-        session.setPointName(alpha, "Alpha");
+        session.stations().setPointName(alpha, "Alpha");
         session.placeLocomotive(alpha, "C2 train");
-        session.setPointProperty(new TileKey("main", 3, 1), "maxTrainLength", 4);
+        session.stations().setPointProperty(new TileKey("main", 3, 1), "maxTrainLength", 4);
 
         // THE RAILWAY, built before the delete
         String railway = session.buildConfiguration();
@@ -617,16 +617,16 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
     /** Names the three stations of the row Alpha, Beta and Gamma. */
     private void nameTheThreeStations()
     {
-        session.setPointName(new TileKey("main", 1, 1), "Alpha");
-        session.setPointName(new TileKey("main", 3, 1), "Beta");
-        session.setPointName(new TileKey("main", 5, 1), "Gamma");
+        session.stations().setPointName(new TileKey("main", 1, 1), "Alpha");
+        session.stations().setPointName(new TileKey("main", 3, 1), "Beta");
+        session.stations().setPointName(new TileKey("main", 5, 1), "Gamma");
     }
 
     /** Names the first and the last station of the row Alpha and Gamma, and leaves the middle one unnamed. */
     private void nameTheEndStations()
     {
-        session.setPointName(new TileKey("main", 1, 1), "Alpha");
-        session.setPointName(new TileKey("main", 5, 1), "Gamma");
+        session.stations().setPointName(new TileKey("main", 1, 1), "Alpha");
+        session.stations().setPointName(new TileKey("main", 5, 1), "Gamma");
     }
 
     /** The edge between two stations in the build as it stands now; the claim fails when there is none. */
@@ -707,8 +707,8 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
 
         for (int i = 0; i < 4; i++)
         {
-            session.setStation(new TileKey("main", 1 + 2 * i, 1), true);
-            session.setPointName(new TileKey("main", 1 + 2 * i, 1), names[i]);
+            session.stations().setStation(new TileKey("main", 1 + 2 * i, 1), true);
+            session.stations().setPointName(new TileKey("main", 1 + 2 * i, 1), names[i]);
         }
 
         return page;
@@ -747,7 +747,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
         session.save();
 
         // BETA RENAMED GAMMA, with A in use
-        session.setPointName(new TileKey("main", 3, 1), "Gamma");
+        session.stations().setPointName(new TileKey("main", 3, 1), "Gamma");
         session.save();
 
         AutonomySession next = aNextStartWithInUse(page, "B");
@@ -903,8 +903,8 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
         {
             TileKey square = new TileKey(i < 3 ? "main" : "second", 1 + 2 * (i % 3), 1);
 
-            session.setStation(square, true);
-            session.setPointName(square, names[i]);
+            session.stations().setStation(square, true);
+            session.stations().setPointName(square, names[i]);
         }
 
         org.json.JSONObject built = new org.json.JSONObject(session.buildConfiguration());
@@ -998,7 +998,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
         session.buildConfiguration();
 
         // BETA RENAMED BRAVO while the page is out
-        session.setPointName(new TileKey("main", 3, 1), "Bravo");
+        session.stations().setPointName(new TileKey("main", 3, 1), "Bravo");
 
         // AND BACK
         session.setPageExcluded("second", false);
@@ -1025,12 +1025,12 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
 
         TileKey beta = onMain(3, 1);
 
-        session.setPointName(new TileKey("main", 1, 1), "Alpha");
-        session.setPointName(beta, "Beta");
-        session.setPointName(new TileKey("main", 5, 1), "Gamma");
+        session.stations().setPointName(new TileKey("main", 1, 1), "Alpha");
+        session.stations().setPointName(beta, "Beta");
+        session.stations().setPointName(new TileKey("main", 5, 1), "Gamma");
 
         session.placeLocomotive(beta, "A1 train");
-        session.setPointProperty(beta, "maxTrainLength", 321);
+        session.stations().setPointProperty(beta, "maxTrainLength", 321);
         session.rebuild();
 
         // THE RAILWAY RUNNING, and the editor opened: its fold, then its undo point
@@ -1056,7 +1056,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
         assertEquals(session.getLocomotiveNameAt(beta), "A1 train", "the fold after a Cancel erased the train the Cancel"
             + " had put back on a square deleted and restored (RSA7-A1)");
 
-        assertEquals(String.valueOf(session.getPointProperty(beta, "maxTrainLength")), "321", "the fold after a Cancel"
+        assertEquals(String.valueOf(session.stations().getPointProperty(beta, "maxTrainLength")), "321", "the fold after a Cancel"
             + " erased the settings the Cancel had put back (RSA7-A1)");
     }
 
@@ -1160,7 +1160,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
 
         for (LayoutDiagram page : new LayoutDiagram[] {main, second})
         {
-            for (int x : new int[] {1, 3, 5}) session.setStation(new TileKey(page.getName(), x, 1), true);
+            for (int x : new int[] {1, 3, 5}) session.stations().setStation(new TileKey(page.getName(), x, 1), true);
         }
 
         // TWO STANDING TRAINS' ROADS, one on each page, as a fold writes them
@@ -1207,7 +1207,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
 
         TileKey beta = onMain(3, 1);
 
-        session.setPointFlag(beta, AutonomyBuilder.CAN_REVERSE, true);
+        session.stations().setPointFlag(beta, AutonomyBuilder.CAN_REVERSE, true);
 
         org.json.JSONObject built = new org.json.JSONObject(session.buildConfiguration());
 
@@ -1230,7 +1230,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
             "a fold with nothing renamed changed the railway's names: " + session.getGlobal("timetable"));
 
         // AND WITH A PLAIN RENAME the railway has not caught up with
-        session.setPointName(beta, "Bravo");
+        session.stations().setPointName(beta, "Bravo");
 
         session.captureTheRailwaysSettings(built.toString(), "no chain", null);
 
@@ -1262,7 +1262,7 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
 
                 assertEquals(now, "Bravo" + was.substring("Beta".length()), "the carry took a leg to another copy");
 
-                assertEquals(session.facingsFor(beta).get(now).name(), facingOnTheRailway.get(was), now + " does not face"
+                assertEquals(session.stations().facingsFor(beta).get(now).name(), facingOnTheRailway.get(was), now + " does not face"
                     + " the way " + was + " did");
 
                 split = true;
@@ -1311,51 +1311,51 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
 
         for (int i = 0; i < stations.length; i++)
         {
-            session.setStation(stations[i], true);
-            session.setPointName(stations[i], names[i]);
+            session.stations().setStation(stations[i], true);
+            session.stations().setPointName(stations[i], names[i]);
         }
 
         TileKey doubleCurve = stations[6];
         TileKey curve = stations[7];
 
-        session.setPointFlag(doubleCurve, AutonomyBuilder.CAN_REVERSE, true);
+        session.stations().setPointFlag(doubleCurve, AutonomyBuilder.CAN_REVERSE, true);
 
         // THE RAILWAY, whose leg ends on the double curve's copy that points south
         org.json.JSONObject built = new org.json.JSONObject(session.buildConfiguration());
 
-        assertEquals(session.facingsFor(doubleCurve).get("Beta (westbound)"), org.traincontrol.automationui.TilePorts.Side.S,
-            "precondition: the copy does not face south: " + session.facingsFor(doubleCurve));
+        assertEquals(session.stations().facingsFor(doubleCurve).get("Beta (westbound)"), org.traincontrol.automationui.TilePorts.Side.S,
+            "precondition: the copy does not face south: " + session.stations().facingsFor(doubleCurve));
 
         built.put("timetable", aTimetableOf(new String[] {"East", "Beta (westbound)"}));
 
         // THAT COPY GONE, and the name now the curved station's, facing north there
         session.directions().setDirection(new TileKey("main", 4, 3), new org.traincontrol.automationui.TileGraph.RouteId(0, 0),
             org.traincontrol.automationui.TileGraph.Direction.TOWARD_A);
-        session.setPointName(doubleCurve, "Bravo");
-        session.setPointName(curve, "Beta");
+        session.stations().setPointName(doubleCurve, "Bravo");
+        session.stations().setPointName(curve, "Beta");
 
-        assertEquals(session.tileForPointName("Beta (westbound)"), curve, "precondition: the name did not move: "
-            + session.facingsFor(curve));
+        assertEquals(session.stations().tileForPointName("Beta (westbound)"), curve, "precondition: the name did not move: "
+            + session.stations().facingsFor(curve));
 
-        assertEquals(session.facingsFor(curve).get("Beta (westbound)"), org.traincontrol.automationui.TilePorts.Side.N,
-            "precondition: the name does not face north on the curve: " + session.facingsFor(curve));
+        assertEquals(session.stations().facingsFor(curve).get("Beta (westbound)"), org.traincontrol.automationui.TilePorts.Side.N,
+            "precondition: the name does not face north on the curve: " + session.stations().facingsFor(curve));
 
-        assertTrue(session.facingsFor(doubleCurve).containsValue(org.traincontrol.automationui.TilePorts.Side.S)
-            && !session.facingsFor(doubleCurve).containsValue(org.traincontrol.automationui.TilePorts.Side.N),
+        assertTrue(session.stations().facingsFor(doubleCurve).containsValue(org.traincontrol.automationui.TilePorts.Side.S)
+            && !session.stations().facingsFor(doubleCurve).containsValue(org.traincontrol.automationui.TilePorts.Side.N),
             "precondition: no copy here faces the railway's way, or one faces the memory's: "
-            + session.facingsFor(doubleCurve));
+            + session.stations().facingsFor(doubleCurve));
 
-        assertFalse(session.facingsFor(doubleCurve).containsKey("Bravo (westbound)"), "precondition: the copy did not go: "
-            + session.facingsFor(doubleCurve));
+        assertFalse(session.stations().facingsFor(doubleCurve).containsKey("Bravo (westbound)"), "precondition: the copy did not go: "
+            + session.stations().facingsFor(doubleCurve));
 
         // THE FOLD
         session.captureTheRailwaysSettings(built.toString(), "facing", null);
 
         String taken = legOf(session, 0)[1];
 
-        assertEquals(session.facingsFor(doubleCurve).get(taken), org.traincontrol.automationui.TilePorts.Side.S, "the leg"
+        assertEquals(session.stations().facingsFor(doubleCurve).get(taken), org.traincontrol.automationui.TilePorts.Side.S, "the leg"
             + " ends on " + taken + ", not the copy of the square that faces the way the railway's Point did: "
-            + session.facingsFor(doubleCurve));
+            + session.stations().facingsFor(doubleCurve));
     }
 
     /** The leg of one entry of the configuration's stored timetable. */

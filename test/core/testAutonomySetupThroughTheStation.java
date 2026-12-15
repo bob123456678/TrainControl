@@ -414,7 +414,7 @@ public class testAutonomySetupThroughTheStation
      * A renamed station is found by its new name after a save and a reload, the old name is gone, and its caption
      * follows it, as captions point at the square.
      *
-     * MUTATION: in `AutonomySession.setPointName`, skip `store.setPointName` and the new name is unknown.
+     * MUTATION: in `SetupStations.setPointName`, skip `store.setPointName` and the new name is unknown.
      */
     @Test
     public void testARenameSurvivesASaveAndAReload() throws Exception

@@ -279,7 +279,7 @@ public class testTheCaptionsComeWithTheirPage
 
         try
         {
-            session.setPointName(at, name + " Renamed");
+            session.stations().setPointName(at, name + " Renamed");
 
             SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup());
 
@@ -308,7 +308,7 @@ public class testTheCaptionsComeWithTheirPage
         }
         finally
         {
-            session.setPointName(at, name);
+            session.stations().setPointName(at, name);
 
             SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup());
 

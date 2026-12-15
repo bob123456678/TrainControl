@@ -669,7 +669,7 @@ public class testDownloadAndUpdateFromAJar
             {
                 if (point.isOccupied() && train.equals(point.getCurrentLocomotive().getName()))
                 {
-                    square[0] = ui.getAutonomySession().tileForPointName(point.getName());
+                    square[0] = ui.getAutonomySession().stations().tileForPointName(point.getName());
                 }
             }
         });

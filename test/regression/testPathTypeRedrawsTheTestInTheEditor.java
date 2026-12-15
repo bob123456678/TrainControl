@@ -84,7 +84,7 @@ public class testPathTypeRedrawsTheTestInTheEditor
 
         try
         {
-            session.setAutoDestination(to, false);
+            session.stations().setAutoDestination(to, false);
 
             openAnEditorOn(page, built);
 
@@ -109,7 +109,7 @@ public class testPathTypeRedrawsTheTestInTheEditor
             assertTrue(said.contains(describe(panel, to)), "the tested route is not named on screen: " + said);
 
             for (String note : new String[] {org.traincontrol.util.I18n.t("autosetup.ui.testColorLegend"),
-                org.traincontrol.util.I18n.f("autosetup.ui.testNotAnAutoDestination", session.describeTile(to))})
+                org.traincontrol.util.I18n.f("autosetup.ui.testNotAnAutoDestination", session.stations().describeTile(to))})
             {
                 assertTrue(said.contains(note.replace("&", "&amp;").replace("<", "&lt;")), "the strip does not say \""
                     + note + "\" of a route only a hand send takes, to a station autonomy leaves alone: " + said);
@@ -1147,7 +1147,7 @@ public class testPathTypeRedrawsTheTestInTheEditor
         for (TileKey tile : session.getReducer().getPoints().keySet())
         {
             if (PAGE.equals(tile.getPage()) && session.getStore().isStation(tile)
-                && !session.manualOnlyStations().contains(tile))
+                && !session.stations().manualOnlyStations().contains(tile))
             {
                 stations.add(tile);
             }

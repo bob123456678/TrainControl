@@ -107,7 +107,7 @@ public class testAllowedTrainsPerSide
     @Test(timeOut = 120000)
     public void testTickingShowsTwoRowsUnderEachHeadingAndWritesNothing() throws Exception
     {
-        on(() -> session.setWhichTrains(approach, WhichTrains.WHITELIST, Collections.singletonList(Q)));
+        on(() -> session.stations().setWhichTrains(approach, WhichTrains.WHITELIST, Collections.singletonList(Q)));
 
         String before = setup();
         StationSettingsWindow window = opened();
@@ -154,13 +154,13 @@ public class testAllowedTrainsPerSide
         {
             for (Side side : new Side[] {Side.W, Side.E})
             {
-                assertEquals(session.getWhichTrains(approach, side, false), WhichTrains.WHITELIST, side + " Stop changed");
-                assertEquals(session.getTrainList(approach, side, false), Collections.singletonList(Q), side + " Stop's list");
+                assertEquals(session.stations().getWhichTrains(approach, side, false), WhichTrains.WHITELIST, side + " Stop changed");
+                assertEquals(session.stations().getTrainList(approach, side, false), Collections.singletonList(Q), side + " Stop's list");
             }
 
-            assertEquals(session.getWhichTrains(approach, Side.W, true), WhichTrains.ALL, "the west's Run through changed");
-            assertEquals(session.getWhichTrains(approach, Side.E, true), WhichTrains.WHITELIST, "the east's Run through");
-            assertEquals(session.getTrainList(approach, Side.E, true), Collections.singletonList(MX), "the east's list");
+            assertEquals(session.stations().getWhichTrains(approach, Side.W, true), WhichTrains.ALL, "the west's Run through changed");
+            assertEquals(session.stations().getWhichTrains(approach, Side.E, true), WhichTrains.WHITELIST, "the east's Run through");
+            assertEquals(session.stations().getTrainList(approach, Side.E, true), Collections.singletonList(MX), "the east's list");
         });
 
         StationSettingsWindow other = StationDoors.open(Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor)),
@@ -187,8 +187,8 @@ public class testAllowedTrainsPerSide
     @Test(timeOut = 120000)
     public void testUntickingGoesBackAtOnceOrAsksFirst() throws Exception
     {
-        assertTrue(Components.onTheEventThread(() -> !session.hasTrainsBySide(approach)
-            && session.getWhichTrains(approach) == WhichTrains.ALL && session.getTrainList(approach).isEmpty()),
+        assertTrue(Components.onTheEventThread(() -> !session.stations().hasTrainsBySide(approach)
+            && session.stations().getWhichTrains(approach) == WhichTrains.ALL && session.stations().getTrainList(approach).isEmpty()),
             "precondition: Approach has a list as the fixture opens");
 
         String never = setupRead();
@@ -205,8 +205,8 @@ public class testAllowedTrainsPerSide
 
         on(() ->
         {
-            session.setWhichTrains(approach, WhichTrains.WHITELIST, Collections.singletonList(Q));
-            session.setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(MX));
+            session.stations().setWhichTrains(approach, WhichTrains.WHITELIST, Collections.singletonList(Q));
+            session.stations().setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(MX));
         });
 
         window = opened();
@@ -278,7 +278,7 @@ public class testAllowedTrainsPerSide
 
         StationDoors.press(window, "station.arrive.W");
 
-        assertTrue(Components.onTheEventThread(() -> session.getBarredArrivals(approach).contains(Side.W)),
+        assertTrue(Components.onTheEventThread(() -> session.stations().getBarredArrivals(approach).contains(Side.W)),
             "precondition: unticking the west did not bar it");
         assertTrue(rowLive(window, "W", ".stop", false), "the stop row of a side trains cannot arrive from takes clicks");
         assertTrue(rowLive(window, "W", ".through", true), "a barred side's run-through row, which still applies, grayed");
@@ -305,10 +305,10 @@ public class testAllowedTrainsPerSide
     {
         on(() ->
         {
-            session.setWhichTrains(approach, WhichTrains.BLACKLIST, Collections.singletonList(Q));
+            session.stations().setWhichTrains(approach, WhichTrains.BLACKLIST, Collections.singletonList(Q));
             for (Side side : new Side[] {Side.W, Side.E})
             {
-                session.setWhichTrains(approach, side, true, WhichTrains.BLACKLIST, Collections.singletonList(MX));
+                session.stations().setWhichTrains(approach, side, true, WhichTrains.BLACKLIST, Collections.singletonList(MX));
             }
         });
 
@@ -364,7 +364,7 @@ public class testAllowedTrainsPerSide
     {
         TileKey end = Components.onTheEventThread(() -> session.getStore().getNamedTiles().stream()
             .filter(each -> PAGE.equals(each.getPage()) && session.getStore().isStation(each)
-                && session.arrivalSides(each).size() == 1).findFirst().orElse(null));
+                && session.stations().arrivalSides(each).size() == 1).findFirst().orElse(null));
 
         assertTrue(end != null, "precondition: no station on " + PAGE + " is reached from one side only");
 
@@ -593,7 +593,7 @@ public class testAllowedTrainsPerSide
     @Test(timeOut = 180000)
     public void testTheSt31RuleSetFromTheWindowRoutes() throws Exception
     {
-        on(() -> session.setPointProperty(approach, "home", Q));
+        on(() -> session.stations().setPointProperty(approach, "home", Q));
 
         StationSettingsWindow window = opened();
         String white = I18n.t("autosetup.ui.stationWhichWhite");
@@ -612,11 +612,11 @@ public class testAllowedTrainsPerSide
 
         on(() ->
         {
-            assertEquals(session.getTrainList(approach, Side.W, false), Collections.emptyList(), "from the west somebody stops");
-            assertEquals(session.getWhichTrains(approach, Side.W, false), WhichTrains.WHITELIST, "from the west all may stop");
-            assertEquals(session.getTrainList(approach, Side.E, false), Collections.singletonList(Q), "from the east, Stop");
-            assertEquals(session.getTrainList(approach, Side.E, true), Collections.singletonList(MX), "from the east, Run through");
-            assertEquals(session.getWhichTrains(approach, Side.W, true), WhichTrains.ALL, "from the west, Run through");
+            assertEquals(session.stations().getTrainList(approach, Side.W, false), Collections.emptyList(), "from the west somebody stops");
+            assertEquals(session.stations().getWhichTrains(approach, Side.W, false), WhichTrains.WHITELIST, "from the west all may stop");
+            assertEquals(session.stations().getTrainList(approach, Side.E, false), Collections.singletonList(Q), "from the east, Stop");
+            assertEquals(session.stations().getTrainList(approach, Side.E, true), Collections.singletonList(MX), "from the east, Run through");
+            assertEquals(session.stations().getWhichTrains(approach, Side.W, true), WhichTrains.ALL, "from the west, Run through");
         });
 
         assertTrue(StationDoors.on(window, "station.whichPerSide"), "the box unticked while the lists differ");
@@ -632,13 +632,13 @@ public class testAllowedTrainsPerSide
      * Lists per side set back to agree save as before them, key for key: only the one list's keys.  The rows stay while
      * the box is ticked; unticked, the one row reads the one list.
      *
-     * MUTATION: have `AutonomySession.storeGrid` keep the grid when its cells agree, or have `fill` untick the box once
+     * MUTATION: have `SetupStations.storeGrid` keep the grid when its cells agree, or have `fill` untick the box once
      * the lists agree, and this fails.
      */
     @Test(timeOut = 120000)
     public void testCellsSetBackToAgreeFoldTheGridAndSaveAsBefore() throws Exception
     {
-        on(() -> session.setWhichTrains(approach, WhichTrains.WHITELIST, Collections.singletonList(Q)));
+        on(() -> session.stations().setWhichTrains(approach, WhichTrains.WHITELIST, Collections.singletonList(Q)));
 
         String before = setup();
         StationSettingsWindow window = opened();
@@ -647,11 +647,11 @@ public class testAllowedTrainsPerSide
         StationDoors.pickAndAnswer(window, "station.which.E.through", I18n.t("autosetup.ui.stationWhichWhite"),
             message -> StationDoors.choosing(MX));
 
-        assertTrue(Components.onTheEventThread(() -> session.hasTrainsBySide(approach)), "precondition: no grid was written");
+        assertTrue(Components.onTheEventThread(() -> session.stations().hasTrainsBySide(approach)), "precondition: no grid was written");
 
         StationDoors.pick(window, "station.which.E.through", I18n.t("autosetup.ui.stationWhichAll"));
 
-        assertFalse(Components.onTheEventThread(() -> session.hasTrainsBySide(approach)), "cells that agree kept the grid");
+        assertFalse(Components.onTheEventThread(() -> session.stations().hasTrainsBySide(approach)), "cells that agree kept the grid");
         assertEquals(setup(), before, "cells set back to agree saved differently");
         assertTrue(StationDoors.on(window, "station.whichPerSide") && showing(window, "station.which.E.through"),
             "the rows per side went under a press");
@@ -674,8 +674,8 @@ public class testAllowedTrainsPerSide
     {
         on(() ->
         {
-            session.setStopsAndRunsThrough(approach, false, true);
-            session.setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(MX));
+            session.stations().setStopsAndRunsThrough(approach, false, true);
+            session.stations().setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(MX));
         });
 
         StationSettingsWindow window = opened();
@@ -687,28 +687,28 @@ public class testAllowedTrainsPerSide
 
         StationDoors.press(window, "station.which.E.through.choose", message -> StationDoors.choosing(Q, MX));
 
-        on(() -> assertEquals(new java.util.HashSet<>(session.getTrainList(approach, Side.E, true)),
+        on(() -> assertEquals(new java.util.HashSet<>(session.stations().getTrainList(approach, Side.E, true)),
             new java.util.HashSet<>(java.util.Arrays.asList(Q, MX)), "the pencil did not set the cell's list"));
-        on(() -> assertEquals(session.getWhichTrains(approach, Side.W, true), WhichTrains.ALL, "the pencil set another cell"));
+        on(() -> assertEquals(session.stations().getWhichTrains(approach, Side.W, true), WhichTrains.ALL, "the pencil set another cell"));
     }
 
     /**
      * Every Stop cell set one by one to the same list, a list unlike the square's old one, folds the grid into the one
      * row, the old keys hold the new list only, and the railway built from them lets Q stop and refuses MX 26.
      *
-     * MUTATION: drop the `LIST_KEYS` loop for a uniform grid from `AutonomySession.storeGrid`, and this fails.
+     * MUTATION: drop the `LIST_KEYS` loop for a uniform grid from `SetupStations.storeGrid`, and this fails.
      */
     @Test(timeOut = 180000)
     public void testEveryStopCellSetToOneListSavesThatListInTheOldKeys() throws Exception
     {
-        on(() -> session.setWhichTrains(approach, WhichTrains.WHITELIST, Collections.singletonList(MX)));
+        on(() -> session.stations().setWhichTrains(approach, WhichTrains.WHITELIST, Collections.singletonList(MX)));
 
         StationSettingsWindow window = opened();
 
         StationDoors.press(window, "station.whichPerSide");
         StationDoors.press(window, "station.which.W.stop.choose", message -> StationDoors.choosing(Q));
 
-        assertTrue(Components.onTheEventThread(() -> session.hasTrainsBySide(approach)), "precondition: one cell made no grid");
+        assertTrue(Components.onTheEventThread(() -> session.stations().hasTrainsBySide(approach)), "precondition: one cell made no grid");
 
         StationDoors.press(window, "station.which.E.stop.choose", message -> StationDoors.choosing(Q));
 
@@ -724,16 +724,16 @@ public class testAllowedTrainsPerSide
      * A kind change leaves the grid as it is, so ticking Trains can stop here off and on again loses no cell: the Stop
      * cells and the Run through restriction come back as they were.
      *
-     * MUTATION: store `gridOf` again at the end of `AutonomySession.setStopsAndRunsThrough`, and this fails.
+     * MUTATION: store `gridOf` again at the end of `SetupStations.setStopsAndRunsThrough`, and this fails.
      */
     @Test(timeOut = 120000)
     public void testChangingTheKindLeavesTheGridAlone() throws Exception
     {
         on(() ->
         {
-            session.setWhichTrains(approach, Side.W, true, WhichTrains.WHITELIST, Collections.singletonList(MX));
-            session.setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(MX));
-            session.setWhichTrains(approach, Side.E, false, WhichTrains.WHITELIST, Collections.singletonList(Q));
+            session.stations().setWhichTrains(approach, Side.W, true, WhichTrains.WHITELIST, Collections.singletonList(MX));
+            session.stations().setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(MX));
+            session.stations().setWhichTrains(approach, Side.E, false, WhichTrains.WHITELIST, Collections.singletonList(Q));
         });
 
         String before = grid();
@@ -824,7 +824,7 @@ public class testAllowedTrainsPerSide
     /** Approach's east run-through row on a list, the window open; an undo point, the edit, then the editor's undo. */
     private StationSettingsWindow editedThenUndone(Edit edit) throws Exception
     {
-        on(() -> session.setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(MX)));
+        on(() -> session.stations().setWhichTrains(approach, Side.E, true, WhichTrains.WHITELIST, Collections.singletonList(MX)));
 
         StationSettingsWindow window = opened();
         java.lang.reflect.Method snapshot = support.Reflect.method(LayoutEditor.class, "snapshotLayout");
@@ -832,7 +832,7 @@ public class testAllowedTrainsPerSide
         Components.onTheEventThread(() -> snapshot.invoke(editor));
         edit.on(window);
 
-        assertFalse(Components.onTheEventThread(() -> session.hasTrainsBySide(approach)),
+        assertFalse(Components.onTheEventThread(() -> session.stations().hasTrainsBySide(approach)),
             "precondition: the edit kept the lists per side");
 
         Components.onTheEventThread(() -> { editor.undo(); return null; });
@@ -856,7 +856,7 @@ public class testAllowedTrainsPerSide
     private String grid()
     {
         String[] out = new String[1];
-        on(() -> out[0] = String.valueOf(session.getPointProperty(approach, Point.TRAINS_BY_SIDE)));
+        on(() -> out[0] = String.valueOf(session.stations().getPointProperty(approach, Point.TRAINS_BY_SIDE)));
 
         return out[0];
     }
@@ -866,9 +866,9 @@ public class testAllowedTrainsPerSide
     {
         on(() ->
         {
-            assertFalse(session.hasTrainsBySide(approach), "cells that agree kept the grid");
-            assertEquals(session.getTrainList(approach), Collections.singletonList(train), "the one list is not the cells'");
-            assertEquals(session.getPointProperty(approach, "excludedLocs").toString(), "[\"" + train + "\"]", "the old keys");
+            assertFalse(session.stations().hasTrainsBySide(approach), "cells that agree kept the grid");
+            assertEquals(session.stations().getTrainList(approach), Collections.singletonList(train), "the one list is not the cells'");
+            assertEquals(session.stations().getPointProperty(approach, "excludedLocs").toString(), "[\"" + train + "\"]", "the old keys");
         });
     }
 

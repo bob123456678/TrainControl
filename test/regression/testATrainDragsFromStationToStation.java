@@ -372,8 +372,8 @@ public class testATrainDragsFromStationToStation
 
         try
         {
-            session.setPointProperty(f.from, "loc", settings(dragged, 7, true, 61));
-            session.setPointProperty(f.to, "loc", settings(displaced, 3, false, 33));
+            session.stations().setPointProperty(f.from, "loc", settings(dragged, 7, true, 61));
+            session.stations().setPointProperty(f.to, "loc", settings(displaced, 3, false, 33));
 
             onTheEventThread(ui::rebuildRunningLayoutFromSetup);
             Components.drain(8);
@@ -381,7 +381,7 @@ public class testATrainDragsFromStationToStation
             Mouse.drag(f.fromLabel, f.toLabel);
             Components.drain(8);
 
-            org.json.JSONObject now = (org.json.JSONObject) session.getPointProperty(f.to, "loc");
+            org.json.JSONObject now = (org.json.JSONObject) session.stations().getPointProperty(f.to, "loc");
 
             assertEquals(now.optString("name"), dragged, "precondition: the train did not land");
             assertEquals(now.optInt("trainLength", -1), 7, "the dragged train took the displaced train's length");
@@ -389,10 +389,10 @@ public class testATrainDragsFromStationToStation
             assertEquals(now.optInt("speed", -1), 61, "the dragged train took the displaced train's speed");
 
             // The same train put down again keeps what it had
-            session.setPointProperty(f.to, "loc", settings(dragged, 9, true, 70).put("odd", 1));
+            session.stations().setPointProperty(f.to, "loc", settings(dragged, 9, true, 70).put("odd", 1));
             session.placeLocomotive(f.to, dragged);
 
-            org.json.JSONObject kept = (org.json.JSONObject) session.getPointProperty(f.to, "loc");
+            org.json.JSONObject kept = (org.json.JSONObject) session.stations().getPointProperty(f.to, "loc");
 
             assertEquals(kept.optInt("trainLength", -1), 9, "placing the same train again dropped its settings");
             assertEquals(kept.optInt("odd", -1), 1, "placing the same train again dropped a setting it had");
@@ -1520,7 +1520,7 @@ public class testATrainDragsFromStationToStation
             {
                 for (String property : new String[] {"facing", "arrivedFrom", "arrivedAlong"})
                 {
-                    out.append(' ').append(each.getPointProperty(tile, property));
+                    out.append(' ').append(each.stations().getPointProperty(tile, property));
                 }
             }
 
@@ -1572,7 +1572,7 @@ public class testATrainDragsFromStationToStation
         try
         {
             // A square changed since the railway was built: its copies have other names now
-            session.setPointProperty(f.to, AutonomyBuilder.CAN_REVERSE, true);
+            session.stations().setPointProperty(f.to, AutonomyBuilder.CAN_REVERSE, true);
 
             assertFalse(AutonomyEditorPanel.of(editor).canDropTrain(f.from, f.to), "a square the railway has not been rebuilt for is offered");
 
@@ -1586,7 +1586,7 @@ public class testATrainDragsFromStationToStation
             putBack(asFound);
 
             // A train the roster does not know
-            session.setPointProperty(f.from, "loc", settings("No Such Train", 5, false, 40));
+            session.stations().setPointProperty(f.from, "loc", settings("No Such Train", 5, false, 40));
 
             assertFalse(AutonomyEditorPanel.of(editor).canDropTrain(f.from, f.to), "a train the roster lacks is offered");
 
@@ -1624,7 +1624,7 @@ public class testATrainDragsFromStationToStation
 
         try (Answering answering = Answering.start(message -> null))
         {
-            session.setPointProperty(f.to, AutonomyBuilder.CAN_REVERSE, true);
+            session.stations().setPointProperty(f.to, AutonomyBuilder.CAN_REVERSE, true);
 
             onTheEventThread(ui::rebuildRunningLayoutFromSetup);
             Components.drain(8);
@@ -1741,18 +1741,18 @@ public class testATrainDragsFromStationToStation
             // A shut station edited after a drag
             reopenedFrom(asFound);
 
-            Object activeBefore = session.getPointProperty(empty.get(1), "active");
+            Object activeBefore = session.stations().getPointProperty(empty.get(1), "active");
 
             String before = storesOn(a, b, empty.get(0), empty.get(1));
 
             dragTrain(a, empty.get(0));
 
-            session.setPointProperty(empty.get(1), "active", false);
+            session.stations().setPointProperty(empty.get(1), "active", false);
 
             cancelTheEditor();
 
             assertEquals(storesOn(a, b, empty.get(0), empty.get(1)), before, "a drag with a shut station was not all undone");
-            assertEquals(session.getPointProperty(empty.get(1), "active"), activeBefore, "the shut station stayed shut");
+            assertEquals(session.stations().getPointProperty(empty.get(1), "active"), activeBefore, "the shut station stayed shut");
 
             // A train the railway moved alone, and a drag that was never of it
             reopenedFrom(asFound);
@@ -1879,7 +1879,7 @@ public class testATrainDragsFromStationToStation
         {
             assertFalse(session.getStore().isStation(sensor), "precondition: 1 - Main:0,3 is already a station");
 
-            session.setStation(sensor, true);
+            session.stations().setStation(sensor, true);
 
             assertFalse(AutonomyEditorPanel.of(editor).canDropTrain(f.from, sensor),
                 "a square made a station, not yet a destination on the railway, is offered");
@@ -1973,7 +1973,7 @@ public class testATrainDragsFromStationToStation
         {
             if (PAGE.equals(station.getPage()) && session.getStore().isStation(station))
             {
-                session.setPointProperty(station, AutonomyBuilder.CAN_REVERSE, true);
+                session.stations().setPointProperty(station, AutonomyBuilder.CAN_REVERSE, true);
             }
         }
 
@@ -1982,7 +1982,7 @@ public class testATrainDragsFromStationToStation
         onTheEventThread(() -> ui.rebuildRunningLayoutFromSetup(false, all));
         Components.drain(8);
 
-        session.setPointProperty(where, "loc", settings(train, 5, false, 40));
+        session.stations().setPointProperty(where, "loc", settings(train, 5, false, 40));
 
         // A placement door's redraw, which writing the setup directly skips: without it the train is not drawn
         final Object panel = AutonomyEditorPanel.of(editor);
@@ -1995,7 +1995,7 @@ public class testATrainDragsFromStationToStation
     /** The side a placement records the train came in by, and the road. */
     private static String sideAndRoad(TileKey to)
     {
-        return "arrivedFrom=" + session.getPointProperty(to, "arrivedFrom") + " arrivedAlong=" + session.getPointProperty(to, "arrivedAlong");
+        return "arrivedFrom=" + session.stations().getPointProperty(to, "arrivedFrom") + " arrivedAlong=" + session.stations().getPointProperty(to, "arrivedAlong");
     }
 
     /** The editor ready, and the setup as it stands. */
@@ -2536,7 +2536,7 @@ public class testATrainDragsFromStationToStation
 
         for (String property : new String[] {"facing", "arrivedFrom", "arrivedAlong"})
         {
-            out.append(property).append('=').append(session.getPointProperty(to, property)).append(' ');
+            out.append(property).append('=').append(session.stations().getPointProperty(to, property)).append(' ');
         }
 
         out.append(placements());

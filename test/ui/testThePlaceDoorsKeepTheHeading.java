@@ -982,8 +982,8 @@ public class testThePlaceDoorsKeepTheHeading
                 final Layout railway = railway();
                 final Point expected = session.copyFacing(mainB,
                     AutonomySession.facingAfterAPaste(session.departableFacingsFor(mainB, railway), heading, null), railway);
-                final boolean tailAsked = ArrivalSidePrompt.wouldAsk(railway, expected, session.isMayTurn(mainB),
-                    session.unbarredArrivalSides(mainB));
+                final boolean tailAsked = ArrivalSidePrompt.wouldAsk(railway, expected, session.stations().isMayTurn(mainB),
+                    session.stations().unbarredArrivalSides(mainB));
 
                 ArrivalSidePrompt.answerForTests("N");
                 Reflect.field(ArrivalSidePrompt.class, "askedAboutByATest").set(null, null);
@@ -1035,8 +1035,8 @@ public class testThePlaceDoorsKeepTheHeading
 
         Side heading = session.facingOf(HIS_TRAIN, railway);
         Map<String, Side> departable = session.departableFacingsFor(square, railway);
-        java.util.Collection<Side> canHold = session.facingsFor(square).values();
-        boolean facingAsked = paste && session.isMayTurn(square) && FacingPrompt.wouldAsk(canHold);
+        java.util.Collection<Side> canHold = session.stations().facingsFor(square).values();
+        boolean facingAsked = paste && session.stations().isMayTurn(square) && FacingPrompt.wouldAsk(canHold);
         Side walked = paste ? session.facingByPath(railway, HIS_TRAIN, square) : null;
         Side answer = facingAsked ? FacingPrompt.choicesFor(canHold).get(0) : Side.N;
 
@@ -1051,8 +1051,8 @@ public class testThePlaceDoorsKeepTheHeading
             if (expected == null && each.isDestination() && railway.standingTrains().canReachAnyDestination(each)) expected = each;
         }
 
-        boolean tailAsked = ArrivalSidePrompt.wouldAsk(railway, paste ? speaker : expected, session.isMayTurn(square),
-            session.unbarredArrivalSides(square));
+        boolean tailAsked = ArrivalSidePrompt.wouldAsk(railway, paste ? speaker : expected, session.stations().isMayTurn(square),
+            session.stations().unbarredArrivalSides(square));
 
         FacingPrompt.answerForTests(answer);
         ArrivalSidePrompt.answerForTests("N");
@@ -1083,7 +1083,7 @@ public class testThePlaceDoorsKeepTheHeading
         }
 
         Side want = paste ? (facingAsked ? answer : AutonomySession.facingAfterAPaste(departable, walked, null))
-            : departable.isEmpty() ? null : session.facingsFor(square).get(expected.getName());
+            : departable.isEmpty() ? null : session.stations().facingsFor(square).get(expected.getName());
 
         List<String> off = new ArrayList<>();
 
@@ -1392,13 +1392,13 @@ public class testThePlaceDoorsKeepTheHeading
     {
         String copy = null;
 
-        for (Map.Entry<String, Side> each : session.facingsFor(square).entrySet())
+        for (Map.Entry<String, Side> each : session.stations().facingsFor(square).entrySet())
         {
             if (each.getValue() == heading && railway().getPoint(each.getKey()) != null) copy = each.getKey();
         }
 
         assertNotNull(copy, "precondition: " + name(square) + " has no copy facing " + heading + ": "
-            + session.facingsFor(square));
+            + session.stations().facingsFor(square));
 
         final String onto = copy;
 
@@ -1472,7 +1472,7 @@ public class testThePlaceDoorsKeepTheHeading
     {
         Point at = railway().getLocomotiveLocation(train);
 
-        return at != null && session.facingsFor(square).containsKey(at.getName());
+        return at != null && session.stations().facingsFor(square).containsKey(at.getName());
     }
 
     /** A station other than the two the steps use, whose copies a train may stand on hold both headings. */
@@ -1495,7 +1495,7 @@ public class testThePlaceDoorsKeepTheHeading
     {
         Map<String, Side> out = new LinkedHashMap<>();
 
-        for (Map.Entry<String, Side> copy : session.facingsFor(square).entrySet())
+        for (Map.Entry<String, Side> copy : session.stations().facingsFor(square).entrySet())
         {
             Point point = railway().getPoint(copy.getKey());
 

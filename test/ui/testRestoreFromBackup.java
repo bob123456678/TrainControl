@@ -521,7 +521,7 @@ public class testRestoreFromBackup
                 {
                     point.setLocomotive(model.getLocByName(train));
 
-                    square[0] = String.valueOf(ui.getAutonomySession().tileForPointName(point.getName()));
+                    square[0] = String.valueOf(ui.getAutonomySession().stations().tileForPointName(point.getName()));
 
                     break;
                 }
