@@ -436,6 +436,7 @@ public class AutonomyCompanionStore
     private final Map<String, Object> unknownSharedFields = new LinkedHashMap<>();
 
     final Map<String, JSONObject> configurations = new LinkedHashMap<>();
+    private final ConfigurationFiles configurationFiles = new ConfigurationFiles(this);
 
     // Pages are keyed on disk by the Central Station's page id, not name, so a rename orphans no entry on the page.
     final Map<String, String> pageNameToId = new LinkedHashMap<>();
@@ -451,7 +452,6 @@ public class AutonomyCompanionStore
     private final SetupBundles bundles = new SetupBundles(this);
     private final SetupRepairs repairs = new SetupRepairs(this);
     private final EditNote editNote = new EditNote(this);
-    private final ConfigurationFiles configurationFiles = new ConfigurationFiles(this);
 
     /** @param layoutFolder the local layout folder, the one holding config/gleisbilder */
     public AutonomyCompanionStore(File layoutFolder)
@@ -478,11 +478,6 @@ public class AutonomyCompanionStore
     public EditNote editNote()
     {
         return editNote;
-    }
-
-    public ConfigurationFiles configurationFiles()
-    {
-        return configurationFiles;
     }
 
     /**
@@ -954,6 +949,11 @@ public class AutonomyCompanionStore
     }
 
     // configurations
+
+    public ConfigurationFiles configurationFiles()
+    {
+        return configurationFiles;
+    }
 
     public List<String> getConfigurationNames()
     {
