@@ -22,6 +22,7 @@ import java.util.concurrent.CopyOnWriteArrayList;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicLong;
 import org.traincontrol.model.ViewListener;
+import org.json.JSONException;
 import org.traincontrol.util.I18n;
 
 /**
