@@ -7,6 +7,7 @@ import java.io.FileOutputStream;
 import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
+import java.lang.reflect.InvocationTargetException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
@@ -550,11 +551,12 @@ public final class LayoutFileActions
 
                 // Excluded before the pages are re-read, so no build sees it as a page to walk.  Only a setup that
                 // already exists: the lazy getter would create one (and write setup.json) on a layout without
-                // autonomy; excludeRepeatedSensorPages shuts a combined page when a setup is first created.
-                AutonomySession session = this.ui.autonomySession();
-
-                if (session != null)
+                // autonomy; excludeRepeatedSensorPages shuts a combined page when a setup is first created.  On the
+                // event thread, as the window's own edits of the setup are (OB-613).
+                SwingUtilities.invokeAndWait(() ->
                 {
+                    AutonomySession session = this.ui.autonomySession();
+                    if (session == null) return;
                     session.setPageExcluded(combined, true);
 
                     // And the answer is read here too: a failed write here means the combined page is excluded in
@@ -563,7 +565,7 @@ public final class LayoutFileActions
                     {
                         this.ui.getModel().logf(java.util.logging.Level.SEVERE, "autosetup.log.saveFailedAfterCombine");
                     }
-                }
+                });
 
                 // Re-read, so the new page exists as an object with its own file behind it
                 this.ui.getModel().refreshLayouts();
@@ -580,8 +582,11 @@ public final class LayoutFileActions
 
                 arriving = true;
             }
-            catch (Exception ex)
+            catch (Exception failed)
             {
+                // What the event thread threw, not its wrapper, whose message is empty
+                Throwable cause = failed instanceof InvocationTargetException ? failed.getCause() : failed;
+                Exception ex = cause instanceof Exception ? (Exception) cause : new Exception(cause);
                 this.ui.getModel().log(ex);
 
                 SwingUtilities.invokeLater(() ->
