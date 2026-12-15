@@ -526,8 +526,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
      * before that page arrives.  A page action that fails and leaves the page up does not silence the question: a turn
      * made after it is asked about, and Cancel keeps it.
      *
-     * MUTATION: drop `!changingPage &&` from `hasUnsavedWork`, and each close asks a second time; never lower the latch
-     * in `arriveAt`, and the last turn goes unasked.
+     * MUTATION: drop `!changingPage &&` from `hasUnsavedWork`, and each close asks a second time.
      */
     @Test
     public void testWorkDiscardedOnTheWayToAnotherPageIsNotAskedAboutAgain() throws Exception
