@@ -81,8 +81,8 @@ public class AutonomyCompanionStore
     public static final String ERROR_NAME_SHARES_A_FILE = "autosetup.ui.errorNameSharesAFile";
 
     /**
-     * A configuration name refused because it would be saved in another configuration's file (sanitizing is many to
-     * one).  The message is a key, as in every refusal here; the colliding configuration travels beside it.
+     * A name refused because it would be saved in another configuration's file (sanitizing is many to one); the message
+     * is a key, and the configuration that has the file travels beside it.
      */
     public static final class NameSharesAFile extends IOException
     {
@@ -90,7 +90,6 @@ public class AutonomyCompanionStore
 
         private final String sharedWith;
 
-        /** @param sharedWith the configuration already saved in that file */
         public NameSharesAFile(String sharedWith)
         {
             super(ERROR_NAME_SHARES_A_FILE);
@@ -1130,17 +1129,12 @@ public class AutonomyCompanionStore
         createConfiguration(name, copyFrom, true);
     }
 
-    /**
-     * The same, choosing whether the copy takes where the trains stand and the timetable.
-     *
-     * @throws IOException when the name is in use
-     */
+    /** The same, choosing whether the copy takes where the trains stand and the timetable; a name in use is refused. */
     public void createConfiguration(String name, String copyFrom, boolean withTrains) throws IOException
     {
         // Duplicating onto an existing name would replace it silently.
         if (configurations.containsKey(name)) throw new IOException(ERROR_NAME_IN_USE);
 
-        // ANOTHER CONFIGURATION'S FILE, refused as that and naming it
         refuseASharedFile(name, null);
 
         JSONObject source = copyFrom == null ? null : configurations.get(copyFrom);
@@ -1197,15 +1191,9 @@ public class AutonomyCompanionStore
         configuration.remove(ENTRIES_SET_ASIDE);
     }
 
-    /**
-     * Brings in a configuration from an exported file under the given name; a name sharing another configuration's file
-     * is refused, as in `createConfiguration`.
-     *
-     * @throws IOException when the name would share a file with a configuration already here
-     */
+    /** Brings in a configuration from an exported file under this name, refused if it shares another's file. */
     public void importConfiguration(String name, JSONObject configuration) throws IOException
     {
-        // ANOTHER CONFIGURATION'S FILE, refused as that and naming it
         refuseASharedFile(name, null);
 
         JSONObject imported = new JSONObject(configuration.toString());
@@ -1222,7 +1210,6 @@ public class AutonomyCompanionStore
         // Refused, not overwritten: renaming A onto B would replace B and delete B's file.
         if (!from.equals(to) && configurations.containsKey(to)) throw new IOException(ERROR_NAME_IN_USE);
 
-        // ANOTHER CONFIGURATION'S FILE, refused as that and naming it
         if (!from.equals(to)) refuseASharedFile(to, from);
 
         JSONObject configuration = configurations.remove(from);
@@ -1237,8 +1224,8 @@ public class AutonomyCompanionStore
         File old = configurationFile(from);
         File now = configurationFile(to);
 
-        // MOVED and rewritten, not deleted first (the configuration would be on disk nowhere, and load() scans the
-        // folder); the rewrite makes the file agree with its name.  A failure is raised, so memory and disk agree.
+        // MOVED and rewritten, not deleted first (it would be on disk nowhere, and load() scans the folder); the
+        // rewrite makes the file agree with its name.  A failure is raised, so memory and disk agree.
         if (old.isFile())
         {
             try
@@ -1261,7 +1248,7 @@ public class AutonomyCompanionStore
                     }
                     catch (IOException hopeless)
                     {
-                        // nothing further can be done here; the data is still on disk under one name
+                        // the data is still on disk under one name
                     }
                 }
 
@@ -1276,16 +1263,12 @@ public class AutonomyCompanionStore
         }
     }
 
-    /**
-     * Deletes a configuration, refusing the last: a setup with no configuration is a state no UI acts on.
-     *
-     * @throws IOException if it is the only configuration left
-     */
+    /** Deletes a configuration and its file, the last one too; refused when the file will not go. */
     public void deleteConfiguration(String name) throws IOException
     {
         if (!configurations.containsKey(name)) return;
 
-        // The FILE decides, as load() scans the folder: a file held open by a sync client would return next session.
+        // The FILE decides: load() scans the folder, so one held open by a sync client would return next session.
         File file = configurationFile(name);
 
         if (file.isFile() && !file.delete())
@@ -1299,16 +1282,15 @@ public class AutonomyCompanionStore
 
         if (name.equals(activeConfiguration))
         {
-        // The last may go; with none left nothing is active, as every layout starts.
+            // With none left nothing is active, as every layout starts.
             activeConfiguration = configurations.isEmpty()
                 ? null : configurations.keySet().iterator().next();
         }
     }
 
     /**
-     * Removes the whole setup: every configuration, decision and file; the diagram is untouched (captions live here).
-     *
-     * @throws IOException if a file could not be removed; memory is cleared either way
+     * Removes the whole setup, every file and decision; the diagram is untouched.  Throws if a file would not go,
+     * memory cleared either way.
      */
     public void deleteEverything() throws IOException
     {
@@ -1325,7 +1307,7 @@ public class AutonomyCompanionStore
 
         if (setup.isFile() && !setup.delete()) failed.add(setup.getName());
 
-        // And the pre-edit note: left behind, the next session build would find it and restore the whole deleted setup.
+        // And the pre-edit note, or the next session build would restore the whole deleted setup from it.
         File note = editNote.beforeEditFile();
 
         if (note.isFile() && !note.delete()) failed.add(note.getName());
@@ -1333,7 +1315,7 @@ public class AutonomyCompanionStore
         clear();
         lacksNothing(true);
 
-        // Only if it is now empty: a folder somebody keeps something else in is not this method's to remove.
+        // Only if it is now empty: somebody may keep something else in it.
         File folder = folder();
 
         String[] left = folder.list();
@@ -2139,10 +2121,7 @@ public class AutonomyCompanionStore
         return new File(folder(), CONFIGURATION_PREFIX + CS2File.sanitizeFilename(name) + ".json");
     }
 
-    /**
-     * The configuration (other than `except`) whose file this name would be written to, or null; sanitizing is many to
-     * one ("Night: Yard" and "Night_ Yard").  Checked at create, import and rename.
-     */
+    /** The configuration but `except` that has this name's file ("Night: Yard", "Night_ Yard"), or null. */
     private String fileNameTaken(String name, String except)
     {
         File wanted = configurationFile(name);
@@ -2157,11 +2136,7 @@ public class AutonomyCompanionStore
         return null;
     }
 
-    /**
-     * Refuses a name saved in another configuration's file, naming it (not `ERROR_NAME_IN_USE`, which would mislead).
-     *
-     * @throws IOException a `NameSharesAFile`, naming the configuration that already owns that file
-     */
+    /** Refuses a name saved in another configuration's file, naming it (`ERROR_NAME_IN_USE` would mislead). */
     private void refuseASharedFile(String name, String except) throws IOException
     {
         String owner = fileNameTaken(name, except);
