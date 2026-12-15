@@ -2284,18 +2284,14 @@ public class testRoutes
             {
                 return "12";
             }
-
-            @Override
-            public org.traincontrol.automation.Point whereTheTrainIs(org.traincontrol.base.Locomotive loc)
-            {
-                return null;
-            }
         };
 
-        assertTrue(org.traincontrol.model.ViewListener.trainStandsAt(running, null, "12"),
+        final org.traincontrol.base.Locomotive nowhere = model.getLocByName(model.getLocList().get(0));
+
+        assertTrue(org.traincontrol.model.ViewListener.trainStandsAt(running, nowhere, "12"),
             "a train whose run last reached sensor 12 is not at 12: the run's milestone is not asked");
 
-        assertFalse(org.traincontrol.model.ViewListener.trainStandsAt(running, null, "13"),
+        assertFalse(org.traincontrol.model.ViewListener.trainStandsAt(running, nowhere, "13"),
             "control: a train is at a sensor its run has not reached");
     }
 

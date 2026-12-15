@@ -194,7 +194,7 @@ public interface ViewListener
         // wherever it stands once a path has completed.  Not "which Point holds the train": every Point of a locked
         // path holds it, and the first in hash order could be one the train had not reached.  A locomotive not on the
         // autonomy graph is nowhere, and so stands at no sensor
-        Point location = layout.whereTheTrainIs(loc);
+        Point location = layout.standingTrains().whereTheTrainIs(loc);
 
         return location != null && s88.equals(location.getS88());
     }

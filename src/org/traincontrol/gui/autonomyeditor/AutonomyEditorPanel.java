@@ -95,6 +95,7 @@ import org.traincontrol.gui.util.TypedText;
 import org.traincontrol.util.I18n;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.StandingTrains;
 import org.traincontrol.automationui.GraphReducer;
 import org.traincontrol.automationui.StationIndex;
 import org.traincontrol.automationui.TileAnnotation;
@@ -2311,7 +2312,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     /** Writes the road the tail lies along (null for Not Known) to the setup and to the train on the railway. */
     void recordTailRoad(TileKey target, List<Edge> road)
     {
-        String names = Layout.namesOfRoad(road);
+        String names = StandingTrains.namesOfRoad(road);
 
         session.trains().setArrivedAlong(target, names);
 

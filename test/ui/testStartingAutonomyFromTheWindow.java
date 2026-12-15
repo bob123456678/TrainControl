@@ -2470,7 +2470,7 @@ public class testStartingAutonomyFromTheWindow
         power(false);
 
         assertTrue(Settle.until(() -> layout.getLocomotivesToRun().stream().allMatch(train ->
-            layout.isAlreadyUnderway(train) == layout.getActiveLocomotives().containsKey(train)), 30000),
+            layout.runs().isAlreadyUnderway(train) == layout.getActiveLocomotives().containsKey(train)), 30000),
             "precondition: a route was still being set with the power off");
     }
 

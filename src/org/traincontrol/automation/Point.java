@@ -615,8 +615,8 @@ public class Point
 
         assign(l);
 
-        // The signal follows the platform through this one door: red while claimed (OB-315, `Layout.onlyPassing`), green
-        // when not, never red while an active path holds it green (OB-340).
+        // The signal follows the platform through this one door: red while claimed (OB-315,
+        // `StandingTrains.onlyPassing`), green when not, never red while an active path holds it green (OB-340).
         if (this.layout != null) this.layout.locks().refreshProtectingSignal(this);
 
         // AND THE TAIL BELONGS TO THE TRAIN THAT LEFT.
@@ -1221,7 +1221,7 @@ public class Point
         }
 
         // And the road it came in on, which the side cannot say past a junction: name pairs (`StandingTrains.roadNamed`).
-        String road = Layout.namesOfRoad(this.arrivedAlong);
+        String road = StandingTrains.namesOfRoad(this.arrivedAlong);
 
         if (road != null && standing != null && standing == this.currentLoc)
         {
