@@ -141,14 +141,58 @@ public class testTheAutoTabSaysWhyATrainWaits
                     + " reasons from a pointer resting on the line");
 
                 // The event that sets the text starts the wait, so it runs by now if it was started
-                assertFalse(Components.onTheEventThread(() -> ((javax.swing.Timer) Reflect.get(
-                    javax.swing.ToolTipManager.class, javax.swing.ToolTipManager.sharedInstance(), "enterTimer")).isRunning()),
-                    "a redraw shows the tooltip again to a pointer that has had it");
+                assertFalse(theTooltipWaits(), "a redraw shows the tooltip again to a pointer that has had it");
             }
             finally
             {
                 javax.swing.UIManager.put("ToolTipManager.enableToolTipMode", null);
             }
+        });
+    }
+
+    /**
+     * A click before the reasons are worked out opens their window, and the answer that then comes to the hover does not
+     * lay the tooltip over it (OB-620).
+     *
+     * MUTATION: in `mouseClicked`, leave out `tipOwed = false`, and the tooltip's wait starts with the window open.
+     */
+    @Test
+    public void testAClickBeforeTheReasonsBringsNoTooltipOverTheWindow() throws Exception
+    {
+        onTheRailway("single-switch", () ->
+        {
+            AutonomyLocomotiveStatus card = refreshedUntilNoPaths(aMoverBlockedAtTheApproach());
+
+            final JLabel line = Components.onTheEventThread(() -> aLineThePointerRestsOn(card));
+            final Boolean[] waiting = new Boolean[1];
+
+            try (Answering answering = Answering.start(message ->
+            {
+                Components.waitFor(() -> line.getToolTipText() != null, PATIENCE_MS);
+
+                if (line.getToolTipText() != null) waiting[0] = theTooltipWaits();
+
+                return Answering.pressAt(0);
+            }))
+            {
+                // Held as a train being sent holds it, so the window is up before either answer
+                Components.withTheMonitorHeld(railway(), () ->
+                {
+                    SwingUtilities.invokeLater(() ->
+                    {
+                        for (int id : new int[] {MouseEvent.MOUSE_ENTERED, MouseEvent.MOUSE_CLICKED})
+                        {
+                            line.dispatchEvent(new MouseEvent(line, id, System.currentTimeMillis(), 0, 3, 3, 1, false));
+                        }
+                    });
+
+                    return answering.awaitAsked(1, PATIENCE_MS);
+                });
+
+                assertTrue(Components.waitFor(() -> waiting[0] != null, PATIENCE_MS), "the hover's answer never came");
+            }
+
+            assertFalse(waiting[0], "the tooltip comes up over the window the click opened");
         });
     }
 
@@ -1065,6 +1109,13 @@ public class testTheAutoTabSaysWhyATrainWaits
             c -> who.equals(c.getLocomotive()));
 
         return all.isEmpty() ? null : all.get(0);
+    }
+
+    /** Whether Swing is waiting to show a tooltip. */
+    private static boolean theTooltipWaits()
+    {
+        return Components.onTheEventThread(() -> ((javax.swing.Timer) Reflect.get(javax.swing.ToolTipManager.class,
+            javax.swing.ToolTipManager.sharedInstance(), "enterTimer")).isRunning());
     }
 
     /** The card's second line exchanged for one that says the pointer is on it, on the tab brought to the front. */

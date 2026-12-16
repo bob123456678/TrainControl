@@ -584,7 +584,8 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
 
     /** Whether this panel shows "no available paths" and so has something to explain (event thread only). */
     private boolean noPathsNow;
-    /** Whether the pointer came onto the line and no answer has started the tooltip's wait yet (event thread only). */
+
+    /** Whether the pointer came onto the line and neither an answer nor a click has settled it (event thread only). */
     private boolean tipOwed;
 
     /**
@@ -699,6 +700,8 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
             @Override
             public void mouseClicked(MouseEvent e)
             {
+                // The window says it all; a late answer must not lay the tooltip over it
+                tipOwed = false;
                 if (noPathsNow) showWhyNot();
             }
 
