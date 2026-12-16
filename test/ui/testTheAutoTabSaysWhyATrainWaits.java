@@ -977,7 +977,8 @@ public class testTheAutoTabSaysWhyATrainWaits
             }
         }, PATIENCE_MS), "the card of " + who.getName() + " never said \"" + second + "\"; it says \"" + saying(who) + "\"");
 
-        Components.settle();
+        // The text can come from a redraw asked for earlier, with this one still to land (OB-620)
+        Settle.theCards(ui);
 
         return card(who);
     }

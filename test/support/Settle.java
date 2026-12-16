@@ -100,6 +100,23 @@ public final class Settle
         }
     }
 
+    /**
+     * Until the event thread and the Auto tab's search thread have both run dry; each queues work on the other.  A card
+     * drawn again loses its tooltip, and works it out again only for a real pointer resting on it (OB-620): hover after this.
+     */
+    public static void theCards(org.traincontrol.gui.TrainControlUI ui) throws Exception
+    {
+        java.util.concurrent.ExecutorService renderer = ui.autonomyRenderer();
+
+        for (int turn = 0; turn < 4; turn++)
+        {
+            Components.drain(1);
+            renderer.submit(() -> { }).get();
+        }
+
+        Components.settle();
+    }
+
     /** Waits for a condition of the program's state; whether it came true in time, asked once more at the end. */
     public static boolean until(BooleanSupplier condition, long atMostMs)
     {
