@@ -226,8 +226,8 @@ public class MarklinControlStation implements ViewListener, ModelListener
     // The routes the last import split, with the stop route each now fires - see importRoutes
     private volatile List<String[]> routesSplitByLastImport = new ArrayList<>();
     
-    // Layouts
-    private final RemoteDeviceCollection<LayoutDiagram, String> layoutDB;
+    // Layouts.  Replaced whole by each read, so a reader on another thread never finds some of the pages (OB-618).
+    private volatile RemoteDeviceCollection<LayoutDiagram, String> layoutDB;
 
     // The pages in the order the index file lists them (FR-175); layoutDB holds no order.  Replaced whole by each import.
     private volatile List<String> layoutOrder = new ArrayList<>();
@@ -566,8 +566,8 @@ public class MarklinControlStation implements ViewListener, ModelListener
      */
     private void syncLayoutsFromConfiguredSource() throws Exception
     {
-        // The lock lives here so every entrance inherits it: syncWithCS2 reaches the same clearLayouts() +
-        // syncLayouts() and layoutDB is plain HashMaps.  Intrinsic locks are reentrant.
+        // The lock lives here so every entrance inherits it: syncWithCS2 reaches the same syncLayouts().  Intrinsic
+        // locks are reentrant.
         synchronized (this.layoutRefreshLock)
         {
             String overrideLayoutPath = "";
@@ -803,8 +803,7 @@ public class MarklinControlStation implements ViewListener, ModelListener
         // Prune stale feedbacks
         List<Integer> feedbackAddresses = new LinkedList<>();
         
-        // Fetch and parse FIRST, then swap, so layoutDB is empty only for a loop over parsed objects, not for the HTTP
-        // requests of every page.  Each failure here comes before anything is cleared.
+        // Fetch and parse FIRST, then swap: the pages in use stay until every page read is filled and wired.
         // The station's pages read again over pages in use (OB-595): a page that would not read keeps them all, logged
         // by the parser, and the prune below is left to the first read, so a sensor only an event showed is still asked
         final boolean readAgain = parser.isFromStation() && !this.layoutDB.getItemNames().isEmpty();
@@ -818,15 +817,13 @@ public class MarklinControlStation implements ViewListener, ModelListener
             return;
         }
 
-        // Nothing read is still a failure, thrown BEFORE clearLayouts so the diagram on screen survives:
+        // Nothing read is still a failure, thrown BEFORE the swap so the diagram on screen survives:
         // syncLayoutsFromConfiguredSource keeps the layout in use, or with none reads the Central Station's.
         if (parser.readNoPage(parsed))
         {
             throw new PlainFailure(I18n.f("layout.errorNoPageCouldBeRead",
                 Math.max(couldNotBeRead, parser.getPagesTheIndexNamed())));
         }
-
-        this.clearLayouts();
 
         // The addresses with tiles of both kinds: CAN does not care whether a switch or a signal, so every tile there
         // shares the accessory the database holds rather than re-creating it for each tile of the other kind (OB-405)
@@ -848,11 +845,12 @@ public class MarklinControlStation implements ViewListener, ModelListener
 
         this.mixedAddresses = kinds.keySet().stream().filter(uid -> kinds.get(uid).size() > 1).collect(Collectors.toSet());
 
+        RemoteDeviceCollection<LayoutDiagram, String> read = new RemoteDeviceCollection<>();
         List<String> fileOrder = new ArrayList<>();
 
         for (LayoutDiagram l : parsed)
         {
-            this.layoutDB.add(l, l.getName(), l.getName());
+            read.add(l, l.getName(), l.getName());
 
             fileOrder.add(l.getName());
 
@@ -862,6 +860,8 @@ public class MarklinControlStation implements ViewListener, ModelListener
             this.wireComponents(l, feedbackAddresses);
         }
 
+        this.layoutDB = read;
+        this.layoutFolderRead = null;
         this.layoutOrder = fileOrder;
 
         attachLinks(parser);
