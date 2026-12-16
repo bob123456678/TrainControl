@@ -278,7 +278,8 @@ public class testTheArrowsKeepTheirAim
      * finds the page with its setup (OB-616).
      *
      * MUTATION: in `LayoutDiagram.saveChanges` drop the `putBack` of the new file, in `listThenDelete` that of the list,
-     * or in `LayoutPageEdit` the arrows put back, and this fails.
+     * or in `LayoutPageEdit` the arrows put back, and this fails.  Or ask `Files.exists` in `saveChanges` and `putBack`,
+     * false on Java 8 for a file nobody else may read: the two spellings are then two files, and the page is deleted.
      */
     @Test
     public void testAPageEditThatCannotWriteThePageListChangesNothing() throws Exception
@@ -330,6 +331,23 @@ public class testTheArrowsKeepTheirAim
             after.keySet().removeIf(name -> name.endsWith(".bak") && !before.containsKey(name));
 
             assertEquals(after, before, "a new spelling with the page list held changed the folder");
+
+            final Map<String, String> whole = support.PageWindowTest.fingerprint(folder);
+            boolean saidSo = false;
+
+            try (AutoCloseable unreadable = java.nio.file.Files.newByteChannel(pageFile(folder, page).toPath(),
+                java.nio.file.StandardOpenOption.READ, com.sun.nio.file.ExtendedOpenOption.NOSHARE_READ))
+            {
+                gesture(model, session, folder, page, "1 - MAIN", "rename");
+            }
+            catch (Exception refused)
+            {
+                saidSo = true;
+            }
+
+            assertEquals(support.PageWindowTest.fingerprint(folder), whole, "a new spelling of a page that another"
+                + " program lets nobody read changed the folder");
+            assertTrue(saidSo, "a new spelling of a page nobody may read was no error");
 
             String why = refused(model, session, folder, page, renamed, "rename", pageFile(folder, page));
 
@@ -472,45 +490,6 @@ public class testTheArrowsKeepTheirAim
                 "the page list does not have the new spelling");
             assertEquals(java.nio.file.Files.readAllBytes(leftOver.toPath()), new byte[] {1, 2, 3},
                 "the file left over was changed");
-        }
-    }
-
-    /**
-     * A page renamed to another spelling of its name while another program lets nobody read its file is refused, and
-     * every file stays as it was: the two names are one file, so taking the old one away would take the page.
-     *
-     * MUTATION: ask `Files.exists(newFilePath)` in `LayoutDiagram.saveChanges`, false for such a file on Java 8, and
-     * the page is gone with no error.
-     */
-    @Test
-    public void testANewSpellingOfAPageNobodyMayReadKeepsThePage() throws Exception
-    {
-        if (!System.getProperty("os.name", "").startsWith("Windows")) throw new org.testng.SkipException(
-            "a program keeps others from reading a file only on Windows");
-
-        final support.SandboxedWindow opened = new support.SandboxedWindow();
-
-        try (AutoCloseable closing = opened::close)
-        {
-            final File folder = opened.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")))
-                .getFolder();
-            final org.traincontrol.marklin.MarklinControlStation model = support.TestStation.simulated();
-            final Map<String, String> before = support.PageWindowTest.fingerprint(folder);
-
-            boolean refused = false;
-
-            try (AutoCloseable held = java.nio.file.Files.newByteChannel(pageFile(folder, "1 - Main").toPath(),
-                java.nio.file.StandardOpenOption.READ, com.sun.nio.file.ExtendedOpenOption.NOSHARE_READ))
-            {
-                gesture(model, null, folder, "1 - Main", "1 - MAIN", "rename");
-            }
-            catch (Exception heldBack)
-            {
-                refused = true;
-            }
-
-            assertEquals(support.PageWindowTest.fingerprint(folder), before, "the rename changed the folder");
-            assertTrue(refused, "the rename did not say it had failed");
         }
     }
 
