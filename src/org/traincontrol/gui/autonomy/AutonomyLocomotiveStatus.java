@@ -373,7 +373,9 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
             this.locAvailPaths.setModel(pathList);
 
             // A pointer already resting on the line is treated as one entering it: the hand or the arrow, and the
-            // reasons worked out again, since the tooltip was cleared above
+            // reasons worked out again, since the tooltip was cleared above.  Laid out first: the line shrank to a space
+            // while it waited for the search, away from the pointer (OB-621).
+            this.validate();
             if (this.locDest.isShowing() && this.locDest.getMousePosition() != null) pointerOnTheLine();
         }
     }
