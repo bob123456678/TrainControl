@@ -18756,11 +18756,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                         this.KeyboardTab.setTitleAt(1, "Track Diagram");     
                     };*/
 
-                    // The layout database is emptied and repopulated by refreshLayouts, which runs on a
-                    // background thread after a diagram or route edit.  A repaint queued on the EDT can
-                    // therefore land mid-rebuild, and LayoutList still holds the previous page names -
-                    // so the selected one may not be back in the database yet.  Skip this pass instead of
-                    // dereferencing null; layoutEditingComplete repaints again once the rebuild finishes.
+                    // refreshLayouts replaces the pages on a background thread, and LayoutList holds the names from
+                    // before until the refresh ends, so the selected one may be gone (a rename).  Skip this pass
+                    // instead of dereferencing null; layoutEditingComplete repaints once the refresh ends.
                     Object selectedLayout = this.LayoutList.getSelectedItem();
 
                     if (selectedLayout == null || this.model.getLayout(selectedLayout.toString()) == null) return;

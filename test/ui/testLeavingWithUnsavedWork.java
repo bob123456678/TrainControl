@@ -605,6 +605,132 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     }
 
     /**
+     * Closing the editor before the page picked in it arrives reads the pages twice, and the first read's end comes
+     * while the second is still filling its pages (OB-618).  It finds every page: no notice says some are missing, the
+     * setup's files keep their bytes, and the configuration, the page shown and Edit are as before.
+     *
+     * The second read is held at its first page until the first one's end has run.
+     *
+     * MUTATION: in `MarklinControlStation.syncLayouts`, assign `this.layoutDB = read` before the loop that fills it.
+     */
+    @Test
+    public void testClosingTheEditorBeforeAPageArrivesMissesNoPage() throws Exception
+    {
+        final List<String> pages = model.getLayoutList();
+        final String running = ui.getActiveDiagramConfiguration();
+        final Object shown = pageList().getSelectedItem();
+
+        // Folded once, so the setup's files are as a fold of this railway leaves them
+        SwingUtilities.invokeAndWait(ui::captureRunningLayout);
+
+        final java.util.Map<String, String> files = fingerprint();
+
+        assertNotNull(running, "precondition: no configuration is running");
+
+        final java.util.concurrent.atomic.AtomicInteger underWay = ui.refreshesUnderWay();
+        final Thread inTheTest = Thread.currentThread();
+        final java.util.Set<Thread> reads = java.util.concurrent.ConcurrentHashMap.newKeySet();
+        final java.util.concurrent.CountDownLatch held = new java.util.concurrent.CountDownLatch(1);
+        final java.util.concurrent.CountDownLatch letGo = new java.util.concurrent.CountDownLatch(1);
+
+        final Runnable atAPage = () ->
+        {
+            if (!reads.add(Thread.currentThread())) return;
+
+            // The first read's end is posted behind this, so it runs only once the second read is held
+            if (reads.size() == 1) SwingUtilities.invokeLater(() -> await(held));
+            else
+            {
+                held.countDown();
+                await(letGo);
+            }
+        };
+
+        final java.util.logging.Handler tap = support.LogTap.messagesInto(new ArrayList<String>()
+        {
+            @Override
+            public boolean add(String message)
+            {
+                if (I18n.f("layout.imported", pages.get(0)).equals(message)) atAPage.run();
+
+                return false;
+            }
+        });
+
+        // Pages read into the list in use are held before the first one is in it
+        final org.traincontrol.base.RemoteDeviceCollection<org.traincontrol.base.LayoutDiagram, String> inUse =
+            new org.traincontrol.base.RemoteDeviceCollection<org.traincontrol.base.LayoutDiagram, String>()
+        {
+            @Override
+            public void add(org.traincontrol.base.LayoutDiagram page, String name, String id)
+            {
+                if (Thread.currentThread() != inTheTest) atAPage.run();
+
+                super.add(page, name, id);
+            }
+        };
+
+        for (String page : pages) inUse.add(model.getLayout(page), page, page);
+
+        Reflect.set(org.traincontrol.marklin.MarklinControlStation.class, model, "layoutDB", inUse);
+
+        final java.util.logging.Logger log =
+            java.util.logging.Logger.getLogger(org.traincontrol.marklin.MarklinControlStation.class.getName());
+
+        final Watched editor = editPage(MAIN, false);
+
+        log.addHandler(tap);
+
+        try (Answering answering = Answering.start(message -> null))
+        {
+            pickAPageAndClose(editor, pages.get(1), editor.window);
+
+            assertTrue(Components.waitFor(() -> reads.size() == 2 && underWay.get() == 1, 20000), "precondition: the"
+                + " first read did not end inside the second; reads: " + reads.size() + ", under way: " + underWay);
+
+            final List<String> inBetween = model.getLayoutList();
+
+            letGo.countDown();
+
+            assertTrue(Components.waitFor(() -> underWay.get() == 0, 15000), "trains are still held after the reads");
+
+            Components.settle();
+
+            assertEquals(answering.asked(), Collections.emptyList(), "closing the editor said something is wrong");
+
+            assertEquals(inBetween, pages, "the second read was seen with only some of its pages");
+        }
+        finally
+        {
+            letGo.countDown();
+
+            log.removeHandler(tap);
+        }
+
+        assertEquals(fingerprint(), files, "closing the editor changed the layout's files");
+
+        assertEquals(ui.getActiveDiagramConfiguration(), running, "the running configuration is not the one before");
+
+        assertEquals(pageList().getSelectedItem(), shown, "the main window is on another page");
+
+        assertTrue(Components.onTheEventThread(() -> ((javax.swing.JButton) Reflect.get(TrainControlUI.class, ui,
+            "editLayoutButton")).isEnabled()), "Edit did not come back after the close");
+    }
+
+    /** Waits at most 15 seconds for `latch`, so a claim that goes wrong ends by itself. */
+    private static void await(java.util.concurrent.CountDownLatch latch)
+    {
+        try
+        {
+            latch.await(15, java.util.concurrent.TimeUnit.SECONDS);
+        }
+        catch (InterruptedException stopped)
+        {
+            Thread.currentThread().interrupt();
+        }
+    }
+
+    /**
      * Closing TrainControl with an editor open and nothing to settle closes the editor too, so its pre-edit note is
      * removed and the next start does not take the setup back to before the edit.
      *
