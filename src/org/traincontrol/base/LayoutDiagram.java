@@ -561,7 +561,8 @@ public class LayoutDiagram
     /** What puts a file back as it is now, or takes it away again where there is none. */
     private static FileEdit putBack(Path file) throws IOException
     {
-        if (!Files.exists(file)) return () -> Files.deleteIfExists(file);
+        // `notExists`: `exists` is false too for a file another program lets nobody read
+        if (Files.notExists(file)) return () -> Files.deleteIfExists(file);
         byte[] was = Files.readAllBytes(file);
         return () -> Util.writeAtomically(file.toFile(), out -> out.write(was));
     }
@@ -733,7 +734,8 @@ public class LayoutDiagram
 
             boolean renames = filename != null && !duplicate;
             // On Windows and macOS "Main" and "MAIN" name one file.
-            boolean sameFile = renames && Files.exists(newFilePath) && Files.isSameFile(originalFilePath, newFilePath);
+            boolean sameFile = renames && !Files.notExists(newFilePath)
+                && Files.isSameFile(originalFilePath, newFilePath);
             FileEdit undo = putBack(sameFile ? originalFilePath : newFilePath);
 
             // Staged and moved into place, never truncated where it stands; a copy is kept beside it the first time a

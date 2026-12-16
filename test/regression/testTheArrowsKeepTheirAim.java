@@ -475,6 +475,45 @@ public class testTheArrowsKeepTheirAim
         }
     }
 
+    /**
+     * A page renamed to another spelling of its name while another program lets nobody read its file is refused, and
+     * every file stays as it was: the two names are one file, so taking the old one away would take the page.
+     *
+     * MUTATION: ask `Files.exists(newFilePath)` in `LayoutDiagram.saveChanges`, false for such a file on Java 8, and
+     * the page is gone with no error.
+     */
+    @Test
+    public void testANewSpellingOfAPageNobodyMayReadKeepsThePage() throws Exception
+    {
+        if (!System.getProperty("os.name", "").startsWith("Windows")) throw new org.testng.SkipException(
+            "a program keeps others from reading a file only on Windows");
+
+        final support.SandboxedWindow opened = new support.SandboxedWindow();
+
+        try (AutoCloseable closing = opened::close)
+        {
+            final File folder = opened.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")))
+                .getFolder();
+            final org.traincontrol.marklin.MarklinControlStation model = support.TestStation.simulated();
+            final Map<String, String> before = support.PageWindowTest.fingerprint(folder);
+
+            boolean refused = false;
+
+            try (AutoCloseable held = java.nio.file.Files.newByteChannel(pageFile(folder, "1 - Main").toPath(),
+                java.nio.file.StandardOpenOption.READ, com.sun.nio.file.ExtendedOpenOption.NOSHARE_READ))
+            {
+                gesture(model, null, folder, "1 - Main", "1 - MAIN", "rename");
+            }
+            catch (Exception heldBack)
+            {
+                refused = true;
+            }
+
+            assertEquals(support.PageWindowTest.fingerprint(folder), before, "the rename changed the folder");
+            assertTrue(refused, "the rename did not say it had failed");
+        }
+    }
+
     /** Makes the gesture with `held` open in another program's place; what its error says. */
     private static String refused(org.traincontrol.marklin.MarklinControlStation model,
         org.traincontrol.automationui.AutonomySession session, File folder, String page, String made, String gesture,
