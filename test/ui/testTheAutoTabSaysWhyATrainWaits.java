@@ -100,10 +100,12 @@ public class testTheAutoTabSaysWhyATrainWaits
 
     /**
      * A pointer that stops on the line before the reasons are worked out still gets them as a tooltip, without moving
-     * again; a redraw of the card gives them back to it, but does not show the tooltip a second time (OB-620).
+     * again; a redraw of the card gives them back to it, but does not show the tooltip a second time (OB-620).  So does
+     * a full redraw, which shrinks the line to a space while the card searches (OB-621).
      *
      * MUTATION: in `workOutWhy`, leave out `mouseMoved(resting)`, and no tooltip shows; in `updateState`, leave out
-     * `pointerOnTheLine()`, and the redraw takes the reasons away; leave out `tipOwed = false`, and it shows twice.
+     * `pointerOnTheLine()`, and the redraw takes the reasons away; leave out `tipOwed = false`, and it shows twice; in
+     * `updateState`, leave out `validate()`, and the full redraw takes the reasons away.
      */
     @Test
     public void testAPointerThatStopsOnTheLineGetsTheReasons() throws Exception
@@ -138,6 +140,13 @@ public class testTheAutoTabSaysWhyATrainWaits
                 Settle.theCards(ui);
 
                 assertTrue(Components.waitFor(() -> line.getToolTipText() != null, PATIENCE_MS), "a redraw takes the"
+                    + " reasons from a pointer resting on the line");
+
+                ui.repaintAutoLocListFull();
+                Settle.theCards(ui);
+
+                assertSame(secondLine(card(card.getLocomotive())), line, "precondition: the full redraw made a new card");
+                assertTrue(Components.waitFor(() -> line.getToolTipText() != null, PATIENCE_MS), "a full redraw takes the"
                     + " reasons from a pointer resting on the line");
 
                 // The event that sets the text starts the wait, so it runs by now if it was started
@@ -1127,7 +1136,8 @@ public class testTheAutoTabSaysWhyATrainWaits
             @Override
             public java.awt.Point getMousePosition()
             {
-                return new java.awt.Point(3, 3);
+                // Resting along the line, so a line that shrinks leaves it, as AWT has it
+                return contains(40, 3) ? new java.awt.Point(40, 3) : null;
             }
         };
 
@@ -1139,6 +1149,9 @@ public class testTheAutoTabSaysWhyATrainWaits
         {
             if (each.getParent() instanceof JTabbedPane) ((JTabbedPane) each.getParent()).setSelectedComponent(each);
         }
+
+        card.validate();
+        assertNotNull(line.getMousePosition(), "precondition: the line is too short for the pointer: " + line.getBounds());
 
         return line;
     }
