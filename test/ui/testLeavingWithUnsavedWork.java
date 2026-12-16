@@ -609,8 +609,6 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
      * while the second is still filling its pages (OB-618).  It finds every page: no notice says some are missing, the
      * setup's files keep their bytes, and the configuration, the page shown and Edit are as before.
      *
-     * The second read is held at its first page until the first one's end has run.
-     *
      * MUTATION: in `MarklinControlStation.syncLayouts`, assign `this.layoutDB = read` before the loop that fills it.
      */
     @Test
@@ -627,7 +625,122 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
 
         assertNotNull(running, "precondition: no configuration is running");
 
-        final java.util.concurrent.atomic.AtomicInteger underWay = ui.refreshesUnderWay();
+        final List<String> inBetween = new ArrayList<>();
+
+        try (Answering answering = Answering.start(message -> null))
+        {
+            closeWithTheSecondReadHeld(() -> inBetween.addAll(model.getLayoutList()));
+
+            assertEquals(answering.asked(), Collections.emptyList(), "closing the editor said something is wrong");
+
+            assertEquals(inBetween, pages, "the second read was seen with only some of its pages");
+        }
+
+        assertEquals(fingerprint(), files, "closing the editor changed the layout's files");
+
+        assertEquals(ui.getActiveDiagramConfiguration(), running, "the running configuration is not the one before");
+
+        assertEquals(pageList().getSelectedItem(), shown, "the main window is on another page");
+
+        assertEquals(litDoors(), DOORS, "Edit did not come back after the close");
+    }
+
+    /**
+     * No door opens an editor while pages are still being read: the last read's end puts the session in the setup's
+     * file back in use, and a Save made in an editor on the one before is undone with no message (OB-619).  Once the
+     * last read ends every door is back, and an edit saved then stays, in the setup and in its file.
+     *
+     * MUTATION: in `applyLayoutEditingAvailability`, leave out `!ui.diagramRefreshUnderWay()`; in `countRefresh`, leave
+     * out the ask, and Edit does not come back.
+     */
+    @Test
+    public void testNoEditorOpensBeforeTheLastPageReadEnds() throws Exception
+    {
+        final String reading = "autosetup.ui.errorDiagramRefreshing";
+
+        try (Answering answering = Answering.start(message -> null))
+        {
+            closeWithTheSecondReadHeld(() ->
+            {
+                assertEquals(litDoors(), Collections.emptyList(), "an editor's door is lit with pages still being read");
+
+                assertEquals(ui.whyAutonomyEditorCannotOpen(), reading, "the menus do not say the pages are being read");
+
+                SwingUtilities.invokeAndWait(() ->
+                {
+                    ui.openLayoutEditor(MAIN, false, null);
+                    ui.openAutonomyEditor(null);
+                    ui.openAutonomyEditorOnPage(MAIN);
+                });
+
+                Components.settle();
+
+                assertEquals(editors().size(), 0, "an editor opened with pages still being read: " + titles());
+            });
+
+            assertEquals(answering.asked(), Collections.nCopies(3, I18n.t(reading)), "a door did not say why it is shut");
+        }
+
+        assertEquals(litDoors(), DOORS, "a door did not come back after the last read");
+
+        final Watched editor = editPage(MAIN, true);
+
+        final org.traincontrol.automationui.TileGraph.TileKey station = editTheSetup();
+
+        final int saved = longestTrainAt(station);
+
+        SwingUtilities.invokeAndWait(Reflect.press(LayoutEditor.class, editor.window, "saveButtonActionPerformed"));
+
+        assertTrue(Components.waitFor(() -> !editor.window.isDisplayable() && !ui.diagramRefreshUnderWay(), 15000),
+            "precondition: Save did not close the editor");
+
+        Components.settle();
+
+        assertEquals(longestTrainAt(station), saved, "the setup lost the longest train saved");
+
+        final org.traincontrol.automationui.AutonomyCompanionStore file =
+            new org.traincontrol.automationui.AutonomyCompanionStore(sandbox.getFolder());
+
+        file.load();
+
+        assertEquals(file.getConfiguration(file.getActiveConfiguration()).getJSONObject("points")
+            .getJSONObject(station.toString()).getInt("maxTrainLength"), saved, "the file lost the longest train saved");
+    }
+
+    /** The main window's buttons and menu that open an editor or change the pages. */
+    private static final List<String> DOORS =
+        java.util.Arrays.asList("editLayoutButton", "editAutonomyFromSettings", "modifyLocalLayoutMenu");
+
+    /** Those of `DOORS` that can be pressed now. */
+    private List<String> litDoors() throws Exception
+    {
+        final List<String> lit = new ArrayList<>();
+
+        for (String door : DOORS)
+        {
+            final javax.swing.JComponent control = support.WindowField.of(ui, door);
+
+            if (Components.onTheEventThread(control::isEnabled)) lit.add(door);
+        }
+
+        return lit;
+    }
+
+    /** What a claim does while the second read is held. */
+    private interface Meanwhile
+    {
+        void run() throws Exception;
+    }
+
+    /**
+     * Closes the track editor before the page picked in it arrives, so the pages are read twice; holds the second read
+     * at its first page, and once the first one's end has run runs `meanwhile`; then lets it go and waits for it.
+     */
+    private void closeWithTheSecondReadHeld(Meanwhile meanwhile) throws Exception
+    {
+        final List<String> pages = model.getLayoutList();
+
+        final java.util.concurrent.atomic.AtomicInteger underWay = support.WindowField.of(ui, "refreshesUnderWay");
         final Thread inTheTest = Thread.currentThread();
         final java.util.Set<Thread> reads = java.util.concurrent.ConcurrentHashMap.newKeySet();
         final java.util.concurrent.CountDownLatch held = new java.util.concurrent.CountDownLatch(1);
@@ -681,24 +794,20 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
 
         log.addHandler(tap);
 
-        try (Answering answering = Answering.start(message -> null))
+        try
         {
             pickAPageAndClose(editor, pages.get(1), editor.window);
 
             assertTrue(Components.waitFor(() -> reads.size() == 2 && underWay.get() == 1, 20000), "precondition: the"
                 + " first read did not end inside the second; reads: " + reads.size() + ", under way: " + underWay);
 
-            final List<String> inBetween = model.getLayoutList();
+            meanwhile.run();
 
             letGo.countDown();
 
             assertTrue(Components.waitFor(() -> underWay.get() == 0, 15000), "trains are still held after the reads");
 
             Components.settle();
-
-            assertEquals(answering.asked(), Collections.emptyList(), "closing the editor said something is wrong");
-
-            assertEquals(inBetween, pages, "the second read was seen with only some of its pages");
         }
         finally
         {
@@ -706,15 +815,6 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
 
             log.removeHandler(tap);
         }
-
-        assertEquals(fingerprint(), files, "closing the editor changed the layout's files");
-
-        assertEquals(ui.getActiveDiagramConfiguration(), running, "the running configuration is not the one before");
-
-        assertEquals(pageList().getSelectedItem(), shown, "the main window is on another page");
-
-        assertTrue(Components.onTheEventThread(() -> ((javax.swing.JButton) Reflect.get(TrainControlUI.class, ui,
-            "editLayoutButton")).isEnabled()), "Edit did not come back after the close");
     }
 
     /** Waits at most 15 seconds for `latch`, so a claim that goes wrong ends by itself. */

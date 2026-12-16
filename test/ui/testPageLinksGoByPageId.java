@@ -438,7 +438,7 @@ public class testPageLinksGoByPageId extends support.PageWindowTest
         javax.swing.SwingUtilities.invokeLater(() -> ui.layoutFileActions().deleteConfirmedPage(name, null));
 
         assertTrue(support.Components.waitFor(() -> !model.getLayoutList().contains(name)
-            && ui.refreshesUnderWay().get() == 0, 15000), name
+            && !ui.diagramRefreshUnderWay(), 15000), name
             + " was not deleted");
 
         support.Components.settle();

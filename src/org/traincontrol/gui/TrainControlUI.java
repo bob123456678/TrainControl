@@ -3317,9 +3317,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** Refreshes under way, read by the one gate: a run started in between would run the railway built before. */
     final AtomicInteger refreshesUnderWay = new AtomicInteger();
 
-    public AtomicInteger refreshesUnderWay()
+    /** Counts a refresh begun (1) or ended (-1); Edit asks again, gray until the last one ends.  On the event thread. */
+    public void countRefresh(int by)
     {
-        return refreshesUnderWay;
+        refreshesUnderWay.updateAndGet(n -> Math.max(0, n + by));
+
+        editorWindows.applyLayoutEditingAvailability();
     }
 
     /** An editor asked for and not yet shown; written on the event thread, read by `anEditorIsOpenOrOnItsWay` from any thread. */
@@ -14525,7 +14528,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      */
     public void layoutEditingCompleteFromTheEditor()
     {
-        refreshesUnderWay.incrementAndGet();
+        countRefresh(1);
 
         javax.swing.SwingUtilities.invokeLater(() ->
         {
@@ -14536,7 +14539,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             finally
             {
                 // taken over by the refresh `layoutEditingComplete` has just counted
-                refreshesUnderWay.updateAndGet(n -> Math.max(0, n - 1));
+                countRefresh(-1);
             }
         });
     }
@@ -14588,7 +14591,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         });
 
         // No train is sent until the EDT half has run (`refreshesUnderWay`)
-        refreshesUnderWay.incrementAndGet();
+        countRefresh(1);
 
         try
         {
@@ -14596,7 +14599,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         }
         catch (RuntimeException | Error notStarted)
         {
-            refreshesUnderWay.decrementAndGet();
+            this.editorWindows.setEditLayoutEnabled(true);
+            countRefresh(-1);
 
             throw notStarted;
         }
@@ -14613,6 +14617,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         }
         finally
         {
+            // Shown once the last refresh is counted out; an editor still open keeps Edit gray itself
+            this.editorWindows.setEditLayoutEnabled(true);
+
             // The guarantee lives here, not in `layoutEditingCompleteThen`: a finally there would run the continuation
             // at once, so the refresh would re-enable Edit Layout with the editor still open.
             try
@@ -14621,7 +14628,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             }
             finally
             {
-                refreshesUnderWay.updateAndGet(n -> Math.max(0, n - 1));
+                countRefresh(-1);
             }
         }
     }
@@ -14636,8 +14643,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         closePopupsWhosePagesAreGone();
 
         this.updatePopups(true);
-
-        this.editorWindows.setEditLayoutEnabled(true);
 
         // Revert preference
         windowAlwaysOnTopMenuItemActionPerformed(null);
@@ -18408,7 +18413,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** Reads the layout folder again behind the spinner over c, as a layout reload does, so a held one can let go. */
     public void readTheHeldFolderAgain(Component c)
     {
-        refreshesUnderWay.incrementAndGet();
+        countRefresh(1);
         BusyDialog.run(c instanceof Window ? (Window) c : SwingUtilities.getWindowAncestor(c),
             I18n.t("layout.ui.busyLoadingLayout"), this.model::refreshLayouts, () -> layoutRefreshComplete(null));
     }
