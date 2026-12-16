@@ -1,6 +1,7 @@
 package ui;
 
 import java.awt.Cursor;
+import java.awt.event.MouseEvent;
 import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
@@ -9,6 +10,7 @@ import java.util.List;
 import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
+import javax.swing.JTabbedPane;
 import javax.swing.JTextPane;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
@@ -93,6 +95,60 @@ public class testTheAutoTabSaysWhyATrainWaits
                 {"Approach", I18n.f("autolayout.why.occupied", BLOCKER)},
                 {"BranchPlatform", I18n.f("autolayout.errorTerminusNotAllowedForNonReversibleLoc", MOVER)},
                 {"WestEnd", I18n.f("autolayout.errorTerminusNotAllowedForNonReversibleLoc", MOVER)}});
+        });
+    }
+
+    /**
+     * A pointer that stops on the line before the reasons are worked out still gets them as a tooltip, without moving
+     * again; a redraw of the card gives them back to it, but does not show the tooltip a second time (OB-620).
+     *
+     * MUTATION: in `workOutWhy`, leave out `mouseMoved(resting)`, and no tooltip shows; in `updateState`, leave out
+     * `pointerOnTheLine()`, and the redraw takes the reasons away; leave out `tipOwed = false`, and it shows twice.
+     */
+    @Test
+    public void testAPointerThatStopsOnTheLineGetsTheReasons() throws Exception
+    {
+        onTheRailway("single-switch", () ->
+        {
+            AutonomyLocomotiveStatus card = refreshedUntilNoPaths(aMoverBlockedAtTheApproach());
+
+            final JLabel line = Components.onTheEventThread(() -> aLineThePointerRestsOn(card));
+
+            // The look and feel shows tooltips only in the focused window, and a test's may not have the focus
+            javax.swing.UIManager.put("ToolTipManager.enableToolTipMode", "allWindows");
+
+            try
+            {
+                // In one event, so the answer comes after the last move
+                SwingUtilities.invokeAndWait(() ->
+                {
+                    for (int id : new int[] {MouseEvent.MOUSE_ENTERED, MouseEvent.MOUSE_MOVED, MouseEvent.MOUSE_MOVED})
+                    {
+                        line.dispatchEvent(new MouseEvent(line, id, System.currentTimeMillis(), 0, 3, 3, 0, false));
+                    }
+                });
+
+                assertTrue(Components.waitFor(Mouse::aTooltipShows, PATIENCE_MS), "a pointer that stopped on the line"
+                    + " before the reasons were there never gets them");
+
+                // The tooltip goes, as when its time is up
+                SwingUtilities.invokeAndWait(() -> javax.swing.ToolTipManager.sharedInstance().mousePressed(null));
+
+                ui.repaintAutoLocListLite();
+                Settle.theCards(ui);
+
+                assertTrue(Components.waitFor(() -> line.getToolTipText() != null, PATIENCE_MS), "a redraw takes the"
+                    + " reasons from a pointer resting on the line");
+
+                // The event that sets the text starts the wait, so it runs by now if it was started
+                assertFalse(Components.onTheEventThread(() -> ((javax.swing.Timer) Reflect.get(
+                    javax.swing.ToolTipManager.class, javax.swing.ToolTipManager.sharedInstance(), "enterTimer")).isRunning()),
+                    "a redraw shows the tooltip again to a pointer that has had it");
+            }
+            finally
+            {
+                javax.swing.UIManager.put("ToolTipManager.enableToolTipMode", null);
+            }
         });
     }
 
@@ -1009,6 +1065,31 @@ public class testTheAutoTabSaysWhyATrainWaits
             c -> who.equals(c.getLocomotive()));
 
         return all.isEmpty() ? null : all.get(0);
+    }
+
+    /** The card's second line exchanged for one that says the pointer is on it, on the tab brought to the front. */
+    private static JLabel aLineThePointerRestsOn(AutonomyLocomotiveStatus card) throws Exception
+    {
+        JLabel was = secondLine(card);
+        JLabel line = new JLabel(was.getText(), was.getIcon(), JLabel.LEADING)
+        {
+            @Override
+            public java.awt.Point getMousePosition()
+            {
+                return new java.awt.Point(3, 3);
+            }
+        };
+
+        ((javax.swing.GroupLayout) card.getLayout()).replace(was, line);
+        Reflect.set(AutonomyLocomotiveStatus.class, card, "locDest", line);
+        Reflect.method(AutonomyLocomotiveStatus.class, "explainOnHover").invoke(card);
+
+        for (java.awt.Component each = card; each.getParent() != null; each = each.getParent())
+        {
+            if (each.getParent() instanceof JTabbedPane) ((JTabbedPane) each.getParent()).setSelectedComponent(each);
+        }
+
+        return line;
     }
 
     /** The card's second line, the one the user hovers and clicks. */
