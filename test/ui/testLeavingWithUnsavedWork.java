@@ -650,8 +650,8 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
      * file back in use, and a Save made in an editor on the one before is undone with no message (OB-619).  Once the
      * last read ends every door is back, and an edit saved then stays, in the setup and in its file.
      *
-     * MUTATION: in `applyLayoutEditingAvailability`, leave out `!ui.diagramRefreshUnderWay()`; in `countRefresh`, leave
-     * out the ask, and Edit does not come back.
+     * MUTATION: in `applyLayoutEditingAvailability`, leave out `!ui.diagramRefreshUnderWay()`; or in `countRefresh`,
+     * leave out the ask, and the doors stay lit until the refresh counted begins.
      */
     @Test
     public void testNoEditorOpensBeforeTheLastPageReadEnds() throws Exception
@@ -682,6 +682,17 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         }
 
         assertEquals(litDoors(), DOORS, "a door did not come back after the last read");
+
+        assertEquals(Components.onTheEventThread(() ->
+        {
+            ui.layoutEditingCompleteFromTheEditor();
+
+            return litDoors();
+        }), Collections.emptyList(), "a door is lit with a refresh counted and not begun");
+
+        assertTrue(Components.waitFor(() -> !ui.diagramRefreshUnderWay(), 15000), "the pages were not read again");
+
+        Components.settle();
 
         final Watched editor = editPage(MAIN, true);
 
