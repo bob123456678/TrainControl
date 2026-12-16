@@ -26,6 +26,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JScrollPane;
 import javax.swing.JTextPane;
 import javax.swing.SwingUtilities;
+import javax.swing.ToolTipManager;
 import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.model.ViewListener;
@@ -584,6 +585,9 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
     /** Whether this panel shows "no available paths" and so has something to explain (event thread only). */
     private boolean noPathsNow;
 
+    /** Whether the pointer came onto the line and neither an answer nor a click has settled it (event thread only). */
+    private boolean tipOwed;
+
     /**
      * The whole list of stations and why each one is unavailable, in a window (FR-017).  Worked out OFF the event
      * thread (`explainDestinations` takes the Layout's monitor, which a dispatch holds across its per-command
@@ -696,12 +700,15 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
             @Override
             public void mouseClicked(MouseEvent e)
             {
+                // The window says it all; a late answer must not lay the tooltip over it
+                tipOwed = false;
                 if (noPathsNow) showWhyNot();
             }
 
             @Override
             public void mouseEntered(MouseEvent e)
             {
+                tipOwed = true;
                 pointerOnTheLine();
             }
         });
@@ -738,7 +745,16 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
                 // Still in the STATE the answer was about: noPathsNow changes when a train is dispatched while the
                 // reasons are worked out, and a tooltip explaining why there are no paths does not belong on a label
                 // showing one.
-                if (noPathsNow) locDest.setToolTipText(why);
+                if (!noPathsNow) return;
+                locDest.setToolTipText(why);
+                // Swing waits for a move to show a tooltip, and the pointer may have stopped before this one was there
+                java.awt.Point at = tipOwed && why != null ? locDest.getMousePosition() : null;
+                if (at == null) return;
+                tipOwed = false;
+                MouseEvent resting = new MouseEvent(locDest, MouseEvent.MOUSE_MOVED, System.currentTimeMillis(), 0,
+                    at.x, at.y, 0, false);
+                ToolTipManager.sharedInstance().mouseEntered(resting);
+                ToolTipManager.sharedInstance().mouseMoved(resting);
             });
         }).start();
     }

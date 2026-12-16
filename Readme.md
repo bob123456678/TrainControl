@@ -490,6 +490,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where `Clear All Track Lengths` and the items like it did nothing after you answered `Yes` when you chose one just as another page was opening in the autonomy editor.
             - Fixed a bug where a message said the configuration was imported, although it could not be saved, when you imported a configuration from the `Autonomy` menu.
             - Fixed a bug where changes you had saved in the autonomy editor could be lost when you opened it right after closing the track diagram editor just as another page was opening.
+            - Fixed a bug where the reasons a train has nowhere to go did not show until you moved the mouse again, when you stopped it on `No available paths.` before they were ready on the Auto tab.
         - Automation API
             - Fixed a bug where `Execute Timetable`, autonomy or a train sent by hand stopped with an error when a program that uses the Java API deleted a locomotive just as its journey was starting.
             - Fixed a bug where a locomotive deleted by a program that uses the Java API was put back on its starting point, so the saved autonomy setup could not be loaded, when the trains were stopped just as its journey was starting.

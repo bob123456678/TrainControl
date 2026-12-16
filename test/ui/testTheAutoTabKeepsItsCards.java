@@ -27,6 +27,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import support.Components;
 import support.Narrowed;
 import support.Reflect;
+import support.Settle;
 
 /**
  * The Auto tab keeps its cards across a running-layout rebuild that leaves the same trains in the same order, and a
@@ -56,7 +57,7 @@ public class testTheAutoTabKeepsItsCards
         Layout was = railway();
 
         SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup());
-        quiesce();
+        Settle.theCards(ui);
 
         assertNotSame(railway(), was, "precondition: the rebuild did not replace the running layout");
 
@@ -64,7 +65,7 @@ public class testTheAutoTabKeepsItsCards
         assertEveryCardIsAsNew();
 
         SwingUtilities.invokeAndWait(() -> ui.autonomySetupChanged());
-        quiesce();
+        Settle.theCards(ui);
 
         assertSameCards(before, "a setup change");
         assertEveryCardIsAsNew();
@@ -92,7 +93,7 @@ public class testTheAutoTabKeepsItsCards
         List<AutonomyLocomotiveStatus> kept = cards();
 
         SwingUtilities.invokeAndWait(() -> call("followTheTurn", gamma.getName()));
-        quiesce();
+        Settle.theCards(ui);
 
         assertNotEquals(session.facingOf(gamma.getName()), facing, "precondition: the train did not turn");
         assertSameCards(kept, "a turn");
@@ -167,7 +168,7 @@ public class testTheAutoTabKeepsItsCards
     {
         timetableFrom(alpha);
         SwingUtilities.invokeAndWait(() -> ui.repaintAutoLocList(false));
-        quiesce();
+        Settle.theCards(ui);
 
         assertTrue(station(alpha).contains(" *"), "precondition: the card does not mark the timetable's start: "
             + station(alpha));
@@ -256,7 +257,7 @@ public class testTheAutoTabKeepsItsCards
         held.get();
         assertTrue(answered, "the event thread waited for the railway's monitor when a card's empty answer landed");
 
-        quiesce();
+        Settle.theCards(ui);
         assertEveryCardIsAsNew();
         assertTrue(Components.onTheEventThread(() -> ((JList<?>) field(card(alpha), "locAvailPaths")).getModel()
             .getSize()) > 0, "the card, asked again, offers no routes");
@@ -306,12 +307,12 @@ public class testTheAutoTabKeepsItsCards
         });
 
         ui.repaintAutoLocListLite();
-        quiesce();
+        Settle.theCards(ui);
 
         assertTrue(searches.get() >= 2, "precondition: the card was not asked again (" + searches.get() + " searches)");
 
         // Another round of both threads, in which an unbounded asking would go on searching
-        quiesce();
+        Settle.theCards(ui);
         assertEquals(searches.get(), 2, "the searches of the card with no answer");
     }
 
@@ -470,7 +471,7 @@ public class testTheAutoTabKeepsItsCards
         }
 
         held.get();
-        quiesce();
+        Settle.theCards(ui);
 
         assertTrue(cards().equals(both), "precondition: the pass built the cards anew");
 
@@ -579,7 +580,7 @@ public class testTheAutoTabKeepsItsCards
     private void rebuild() throws Exception
     {
         SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup());
-        quiesce();
+        Settle.theCards(ui);
     }
 
     /** Renames the train through the door Locomotive Settings' Save goes through. */
@@ -602,7 +603,7 @@ public class testTheAutoTabKeepsItsCards
             }
         });
 
-        quiesce();
+        Settle.theCards(ui);
     }
 
     /** Drives the train to the station on the running layout, simulated, and waits for it to arrive. */
@@ -646,20 +647,6 @@ public class testTheAutoTabKeepsItsCards
         {
             throw new IllegalStateException(e);
         }
-    }
-
-    /** Until the event thread and the cards' search thread have both run dry; each queues work on the other. */
-    private void quiesce() throws Exception
-    {
-        ExecutorService renderer = ui.autonomyRenderer();
-
-        for (int turn = 0; turn < 4; turn++)
-        {
-            Components.drain(1);
-            renderer.submit(() -> { }).get();
-        }
-
-        Components.settle();
     }
 
     // ---------------------------------------------------------------- the cards

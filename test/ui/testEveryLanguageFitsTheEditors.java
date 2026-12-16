@@ -275,11 +275,7 @@ public class testEveryLanguageFitsTheEditors
         String language = I18n.getLocale().getLanguage().isEmpty() ? "en" : I18n.getLocale().getLanguage();
 
         // The Autonomy tab's cards fill their paths from a search off the event thread, each queuing work on the other
-        for (int turn = 0; turn < 4; turn++)
-        {
-            Components.drain(1);
-            railway.ui.autonomyRenderer().submit(() -> { }).get();
-        }
+        support.Settle.theCards(railway.ui);
 
         // The warnings line is built when the checks last ran, in the language then spoken: the claims before this one
         // left the last of them in it.  Rebuilt here, so the window is measured and drawn with its own language's text.
