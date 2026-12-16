@@ -489,6 +489,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where a page just made with `Combine Linked Pages` could be put back into autonomy when you clicked a finding on another page, or closed the window, before the new page had opened in the autonomy editor.
             - Fixed a bug where `Clear All Track Lengths` and the items like it did nothing after you answered `Yes` when you chose one just as another page was opening in the autonomy editor.
             - Fixed a bug where a message said the configuration was imported, although it could not be saved, when you imported a configuration from the `Autonomy` menu.
+            - Fixed a bug where changes you had saved in the autonomy editor could be lost when you opened it right after closing the track diagram editor just as another page was opening.
         - Automation API
             - Fixed a bug where `Execute Timetable`, autonomy or a train sent by hand stopped with an error when a program that uses the Java API deleted a locomotive just as its journey was starting.
             - Fixed a bug where a locomotive deleted by a program that uses the Java API was put back on its starting point, so the saved autonomy setup could not be loaded, when the trains were stopped just as its journey was starting.

@@ -103,8 +103,9 @@ public final class EditorWindows
     /** Lights or grays everything that edits the track diagram; call it on every transition that changes the answer. */
     public void applyLayoutEditingAvailability()
     {
-        // Also no editor window: a switch's hand-over says none is open while its window still is
-        boolean live = ui.noEditorOpen && !isLayoutEditorOpen() && layoutCanBeEdited();
+        // Also no editor window: a switch's hand-over says none is open while its window still is.  Nor while the pages
+        // are read again: the refresh ends by resetting the session, and an editor's edits with it (OB-619)
+        boolean live = ui.noEditorOpen && !isLayoutEditorOpen() && layoutCanBeEdited() && !ui.diagramRefreshUnderWay();
 
         ui.editLayoutButton().setEnabled(live);
 
@@ -154,6 +155,8 @@ public final class EditorWindows
     /** Why the Edit Layout button is gray, as a message key (OB-126); asks in `layoutCanBeEdited`'s order. */
     String reasonLayoutIsNotEditable()
     {
+        if (layoutCanBeEdited() && ui.diagramRefreshUnderWay()) return "autosetup.ui.errorDiagramRefreshing";
+
         String why = whyLayoutCannotBeEdited();
 
         return why != null ? why : "autosetup.ui.errorEditorAlreadyOpen";
@@ -195,7 +198,11 @@ public final class EditorWindows
         // Not while a route runs either (`RunGates.refuseWhileARunHoldsTheSetup`)
         if (ui.aRunHoldsTheSetup()) return ControlHints.NO_EDITS_WHILE_RUNNING;
 
-        if (!ui.editLayoutButton().isEnabled() && !isLayoutEditorOpen()) return "autosetup.ui.errorEditorAlreadyOpen";
+        if (!ui.editLayoutButton().isEnabled() && !isLayoutEditorOpen())
+        {
+            return ui.diagramRefreshUnderWay()
+                ? "autosetup.ui.errorDiagramRefreshing" : "autosetup.ui.errorEditorAlreadyOpen";
+        }
 
         return null;
     }
@@ -506,20 +513,21 @@ public final class EditorWindows
      */
     public void autonomyEditorClosedFromTheEditor(final Runnable then)
     {
-        ui.refreshesUnderWay.incrementAndGet();
+        ui.countRefresh(1);
 
         SwingUtilities.invokeLater(() ->
         {
             try
             {
                 autonomyEditorClosed();
-
-                if (then != null) then.run();
             }
             finally
             {
-                ui.refreshesUnderWay.updateAndGet(n -> Math.max(0, n - 1));
+                ui.countRefresh(-1);
             }
+
+            // Once Edit is back, as it may open the next editor
+            if (then != null) then.run();
         });
     }
 

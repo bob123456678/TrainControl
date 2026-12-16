@@ -65,7 +65,7 @@ public final class LayoutFileActions
         boolean openLayoutFolder(File folder, String notSwitched);
         int pageIdFloor();
         java.awt.Frame frame();
-        java.util.concurrent.atomic.AtomicInteger refreshesUnderWay();
+        void countRefresh(int by);
         Object shownPage();
         void showPage(Object page);
         boolean refuseWhileARunHoldsTheSetup(Component source);
@@ -527,10 +527,7 @@ public final class LayoutFileActions
     private void combineOnAWorker(final String from, final String combined, final List<String> pages,
         final DiagramEditing editor)
     {
-        // On a worker, because it parses every page twice.  And a refresh under way from here: a run started before
-        // `layoutEditingComplete` would run the railway from before and be forgotten by the reset.
-        this.ui.refreshesUnderWay().incrementAndGet();
-
+        // On a worker, because it parses every page twice
         new Thread(() ->
         {
             boolean arriving = false;
@@ -598,9 +595,13 @@ public final class LayoutFileActions
                 if (editor != null && !arriving) editor.arriveOn(null);
 
                 // Posted after the hand-over above, so `layoutEditingComplete` has counted its own before this one goes
-                SwingUtilities.invokeLater(() -> this.ui.refreshesUnderWay().updateAndGet(n -> Math.max(0, n - 1)));
+                SwingUtilities.invokeLater(() -> this.ui.countRefresh(-1));
             }
         }).start();
+
+        // And a refresh under way from here: a run started before `layoutEditingComplete` would run the railway from
+        // before and be forgotten by the reset.  Not counted where the worker could not start
+        this.ui.countRefresh(1);
     }
 
     /**
