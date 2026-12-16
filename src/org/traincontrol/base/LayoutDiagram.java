@@ -517,6 +517,56 @@ public class LayoutDiagram
         Files.delete(this.getFilePath());
     }
     
+    /** One step of an edit to the layout's files: the page list written, or a file put back. */
+    @FunctionalInterface
+    public interface FileEdit
+    {
+        void run() throws IOException;
+    }
+
+    /** Deletes the page's file once `list` has taken it off the page list of the layout at `path` (OB-616). */
+    public void deleteLayoutFile(String path, FileEdit list) throws URISyntaxException, IOException
+    {
+        Path file = this.getFilePath(), folder = file.resolveSibling("");
+        // With its folder away the page is not deleted, and the list would be the start of a second layout
+        if (!Files.isDirectory(folder)) throw new java.nio.file.NoSuchFileException(folder.toString(), null,
+            I18n.t("autosetup.ui.folderNotFound"));
+        listThenDelete(path, list, file);
+    }
+
+    /** Writes the page list, then deletes `old`, which it no longer names; one that will not go puts the list back. */
+    private static void listThenDelete(String path, FileEdit list, Path old) throws IOException
+    {
+        FileEdit undo = putBack(Paths.get(path, "config", "gleisbild.cs2"));
+        list.run();
+        try
+        {
+            if (old != null) Files.deleteIfExists(old);
+        }
+        catch (IOException refused)
+        {
+            try
+            {
+                undo.run();
+            }
+            catch (IOException listStands)
+            {
+                // The edit stands: every page listed has its file, and `old` is only left over
+                return;
+            }
+            throw refused;
+        }
+    }
+
+    /** What puts a file back as it is now, or takes it away again where there is none. */
+    private static FileEdit putBack(Path file) throws IOException
+    {
+        // `notExists`: `exists` is false too for a file another program lets nobody read
+        if (Files.notExists(file)) return () -> Files.deleteIfExists(file);
+        byte[] was = Files.readAllBytes(file);
+        return () -> Util.writeAtomically(file.toFile(), out -> out.write(was));
+    }
+
     /**
      * Writes the page index and re-aims every arrow at the page it was aimed at, saving what changed.  The one place
      * the rule lives: a link holds a POSITION in the name-sorted page list, so adding, renaming, duplicating, deleting
@@ -531,12 +581,10 @@ public class LayoutDiagram
         Map<String, String> renamed, int floor, java.util.Collection<String> keepAbsent,
         java.util.Collection<LayoutDiagram> pages) throws IOException
     {
-        // Both ends are the sorted list a link's number indexes into; `before` comes from the PAGES, not `layoutList`.
-        List<LayoutDiagram> changed = repointLinksForNewOrder(pages, layoutList, renamed);
-
         writeLayoutIndex(path, layoutList, renamed, floor, keepAbsent);
 
-        return changed;
+        // Both ends are the sorted list a link's number indexes into; `before` comes from the PAGES, not `layoutList`.
+        return repointLinksForNewOrder(pages, layoutList, renamed);
     }
 
     /**
@@ -658,6 +706,15 @@ public class LayoutDiagram
      */
     public void saveChanges(String filename, boolean duplicate) throws Exception
     {
+        saveChanges(filename, duplicate, null, null);
+    }
+
+    /**
+     * The same under a new name, with the page list of the layout at `path` written by `list` between the new file and
+     * the old one's removal (OB-616).  A failure leaves both as they were, or its message names the file left over.
+     */
+    public void saveChanges(String filename, boolean duplicate, String path, FileEdit list) throws Exception
+    {
         // A placeholder is never written: its file is the one being recovered.
         if (this.unreadable) throw new Exception(I18n.f("layout.errorPageWasNotReadSoNotSaved", this.getName()));
 
@@ -675,6 +732,12 @@ public class LayoutDiagram
                     ? originalFilePath.resolveSibling(renaming + ".cs2")
                     : originalFilePath;
 
+            boolean renames = filename != null && !duplicate;
+            // On Windows and macOS "Main" and "MAIN" name one file.
+            boolean sameFile = renames && !Files.notExists(newFilePath)
+                && Files.isSameFile(originalFilePath, newFilePath);
+            FileEdit undo = putBack(sameFile ? originalFilePath : newFilePath);
+
             // Staged and moved into place, never truncated where it stands; a copy is kept beside it the first time a
             // page is rewritten.
             backUpOnce(newFilePath);
@@ -686,21 +749,25 @@ public class LayoutDiagram
                 out.write(contents.getBytes(java.nio.charset.StandardCharsets.UTF_8));
             });
 
-            // Not when it IS the new file: on Windows and macOS "Main" and "MAIN" name one file.
-            if (filename != null && !duplicate)
+            try
             {
-                if (Files.isSameFile(originalFilePath, newFilePath))
+                // The write above gave the same file its new spelling
+                Path old = renames && !sameFile ? originalFilePath : null;
+                if (list != null) listThenDelete(path, list, old);
+                else if (old != null) Files.delete(old);
+            }
+            catch (IOException | RuntimeException failed)
+            {
+                String why = failed.getMessage();
+                try
                 {
-                    // Only the spelling is left, through a temporary name: a move onto an "identical" path is rejected.
-                    Path staged = originalFilePath.resolveSibling(renaming + ".cs2.renaming");
-
-                    Files.move(originalFilePath, staged);
-                    Files.move(staged, newFilePath);
+                    undo.run();
                 }
-                else
+                catch (IOException leftOver)
                 {
-                    Files.delete(originalFilePath);
+                    why += "\n" + leftOver.getMessage();
                 }
+                throw new Exception(why, failed);
             }
         } 
         catch (IOException | URISyntaxException e)

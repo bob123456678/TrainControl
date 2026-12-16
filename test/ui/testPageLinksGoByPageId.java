@@ -432,25 +432,16 @@ public class testPageLinksGoByPageId extends support.PageWindowTest
         return sandbox.getFolder().getAbsolutePath();
     }
 
-    /** Deletes a page the way the window does: its file and its index entry go, and links are re-aimed. */
+    /** Deletes a page by the window's own door, as Delete Current Page does once confirmed. */
     private void deletePage(String name) throws Exception
     {
-        List<String> remaining = new ArrayList<>(model.getLayoutList());
+        javax.swing.SwingUtilities.invokeLater(() -> ui.layoutFileActions().deleteConfirmedPage(name, null));
 
-        remaining.remove(name);
+        assertTrue(support.Components.waitFor(() -> !model.getLayoutList().contains(name)
+            && ui.refreshesUnderWay().get() == 0, 15000), name
+            + " was not deleted");
 
-        List<LayoutDiagram> pages = new ArrayList<>();
-
-        for (String each : model.getLayoutList()) pages.add(model.getLayout(each));
-
-        model.getLayout(name).deleteLayoutFile();
-
-        for (LayoutDiagram changed : LayoutDiagram.writeIndexAndKeepLinksAimed(folder(), remaining, null, 0, null, pages))
-        {
-            changed.saveChanges(null, false);
-        }
-
-        model.refreshLayouts();
+        support.Components.settle();
     }
 
     /** A page of the test layout other than this one. */
@@ -759,11 +750,8 @@ public class testPageLinksGoByPageId extends support.PageWindowTest
     {
         Files.delete(new File(sandbox.getFolder(), "config/autonomy/setup.json").toPath());
 
-        String index = new String(Files.readAllBytes(indexFile().toPath()), StandardCharsets.UTF_8).replace("\r", "");
-
         // 2 - Bottom and 3 - Top Parking share ID 2; 2 - Bottom, first by name, keeps it
-        Files.write(indexFile().toPath(), index.replace(" .id=1\n .name=2 - Bottom", " .id=2\n .name=2 - Bottom")
-            .getBytes(StandardCharsets.UTF_8));
+        giveTheId(2, "2 - Bottom");
 
         startTheWindow(5);
 
@@ -891,10 +879,7 @@ public class testPageLinksGoByPageId extends support.PageWindowTest
     public void testPagesSharingAnIdAreLeftOnReadAndTheSetupsPageKeepsItAtTheNextEdit() throws Exception
     {
         // 3 - Top Parking and 4 - Combined share ID 2
-        String index = new String(Files.readAllBytes(indexFile().toPath()), StandardCharsets.UTF_8).replace("\r", "");
-
-        Files.write(indexFile().toPath(), index.replace(" .id=3\n .name=4 - Combined", " .id=2\n .name=4 - Combined")
-            .getBytes(StandardCharsets.UTF_8));
+        giveTheId(2, "4 - Combined");
 
         Map<String, Integer> before = idsInTheIndex();
 
@@ -919,6 +904,82 @@ public class testPageLinksGoByPageId extends support.PageWindowTest
         assertTrue(ids.get(other) > 5, "the other page did not take a fresh ID: " + ids);
 
         assertEquals(new java.util.HashSet<>(ids.values()).size(), ids.size(), "an ID is still shared: " + ids);
+    }
+
+    /**
+     * Deleting one of two pages that share an ID leaves the other its names and its barred arrivals, after a restart
+     * too, whichever of the two had the ID first.
+     *
+     * MUTATION: drop `setPageIds` from `LayoutFileActions.deleteConfirmedPage`, and both fail.
+     */
+    @Test
+    public void testDeletingThePageTheSetupRecordsUnderASharedIdLeavesTheOthersSettings() throws Exception
+    {
+        deleteOneOfTwoSharing("2 - Bottom", "1 - Main");
+    }
+
+    @Test
+    public void testDeletingThePageWhoseIdAnotherTookLeavesTheOthersSettings() throws Exception
+    {
+        deleteOneOfTwoSharing("1 - Main", "2 - Bottom");
+    }
+
+    /** Gives a page this ID in the index, as another page may have it. */
+    private void giveTheId(int id, String page) throws Exception
+    {
+        String index = new String(Files.readAllBytes(indexFile().toPath()), StandardCharsets.UTF_8).replace("\r", "");
+
+        Files.write(indexFile().toPath(), index.replace(" .id=" + idsInTheIndex().get(page) + "\n .name=" + page, " .id="
+            + id + "\n .name=" + page).getBytes(StandardCharsets.UTF_8));
+
+        assertEquals(idsInTheIndex().get(page), Integer.valueOf(id), "precondition: " + page + " did not take the ID");
+    }
+
+    private void deleteOneOfTwoSharing(String going, String left) throws Exception
+    {
+        Map<String, Integer> ids = idsInTheIndex();
+
+        giveTheId(ids.get(going), left);
+
+        File setup = new File(sandbox.getFolder(), "config/autonomy/setup.json");
+
+        byte[] recorded = Files.readAllBytes(setup.toPath());
+
+        startTheWindow(5);
+
+        // As when the start could not save it: a save records the later page under the shared ID
+        Files.write(setup.toPath(), recorded);
+
+        assertEquals(LayoutDiagram.readSetupPageNames(folder()).get(ids.get(going)), going, "precondition: the setup"
+            + " does not record the page deleted under the ID");
+
+        String before = settingsOn(left);
+
+        assertTrue(before.contains(left + ":"), "precondition: the setup has nothing on " + left);
+
+        deletePage(going);
+
+        assertEquals(settingsOn(left), before, "deleting " + going + " changed the settings on " + left);
+
+        stopTheWindow();
+        startTheWindow(4);
+
+        assertEquals(settingsOn(left), before, "after a restart the settings on " + left + " are not what they were");
+    }
+
+    /** The names and barred arrivals the open setup has on a page. */
+    private String settingsOn(String page)
+    {
+        org.traincontrol.automationui.AutonomyCompanionStore store = ui.getAutonomySession().getStore();
+
+        Map<String, String> found = new TreeMap<>(store.getPointNames());
+
+        store.getBarredArrivals().forEach((square, sides) -> found.put(square + " barred", new java.util.TreeSet<>(sides)
+            .toString()));
+
+        found.keySet().removeIf(square -> !square.startsWith(page + ":"));
+
+        return found.toString();
     }
 
     /**

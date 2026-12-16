@@ -109,11 +109,10 @@ public class testTheArrowsKeepTheirAim
 
     /**
      * Add Page leaves the page it was invoked from aimed correctly, ON DISK: the tests above drive the rule, these the
-     * gesture.  Asserted on the FILE (the in-memory correction is thrown away by the refresh).  Add Page blanks the
-     * CURRENT page's object to write the new blank page, so a re-aim after that saw a page with no tiles.
+     * gesture.  Asserted on the FILE (the in-memory correction is thrown away by the refresh).
      *
-     * MUTATION: move the re-aim back below `page.saveChanges(newLayoutName, duplicate)` and this fails
-     * with the arrow still on 2.
+     * MUTATION: skip `page` in the loop that saves the changed pages whatever the gesture, and this fails with the
+     * arrow still on 2.
      */
     @Test
     public void testAddingAPageCorrectsTheFileItWasInvokedFrom() throws Exception
@@ -125,7 +124,7 @@ public class testTheArrowsKeepTheirAim
      * Duplicate Page writes the COPY with corrected arrows: it is written from the source page and is not in the model
      * when a later re-aim runs.
      *
-     * MUTATION: as above.
+     * MUTATION: move the re-aim below `written.saveChanges(...)`, and this fails.
      */
     @Test
     public void testDuplicatingAPageCorrectsTheCopy() throws Exception
@@ -249,8 +248,7 @@ public class testTheArrowsKeepTheirAim
                 null);
 
             // WHICH FILE HOLDS THE ANSWER IS DIFFERENT FOR EACH GESTURE.
-            //   Add       the new page is blank, so the file that matters is the ORIGINAL, which the old order never
-            //             corrected because Add blanks that object before the re-aim can see it.
+            //   Add       the new page is blank, so the file that matters is the ORIGINAL.
             //   Duplicate the COPY, which is written from the source and was never corrected.
             //   Rename    the renamed page's own new file.
             String page = "add".equals(gesture) ? subject : made;
@@ -272,6 +270,282 @@ public class testTheArrowsKeepTheirAim
         {
             if (sandbox != null) sandbox.close();
         }
+    }
+
+    /**
+     * A page renamed, its spelling changed, duplicated or a blank one added while another program holds the page list,
+     * or renamed while its own file is held, changes no file, arrow or setting; let go, the rename works and a restart
+     * finds the page with its setup (OB-616).
+     *
+     * MUTATION: in `LayoutDiagram.saveChanges` drop the `putBack` of the new file, in `listThenDelete` that of the list,
+     * or in `LayoutPageEdit` the arrows put back, and this fails.  Or ask `Files.exists` in `saveChanges` and `putBack`,
+     * false on Java 8 for a file nobody else may read: the two spellings are then two files, and the page is deleted.
+     */
+    @Test
+    public void testAPageEditThatCannotWriteThePageListChangesNothing() throws Exception
+    {
+        if (!System.getProperty("os.name", "").startsWith("Windows")) throw new org.testng.SkipException(
+            "an open file refuses a write only on Windows");
+
+        final support.SandboxedWindow opened = new support.SandboxedWindow();
+
+        try (AutoCloseable closing = opened::close)
+        {
+            final support.LayoutSandbox sandbox =
+                opened.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
+
+            org.traincontrol.marklin.MarklinControlStation model = support.TestStation.simulated();
+
+            model.stop();
+
+            final String page = "1 - Main", renamed = "9 - Main";
+            final File folder = sandbox.getFolder();
+            final File index = new File(folder, "config/gleisbild.cs2");
+
+            org.traincontrol.automationui.AutonomySession session =
+                new org.traincontrol.automationui.AutonomySession(folder);
+
+            session.open(pagesOf(model));
+
+            final Map<String, String> before = support.PageWindowTest.fingerprint(folder);
+            final List<Integer> aims = aimsOf(model);
+            final String setup = session.getStore().snapshotSetup().toString();
+
+            assertTrue(setup.contains(page), "precondition: the setup has nothing on "
+                + page);
+
+            for (String gesture : Arrays.asList("rename", "duplicate", "add"))
+            {
+                String why = refused(model, session, folder, page, renamed, gesture, index);
+
+                assertTrue(why.contains("gleisbild.cs2"), gesture + " did not say which file was held: " + why);
+                assertEquals(support.PageWindowTest.fingerprint(folder), before, gesture + " with the page list held"
+                    + " changed the folder");
+                assertEquals(aimsOf(model), aims, gesture + " with the page list held left arrows moved");
+            }
+
+            refused(model, session, folder, page, "1 - MAIN", "rename", index);
+
+            // But for the copy kept the first time a page is rewritten
+            Map<String, String> after = support.PageWindowTest.fingerprint(folder);
+            after.keySet().removeIf(name -> name.endsWith(".bak") && !before.containsKey(name));
+
+            assertEquals(after, before, "a new spelling with the page list held changed the folder");
+
+            final Map<String, String> whole = support.PageWindowTest.fingerprint(folder);
+            boolean saidSo = false;
+
+            try (AutoCloseable unreadable = java.nio.file.Files.newByteChannel(pageFile(folder, page).toPath(),
+                java.nio.file.StandardOpenOption.READ, com.sun.nio.file.ExtendedOpenOption.NOSHARE_READ))
+            {
+                gesture(model, session, folder, page, "1 - MAIN", "rename");
+            }
+            catch (Exception refused)
+            {
+                saidSo = true;
+            }
+
+            assertEquals(support.PageWindowTest.fingerprint(folder), whole, "a new spelling of a page that another"
+                + " program lets nobody read changed the folder");
+            assertTrue(saidSo, "a new spelling of a page nobody may read was no error");
+
+            String why = refused(model, session, folder, page, renamed, "rename", pageFile(folder, page));
+
+            assertTrue(why.contains(page + ".cs2"), "the refusal did not name the page's file: " + why);
+            assertEquals(support.PageWindowTest.fingerprint(folder).get("config/gleisbild.cs2"),
+                before.get("config/gleisbild.cs2"), "the page list was not put back");
+            assertTrue(!pageFile(folder, renamed).exists(), "a refused rename left a copy of the page");
+            assertEquals(aimsOf(model), aims, "a refused rename left arrows moved");
+            assertEquals(session.getStore().snapshotSetup().toString(), setup, "a refused rename changed the setup");
+
+            // LET GO
+            gesture(model, session, folder, page, renamed, "rename");
+
+            assertTrue(pageFile(folder, renamed).isFile() && !pageFile(folder, page).exists(), "the rename did not"
+                + " move the page's file once it was let go");
+            assertEquals(arrowInFile(sandbox, renamed), 1, "the arrow on the renamed page was moved twice");
+
+            model.refreshLayouts();
+
+            assertTrue(model.getLayoutList().contains(renamed) && !model.getLayoutList().contains(page)
+                && !model.getLayout(renamed).isUnreadable(), "a restart does not find the renamed page: "
+                + model.getLayoutList());
+
+            org.traincontrol.automationui.AutonomySession restarted =
+                new org.traincontrol.automationui.AutonomySession(folder);
+
+            restarted.open(pagesOf(model));
+
+            assertEquals(restarted.getStore().snapshotSetup().toString().length(),
+                setup.length(), "the setup did not follow the page whole");
+            assertTrue(!restarted.getStore().snapshotSetup().toString().contains(page), "the setup still names " + page);
+        }
+    }
+
+    /**
+     * What cannot be put back loses no page: a new file that will not go is named in the error, and a page list that
+     * will not go back leaves the rename standing with its old file beside it.
+     *
+     * MUTATION: leave the second message out of `saveChanges`, or throw where `listThenDelete` returns, and this fails.
+     */
+    @Test
+    public void testWhatCannotBePutBackLosesNoPage() throws Exception
+    {
+        if (!System.getProperty("os.name", "").startsWith("Windows")) throw new org.testng.SkipException(
+            "an open file refuses a write only on Windows");
+
+        final String page = "1 - Main", renamed = "9 - Main";
+        final List<java.io.Closeable> held = new ArrayList<>();
+        final support.SandboxedWindow opened = new support.SandboxedWindow();
+
+        try (AutoCloseable closing = opened::close)
+        {
+            final File folder = opened.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")))
+                .getFolder();
+            org.traincontrol.marklin.MarklinControlStation model = support.TestStation.simulated();
+
+            final String list = support.PageWindowTest.fingerprint(folder).get("config/gleisbild.cs2");
+
+            try
+            {
+                model.getLayout(page).saveChanges(renamed, false, folder.getAbsolutePath(), () ->
+                {
+                    held.add(new java.io.RandomAccessFile(pageFile(folder, renamed), "r"));
+
+                    throw new java.io.IOException("the list is held");
+                });
+
+                org.testng.Assert.fail("a page list that was not written was no error");
+            }
+            catch (Exception said)
+            {
+                assertTrue(said.getMessage().contains("the list is held") && said.getMessage().contains(renamed
+                    + ".cs2"), "the error does not name the file left over: " + said.getMessage());
+            }
+            finally
+            {
+                for (java.io.Closeable one : held) one.close();
+
+                held.clear();
+            }
+
+            assertEquals(support.PageWindowTest.fingerprint(folder).get("config/gleisbild.cs2"), list,
+                "the page list changed");
+            assertTrue(pageFile(folder, page).isFile(), "the page listed has no file");
+
+            List<String> names = new ArrayList<>(model.getLayoutList());
+
+            names.set(names.indexOf(page), renamed);
+
+            held.add(new java.io.RandomAccessFile(pageFile(folder, page), "r"));
+
+            try
+            {
+                model.getLayout(page).saveChanges(renamed, false, folder.getAbsolutePath(), () ->
+                {
+                    LayoutDiagram.writeLayoutIndex(folder.getAbsolutePath(), names);
+
+                    held.add(new java.io.RandomAccessFile(new File(folder, "config/gleisbild.cs2"), "r"));
+                });
+            }
+            finally
+            {
+                for (java.io.Closeable one : held) one.close();
+            }
+
+            assertTrue(LayoutDiagram.readLayoutIndexIds(folder.getAbsolutePath()).containsKey(renamed)
+                && pageFile(folder, renamed).isFile(), "the page listed has no file after the list would not go back");
+            assertTrue(pageFile(folder, page).isFile(), "precondition: the old file was not held");
+        }
+    }
+
+    /**
+     * A page renamed to another spelling of its name has it, though a `.renaming` file of that spelling was left there;
+     * that file may hold the only copy of a page, so it stays as it was.
+     *
+     * MUTATION: rename through a `.renaming` file in `LayoutDiagram.saveChanges`, as before, and this fails.
+     */
+    @Test
+    public void testANewSpellingNeitherNeedsNorTakesALeftOverFile() throws Exception
+    {
+        final support.SandboxedWindow opened = new support.SandboxedWindow();
+
+        try (AutoCloseable closing = opened::close)
+        {
+            final File folder = opened.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")))
+                .getFolder();
+            final org.traincontrol.marklin.MarklinControlStation model = support.TestStation.simulated();
+
+            final File leftOver = new File(folder, "config/gleisbilder/1 - MAIN.cs2.renaming");
+
+            java.nio.file.Files.write(leftOver.toPath(), new byte[] {1, 2, 3});
+
+            gesture(model, null, folder, "1 - Main", "1 - MAIN", "rename");
+
+            List<String> files = Arrays.asList(leftOver.getParentFile().list());
+
+            assertTrue(files.contains("1 - MAIN.cs2") && !files.contains("1 - Main.cs2"), "the page's file is not"
+                + " spelled as the page: " + files);
+            assertTrue(LayoutDiagram.readLayoutIndexIds(folder.getAbsolutePath()).containsKey("1 - MAIN"),
+                "the page list does not have the new spelling");
+            assertEquals(java.nio.file.Files.readAllBytes(leftOver.toPath()), new byte[] {1, 2, 3},
+                "the file left over was changed");
+        }
+    }
+
+    /** Makes the gesture with `held` open in another program's place; what its error says. */
+    private static String refused(org.traincontrol.marklin.MarklinControlStation model,
+        org.traincontrol.automationui.AutonomySession session, File folder, String page, String made, String gesture,
+        File held) throws Exception
+    {
+        try (java.io.RandomAccessFile holding = new java.io.RandomAccessFile(held, "r"))
+        {
+            gesture(model, session, folder, page, made, gesture);
+        }
+        catch (Exception refused)
+        {
+            return String.valueOf(refused.getMessage());
+        }
+
+        throw new AssertionError(gesture + " to " + made + " was no error with " + held.getName() + " held");
+    }
+
+    private static void gesture(org.traincontrol.marklin.MarklinControlStation model,
+        org.traincontrol.automationui.AutonomySession session, File folder, String page, String made, String gesture)
+        throws Exception
+    {
+        org.traincontrol.automationui.LayoutPageEdit.renameOrDuplicate(new ArrayList<>(model.getLayoutList()),
+            model.getLayout(page), folder.getAbsolutePath(), page, made, "rename".equals(gesture),
+            !"rename".equals(gesture), "add".equals(gesture), session, model, null);
+    }
+
+    private static File pageFile(File folder, String page)
+    {
+        return new File(folder, "config/gleisbilder/" + page + ".cs2");
+    }
+
+    private static List<LayoutDiagram> pagesOf(org.traincontrol.marklin.MarklinControlStation model)
+    {
+        List<LayoutDiagram> pages = new ArrayList<>();
+
+        for (String name : model.getLayoutList()) pages.add(model.getLayout(name));
+
+        return pages;
+    }
+
+    /** Where every arrow points, in memory. */
+    private static List<Integer> aimsOf(org.traincontrol.marklin.MarklinControlStation model)
+    {
+        List<Integer> aims = new ArrayList<>();
+
+        for (LayoutDiagram page : pagesOf(model))
+        {
+            for (LayoutDiagramComponent tile : page.getAll()) if (tile.isLink()) aims.add(tile.getRawAddress());
+        }
+
+        assertTrue(aims.size() > 2, "precondition: the layout has no arrows");
+
+        return aims;
     }
 
     /** The `.artikel` of the first `pfeil` tile in a page's file. */

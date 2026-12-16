@@ -83,22 +83,15 @@ public final class LayoutFileActions
     }
 
     /**
-     * Writes the page index and re-aims every arrow on the layout at the page it was aimed at, as a link tile holds a
-     * position in the name-sorted page list.  Delete and Combine go through here; Add, Duplicate and Rename go through
-     * `LayoutPageEdit`.  The order is taken from the pages this session holds, not the index file (FR-018).  `renamed`
-     * is old name to new name, or null (both callers pass null: a rename goes through `LayoutPageEdit`); `keepAbsent`
-     * is pages to hold in the index though they are not loaded (FR-018), or null.
-     *
-     * @throws java.io.IOException if the index cannot be written, which is the caller's to report
+     * Re-aims every arrow on the layout at the page it was aimed at once `gone` has left the page list, as a link tile
+     * holds a position in the name-sorted page list.  Every other page edit goes through `LayoutPageEdit`.
      */
-    void writeIndexAndKeepLinksAimed(List<String> layoutList, Map<String, String> renamed,
-        Collection<String> keepAbsent) throws IOException
+    private void keepLinksAimedWithout(LayoutDiagram gone, List<String> layoutList)
     {
-        // The rule is in LayoutDiagram, because LayoutPageEdit writes this index too.
-        for (LayoutDiagram changed : LayoutDiagram.writeIndexAndKeepLinksAimed(
-            this.ui.localLayoutPath(), layoutList, renamed, this.ui.pageIdFloor(), keepAbsent,
-            this.everyLoadedPage()))
+        for (LayoutDiagram changed : LayoutDiagram.repointLinksForNewOrder(this.everyLoadedPage(), layoutList, null))
         {
+            // A save would bring its file back
+            if (changed == gone) continue;
             try
             {
                 changed.saveChanges(null, false);
@@ -129,8 +122,14 @@ public final class LayoutFileActions
 
             if (keepAbsent == null) return;
 
-            // The page FIRST: deleteLayoutFile can fail, and then the setup must not be forgotten.
-            this.ui.getModel().getLayout(going).deleteLayoutFile();
+            layoutList.remove(going);
+
+            // The page FIRST: this can fail, and then the setup must not be forgotten.  No rename map: the deleted
+            // page's id is retired.
+            final LayoutDiagram gone = this.ui.getModel().getLayout(going);
+            gone.deleteLayoutFile(this.ui.localLayoutPath(), () -> LayoutDiagram.writeLayoutIndex(
+                this.ui.localLayoutPath(), layoutList, null, this.ui.pageIdFloor(), keepAbsent));
+            this.keepLinksAimedWithout(gone, layoutList);
 
             // Only a session already built and a setup already there: a save would create the folder and file.
             org.traincontrol.automationui.AutonomySession session = this.ui.autonomySession();
@@ -146,6 +145,17 @@ public final class LayoutFileActions
                 {
                     // Before forgetting the page, or the capture would write its settings back.
                     this.ui.captureRunningLayout();
+
+                    // The IDs just written: a page that shared the deleted one's may have a new one.  A page that was
+                    // not read stays out, as in `AutonomySession.open`.
+                    Map<String, Integer> written = LayoutDiagram.readLayoutIndexIds(this.ui.localLayoutPath());
+                    Map<String, String> ids = new java.util.LinkedHashMap<>();
+                    for (LayoutDiagram page : this.everyLoadedPage())
+                    {
+                        Integer id = page.isUnreadable() ? null : written.get(page.getName());
+                        if (id != null) ids.put(page.getName(), id.toString());
+                    }
+                    if (!ids.isEmpty()) session.getStore().pages().setPageIds(ids);
 
                     // The session's page list loses it too, or the reset below would write it back.
                     int forgotten = session.deletePage(going);
@@ -163,11 +173,6 @@ public final class LayoutFileActions
                 // The page is going either way; only the record of it is at risk
                 this.ui.getModel().log(e);
             }
-
-            layoutList.remove(going);
-
-            // No rename map: the deleted page's id is retired.
-            this.writeIndexAndKeepLinksAimed(layoutList, null, keepAbsent);
 
             this.ui.layoutEditingComplete(from == null ? null
                 : () -> from.arriveOn(String.valueOf(this.ui.shownPage())));
@@ -539,15 +544,10 @@ public final class LayoutFileActions
 
                 if (keepAbsent == null) return;
 
-                // Made as every other page is, by saving an existing one under a new name (the Duplicate Page call): a
-                // hand-built LayoutDiagram cannot save itself.
-                this.ui.getModel().getLayout(from).saveChanges(combined, true);
-
-                List<String> layoutList = this.ui.getModel().getLayoutList();
-
-                layoutList.add(combined);
-
-                writeIndexAndKeepLinksAimed(layoutList, null, keepAbsent);
+                // Made as Duplicate Page makes one, then filled below
+                LayoutPageEdit.renameOrDuplicate(this.ui.getModel().getLayoutList(),
+                    this.ui.getModel().getLayout(from), this.ui.localLayoutPath(), from, combined, false, true, false,
+                    this.ui.autonomySession(), this.ui.getModel(), keepAbsent);
 
                 // Excluded before the pages are re-read, so no build sees it as a page to walk.  Only a setup that
                 // already exists: the lazy getter would create one (and write setup.json) on a layout without

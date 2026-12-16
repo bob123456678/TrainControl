@@ -3843,6 +3843,80 @@ public class testTheImportDoorReadsAnOldFile
         return session;
     }
 
+    /**
+     * An import whose save fails says so once and does not say Imported, from an exported file and from an old one; the
+     * configuration is kept in memory, and the next import says Imported again (OB-617).
+     *
+     * MUTATION: show either message whatever `save()` answered, or the load's failure as well, and this fails.
+     */
+    @Test
+    public void testAnImportThatCannotBeSavedDoesNotSayImported() throws Exception
+    {
+        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
+
+        if (!System.getProperty("os.name", "").startsWith("Windows")) throw new SkipException(
+            "an open file refuses a write only on Windows");
+
+        String folderWas = TrainControlUI.getPrefs().get(TrainControlUI.LAST_USED_FOLDER, null);
+
+        final File bundle = File.createTempFile("tc-held-import", ".json");
+
+        try
+        {
+            onItsOwnWindow("live-snapshot", ui ->
+            {
+                AutonomySession session = ui.getAutonomySession();
+
+                java.nio.file.Files.write(bundle.toPath(), session.getStore().bundles().exportBundle(
+                    session.getStore().getActiveConfiguration()).toString().getBytes(
+                    java.nio.charset.StandardCharsets.UTF_8));
+
+                final File setup = (File) Reflect.method(session.getStore().getClass(), "setupFile")
+                    .invoke(session.getStore());
+
+                final String[] imported = {before(I18n.t("autosetup.ui.infoImported"), "{0}"),
+                    before(I18n.t("autosetup.ui.infoLegacyImported"), "{0}")};
+
+                final File[] files = {bundle, MT491};
+
+                for (int i = 0; i < files.length; i++)
+                {
+                    final String opening = imported[i], name = "OB-617 " + i;
+
+                    List<String> said;
+
+                    try (java.io.RandomAccessFile held = new java.io.RandomAccessFile(setup, "r"))
+                    {
+                        said = importFromTheMenu(ui, files[i], name);
+                    }
+
+                    assertFalse(said.stream().anyMatch(message -> message.startsWith(opening)), "an import that was not"
+                        + " saved said it was made: " + said);
+
+                    assertEquals(said.stream().filter(message -> message.contains(setup.getName())).count(), 1L,
+                        "the failed save was not said once: " + said);
+
+                    assertTrue(ui.getAutonomySession().getStore().getConfigurationNames().contains(name), "the import"
+                        + " was not kept in memory");
+
+                    said = importFromTheMenu(ui, files[i], name);
+
+                    assertTrue(said.stream().anyMatch(message -> message.startsWith(opening)), "an import that was saved"
+                        + " did not say so: " + said);
+
+                    assertTrue(new File(setup.getParentFile(), "configuration-" + name + ".json").isFile(),
+                        "the import was not written once the setup was let go");
+                }
+            });
+        }
+        finally
+        {
+            putTheFolderBack(folderWas);
+
+            java.nio.file.Files.deleteIfExists(bundle.toPath());
+        }
+    }
+
     static List<String> answeringYes(Runnable onTheEventThread) throws Exception
     {
         final List<String> asked = Collections.synchronizedList(new ArrayList<>());
