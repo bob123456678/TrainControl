@@ -769,6 +769,8 @@
         <test-one-class class="testTheFeaturesHoldTheirWindow"/>
         <test-one-class class="testTheLocomotiveFeaturesHoldTheirWindow"/>
         <test-one-class class="testTheArchitectureDocNamesEveryPackage"/>
+        <test-one-class class="testALaterSensorCountsTheTrain"/>
+        <test-one-class class="testALaterSensorClickedOnTheDiagram"/>
     </target>
     <target name="package-for-store" depends="jar">
         <property name="store.jar.name" value="TrainControl"/>

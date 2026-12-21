@@ -3,6 +3,7 @@ package org.traincontrol.automation;
 import org.traincontrol.base.Locomotive;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.Iterator;
 import java.util.LinkedHashMap;
 import java.util.LinkedList;
@@ -408,6 +409,46 @@ public final class Journeys
         if (!mayReverseAt(current) && !reversals.asksAbout(current)) return false;
 
         return reversals.shouldReverse(loc, current);
+    }
+
+    /**
+     * The sensors past point `i` a press counts the train at (FR-320), the k-th for point i + 1 + k (null: none, or
+     * named before): none while the option is off, and none past a point the journey may turn at.
+     */
+    private List<String> sensorsAhead(List<Edge> path, int i, Layout.ReversalPolicy reversals)
+    {
+        List<String> ahead = new ArrayList<>();
+        Set<String> named = new HashSet<>(Collections.singleton(path.get(i).getEnd().getS88()));
+
+        for (int j = i; Layout.COUNT_LATER_SENSORS && j < path.size() - 1 && !mayTurnHere(path.get(j).getEnd(), reversals);
+            j++)
+        {
+            String s88 = path.get(j + 1).getEnd().getS88();
+
+            ahead.add(s88 != null && named.add(s88) ? s88 : null);
+        }
+
+        return ahead;
+    }
+
+    /** Whether a journey could turn at this point, asked without asking the operator, who may not yet be asked. */
+    private boolean mayTurnHere(Point point, Layout.ReversalPolicy reversals)
+    {
+        return point.isReversing()
+            || reversals != null && reversals != Layout.ALWAYS_REVERSE && (mayReverseAt(point) || reversals.asksAbout(point));
+    }
+
+    /** Logs a press at point `to` counting points `from` up to it as passed, and returns `to`. */
+    private int countedAhead(List<Edge> path, int from, int to, Locomotive loc)
+    {
+        List<String> passed = new ArrayList<>();
+
+        for (Edge e : path.subList(from, to)) if (e.getEnd().getS88() != null) passed.add(e.getEnd().getS88());
+
+        owner.control.logf("autolayout.log.countedAtALaterSensor", loc.getName(), path.get(to).getEnd().getS88(),
+            String.join(", ", passed));
+
+        return to;
     }
 
     /**
@@ -897,6 +938,9 @@ public final class Journeys
         int pathRunTo = path.get(0).getLength();
         int headSeenAt = 0;
 
+        // The furthest point a later sensor's press counted the train at (FR-320): points up to it are not waited for.
+        int reachedBy = -1;
+
         for (int i = 0; i < path.size(); i++)
         {
             Point current = path.get(i).getEnd();
@@ -905,7 +949,7 @@ public final class Journeys
             boolean recordedAlready = false;
 
             // Whether this point's sensor answered for the head: the only proof of where the head is.
-            boolean seenHere = false;
+            boolean seenHere = i == reachedBy;
 
             if (i != path.size() - 1)
             {
@@ -927,7 +971,7 @@ public final class Journeys
                 }
 
                 // Intermediate points - wait for feedback to be triggered and to clear
-                if (current.hasS88() && owner.isCurrentLayout())
+                if (current.hasS88() && owner.isCurrentLayout() && i > reachedBy)
                 {
                     // Already occupied when its wait begins, the answer is no proof of where the head is.
                     boolean occupiedAlready = loc.isFeedbackSet(current.getS88()) && loc.getFeedbackState(current.getS88());
@@ -941,7 +985,10 @@ public final class Journeys
                     }
 
                     // With an advisory: the wait that means "a train was sent and has not got there".
-                    owner.runs().awaitTheSensor(loc, current.getS88(), stopsAtDispatch, setOffAt);
+                    int pressed = owner.runs().awaitTheSensor(loc, current.getS88(), stopsAtDispatch, setOffAt,
+                        sensorsAhead(path, i, reversals));
+
+                    if (pressed >= 0) reachedBy = countedAhead(path, i, i + 1 + pressed, loc);
 
                     // Seen here, unless the wait was given up or the sensor was occupied already; then the next sensor
                     // credits it.
@@ -1140,8 +1187,12 @@ public final class Journeys
                         simEpoch = owner.simAnnounce(current.getS88());
                     }
 
-                    // With an advisory - see the intermediate points above
-                    owner.runs().awaitTheSensor(loc, current.getS88(), stopsAtDispatch, setOffAt);
+                    // With an advisory - see the intermediate points above; not again for a press already counted.
+                    if (i > reachedBy)
+                    {
+                        owner.runs().awaitTheSensor(loc, current.getS88(), stopsAtDispatch, setOffAt,
+                            Collections.emptyList());
+                    }
 
                     if (owner.isSimulate())
                     {            

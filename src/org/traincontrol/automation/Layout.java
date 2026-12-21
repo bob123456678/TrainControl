@@ -57,6 +57,10 @@ public class Layout
     // "Path Integrity Validation" preference in the UI, but respected headless via this flag.  Default on.
     public static boolean PATH_INTEGRITY_VALIDATION = true;
 
+    // When true, a press of a later sensor on a train's route counts the train as having reached it (FR-320).  Tied to
+    // its preference in the UI; default off.
+    public static volatile boolean COUNT_LATER_SENSORS = false;
+
     // Failures are always logged; a UI popup comes once this many have accumulated, at most once per Layout.
     public static int PATH_VALIDATION_ALERT_THRESHOLD = 3;
 
