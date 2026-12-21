@@ -105,6 +105,7 @@ public class LayoutGrid
         final DiagramEditing editor, final Container container)
     {
         handle.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.MOVE_CURSOR));
+        if (handle != square) handle.putClientProperty(LayoutLabel.class, square);
 
         final java.awt.Point[] began = new java.awt.Point[1];
         final boolean[] dragging = new boolean[1];
@@ -1238,6 +1239,7 @@ public class LayoutGrid
 
                     // The squares its text runs on over keep their clicks
                     text.answerOnlyOver(outer);
+                    text.putClientProperty(LayoutLabel.class, outer);
 
                     container.add(text, gbc);
                     container.setComponentZOrder(text, 0);
