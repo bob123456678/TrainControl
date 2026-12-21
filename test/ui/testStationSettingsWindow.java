@@ -4438,11 +4438,12 @@ public class testStationSettingsWindow
     }
 
     /**
-     * The Information for line's pencil and X are padded and spaced as the Exit guard row's (MT-1164), and the pencil
-     * keeps its place as the X shows.
+     * The Information for line's pencil and X are padded and spaced as the Exit guard row's (MT-1164), and the last one
+     * showing ends at the table's right edge: the pencil with General, the X with a train, the pencil 10 px before it
+     * (OB-623).
      *
-     * MUTATION: give the line's pencil and X their own margins again in the `StationMatrixPanel` constructor, or add the
-     * X to `tools` itself rather than to its `room`, and this fails.
+     * MUTATION: give the line's pencil and X their own margins again in the `StationMatrixPanel` constructor, keep the
+     * X's room in `tools` while the X is hidden, or leave `backGap` hidden in `choose`, and this fails.
      */
     @Test(timeOut = 120000)
     public void testTheInformationLinesPencilAndXMatchTheGuardRows() throws Exception
@@ -4451,12 +4452,23 @@ public class testStationSettingsWindow
 
         try
         {
-            // A train chosen, so the X shows
             Object matrix = support.Reflect.get(StationSettingsWindow.class, window, "matrix");
             java.lang.reflect.Method choose = matrix.getClass().getDeclaredMethod("choose", List.class);
             choose.setAccessible(true);
             JComponent pick = StationDoors.part(window, "station.trainsForPick", JComponent.class);
-            int before = Components.onTheEventThread(() -> javax.swing.SwingUtilities.convertPoint(pick, 0, 0, window).x);
+            JComponent back = StationDoors.part(window, "station.trainsForBack", JComponent.class);
+            JComponent table = StationDoors.part(window, "station.matrix", JComponent.class);
+            // In the window: the pencil's right edge, the X's right edge, the table's right edge, the X's left edge
+            java.util.concurrent.Callable<int[]> edges = () -> new int[] {
+                javax.swing.SwingUtilities.convertPoint(pick, pick.getWidth(), 0, window).x,
+                javax.swing.SwingUtilities.convertPoint(back, back.getWidth(), 0, window).x,
+                javax.swing.SwingUtilities.convertPoint(table, table.getWidth(), 0, window).x,
+                javax.swing.SwingUtilities.convertPoint(back, 0, 0, window).x};
+            int[] general = Components.onTheEventThread(edges);
+
+            assertEquals(general[0], general[2], "with General the pencil does not end at the table's right edge");
+
+            // A train chosen, so the X shows
             List<String> measured = Components.onTheEventThread(() ->
             {
                 choose.invoke(matrix, java.util.Collections.singletonList("A"));
@@ -4473,9 +4485,11 @@ public class testStationSettingsWindow
                 return out;
             });
 
+            int[] chosen = Components.onTheEventThread(edges);
+
+            assertEquals(chosen[1], chosen[2], "with a train the X does not end at the table's right edge");
+            assertEquals(chosen[3] - chosen[0], 10, "with a train the pencil is not 10 px before the X");
             assertEquals(measured.get(0), measured.get(1), "the Information for line against the Exit guard row");
-            assertEquals((int) Components.onTheEventThread(() -> javax.swing.SwingUtilities.convertPoint(pick, 0, 0, window).x),
-                before, "the pencil moved as the X showed");
         }
         finally
         {
