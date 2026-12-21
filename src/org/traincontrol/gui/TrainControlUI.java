@@ -58,17 +58,20 @@ import java.util.List;
 import java.util.ListIterator;
 import java.util.Map;
 import java.util.Map.Entry;
+import java.util.Queue;
 import java.util.Set;
 import java.util.Timer;
 import java.util.TimerTask;
 import java.util.concurrent.Callable;
 import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.ConcurrentLinkedQueue;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BiConsumer;
 import java.util.function.Consumer;
 import java.util.function.Predicate;
 import java.util.prefs.Preferences;
@@ -2497,6 +2500,34 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         if (!enabled && KeyboardTab.getSelectedIndex() == 2) KeyboardTab.setSelectedIndex(0);
     }
 
+    /** The setup repairs asked and not yet made, in order. */
+    private static final Queue<Runnable> REPAIRS_ASKED = new ConcurrentLinkedQueue<>();
+
+    static
+    {
+        // A program may exit right after its change, before the event thread has made or finished the repair
+        Runtime.getRuntime().addShutdownHook(new Thread(TrainControlUI::makeTheRepairsAsked));
+    }
+
+    /** Makes a setup repair on the event thread, with the layout folder and the held one of now (OB-614). */
+    private void repairTheSetup(BiConsumer<String, String> repair)
+    {
+        String path = localLayoutPath(), held = heldLayoutFolder();
+        REPAIRS_ASKED.add(() -> repair.accept(path, held));
+        // Never waited for from another thread: a program may hold a lock the event thread wants
+        if (SwingUtilities.isEventDispatchThread()) makeTheRepairsAsked();
+        else SwingUtilities.invokeLater(TrainControlUI::makeTheRepairsAsked);
+    }
+
+    private static void makeTheRepairsAsked()
+    {
+        // Held through each repair, so an exit waits for one being written
+        synchronized (REPAIRS_ASKED)
+        {
+            for (Runnable next = REPAIRS_ASKED.poll(); next != null; next = REPAIRS_ASKED.poll()) next.run();
+        }
+    }
+
     /**
      * Follows a locomotive's new name into every autonomy configuration and saves, or a stale name invalidates the
      * layout.
@@ -2504,41 +2535,41 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     @Override
     public void autonomyLocomotiveRenamed(String from, String to)
     {
-        this.autonomyLifecycle.repairAutonomyLocomotive(from, to);
-
         // The direction this window remembers is keyed by name too; stale, the first direction command after a rename
-        // is swallowed.
+        // is swallowed.  At once: the station's thread reads it.
         Boolean was = this.diagramLocGestures.lastSeenDirection().remove(from);
 
         if (was != null && to != null) this.diagramLocGestures.lastSeenDirection().put(to, was);
 
-        if (turnsHeldByARoute.remove(from) && to != null) turnsHeldByARoute.add(to);
+        repairTheSetup((path, held) ->
+        {
+            this.autonomyLifecycle.repairAutonomyLocomotive(from, to, path, held);
+            if (turnsHeldByARoute.remove(from) && to != null) turnsHeldByARoute.add(to);
+        });
     }
 
     @Override
     public void autonomyLocomotiveDeleted(String name)
     {
-        this.autonomyLifecycle.repairAutonomyLocomotive(name, null);
-
-        // A stale entry would make a same-named locomotive's first direction message read as a change and flip its
-        // facing.
-        this.diagramLocGestures.lastSeenDirection().remove(name);
-
-        turnsHeldByARoute.remove(name);
+        // A null name: taken out rather than followed.  A stale direction would make a same-named locomotive's first
+        // direction message read as a change and flip its facing.
+        autonomyLocomotiveRenamed(name, null);
     }
 
     @Override
     public List<String> routeRenumbered(int from, int to)
     {
-        // The windows on the event thread: the API door calls from its own
-        Runnable windows = () ->
+        boolean posted = !SwingUtilities.isEventDispatchThread();
+        List<String> notWritten = new ArrayList<>();
+        repairTheSetup((path, held) ->
         {
             if (this.routeEditor != null) this.routeEditor.routeRenumbered(from, to);
             if (this.openEditor != null && this.openEditor.isDisplayable()) this.openEditor.routeRenumbered(from, to);
-        };
-        if (SwingUtilities.isEventDispatchThread()) windows.run();
-        else SwingUtilities.invokeLater(windows);
-        return this.autonomyLifecycle.repairAutonomyRoute(from, to);
+            notWritten.addAll(this.autonomyLifecycle.repairAutonomyRoute(from, to, path, held));
+            // Said here, as the caller has gone on without it
+            if (posted && !notWritten.isEmpty()) routeIdNotWritten(to, notWritten);
+        });
+        return posted ? Collections.emptyList() : notWritten;
     }
 
     @Override

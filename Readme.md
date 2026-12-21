@@ -497,6 +497,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where the reasons a train has nowhere to go could go away when the Auto tab was redrawn with the mouse resting on `No available paths.`, such as when `Return Home` ended.
         - Automation API
             - Fixed a bug where `Execute Timetable`, autonomy or a train sent by hand stopped with an error when a program that uses the Java API deleted a locomotive just as its journey was starting.
+            - Fixed a bug where the autonomy setup could keep a locomotive's old name, a deleted locomotive or a route's old ID when a program that uses the Java API renamed or deleted the locomotive, or changed the route's ID, just as you changed something in the autonomy editor.
             - Fixed a bug where a locomotive deleted by a program that uses the Java API was put back on its starting point, so the saved autonomy setup could not be loaded, when the trains were stopped just as its journey was starting.
             - Fixed a bug where each log line was printed several times, and closed windows were kept in memory, when a program that uses the Java API closed and reopened the connection more than once.
         - Central Station

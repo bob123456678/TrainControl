@@ -544,7 +544,8 @@ public final class AutonomyLifecycle
         return true;
     }
 
-    public void repairAutonomyLocomotive(String from, String to)
+    /** A rename, or a deletion with a null `to`, into the setup, open or on disk in the folder at `path` or `held`. */
+    public void repairAutonomyLocomotive(String from, String to, String path, String held)
     {
         // The session already built, not the lazy getter, which would create a setup out of nothing and then save it.
         AutonomySession session = run.autonomySession;
@@ -559,9 +560,6 @@ public final class AutonomyLifecycle
         // No session: repair the FILE without building one (OB-062), which would open pages, migrate and raise dialogs.
         if (session == null)
         {
-            String path = ui.localLayoutPath();
-            String held = ui.heldLayoutFolder();
-
             // A folder that would not read at the start (D224) owes it to every configuration, at its read
             if (held != null) new AutonomyCompanionStore(new File(held)).repairs().lacksAll(lacking, from, to);
             if (path == null || path.isEmpty()) return;
@@ -623,10 +621,9 @@ public final class AutonomyLifecycle
     }
 
     /** A route's new id into the setup's activation lists, open or on disk; the setup's folder if it kept the old id. */
-    public List<String> repairAutonomyRoute(int from, int to)
+    public List<String> repairAutonomyRoute(int from, int to, String path, String held)
     {
         AutonomySession session = run.autonomySession;
-        String path = ui.localLayoutPath(), held = ui.heldLayoutFolder();
         // A folder held at the start (D224) owes it to every configuration, at its read
         if (session == null && held != null) new AutonomyCompanionStore(new File(held)).repairs().lacks(lacking, null, from, to);
         try

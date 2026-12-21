@@ -56,7 +56,7 @@ public interface View
      *
      * @param from the old id
      * @param to the new id
-     * @return the setup's files that kept the old id
+     * @return the setup's files that kept the old id; empty off the event thread, where the window says them itself
      */
     public List<String> routeRenumbered(int from, int to);
 
