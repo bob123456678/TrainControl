@@ -1661,11 +1661,7 @@ public class testNoSetupEditDuringARun
     @Test
     public void testAProgramsStopAsReturnHomeClaimsTheRunIsObeyed() throws Exception
     {
-        onAnAnsweredWindow(ui ->
-        {
-            aTrainAwayFromHome(ui);
-            aProgramsStopInTheClaimsTurnIsObeyed(ui, "returnHomeButtonActionPerformed");
-        });
+        onAnAnsweredWindow(ui -> aProgramsStopInTheClaimsTurnIsObeyed(ui, "returnHomeButtonActionPerformed"));
     }
 
     /**
@@ -1737,7 +1733,8 @@ public class testNoSetupEditDuringARun
 
     /**
      * Presses `handler`, whose claim and offer share one turn of the event thread, and has a program ask for the stop
-     * in that turn: where the claim grays Start, before Graceful Stop is offered.
+     * in that turn: where the claim grays Start, before Graceful Stop is offered.  Return Home is given a train away
+     * from home to send.
      */
     private static void aProgramsStopInTheClaimsTurnIsObeyed(TrainControlUI ui, String handler) throws Exception
     {
@@ -1756,6 +1753,7 @@ public class testNoSetupEditDuringARun
             }
         };
 
+        if (handler.startsWith("returnHome")) aTrainAwayFromHome(ui);
         assertTrue(start.isEnabled(), "precondition: Start is grayed, so the claim cannot be found by its graying");
         start.addPropertyChangeListener("enabled", inTheGap);
         try
