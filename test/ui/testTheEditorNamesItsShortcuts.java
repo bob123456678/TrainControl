@@ -24,6 +24,7 @@ import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Components;
 import support.Display;
 import support.Reflect;
+import support.RestingPointer;
 import support.Teardown;
 
 /**
@@ -1712,7 +1713,6 @@ public class testTheEditorNamesItsShortcuts
 
             // TWO SQUARES PICKED, AND THE POINTER OVER A THIRD
             twoPickedAndAHoverBelow(track, gridField, x, y);
-            keepThePointerOn(track, x, y + 1);
 
             assertTrue(gripIsDrawn(gridField, track) && wearsTheHover(track, squareAt(gridField, track, x, y + 1)),
                 "precondition: before Control+K the selection's grip or the pointer's outline is not drawn");
@@ -1771,6 +1771,7 @@ public class testTheEditorNamesItsShortcuts
 
             // TWO SQUARES PICKED, AND THE POINTER OVER A THIRD
             twoPickedAndAHoverBelow(track, gridField, x, y);
+            RestingPointer.away(track);
 
             final javax.swing.JLabel over = squareAt(gridField, track, x, y + 1);
             final javax.swing.JLabel next = squareAt(gridField, track, x + 1, y + 1);
@@ -2926,7 +2927,6 @@ public class testTheEditorNamesItsShortcuts
             final int y = at[1];
 
             twoPickedAndAHoverBelow(track, gridField, x, y);
-            keepThePointerOn(track, x, y + 1);
 
             assertTrue(gripIsDrawn(gridField, track) && wearsTheHover(track, squareAt(gridField, track, x, y + 1)),
                 "precondition: before the undo the selection's grip or the pointer's outline is not drawn");
@@ -2964,6 +2964,8 @@ public class testTheEditorNamesItsShortcuts
     private static void twoPickedAndAHoverBelow(final LayoutEditor editor, final java.lang.reflect.Field gridField,
         final int x, final int y) throws Exception
     {
+        keepThePointerOn(editor, x, y + 1);
+
         SwingUtilities.invokeAndWait(() ->
         {
             try
