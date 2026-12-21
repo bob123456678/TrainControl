@@ -647,10 +647,9 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     public void testDeleteQueuedBehindEscapeDuringAGuardPickChangesNothing() throws Exception
     {
         TileKey square = aStationWithATrain();
-        final org.traincontrol.gui.layout.LayoutLabel label = labelAt(square);
-
         armTheGuardPick(square);
 
+        final org.traincontrol.gui.layout.LayoutLabel label = labelAt(square);
         String train = panel().locomotiveAt(square);
 
         // Both in one task, so Delete is handled before the guard window comes back
@@ -907,12 +906,13 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     /** The same, the pointer first leaving the squares for the panel beside them when `left`. */
     private List<String> keyOver(TileKey square, int key, int modifiers, boolean left) throws Exception
     {
-        final org.traincontrol.gui.layout.LayoutLabel label = labelAt(square);
-
         try (Answering answering = Answering.start(message -> null))
         {
             Components.onTheEventThread(() ->
             {
+                // Found in the same step too: a redraw leaves an earlier label on no square
+                org.traincontrol.gui.layout.LayoutLabel label = labelAt(square);
+
                 editor.receiveMoveEvent(new java.awt.event.MouseEvent(label, java.awt.event.MouseEvent.MOUSE_MOVED,
                     System.currentTimeMillis(), 0, 1, 1, 0, false), label);
 
