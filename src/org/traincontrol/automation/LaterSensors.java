@@ -16,7 +16,7 @@ final class LaterSensors
 {
     // What `held` answers besides a point: every press was let go, and the next sensor answered
     static final int NONE = -2, NEXT = -1;
-    // The rails back a train with a length may lie where the track's is unknown (behaviour/tail.md 5d)
+    // The rails back a train may lie on unmeasured track (behaviour/tail.md 5d)
     private static final int RAILS_BACK = 4;
     private final Locomotive loc;
     /** In milliseconds; the unit test sets it. */
@@ -41,7 +41,7 @@ final class LaterSensors
     LaterSensors(Layout rail, Edge out, Locomotive loc, Integer length)
     {
         this.loc = loc;
-        // With no length, only the start's own: no guess at how far back it reaches (Adam, D516)
+        // No length, no guess (Adam, D516)
         if (length == null || length <= 0) under.add(out.getStart().getS88());
         else lieOver(rail, out.getStart(), tileBeside(out, out.getStart()), length * RAILS_BACK, length, new HashMap<>());
     }
