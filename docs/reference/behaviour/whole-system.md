@@ -270,7 +270,7 @@ begins is given back unrun, a hand send is refused with the reason in the log, a
 Journeys already under way carry on. The hold ends once TCP is back. When it is not, and UDP takes over for the rest of
 the session, the hold lasts until the station has answered on UDP and its sensors have been asked again (OB-625, D509 A):
 an answer is a frame with the response bit from the station's own address, received after UDP took over, and the sensors'
-two passes end about 2 s later at most, answered or not. TrainControl pings every 6 s when no window does. A station that
+two passes end about 2 s later, a little more with many sensors, answered or not. TrainControl pings every 6 s when no window does. A station that
 never answers holds new trips until TrainControl is restarted; Stop, Power Off and every other command still go out. Once
 the hold has ended a later silence does not start it again. A CS2, a CS3 on UDP from the start and a simulation are never
 held. A hung connection, one that has answered nothing for 3 s since a command was sent, is held only once it is found,

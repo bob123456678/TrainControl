@@ -308,6 +308,7 @@ public class testAutonomyRidesOutADroppedConnection
                 fromTheStation(PING_ANSWER);
                 assertTrue(until(() -> !model.isReplacingConnection(), 5000), "the hold never ended: " + texts());
                 assertTrue(confirming.get(), "the first answer was delivered as an event a route may fire on");
+                assertTrue(until(() -> !proxy.isConfirming(), 5000), "S88 routes stayed held after the sensors were asked");
             });
         }
     }
