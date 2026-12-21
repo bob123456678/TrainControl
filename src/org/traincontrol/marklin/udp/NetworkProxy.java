@@ -559,7 +559,7 @@ public class NetworkProxy
         return this.tcp != null && !this.replacing;
     }
 
-    /** Whether a lost connection is made good, but the station's answer over UDP, or its sensors, are awaited (OB-625). */
+    /** Whether a lost connection was replaced, but the station's answer over UDP, or its sensors, are awaited (OB-625). */
     public boolean isAwaitingTheStation()
     {
         return this.unheard;
