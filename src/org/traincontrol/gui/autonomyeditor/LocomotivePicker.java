@@ -207,10 +207,13 @@ final class LocomotivePicker extends JPanel
         return this;
     }
 
-    /** The strip the shortcut buttons sit on, whose spacing a test measures. */
+    /** The strip the shortcut buttons sit on, whose spacing a test measures; the first in line with the list (MT-1213). */
     static JPanel shortcutRow()
     {
-        return new JPanel(new FlowLayout(FlowLayout.LEFT, SHORTCUT_GAP, 0));
+        JPanel row = new JPanel(new FlowLayout(FlowLayout.LEFT, SHORTCUT_GAP, 0));
+        // FlowLayout puts its gap before the first button too
+        row.setBorder(BorderFactory.createEmptyBorder(0, -SHORTCUT_GAP, 0, 0));
+        return row;
     }
 
     private static JPanel findRow(JTextField field, Runnable typed)
