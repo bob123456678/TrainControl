@@ -492,6 +492,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where `Clear All Track Lengths` and the items like it did nothing after you answered `Yes` when you chose one just as another page was opening in the autonomy editor.
             - Fixed a bug where a message said the configuration was imported, although it could not be saved, when you imported a configuration from the `Autonomy` menu.
             - Fixed a bug where Ctrl+H, Ctrl+S, Ctrl+E and the other keys for the square under the mouse did nothing, or used another square, when the diagram had been redrawn or scrolled and the mouse had not moved in the autonomy editor.
+            - Fixed a bug where Ctrl+V, Ctrl+X, Ctrl+C, Ctrl+R, Ctrl+T, Ctrl+A and Delete used another square than the one under the mouse, when the diagram had been redrawn or scrolled and the mouse had not moved, or the mouse had left the diagram, in the track diagram editor.
             - Fixed a bug where changes you had saved in the autonomy editor could be lost when you opened it right after closing the track diagram editor just as another page was opening.
             - Fixed a bug where the reasons a train has nowhere to go did not show until you moved the mouse again, when you stopped it on `No available paths.` before they were ready on the Auto tab.
             - Fixed a bug where the reasons a train has nowhere to go could go away when the Auto tab was redrawn with the mouse resting on `No available paths.`, such as when `Return Home` ended.

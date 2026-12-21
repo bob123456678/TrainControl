@@ -45,6 +45,7 @@ import support.Display;
 import support.Mouse;
 import support.Narrowed;
 import support.Reflect;
+import support.RestingPointer;
 import support.Settle;
 import support.Teardown;
 
@@ -798,7 +799,7 @@ public class testTheTrackEditorByHand
         LayoutEditor editor = open();
         int was = editor.getMarklinLayout().getComponent(SWITCH_X, SWITCH_Y).getLogicalAddress();
 
-        Mouse.enter(square(editor, SWITCH_X, SWITCH_Y));
+        Components.onTheEventThread(() -> { RestingPointer.on(editor, square(editor, SWITCH_X, SWITCH_Y)); return null; });
         key(editor, KeyEvent.VK_A, true);
         given("77", field -> field.dispatchEvent(new KeyEvent(field, KeyEvent.KEY_PRESSED, System.currentTimeMillis(), 0,
             KeyEvent.VK_ESCAPE, KeyEvent.CHAR_UNDEFINED)));

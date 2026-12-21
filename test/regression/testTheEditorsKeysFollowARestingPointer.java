@@ -4,10 +4,15 @@ import java.awt.Component;
 import java.awt.Point;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
+import java.awt.event.MouseEvent;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Predicate;
 import javax.swing.JScrollPane;
 import javax.swing.JViewport;
@@ -38,8 +43,9 @@ import support.Reflect;
 import support.RestingPointer;
 
 /**
- * The autonomy editor's keys act on the square really under a resting pointer once the page is redrawn or scrolled under
- * it (OB-626), and never on one the pointer has left.  On the frozen railway, the pointer a `support.RestingPointer`.
+ * The autonomy editor's and the track diagram editor's keys act on the square really under a resting pointer once the page
+ * is redrawn or scrolled under it (OB-626, OB-628), and never on one the pointer has left.  On the frozen railway, the
+ * pointer a `support.RestingPointer`.
  *
  * @author Adam
  */
@@ -82,6 +88,9 @@ public class testTheEditorsKeysFollowARestingPointer
     public void closeTheEditor() throws Exception
     {
         if (editor != null && LayoutGrid.showGrid() != gridWas) controlK();
+
+        // The track editor's edits are made to the railway's own page: taken back for the next claim
+        while (editor != null && !editor.isAutonomyMode() && editor.canUndo()) press(KeyEvent.VK_Z, true);
 
         support.FrozenEditor.dispose(editor);
         editor = null;
@@ -401,6 +410,424 @@ public class testTheEditorsKeysFollowARestingPointer
         }
     }
 
+    // ------------------------------------------------------------------------------------------------ the track editor
+
+    /**
+     * In the track editor, Control+K and then Control+R and Delete without a move: each changes the square that came under
+     * the pointer and no other, and that square wears the blue outline.  Both ways, on and off.
+     *
+     * MUTATION: hover in `askWhereThePointerIs` in the autonomy editor only, and the square the pointer left is changed.
+     */
+    @Test(timeOut = 180000)
+    public void testInTheTrackEditorAfterControlKTheKeysChangeTheSquareUnderThePointer() throws Exception
+    {
+        openTheTrackEditor();
+
+        TileKey square = inView(this::turns);
+
+        for (int turn = 0; turn < 2; turn++)
+        {
+            controlK();
+
+            Point then = middleOf(square);
+
+            controlK();
+            restAt(then);
+
+            assertNotEquals(hovered(), square, "precondition: Control+K moves no square");
+
+            Map<TileKey, String> before = drawn();
+
+            controlK();
+
+            assertEquals(outlined(), Collections.singletonList(square), "after Control+K the outline is not on the square"
+                + " under the pointer");
+
+            press(KeyEvent.VK_R, true);
+
+            assertEquals(changedSince(before), Collections.singleton(square), "Control+R after Control+K");
+            assertEquals(outlined(), Collections.singletonList(square), "the turn's redraw moved the outline");
+
+            press(KeyEvent.VK_DELETE, false);
+
+            assertEquals(changedSince(before), Collections.singleton(square), "Delete after Control+K");
+            assertNull(componentAt(square), "Delete after Control+K left the square under the pointer");
+
+            press(KeyEvent.VK_Z, true);
+            press(KeyEvent.VK_Z, true);
+
+            assertEquals(changedSince(before), Collections.emptySet(), "precondition: the edits were not taken back");
+            assertEquals(outlined(), Collections.singletonList(square), "an undo moved the outline");
+        }
+    }
+
+    /**
+     * In the track editor, a scroll and then Control+R without a move turns the square that came under the pointer, which
+     * wears the blue outline, and not the one that scrolled away.
+     *
+     * MUTATION: ask in the viewport's change listener in the autonomy editor only.
+     */
+    @Test(timeOut = 120000)
+    public void testInTheTrackEditorAfterAScrollTheKeysChangeTheSquareUnderThePointer() throws Exception
+    {
+        openTheTrackEditor();
+        makeRoomToScroll();
+
+        TileKey square = inView(tile -> turns(tile) && turns(right(tile)));
+        Map<TileKey, String> before = drawn();
+
+        restOn(square);
+        scroll();
+
+        assertEquals(outlined(), Collections.singletonList(right(square)), "after a scroll the outline is on another square");
+
+        press(KeyEvent.VK_R, true);
+
+        assertEquals(changedSince(before), Collections.singleton(right(square)), "Control+R after a scroll");
+        assertEquals(afterAMove(), right(square), "precondition: the pointer is on another square");
+    }
+
+    /**
+     * In the track editor, squares copied, then a scroll and Control+V without a move: the scroll pastes nothing and lets
+     * go of nothing, and the copy lands with its corner on the square that came under the pointer.  Select Everything
+     * stays picked through a scroll too.
+     *
+     * MUTATION: as the scroll claim's, and the copy lands where the pointer was.
+     */
+    @Test(timeOut = 120000)
+    public void testInTheTrackEditorACopySurvivesAScrollAndLandsUnderThePointer() throws Exception
+    {
+        openTheTrackEditor();
+        makeRoomToScroll();
+
+        TileKey first = inView(tile -> turns(tile) && turns(right(tile)));
+        TileKey blank = inView(tile -> !tile.equals(first) && componentAt(right(tile)) == null
+            && componentAt(right(right(tile))) == null);
+        Map<TileKey, String> before = drawn();
+
+        pick(first, right(first));
+        press(KeyEvent.VK_C, true);
+        restOn(blank);
+        scroll();
+
+        assertEquals(changedSince(before), Collections.emptySet(), "the scroll itself changed the page");
+        assertEquals(editor.getSelection().size(), 2, "the scroll let go of the picked squares");
+
+        press(KeyEvent.VK_V, true);
+
+        assertEquals(changedSince(before), new HashSet<>(Arrays.asList(right(blank), right(right(blank)))),
+            "Control+V after a scroll pasted elsewhere");
+        assertEquals(drawn().get(right(blank)), before.get(first), "Control+V after a scroll pasted something else");
+
+        Components.onTheEventThread(() ->
+        {
+            Object ops = Reflect.get(LayoutEditor.class, editor, "selectionOps");
+            Reflect.call(ops.getClass(), ops, "selectAll");
+            return null;
+        });
+
+        int all = editor.getSelection().size();
+
+        scroll();
+
+        assertEquals(editor.getSelection().size(), all, "a scroll let go of squares Select Everything picked");
+    }
+
+    /**
+     * In the track editor, a square dragged and then a box, each with the page scrolled before the button goes up: the
+     * scroll drops, picks and ends nothing, and the button's release acts on the square then under the pointer.
+     *
+     * MUTATION: end the drag in `askWhereThePointerIs`, and the scroll drops the square.
+     */
+    @Test(timeOut = 120000)
+    public void testInTheTrackEditorADragSurvivesAScroll() throws Exception
+    {
+        openTheTrackEditor();
+        makeRoomToScroll();
+
+        TileKey from = inView(this::turns);
+        TileKey over = inView(tile -> !tile.equals(from) && componentAt(right(tile)) == null);
+        Map<TileKey, String> before = drawn();
+
+        LayoutLabel held = drag(from, over, 0);
+
+        scroll();
+
+        assertEquals(changedSince(before), Collections.emptySet(), "the scroll itself dropped the dragged square");
+        assertEquals(outlined(), Collections.singletonList(right(over)), "the outline is not where the square would land");
+
+        release(held);
+
+        assertEquals(changedSince(before), new HashSet<>(Arrays.asList(from, right(over))), "the release after a scroll");
+        assertEquals(drawn().get(right(over)), before.get(from), "the release after a scroll put something else down");
+
+        press(KeyEvent.VK_Z, true);
+        scrollBack();
+
+        held = drag(from, over, InputEvent.SHIFT_DOWN_MASK);
+
+        scroll();
+
+        assertTrue(editor.getSelection().isEmpty(), "the scroll itself picked the squares of the box");
+
+        release(held);
+
+        assertTrue(editor.getSelection().contains(from.getX(), from.getY())
+            && editor.getSelection().contains(over.getX() + 1, over.getY()), "the box did not reach from the square it"
+            + " began on to the one under the pointer");
+        assertEquals(changedSince(before), Collections.emptySet(), "the box changed the page");
+    }
+
+    /**
+     * In the track editor, a text held where it lies: its picture covers the square under the pointer, and after a scroll
+     * within the square and the button's release, Delete still takes it.
+     *
+     * MUTATION: drop `this.dragSource == null` from `askWhereThePointerIs`, and Delete does nothing.
+     */
+    @Test(timeOut = 120000)
+    public void testInTheTrackEditorAHeldTextKeepsItsSquareThroughAScroll() throws Exception
+    {
+        openTheTrackEditor();
+        makeRoomToScroll();
+
+        showTheTexts();
+
+        TileKey text = Components.onTheEventThread(() ->
+        {
+            for (org.traincontrol.base.LayoutDiagramComponent c : editor.getMarklinLayout().getAll())
+            {
+                TileKey each = new TileKey(PAGE, c.getX(), c.getY());
+                LayoutLabel drawn = grid().getValueAt(c.getX(), c.getY());
+
+                if (c.isText()) drawn.scrollRectToVisible(new java.awt.Rectangle(drawn.getSize()));
+                if (c.isText() && grid().getContainer().isAncestorOf(editor.findComponentAt(middleOf(each)))) return each;
+            }
+
+            throw new AssertionError("precondition: no text in view on " + PAGE);
+        });
+
+        LayoutLabel held = drag(text, text, 0);
+
+        assertNotNull(Reflect.get(LayoutEditor.class, editor, "captionGhost"), "precondition: the text is not held");
+        assertNotEquals(editor.findComponentAt(resting).getParent(), grid().getContainer(), "precondition: the text's"
+            + " picture is not under the pointer");
+
+        Components.onTheEventThread(() ->
+        {
+            Point from = view.getViewPosition();
+            view.setViewPosition(new Point(from.x + (from.x < 5 ? 5 : -5), from.y));
+            assertNotEquals(view.getViewPosition(), from, "precondition: the page did not scroll");
+            return null;
+        });
+        Components.settle();
+
+        release(held);
+
+        assertNotNull(componentAt(text), "precondition: the text let go of where it lies went");
+
+        press(KeyEvent.VK_DELETE, false);
+
+        assertNull(componentAt(text), "Delete did nothing over a text held through a scroll and let go of");
+    }
+
+    /**
+     * In the track editor with the pointer gone from the squares (over another window, or outside), a redraw, a scroll or
+     * a plain exit leaves no outline, and Delete, Control+R, X, C and V change nothing.
+     *
+     * MUTATION: have the keys ask `getLastHoveredLabel`, and the square the pointer left is changed.
+     */
+    @Test(timeOut = 120000)
+    public void testInTheTrackEditorThePointerElsewhereLeavesTheKeysNothing() throws Exception
+    {
+        openTheTrackEditor();
+        makeRoomToScroll();
+
+        TileKey square = inView(this::turns);
+        Map<TileKey, String> before = drawn();
+
+        for (String how : new String[] {"a redraw", "a scroll", "an exit"})
+        {
+            restOn(square);
+
+            LayoutLabel left = Components.onTheEventThread(() -> grid().getValueAt(square.getX(), square.getY()));
+
+            Components.onTheEventThread(() -> { RestingPointer.away(editor); return null; });
+
+            if ("a redraw".equals(how)) redraw();
+            else if ("a scroll".equals(how)) scroll();
+            else Components.onTheEventThread(() ->
+            {
+                editor.receiveExitEvent(new MouseEvent(left, MouseEvent.MOUSE_EXITED, 0L, 0, -5000, 0, 0, false), left);
+                return null;
+            });
+
+            Components.settle();
+
+            assertEquals(outlined(), Collections.emptyList(), how + " with the pointer elsewhere left an outline");
+
+            for (int key : new int[] {KeyEvent.VK_DELETE, KeyEvent.VK_R, KeyEvent.VK_C, KeyEvent.VK_X, KeyEvent.VK_V})
+            {
+                press(key, key != KeyEvent.VK_DELETE);
+
+                assertEquals(changedSince(before), Collections.emptySet(), KeyEvent.getKeyText(key) + " after " + how
+                    + " with the pointer elsewhere");
+                assertFalse(editor.hasToolFlag(), KeyEvent.getKeyText(key) + " after " + how + " with the pointer elsewhere"
+                    + " picked a square up");
+            }
+
+            scrollBack();
+        }
+    }
+
+    /**
+     * In the track editor, at every place in view, on a square, an address, a text or the edge, at both sizes: the square a
+     * redraw or a scroll names is the one a move there names.
+     *
+     * MUTATION: have `squareAt` take a tile's text for the end of the squares, or count the padding as a square.
+     */
+    @Test(timeOut = 180000)
+    public void testInTheTrackEditorTheSquareIsTheOneAMoveNamesEverywhere() throws Exception
+    {
+        openTheTrackEditor();
+        showTheTexts();
+        Components.onTheEventThread(() -> { editor.toggleAddresses(); return null; });
+
+        try
+        {
+            for (int size : new int[] {30, 60})
+            {
+                Components.onTheEventThread(() -> { Reflect.set(LayoutEditor.class, editor, "size", size); return null; });
+                redraw();
+
+                Set<TileKey> named = Components.onTheEventThread(this::namedAsAMoveDoes);
+
+                assertTrue(named.size() > 50, "precondition: only " + named.size() + " squares in view at size " + size);
+            }
+        }
+        finally
+        {
+            Components.onTheEventThread(() -> { editor.toggleAddresses(); return null; });
+        }
+    }
+
+    /** The squares named at every fifth pixel of the page in view, each checked against a move there. */
+    private Set<TileKey> namedAsAMoveDoes() throws Exception
+    {
+        java.awt.Rectangle seen = grid().getContainer().getVisibleRect();
+        Set<TileKey> out = new HashSet<>();
+
+        for (int i = 0; i < seen.width / 5 * (seen.height / 5); i++)
+        {
+            Point place = new Point(seen.x + i % (seen.width / 5) * 5, seen.y + i / (seen.width / 5) * 5);
+
+            RestingPointer.at(editor, javax.swing.SwingUtilities.convertPoint(grid().getContainer(), place, editor));
+
+            TileKey moved = hovered();
+
+            Reflect.set(LayoutEditor.class, editor, "lastHoveredX", -1);
+            Reflect.call(LayoutEditor.class, editor, "askWhereThePointerIs");
+
+            assertEquals(hovered(), moved, "at " + place + " a redraw names another square than a move");
+
+            if (moved != null) out.add(moved);
+        }
+
+        return out;
+    }
+
+    /** The track diagram editor on the same page, in place of the autonomy editor. */
+    private void openTheTrackEditor() throws Exception
+    {
+        support.FrozenEditor.dispose(editor);
+        panel = null;
+        editor = frozen.render(frozen.pageOrFail(PAGE), false);
+        Components.settle();
+    }
+
+    /** Text Labels on, or no text is drawn over the squares. */
+    private void showTheTexts()
+    {
+        if (editor.getMarklinLayout().getEditHideText()) Components.onTheEventThread(() -> { editor.toggleText(); return null; });
+
+        Components.settle();
+    }
+
+    private org.traincontrol.base.LayoutDiagramComponent componentAt(TileKey square)
+    {
+        return editor.getMarklinLayout().getComponent(square.getX(), square.getY());
+    }
+
+    private boolean turns(TileKey square)
+    {
+        return componentAt(square) != null && componentAt(square).getNumOrientations() > 1;
+    }
+
+    private static TileKey right(TileKey square)
+    {
+        return new TileKey(square.getPage(), square.getX() + 1, square.getY());
+    }
+
+    /** What stands on each square of the page and how it lies. */
+    private Map<TileKey, String> drawn()
+    {
+        Map<TileKey, String> out = new HashMap<>();
+
+        for (org.traincontrol.base.LayoutDiagramComponent c : editor.getMarklinLayout().getAll())
+        {
+            out.put(new TileKey(PAGE, c.getX(), c.getY()), c.getType() + " " + c.getOrientation());
+        }
+
+        return out;
+    }
+
+    /** The squares that stand otherwise than they did. */
+    private Set<TileKey> changedSince(Map<TileKey, String> before)
+    {
+        Map<TileKey, String> now = drawn();
+        Set<TileKey> out = new HashSet<>(before.keySet());
+
+        out.addAll(now.keySet());
+        out.removeIf(each -> java.util.Objects.equals(before.get(each), now.get(each)));
+
+        return out;
+    }
+
+    private void pick(TileKey... squares)
+    {
+        Components.onTheEventThread(() ->
+        {
+            for (TileKey each : squares) editor.getSelection().toggle(each.getX(), each.getY());
+            return null;
+        });
+    }
+
+    /** The button pressed on one square and the pointer taken onto another, held there; the label pressed. */
+    private LayoutLabel drag(TileKey from, TileKey to, int modifiers) throws Exception
+    {
+        restOn(from);
+
+        LayoutLabel pressed = Components.onTheEventThread(() -> grid().getValueAt(from.getX(), from.getY()));
+
+        Components.onTheEventThread(() -> { editor.beginDrag(button(pressed, MouseEvent.MOUSE_PRESSED, modifiers), pressed); return null; });
+        restOn(to);
+        Components.onTheEventThread(() -> { editor.updateDrag(button(pressed, MouseEvent.MOUSE_DRAGGED, modifiers), pressed); return null; });
+        Components.settle();
+
+        return pressed;
+    }
+
+    /** The button let go of where the pointer rests: the release goes to the square pressed. */
+    private void release(LayoutLabel pressed)
+    {
+        Components.onTheEventThread(() -> { editor.endDrag(button(pressed, MouseEvent.MOUSE_RELEASED, 0), pressed); return null; });
+        Components.settle();
+    }
+
+    private static MouseEvent button(LayoutLabel on, int id, int modifiers)
+    {
+        return new MouseEvent(on, id, 0L, modifiers | InputEvent.BUTTON1_DOWN_MASK, 3, 3, 1, false, MouseEvent.BUTTON1);
+    }
+
     // ------------------------------------------------------------------------------------------------ the doors
 
     private void controlK()
@@ -435,15 +862,23 @@ public class testTheEditorsKeysFollowARestingPointer
         Components.settle();
     }
 
-    /** Down by more than a square. */
+    /** By more than a square: down, or in the track editor, whose palette keeps the view tall, to the right. */
     private void scroll()
     {
         Point from = Components.onTheEventThread(view::getViewPosition);
 
-        Components.onTheEventThread(() -> { view.setViewPosition(new Point(from.x, from.y + 40)); return null; });
+        Components.onTheEventThread(() -> { view.setViewPosition(editor.isAutonomyMode() ? new Point(from.x, from.y + 40) : new Point(from.x + 40, from.y)); return null; });
         Components.settle();
 
         assertNotEquals(Components.onTheEventThread(view::getViewPosition), from, "precondition: the page did not scroll");
+    }
+
+    /** The page back where it was, the pointer in the window's corner. */
+    private void scrollBack()
+    {
+        restAt(new Point(1, 1));
+        Components.onTheEventThread(() -> { view.setViewPosition(new Point(0, 0)); return null; });
+        Components.settle();
     }
 
     /** What this asks, each question canceled. */
@@ -542,7 +977,14 @@ public class testTheEditorsKeysFollowARestingPointer
 
     private TileKey hovered()
     {
-        return Components.onTheEventThread(editor::hoveredSquare);
+        return Components.onTheEventThread(() ->
+        {
+            if (editor.isAutonomyMode()) return editor.hoveredSquare();
+
+            int x = (int) Reflect.get(LayoutEditor.class, editor, "lastHoveredX");
+
+            return x < 0 || !(boolean) Reflect.get(LayoutEditor.class, editor, "pointerOnGrid") ? null : new TileKey(PAGE, x, (int) Reflect.get(LayoutEditor.class, editor, "lastHoveredY"));
+        });
     }
 
     private TileKey keyOf(LayoutLabel label)
