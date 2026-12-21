@@ -534,6 +534,40 @@ public class testTheEditorsKeysFollowARestingPointer
     }
 
     /**
+     * In the track editor, one square copied, then cut, each followed by a scroll and Control+V without a move: the scroll
+     * puts nothing down, and the square lands on the one that came under the pointer.
+     *
+     * MUTATION: drop any of the three keys' calls for the square under the pointer.
+     */
+    @Test(timeOut = 120000)
+    public void testInTheTrackEditorOneSquareHeldLandsUnderThePointerAfterAScroll() throws Exception
+    {
+        openTheTrackEditor();
+        makeRoomToScroll();
+
+        Map<TileKey, String> before = drawn();
+        TileKey square = inView(tile -> turns(tile) && !before.get(tile).equals(before.get(right(tile))));
+
+        for (int key : new int[] {KeyEvent.VK_C, KeyEvent.VK_X})
+        {
+            restOn(square);
+            press(key, true);
+            scroll();
+
+            assertEquals(changedSince(before), Collections.emptySet(), "the scroll itself put the held square down");
+
+            press(KeyEvent.VK_V, true);
+
+            assertEquals(changedSince(before), new HashSet<>(key == KeyEvent.VK_C ? Arrays.asList(right(square))
+                : Arrays.asList(square, right(square))), "Control+" + KeyEvent.getKeyText(key) + ", a scroll, Control+V");
+            assertEquals(drawn().get(right(square)), before.get(square), "Control+V put something else down");
+
+            press(KeyEvent.VK_Z, true);
+            scrollBack();
+        }
+    }
+
+    /**
      * In the track editor, a square dragged and then a box, each with the page scrolled before the button goes up: the
      * scroll drops, picks and ends nothing, and the button's release acts on the square then under the pointer.
      *
