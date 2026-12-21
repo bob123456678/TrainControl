@@ -15434,11 +15434,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     {
         // A run claimed before its Graceful Stop is offered: the offer presses it (OB-615); asked before the button
         final Layout railway = this.model == null ? null : this.model.getAutoLayoutIfLoaded();
-        if (railway != null && railway.isAutoRunning() && this.offer.compareAndSet(1, 2))
-        {
-            autonomyLifecycle.run().setStopRequested(true);
-            return;
-        }
+        if (railway != null && railway.isAutoRunning() && this.offer.compareAndSet(1, 2)) return;
         if (this.gracefulStop.isEnabled())
         {
             gracefulStopActionPerformed(null);

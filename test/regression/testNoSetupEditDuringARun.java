@@ -2223,6 +2223,31 @@ public class testNoSetupEditDuringARun
         });
     }
 
+    /**
+     * A press refused where another door claimed the railway first leaves nothing waiting for its offer: a program's
+     * stop asked after it is answered as before, not kept for an offer that never comes (OB-615).
+     *
+     * MUTATION: drop either `this.offer.set(0)` after a refused claim.
+     */
+    @Test
+    public void testAProgramsStopAfterARefusedPressIsAnsweredAsBefore() throws Exception
+    {
+        onAPoweredWindow(ui ->
+        {
+            final String nothing = I18n.t("autolayout.ui.errorNoAutonomyToStop");
+
+            refusedAsAnotherDoorClaims(ui, "startAutonomyActionPerformed",
+                I18n.t("autolayout.ui.infoWaitForActiveLocomotivesToStop"), false);
+            assertEquals(aProgramAsksTheStop(ui), nothing, "a stop asked after a refused Start was kept for its offer");
+
+            ui.getModel().getAutoLayout().stopLocomotives();
+            refusedAsAnotherDoorClaims(ui, "executeTimetableActionPerformed",
+                I18n.t("autolayout.ui.errorWaitForActiveLocomotivesToStop"), false);
+            assertEquals(aProgramAsksTheStop(ui), nothing, "a stop asked after a refused Execute Timetable was kept for"
+                + " its offer");
+        });
+    }
+
     /** Answers yes to every dialog until `going` is lowered, the conditional routes' warning counted as shown. */
     static List<String> answeringAll(TrainControlUI ui, java.util.concurrent.atomic.AtomicBoolean going)
         throws ReflectiveOperationException
