@@ -804,9 +804,7 @@ public class testCancelingASync
                 pressTheSwitch(ui, null);
                 assertTrue(arrived.await(30, TimeUnit.SECONDS), "the Retry never asked the station: " + answering.asked());
 
-                AbstractButton cancel = Components.withText(showing(), I18n.t("ui.cancel"));
-                assertTrue(Components.waitFor(cancel::isEnabled, 5000), "precondition: Cancel is offered");
-                Components.press(cancel);
+                pressCancel();
                 assertTrue(Components.waitFor(() -> answering.asked().contains(notSwitched), 10000),
                     "precondition: the canceled Retry did not say so: " + answering.asked());
                 stopHanging();
@@ -929,9 +927,7 @@ public class testCancelingASync
                 hang(DEVICE);
                 pressTheItem(ui);
                 assertTrue(arrived.await(30, TimeUnit.SECONDS), "the switch never asked the station");
-                AbstractButton cancel = Components.withText(showing(), I18n.t("ui.cancel"));
-                assertTrue(Components.waitFor(cancel::isEnabled, 5000), "precondition: Cancel is offered");
-                Components.press(cancel);
+                pressCancel();
                 assertTrue(Components.waitFor(() -> !popups().isEmpty(), 10000), "nothing said after Cancel");
                 answer((javax.swing.JDialog) popupWindows().get(0), "X");
                 stopHanging();
@@ -974,9 +970,7 @@ public class testCancelingASync
             {
                 final String before = everythingOf(rig, ui);
 
-                final CountDownLatch busy = new CountDownLatch(1);
-                ((java.util.concurrent.ExecutorService) Reflect.get(TrainControlUI.class, ui, "LayoutGridRenderer"))
-                    .submit(() -> busy.await(30, TimeUnit.SECONDS));
+                final CountDownLatch busy = holdTheRenderer(ui);
                 dropping = "/";
                 pressTheItem(ui);
                 assertTrue(Components.waitFor(() -> !rig.model.getLayoutList().isEmpty()
@@ -1007,6 +1001,26 @@ public class testCancelingASync
                 closeTheWindows(ui);
             }
         }
+    }
+
+    /** Presses the sync window's Cancel, the station hanging. */
+    private static void pressCancel()
+    {
+        AbstractButton cancel = Components.withText(showing(), I18n.t("ui.cancel"));
+
+        assertTrue(Components.waitFor(cancel::isEnabled, 5000), "precondition: Cancel is offered");
+        Components.press(cancel);
+    }
+
+    /** Keeps the diagram's renderer busy until the latch answered opens. */
+    private static CountDownLatch holdTheRenderer(TrainControlUI ui) throws Exception
+    {
+        final CountDownLatch busy = new CountDownLatch(1);
+
+        ((java.util.concurrent.ExecutorService) Reflect.get(TrainControlUI.class, ui, "LayoutGridRenderer"))
+            .submit(() -> busy.await(30, TimeUnit.SECONDS));
+
+        return busy;
     }
 
     /** The switch read: the station's pages listed and drawn, no page window, no train of the folder's, no popup. */
@@ -1060,15 +1074,7 @@ public class testCancelingASync
 
     private static List<String> trains(StationRig rig)
     {
-        List<String> out = new ArrayList<>();
-        org.traincontrol.automation.Layout railway = rig.model.getAutoLayoutIfLoaded();
-
-        if (railway != null) for (org.traincontrol.automation.Point p : railway.getPoints())
-        {
-            if (p.getCurrentLocomotive() != null) out.add(p.getName() + "=" + p.getCurrentLocomotive().getName());
-        }
-
-        return out;
+        return testOpenLayoutLeavesTheOldTrainsBehind.standing(rig.model.getAutoLayoutIfLoaded());
     }
 
     /** As `inUse`, then the title, the loaded configuration, the trains, and whether four controls can be pressed. */
@@ -1272,12 +1278,8 @@ public class testCancelingASync
                 assertTrue(arrived.await(30, TimeUnit.SECONDS), "the switch never asked the station");
 
                 // As pictures slow to decode hold it
-                final CountDownLatch busy = new CountDownLatch(1);
-                ((java.util.concurrent.ExecutorService) Reflect.get(TrainControlUI.class, ui, "LayoutGridRenderer"))
-                    .submit(() -> busy.await(30, TimeUnit.SECONDS));
-                AbstractButton cancel = Components.withText(showing(), I18n.t("ui.cancel"));
-                assertTrue(Components.waitFor(cancel::isEnabled, 5000), "precondition: Cancel is offered");
-                Components.press(cancel);
+                final CountDownLatch busy = holdTheRenderer(ui);
+                pressCancel();
                 assertTrue(Components.waitFor(() -> !answering.asked().isEmpty(), 10000), "nothing said after Cancel");
                 stopHanging();
                 readsEnded();

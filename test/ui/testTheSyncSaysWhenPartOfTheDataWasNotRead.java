@@ -767,7 +767,9 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
                 assertTrue(answering.awaitAsked(1, 60000), "the failure was not shown");
                 assertTrue(answering.asked().get(0).startsWith(FAILED), answering.asked().get(0));
 
-                assertTrue(Settle.until(() -> !rig.model.getLayoutList().isEmpty(), 60000), "Retry read no pages");
+                // Not the pages of the folder the window started on, which are back until Retry is pressed (OB-624)
+                assertTrue(Settle.until(() -> support.Components.onTheEventThread(() -> ui.isRemoteLayout()
+                    && !rig.model.getLayoutList().isEmpty()), 60000), "Retry read no pages");
                 assertTrue(Settle.until(() -> { try { return pagesListed(ui) > 0; } catch (Exception e) { return false; } },
                     20000), "Retry left the page box empty; said " + answering.asked());
                 assertEquals(pagesListed(ui), rig.model.getLayoutList().size(), "the page box lists other pages");
