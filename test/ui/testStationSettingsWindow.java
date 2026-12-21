@@ -2458,12 +2458,12 @@ public class testStationSettingsWindow
     /**
      * Home ends with Another Locomotive... (FR-338, as D415 B's Train list): Enter on it opens the picker over Station
      * Settings with Find, every train on the layout and the rest of the roster, the home chosen, and Use current and
-     * Use active for the train standing there and the one being driven (D438 A).  Cancel keeps the home, OK on it asks
-     * nothing and leaves the setup clean; Use current, then Use active, set theirs.
+     * Use active for the train standing there and the one being driven (D438 A), in line with the list (MT-1213).
+     * Cancel keeps the home, OK on it asks nothing and leaves the setup clean; Use current, then Use active, set theirs.
      *
      * MUTATION: drop `endWithAnother` from `fillHome`, leave `allLocomotives` out of `homeOffered`, drop either
-     * `.shortcut(` from `pickHome`, apply the picker's Cancel as None, or apply a pick of the current home, and this
-     * fails.
+     * `.shortcut(` from `pickHome`, drop the border from `LocomotivePicker.shortcutRow`, apply the picker's Cancel as
+     * None, or apply a pick of the current home, and this fails.
      */
     @Test(timeOut = 120000)
     public void testHomesAnotherLocomotiveIsThePicker() throws Exception
@@ -2506,6 +2506,12 @@ public class testStationSettingsWindow
                 assertNotNull(Components.onTheEventThread(() -> Components.named(picker, "home.use." + train,
                     AbstractButton.class)), "the picker has no shortcut for " + train);
             }
+            int[] lefts = Components.onTheEventThread(() -> new int[] {
+                javax.swing.SwingUtilities.convertPoint(Components.named(picker, "home.use." + standing,
+                    AbstractButton.class), 0, 0, picker).x,
+                javax.swing.SwingUtilities.convertPoint(Components.find(picker, javax.swing.JScrollPane.class, null), 0, 0,
+                    picker).x});
+            assertEquals(lefts[0], lefts[1], "Use current does not start in line with the list");
             Components.press(Components.onTheEventThread(() -> Components.named(picker, "home.cancel", AbstractButton.class)));
             assertTrue(Components.waitFor(() -> !picker.isShowing(), 10000), "Cancel left the picker open");
             Components.settle();
