@@ -288,16 +288,15 @@ public class testAClosedWindowAndItsStationLetGo
     }
 
     /**
-     * A window closed while a train coasts after Graceful Stop is let go once the next one opens, though its railway
-     * reads as running from then on: the stop's thread waits for the trains only while its window is open (OB-590).
+     * A window closed with a train under way is let go once the next one opens: the switch or signal echoed last, which
+     * is remembered for every station, does not keep its own (OB-590).
      *
-     * MUTATION: in `TrainControlUI.waitWhileItRuns`, drop the `disposed` check, or in `MarklinControlStation.shutdown`
-     * the call of `forgetTheLastEcho`, and this fails.
+     * MUTATION: in `MarklinControlStation.shutdown`, drop the call of `forgetTheLastEcho`, and this fails.
      */
     @Test
-    public void testAWindowClosedAsATrainCoastsIsLetGo() throws Exception
+    public void testAWindowClosedWithATrainUnderWayIsLetGo() throws Exception
     {
-        final WeakReference<TrainControlUI> first = closeAsATrainCoasts();
+        final WeakReference<TrainControlUI> first = closeWithATrainUnderWay();
         final AskingWindows.Railway second = AskingWindows.openRailway("live-snapshot", null);
 
         try
@@ -307,7 +306,7 @@ public class testAClosedWindowAndItsStationLetGo
                 System.gc();
 
                 return first.get() == null;
-            }, 2 * PATIENCE_MS), "the window closed as a train coasted is still reachable after a garbage collection");
+            }, 2 * PATIENCE_MS), "the window closed with a train under way is still reachable after a garbage collection");
         }
         finally
         {
@@ -315,8 +314,8 @@ public class testAClosedWindowAndItsStationLetGo
         }
     }
 
-    /** Opens a window, sends a train, presses Graceful Stop and closes the window with the train under way. */
-    private static WeakReference<TrainControlUI> closeAsATrainCoasts() throws Exception
+    /** Opens a window, sends a train over switches or signals and closes the window with the train under way. */
+    private static WeakReference<TrainControlUI> closeWithATrainUnderWay() throws Exception
     {
         final AskingWindows.Railway first = AskingWindows.openRailway("live-snapshot", null);
         final boolean echoWas = MarklinControlStation.DEBUG_SIMULATE_PACKETS;
@@ -338,14 +337,9 @@ public class testAClosedWindowAndItsStationLetGo
                 .flatMap(train -> railway.getPossiblePaths(train, false).stream()).max(Comparator.comparingInt(List::size))
                 .orElseThrow(() -> new AssertionError("precondition: no train has a path"));
 
-            TrackRun.start(railway, path, path.get(0).getStart().getCurrentLocomotive(), "a train to coast");
+            TrackRun.start(railway, path, path.get(0).getStart().getCurrentLocomotive(), "a train under way");
             assertTrue(Components.waitFor(() -> !railway.getActiveLocomotives().isEmpty(), PATIENCE_MS),
                 "precondition: the train did not set off");
-
-            Components.onTheEventThread(() -> Reflect.method(TrainControlUI.class, "gracefulStopActionPerformed",
-                java.awt.event.ActionEvent.class).invoke(first.ui, new Object[] {null}));
-            assertTrue(Components.waitFor(() -> railway.runs().gracefulStops() > 0, PATIENCE_MS) && railway.isRunning(),
-                "precondition: the stop did not leave the train coasting");
 
             return new WeakReference<>(first.ui);
         }

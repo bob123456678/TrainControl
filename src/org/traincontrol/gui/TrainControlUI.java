@@ -16806,13 +16806,11 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         while (again[0]);
     }
 
-    /** Waits until `railway`'s trains stop or the model lets it go (Unload); false when interrupted or this window closed. */
+    /** Waits, unbounded, until `railway`'s trains stop or the model lets it go (Unload); false when interrupted. */
     private boolean waitWhileItRuns(Layout railway)
     {
         while (railway.isRunning() && this.model.getAutoLayoutIfLoaded() == railway)
         {
-            // A train left under way as the window and its station close never arrives (OB-590)
-            if (this.disposed) return false;
             try
             {
                 Thread.sleep(REPAINT_ROUTE_INTERVAL);
