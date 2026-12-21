@@ -227,7 +227,7 @@ public interface ViewListener
     Accessory newSwitch(int address, Accessory.accessoryDecoderType decoderType, boolean state);
     public boolean getNetworkCommState();
 
-    /** Whether the lost TCP connection to the station is being replaced: autonomy starts no new route (FR-186). */
+    /** Whether the lost TCP connection to the station is not back, on UDP either: autonomy starts no new route (OB-625). */
     public boolean isReplacingConnection();
 
     /** How many replacements of that connection have begun: two reads tell whether one began and ended in between. */
@@ -236,7 +236,7 @@ public interface ViewListener
     /** The protocol frames go by, "TCP" or "UDP", or null with no station. */
     public String getProtocol();
 
-    /** Whether the station is not answering on TCP: a frame unanswered over a second, or the connection replaced. */
+    /** Whether the station is not answering: a TCP frame unanswered over a second, or a lost connection not back. */
     public boolean isConnectionNotAnswering();
 
     /**
