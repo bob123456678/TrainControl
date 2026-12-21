@@ -126,39 +126,44 @@ public class testLaterSensors
     /**
      * On a built graph the sides are told apart by the square beside the start: the rail it leaves by leads to nothing
      * behind it, whichever way that rail runs, and a rail drawn one way only is behind it all the same.  The start's own
-     * square is not counted, since the head may have only just entered it.
+     * square is not counted, since the head may have only just entered it; one further back is, where its length is known.
      *
      * MUTATION: drop the test of the side, and the sensor ahead on the way out is left out; read only the rails that
-     * arrive, and the one behind on the one-way rail is looked at.
+     * arrive, and the one behind on the one-way rail is looked at; count no square, and a train of 8 reaches past W's.
      */
     @Test
     public void testTheWayOutIsNotBehindTheTrain() throws Exception
     {
-        for (int length : new int[] {0, 6})
+        for (int length : new int[] {0, 6, 8, 12})
         {
             Layout railway = Layout.forSettings();
-            String[] squares = {"S east", "1:5,5", "S west", "1:5,5", "E", "1:7,5", "W", "1:3,5", "N", "1:5,3", "Z", "1:9,5"};
-            for (int i = 0; i < 12; i += 2) point(railway, squares[i], i < 4 ? 50 : i / 2 - 1, squares[i + 1]);
+            String[] squares = {"S east", "1:5,5", "S west", "1:5,5", "E", "1:8,5", "W", "1:3,5", "N", "1:5,3", "Z", "1:10,5",
+                "V", "1:1,5", "X", "1:5,1"};
+            for (int i = 0; i < 16; i += 2) point(railway, squares[i], i < 4 ? 50 : i / 2 - 1, squares[i + 1]);
 
-            // East and on to Z, one-way west, and a road in from the north whose own square holds 4 of its 10
-            Edge out = rail(railway, "S east", "E", 5, "1:6,5", 5, "1:7,5");
-            rail(railway, "E", "S west", 5, "1:6,5", 5, "1:5,5");
-            rail(railway, "E", "Z", 1, "1:8,5", 1, "1:9,5");
-            rail(railway, "S west", "W", 6, "1:4,5", 5, "1:3,5");
-            rail(railway, "N", "S east", 6, "1:5,4", 4, "1:5,5");
+            // East and on to Z, one-way west to W and V, and a road in from the north whose own square holds 4 of its 10
+            Edge out = rail(railway, "S east", "E", "1:6,5 1:7,5 1:8,5", 2, 3, 5);
+            rail(railway, "E", "S west", "1:7,5 1:6,5 1:5,5", 3, 2, 5);
+            rail(railway, "E", "Z", "1:9,5 1:10,5", 1, 1);
+            rail(railway, "S west", "W", "1:4,5 1:3,5", 6, 5);
+            rail(railway, "W", "V", "1:2,5 1:1,5", 1, 1);
+            rail(railway, "N", "S east", "1:5,4 1:5,5", 6, 4);
+            rail(railway, "N", "X", "1:5,2 1:5,1", 1, 1);
 
             List<Edge> path = new ArrayList<>(Arrays.asList(out));
             String before = "E";
 
-            for (int sensor : new int[] {1, 2, 3, 4})
+            for (int sensor : new int[] {1, 2, 3, 4, 5, 6})
             {
                 point(railway, "R" + sensor, sensor, null);
                 path.add(railway.createEdge(before, "R" + sensor));
                 before = "R" + sensor;
             }
 
-            assertEquals(ahead(new LaterSensors(railway, out, train, length), path, 0, null).keySet().toString(), "[4]",
-                "behind a train of " + length + " leaving east lie the sensors west and north of it, 2 and 3, and not 4");
+            // W's square is 5 long, N's not known, so V lies 12 behind the start and X 7
+            assertEquals(ahead(new LaterSensors(railway, out, train, length), path, 0, null).keySet().toString(),
+                length == 6 ? "[4, 5, 6]" : length == 8 ? "[4, 5]" : "[4]", "behind a train of " + length + " leaving east lie the"
+                + " sensors west and north of it, 2 and 3, then V's 5 and X's 6 where it reaches them, and not 4");
         }
     }
 
@@ -342,13 +347,12 @@ public class testLaterSensors
         railway.getPoint(name).setBlock(block);
     }
 
-    /** A rail over two squares, each with its length. */
-    private static Edge rail(Layout railway, String from, String to, int first, String firstAt, int second, String secondAt)
-        throws Exception
+    /** A rail over these squares, each with its length. */
+    private static Edge rail(Layout railway, String from, String to, String squares, Integer... lengths) throws Exception
     {
         Edge e = railway.createEdge(from, to);
-        e.setLength(first + second);
-        e.setPlaces(Arrays.asList(firstAt, secondAt), Arrays.asList(first, second));
+        e.setLength(Arrays.stream(lengths).mapToInt(n -> n).sum());
+        e.setPlaces(Arrays.asList(squares.split(" ")), Arrays.asList(lengths));
 
         return e;
     }

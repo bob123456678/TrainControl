@@ -67,7 +67,8 @@ public class testALaterSensorCountsTheTrain
     /**
      * Off: P3 pressed first leaves the train waiting at P0 for P1, and the presses in order still bring it in.
      *
-     * MUTATION: look at the sensors ahead whatever the option says, and this fails.
+     * MUTATION: look at the sensors ahead whatever the option says, or do not wait for the destination's own sensor, and
+     * this fails.
      */
     @Test
     public void testOffALaterSensorLeavesTheTrainWaiting() throws Exception
@@ -87,6 +88,7 @@ public class testALaterSensorCountsTheTrain
                 assertEquals(run.reachedAfter(k + 1, 3000).split(" ").length, k + 1, "P" + k + " in order did not count");
             }
 
+            assertFalse(Components.waitFor(() -> !run.driving.isAlive(), 300), "the train arrived with P5 not pressed");
             run.press(5);
 
             assertEquals(run.arrived(), Boolean.TRUE, "the presses in order no longer bring the train in");
@@ -361,6 +363,8 @@ public class testALaterSensorCountsTheTrain
     /**
      * On, a route asking whether the train is at P3 as P3's press is checked is told yes, as it is for the next sensor.
      *
+     * With no sensor pressed it is not kept waiting.
+     *
      * MUTATION: wait only for the sensor the run waits for (`aLaterSensorIsPressed` false), and it is told no.
      */
     @Test
@@ -368,6 +372,10 @@ public class testALaterSensorCountsTheTrain
     {
         try (Run run = new Run(24400, 14, true, false, -1).start())
         {
+            long asked = System.currentTimeMillis();
+            run.rail.journeys().waitForTheRunToRecord(run.loc, 3000);
+            assertTrue(System.currentTimeMillis() - asked < 400, "with no sensor pressed a route was kept waiting");
+
             run.press(3);
 
             assertTrue(org.traincontrol.model.ViewListener.trainStandsAt(run.rail, run.loc, run.sensors[3]), "the train is not at P3, whose"
@@ -379,7 +387,7 @@ public class testALaterSensorCountsTheTrain
             run.press(5);
             assertFalse(Components.waitFor(() -> run.reached().size() >= 5, 300), "P5 counted with the option off");
             Layout.COUNT_LATER_SENSORS = true;
-            long asked = System.currentTimeMillis();
+            asked = System.currentTimeMillis();
 
             assertFalse(org.traincontrol.model.ViewListener.trainStandsAt(run.rail, run.loc, run.sensors[5]), "the train is at P5 already");
             assertTrue(System.currentTimeMillis() - asked < 2000, "a sensor no press counts at held the answer up "
