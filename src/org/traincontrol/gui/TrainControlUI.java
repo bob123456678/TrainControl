@@ -14676,7 +14676,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     {
         // First: the Autonomy menu, Edit and Manage Pages ask it below, and a switch put back had no pages (OB-624)
         this.editorWindows.updateLayoutLoaded();
-
         Object shown = this.LayoutList.getSelectedItem();
         int at = this.LayoutList.getSelectedIndex();
         LayoutDiagram drawn = this.drawnPage;
