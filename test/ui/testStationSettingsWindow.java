@@ -2977,7 +2977,8 @@ public class testStationSettingsWindow
     public void testTheHomeKeyClosesTheSquaresTooltip() throws Exception
     {
         StationSettingsWindow window = homeKeyPressed(aStation(), "Station Settings over a tooltip", true);
-        assertTrue(Components.waitFor(() -> !support.Mouse.aTooltipShows(), 5000), "the station's tooltip stayed over"
+        // Under the 4 s after which Swing takes a tooltip off by itself
+        assertTrue(Components.waitFor(() -> !support.Mouse.aTooltipShows(), 1000), "the station's tooltip stayed over"
             + " Station Settings");
         StationDoors.close(window);
     }
@@ -3033,7 +3034,8 @@ public class testStationSettingsWindow
     {
         if (tip) assertTrue(support.Mouse.restForItsTooltip(pointAt(square)), "precondition: the station shows no tooltip");
 
-        // The square found, pointed at and pressed over in one step: a redraw between them leaves the pointer on no square
+        // Found, pointed at and pressed over in one step, as a redraw between them leaves the pointer on no square; the
+        // editor asks for the square a turn later still
         Components.onTheEventThread(() ->
         {
             pointAt(square);
