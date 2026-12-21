@@ -2,14 +2,16 @@ package support;
 
 import javax.swing.SwingUtilities;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.marklin.MarklinControlStation;
 
 /**
  * One claim's main window over its own sandbox, and the cleanup such a claim ends with.
  *
  * Made where the claim starts, it reads the file chooser's folder then.  Inside the try, hand it the sandbox as
  * `LayoutSandbox.open` returns it and the window as it is built, so each is held before anything else can throw;
- * `close()` in that try's finally puts the folder back, disposes the window on the event thread and closes the sandbox,
- * in that order, skipping what was never handed over; a step that throws leaves the later ones undone.
+ * `close()` in that try's finally puts the folder back, disposes the window on the event thread, shuts its station down
+ * and closes the sandbox, in that order, skipping what was never handed over; a step that throws leaves the later ones
+ * undone.
  *
  *     final support.SandboxedWindow sandboxed = new support.SandboxedWindow();
  *     try
@@ -88,7 +90,8 @@ public final class SandboxedWindow
     }
 
     /**
-     * Puts the folder back, then disposes the window held and closes the sandbox held.
+     * Puts the folder back, then disposes the window held, shuts its station down and closes the sandbox held.  A
+     * station left running keeps itself and its window, about 12 MB, until the JVM ends (OB-590).
      */
     public void close() throws Exception
     {
@@ -99,6 +102,8 @@ public final class SandboxedWindow
             final TrainControlUI closing = ui;
 
             SwingUtilities.invokeAndWait(() -> closing.dispose());
+
+            if (closing.getModel() instanceof MarklinControlStation) ((MarklinControlStation) closing.getModel()).shutdown();
         }
 
         if (sandbox != null) sandbox.close();

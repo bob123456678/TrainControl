@@ -4683,10 +4683,19 @@ public class MarklinControlStation implements ViewListener, ModelListener
         this.locMessageProcessor.shutdownNow();
         this.feedbackMessageProcessor.shutdownNow();
         this.systemMessageProcessor.shutdownNow();
-
         if (reporter == this) reporter = null;
+        forgetTheLastEcho();
         log.removeHandler(this.console);
         this.console.close();
+    }
+
+    /** Drops the accessory echoed last, which would keep its station and that station's window. */
+    private static void forgetTheLastEcho()
+    {
+        synchronized (Accessory.actuationConfirmedMonitor)
+        {
+            Accessory.lastEchoed = null;
+        }
     }
 
     /**
