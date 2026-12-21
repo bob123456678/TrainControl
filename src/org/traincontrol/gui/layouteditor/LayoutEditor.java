@@ -664,7 +664,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         // A scroll moves the squares under a resting pointer (OB-626); mid-layout they have no place yet.
         this.jScrollPane1.getViewport().addChangeListener(e ->
         {
-            if (this.autonomyPanel != null && this.ExtLayoutPanel.isValid()) askWhereThePointerIs();
+            if (this.ExtLayoutPanel.isValid()) askWhereThePointerIs(true);
         });
 
         this.parent = ui;
@@ -2320,11 +2320,8 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     {
         this.clearBordersFromChildren(this.grid.getContainer());
 
-        // The square under the pointer keeps its outline, if the pointer is still on this grid; drawn before the picked
-        // squares, so a picked one still shows picked.
-        LayoutLabel hovered = this.pointerOnGrid ? this.getLastHoveredLabel() : null;
-
-        if (hovered != null) this.highlightLabel(hovered, COMPONENT_BORDER_HOVERED_COLOR);
+        // Before the picked squares, so a picked one still shows picked.
+        this.highlightLabel(hoveredLabel(), COMPONENT_BORDER_HOVERED_COLOR);
 
         for (TileSelection.At at : this.selection.all())
         {
@@ -2823,21 +2820,17 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     }
 
     /**
-     * After a redraw, the track editor's outlines drawn back (selection, grip, box, landing, the pointer's blue), or
-     * they look gone until the pointer moves; the autonomy editor's blue goes on the square now under the pointer.
+     * After a redraw, the outlines drawn back (selection, grip, box, landing), or they look gone until the pointer
+     * moves; the pointer's blue goes on the square now under it (OB-626, OB-628).
      */
     private void drawTheOutlinesBack()
     {
         if (this.grid == null) return;
 
-        if (isAutonomyMode())
-        {
-            this.clearBordersFromChildren(this.grid.getContainer());
-            // New squares have no place until they are laid out
-            validate();
-            askWhereThePointerIs();
-        }
-        else refreshSelectionBorders();
+        // New squares have no place until they are laid out
+        validate();
+        askWhereThePointerIs(false);
+        refreshSelectionBorders();
     }
 
     /**
@@ -2947,21 +2940,21 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             @Override
             public void popupMenuWillBecomeInvisible(PopupMenuEvent e)
             {
-                SwingUtilities.invokeLater(LayoutEditor.this::askWhereThePointerIs);
+                SwingUtilities.invokeLater(() -> askWhereThePointerIs(false));
             }
 
             @Override
             public void popupMenuCanceled(PopupMenuEvent e)
             {
-                SwingUtilities.invokeLater(LayoutEditor.this::askWhereThePointerIs);
+                SwingUtilities.invokeLater(() -> askWhereThePointerIs(false));
             }
         });
 
         return menu;
     }
 
-    /** Where the pointer is, the squares uncovered, redrawn or scrolled: one in view stays outlined, or is hovered. */
-    private void askWhereThePointerIs()
+    /** Where the pointer is, the squares uncovered, redrawn or scrolled: the one in view there is hovered. */
+    private void askWhereThePointerIs(boolean scrolled)
     {
         if (this.grid == null || this.popup != null && this.popup.isVisible()) return;
 
@@ -2971,8 +2964,12 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
 
         LayoutLabel under = at != null && squares.getVisibleRect().contains(at) ? squareAt(squares, at) : null;
 
-        if (under == null && this.pointerOnGrid) pointerOffTheSquares();
-        else if (under != null && isAutonomyMode()) receiveMoveEvent(null, under);
+        // A scroll within one square changes nothing, and outlining a full page of picked squares is slow
+        if (scrolled && under != null && under == hoveredLabel()) return;
+
+        if (under != null) receiveMoveEvent(null, under);
+        // The picture of a text tile being dragged covers the square under the pointer
+        else if (this.pointerOnGrid && this.dragSource == null) pointerOffTheSquares();
     }
 
     /** Where the pointer is over the squares' panel, or null: a field, so a claim can say where without moving it. */
@@ -3368,7 +3365,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
                     {
                         drawGrid();
 
-                        // The track editor's outlines drawn back (`drawTheOutlinesBack`)
                         drawTheOutlinesBack();
                     }
                     finally
@@ -4912,6 +4908,12 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         return grid.getValueAt(this.lastHoveredX, this.lastHoveredY);
     }
 
+    /** The square the pointer is on, which the track editor outlines and its keys act on, or null (OB-628). */
+    private LayoutLabel hoveredLabel()
+    {
+        return this.pointerOnGrid ? getLastHoveredLabel() : null;
+    }
+
     /**
      * This method is called from within the constructor to initialize the form.
      * WARNING: Do NOT modify this code. The content of this method is always
@@ -5271,17 +5273,18 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             // window between a switch's Discard and its arrival, which would write the page being left.
             if (isAutonomyMode() || switching || changingPage) return;
 
+            LayoutLabel over = hoveredLabel();
             // Selection shortcuts live here: key bindings are dead in this window, as the unfocusable controls leave
             // the frame the focus owner.  Selection first, then the single tile.
             if (is(evt, PASTE_KEY))
             {
-                if (this.hasGroupClipboard() && getLastHoveredLabel() != null)
+                if (this.hasGroupClipboard() && over != null)
                 {
-                    this.pasteSelection(getX(getLastHoveredLabel()), getY(getLastHoveredLabel()));
+                    this.pasteSelection(getX(over), getY(over));
                 }
-                else if (this.hasToolFlag() && getLastHoveredLabel() != null)
+                else if (this.hasToolFlag() && over != null)
                 {
-                    this.executeTool(getLastHoveredLabel());
+                    this.executeTool(over);
                 }
             }
             else if (is(evt, CUT_KEY))
@@ -5293,7 +5296,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
                 }
                 else
                 {
-                    this.initCopy(getLastHoveredLabel(), null, true);
+                    this.initCopy(over, null, true);
                 }
             }
             else if (is(evt, COPY_KEY))
@@ -5304,7 +5307,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
                 }
                 else
                 {
-                    this.initCopy(getLastHoveredLabel(), null, false);
+                    this.initCopy(over, null, false);
                 }
             }
             else if (is(evt, ROTATE_KEY))
@@ -5315,17 +5318,17 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
                 }
                 else
                 {
-                    this.rotate(getLastHoveredLabel());
+                    this.rotate(over);
                 }
             }
             // No Shift+C or Shift+R: a mis-aimed one would overwrite a whole row.
             else if (is(evt, TEXT_KEY))
             {
-                this.editText(getLastHoveredLabel());
+                this.editText(over);
             }
             else if (is(evt, ADDRESS_KEY))
             {
-                this.editAddress(getLastHoveredLabel());
+                this.editAddress(over);
             }
             else if (is(evt, GROW_KEY))
             {
@@ -5353,7 +5356,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
                 }
                 else
                 {
-                    this.delete(getLastHoveredLabel());
+                    this.delete(over);
                 }
             }
         });

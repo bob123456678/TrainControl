@@ -8,7 +8,9 @@ Five shortcuts act on **the square the pointer is over**, found by one question,
 answers null when the remembered label is not on the grid asked about, so after stepping to another page none of them
 names a square on the page before (OB-198).  After a redraw or a scroll under a resting pointer it is the square now
 under the pointer, which wears the blue outline.  With the pointer elsewhere a redraw leaves none; a scroll leaves the
-last one to all but Delete and Control+V (OB-626).
+last one to all but Delete and Control+V (OB-626).  The track diagram editor's keys (Control+V, X, C, R, T, A and
+Delete) act on the square under the pointer by the same rule, always the one in the blue outline, and with the pointer
+off the squares on none, however it left; picked squares come first where a key takes them (OB-628).
 
 | | |
 |---|---|

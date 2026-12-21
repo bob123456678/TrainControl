@@ -21,8 +21,10 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import static org.traincontrol.marklin.MarklinControlStation.init;
+import support.Components;
 import support.Display;
 import support.Reflect;
+import support.RestingPointer;
 import support.Teardown;
 
 /**
@@ -1769,6 +1771,7 @@ public class testTheEditorNamesItsShortcuts
 
             // TWO SQUARES PICKED, AND THE POINTER OVER A THIRD
             twoPickedAndAHoverBelow(track, gridField, x, y);
+            RestingPointer.away(track);
 
             final javax.swing.JLabel over = squareAt(gridField, track, x, y + 1);
             final javax.swing.JLabel next = squareAt(gridField, track, x + 1, y + 1);
@@ -2945,10 +2948,24 @@ public class testTheEditorNamesItsShortcuts
         }
     }
 
+    /** The pointer over this square, wherever a redraw puts it, as the editor asks after each (OB-628). */
+    private static void keepThePointerOn(final LayoutEditor editor, final int x, final int y) throws Exception
+    {
+        Reflect.set(LayoutEditor.class, editor, "pointerOver", (java.util.function.Function<javax.swing.JPanel, java.awt.Point>)
+            squares -> Components.onTheEventThread(() ->
+            {
+                java.awt.Point at = gridOf(editor).getValueAt(x, y).getLocation();
+                at.translate(5, 5);
+                return at;
+            }));
+    }
+
     /** Picks the squares at x,y and x+1,y with Shift, puts the pointer over the one below x,y, and lets the events run. */
     private static void twoPickedAndAHoverBelow(final LayoutEditor editor, final java.lang.reflect.Field gridField,
         final int x, final int y) throws Exception
     {
+        keepThePointerOn(editor, x, y + 1);
+
         SwingUtilities.invokeAndWait(() ->
         {
             try
