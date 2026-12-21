@@ -15434,7 +15434,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         final AutonomyRun run = autonomyLifecycle.run();
         // Return Home planning (OB-565), or a run door pressed that does not offer Graceful Stop yet (OB-615)
         final boolean starting = railway != null && (railway.isStagingInProgress() || run.isStartPending());
-        if (this.gracefulStop.isEnabled() || starting && railway.isAutoRunning())
+        // Also a run a program started on the railway itself, which offers no Graceful Stop
+        if (this.gracefulStop.isEnabled() || railway != null && railway.isAutoRunning())
         {
             gracefulStopActionPerformed(null);
             return;

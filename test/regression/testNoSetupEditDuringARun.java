@@ -1681,7 +1681,7 @@ public class testNoSetupEditDuringARun
      * A stop taken in that gap with trains already out is said to be issued while they finish, as one pressed on the
      * button is (OB-615).
      *
-     * MUTATION: in `requestStopAutonomy`, drop `starting && railway.isAutoRunning()`.
+     * MUTATION: in `requestStopAutonomy`, drop `railway != null && railway.isAutoRunning()`.
      */
     @Test
     public void testAStopBeforeStartsOfferIsSaidToBeIssuedWhileItsTrainsFinish() throws Exception
@@ -2827,27 +2827,51 @@ public class testNoSetupEditDuringARun
     }
 
     /**
-     * A press refused where another door claimed the railway first leaves nothing pending: a program's stop asked after
-     * it is answered as before, not taken for a run that never comes (OB-615).
+     * A stop asked after a press was refused, where another door claimed the railway first, ends that door's run, though
+     * no Graceful Stop is offered for it; asked again at rest there is nothing to stop, as the refused press left
+     * nothing pending (OB-615).
      *
-     * MUTATION: drop the `setStartPending(false)` of either door.
+     * MUTATION: in `requestStopAutonomy`, drop `railway != null && railway.isAutoRunning()`; or drop the
+     * `setStartPending(false)` of either door.
      */
     @Test
-    public void testAProgramsStopAfterARefusedPressIsAnsweredAsBefore() throws Exception
+    public void testAProgramsStopAfterARefusedPressEndsTheOtherRun() throws Exception
     {
         onAPoweredWindow(ui ->
         {
             final String nothing = I18n.t("autolayout.ui.errorNoAutonomyToStop");
 
-            refusedAsAnotherDoorClaims(ui, "startAutonomyActionPerformed",
-                I18n.t("autolayout.ui.infoWaitForActiveLocomotivesToStop"), false);
-            assertEquals(aProgramAsksTheStop(ui), nothing, "a stop asked after a refused Start was kept for its offer");
+            for (String[] door : new String[][] {
+                {"startAutonomyActionPerformed", "autolayout.ui.infoWaitForActiveLocomotivesToStop"},
+                {"executeTimetableActionPerformed", "autolayout.ui.errorWaitForActiveLocomotivesToStop"}})
+            {
+                refusedAsAnotherDoorClaims(ui, door[0], I18n.t(door[1]), false);
+                assertNull(aProgramAsksTheStop(ui), "a stop of the run that refused " + door[0] + " was refused");
+                assertTrue(Settle.until(() -> !ui.isAutonomyBusy(), 10000), "the run that refused " + door[0]
+                    + " goes on after the stop");
+                assertTrue(Settle.until(() -> nothing.equals(asks(ui)), 10000), "a stop asked at rest after a refused "
+                    + door[0] + " was not told there is nothing to stop");
+            }
+        });
+    }
 
-            ui.getModel().getAutoLayout().stopLocomotives();
-            refusedAsAnotherDoorClaims(ui, "executeTimetableActionPerformed",
-                I18n.t("autolayout.ui.errorWaitForActiveLocomotivesToStop"), false);
-            assertEquals(aProgramAsksTheStop(ui), nothing, "a stop asked after a refused Execute Timetable was kept for"
-                + " its offer");
+    /**
+     * A program's stop ends a run it started on the railway itself, which offers no Graceful Stop (OB-615).
+     *
+     * MUTATION: in `requestStopAutonomy`, drop `railway != null && railway.isAutoRunning()`.
+     */
+    @Test
+    public void testAProgramsStopEndsARunItStartedOnTheRailway() throws Exception
+    {
+        onAnAnsweredWindow(ui ->
+        {
+            final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
+            final int before = railway.runs().gracefulStops();
+
+            railway.runLocomotives();
+            assertTrue(railway.isAutoRunning() && !runButtons(ui).get(1), "precondition: the program's run did not start, or"
+                + " offers Graceful Stop");
+            theRunDoesNotGoOn(ui, railway, before, asks(ui));
         });
     }
 
