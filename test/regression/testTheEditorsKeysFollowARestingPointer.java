@@ -490,9 +490,10 @@ public class testTheEditorsKeysFollowARestingPointer
     /**
      * In the track editor, squares copied, then a scroll and Control+V without a move: the scroll pastes nothing and lets
      * go of nothing, and the copy lands with its corner on the square that came under the pointer.  Select Everything
-     * stays picked through a scroll too.
+     * stays picked through a scroll too, and a scroll within one square outlines nothing again: on a large page with
+     * everything picked that is slow.
      *
-     * MUTATION: as the scroll claim's, and the copy lands where the pointer was.
+     * MUTATION: as the scroll claim's, and the copy lands where the pointer was; or hover on every scroll.
      */
     @Test(timeOut = 120000)
     public void testInTheTrackEditorACopySurvivesAScrollAndLandsUnderThePointer() throws Exception
@@ -531,6 +532,19 @@ public class testTheEditorsKeysFollowARestingPointer
         scroll();
 
         assertEquals(editor.getSelection().size(), all, "a scroll let go of squares Select Everything picked");
+
+        // What each square wears, forgotten: drawing any outline fills it again
+        Map<?, ?> worn = (Map<?, ?>) Reflect.get(LayoutEditor.class, editor, "borderState");
+
+        Components.onTheEventThread(() ->
+        {
+            worn.clear();
+            view.setViewPosition(new Point(view.getViewPosition().x + 2, view.getViewPosition().y));
+            return null;
+        });
+        Components.settle();
+
+        assertEquals(worn.size(), 0, "a scroll within one square drew the outlines again");
     }
 
     /**
@@ -783,7 +797,7 @@ public class testTheEditorsKeysFollowARestingPointer
             TileKey moved = hovered();
 
             Reflect.set(LayoutEditor.class, editor, "lastHoveredX", -1);
-            Reflect.call(LayoutEditor.class, editor, "askWhereThePointerIs");
+            Reflect.call(LayoutEditor.class, editor, "askWhereThePointerIs", false);
 
             assertEquals(hovered(), moved, "at " + place + " a redraw names another square than a move");
 

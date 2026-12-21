@@ -664,7 +664,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         // A scroll moves the squares under a resting pointer (OB-626); mid-layout they have no place yet.
         this.jScrollPane1.getViewport().addChangeListener(e ->
         {
-            if (this.ExtLayoutPanel.isValid()) askWhereThePointerIs();
+            if (this.ExtLayoutPanel.isValid()) askWhereThePointerIs(true);
         });
 
         this.parent = ui;
@@ -2829,7 +2829,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
 
         // New squares have no place until they are laid out
         validate();
-        askWhereThePointerIs();
+        askWhereThePointerIs(false);
         refreshSelectionBorders();
     }
 
@@ -2940,13 +2940,13 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             @Override
             public void popupMenuWillBecomeInvisible(PopupMenuEvent e)
             {
-                SwingUtilities.invokeLater(LayoutEditor.this::askWhereThePointerIs);
+                SwingUtilities.invokeLater(() -> askWhereThePointerIs(false));
             }
 
             @Override
             public void popupMenuCanceled(PopupMenuEvent e)
             {
-                SwingUtilities.invokeLater(LayoutEditor.this::askWhereThePointerIs);
+                SwingUtilities.invokeLater(() -> askWhereThePointerIs(false));
             }
         });
 
@@ -2954,7 +2954,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     }
 
     /** Where the pointer is, the squares uncovered, redrawn or scrolled: the one in view there is hovered. */
-    private void askWhereThePointerIs()
+    private void askWhereThePointerIs(boolean scrolled)
     {
         if (this.grid == null || this.popup != null && this.popup.isVisible()) return;
 
@@ -2963,6 +2963,9 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         java.awt.Point at = this.pointerOver.apply(squares);
 
         LayoutLabel under = at != null && squares.getVisibleRect().contains(at) ? squareAt(squares, at) : null;
+
+        // A scroll within one square changes nothing, and outlining a full page of picked squares is slow
+        if (scrolled && under != null && under == hoveredLabel()) return;
 
         if (under != null) receiveMoveEvent(null, under);
         // The picture of a text tile being dragged covers the square under the pointer
