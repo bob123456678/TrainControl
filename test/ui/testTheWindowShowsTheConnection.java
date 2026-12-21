@@ -11,6 +11,7 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.marklin.udp.CS2Message;
 import org.traincontrol.marklin.udp.NetworkProxy;
 import support.Components;
 import support.Display;
@@ -264,9 +265,11 @@ public class testTheWindowShowsTheConnection
 
     /**
      * The station line names the protocol in use, then the station's address: TCP while a CS3 is on TCP, UDP once that
-     * connection is given up, and UDP for a CS2, which uses nothing else; none in a simulation with no station.
+     * connection is given up, and UDP for a CS2, which uses nothing else; none in a simulation with no station.  Once
+     * given up, the corner says it is reconnecting until the station answers over UDP (OB-625).
      *
-     * MUTATION: name UDP in `TrainControlUI.nameTheStation` whatever the model's transport is, and this fails.
+     * MUTATION: name UDP in `TrainControlUI.nameTheStation` whatever the model's transport is, and this fails.  And: in
+     * `NetworkProxy.isNotAnswering`, take out `this.unheard`.
      */
     @Test(timeOut = 60000)
     public void testTheLatencyNamesTheProtocolInUse() throws Exception
@@ -287,6 +290,21 @@ public class testTheWindowShowsTheConnection
             assertTrue(Components.waitFor(() -> tcpGivenUp(), 30000), "precondition: the closed connection was kept");
             assertTrue(latency().endsWith(via("UDP")), "a CS3 whose TCP connection was given up was not said to be on UDP: "
                 + latency());
+            assertNotNull(words(), "the corner does not say reconnecting though the station has not answered over UDP");
+
+            // An answer to a ping, not the Central Station's own, whose serial number a later claim waits for
+            byte[] answer = new CS2Message(CS2Message.CAN_CMD_PING, 0x4711, true, new byte[] {0, 0, 0, 0, 0, 0, 0, 1})
+                .getRawMessage();
+
+            try (java.net.DatagramSocket out = new java.net.DatagramSocket())
+            {
+                out.send(new java.net.DatagramPacket(answer, answer.length, java.net.InetAddress.getByName("127.0.0.1"),
+                    ((java.net.DatagramSocket) Reflect.get(NetworkProxy.class, proxy, "socket")).getLocalPort()));
+            }
+
+            assertTrue(Components.waitFor(() -> !model.isReplacingConnection(), 10000), "the answer was not heard");
+            answered();
+            assertNull(words(), "the corner still says reconnecting though the station answered over UDP");
         }
         finally
         {
