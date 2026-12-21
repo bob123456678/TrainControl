@@ -5,8 +5,8 @@ import java.util.Arrays;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
 import java.util.TreeSet;
-import java.util.concurrent.ConcurrentSkipListSet;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
@@ -21,7 +21,12 @@ import org.traincontrol.marklin.MarklinLocomotive;
 public class testLaterSensors
 {
     /** The sensors the train finds occupied. */
-    private final Set<String> occupied = new ConcurrentSkipListSet<>();
+    private final Set<String> occupied = new TreeSet<>();
+
+    /** The time the sensors are read at, which passes only as the train waits, and what happens on the way. */
+    private long now;
+
+    private final Map<Long, Runnable> then = new TreeMap<>();
 
     private final Locomotive train = new MarklinLocomotive(null, 3200, Locomotive.decoderType.MM2, "Later A")
     {
@@ -36,12 +41,27 @@ public class testLaterSensors
         {
             return occupied.contains(name);
         }
+
+        @Override
+        public Locomotive delay(long ms)
+        {
+            now += ms;
+            then.entrySet().removeIf(e ->
+            {
+                if (e.getKey() <= now) e.getValue().run();
+
+                return e.getKey() <= now;
+            });
+
+            return this;
+        }
     };
 
     @BeforeMethod
     public void on()
     {
         occupied.clear();
+        then.clear();
         Layout.COUNT_LATER_SENSORS = true;
     }
 
@@ -117,12 +137,8 @@ public class testLaterSensors
         for (int length : new int[] {0, 6})
         {
             Layout railway = Layout.forSettings();
-            point(railway, "S east", 50, "1:5,5");
-            point(railway, "S west", 50, "1:5,5");
-            point(railway, "E", 1, "1:7,5");
-            point(railway, "W", 2, "1:3,5");
-            point(railway, "N", 3, "1:5,3");
-            point(railway, "Z", 4, "1:9,5");
+            String[] squares = {"S east", "1:5,5", "S west", "1:5,5", "E", "1:7,5", "W", "1:3,5", "N", "1:5,3", "Z", "1:9,5"};
+            for (int i = 0; i < 12; i += 2) point(railway, squares[i], i < 4 ? 50 : i / 2 - 1, squares[i + 1]);
 
             // East and on to Z, one-way west, and a road in from the north whose own square holds 4 of its 10
             Edge out = rail(railway, "S east", "E", 5, "1:6,5", 5, "1:7,5");
@@ -175,35 +191,35 @@ public class testLaterSensors
     public void testAPressIsAHeldChangeFromClear() throws Exception
     {
         LaterSensors later = waiting();
-        Thread.sleep(250);
+        train.delay(250);
         occupied.add("3");
-        long pressed = System.nanoTime();
+        long pressed = now;
 
         assertTrue(later.sees("1"), "a sensor pressed after a held clear is not seen");
         assertEquals(later.held("1", () -> false), 2, "the held press does not count at its point");
-        assertTrue(System.nanoTime() - pressed >= 200 * 1000000L, "the press counted before it had held");
+        assertTrue(now - pressed >= 201, "the press counted before it had held");
 
         later = waiting();
-        Thread.sleep(30);
+        train.delay(30);
         occupied.add("3");
         assertFalse(later.sees("1"), "a sensor clear for 30 ms counts as having been clear");
-        Thread.sleep(250);
+        train.delay(250);
         assertFalse(later.sees("1"), "and once it has been occupied a while");
 
         // Seen clear at the end of one wait, and occupied again as the next begins: the clear may have been a gap
         occupied.clear();
         later.look(true);
-        Thread.sleep(250);
+        train.delay(250);
         occupied.add("3");
         later.look(false);
         assertFalse(later.sees("1"), "a clear reading nobody watched to its end counts as held");
-        Thread.sleep(250);
+        train.delay(250);
         assertFalse(later.sees("1"));
 
         // Nor is it one where the sensor reads clear again as the next wait begins: that may be another gap
         occupied.clear();
         later.look(true);
-        Thread.sleep(250);
+        train.delay(250);
         later.look(false);
         occupied.add("3");
         assertFalse(later.sees("1"), "two clear readings with nobody watching between them count as one held");
@@ -219,34 +235,31 @@ public class testLaterSensors
     public void testEachSensorIsFollowedOnItsOwn() throws Exception
     {
         LaterSensors later = waiting();
-        Thread.sleep(250);
+        train.delay(250);
 
         occupied.add("3");
         assertTrue(later.sees("1"));
-        new Thread(() -> { train.delay(60); occupied.remove("3"); }).start();
+        then.put(now + 60, () -> occupied.remove("3"));
         assertEquals(later.held("1", () -> false), LaterSensors.NONE, "a blip of a later sensor ended the wait");
 
-        // The next sensor from 60 ms, held 260, the later one blipping before and during it
+        // The next sensor from 60 ms on, held 260, the later one blipping before and during it
         occupied.add("3");
         assertTrue(later.sees("1"));
-        new Thread(() ->
-        {
-            train.delay(60); occupied.add("1");
-            train.delay(20); occupied.remove("3");
-            train.delay(100); occupied.add("3");
-            train.delay(40); occupied.remove("3");
-            train.delay(100); occupied.remove("1");
-        }).start();
+        then.put(now + 60, () -> occupied.add("1"));
+        then.put(now + 80, () -> occupied.remove("3"));
+        then.put(now + 180, () -> occupied.add("3"));
+        then.put(now + 220, () -> occupied.remove("3"));
+        then.put(now + 320, () -> occupied.remove("1"));
         assertEquals(later.held("1", () -> false), LaterSensors.NEXT, "the next sensor's own press was lost beside a blip");
 
         later = waiting();
-        Thread.sleep(250);
+        train.delay(250);
         occupied.addAll(Arrays.asList("1", "2", "3"));
         assertTrue(later.sees("1"));
         assertEquals(later.held("1", () -> false), 2, "of the presses that held, the furthest does not win");
 
         later = waiting();
-        Thread.sleep(250);
+        train.delay(250);
         occupied.add("3");
         assertTrue(later.sees("1"));
         assertEquals(later.held("1", () -> true), LaterSensors.NEXT, "a press counted once the wait was over");
@@ -262,7 +275,7 @@ public class testLaterSensors
     {
         Layout.COUNT_LATER_SENSORS = false;
         LaterSensors later = waiting();
-        Thread.sleep(250);
+        train.delay(250);
         occupied.addAll(Arrays.asList("1", "3"));
 
         assertFalse(later.sees("1"), "with the option off a press ends the wait early");
@@ -274,7 +287,7 @@ public class testLaterSensors
 
         occupied.remove("3");
         assertFalse(later.sees("1"));
-        Thread.sleep(250);
+        train.delay(250);
         occupied.add("3");
         assertTrue(later.sees("1"), "a press after the option was on does not count");
 
@@ -291,6 +304,7 @@ public class testLaterSensors
 
         occupied.clear();
         LaterSensors later = new LaterSensors(railway, path.get(0), train, 1);
+        later.clock = () -> now;
         later.lookPast(path, 0, p -> false);
         later.look(false);
 

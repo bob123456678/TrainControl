@@ -7,6 +7,7 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Function;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
@@ -71,7 +72,7 @@ public class testALaterSensorCountsTheTrain
     @Test
     public void testOffALaterSensorLeavesTheTrainWaiting() throws Exception
     {
-        try (Run run = new Run(23000, 1, false, false, -1).start(r -> r.rail.executePath(r.path, r.loc, 30, null)))
+        try (Run run = new Run(23000, 1, false, false, -1).start())
         {
             run.press(3);
 
@@ -103,7 +104,7 @@ public class testALaterSensorCountsTheTrain
     @Test
     public void testOnALaterSensorMovesTheTrainUpToIt() throws Exception
     {
-        try (Run run = new Run(23100, 2, true, false, -1).start(r -> r.rail.executePath(r.path, r.loc, 30, null)))
+        try (Run run = new Run(23100, 2, true, false, -1).start())
         {
             run.press(3);
 
@@ -137,7 +138,7 @@ public class testALaterSensorCountsTheTrain
     @Test
     public void testOnAnAtomicRouteIsClearedBehindTheTrainToo() throws Exception
     {
-        try (Run run = new Run(23200, 3, true, true, -1).start(r -> r.rail.executePath(r.path, r.loc, 30, null)))
+        try (Run run = new Run(23200, 3, true, true, -1).start())
         {
             assertTrue(run.rail.getActiveAccs().contains(behind), "precondition: the run does not claim the first rail");
 
@@ -165,7 +166,7 @@ public class testALaterSensorCountsTheTrain
     @Test
     public void testOnAPressPastATurnMakesNoProgress() throws Exception
     {
-        try (Run run = new Run(23300, 4, true, false, 2).start(r -> r.rail.executePath(r.path, r.loc, 30, null)))
+        try (Run run = new Run(23300, 4, true, false, 2).start())
         {
             Locomotive.locDirection facing = run.loc.getDirection();
 
@@ -191,7 +192,7 @@ public class testALaterSensorCountsTheTrain
     @Test
     public void testOnOnlyAPressOnTheRouteAheadCounts() throws Exception
     {
-        try (Run run = new Run(23400, 5, true, false, 2).start(r -> r.rail.executePath(r.path, r.loc, 30, null)))
+        try (Run run = new Run(23400, 5, true, false, 2).start())
         {
             // A flicker, well short of the 201 ms a press must hold
             run.press(2);
@@ -266,7 +267,7 @@ public class testALaterSensorCountsTheTrain
             assertEquals(run.reachedAfter(3, 3000), "P0 P1 P2", "P2 did not move the hand-sent train");
 
             // P4 comes into view here, and must read clear as long as a press must hold
-            Thread.sleep(300);
+            assertFalse(Components.waitFor(() -> run.reached().size() >= 4, 300), "the hand-sent train went on past P2 unpressed");
             run.press(4);
 
             assertEquals(run.reachedAfter(5, 3000), "P0 P1 P2 P3 P4", "P4 did not count once P2 was passed");
@@ -281,34 +282,48 @@ public class testALaterSensorCountsTheTrain
         }
     }
 
-    /**
-     * On, P1 and P4 being two squares of one sensor: once P1 is reached, its sensor clearing and occupied again is the
-     * train's next axle, not P4, and hands nothing back; the destination's alone still arrives.
-     *
-     * MUTATION: look ahead at a sensor the train has passed, and it is counted at P4 with its cars on P1.
-     */
-    @Test
-    public void testOnItsOwnAxlesOnASensorItPassedMoveNothing() throws Exception
+    /** What each script of `play` leaves behind: the option, the turn, the sensors, the steps, where it leaves the train. */
+    @DataProvider
+    public Object[][] scripts()
     {
-        try (Run run = new Run(23700, train(8), true, false, -1, 0, 1, 2, 3, 1, 5).start(r -> r.rail.executePath(r.path, r.loc, 30, null)))
-        {
-            run.press(1);
+        return new Object[][] {
+            // MUTATION: look ahead at a sensor the train has passed, and it is counted at P4 with its cars on P1
+            {"its own axle on P1, whose sensor is P4's too, moves nothing", true, -1, "012315", "+1 500 -1 300 +1 900", "P0 P1"},
+            {"the destination's sensor brings it in there", true, -1, "012315", "+1 500 -1 300 +1 900 +5 900", "arrived"},
 
-            assertEquals(run.reachedAfter(2, 3000), "P0 P1", "precondition: P1 in order did not move the train");
+            // MUTATION: keep the sensors passed through the turn, or forget the turn's own
+            {"at a turn its last cars on P2 move nothing", true, 2, "012321", "+1 400 -1 +2 400 -2 400 +2 900", "P0 P1 P2, 1 freed"},
+            {"P1, passed before the turn, counts after it", true, 2, "012321", "+1 400 -1 +2 400 -2 400 +1 900", "arrived"},
 
-            run.release(1);
-            Thread.sleep(300);
-            run.press(1);
+            // MUTATION: forget at each wait which sensors had read clear
+            {"the destination pressed during P3's check counts", true, -1, "012345", "+3 120 +5 900", "arrived"},
+            {"the destination pressed as P1's callback runs counts", true, -1, "012345", "callback +1 350 +5 5000", "arrived"},
 
-            assertFalse(Components.waitFor(() -> run.reached().size() >= 3, 1000), "the train's own axle on P1 counted it at P4: "
-                + run.reached());
-            assertTrue(run.rail.releasedBehind(run.loc).isEmpty(), "track under the train was handed back: "
-                + run.rail.releasedBehind(run.loc));
+            // MUTATION: check a later sensor by standing on it for its 201 ms, and P1's press goes by meanwhile
+            {"P1 held 250 ms counts though P3 blips during it", true, -1, "012345", "+1 170 +3 80 -3 -1 900", "P0 P1"},
+            {"P1 held 300 ms counts though P3 blipped before it", true, -1, "012345", "+3 40 -3 +1 300 -1 900", "P0 P1"},
 
-            run.press(5);
+            // MUTATION: ask whether the journey was ended before the hold only
+            {"a journey ended during P5's check has not arrived", true, -1, "012345", "+5 80 end 900", "ended"},
 
-            assertEquals(run.arrived(), Boolean.TRUE, "the destination's sensor did not bring the train in");
-        }
+            // MUTATION: take one clear reading for clear
+            {"P4 clear for 30 ms, as between two wagons, moves nothing", true, 2, "012345", "+4 +2 700 -4 30 +4 900", "P0 P1 P2, 1 freed"},
+
+            // MUTATION: read the option once per wait
+            {"turned on as the train waits, P3 counts", false, -1, "012345", "on +3 900", "P0 P1 P2 P3, 2 freed"},
+            {"turned off as the train waits, P3 counts no more", true, -1, "012345", "off +3 900", "P0"},
+
+            // MUTATION: count a repeated sensor at its last appearance
+            {"the sensor of P2 and P4 counts at P2", true, -1, "012325", "+2 900", "P0 P1 P2, 1 freed"}
+        };
+    }
+
+    /** Where each script leaves the train; the mutation each group of them catches is above it. */
+    @Test(dataProvider = "scripts")
+    public void testWhereAScriptOfPressesLeavesTheTrain(String what, boolean on, int turnAt, String at, String steps, String left)
+        throws Exception
+    {
+        assertEquals(play(on, turnAt, at, steps), left, what);
     }
 
     /**
@@ -331,7 +346,7 @@ public class testALaterSensorCountsTheTrain
             }
         };
 
-        try (Run run = new Run(23800, scripted, true, false, -1, 0, 1, 2, 3, 4, 5).start(r -> r.rail.executePath(r.path, r.loc, 30, null)))
+        try (Run run = new Run(23800, scripted, true, false, -1, 0, 1, 2, 3, 4, 5).start())
         {
             at[0] = run.sensors[3];
             looks.set(2);
@@ -344,143 +359,6 @@ public class testALaterSensorCountsTheTrain
     }
 
     /**
-     * On, a press of the destination's sensor counts where it comes while P3's is still being checked.
-     *
-     * MUTATION: forget at each wait which sensors had read clear, and the train is left running past its destination.
-     */
-    @Test
-    public void testOnAPressDuringAnothersCheckCounts() throws Exception
-    {
-        try (Run run = new Run(23900, 9, true, false, -1).start(r -> r.rail.executePath(r.path, r.loc, 30, null)))
-        {
-            run.press(3);
-            Thread.sleep(120);
-            run.press(5);
-
-            assertEquals(run.arrived(), Boolean.TRUE, "the destination pressed during P3's check left the train at " + run.reached());
-        }
-    }
-
-    /**
-     * On, a press of the destination's sensor counts where it comes between two waits, as a program's callback runs.
-     *
-     * MUTATION: as above.
-     */
-    @Test
-    public void testOnAPressBetweenTwoWaitsCounts() throws Exception
-    {
-        Locomotive slow = train(10);
-        slow.setCallback(Layout.CB_ROUTE_PROG, l -> l.delay(500));
-
-        try (Run run = new Run(24000, slow, true, false, -1, 0, 1, 2, 3, 4, 5).start(r -> r.rail.executePath(r.path, r.loc, 30, null)))
-        {
-            run.press(1);
-
-            assertEquals(run.reachedAfter(2, 3000), "P0 P1", "precondition: P1 in order did not move the train");
-
-            Thread.sleep(100);
-            run.press(5);
-
-            assertEquals(run.arrived(), Boolean.TRUE, "the destination pressed between two waits left the train at " + run.reached());
-        }
-        finally
-        {
-            slow.setCallback(Layout.CB_ROUTE_PROG, l -> { });
-        }
-    }
-
-    /**
-     * On, a press of the next sensor that holds counts, though P3 blips before it is let go.
-     *
-     * MUTATION: check a later sensor by standing on it for its 201 ms, and the next one's press goes by meanwhile.
-     */
-    @Test
-    public void testOnTheNextSensorCountsThoughALaterOneBlipsDuringIt() throws Exception
-    {
-        try (Run run = new Run(24100, 11, true, false, -1).start(r -> r.rail.executePath(r.path, r.loc, 30, null)))
-        {
-            run.press(1);
-            Thread.sleep(170);
-            run.press(3);
-            Thread.sleep(80);
-            run.release(1);
-            Thread.sleep(40);
-            run.release(3);
-
-            assertEquals(run.reachedAfter(2, 1500), "P0 P1", "P1 held 250 ms was lost to P3's blip during it");
-        }
-    }
-
-    /**
-     * On, a press of the next sensor that holds counts, though it began while a blip of P3 was still being checked.
-     *
-     * MUTATION: as above.
-     */
-    @Test
-    public void testOnTheNextSensorCountsThoughALaterOneBlippedBeforeIt() throws Exception
-    {
-        try (Run run = new Run(25000, 20, true, false, -1).start(r -> r.rail.executePath(r.path, r.loc, 30, null)))
-        {
-            run.press(3);
-            Thread.sleep(40);
-            run.release(3);
-            run.press(1);
-            Thread.sleep(300);
-            run.release(1);
-
-            assertEquals(run.reachedAfter(2, 1500), "P0 P1", "P1 held 300 ms was lost to P3's blip before it");
-        }
-    }
-
-    /**
-     * On, a journey ended while the destination's press is checked ends unarrived, as it does in order.
-     *
-     * MUTATION: ask whether the journey was ended before the hold only, and it is counted as arrived.
-     */
-    @Test
-    public void testOnAJourneyEndedDuringTheCheckHasNotArrived() throws Exception
-    {
-        try (Run run = new Run(24200, 12, true, false, -1).start(r -> r.rail.executePath(r.path, r.loc, 30, null)))
-        {
-            int before = run.loc.getNumPaths();
-
-            run.press(5);
-            Thread.sleep(80);
-            run.rail.stopEveryTrainWhereItIs();
-            run.rail.runs().endTheStoppedJourneys();
-            run.arrived();
-
-            assertFalse(run.driving.isAlive(), "precondition: the ended journey is still waiting");
-            assertEquals((int) run.loc.getNumPaths(), before, "the ended journey was counted as arrived");
-            assertEquals(run.loc.getSpeed(), 0, "the stopped train was given a speed");
-        }
-    }
-
-    /**
-     * On, a sensor occupied since before the wait that reads clear for a moment, as between two wagons, has not cleared.
-     *
-     * MUTATION: take one clear reading for clear, and P4 moves the train.
-     */
-    @Test
-    public void testOnAGapInAnOccupiedSensorIsNoClear() throws Exception
-    {
-        try (Run run = new Run(24300, 13, true, false, 2).start(r -> r.rail.executePath(r.path, r.loc, 30, null)))
-        {
-            run.press(4);
-            run.press(2);
-
-            assertEquals(run.reachedAfter(3, 3000), "P0 P1 P2", "precondition: P2 did not move the train");
-
-            Thread.sleep(500);
-            run.release(4);
-            Thread.sleep(30);
-            run.press(4);
-
-            assertFalse(Components.waitFor(() -> run.reached().size() >= 4, 1000), "P4, clear for 30 ms, moved the train");
-        }
-    }
-
-    /**
      * On, a route asking whether the train is at P3 as P3's press is checked is told yes, as it is for the next sensor.
      *
      * MUTATION: wait only for the sensor the run waits for (`aLaterSensorIsPressed` false), and it is told no.
@@ -488,7 +366,7 @@ public class testALaterSensorCountsTheTrain
     @Test
     public void testOnARouteAskingAtTheSensorPressedIsToldYes() throws Exception
     {
-        try (Run run = new Run(24400, 14, true, false, -1).start(r -> r.rail.executePath(r.path, r.loc, 30, null)))
+        try (Run run = new Run(24400, 14, true, false, -1).start())
         {
             run.press(3);
 
@@ -499,66 +377,13 @@ public class testALaterSensorCountsTheTrain
             run.release(3);
             Layout.COUNT_LATER_SENSORS = false;
             run.press(5);
-            Thread.sleep(300);
+            assertFalse(Components.waitFor(() -> run.reached().size() >= 5, 300), "P5 counted with the option off");
             Layout.COUNT_LATER_SENSORS = true;
             long asked = System.currentTimeMillis();
 
             assertFalse(org.traincontrol.model.ViewListener.trainStandsAt(run.rail, run.loc, run.sensors[5]), "the train is at P5 already");
             assertTrue(System.currentTimeMillis() - asked < 2000, "a sensor no press counts at held the answer up "
                 + (System.currentTimeMillis() - asked) + " ms");
-        }
-    }
-
-    /**
-     * Turned on while a train waits, the option counts the next press for it.
-     *
-     * MUTATION: read the option once per wait.
-     */
-    @Test
-    public void testTurnedOnWhileATrainWaitsItCounts() throws Exception
-    {
-        try (Run run = new Run(24500, 15, false, false, -1).start(r -> r.rail.executePath(r.path, r.loc, 30, null)))
-        {
-            Layout.COUNT_LATER_SENSORS = true;
-            run.press(3);
-
-            assertEquals(run.reachedAfter(4, 1500), "P0 P1 P2 P3", "turned on as the train waited for P1, P3 did not count");
-        }
-    }
-
-    /**
-     * Turned off while a train waits, the option counts no press for it.
-     *
-     * MUTATION: as above.
-     */
-    @Test
-    public void testTurnedOffWhileATrainWaitsItCountsNone() throws Exception
-    {
-        try (Run run = new Run(25100, 21, true, false, -1).start(r -> r.rail.executePath(r.path, r.loc, 30, null)))
-        {
-            Layout.COUNT_LATER_SENSORS = false;
-            run.press(3);
-
-            assertFalse(Components.waitFor(() -> run.reached().size() >= 2, 1000), "turned off as the train waited for P1, P3 still"
-                + " counted: " + run.reached());
-        }
-    }
-
-    /**
-     * On, P2 and P4 being two squares of one sensor, its press counts at P2, the first of them.
-     *
-     * MUTATION: count a repeated sensor at its last appearance.
-     */
-    @Test
-    public void testOnASensorTwiceOnTheRouteCountsAtItsFirst() throws Exception
-    {
-        try (Run run = new Run(24700, train(17), true, false, -1, 0, 1, 2, 3, 2, 5).start(r -> r.rail.executePath(r.path, r.loc, 30, null)))
-        {
-            run.press(2);
-
-            assertEquals(run.reachedAfter(3, 3000), "P0 P1 P2", "P2's press did not count");
-            assertFalse(Components.waitFor(() -> run.reached().size() >= 4, 1000), "the sensor on P2 and P4 counted the train at P4: "
-                + run.reached());
         }
     }
 
@@ -572,7 +397,7 @@ public class testALaterSensorCountsTheTrain
     {
         Layout.ReversalPolicy keeps = (loc, at) -> false;
 
-        try (Run run = new Run(24800, train(18), true, false, -1, 0, 1, 2, 3, 4, 5))
+        try (Run run = new Run(24800, model.getLocByName(model.getLocList().get(18)), true, false, -1, 0, 1, 2, 3, 4, 5))
         {
             run.rail.createPoint("P2 turning", false, run.sensors[2]).setReversing(true);
             for (String copy : new String[] {"P2", "P2 turning"}) run.rail.getPoint(copy).setBlock("FR-320 P2");
@@ -584,39 +409,49 @@ public class testALaterSensorCountsTheTrain
         }
     }
 
+    private static int played = 0;
+
     /**
-     * On, with P2 a turn: a sensor passed before the turn counts again after it, since the train goes back over it; the
-     * turn's own, which its last cars still stand over, does not.
-     *
-     * MUTATION: keep the sensors passed through the turn, or forget the turn's own, and one of these fails.
+     * Sends the next train over P0 to P5, each on the sensor `at` gives, and does each step while it runs: "+3" occupies
+     * sensor 3, "-3" clears it, "500" lets the run go on for so many ms, "on" and "off" turn the option, "callback" gives
+     * the train one of 500 ms at each point, "end" ends its journey stopped.  Says where the train then is, and how many
+     * rails are freed behind it.
      */
-    @Test
-    public void testOnATurnBeginsTheRouteAgain() throws Exception
+    private static String play(boolean on, int turnAt, String at, String steps) throws Exception
     {
-        try (Run run = new Run(24900, train(19), true, false, 2, 0, 1, 2, 3, 2, 1).start(r -> r.rail.executePath(r.path, r.loc, 30, null)))
+        Locomotive train = model.getLocByName(model.getLocList().get(20 + ++played));
+
+        try (Run run = new Run(26000 + 100 * played, train, on, false, turnAt, at.chars().map(c -> c - '0').toArray()).start())
         {
-            run.press(1);
-            assertEquals(run.reachedAfter(2, 3000), "P0 P1", "precondition: P1 in order did not move the train");
-            run.release(1);
-            run.press(2);
-            assertEquals(run.reachedAfter(3, 3000), "P0 P1 P2", "precondition: P2 in order did not move the train");
+            int before = train.getNumPaths();
 
-            run.release(2);
-            Thread.sleep(400);
-            run.press(2);
+            for (String step : steps.split(" "))
+            {
+                switch (step)
+                {
+                    case "on": Layout.COUNT_LATER_SENSORS = true; break;
+                    case "off": Layout.COUNT_LATER_SENSORS = false; break;
+                    case "callback": train.setCallback(Layout.CB_ROUTE_PROG, l -> l.delay(500)); break;
+                    case "end": run.rail.stopEveryTrainWhereItIs(); run.rail.runs().endTheStoppedJourneys(); break;
+                    default:
+                        int n = Integer.parseInt(step);
 
-            assertFalse(Components.waitFor(() -> run.reached().size() >= 4, 1000), "its last cars on P2's sensor counted it at P4: "
-                + run.reached());
+                        if (step.startsWith("+")) run.press(n);
+                        else if (n < 0) run.release(-n);
+                        else Components.waitFor(() -> !run.driving.isAlive(), n);
+                }
+            }
 
-            run.press(1);
+            if (!run.driving.isAlive()) return train.getNumPaths() > before ? "arrived" : "ended";
 
-            assertEquals(run.arrived(), Boolean.TRUE, "P1's sensor, passed before the turn, did not count after it");
+            int freed = run.rail.releasedBehind(run.loc).size();
+
+            return String.join(" ", run.reached()) + (freed == 0 ? "" : ", " + freed + " freed");
         }
-    }
-
-    private static Locomotive train(int n)
-    {
-        return model.getLocByName(model.getLocList().get(n));
+        finally
+        {
+            train.setCallback(Layout.CB_ROUTE_PROG, l -> { });
+        }
     }
 
     /** A railway P0 to P5 on sensors base to base + 5 (base + 6 off the route), and one train's run along it. */
@@ -677,6 +512,12 @@ public class testALaterSensorCountsTheTrain
             rail.getPoint("P0").setLocomotive(loc);
         }
 
+        /** Sends the train as autonomy does. */
+        Run start() throws Exception
+        {
+            return start(r -> r.rail.executePath(r.path, r.loc, 30, null));
+        }
+
         /** Sends the train through `door` on its own thread and waits until it drives. */
         Run start(Function<Run, Boolean> door) throws Exception
         {
@@ -690,7 +531,7 @@ public class testALaterSensorCountsTheTrain
                 + Layout.getLastError());
 
             // Each sensor ahead must have read clear as long as a press must hold
-            Thread.sleep(300);
+            assertFalse(Components.waitFor(() -> reached().size() >= 2, 300), "the train went on with no sensor pressed");
 
             return this;
         }

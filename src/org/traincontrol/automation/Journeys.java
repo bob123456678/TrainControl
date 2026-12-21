@@ -301,15 +301,11 @@ public final class Journeys
     public void waitForTheRunToRecord(Locomotive l, long atMostMs)
     {
         if (l == null) return;
-
         long until = System.currentTimeMillis() + atMostMs;
-
         boolean interrupted = false;
-
         while (true)
         {
             String pending = owner.locomotivePendingS88.get(l);
-
             // Read outside the monitor: the feedback store has a lock of its own.  Recorded already: still pending
             // through a turn.
             boolean onIt = pending != null && !pending.equals(owner.getLatestMilestoneS88(l))
@@ -318,13 +314,10 @@ public final class Journeys
 
             // Longer than a press at a later sensor takes to count, it was none (FR-320).
             if (!onIt && (atMostMs - left > 3 * Locomotive.FEEDBACK_DURATION_THRESHOLD || !aLaterSensorIsPressed(l))) break;
-
             if (left <= 0) break;
-
             synchronized (owner.pendingS88Monitor)
             {
                 if (!java.util.Objects.equals(pending, owner.locomotivePendingS88.get(l))) continue;
-
                 try
                 {
                     // Woken when the run moves on, and asked again within 50 ms for a sensor that clears unrecorded.
@@ -333,7 +326,6 @@ public final class Journeys
                 catch (InterruptedException e)
                 {
                     interrupted = true;
-
                     break;
                 }
             }

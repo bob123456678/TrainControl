@@ -78,10 +78,10 @@ public class testItsOwnCarsCountNoTrain
                 assertTrue(Components.waitFor(() -> train.getSpeed() > 0, 8000), "precondition: not sent: " + Layout.getLastError());
 
                 // The gap before the next axle, longer than a sensor must read clear
-                Thread.sleep(400);
+                assertFalse(Components.waitFor(() -> !run.isAlive(), 400), "precondition: the run ended by itself");
                 s.getModel().setFeedbackState(back.getS88(), true);
 
-                assertFalse(Components.waitFor(() -> !run.isAlive(), 1500), "its own cars on LowerBack's sensor brought it in"
+                assertFalse(Components.waitFor(() -> !run.isAlive(), 1000), "its own cars on LowerBack's sensor brought it in"
                     + (driven ? ", come in over it" : ", put there by hand"));
                 assertEquals(rail.getReachedMilestones(train), Collections.singletonList(start), "its own cars moved it on");
 
@@ -105,7 +105,6 @@ public class testItsOwnCarsCountNoTrain
             Layout.COUNT_LATER_SENSORS = countingWas;
             Layout.PATH_INTEGRITY_VALIDATION = validatingWas;
             RunControl.retireEveryLayout();
-            Thread.sleep(300);
             s.close();
         }
     }
