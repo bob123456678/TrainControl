@@ -16,7 +16,7 @@ final class LaterSensors
 {
     // What `held` answers besides a point: every press was let go, and the next sensor answered
     static final int NONE = -2, NEXT = -1;
-    // The rails back a train may lie where its length, or the track's, is unknown (behaviour/tail.md 5d)
+    // The rails back a train with a length may lie where the track's is unknown (behaviour/tail.md 5d)
     private static final int RAILS_BACK = 4;
     private final Locomotive loc;
     /** In milliseconds; the unit test sets it. */
@@ -41,8 +41,9 @@ final class LaterSensors
     LaterSensors(Layout rail, Edge out, Locomotive loc, Integer length)
     {
         this.loc = loc;
-        int known = length == null ? 0 : Math.max(length, 0);
-        lieOver(rail, out.getStart(), tileBeside(out, out.getStart()), Math.max(known, 1) * RAILS_BACK, known, new HashMap<>());
+        // With no length, only the start's own: no guess at how far back it reaches (Adam, D516)
+        if (length == null || length <= 0) under.add(out.getStart().getS88());
+        else lieOver(rail, out.getStart(), tileBeside(out, out.getStart()), length * RAILS_BACK, length, new HashMap<>());
     }
     /** Adds the sensor here and those reached by any rail not on this side, `left` RAILS_BACKths of a unit back. */
     private void lieOver(Layout rail, Point here, String side, int left, int length, Map<String, Integer> walked)
@@ -51,7 +52,7 @@ final class LaterSensors
         if (left < 0 || left <= walked.getOrDefault(key, -1)) return;
 
         // The first square costs nothing: the head may have only just entered it
-        int square = walked.isEmpty() || length == 0 ? 0 : squareOf(rail, here);
+        int square = walked.isEmpty() ? 0 : squareOf(rail, here);
         walked.put(key, left);
         under.add(here.getS88());
         for (Edge e : rail.getEdges())
@@ -62,8 +63,8 @@ final class LaterSensors
             if (arrives == e.getStart().isSamePlaceAs(here) || !arrives && e.getPlaceIds().isEmpty()
                 || tileBeside(e, arrives ? e.getEnd() : e.getStart()).equals(side)) continue;
 
-            int between = length > 0 && e.isMeasured() ? (e.getLength() - TrainFit.arrivingSquare(e)) * RAILS_BACK
-                : back.hasS88() ? Math.max(length, 1) : 0;
+            int between = e.isMeasured() ? (e.getLength() - TrainFit.arrivingSquare(e)) * RAILS_BACK
+                : back.hasS88() ? length : 0;
             lieOver(rail, back, tileBeside(e, back), left - square * RAILS_BACK - between, length, walked);
         }
     }

@@ -73,9 +73,11 @@ public class testLaterSensors
 
     /**
      * Behind the start, on every road into it, the sensors as far back as the train reaches are not looked at: by its
-     * length on measured track, four rails back where the length or the track is not known.
+     * length on measured track, four rails back where the track is not known.  With no length nothing is guessed, and
+     * only the start's own is left out (D516).
      *
-     * MUTATION: look back one rail only (RAILS_BACK 1), or stop at the first rail of a measured road, and this fails.
+     * MUTATION: look back one rail only (RAILS_BACK 1), stop at the first rail of a measured road, or look back for a train
+     * with no length, and this fails.
      */
     @Test
     public void testNoSensorItsCarsReachBackToIsLookedAt() throws Exception
@@ -85,8 +87,8 @@ public class testLaterSensors
         assertEquals(lookedAt(9, 10), "[1, 2, 3, 4, 5, 6, 11]", "a train of 9 ends short of the sensors 10 back");
         assertEquals(lookedAt(45, 10), "[5, 6]", "a train of 45 on rails of 10 reaches four sensors back");
         assertEquals(lookedAt(60, 10), "[]", "a train of 60 on rails of 10 reaches six sensors back");
-        assertEquals(lookedAt(0, 10), "[5, 6]", "a train with no length may lie four rails back");
-        assertEquals(lookedAt(null, 10), "[5, 6]", "a train with no length may lie four rails back");
+        assertEquals(lookedAt(0, 10), "[1, 2, 3, 4, 5, 6, 11]", "a guess was made for a train with no length");
+        assertEquals(lookedAt(null, 10), "[1, 2, 3, 4, 5, 6, 11]", "a guess was made for a train with no length");
         assertEquals(lookedAt(15, 0), "[5, 6]", "on unmeasured track a train may lie four rails back");
     }
 
@@ -134,7 +136,7 @@ public class testLaterSensors
     @Test
     public void testTheWayOutIsNotBehindTheTrain() throws Exception
     {
-        for (int length : new int[] {0, 6, 8, 12})
+        for (int length : new int[] {6, 8, 12})
         {
             Layout railway = Layout.forSettings();
             String[] squares = {"S east", "1:5,5", "S west", "1:5,5", "E", "1:8,5", "W", "1:3,5", "N", "1:5,3", "Z", "1:10,5",

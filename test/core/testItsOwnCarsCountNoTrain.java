@@ -21,10 +21,11 @@ import support.Components;
 public class testItsOwnCarsCountNoTrain
 {
     /**
-     * With no length, whether it came in over 2005 or was put there by hand, its own cars move nothing and free nothing.
+     * Long enough to reach back over 2005, whether it came in over it or was put there by hand, its own cars move nothing
+     * and free nothing.
      *
-     * MUTATION: look ahead at the sensors on the roads into the start, and the train is recorded at LowerBack with the
-     * route free behind it.
+     * MUTATION: look ahead at the sensors its length reaches behind the start, and the train is recorded at LowerBack with
+     * the route free behind it.
      */
     @Test
     public void testATrainSettingOffIsNotCountedByItsOwnCars() throws Exception
@@ -52,7 +53,10 @@ public class testItsOwnCarsCountNoTrain
             Edge cameBy = rail.getEdge("LowerBack", "LowerParkingOuter");
 
             assertNotNull(cameBy, "precondition: no rail from LowerBack to LowerParkingOuter");
-            train.setTrainLength(0);
+
+            // The longest train the route takes, on a rail it is as long as
+            train.setTrainLength(4);
+            cameBy.setLength(4);
 
             for (boolean driven : new boolean[] {true, false})
             {
