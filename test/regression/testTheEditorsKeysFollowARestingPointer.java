@@ -579,6 +579,30 @@ public class testTheEditorsKeysFollowARestingPointer
     }
 
     /**
+     * In the track editor, another page under a resting pointer: the outline is on the new page's square there, at once.
+     *
+     * MUTATION: as the scroll claim's; arriving on a page asks through the same listener.
+     */
+    @Test(timeOut = 120000)
+    public void testInTheTrackEditorAnotherPageHasItsOwnSquareUnderThePointer() throws Exception
+    {
+        openTheTrackEditor();
+        restOn(inView(this::turns));
+
+        press(KeyEvent.VK_PLUS, false);
+
+        assertTrue(Components.waitFor(() -> Components.onTheEventThread(() ->
+            !PAGE.equals(editor.getMarklinLayout().getName())), 20000), "precondition: + changed no page");
+
+        Components.settle();
+
+        List<TileKey> atRest = outlined();
+
+        assertEquals(atRest, Collections.singletonList(afterAMove()), "after a page switch the outline is not on the square"
+            + " under the pointer");
+    }
+
+    /**
      * In the track editor, a text held where it lies: its picture covers the square under the pointer, and after a scroll
      * within the square and the button's release, Delete still takes it.
      *
@@ -983,7 +1007,8 @@ public class testTheEditorsKeysFollowARestingPointer
 
             int x = (int) Reflect.get(LayoutEditor.class, editor, "lastHoveredX");
 
-            return x < 0 || !(boolean) Reflect.get(LayoutEditor.class, editor, "pointerOnGrid") ? null : new TileKey(PAGE, x, (int) Reflect.get(LayoutEditor.class, editor, "lastHoveredY"));
+            return x < 0 || !(boolean) Reflect.get(LayoutEditor.class, editor, "pointerOnGrid") ? null
+                : new TileKey(editor.getMarklinLayout().getName(), x, (int) Reflect.get(LayoutEditor.class, editor, "lastHoveredY"));
         });
     }
 
