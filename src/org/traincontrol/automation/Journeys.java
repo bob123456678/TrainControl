@@ -340,7 +340,6 @@ public final class Journeys
         List<Edge> path = owner.activeLocomotives.get(l);
         List<Point> reached = owner.locomotiveMilestones.get(l);
         if (!Layout.COUNT_LATER_SENSORS || path == null || reached == null) return false;
-
         for (Edge e : path) if (!reached.contains(e.getEnd()) && owner.isFeedbackOccupied(e.getEnd().getS88())) return true;
         return false;
     }
