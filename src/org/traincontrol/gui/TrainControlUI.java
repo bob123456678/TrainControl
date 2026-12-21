@@ -359,7 +359,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     // From a Graceful Stop's press until its trains have stopped; the flag above outlives the stop.
     private volatile boolean stopUnderWay = false;
-
     // 1 from a run door's claim until it offers Graceful Stop, 2 once a stop was asked meanwhile (OB-615).
     private final java.util.concurrent.atomic.AtomicInteger offer = new java.util.concurrent.atomic.AtomicInteger();
 
