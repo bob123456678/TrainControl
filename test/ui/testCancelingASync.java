@@ -50,6 +50,9 @@ public class testCancelingASync
     /** The path the stand-in holds its answer to; null for none. */
     private static volatile String hangOn;
 
+    /** The start of the paths the stand-in drops the connection on; null for none. */
+    private static volatile String dropping;
+
     private static volatile CountDownLatch arrived = new CountDownLatch(1), release = new CountDownLatch(0);
 
     @BeforeClass
@@ -63,6 +66,7 @@ public class testCancelingASync
     public static void stopHanging()
     {
         hangOn = null;
+        dropping = null;
         release.countDown();
     }
 
@@ -80,6 +84,8 @@ public class testCancelingASync
 
         return (path, n) ->
         {
+            if (dropping != null && path.startsWith(dropping)) throw new IllegalStateException("dropped");
+
             if (path.equals(hangOn))
             {
                 arrived.countDown();
@@ -770,9 +776,9 @@ public class testCancelingASync
      * afterwards forgets it: the page window opened meanwhile closes (OB-363, OB-535).  The Cancel puts the Track
      * Diagram tab back.
      *
-     * MUTATION: in TrainControlUI.fetchTheStationsPages, drop the canceled branch's sourceIsNow, and the folder's page
-     * window stays open on the station's layout; pass 0 for the tab to the Retry, and the Locomotive Control tab is
-     * shown.
+     * MUTATION: in TrainControlUI.initializeTrackDiagram, drop the sourceIsNow, and the folder's page window stays open
+     * on the station's layout; in fetchTheStationsPages, leave out selecting the tab `tabWas`, and the Locomotive
+     * Control tab is shown.
      */
     @Test
     public void testASwitchAfterARetryCanceledForgetsTheFolder() throws Exception
@@ -879,6 +885,272 @@ public class testCancelingASync
                 closeTheWindows(ui);
             }
         }
+    }
+
+    /**
+     * Switch to Central Station Layout with a layout folder open and the station not answering, then Close on "Sync
+     * failed", Escape, the popup's X, Close after two failed Retries, or Close when the station gave its pages and then
+     * failed: each brings the folder back, with its pages, page window, tab, title, loaded autonomy setup and standing
+     * trains, Edit, Manage Pages and the Autonomy menu, and Switch to Central Station Layout ready to press; nothing more
+     * is said (OB-624).  So does a Cancel, after its own message.
+     *
+     * MUTATION: in TrainControlUI.fetchTheStationsPages, take the branch that reads the folder again for a sync turned
+     * away alone, and after Close the folder, its pages, its page window and the setup are gone; leave out its
+     * `putBack.run()`, and the folder is gone; say "not switched" for a failed sync too, and a second popup shows.
+     */
+    @Test(timeOut = 280000)
+    public void testCloseAfterAFailedSwitchBringsTheFolderBack() throws Exception
+    {
+        try (StationRig rig = onARailwayWithTrains())
+        {
+            TrainControlUI ui = (TrainControlUI) rig.model.getGUI();
+
+            try
+            {
+                final String before = everythingOf(rig, ui);
+                assertTrue(before.startsWith("on 1 ") && before.endsWith(" edit true manage true autonomy true switch true"),
+                    "precondition: the folder's Track Diagram tab is shown, to edit or switch from: " + before);
+
+                for (String way : new String[] {"Close", "Escape", "X", "Retry, Retry, Close", "pages read, Close"})
+                {
+                    dropping = way.startsWith("pages read") ? "/app/api/automatics" : "/";
+                    pressTheItem(ui);
+
+                    for (String press : way.replace("pages read, ", "").split(", ")) answer(syncFailed(), press);
+
+                    Components.waitFor(() -> before.equals(everythingOf(rig, ui)), 30000);
+                    Components.settle();
+                    support.Settle.theDiagram(ui);
+
+                    assertEquals(everythingOf(rig, ui), before, "after " + way);
+                    assertEquals(popups(), new ArrayList<String>(), "more was said after " + way);
+                }
+
+                hang(DEVICE);
+                pressTheItem(ui);
+                assertTrue(arrived.await(30, TimeUnit.SECONDS), "the switch never asked the station");
+                AbstractButton cancel = Components.withText(showing(), I18n.t("ui.cancel"));
+                assertTrue(Components.waitFor(cancel::isEnabled, 5000), "precondition: Cancel is offered");
+                Components.press(cancel);
+                assertTrue(Components.waitFor(() -> !popups().isEmpty(), 10000), "nothing said after Cancel");
+                answer((javax.swing.JDialog) popupWindows().get(0), "X");
+                stopHanging();
+                readsEnded();
+                Components.waitFor(() -> before.equals(everythingOf(rig, ui)), 30000);
+                Components.settle();
+                assertEquals(everythingOf(rig, ui), before, "after Cancel");
+
+                // The station back: the same item switches
+                dropping = null;
+                pressTheItem(ui);
+                assertTheStationsPages(rig, ui);
+            }
+            finally
+            {
+                closeTheWindows(ui);
+            }
+        }
+    }
+
+    /**
+     * That popup waits until the folder is drawn again, so that no Retry clears pages still being read; Retry with an
+     * editor on its way says so and leaves the folder in use; Retry once the station answers shows the station's pages,
+     * the folder's page window and trains gone, with no other popup (OB-624).
+     *
+     * MUTATION: in TrainControlUI.fetchTheStationsPages, run `say` before layoutEditingComplete for a failed sync too,
+     * and the popup shows while the diagram is drawn; have `retry` call `fetchTheStationsPages(putBack, tabWas)`,
+     * and the refused Retry offers another; in layoutRefreshCompleteInternal, leave out updateLayoutLoaded, and Edit,
+     * Manage Pages and the Autonomy menu stay gray.
+     */
+    @Test(timeOut = 180000)
+    public void testARetryAfterAFailedSwitchSwitchesOrLeavesTheFolder() throws Exception
+    {
+        try (StationRig rig = onARailwayWithTrains())
+        {
+            TrainControlUI ui = (TrainControlUI) rig.model.getGUI();
+            java.lang.reflect.Field onItsWay = Reflect.field(TrainControlUI.class, "editorOnItsWay");
+
+            try
+            {
+                final String before = everythingOf(rig, ui);
+
+                final CountDownLatch busy = new CountDownLatch(1);
+                ((java.util.concurrent.ExecutorService) Reflect.get(TrainControlUI.class, ui, "LayoutGridRenderer"))
+                    .submit(() -> busy.await(30, TimeUnit.SECONDS));
+                dropping = "/";
+                pressTheItem(ui);
+                assertTrue(Components.waitFor(() -> !rig.model.getLayoutList().isEmpty()
+                    && rig.model.getLastSyncError() != null, 30000), "the folder's pages were not read again");
+                Components.settle();
+                List<String> early = popups();
+                busy.countDown();
+                assertEquals(early, new ArrayList<String>(), "Retry was offered before the folder was drawn again");
+                javax.swing.JDialog failed = syncFailed();
+                onItsWay.setBoolean(ui, true);
+                answer(failed, "Retry");
+                assertTrue(Components.waitFor(() -> !popups().isEmpty(), 10000), "the refused Retry said nothing");
+                assertEquals(popups(), Collections.singletonList(I18n.t("autosetup.ui.menuEditorOpen")),
+                    "what a Retry with an editor on its way says");
+                onItsWay.setBoolean(ui, false);
+                answer((javax.swing.JDialog) popupWindows().get(0), "X");
+                assertEquals(everythingOf(rig, ui), before, "the refused Retry changed the layout in use");
+
+                pressTheItem(ui);
+                failed = syncFailed();
+                dropping = null;
+                answer(failed, "Retry");
+                assertTheStationsPages(rig, ui);
+            }
+            finally
+            {
+                onItsWay.setBoolean(ui, false);
+                closeTheWindows(ui);
+            }
+        }
+    }
+
+    /** The switch read: the station's pages listed and drawn, no page window, no train of the folder's, no popup. */
+    private static void assertTheStationsPages(StationRig rig, TrainControlUI ui) throws Exception
+    {
+        assertTrue(Components.waitFor(() -> ui.isRemoteLayout() && !rig.model.getLayoutList().isEmpty()
+            && inUse(rig, ui).endsWith(" listed " + rig.model.getLayoutList() + " windows [] tab true"), 60000),
+            "the station's pages did not show: " + inUse(rig, ui) + ", popups " + popups());
+        assertTrue(testTheSyncSaysWhenPartOfTheDataWasNotRead.syncEnded(ui), "the switch's sync never ended");
+        support.Settle.theDiagram(ui);
+
+        assertTrue(inUse(rig, ui).startsWith("on 1  " + rig.model.getLayoutList()), "not on the station's diagram: "
+            + inUse(rig, ui));
+        assertEquals(trains(rig), new ArrayList<String>(), "the folder's trains still stand");
+        assertEquals(popups(), new ArrayList<String>(), "more was said");
+    }
+
+    /** A connected window on a copy of the frozen railway, its setup loaded and trains standing, a page window open. */
+    private static StationRig onARailwayWithTrains() throws Exception
+    {
+        StationRig rig = new StationRig(Files.createTempDirectory("tc-failed-switch").toFile(), hangingCS3(), true,
+            true, support.Scenario.folderFor("live-snapshot"));
+
+        // The start-up says which of the setup's trains the database lacks
+        try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
+        {
+            TrainControlUI ui = (TrainControlUI) rig.model.getGUI();
+
+            // On the wire as a connected user is, which the Switch item asks
+            Reflect.set(MarklinControlStation.class, rig.model, "simulation", false);
+            rig.model.setNetworkCommState(true);
+            assertTrue(testTheSyncSaysWhenPartOfTheDataWasNotRead.syncEnded(ui), "precondition: no sync running");
+            assertTrue(Components.waitFor(() -> Components.onTheEventThread(ui::getActiveDiagramConfiguration) != null
+                && !trains(rig).isEmpty(), 30000), "precondition: the frozen railway's setup is loaded, trains standing");
+            support.AskingWindows.openThePage(ui);
+            javax.swing.JTabbedPane tabs = support.WindowField.of(ui, "KeyboardTab");
+            SwingUtilities.invokeAndWait(() -> tabs.setSelectedIndex(1));
+            ui.repaintPathLabel();
+            Components.settle();
+            support.Settle.theDiagram(ui);
+            assertEquals(popups(), new ArrayList<String>(), "precondition: no popup of the start-up's");
+
+            return rig;
+        }
+        catch (Exception | Error e)
+        {
+            rig.close();
+            throw e;
+        }
+    }
+
+    private static List<String> trains(StationRig rig)
+    {
+        List<String> out = new ArrayList<>();
+        org.traincontrol.automation.Layout railway = rig.model.getAutoLayoutIfLoaded();
+
+        if (railway != null) for (org.traincontrol.automation.Point p : railway.getPoints())
+        {
+            if (p.getCurrentLocomotive() != null) out.add(p.getName() + "=" + p.getCurrentLocomotive().getName());
+        }
+
+        return out;
+    }
+
+    /** As `inUse`, then the title, the loaded configuration, the trains, and whether four controls can be pressed. */
+    private static String everythingOf(StationRig rig, TrainControlUI ui)
+    {
+        return inUse(rig, ui) + Components.onTheEventThread(() -> " title " + ui.getTitle() + " setup "
+            + ui.getActiveDiagramConfiguration() + " trains " + trains(rig) + " edit " + ((AbstractButton) Reflect.get(
+            TrainControlUI.class, ui, "editLayoutButton")).isEnabled() + " manage "
+            + ui.layoutMenus().managePagesItem().isEnabled() + " autonomy " + ((java.awt.Component) Reflect.get(
+            TrainControlUI.class, ui, "autonomyMenu")).isEnabled() + " switch " + switchItem(ui).isEnabled());
+    }
+
+    private static JMenuItem switchItem(TrainControlUI ui) throws Exception
+    {
+        return (JMenuItem) Reflect.get(TrainControlUI.class, ui, "switchCSLayoutMenuItem");
+    }
+
+    /** Presses the menu item itself, which must be enabled; its popups block, so the press is posted. */
+    private static void pressTheItem(TrainControlUI ui) throws Exception
+    {
+        JMenuItem item = switchItem(ui);
+
+        assertTrue(Components.waitFor(item::isEnabled, 10000), "Switch to Central Station Layout is grayed: "
+            + item.getToolTipText());
+        Components.press(item);
+    }
+
+    /** The "Sync failed" popup once it shows, alone. */
+    private static javax.swing.JDialog syncFailed()
+    {
+        final String title = I18n.t("ui.syncFailedTitle");
+
+        assertTrue(Components.waitFor(() -> popupWindows().stream().anyMatch(w -> title.equals(((javax.swing.JDialog) w)
+            .getTitle())), 60000), "no Sync failed popup; showing " + popups());
+        assertEquals(popupWindows().size(), 1, "Sync failed is not the only popup: " + popups());
+
+        return (javax.swing.JDialog) popupWindows().get(0);
+    }
+
+    /** Presses Retry or Close, or Escape or the window's X, on a popup, and waits for it to go. */
+    private static void answer(javax.swing.JDialog popup, String press) throws Exception
+    {
+        if (press.equals("Escape")) Keys.press(Components.find(popup, javax.swing.JOptionPane.class, null),
+            KeyEvent.VK_ESCAPE);
+        else if (press.equals("X")) SwingUtilities.invokeLater(() -> popup.dispatchEvent(new WindowEvent(popup,
+            WindowEvent.WINDOW_CLOSING)));
+        else Components.press((AbstractButton) Components.withText(popup, I18n.t(press.equals("Retry")
+            ? "ui.syncFailedRetryButton" : "ui.syncFailedCloseButton")));
+
+        assertTrue(Components.waitFor(() -> !popup.isShowing(), 10000), press + " did not close the popup");
+    }
+
+    /** Every message popup showing. */
+    private static List<Window> popupWindows()
+    {
+        return Components.onTheEventThread(() ->
+        {
+            List<Window> out = new ArrayList<>();
+
+            for (Window w : Window.getWindows()) if (w instanceof javax.swing.JDialog && w.isShowing()
+                && Components.find(w, javax.swing.JOptionPane.class, null) != null) out.add(w);
+
+            return out;
+        });
+    }
+
+    /** What each says. */
+    private static List<String> popups()
+    {
+        List<String> out = new ArrayList<>();
+
+        for (Window w : popupWindows())
+        {
+            Object message = Components.find(w, javax.swing.JOptionPane.class, null).getMessage();
+
+            // A message of components says what its texts say
+            out.add(!(message instanceof java.awt.Component) ? String.valueOf(message) : Components.all(w,
+                javax.swing.text.JTextComponent.class, null).stream().map(t -> t.getText()).collect(
+                java.util.stream.Collectors.joining("\n")));
+        }
+
+        return out;
     }
 
     /** A window on a copy of SWITCH_FROM, read and drawn, with a page window open. */
@@ -1054,7 +1326,10 @@ public class testCancelingASync
         }
     }
 
-    /** Fails a switch to the station's layout and closes its Retry popup; the answering goes on until closed. */
+    /**
+     * Fails a switch to the station's layout, no layout folder in use, so its Close leaves no page (OB-624), and closes
+     * its Retry popup; the answering goes on until closed.
+     */
     private static Answering failTheSwitch(StationRig rig, TrainControlUI ui) throws Exception
     {
         final String retry = I18n.f("ui.syncFailedRetry", "\u0000").split("\u0000")[0];
@@ -1064,6 +1339,7 @@ public class testCancelingASync
 
         try
         {
+            StationRig.layoutFolder("");
             rig.model.debug(true);
             ((java.util.concurrent.atomic.AtomicInteger) Reflect.get(MarklinControlStation.class, rig.model,
                 "failFirstSyncsLeft")).set(1);

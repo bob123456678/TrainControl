@@ -500,6 +500,7 @@ Tab icons provided by Freepik.
         - Central Station
             - Fixed a bug where the search for the Central Station could not be canceled when you pressed `Auto-Detect` at start-up.
             - Fixed a bug where the track diagram kept outdated switch addresses and protocols when you used `Sync Database w/ Central Station` after choosing `Switch to Central Station Layout`.
+            - Fixed a bug where your layout was gone and you could not try again when you pressed `Close` on `Sync failed` after choosing `Switch to Central Station Layout` in the `Layouts` menu.
             - Fixed a bug where the message said everything matched when you used `Sync Database w/ Central Station` after pages were added, removed or renamed on the Central Station or in the layout folder.
             - Fixed a bug where there was no busy sign, and no error message saying what to do when the picture could not be read, when you cropped a locomotive's Central Station picture in `Locomotive Settings`.
             - Fixed a bug where a failed sync showed no message when TrainControl synced on its own after you changed a route or a locomotive.
