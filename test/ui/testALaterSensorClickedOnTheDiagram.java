@@ -63,6 +63,30 @@ public class testALaterSensorClickedOnTheDiagram
     }
 
     /**
+     * Ticked in an earlier session, the item is ticked in a new window and the railway counts later sensors from the start.
+     *
+     * MUTATION: leave out the line of `TrainControlUI` that hands the railway the stored answer, and this fails.
+     */
+    @Test
+    public void testATickSurvivesARestart() throws Exception
+    {
+        String storedWas = Preference.node().get(Preference.COUNT_LATER_SENSORS.key, null);
+
+        Preference.node().putBoolean(Preference.COUNT_LATER_SENSORS.key, true);
+
+        try (Staged staged = new Staged(false))
+        {
+            assertTrue(staged.item().isSelected(), "ticked in an earlier session, the item came back unticked");
+            assertTrue(Layout.COUNT_LATER_SENSORS, "ticked in an earlier session, the option did not reach the railway");
+        }
+        finally
+        {
+            if (storedWas == null) Preference.node().remove(Preference.COUNT_LATER_SENSORS.key);
+            else Preference.node().put(Preference.COUNT_LATER_SENSORS.key, storedWas);
+        }
+    }
+
+    /**
      * On: the run waiting for its next sensor, a click on a later sensor on its route moves the train up to it, and a
      * click on the destination's sensor brings it in.
      *
@@ -90,22 +114,52 @@ public class testALaterSensorClickedOnTheDiagram
     }
 
     /**
-     * Off: the same click leaves the train waiting for its next sensor.
+     * Off: a click on a later sensor, or on the destination's, leaves the train waiting for its next one.  Only clicks on
+     * the sensors one after another bring it in.
      *
      * MUTATION: look at the sensors ahead whatever the option says, and the train moves.
      */
     @Test
-    public void testOffAClickOnALaterSensorLeavesTheTrain() throws Exception
+    public void testOffOnlyClicksOnOneSensorAfterAnotherBringTheTrainIn() throws Exception
     {
         try (Staged staged = new Staged(false))
         {
-            Point later = staged.laterSensor();
             List<Point> before = staged.reached();
+            Point destination = staged.path.get(staged.path.size() - 1).getEnd();
 
-            staged.click(later.getS88());
+            for (Point ahead : new Point[] {staged.laterSensor(), destination})
+            {
+                staged.click(ahead.getS88());
 
-            assertFalse(Components.waitFor(() -> !staged.reached().equals(before), 1000), "with the option off a click on "
-                + later.getName() + "'s sensor moved the train: " + staged.reached());
+                assertFalse(Components.waitFor(() -> !staged.reached().equals(before), 1000), "with the option off a click"
+                    + " on " + ahead.getName() + "'s sensor moved the train: " + staged.reached());
+                assertNull(staged.arrived.get(), "with the option off a click on " + ahead.getName() + "'s sensor ended the run");
+
+                // Clear again, as the next click on a square makes it
+                staged.click(ahead.getS88());
+            }
+
+            int next = 0;
+
+            while (!staged.waitingFor().equals(staged.path.get(next).getEnd().getS88())) next++;
+
+            for (; next < staged.path.size(); next++)
+            {
+                Point point = staged.path.get(next).getEnd();
+
+                if (!point.hasS88()) continue;
+
+                assertTrue(Components.waitFor(() -> point.getS88().equals(staged.waitingFor()), 5000), "the run does not wait"
+                    + " for " + point.getName() + "'s sensor next, but for " + staged.waitingFor());
+                assertNull(staged.arrived.get(), "the run ended before " + point.getName() + "'s sensor was clicked");
+
+                staged.click(point.getS88());
+            }
+
+            staged.run.join(10000);
+
+            assertEquals(staged.arrived.get(), Boolean.TRUE, "clicks on its sensors one after another did not bring the"
+                + " train in");
         }
     }
 
@@ -121,6 +175,7 @@ public class testALaterSensorClickedOnTheDiagram
         Layout layout;
         Locomotive mover;
         List<Edge> path;
+        Map<?, ?> pending;
         Thread run;
         final AtomicReference<Boolean> arrived = new AtomicReference<>();
         Integer lengthWas;
@@ -171,7 +226,7 @@ public class testALaterSensorClickedOnTheDiagram
                 run.setDaemon(true);
                 run.start();
 
-                Map<?, ?> pending = (Map<?, ?>) Reflect.get(Layout.class, layout, "locomotivePendingS88");
+                pending = (Map<?, ?>) Reflect.get(Layout.class, layout, "locomotivePendingS88");
 
                 String startedAt = layout.getLatestMilestoneS88(mover);
 
@@ -225,7 +280,7 @@ public class testALaterSensorClickedOnTheDiagram
         /** A sensor on the route past the one the run waits for, with no turn before it, short of the destination. */
         Point laterSensor() throws Exception
         {
-            String waiting = (String) ((Map<?, ?>) Reflect.get(Layout.class, layout, "locomotivePendingS88")).get(mover);
+            String waiting = waitingFor();
             boolean past = false;
 
             for (int i = 0; i < path.size() - 1; i++)
@@ -241,6 +296,12 @@ public class testALaterSensorClickedOnTheDiagram
 
             throw new org.testng.SkipException("precondition: no sensor between the run's next sensor and its destination"
                 + " without a turn first");
+        }
+
+        /** The sensor the run waits for. */
+        String waitingFor()
+        {
+            return (String) pending.get(mover);
         }
 
         List<Point> reached()

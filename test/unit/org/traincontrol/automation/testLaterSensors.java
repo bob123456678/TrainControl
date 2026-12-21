@@ -228,6 +228,17 @@ public class testLaterSensors
         later.look(false);
         occupied.add("3");
         assertFalse(later.sees("1"), "two clear readings with nobody watching between them count as one held");
+
+        // A press begun as one wait ended and gone as the next begins: nobody saw it hold
+        later = waiting();
+        train.delay(250);
+        later.look(true);
+        occupied.add("3");
+        later.look(true);
+        train.delay(250);
+        occupied.remove("3");
+        later.look(false);
+        assertFalse(later.sees("1"), "a press nobody watched to its end counts as held");
     }
 
     /**
