@@ -664,7 +664,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         // A scroll moves the squares under a resting pointer (OB-626); mid-layout they have no place yet.
         this.jScrollPane1.getViewport().addChangeListener(e ->
         {
-            if (isAutonomyMode() && this.ExtLayoutPanel.isValid()) askWhereThePointerIs();
+            if (this.autonomyPanel != null && this.ExtLayoutPanel.isValid()) askWhereThePointerIs();
         });
 
         this.parent = ui;
@@ -2833,7 +2833,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         if (isAutonomyMode())
         {
             this.clearBordersFromChildren(this.grid.getContainer());
-
             // New squares have no place until they are laid out
             validate();
             askWhereThePointerIs();
@@ -2885,7 +2884,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     {
         for (Component c : squares.getComponents())
         {
-            Object square = c instanceof LayoutLabel ? c : ((JComponent) c).getClientProperty(LayoutGrid.CAPTION_SQUARE);
+            Object square = c instanceof LayoutLabel ? c : ((JComponent) c).getClientProperty(LayoutLabel.class);
 
             if (square != null && c.contains(at.x - c.getX(), at.y - c.getY()))
             {
@@ -2961,10 +2960,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         return menu;
     }
 
-    /**
-     * Where the pointer is, once what covered the squares has gone, or they were redrawn or scrolled under it: over one
-     * in view, the outline stays, and in autonomy mode that square is the hovered one (OB-626).
-     */
+    /** Where the pointer is, the squares uncovered, redrawn or scrolled: one in view stays outlined, or is hovered. */
     private void askWhereThePointerIs()
     {
         if (this.grid == null || this.popup != null && this.popup.isVisible()) return;

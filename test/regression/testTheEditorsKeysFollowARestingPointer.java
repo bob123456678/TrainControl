@@ -355,7 +355,7 @@ public class testTheEditorsKeysFollowARestingPointer
      * The pointer on a station's name where it reaches over the next square: after a redraw the square is the name's, as
      * a move there says.
      *
-     * MUTATION: leave `CAPTION_SQUARE` out of `squareAt`, and the square behind the name is named.
+     * MUTATION: leave the client property out of `squareAt`, and the square behind the name is named.
      */
     @Test(timeOut = 120000)
     public void testOnAStationNameTheSquareIsTheNames() throws Exception
