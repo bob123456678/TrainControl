@@ -73,11 +73,11 @@ public class testLaterSensors
 
     /**
      * Behind the start, on every road into it, the sensors as far back as the train reaches are not looked at: by its
-     * length on measured track, four rails back where the track is not known.  With no length nothing is guessed, and
-     * only the start's own is left out (D516).
+     * length on measured track.  Where the train or the track has no length nothing is guessed, and only the start's own is
+     * left out (D516, D517).
      *
-     * MUTATION: look back one rail only (RAILS_BACK 1), stop at the first rail of a measured road, or look back for a train
-     * with no length, and this fails.
+     * MUTATION: stop at the first rail of a measured road, or look back for a train with no length or over a rail with
+     * none, and this fails.
      */
     @Test
     public void testNoSensorItsCarsReachBackToIsLookedAt() throws Exception
@@ -90,7 +90,7 @@ public class testLaterSensors
         assertEquals(lookedAt(0, 10), "[1, 2, 3, 4, 5, 6, 11]", "a guess was made for a train with no length");
         assertEquals(lookedAt(null, 10), "[1, 2, 3, 4, 5, 6, 11]", "a guess was made for a train with no length");
         assertEquals(lookedAt(0, 0), "[1, 2, 3, 4, 5, 6, 11]", "a guess was made for a train with no length on unmeasured track");
-        assertEquals(lookedAt(15, 0), "[5, 6]", "on unmeasured track a train may lie four rails back");
+        assertEquals(lookedAt(15, 0), "[1, 2, 3, 4, 5, 6, 11]", "a guess was made on track with no length");
     }
 
     /** Which of sensors 1 to 6, one behind the other behind the start, and 11, on another road into it, a route past all looks at. */

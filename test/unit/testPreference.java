@@ -85,6 +85,7 @@ public class testPreference
             + " PAGE_NUMBERS ShowPageNumbers false; KEYBOARD_LAYOUT KeyboardLayout 0; ACCESSORIES_MM2 PreferredKeyboardMM2 true;"
             + " KEYBOARD_COUNTS KeyboardShowCounts false;"
             + " DIAGRAM_ADDRESSES LayoutShowAddresses false; PATH_VALIDATION EnhancedPathValidation+ true;"
+            + " COUNT_LATER_SENSORS CountLaterSensors+ false;"
             + " INACTIVE_LABELS ShowInactiveLabels true; GRAY_STATION_LABELS StationLabelsGrey true;"
             + " RESTRICTION_ARROWS DiagramRestrictionArrows true; ALLOWED_DIRECTIONS DiagramAllowedDirections false;"
             + " POWER_AT_START AutoPowerOn+ 0; LOAD_AUTONOMY AutoLoadAutonomy+ true; CHECK_FOR_UPDATES CheckForUpdates true;"

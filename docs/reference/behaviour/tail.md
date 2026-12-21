@@ -385,12 +385,11 @@ cannot be the train's own cars or a sensor that was occupied all along:
 - **The change from clear to occupied counts, each held 201 ms** while the run watches; a short gap between two wagons
   is not clear, and a blip is no press. Each sensor is followed on its own, for the whole journey.
 - **Never a sensor the train may lie over** (`LaterSensors`): the start's own and those behind it on every road, as far
-  back as the train's length reaches on measured track, and each one it has passed since. Where the track is not measured,
-  four rails back: on the frozen railway that holds an eight-unit train at every station, where the longest train is four.
-  A second square on one of those addresses is left out with it.
-- **With no length nothing is guessed** (Adam, D516: *"If the length is unknown, dont guess, and just set the position."*):
-  only the start's own sensor and those passed are left out, so the train's own last cars can move it on where its route
-  comes back over a sensor behind the start.
+  back as the train's length reaches on measured track, and each one it has passed since. A second
+  square on one of those addresses is left out with it.
+- **With no length nothing is guessed** (Adam, D516: *"If the length is unknown, dont guess, and just set the position."*),
+  the train's or the track's (D517): only the start's own sensor, those reached on measured track and those passed are left
+  out, so the train's own last cars can move it on where its route comes back over a sensor behind the start.
 - **A turn starts this again.** The cars then lie on the rail the train leaves by, ahead of it, and rails under a train
   are the only way it can leave, so a press of theirs there is true. No sensor past a point where the train may turn is
   looked at before the turn is done.
