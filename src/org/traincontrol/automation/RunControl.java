@@ -92,7 +92,7 @@ public final class RunControl
             throw new Journeys.JourneyNeverSetOff();
         return reached;
     }
-    /** The Graceful Stop button's stop, counted under stopLock: a timetable starting sees it or is stopped by it. */
+    /** The Graceful Stop button's stop, counted under stopLock: a run starting sees it or is stopped by it. */
     public void stopGracefully()
     {
         synchronized (owner.stopLock)
@@ -357,6 +357,15 @@ public final class RunControl
     {
         synchronized (owner.stopLock)
         {
+            return this.claimTheRun(staging, this.gracefulStops());
+        }
+    }
+    /** The same, 0 also where a Graceful Stop was counted since the door's press read `gracefulAtPress` (OB-615). */
+    public int claimTheRun(boolean staging, int gracefulAtPress)
+    {
+        synchronized (owner.stopLock)
+        {
+            if (this.gracefulStops() != gracefulAtPress) return 0;
             if (owner.isRunning() || owner.stagingInProgress && !staging) return 0;
             if (staging && !owner.stagingInProgress)
             {

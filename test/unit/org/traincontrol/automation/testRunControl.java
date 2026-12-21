@@ -59,4 +59,24 @@ public class testRunControl
         assertEquals(runs.gracefulStops(), 1, "the stop where every train stands was counted as a Graceful Stop");
         assertFalse(railway.isAutoRunning(), "the stop where every train stands left the run going");
     }
+
+    /**
+     * A door whose press a Graceful Stop followed claims nothing, to run or to plan; one pressed after it does (OB-615).
+     *
+     * MUTATION: drop the `gracefulStops() != gracefulAtPress` refusal from RunControl.claimTheRun, and this fails.
+     */
+    @Test
+    public void testAPressAGracefulStopFollowedClaimsNothing() throws Exception
+    {
+        Layout railway = Layout.forSettings();
+        RunControl runs = railway.runs();
+        int before = runs.gracefulStops();
+
+        runs.stopGracefully();
+
+        assertEquals(runs.claimTheRun(false, before), 0, "a run was granted to a press made before the Graceful Stop");
+        assertEquals(runs.claimTheRun(true, before), 0, "a staging flow was granted to a press made before the stop");
+        assertFalse(railway.isAutoRunning() || railway.isStagingInProgress(), "a refused claim holds the railway");
+        assertTrue(runs.claimTheRun(false, runs.gracefulStops()) > 0, "a press after the Graceful Stop was refused");
+    }
 }

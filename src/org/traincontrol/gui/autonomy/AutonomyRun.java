@@ -14,8 +14,10 @@ public final class AutonomyRun
     volatile boolean gracefulStopRequested = false;
     // From Return Home's commit until its worker ends; planning is not `isRunning()`.
     volatile boolean stagingFlowActive = false;
-    // From Start's press until its worker claims or gives up (MT-1168).
+    // From Start's or Execute Timetable's press until it offers Graceful Stop or ends (OB-615).
     volatile boolean startPending;
+    // Both doors can be pressed at once.
+    private int pressesPending;
 
     // A setup edit a run declined: the file is newer than the running layout until a rebuild replaces it.
     volatile boolean setupEditDeclinedDuringRun;
@@ -63,9 +65,15 @@ public final class AutonomyRun
         return stagingFlowActive;
     }
 
-    public void setStartPending(boolean pending)
+    public boolean isStartPending()
     {
-        startPending = pending;
+        return startPending;
+    }
+    /** A press begins (true) or ends. */
+    public synchronized void setStartPending(boolean pending)
+    {
+        pressesPending += pending ? 1 : -1;
+        startPending = pressesPending > 0;
     }
 
     public boolean setupEditDeclined()
