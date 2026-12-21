@@ -485,6 +485,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where `OK` stayed lit while `Find` showed no locomotive in a window for choosing a locomotive in `Station Settings`.
             - Fixed a bug where an empty gray band, not more locomotives, filled the window when you made a window for choosing locomotives larger in `Station Settings`.
             - Fixed a bug where the pencil and red X of `Exit guard signal` and `Entry guard signal` did not line up when their signal numbers had different lengths in `Station Settings`.
+            - Fixed a bug where the pencil next to `General` did not line up with the right edge of the table under it when no train was chosen for `Information for` in `Station Settings`.
             - Fixed a bug where tips, messages and log lines about home locomotives, among them the question for choosing one, named `Return Home` differently from its button when you used TrainControl in any language.
             - Fixed a bug where a page just made with `Combine Linked Pages` could be put back into autonomy when you clicked a finding on another page, or closed the window, before the new page had opened in the autonomy editor.
             - Fixed a bug where `Clear All Track Lengths` and the items like it did nothing after you answered `Yes` when you chose one just as another page was opening in the autonomy editor.

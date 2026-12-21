@@ -2421,7 +2421,7 @@ public class testStationSettingsWindow
     {
         TileKey square = aStation();
         Components.onTheEventThread(() -> { session.stations().setPointProperty(square, "home", null); return null; });
-        StationSettingsWindow window = homeKeyPressed(squareOn(square), "Station Settings", false);
+        StationSettingsWindow window = homeKeyPressed(square, "Station Settings", false);
 
         try
         {
@@ -2976,8 +2976,9 @@ public class testStationSettingsWindow
     @Test(timeOut = 120000)
     public void testTheHomeKeyClosesTheSquaresTooltip() throws Exception
     {
-        StationSettingsWindow window = homeKeyPressed(squareOn(aStation()), "Station Settings over a tooltip", true);
-        assertTrue(Components.waitFor(() -> !support.Mouse.aTooltipShows(), 5000), "the station's tooltip stayed over"
+        StationSettingsWindow window = homeKeyPressed(aStation(), "Station Settings over a tooltip", true);
+        // Under the 4 s after which Swing takes a tooltip off by itself
+        assertTrue(Components.waitFor(() -> !support.Mouse.aTooltipShows(), 1000), "the station's tooltip stayed over"
             + " Station Settings");
         StationDoors.close(window);
     }
@@ -3003,7 +3004,7 @@ public class testStationSettingsWindow
         {
             try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
             {
-                pressControlH(squareOn(square), false);
+                pressControlH(square, false);
                 assertTrue(answering.awaitAsked(1, 10000), "Control+H with no locomotive said nothing");
                 Components.settle();
                 assertEquals(answering.asked(), Arrays.asList(I18n.t("error.noLocs")), "Control+H with no locomotive"
@@ -3017,36 +3018,51 @@ public class testStationSettingsWindow
      * Control+H pressed on the editor over this square, its tooltip showing first where asked; the Station Settings it
      * opens with Home dropped open, with nothing asked before it.
      */
-    private StationSettingsWindow homeKeyPressed(org.traincontrol.gui.layout.LayoutLabel label, String what, boolean tip)
-        throws Exception
+    private StationSettingsWindow homeKeyPressed(TileKey square, String what, boolean tip) throws Exception
     {
-        pressControlH(label, tip);
+        pressControlH(square, tip);
         assertTrue(Components.waitFor(() -> aQuestion() != null || Components.onTheEventThread(() ->
             panel.stationSettingsWindow() != null && homeList(panel.stationSettingsWindow()).isPopupVisible()), 10000),
-            "Control+H did not open " + what + " with Home dropped open");
+            "Control+H did not open " + what + " with Home dropped open; the window: " + panel.stationSettingsWindow()
+            + ", the square under the pointer: " + Components.onTheEventThread(editor::hoveredSquare));
         assertNull(aQuestion(), "Control+H asked before " + what);
         return panel.stationSettingsWindow();
     }
 
     /** Control+H pressed on the editor over this square, after its tooltip where asked. */
-    private void pressControlH(org.traincontrol.gui.layout.LayoutLabel label, boolean tip) throws Exception
+    private void pressControlH(TileKey square, boolean tip) throws Exception
     {
+        if (tip) assertTrue(support.Mouse.restForItsTooltip(pointAt(square)), "precondition: the station shows no tooltip");
+
+        // Found, pointed at and pressed over in one step, as a redraw between them leaves the pointer on no square; the
+        // editor asks for the square a turn later still
         Components.onTheEventThread(() ->
         {
-            editor.receiveMoveEvent(new java.awt.event.MouseEvent(label, java.awt.event.MouseEvent.MOUSE_MOVED, 0L, 0,
-                1, 1, 0, false, java.awt.event.MouseEvent.NOBUTTON), label);
+            pointAt(square);
+            support.Keys.press(editor, java.awt.event.KeyEvent.VK_H, java.awt.event.InputEvent.CTRL_DOWN_MASK);
             return null;
         });
-        if (tip) assertTrue(support.Mouse.restForItsTooltip(label), "precondition: the station shows no tooltip");
-        support.Keys.press(editor, java.awt.event.KeyEvent.VK_H, java.awt.event.InputEvent.CTRL_DOWN_MASK);
+        Components.settle();
+    }
+
+    /** Puts the pointer on the square as the page draws it now, and gives that label. */
+    private org.traincontrol.gui.layout.LayoutLabel pointAt(TileKey square) throws Exception
+    {
+        return Components.onTheEventThread(() ->
+        {
+            org.traincontrol.gui.layout.LayoutLabel label = squareOn(square);
+            editor.receiveMoveEvent(new java.awt.event.MouseEvent(label, java.awt.event.MouseEvent.MOUSE_MOVED, 0L, 0,
+                1, 1, 0, false, java.awt.event.MouseEvent.NOBUTTON), label);
+            return label;
+        });
     }
 
     /** Control+H over the square, Down to Home's last row, Another Locomotive..., and Enter: its picker once showing. */
     private javax.swing.JDialog anotherForHome(TileKey square) throws Exception
     {
-        // A home set redraws the page, and Control+H refuses a square a redraw left
+        // A home set reads an open Station Settings again, which closes a list dropped before that
         Components.settle();
-        javax.swing.JComboBox<?> list = homeList(homeKeyPressed(squareOn(square), "Station Settings", false));
+        javax.swing.JComboBox<?> list = homeList(homeKeyPressed(square, "Station Settings", false));
         int steps = Components.onTheEventThread(() -> list.getItemCount() - 1 - list.getSelectedIndex());
         for (int i = 0; i < steps; i++) support.Keys.press(list, java.awt.event.KeyEvent.VK_DOWN);
         assertEquals(Components.onTheEventThread(list::getSelectedItem), I18n.t("autosetup.ui.trainsForAnother"),
@@ -4438,11 +4454,12 @@ public class testStationSettingsWindow
     }
 
     /**
-     * The Information for line's pencil and X are padded and spaced as the Exit guard row's (MT-1164), and the pencil
-     * keeps its place as the X shows.
+     * The Information for line's pencil and X are padded and spaced as the Exit guard row's (MT-1164), and the last one
+     * showing ends at the table's right edge: the pencil with General, the X with a train, the pencil 10 px before it
+     * (OB-623).
      *
-     * MUTATION: give the line's pencil and X their own margins again in the `StationMatrixPanel` constructor, or add the
-     * X to `tools` itself rather than to its `room`, and this fails.
+     * MUTATION: give the line's pencil and X their own margins again in the `StationMatrixPanel` constructor, keep the
+     * X's room in `tools` while the X is hidden, or leave `backGap` hidden in `choose`, and this fails.
      */
     @Test(timeOut = 120000)
     public void testTheInformationLinesPencilAndXMatchTheGuardRows() throws Exception
@@ -4451,12 +4468,23 @@ public class testStationSettingsWindow
 
         try
         {
-            // A train chosen, so the X shows
             Object matrix = support.Reflect.get(StationSettingsWindow.class, window, "matrix");
             java.lang.reflect.Method choose = matrix.getClass().getDeclaredMethod("choose", List.class);
             choose.setAccessible(true);
             JComponent pick = StationDoors.part(window, "station.trainsForPick", JComponent.class);
-            int before = Components.onTheEventThread(() -> javax.swing.SwingUtilities.convertPoint(pick, 0, 0, window).x);
+            JComponent back = StationDoors.part(window, "station.trainsForBack", JComponent.class);
+            JComponent table = StationDoors.part(window, "station.matrix", JComponent.class);
+            // In the window: the pencil's right edge, the X's right edge, the table's right edge, the X's left edge
+            java.util.concurrent.Callable<int[]> edges = () -> new int[] {
+                javax.swing.SwingUtilities.convertPoint(pick, pick.getWidth(), 0, window).x,
+                javax.swing.SwingUtilities.convertPoint(back, back.getWidth(), 0, window).x,
+                javax.swing.SwingUtilities.convertPoint(table, table.getWidth(), 0, window).x,
+                javax.swing.SwingUtilities.convertPoint(back, 0, 0, window).x};
+            int[] general = Components.onTheEventThread(edges);
+
+            assertEquals(general[0], general[2], "with General the pencil does not end at the table's right edge");
+
+            // A train chosen, so the X shows
             List<String> measured = Components.onTheEventThread(() ->
             {
                 choose.invoke(matrix, java.util.Collections.singletonList("A"));
@@ -4473,9 +4501,11 @@ public class testStationSettingsWindow
                 return out;
             });
 
+            int[] chosen = Components.onTheEventThread(edges);
+
+            assertEquals(chosen[1], chosen[2], "with a train the X does not end at the table's right edge");
+            assertEquals(chosen[3] - chosen[0], 10, "with a train the pencil is not 10 px before the X");
             assertEquals(measured.get(0), measured.get(1), "the Information for line against the Exit guard row");
-            assertEquals((int) Components.onTheEventThread(() -> javax.swing.SwingUtilities.convertPoint(pick, 0, 0, window).x),
-                before, "the pencil moved as the X showed");
         }
         finally
         {
