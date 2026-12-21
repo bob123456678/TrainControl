@@ -7,7 +7,8 @@ Part of the behavior reference: [`../behaviour.md`](../behaviour.md) is the inde
 Five shortcuts act on **the square the pointer is over**, found by one question, `LayoutEditor.hoveredSquare()`, which
 answers null when the remembered label is not on the grid asked about, so after stepping to another page none of them
 names a square on the page before (OB-198).  After a redraw or a scroll under a resting pointer it is the square now
-under the pointer, which wears the blue outline, or none where the pointer is elsewhere (OB-626).
+under the pointer, which wears the blue outline.  With the pointer elsewhere a redraw leaves none; a scroll leaves the
+last one to all but Delete and Control+V (OB-626).
 
 | | |
 |---|---|

@@ -1239,6 +1239,7 @@ public class LayoutGrid
 
                     // The squares its text runs on over keep their clicks
                     text.answerOnlyOver(outer);
+                    text.putClientProperty(LayoutLabel.class, outer);
 
                     container.add(text, gbc);
                     container.setComponentZOrder(text, 0);

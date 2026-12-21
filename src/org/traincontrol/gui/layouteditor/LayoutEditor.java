@@ -2877,8 +2877,8 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     }
 
     /**
-     * The square a pointer at a point of the grid's panel is on, or null: a caption's own where one hands its hover on,
-     * else the one there, whatever is drawn over it, but not the grid's padding.
+     * The square a pointer at a point of the grid's panel is on, or null: the own one of a caption or an address
+     * there, else the one there, whatever is drawn over it, but not the grid's padding.
      */
     private static LayoutLabel squareAt(JPanel squares, java.awt.Point at)
     {

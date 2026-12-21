@@ -26,6 +26,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
+import org.traincontrol.gui.layout.AddressLabel;
 import org.traincontrol.gui.layout.LayoutGrid;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.layout.StationCaption;
@@ -267,28 +268,13 @@ public class testTheEditorsKeysFollowARestingPointer
     @Test(timeOut = 120000)
     public void testAScrollNamesTheSquareThatCameUnderThePointer() throws Exception
     {
-        JViewport view = Components.onTheEventThread(() ->
-        {
-            editor.setMinimumSize(null);
-            editor.setSize(700, 420);
-            editor.validate();
-            return ((JScrollPane) Reflect.get(LayoutEditor.class, editor, "jScrollPane1")).getViewport();
-        });
-
-        Components.settle();
+        makeRoomToScroll();
 
         TileKey square = inView(tile -> tile.getY() > 1);
 
         restOn(square);
         redraw();
-
-        Components.onTheEventThread(() ->
-        {
-            view.setViewPosition(new Point(view.getViewPosition().x, view.getViewPosition().y + 40));
-            return null;
-        });
-
-        Components.settle();
+        scroll();
 
         TileKey now = hovered();
 
@@ -298,8 +284,31 @@ public class testTheEditorsKeysFollowARestingPointer
     }
 
     /**
-     * Another page under a resting pointer: right after the switch no square is named, and after a redraw there the one
-     * named is the new page's.
+     * The page scrolled with the pointer gone from the squares: Delete takes nothing off.
+     *
+     * MUTATION: drop `pointerOffTheSquares()` from `askWhereThePointerIs`, and the train comes off.
+     */
+    @Test(timeOut = 120000)
+    public void testAScrollWithThePointerElsewhereLeavesDeleteNothing() throws Exception
+    {
+        makeRoomToScroll();
+
+        TileKey square = inView(tile -> panel.locomotiveAt(tile) != null);
+        String train = panel.locomotiveAt(square);
+
+        restOn(square);
+
+        Components.onTheEventThread(() -> { RestingPointer.away(editor); return null; });
+
+        scroll();
+        press(KeyEvent.VK_DELETE, false);
+
+        assertEquals(panel.locomotiveAt(square), train, "Delete with the pointer elsewhere took " + train
+            + " off after a scroll");
+    }
+
+    /**
+     * Another page under a resting pointer: the square named, at once and after a redraw there, is the new page's.
      *
      * MUTATION: keep `autonomyHover` in `arriveAt`, `leaveFor` and `hoveredSquare`, and the old page's square is named.
      */
@@ -316,9 +325,8 @@ public class testTheEditorsKeysFollowARestingPointer
 
         Components.settle();
 
-        TileKey arrived = hovered();
-
-        assertTrue(arrived == null || arrived.equals(afterAMove()), "after a page switch the editor names " + arrived);
+        assertEquals(hovered(), afterAMove(), "after a page switch the editor names another square than the one under the"
+            + " pointer");
 
         redraw();
 
@@ -389,6 +397,54 @@ public class testTheEditorsKeysFollowARestingPointer
         assertEquals(hovered(), named, "on a station's name the editor names another square than a move there does");
     }
 
+    /**
+     * The pointer on an address where it lies over another station's name: after a redraw the square is the address's, as
+     * a move there says, and not the station whose name is under it.
+     *
+     * MUTATION: leave the client property off the address in `LayoutGrid`, and the name's station is named.
+     */
+    @Test(timeOut = 120000)
+    public void testOnAnAddressOverANameTheSquareIsTheAddresses() throws Exception
+    {
+        press(KeyEvent.VK_D, true);
+
+        try
+        {
+            TileKey named = Components.onTheEventThread(() ->
+            {
+                for (Component address : grid().getContainer().getComponents())
+                {
+                    for (int i = 0; address instanceof AddressLabel && i < address.getWidth() * address.getHeight(); i++)
+                    {
+                        Point on = new Point(i % address.getWidth(), i / address.getWidth());
+                        Point place = new Point(address.getX() + on.x, address.getY() + on.y);
+
+                        if (!address.contains(on) || !grid().getContainer().getVisibleRect().contains(place)) continue;
+
+                        LayoutLabel station = stationNamedAt(place);
+
+                        if (station == null || station == labelAt(place)) continue;
+
+                        resting = javax.swing.SwingUtilities.convertPoint(grid().getContainer(), place, editor);
+                        RestingPointer.at(editor, resting);
+
+                        if (hovered() != null && !hovered().equals(keyOf(station))) return hovered();
+                    }
+                }
+
+                throw new AssertionError("precondition: no address lies over another station's name in view");
+            });
+
+            redraw();
+
+            assertEquals(hovered(), named, "on an address the editor names another square than a move there does");
+        }
+        finally
+        {
+            press(KeyEvent.VK_D, true);
+        }
+    }
+
     // ------------------------------------------------------------------------------------------------ the doors
 
     private void controlK()
@@ -405,6 +461,33 @@ public class testTheEditorsKeysFollowARestingPointer
     {
         Components.onTheEventThread(() -> Reflect.call(LayoutEditor.class, editor, "refreshGrid"));
         Components.settle();
+    }
+
+    private JViewport view;
+
+    /** The window made small, so the page scrolls. */
+    private void makeRoomToScroll()
+    {
+        view = Components.onTheEventThread(() ->
+        {
+            editor.setMinimumSize(null);
+            editor.setSize(700, 420);
+            editor.validate();
+            return ((JScrollPane) Reflect.get(LayoutEditor.class, editor, "jScrollPane1")).getViewport();
+        });
+
+        Components.settle();
+    }
+
+    /** Down by more than a square. */
+    private void scroll()
+    {
+        Point from = Components.onTheEventThread(view::getViewPosition);
+
+        Components.onTheEventThread(() -> { view.setViewPosition(new Point(from.x, from.y + 40)); return null; });
+        Components.settle();
+
+        assertNotEquals(Components.onTheEventThread(view::getViewPosition), from, "precondition: the page did not scroll");
     }
 
     /** What this asks, each question canceled. */
@@ -488,6 +571,20 @@ public class testTheEditorsKeysFollowARestingPointer
         for (Component c : grid().getContainer().getComponents())
         {
             if (c instanceof LayoutLabel && !((LayoutLabel) c).isSpacer() && c.getBounds().contains(place)) return (LayoutLabel) c;
+        }
+
+        return null;
+    }
+
+    /** The square of the station whose name lies at a place of the grid's panel, or null. */
+    private LayoutLabel stationNamedAt(Point place) throws ReflectiveOperationException
+    {
+        for (Component c : grid().getContainer().getComponents())
+        {
+            if (c instanceof StationCaption && c.contains(place.x - c.getX(), place.y - c.getY()))
+            {
+                return (LayoutLabel) ((StationCaption) c).getClientProperty(LayoutLabel.class);
+            }
         }
 
         return null;
