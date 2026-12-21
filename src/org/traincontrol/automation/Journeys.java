@@ -411,23 +411,17 @@ public final class Journeys
         return reversals.shouldReverse(loc, current);
     }
 
-    /**
-     * The sensors past point `i` a press counts the train at (FR-320), the k-th for point i + 1 + k (null: none, or
-     * named before): none while the option is off, and none past a point the journey may turn at.
-     */
+    /** The sensors of the points past `i` a press counts the train at (FR-320), null for none, up to the first turn. */
     private List<String> sensorsAhead(List<Edge> path, int i, Layout.ReversalPolicy reversals)
     {
         List<String> ahead = new ArrayList<>();
         Set<String> named = new HashSet<>(Collections.singleton(path.get(i).getEnd().getS88()));
-
         for (int j = i; Layout.COUNT_LATER_SENSORS && j < path.size() - 1 && !mayTurnHere(path.get(j).getEnd(), reversals);
             j++)
         {
             String s88 = path.get(j + 1).getEnd().getS88();
-
             ahead.add(s88 != null && named.add(s88) ? s88 : null);
         }
-
         return ahead;
     }
 
@@ -442,12 +436,9 @@ public final class Journeys
     private int countedAhead(List<Edge> path, int from, int to, Locomotive loc)
     {
         List<String> passed = new ArrayList<>();
-
         for (Edge e : path.subList(from, to)) if (e.getEnd().getS88() != null) passed.add(e.getEnd().getS88());
-
         owner.control.logf("autolayout.log.countedAtALaterSensor", loc.getName(), path.get(to).getEnd().getS88(),
             String.join(", ", passed));
-
         return to;
     }
 
@@ -975,9 +966,7 @@ public final class Journeys
                 {
                     // Already occupied when its wait begins, the answer is no proof of where the head is.
                     boolean occupiedAlready = loc.isFeedbackSet(current.getS88()) && loc.getFeedbackState(current.getS88());
-
                     long simEpoch = 0;
-
                     if (owner.isSimulate())
                     {
                         loc.delay(owner.getMinDelay(), owner.getMaxDelay());
@@ -987,7 +976,6 @@ public final class Journeys
                     // With an advisory: the wait that means "a train was sent and has not got there".
                     int pressed = owner.runs().awaitTheSensor(loc, current.getS88(), stopsAtDispatch, setOffAt,
                         sensorsAhead(path, i, reversals));
-
                     if (pressed >= 0) reachedBy = countedAhead(path, i, i + 1 + pressed, loc);
 
                     // Seen here, unless the wait was given up or the sensor was occupied already; then the next sensor
@@ -997,7 +985,6 @@ public final class Journeys
                     if (owner.isSimulate())
                     {            
                         final long announcedEpoch = simEpoch;
-
                         new Thread(() -> 
                         {
                             loc.delay(owner.getMinDelay(), owner.getMaxDelay());
@@ -1180,7 +1167,6 @@ public final class Journeys
                     }
 
                     long simEpoch = 0;
-
                     if (owner.isSimulate())
                     {
                         loc.delay(owner.getMinDelay(), owner.getMaxDelay());
@@ -1197,7 +1183,6 @@ public final class Journeys
                     if (owner.isSimulate())
                     {            
                         final long announcedEpoch = simEpoch;
-
                         new Thread( () -> 
                         {
                             loc.delay(owner.getMinDelay(), owner.getMaxDelay());

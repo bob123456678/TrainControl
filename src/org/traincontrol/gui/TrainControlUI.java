@@ -3902,7 +3902,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // Under Path Integrity Validation, and like it applied to every run from here (FR-320).
         JCheckBoxMenuItem countLater = new JCheckBoxMenuItem(I18n.t("autolayout.ui.tabAutonomyCountLaterSensors"),
             Preference.COUNT_LATER_SENSORS.flag());
-
         countLater.setToolTipText(TooltipText.wrappedIfLong(I18n.t("ui.main.toolbar.tooltip.countLaterSensors")));
         countLater.addActionListener(e ->
         {

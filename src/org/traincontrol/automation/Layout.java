@@ -53,12 +53,9 @@ public class Layout
     // How often path validation looks for a Stop or a power change while it waits, in ms
     static final long STOP_CHECK_MS = 250;
 
-    // When true, a locomotive departs only once the CS echo shows every accessory on its path set.  Tied to the
-    // "Path Integrity Validation" preference in the UI, but respected headless via this flag.  Default on.
+    // The UI sets both from their preferences.  Departing waits until the CS echo shows every accessory on the path set.
     public static boolean PATH_INTEGRITY_VALIDATION = true;
-
-    // When true, a press of a later sensor on a train's route counts the train as having reached it (FR-320).  Tied to
-    // its preference in the UI; default off.
+    // Counts a train at a later sensor of its route tripped first (FR-320).
     public static volatile boolean COUNT_LATER_SENSORS = false;
 
     // Failures are always logged; a UI popup comes once this many have accumulated, at most once per Layout.
