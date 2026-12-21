@@ -142,6 +142,7 @@ import org.traincontrol.gui.autonomy.AutonomyConfigurationsPanel;
 import org.traincontrol.gui.autonomy.AutonomyLifecycle;
 import org.traincontrol.gui.autonomy.AutonomyMenu;
 import org.traincontrol.gui.autonomy.AutonomyOverlayToggle;
+import org.traincontrol.gui.autonomy.AutonomyRun;
 import org.traincontrol.gui.autonomy.AutonomySettingsTab;
 import org.traincontrol.gui.autonomy.CaptionVisibility;
 import org.traincontrol.gui.autonomy.CoveredTrackView;
@@ -359,8 +360,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     // From a Graceful Stop's press until its trains have stopped; the flag above outlives the stop.
     private volatile boolean stopUnderWay = false;
-    // 1 from a run door's claim until it offers Graceful Stop, 2 once a stop was asked meanwhile (OB-615).
-    private final java.util.concurrent.atomic.AtomicInteger offer = new java.util.concurrent.atomic.AtomicInteger();
 
     private final UpdateFlow updateFlow;
     
@@ -15431,24 +15430,27 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      */
     public void requestStopAutonomy() throws Exception
     {
-        // A run claimed before its Graceful Stop is offered: the offer presses it (OB-615); asked before the button
         final Layout railway = this.model == null ? null : this.model.getAutoLayoutIfLoaded();
-        if (railway != null && railway.isAutoRunning() && this.offer.compareAndSet(1, 2)) return;
-        if (this.gracefulStop.isEnabled())
+        final AutonomyRun run = autonomyLifecycle.run();
+        // Return Home planning (OB-565), or a run door pressed that does not offer Graceful Stop yet (OB-615)
+        final boolean starting = railway != null && (railway.isStagingInProgress() || run.isStartPending());
+        if (this.gracefulStop.isEnabled() || starting && railway.isAutoRunning())
         {
             gracefulStopActionPerformed(null);
+            return;
         }
-        else if (autonomyLifecycle.run().isStaging() && !autonomyLifecycle.run().stopRequested())
+
+        // "Already issued" only for a stop that was; a hand send is not autonomy
+        final boolean issued = this.stopUnderWay || run.isStaging() && run.stopRequested();
+        if (starting)
         {
-            // Return Home's planning: its run then starts nothing (OB-565)
-            autonomyLifecycle.run().setStopRequested(true);
+            // Counted at once, so the door's claim is refused, or ended where it was made just now
+            run.setStopRequested(true);
+            railway.runs().stopGracefully();
+            if (!issued) return;
         }
-        else
-        {
-            // "Already issued" only for a stop that was; a hand send is not autonomy
-            throw new Exception(I18n.t(this.stopUnderWay || autonomyLifecycle.run().isStaging() || this.offer.get() == 2
-                ? "autolayout.errorStopRequestAlreadyIssuedWaitForTrains" : "autolayout.ui.errorNoAutonomyToStop"));
-        }
+        throw new Exception(I18n.t(issued ? "autolayout.errorStopRequestAlreadyIssuedWaitForTrains"
+            : "autolayout.ui.errorNoAutonomyToStop"));
     }
     /** Force End Autonomy (FR-330): asks; with the power on at OK, sends Stop All, then the power off (OB-583). */
     public void forceEndAutonomy()
@@ -16391,7 +16393,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         this.executeTimetable.setEnabled(false);
 
-        javax.swing.SwingUtilities.invokeLater(() ->
+        final Layout pressed = this.model.getAutoLayout();
+        final int gracefulThen = pressed.runs().gracefulStops();
+        autonomyLifecycle.run().setStartPending(true);
+        final Runnable turn = () ->
             {
                 if (this.isAutonomyBusy())
                 {
@@ -16449,8 +16454,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 // Stop is offered (OB-565), then claimed past the gate after every refusal above.
                 final Layout running = this.model.getAutoLayout();
                 final int stopsAtPress = running.runs().stopsOrdered();
-                final int gracefulAtPress = running.runs().gracefulStops();
-                final int claim = claimTheRunPastTheGate(running, dialogParent(), false);
+                final int gracefulAtPress = gracefulStopsAtThePress(running, pressed, gracefulThen);
+                final int claim = claimTheRunPastTheGate(running, dialogParent(), false, gracefulAtPress);
                 if (claim == 0)
                 {
                     giveBackTheRunButtons(false);
@@ -16487,13 +16492,30 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
                         // grayed with Graceful Stop offered, before the timetable's thread is counted
                         refreshWhatWaitsForTheTrains();
-                    });
+                    };
+        javax.swing.SwingUtilities.invokeLater(() ->
+        {
+            try
+            {
+                turn.run();
+            }
+            finally
+            {
+                autonomyLifecycle.run().setStartPending(false);
+            }
+        });
     }//GEN-LAST:event_executeTimetableActionPerformed
 
+    /** The Graceful Stops counted at a press, for a claim: 0 on a railway loaded since, -1 if `pressed` was stopped. */
+    private static int gracefulStopsAtThePress(Layout railway, Layout pressed, int then)
+    {
+        if (railway == pressed) return then;
+        return pressed.runs().gracefulStops() == then ? 0 : -1;
+    }
     /**
      * The run doors' start (FR-331): no editor since the press, the atomic routes gate, the claim; 0 where refused.
      */
-    public int claimTheRunPastTheGate(Layout railway, java.awt.Window asked, boolean staging)
+    public int claimTheRunPastTheGate(Layout railway, java.awt.Window asked, boolean staging, int gracefulAtPress)
     {
         if (refusedForAnEditorOnItsWay(asked)) return 0;
 
@@ -16508,24 +16530,23 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             return 0;
         }
 
-        this.offer.set(1);
-        final int claim = railway.runs().claimTheRun(staging);
+        final int claim = railway.runs().claimTheRun(staging, gracefulAtPress);
         if (claim == 0)
         {
-            this.offer.set(0);
-            if (!staging) JOptionPane.showMessageDialog(this, I18n.t(RunGates.WAIT_FOR_THE_TRAINS));
+            // Not where a stop asked since the press is why
+            if (!staging && railway.runs().gracefulStops() == gracefulAtPress)
+                JOptionPane.showMessageDialog(this, I18n.t(RunGates.WAIT_FOR_THE_TRAINS));
             return 0;
         }
         this.startAutonomy.setEnabled(false);
-        offerGracefulStop();
+        offerGracefulStop(railway);
         return claim;
     }
 
-    /** Offers Graceful Stop for the run just claimed, pressed at once for a stop asked since the claim (OB-615). */
-    private void offerGracefulStop()
+    /** Offers Graceful Stop for the run just claimed, unless it was stopped since (OB-615). */
+    private void offerGracefulStop(Layout railway)
     {
-        this.gracefulStop.setEnabled(true);
-        if (this.offer.getAndSet(0) == 2) gracefulStopActionPerformed(null);
+        this.gracefulStop.setEnabled(railway.isAutoRunning() && !autonomyLifecycle.run().stopRequested());
     }
 
     /** What a run door gives back as its run ends or a press is refused; Start and Graceful Stop only if `ours`. */
@@ -16555,6 +16576,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // The window that pressed it, for what the workers below have to say
         final java.awt.Window asked = dialogParent();
 
+        // Counted before the flag is lowered, so a stop asked as this is pressed claims nothing (OB-615)
+        final Layout pressed = this.model.getAutoLayout();
+        final int gracefulThen = pressed.runs().gracefulStops();
         // A graceful stop of an earlier run excuses nothing in this one, as in Return Home.
         autonomyLifecycle.run().setStopRequested(false);
 
@@ -16615,12 +16639,12 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                         if (editorCame[0]) return;
 
                         // Claimed in one step with the railway's own check: another door may have claimed it since.
-                        this.offer.set(1);
-                        final int claim = starting.runs().claimTheRun(false);
+                        final int gracefulAtPress = gracefulStopsAtThePress(starting, pressed, gracefulThen);
+                        final int claim = starting.runs().claimTheRun(false, gracefulAtPress);
                         if (claim == 0)
                         {
-                            this.offer.set(0);
-                            sayWhyStartIsRefused(asked, starting);
+                            // Not where a stop asked since the press is why
+                            if (starting.runs().gracefulStops() == gracefulAtPress) sayWhyStartIsRefused(asked, starting);
                             return;
                         }
                         started.set(true);
@@ -16629,8 +16653,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                             // lands after them.
                             javax.swing.SwingUtilities.invokeLater(() ->
                                 {
+                                    // Pending until the stop is offered, so one asked meanwhile finds it (OB-615)
+                                    offerGracefulStop(starting);
+                                    autonomyLifecycle.run().setStartPending(false);
                                     this.startAutonomy.setEnabled(false);
-                                    offerGracefulStop();
 
                                     // grayed with Graceful Stop offered, before the run's thread is counted
                                     refreshWhatWaitsForTheTrains();
@@ -16666,9 +16692,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                         {
                             // Given back on every path that started nothing; on the path that did, the run gives it
                             // back.
-                            autonomyLifecycle.run().setStartPending(false);
                             if (!started.get())
                             {
+                                autonomyLifecycle.run().setStartPending(false);
                                 javax.swing.SwingUtilities.invokeLater(() ->
                                 {
                                     // Not over another door's run, which offers Graceful Stop and gives Start back

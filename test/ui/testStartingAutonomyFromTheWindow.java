@@ -1563,6 +1563,35 @@ public class testStartingAutonomyFromTheWindow
     }
 
     /**
+     * Control+Q just after Start is pressed, before its run is claimed, starts nothing and Start comes back (OB-615).
+     * Both in one turn of the event thread, which Start's worker needs before it claims.
+     *
+     * MUTATION: in `TrainControlUI.requestStopAutonomy`, drop `|| run.isStartPending()`.
+     */
+    @Test
+    public void testControlQAsStartIsPressedStartsNothing() throws Exception
+    {
+        final Layout layout = model.getAutoLayout();
+        final Object claims = Reflect.get(Layout.class, layout, "claims");
+        final java.awt.Component keys = field("KeyboardTab");
+
+        try (Answering answering = Answering.start(message -> null))
+        {
+            Components.onTheEventThread(() ->
+            {
+                start().doClick(0);
+                for (java.awt.event.KeyListener each : keys.getKeyListeners()) each.keyPressed(controlAnd(keys, KeyEvent.VK_Q));
+                return start().isEnabled();
+            });
+            Settle.until(() -> start().isEnabled() || layout.isAutoRunning(), 15000);
+            Components.settle();
+            assertEquals(Reflect.get(Layout.class, layout, "claims"), claims, "Start claimed a run after Control+Q: "
+                + answering.asked());
+        }
+        assertRestsWithNothingHeld(layout, "Control+Q just after Start");
+    }
+
+    /**
      * Control+G with the power off starts nothing and says why on screen, once, as Start does: in the log alone, Adam
      * saw no effect (MT-1048).
      *

@@ -27,6 +27,27 @@ public class testAutonomyRun
         }
     }
 
+    /**
+     * A press stays pending until it is done, whichever other door's press ends meanwhile (OB-615).
+     *
+     * MUTATION: have `setStartPending` write `startPending` as handed in.
+     */
+    @Test
+    public void testOneDoorsPressDoesNotEndAnothers()
+    {
+        AutonomyRun run = new AutonomyRun();
+
+        assertFalse(run.isStartPending(), "a new run has a door pressed");
+
+        run.setStartPending(true);
+        run.setStartPending(true);
+        run.setStartPending(false);
+        assertTrue(run.isStartPending(), "one door's end ended the other's press");
+
+        run.setStartPending(false);
+        assertFalse(run.isStartPending(), "a press outlived both doors");
+    }
+
     /** A new run holds no setup and asks nothing of a run: no stop, no Return Home, no declined edit. */
     @Test
     public void testANewRunHoldsNothing()

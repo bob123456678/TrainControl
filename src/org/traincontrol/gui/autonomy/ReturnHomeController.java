@@ -73,7 +73,7 @@ public final class ReturnHomeController extends SettledQuestion
         boolean anEditorIsOpenOrOnItsWay();
         AutonomyLifecycle autonomyLifecycle();
         boolean canUseAutonomy();
-        int claimTheRunPastTheGate(Layout railway, java.awt.Window asked, boolean staging);
+        int claimTheRunPastTheGate(Layout railway, java.awt.Window asked, boolean staging, int gracefulAtPress);
         java.awt.Window dialogParent();
         boolean diagramRefreshUnderWay();
         java.awt.Frame frame();
@@ -130,6 +130,10 @@ public final class ReturnHomeController extends SettledQuestion
 
         final Layout layout = this.ui.getModel().getAutoLayout();
 
+        // The stops counted at the press: the plan runs with them, so a Yes or Graceful Stop since starts nothing.
+        // Before the claim, from which a Graceful Stop is taken (OB-615).
+        final int stopsAtPress = layout.runs().stopsOrdered();
+        final int gracefulAtPress = layout.runs().gracefulStops();
         // Claimed on the Layout in one step with its check, for the other doors and the guards that ask the model
         if (this.ui.isAutonomyBusy() || layout.runs().claimTheRun(true) == 0)
         {
@@ -160,10 +164,6 @@ public final class ReturnHomeController extends SettledQuestion
 
         // and the settings, which wait for the trains as these do
         this.ui.refreshWhatWaitsForTheTrains();
-
-        // The stops counted at the press: the plan runs with them, so a Yes or Graceful Stop since starts nothing
-        final int stopsAtPress = layout.runs().stopsOrdered();
-        final int gracefulAtPress = layout.runs().gracefulStops();
 
         new Thread(() ->
         {
@@ -200,7 +200,7 @@ public final class ReturnHomeController extends SettledQuestion
                     {
                         if (run().gracefulStopRequested) return;
 
-                        claim[0] = this.ui.claimTheRunPastTheGate(layout, asked, true);
+                        claim[0] = this.ui.claimTheRunPastTheGate(layout, asked, true, gracefulAtPress);
                         if (claim[0] != 0) this.controls.timetableCapture.setSelected(layout.isTimetableCapture());
                     });
                 }
