@@ -139,7 +139,8 @@ public class testTheEditorsKeysFollowARestingPointer
      * Delete after Control+K spares the train of the station the pointer was on: the squares moved, and the pointer is on
      * another now.
      *
-     * MUTATION: have `drawGrid` point `autonomyHover` at the old coordinates in the new grid, and the train comes off.
+     * MUTATION: have `drawGrid` point `autonomyHover` at the old coordinates in the new grid, with no one asking where
+     * the pointer is, neither after the redraw nor on a scroll, and the train comes off.
      */
     @Test(timeOut = 120000)
     public void testDeleteAfterControlKSparesTheStationThePointerLeft() throws Exception
