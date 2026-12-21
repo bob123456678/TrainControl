@@ -6,7 +6,6 @@ import java.util.Map;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JMenu;
-import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
@@ -116,7 +115,7 @@ public class testALaterSensorClickedOnTheDiagram
      */
     private static final class Staged implements AutoCloseable
     {
-        support.LayoutSandbox sandbox;
+        final support.SandboxedWindow window = new support.SandboxedWindow();
         MarklinControlStation model;
         TrainControlUI ui;
         Layout layout;
@@ -132,18 +131,16 @@ public class testALaterSensorClickedOnTheDiagram
         {
             try
             {
-                sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+                support.LayoutSandbox railway = window.hold(
+                    support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
 
-                sandbox.simulated();
-                sandbox.withNoTrains().standing(
+                railway.simulated();
+                railway.withNoTrains().standing(
                     new org.traincontrol.automationui.TileGraph.TileKey("1 - Main", 0, 11), MOVER, "E", "N");
 
                 model = support.TestStation.simulatedWithWindowInDebug();
                 model.setNetworkCommState(false);
-
-                ui = (TrainControlUI) model.getGUI();
-
-                assertNotNull(ui, "there is no window");
+                ui = window.hold((TrainControlUI) model.getGUI());
 
                 Components.drain(4);
 
@@ -163,14 +160,12 @@ public class testALaterSensorClickedOnTheDiagram
                 // A claim about sensors keeps the length rule out: his train cannot stop at TopMainR1.
                 mover.setTrainLength(0);
 
-                for (List<Edge> candidate : layout.getPossiblePaths(mover, false))
-                {
-                    if (!"TopMainR1".equals(candidate.get(candidate.size() - 1).getEnd().getName())) continue;
+                path = layout.getPossiblePaths(mover, false).stream()
+                    .filter(p -> "TopMainR1".equals(p.get(p.size() - 1).getEnd().getName()))
+                    .max(java.util.Comparator.comparingInt(List::size)).orElse(null);
 
-                    if (candidate.size() >= 3 && (path == null || candidate.size() > path.size())) path = candidate;
-                }
-
-                assertNotNull(path, "precondition: " + MOVER + " has no route of three legs to TopMainR1");
+                assertTrue(path != null && path.size() >= 3, "precondition: " + MOVER + " has no route of three legs to"
+                    + " TopMainR1: " + path);
 
                 run = new Thread(() -> arrived.set(layout.executePath(path, mover, 30, null)), "later sensor run");
                 run.setDaemon(true);
@@ -282,14 +277,7 @@ public class testALaterSensorClickedOnTheDiagram
 
             if (model != null) model.stop();
 
-            if (ui != null)
-            {
-                final TrainControlUI closing = ui;
-
-                SwingUtilities.invokeAndWait(() -> closing.dispose());
-            }
-
-            if (sandbox != null) sandbox.close();
+            window.close();
         }
     }
 }
