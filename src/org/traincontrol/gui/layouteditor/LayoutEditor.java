@@ -660,6 +660,13 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
 
         // Centered, with gaps this class sizes the panel by (OB-172), so the left edge can be scrolled to.
         this.ExtLayoutPanel.setLayout(new FlowLayout(FlowLayout.CENTER, DIAGRAM_GAP, DIAGRAM_GAP));
+
+        // A scroll moves the squares under a resting pointer (OB-626); mid-layout they have no place yet.
+        this.jScrollPane1.getViewport().addChangeListener(e ->
+        {
+            if (isAutonomyMode() && this.ExtLayoutPanel.isValid()) askWhereThePointerIs();
+        });
+
         this.parent = ui;
         this.undoPoint = new EditorUndoPoint(ui, session -> rememberAutonomy(session));
         this.size = size;
@@ -2817,13 +2824,20 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
 
     /**
      * After a redraw, the track editor's outlines drawn back (selection, grip, box, landing, the pointer's blue), or
-     * they look gone until the pointer moves; the autonomy editor gets the border pass alone.
+     * they look gone until the pointer moves; the autonomy editor's blue goes on the square now under the pointer.
      */
     private void drawTheOutlinesBack()
     {
         if (this.grid == null) return;
 
-        if (isAutonomyMode()) this.clearBordersFromChildren(this.grid.getContainer());
+        if (isAutonomyMode())
+        {
+            this.clearBordersFromChildren(this.grid.getContainer());
+
+            // New squares have no place until they are laid out
+            validate();
+            askWhereThePointerIs();
+        }
         else refreshSelectionBorders();
     }
 
@@ -2856,7 +2870,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         java.awt.Point to = SwingUtilities.convertPoint(from, e.getPoint(), squares);
 
         // Onto a square (or something over one) and in view
-        if (squares.contains(to) && squares.getVisibleRect().contains(to) && aSquareAt(squares, to)) return;
+        if (squares.contains(to) && squares.getVisibleRect().contains(to) && squareAt(squares, to) != null) return;
 
         // In autonomy mode too, as the margin does: Place and Remove's keys then wait for the squares (FR-200), while
         // the hovered square stays for Control+H, S and E
@@ -2864,23 +2878,22 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     }
 
     /**
-     * Whether a square of the grid, not its padding, lies under a point of its panel, whatever is drawn over it.
-     * @param squares the grid's panel
-     * @param at a point of it
-     * @return whether a square is there
+     * The square a pointer at a point of the grid's panel is on, or null: a caption's own where one hands its hover on,
+     * else the one there, whatever is drawn over it, but not the grid's padding.
      */
-    private static boolean aSquareAt(JPanel squares, java.awt.Point at)
+    private static LayoutLabel squareAt(JPanel squares, java.awt.Point at)
     {
-        Component top = squares.getComponentAt(at);
-
-        if (top instanceof LayoutLabel) return !((LayoutLabel) top).isSpacer();
-
         for (Component c : squares.getComponents())
         {
-            if (c instanceof LayoutLabel && !((LayoutLabel) c).isSpacer() && c.getBounds().contains(at)) return true;
+            Object square = c instanceof LayoutLabel ? c : ((JComponent) c).getClientProperty(LayoutGrid.CAPTION_SQUARE);
+
+            if (square != null && c.contains(at.x - c.getX(), at.y - c.getY()))
+            {
+                return ((LayoutLabel) square).isSpacer() ? null : (LayoutLabel) square;
+            }
         }
 
-        return false;
+        return null;
     }
 
     /**
@@ -2948,20 +2961,22 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         return menu;
     }
 
-    /** Where the pointer is, once what covered the squares has gone: over one in view, the outline stays. */
+    /**
+     * Where the pointer is, once what covered the squares has gone, or they were redrawn or scrolled under it: over one
+     * in view, the outline stays, and in autonomy mode that square is the hovered one (OB-626).
+     */
     private void askWhereThePointerIs()
     {
-        if (!this.pointerOnGrid || isAutonomyMode() || this.grid == null) return;
-
-        if (this.popup != null && this.popup.isVisible()) return;
+        if (this.grid == null || this.popup != null && this.popup.isVisible()) return;
 
         JPanel squares = this.grid.getContainer();
 
         java.awt.Point at = this.pointerOver.apply(squares);
 
-        if (at != null && squares.getVisibleRect().contains(at) && aSquareAt(squares, at)) return;
+        LayoutLabel under = at != null && squares.getVisibleRect().contains(at) ? squareAt(squares, at) : null;
 
-        pointerOffTheSquares();
+        if (under == null && this.pointerOnGrid) pointerOffTheSquares();
+        else if (under != null && isAutonomyMode()) receiveMoveEvent(null, under);
     }
 
     /** Where the pointer is over the squares' panel, or null: a field, so a claim can say where without moving it. */

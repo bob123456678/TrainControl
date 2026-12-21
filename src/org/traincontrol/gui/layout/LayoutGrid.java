@@ -87,6 +87,9 @@ public class LayoutGrid
     /** The grid build a caption label came from (a client property), so a build never evicts its own. */
     public static final String LAYOUT_STATION_BUILD = "tcLayoutStationBuild";
 
+    /** The square a caption hands its hover on to, in the autonomy editor (a client property). */
+    public static final String CAPTION_SQUARE = "tcCaptionSquare";
+
     /** The page a caption label is drawn on (OB-341); none means no page. */
     public static final String LAYOUT_STATION_PAGE = "tcLayoutStationPage";
 
@@ -105,6 +108,8 @@ public class LayoutGrid
         final DiagramEditing editor, final Container container)
     {
         handle.setCursor(java.awt.Cursor.getPredefinedCursor(java.awt.Cursor.MOVE_CURSOR));
+
+        if (handle != square) handle.putClientProperty(CAPTION_SQUARE, square);
 
         final java.awt.Point[] began = new java.awt.Point[1];
         final boolean[] dragging = new boolean[1];

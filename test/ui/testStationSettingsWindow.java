@@ -3034,8 +3034,8 @@ public class testStationSettingsWindow
     {
         if (tip) assertTrue(support.Mouse.restForItsTooltip(pointAt(square)), "precondition: the station shows no tooltip");
 
-        // Found, pointed at and pressed over in one step, as a redraw between them leaves the pointer on no square; the
-        // editor asks for the square a turn later still
+        // Found and pointed at in one step, as a redraw between them changes the label; left at rest there, so a redraw
+        // before the key's own work, a turn later still, keeps the square
         Components.onTheEventThread(() ->
         {
             pointAt(square);
@@ -3051,8 +3051,7 @@ public class testStationSettingsWindow
         return Components.onTheEventThread(() ->
         {
             org.traincontrol.gui.layout.LayoutLabel label = squareOn(square);
-            editor.receiveMoveEvent(new java.awt.event.MouseEvent(label, java.awt.event.MouseEvent.MOUSE_MOVED, 0L, 0,
-                1, 1, 0, false, java.awt.event.MouseEvent.NOBUTTON), label);
+            support.RestingPointer.on(editor, label);
             return label;
         });
     }
