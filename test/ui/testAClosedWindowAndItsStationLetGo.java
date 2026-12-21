@@ -7,8 +7,10 @@ import java.io.PrintStream;
 import java.lang.ref.WeakReference;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Objects;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.CountDownLatch;
@@ -24,6 +26,9 @@ import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.fail;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
+import org.traincontrol.automation.Edge;
+import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.Point;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layout.LayoutLabel;
@@ -35,6 +40,7 @@ import support.LayoutSandbox;
 import support.LogTap;
 import support.Reflect;
 import support.TestStation;
+import support.TrackRun;
 
 /**
  * A Java API program that opens and closes the window and its station more than once keeps nothing of a closed one,
@@ -278,6 +284,75 @@ public class testAClosedWindowAndItsStationLetGo
             if (window[0] != null) SwingUtilities.invokeAndWait(window[0]::dispose);
             if (station != null) station.shutdown();
             if (sandbox != null) sandbox.close();
+        }
+    }
+
+    /**
+     * A window closed while a train coasts after Graceful Stop is let go once the next one opens, though its railway
+     * reads as running from then on: the stop's thread waits for the trains only while its window is open (OB-590).
+     *
+     * MUTATION: in `TrainControlUI.waitWhileItRuns`, drop the `disposed` check, or in `MarklinControlStation.shutdown`
+     * the call of `forgetTheLastEcho`, and this fails.
+     */
+    @Test
+    public void testAWindowClosedAsATrainCoastsIsLetGo() throws Exception
+    {
+        final WeakReference<TrainControlUI> first = closeAsATrainCoasts();
+        final AskingWindows.Railway second = AskingWindows.openRailway("live-snapshot", null);
+
+        try
+        {
+            assertTrue(Components.waitFor(() ->
+            {
+                System.gc();
+
+                return first.get() == null;
+            }, 2 * PATIENCE_MS), "the window closed as a train coasted is still reachable after a garbage collection");
+        }
+        finally
+        {
+            close(second);
+        }
+    }
+
+    /** Opens a window, sends a train, presses Graceful Stop and closes the window with the train under way. */
+    private static WeakReference<TrainControlUI> closeAsATrainCoasts() throws Exception
+    {
+        final AskingWindows.Railway first = AskingWindows.openRailway("live-snapshot", null);
+        final boolean echoWas = MarklinControlStation.DEBUG_SIMULATE_PACKETS;
+
+        try
+        {
+            assertTrue(Components.waitFor(() -> first.ui.getActiveDiagramConfiguration() != null, PATIENCE_MS),
+                "precondition: the window loaded no setup");
+            Components.settle();
+
+            final Layout railway = first.model.getAutoLayout();
+
+            railway.setSimulate(true);
+            MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
+            first.model.go();
+            assertTrue(Components.waitFor(first.model::getPowerState, PATIENCE_MS), "precondition: the power is not on");
+
+            final List<Edge> path = railway.getPoints().stream().map(Point::getCurrentLocomotive).filter(Objects::nonNull)
+                .flatMap(train -> railway.getPossiblePaths(train, false).stream()).max(Comparator.comparingInt(List::size))
+                .orElseThrow(() -> new AssertionError("precondition: no train has a path"));
+
+            TrackRun.start(railway, path, path.get(0).getStart().getCurrentLocomotive(), "a train to coast");
+            assertTrue(Components.waitFor(() -> !railway.getActiveLocomotives().isEmpty(), PATIENCE_MS),
+                "precondition: the train did not set off");
+
+            Components.onTheEventThread(() -> Reflect.method(TrainControlUI.class, "gracefulStopActionPerformed",
+                java.awt.event.ActionEvent.class).invoke(first.ui, new Object[] {null}));
+            assertTrue(Components.waitFor(() -> railway.runs().gracefulStops() > 0, PATIENCE_MS) && railway.isRunning(),
+                "precondition: the stop did not leave the train coasting");
+
+            return new WeakReference<>(first.ui);
+        }
+        finally
+        {
+            MarklinControlStation.DEBUG_SIMULATE_PACKETS = echoWas;
+            close(first);
         }
     }
 

@@ -34,7 +34,6 @@ import static regression.testTheImportDoorReadsAnOldFile.openTheEditorFor;
 import static regression.testTheImportDoorReadsAnOldFile.onItsOwnWindow;
 import static regression.testTheImportDoorReadsAnOldFile.openTheWindow;
 import static regression.testTheImportDoorReadsAnOldFile.pointsHeldBy;
-import static regression.testTheImportDoorReadsAnOldFile.putTheFolderBack;
 import static regression.testTheImportDoorReadsAnOldFile.startAnsweringYes;
 import support.Components;
 import support.Reflect;
@@ -3276,15 +3275,13 @@ public class testNoSetupEditDuringARun
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        support.LayoutSandbox sandbox = null;
+        final support.SandboxedWindow sandboxed = new support.SandboxedWindow();
 
         final TrainControlUI[] ui = new TrainControlUI[1];
 
         org.traincontrol.automation.Layout railway = null;
 
         java.lang.reflect.Field running = null;
-
-        String folderWas = TrainControlUI.getPrefs().get(TrainControlUI.LAST_USED_FOLDER, null);
 
         final List<String> asked = Collections.synchronizedList(new ArrayList<>());
         final java.util.concurrent.atomic.AtomicBoolean going = new java.util.concurrent.atomic.AtomicBoolean(true);
@@ -3296,11 +3293,9 @@ public class testNoSetupEditDuringARun
             // NO EXIT, whatever happens: an answer the claim did not mean to give must not end the test's JVM
             System.setSecurityManager(new support.NoExit());
 
-            sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+            sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"))).simulated();
 
-            sandbox.simulated();
-
-            ui[0] = openTheWindow();
+            ui[0] = sandboxed.hold(openTheWindow());
 
             railway = ui[0].getModel().getAutoLayout();
 
@@ -3350,18 +3345,9 @@ public class testNoSetupEditDuringARun
 
             if (railway != null && running != null) running.setBoolean(railway, false);
 
-            putTheFolderBack(folderWas);
-
             try
             {
-                if (ui[0] != null)
-                {
-                    final TrainControlUI closing = ui[0];
-
-                    SwingUtilities.invokeAndWait(() -> closing.dispose());
-                }
-
-                if (sandbox != null) sandbox.close();
+                sandboxed.close();
             }
             finally
             {
