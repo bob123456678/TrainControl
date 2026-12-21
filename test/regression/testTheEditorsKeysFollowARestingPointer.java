@@ -369,28 +369,7 @@ public class testTheEditorsKeysFollowARestingPointer
     @Test(timeOut = 120000)
     public void testOnAStationNameTheSquareIsTheNames() throws Exception
     {
-        TileKey named = Components.onTheEventThread(() ->
-        {
-            for (Component c : grid().getContainer().getComponents())
-            {
-                // Across the name's own middle, to a place over another square
-                for (int x = 0; c instanceof StationCaption && x < c.getWidth(); x += 3)
-                {
-                    Point place = new Point(c.getX() + x, c.getY() + c.getHeight() / 2);
-                    LayoutLabel behind = labelAt(place);
-
-                    if (!c.contains(x, c.getHeight() / 2) || behind == null
-                        || !grid().getContainer().getVisibleRect().contains(place)) continue;
-
-                    resting = javax.swing.SwingUtilities.convertPoint(grid().getContainer(), place, editor);
-                    RestingPointer.at(editor, resting);
-
-                    if (hovered() != null && !hovered().equals(keyOf(behind))) return hovered();
-                }
-            }
-
-            throw new AssertionError("precondition: no station name reaches over another square in view");
-        });
+        TileKey named = restOnADrawnOver(StationCaption.class);
 
         redraw();
 
@@ -410,30 +389,7 @@ public class testTheEditorsKeysFollowARestingPointer
 
         try
         {
-            TileKey named = Components.onTheEventThread(() ->
-            {
-                for (Component address : grid().getContainer().getComponents())
-                {
-                    for (int i = 0; address instanceof AddressLabel && i < address.getWidth() * address.getHeight(); i++)
-                    {
-                        Point on = new Point(i % address.getWidth(), i / address.getWidth());
-                        Point place = new Point(address.getX() + on.x, address.getY() + on.y);
-
-                        if (!address.contains(on) || !grid().getContainer().getVisibleRect().contains(place)) continue;
-
-                        LayoutLabel station = stationNamedAt(place);
-
-                        if (station == null || station == labelAt(place)) continue;
-
-                        resting = javax.swing.SwingUtilities.convertPoint(grid().getContainer(), place, editor);
-                        RestingPointer.at(editor, resting);
-
-                        if (hovered() != null && !hovered().equals(keyOf(station))) return hovered();
-                    }
-                }
-
-                throw new AssertionError("precondition: no address lies over another station's name in view");
-            });
+            TileKey named = restOnADrawnOver(AddressLabel.class);
 
             redraw();
 
@@ -535,6 +491,35 @@ public class testTheEditorsKeysFollowARestingPointer
         resting = place;
         Components.onTheEventThread(() -> { RestingPointer.at(editor, place); return null; });
         Components.settle();
+    }
+
+    /** Where the pointer rests on a name or an address over what belongs to another square: the square a move names. */
+    private TileKey restOnADrawnOver(Class<? extends Component> drawn)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            for (Component c : grid().getContainer().getComponents())
+            {
+                for (int i = 0; drawn.isInstance(c) && i < c.getWidth() * c.getHeight(); i++)
+                {
+                    Point place = new Point(c.getX() + i % c.getWidth(), c.getY() + i / c.getWidth());
+
+                    if (!c.contains(i % c.getWidth(), i / c.getWidth())
+                        || !grid().getContainer().getVisibleRect().contains(place)) continue;
+
+                    LayoutLabel other = drawn == AddressLabel.class ? stationNamedAt(place) : labelAt(place);
+
+                    if (other == null) continue;
+
+                    resting = javax.swing.SwingUtilities.convertPoint(grid().getContainer(), place, editor);
+                    RestingPointer.at(editor, resting);
+
+                    if (hovered() != null && !hovered().equals(keyOf(other))) return hovered();
+                }
+            }
+
+            throw new AssertionError("precondition: no " + drawn.getSimpleName() + " lies over another square's in view");
+        });
     }
 
     /** The place in the window where the pointer rests. */
