@@ -500,7 +500,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where a locomotive deleted by a program that uses the Java API was put back on its starting point, so the saved autonomy setup could not be loaded, when the trains were stopped just as its journey was starting.
             - Fixed a bug where each log line was printed several times, and closed windows were kept in memory, when a program that uses the Java API closed and reopened the connection more than once.
             - Fixed a bug where the trains kept running when a program that uses the Java API asked autonomy to stop just as autonomy, `Execute Timetable` or `Return Home` was starting.
-            - Fixed a bug where `Gracefully Stop Autonomy` said there was nothing to stop, and the trains kept running, when a program that uses the Java API had started the trains itself.
+            - Fixed a bug where `Gracefully Stop Autonomy` said there was nothing to stop, and the trains kept running, when a program that uses the Java API had started autonomy itself.
         - Central Station
             - Fixed a bug where the search for the Central Station could not be canceled when you pressed `Auto-Detect` at start-up.
             - Fixed a bug where the track diagram kept outdated switch addresses and protocols when you used `Sync Database w/ Central Station` after choosing `Switch to Central Station Layout`.

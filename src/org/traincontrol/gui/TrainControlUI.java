@@ -15440,8 +15440,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }
 
     /**
-     * Called externally
-     * @throws Exception 
+     * Called externally: returns where the run, if any, will end.
+     * @throws Exception where there is none to stop, or a stop was already issued
      */
     public void requestStopAutonomy() throws Exception
     {
@@ -15457,16 +15457,16 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         }
 
         // "Already issued" only for a stop that was; a hand send is not autonomy
-        final boolean issued = this.stopUnderWay || run.isStaging() && run.stopRequested();
+        final boolean planStopped = run.isStaging() && run.stopRequested();
         if (starting)
         {
             // Counted at once, so the door's claim is refused, or ended where it was made just now
             run.setStopRequested(true);
             railway.runs().stopGracefully();
-            if (!issued) return;
+            if (!planStopped) return;
         }
-        throw new Exception(I18n.t(issued ? "autolayout.errorStopRequestAlreadyIssuedWaitForTrains"
-            : "autolayout.ui.errorNoAutonomyToStop"));
+        throw new Exception(I18n.t(planStopped || this.stopUnderWay
+            ? "autolayout.errorStopRequestAlreadyIssuedWaitForTrains" : "autolayout.ui.errorNoAutonomyToStop"));
     }
     /** Force End Autonomy (FR-330): asks; with the power on at OK, sends Stop All, then the power off (OB-583). */
     public void forceEndAutonomy()
@@ -16564,7 +16564,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     {
         this.gracefulStop.setEnabled(railway.isAutoRunning() && !autonomyLifecycle.run().stopRequested());
     }
-
     /** What a run door gives back as its run ends or a press is refused; Start and Graceful Stop only if `ours`. */
     public void giveBackTheRunButtons(boolean ours)
     {

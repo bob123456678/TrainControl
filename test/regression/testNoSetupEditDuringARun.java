@@ -1712,10 +1712,11 @@ public class testNoSetupEditDuringARun
 
     /**
      * A program that starts autonomy and at once asks it to stop starts nothing, hears of no failure, and can start it
-     * again (OB-615).  The event thread is held, so Start's worker cannot come to its claim before the stop.
+     * again (OB-615).  The event thread is held, so Start's worker cannot come to its claim before the stop.  Nor is the
+     * stop called already issued while an earlier one's worker has yet to see its trains at rest.
      *
-     * MUTATION: in `requestStopAutonomy`, drop `|| run.isStartPending()`; or in `startAutonomyActionPerformed`, count
-     * the stops from 0, and the second start runs nothing.
+     * MUTATION: in `requestStopAutonomy`, ask `stopUnderWay` where `starting` too, or drop `|| run.isStartPending()`; or in
+     * `startAutonomyActionPerformed`, count the stops from 0, and the second start runs nothing.
      */
     @Test
     public void testAProgramsStopRightAfterItsOwnStartStartsNothing() throws Exception
@@ -1732,7 +1733,9 @@ public class testNoSetupEditDuringARun
                 whileTheEventThreadIsHeld(() ->
                 {
                     ui.requestStartAutonomy();
+                    Reflect.set(TrainControlUI.class, ui, "stopUnderWay", true);
                     said[0] = aProgramAsksTheStop(ui);
+                    Reflect.set(TrainControlUI.class, ui, "stopUnderWay", false);
                 });
                 nothingWasClaimed(ui, claims, said[0]);
                 assertTrue(asked.isEmpty(), "a start stopped before it ran was called a failure: " + asked);
