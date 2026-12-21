@@ -3521,7 +3521,8 @@ public class MarklinControlStation implements ViewListener, ModelListener
     @Override
     public boolean isReplacingConnection()
     {
-        return this.NetworkInterface != null && this.NetworkInterface.isReplacing();
+        return this.NetworkInterface != null
+            && (this.NetworkInterface.isReplacing() || this.NetworkInterface.isAwaitingTheStation());
     }
 
     @Override
