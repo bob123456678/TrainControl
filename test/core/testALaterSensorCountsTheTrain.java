@@ -344,13 +344,12 @@ public class testALaterSensorCountsTheTrain
     }
 
     /**
-     * On, a press of the destination's sensor counts where it comes while P3's is still being checked, and where it comes
-     * between two waits, as a program's callback runs.
+     * On, a press of the destination's sensor counts where it comes while P3's is still being checked.
      *
      * MUTATION: forget at each wait which sensors had read clear, and the train is left running past its destination.
      */
     @Test
-    public void testOnAPressDuringAnothersCheckOrBetweenWaitsCounts() throws Exception
+    public void testOnAPressDuringAnothersCheckCounts() throws Exception
     {
         try (Run run = new Run(23900, 9, true, false, -1).start(r -> r.rail.executePath(r.path, r.loc, 30, null)))
         {
@@ -360,7 +359,16 @@ public class testALaterSensorCountsTheTrain
 
             assertEquals(run.arrived(), Boolean.TRUE, "the destination pressed during P3's check left the train at " + run.reached());
         }
+    }
 
+    /**
+     * On, a press of the destination's sensor counts where it comes between two waits, as a program's callback runs.
+     *
+     * MUTATION: as above.
+     */
+    @Test
+    public void testOnAPressBetweenTwoWaitsCounts() throws Exception
+    {
         Locomotive slow = train(10);
         slow.setCallback(Layout.CB_ROUTE_PROG, l -> l.delay(500));
 
@@ -382,12 +390,12 @@ public class testALaterSensorCountsTheTrain
     }
 
     /**
-     * On, a press of the next sensor that holds counts, though P3 blips beside it: during the hold, or just before it.
+     * On, a press of the next sensor that holds counts, though P3 blips before it is let go.
      *
      * MUTATION: check a later sensor by standing on it for its 201 ms, and the next one's press goes by meanwhile.
      */
     @Test
-    public void testOnTheNextSensorCountsBesideABlip() throws Exception
+    public void testOnTheNextSensorCountsThoughALaterOneBlipsDuringIt() throws Exception
     {
         try (Run run = new Run(24100, 11, true, false, -1).start(r -> r.rail.executePath(r.path, r.loc, 30, null)))
         {
@@ -400,17 +408,27 @@ public class testALaterSensorCountsTheTrain
             run.release(3);
 
             assertEquals(run.reachedAfter(2, 1500), "P0 P1", "P1 held 250 ms was lost to P3's blip during it");
+        }
+    }
 
-            // The other order, for P2
-            Thread.sleep(300);
+    /**
+     * On, a press of the next sensor that holds counts, though it began while a blip of P3 was still being checked.
+     *
+     * MUTATION: as above.
+     */
+    @Test
+    public void testOnTheNextSensorCountsThoughALaterOneBlippedBeforeIt() throws Exception
+    {
+        try (Run run = new Run(25000, 20, true, false, -1).start(r -> r.rail.executePath(r.path, r.loc, 30, null)))
+        {
             run.press(3);
             Thread.sleep(40);
             run.release(3);
-            run.press(2);
+            run.press(1);
             Thread.sleep(300);
-            run.release(2);
+            run.release(1);
 
-            assertEquals(run.reachedAfter(3, 1500), "P0 P1 P2", "P2 held 300 ms was lost to P3's blip before it");
+            assertEquals(run.reachedAfter(2, 1500), "P0 P1", "P1 held 300 ms was lost to P3's blip before it");
         }
     }
 
@@ -492,12 +510,12 @@ public class testALaterSensorCountsTheTrain
     }
 
     /**
-     * Turned on while a train waits, the option counts the next press for it; turned off while it waits, it counts none.
+     * Turned on while a train waits, the option counts the next press for it.
      *
      * MUTATION: read the option once per wait.
      */
     @Test
-    public void testTheOptionTurnedWhileATrainWaitsReachesIt() throws Exception
+    public void testTurnedOnWhileATrainWaitsItCounts() throws Exception
     {
         try (Run run = new Run(24500, 15, false, false, -1).start(r -> r.rail.executePath(r.path, r.loc, 30, null)))
         {
@@ -505,12 +523,24 @@ public class testALaterSensorCountsTheTrain
             run.press(3);
 
             assertEquals(run.reachedAfter(4, 1500), "P0 P1 P2 P3", "turned on as the train waited for P1, P3 did not count");
+        }
+    }
 
+    /**
+     * Turned off while a train waits, the option counts no press for it.
+     *
+     * MUTATION: as above.
+     */
+    @Test
+    public void testTurnedOffWhileATrainWaitsItCountsNone() throws Exception
+    {
+        try (Run run = new Run(25100, 21, true, false, -1).start(r -> r.rail.executePath(r.path, r.loc, 30, null)))
+        {
             Layout.COUNT_LATER_SENSORS = false;
-            run.press(5);
+            run.press(3);
 
-            assertFalse(Components.waitFor(() -> run.reached().size() >= 5 || !run.driving.isAlive(), 1000), "turned off as the train"
-                + " waited for P4, P5 still counted");
+            assertFalse(Components.waitFor(() -> run.reached().size() >= 2, 1000), "turned off as the train waited for P1, P3 still"
+                + " counted: " + run.reached());
         }
     }
 

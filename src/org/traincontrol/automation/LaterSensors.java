@@ -118,8 +118,8 @@ final class LaterSensors
     }
 
     /**
-     * Reads each sensor ahead.  `watched` says every change since the last reading was read: only then does a sensor
-     * now occupied count as clear for as long as it was seen so.
+     * Reads each sensor ahead.  `watched` says every change since the last reading was seen, so that one read clear then
+     * was clear until now; if not, its clear must hold again.
      */
     void look(boolean watched)
     {
@@ -130,14 +130,14 @@ final class LaterSensors
         {
             Reading r = readings.computeIfAbsent(each.getKey(), s88 -> new Reading());
             boolean occupied = isOccupied(each.getKey());
+            if (r.occupied && !watched) r.since = -1;
 
             // With the option off a press is none, and none later either once the option is on.
             if (occupied && !Layout.COUNT_LATER_SENSORS)
             {
                 r.occupied = true;
             }
-            else if (r.since >= 0 && now - r.since >= Locomotive.FEEDBACK_DURATION_THRESHOLD
-                && (occupied != r.occupied || watched && r.occupied))
+            else if (r.since >= 0 && now - r.since >= Locomotive.FEEDBACK_DURATION_THRESHOLD && (r.occupied || occupied))
             {
                 r.occupied = !r.occupied;
                 r.since = -1;

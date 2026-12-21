@@ -169,7 +169,7 @@ public class testLaterSensors
     /**
      * A press is a change from clear to occupied, each held for the threshold while the run watches.
      *
-     * MUTATION: settle a sensor at its first reading; or let a clear reading not watched to its end count.
+     * MUTATION: settle a sensor at its first reading; or carry a clear reading over into the next wait.
      */
     @Test
     public void testAPressIsAHeldChangeFromClear() throws Exception
@@ -199,6 +199,14 @@ public class testLaterSensors
         assertFalse(later.sees("1"), "a clear reading nobody watched to its end counts as held");
         Thread.sleep(250);
         assertFalse(later.sees("1"));
+
+        // Nor is it one where the sensor reads clear again as the next wait begins: that may be another gap
+        occupied.clear();
+        later.look(true);
+        Thread.sleep(250);
+        later.look(false);
+        occupied.add("3");
+        assertFalse(later.sees("1"), "two clear readings with nobody watching between them count as one held");
     }
 
     /**
