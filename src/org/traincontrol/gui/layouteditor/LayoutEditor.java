@@ -2966,7 +2966,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
 
         // A scroll within one square changes nothing, and outlining a full page of picked squares is slow
         if (scrolled && under != null && under == hoveredLabel()) return;
-
         if (under != null) receiveMoveEvent(null, under);
         // The picture of a text tile being dragged covers the square under the pointer
         else if (this.pointerOnGrid && this.dragSource == null) pointerOffTheSquares();
