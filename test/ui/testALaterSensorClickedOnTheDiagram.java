@@ -22,7 +22,7 @@ import support.Components;
 import support.Reflect;
 
 /**
- * Preferences &gt; Autonomy &gt; Count Trains at the Next Sensor Reached (FR-320), asked of the real window on the frozen
+ * Preferences &gt; Autonomy &gt; Skip Missed Sensors (FR-320), asked of the real window on the frozen
  * railway: off at first, and with it on a click on a later sensor of a run's route on the diagram (the s88 click a user
  * makes) moves the train up to it and a click on its destination's sensor brings it in; with it off the click does not.
  */

@@ -1,0 +1,333 @@
+package org.traincontrol.automation;
+
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.concurrent.ConcurrentSkipListSet;
+import static org.testng.Assert.*;
+import org.testng.annotations.AfterMethod;
+import org.testng.annotations.BeforeMethod;
+import org.testng.annotations.Test;
+import org.traincontrol.base.Locomotive;
+import org.traincontrol.marklin.MarklinLocomotive;
+
+/**
+ * Which later sensors a press counts a train at, and what a press is (FR-320), through LaterSensors alone on a railway
+ * with no model.  `core.testALaterSensorCountsTheTrain` and `core.testItsOwnCarsCountNoTrain` are its integration tests.
+ */
+public class testLaterSensors
+{
+    /** The sensors the train finds occupied. */
+    private final Set<String> occupied = new ConcurrentSkipListSet<>();
+
+    private final Locomotive train = new MarklinLocomotive(null, 3200, Locomotive.decoderType.MM2, "Later A")
+    {
+        @Override
+        public boolean isFeedbackSet(String name)
+        {
+            return true;
+        }
+
+        @Override
+        public boolean getFeedbackState(String name)
+        {
+            return occupied.contains(name);
+        }
+    };
+
+    @BeforeMethod
+    public void on()
+    {
+        occupied.clear();
+        Layout.COUNT_LATER_SENSORS = true;
+    }
+
+    @AfterMethod(alwaysRun = true)
+    public void off()
+    {
+        Layout.COUNT_LATER_SENSORS = false;
+    }
+
+    /**
+     * Behind the start, on every road into it, the sensors as far back as the train reaches are not looked at: by its
+     * length on measured track, four rails back where the length or the track is not known.
+     *
+     * MUTATION: look back one rail only (RAILS_BACK 1), or stop at the first rail of a measured road, and this fails.
+     */
+    @Test
+    public void testNoSensorItsCarsReachBackToIsLookedAt() throws Exception
+    {
+        assertEquals(lookedAt(15, 10), "[2, 3, 4, 5, 6]", "a train of 15 on rails of 10 reaches one sensor back on each road");
+        assertEquals(lookedAt(10, 10), "[2, 3, 4, 5, 6]", "a train of 10 ends on the sensor 10 back");
+        assertEquals(lookedAt(9, 10), "[1, 2, 3, 4, 5, 6, 11]", "a train of 9 ends short of the sensors 10 back");
+        assertEquals(lookedAt(45, 10), "[5, 6]", "a train of 45 on rails of 10 reaches four sensors back");
+        assertEquals(lookedAt(60, 10), "[]", "a train of 60 on rails of 10 reaches six sensors back");
+        assertEquals(lookedAt(0, 10), "[5, 6]", "a train with no length may lie four rails back");
+        assertEquals(lookedAt(null, 10), "[5, 6]", "a train with no length may lie four rails back");
+        assertEquals(lookedAt(15, 0), "[5, 6]", "on unmeasured track a train may lie four rails back");
+    }
+
+    /** Which of sensors 1 to 6, one behind the other behind the start, and 11, on another road into it, a route past all looks at. */
+    private String lookedAt(Integer length, int rail) throws Exception
+    {
+        Layout railway = Layout.forSettings();
+        point(railway, "S", 50, null);
+        String before = "S";
+
+        for (int k = 1; k <= 6; k++, before = "B" + (k - 1))
+        {
+            point(railway, "B" + k, k, null);
+            railway.createEdge("B" + k, before).setLength(rail);
+        }
+
+        point(railway, "C", 11, null);
+        railway.createEdge("C", "S").setLength(rail);
+
+        List<Edge> path = new ArrayList<>();
+        before = "S";
+
+        for (int sensor : new int[] {60, 1, 2, 3, 4, 5, 6, 11, 61})
+        {
+            point(railway, "R" + sensor, sensor, null);
+            path.add(railway.createEdge(before, "R" + sensor));
+            before = "R" + sensor;
+        }
+
+        Set<String> seen = new TreeSet<>(java.util.Comparator.comparing(Integer::valueOf));
+        seen.addAll(ahead(new LaterSensors(railway, path.get(0), train, length), path, 0, null).keySet());
+        assertTrue(seen.remove("61"), "precondition: the destination's sensor is not looked at");
+
+        return seen.toString();
+    }
+
+    /**
+     * On a built graph the sides are told apart by the square beside the start: the rail it leaves by leads to nothing
+     * behind it, whichever way that rail runs, and a rail drawn one way only is behind it all the same.  The start's own
+     * square is not counted, since the head may have only just entered it.
+     *
+     * MUTATION: drop the test of the side, and the sensor ahead on the way out is left out; read only the rails that
+     * arrive, and the one behind on the one-way rail is looked at.
+     */
+    @Test
+    public void testTheWayOutIsNotBehindTheTrain() throws Exception
+    {
+        for (int length : new int[] {0, 6})
+        {
+            Layout railway = Layout.forSettings();
+            point(railway, "S east", 50, "1:5,5");
+            point(railway, "S west", 50, "1:5,5");
+            point(railway, "E", 1, "1:7,5");
+            point(railway, "W", 2, "1:3,5");
+            point(railway, "N", 3, "1:5,3");
+            point(railway, "Z", 4, "1:9,5");
+
+            // East and on to Z, one-way west, and a road in from the north whose own square holds 4 of its 10
+            Edge out = rail(railway, "S east", "E", 5, "1:6,5", 5, "1:7,5");
+            rail(railway, "E", "S west", 5, "1:6,5", 5, "1:5,5");
+            rail(railway, "E", "Z", 1, "1:8,5", 1, "1:9,5");
+            rail(railway, "S west", "W", 6, "1:4,5", 5, "1:3,5");
+            rail(railway, "N", "S east", 6, "1:5,4", 4, "1:5,5");
+
+            List<Edge> path = new ArrayList<>(Arrays.asList(out));
+            String before = "E";
+
+            for (int sensor : new int[] {1, 2, 3, 4})
+            {
+                point(railway, "R" + sensor, sensor, null);
+                path.add(railway.createEdge(before, "R" + sensor));
+                before = "R" + sensor;
+            }
+
+            assertEquals(ahead(new LaterSensors(railway, out, train, length), path, 0, null).keySet().toString(), "[4]",
+                "behind a train of " + length + " leaving east lie the sensors west and north of it, 2 and 3, and not 4");
+        }
+    }
+
+    /**
+     * The route is looked at up to the first point it may turn at, that one included; a sensor on it twice counts at its
+     * first appearance, and one passed on the way counts no more.
+     *
+     * MUTATION: look past the turn; count a repeated sensor at its last point; or do not leave out the one waited for.
+     */
+    @Test
+    public void testWhichPointsOfTheRouteAreLookedAt() throws Exception
+    {
+        Layout railway = Layout.forSettings();
+        List<Edge> path = route(railway, 1, 2, 3, 2, 1, 4, 5);
+
+        LaterSensors later = new LaterSensors(railway, path.get(0), train, 1);
+
+        assertEquals(ahead(later, path, 0, null).toString(), "{2=1, 3=2, 4=5, 5=6}");
+        assertEquals(ahead(later, path, 0, path.get(2).getEnd()).toString(), "{2=1, 3=2}", "past the turn at the third point");
+        assertEquals(ahead(later, path, 1, null).toString(), "{3=2, 4=5, 5=6}", "the second point's sensor, passed, counts again");
+        assertEquals(ahead(later, path, 6, null).toString(), "{}", "past the destination");
+    }
+
+    /**
+     * A press is a change from clear to occupied, each held for the threshold while the run watches.
+     *
+     * MUTATION: settle a sensor at its first reading; or let a clear reading not watched to its end count.
+     */
+    @Test
+    public void testAPressIsAHeldChangeFromClear() throws Exception
+    {
+        LaterSensors later = waiting();
+        Thread.sleep(250);
+        occupied.add("3");
+        long pressed = System.nanoTime();
+
+        assertTrue(later.sees("1"), "a sensor pressed after a held clear is not seen");
+        assertEquals(later.held("1", () -> false), 2, "the held press does not count at its point");
+        assertTrue(System.nanoTime() - pressed >= 200 * 1000000L, "the press counted before it had held");
+
+        later = waiting();
+        Thread.sleep(30);
+        occupied.add("3");
+        assertFalse(later.sees("1"), "a sensor clear for 30 ms counts as having been clear");
+        Thread.sleep(250);
+        assertFalse(later.sees("1"), "and once it has been occupied a while");
+
+        // Seen clear at the end of one wait, and occupied again as the next begins: the clear may have been a gap
+        occupied.clear();
+        later.look(true);
+        Thread.sleep(250);
+        occupied.add("3");
+        later.look(false);
+        assertFalse(later.sees("1"), "a clear reading nobody watched to its end counts as held");
+        Thread.sleep(250);
+        assertFalse(later.sees("1"));
+    }
+
+    /**
+     * Followed together, neither sensor's press costs the other's: a blip ends nothing, the next sensor's press counts
+     * beside one, and of two held presses the furthest wins, unless the wait is over.
+     *
+     * MUTATION: answer NEXT once every press is let go; return the nearest; or go on once `over`.
+     */
+    @Test
+    public void testEachSensorIsFollowedOnItsOwn() throws Exception
+    {
+        LaterSensors later = waiting();
+        Thread.sleep(250);
+
+        occupied.add("3");
+        assertTrue(later.sees("1"));
+        new Thread(() -> { train.delay(60); occupied.remove("3"); }).start();
+        assertEquals(later.held("1", () -> false), LaterSensors.NONE, "a blip of a later sensor ended the wait");
+
+        // The next sensor from 60 ms, held 260, the later one blipping before and during it
+        occupied.add("3");
+        assertTrue(later.sees("1"));
+        new Thread(() ->
+        {
+            train.delay(60); occupied.add("1");
+            train.delay(20); occupied.remove("3");
+            train.delay(100); occupied.add("3");
+            train.delay(40); occupied.remove("3");
+            train.delay(100); occupied.remove("1");
+        }).start();
+        assertEquals(later.held("1", () -> false), LaterSensors.NEXT, "the next sensor's own press was lost beside a blip");
+
+        later = waiting();
+        Thread.sleep(250);
+        occupied.addAll(Arrays.asList("1", "2", "3"));
+        assertTrue(later.sees("1"));
+        assertEquals(later.held("1", () -> false), 2, "of the presses that held, the furthest does not win");
+
+        later = waiting();
+        Thread.sleep(250);
+        occupied.add("3");
+        assertTrue(later.sees("1"));
+        assertEquals(later.held("1", () -> true), LaterSensors.NEXT, "a press counted once the wait was over");
+    }
+
+    /**
+     * The option is read at each look: off, nothing is seen, and a press made meanwhile is none once it is on.
+     *
+     * MUTATION: read the sensors without asking the option, and the press made while it was off counts.
+     */
+    @Test
+    public void testTheOptionIsReadAtEachLook() throws Exception
+    {
+        Layout.COUNT_LATER_SENSORS = false;
+        LaterSensors later = waiting();
+        Thread.sleep(250);
+        occupied.addAll(Arrays.asList("1", "3"));
+
+        assertFalse(later.sees("1"), "with the option off a press ends the wait early");
+        assertEquals(later.held("1", () -> false), LaterSensors.NEXT, "with the option off the wait's own answer is not the next sensor");
+
+        occupied.remove("1");
+        Layout.COUNT_LATER_SENSORS = true;
+        assertFalse(later.sees("1"), "a press made before the option was on counts");
+
+        occupied.remove("3");
+        assertFalse(later.sees("1"));
+        Thread.sleep(250);
+        occupied.add("3");
+        assertTrue(later.sees("1"), "a press after the option was on does not count");
+
+        Layout.COUNT_LATER_SENSORS = false;
+        occupied.add("1");
+        assertEquals(later.held("1", () -> false), LaterSensors.NEXT, "a press counted after the option was turned off");
+    }
+
+    /** Waiting for sensor 1 on a route past 2, 3 and 4, all read clear, the first look just taken. */
+    private LaterSensors waiting() throws Exception
+    {
+        Layout railway = Layout.forSettings();
+        List<Edge> path = route(railway, 1, 2, 3, 4);
+
+        occupied.clear();
+        LaterSensors later = new LaterSensors(railway, path.get(0), train, 1);
+        later.lookPast(path, 0, p -> false);
+        later.look(false);
+
+        return later;
+    }
+
+    /** A route from S over new points on these sensors. */
+    private static List<Edge> route(Layout railway, int... sensors) throws Exception
+    {
+        List<Edge> path = new ArrayList<>();
+        point(railway, "S", 50, null);
+        String before = "S";
+
+        for (int k = 0; k < sensors.length; k++)
+        {
+            point(railway, "P" + k, sensors[k], null);
+            path.add(railway.createEdge(before, "P" + k));
+            before = "P" + k;
+        }
+
+        return path;
+    }
+
+    @SuppressWarnings("unchecked")
+    private static Map<String, Integer> ahead(LaterSensors later, List<Edge> path, int i, Point turn) throws Exception
+    {
+        later.lookPast(path, i, p -> p == turn);
+
+        return (Map<String, Integer>) support.Reflect.get(LaterSensors.class, later, "ahead");
+    }
+
+    private static void point(Layout railway, String name, int sensor, String block) throws Exception
+    {
+        railway.createPoint(name, false, null).setS88(sensor);
+        railway.getPoint(name).setBlock(block);
+    }
+
+    /** A rail over two squares, each with its length. */
+    private static Edge rail(Layout railway, String from, String to, int first, String firstAt, int second, String secondAt)
+        throws Exception
+    {
+        Edge e = railway.createEdge(from, to);
+        e.setLength(first + second);
+        e.setPlaces(Arrays.asList(firstAt, secondAt), Arrays.asList(first, second));
+
+        return e;
+    }
+}

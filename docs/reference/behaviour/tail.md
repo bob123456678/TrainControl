@@ -378,6 +378,22 @@ row share, or one another train stands on). `testASensorTwoPointsShareIsNotProof
 `core.testTrainTailClearsEdges.testAnEdgeIsHandedBackOnceTheTailHasPassedIt`,
 `testASensorsOwnSquareIsNotCountedBehindTheHeadYet`, `testAnEdgeIsNotHandedBackBeforeTheTailHasPassedIt`.
 
+**With Skip Missed Sensors on (FR-320, off by default), a press of a later sensor on the route says where the head is
+too**, up to that sensor's square, and the edges behind are given back by the same proof. So a press only counts where it
+cannot be the train's own cars or a sensor that was occupied all along:
+
+- **The change from clear to occupied counts, each held 201 ms** while the run watches; a gap between two wagons is not
+  clear, and a blip is no press. Each sensor is followed on its own, for the whole journey.
+- **Never a sensor the train may lie over** (`LaterSensors`): the start's own and those behind it on every road, as far
+  back as the train's length reaches on measured track, and each one it has passed since. Where the length or the track is
+  not known, four rails back: on the frozen railway that holds an eight-unit train at every station, where the longest
+  train is four. A second square on one of those addresses is left out with it.
+- **A turn starts this again.** The cars then lie on the rail the train leaves by, ahead of it, and rails under a train
+  are the only way it can leave, so a press of theirs there is true. No sensor past a point where the train may turn is
+  looked at before the turn is done.
+
+`core.testALaterSensorCountsTheTrain`, `core.testItsOwnCarsCountNoTrain`, `ui.testALaterSensorClickedOnTheDiagram`.
+
 **It is wrongly true in exactly two states, and both of them are ordinary.**
 
 - **A path with no measured edge anywhere on it**: "how far has the head gone" is "no idea", read as clear.

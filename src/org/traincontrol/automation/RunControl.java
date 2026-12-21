@@ -1,7 +1,6 @@
 package org.traincontrol.automation;
 
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
@@ -76,39 +75,22 @@ public final class RunControl
         Locomotive.wakeEveryWait();
         owner.control.logf(java.util.logging.Level.WARNING, "autolayout.log.runEndedNow");
     }
-    /** A sensor wait: given up on a retired railway or an ended stop; a press `ahead`, held as long, gives its index. */
-    int awaitTheSensor(Locomotive loc, String s88, int stopsAtDispatch, int setOffAt, List<String> ahead)
+    /** A sensor wait: given up on a retired railway or an ended stop; a press at a `later` sensor answers with its point. */
+    int awaitTheSensor(Locomotive loc, String s88, int stopsAtDispatch, int setOffAt, LaterSensors later)
     {
         owner.updatePendingS88(loc, s88);
-        // Only a press counts: a sensor ahead occupied as the wait begins must read clear first (FR-320).
-        Set<String> armed = new HashSet<>();
-        pressedAhead(loc, ahead, armed);
-        while (true)
+        java.util.function.BooleanSupplier over = () -> !owner.isCurrentLayout() || stopsAtDispatch < owner.stopsEnded
+            || stopsAtDispatch < owner.stopsArrived;
+        int reached = LaterSensors.NONE;
+        for (later.look(false); reached == LaterSensors.NONE; reached = later.held(s88, over))
         {
             loc.waitForOccupiedFeedback(s88, Locomotive.FEEDBACK_DURATION_THRESHOLD, Locomotive.FEEDBACK_ADVISORY_MS,
-                () -> !owner.isCurrentLayout() || stopsAtDispatch < owner.stopsEnded || stopsAtDispatch < owner.stopsArrived
-                    || pressedAhead(loc, ahead, armed) >= 0);
-            if (stopsAtDispatch < owner.stopsEnded) throw new Journeys.JourneyEnded();
-            if (stopsAtDispatch < owner.stopsArrived && (setOffAt < 0 || setOffAt == owner.epochAtEnd))
-                throw new Journeys.JourneyNeverSetOff();
-            int pressed = owner.isCurrentLayout() ? pressedAhead(loc, ahead, armed) : -1;
-            if (pressed < 0) return -1;
-            loc.delay(Locomotive.FEEDBACK_DURATION_THRESHOLD);
-            if (loc.isFeedbackSet(ahead.get(pressed)) && loc.getFeedbackState(ahead.get(pressed))) return pressed;
+                () -> over.getAsBoolean() || later.sees(s88));
         }
-    }
-    /** The furthest armed sensor `ahead` reading occupied, or -1; arms each that reads clear. */
-    private static int pressedAhead(Locomotive loc, List<String> ahead, Set<String> armed)
-    {
-        int furthest = -1;
-        for (int k = 0; k < ahead.size(); k++)
-        {
-            String s88 = ahead.get(k);
-            if (s88 == null) continue;
-            if (!loc.isFeedbackSet(s88) || !loc.getFeedbackState(s88)) armed.add(s88);
-            else if (armed.contains(s88)) furthest = k;
-        }
-        return furthest;
+        if (stopsAtDispatch < owner.stopsEnded) throw new Journeys.JourneyEnded();
+        if (stopsAtDispatch < owner.stopsArrived && (setOffAt < 0 || setOffAt == owner.epochAtEnd))
+            throw new Journeys.JourneyNeverSetOff();
+        return reached;
     }
     /** The Graceful Stop button's stop, counted under stopLock: a timetable starting sees it or is stopped by it. */
     public void stopGracefully()
