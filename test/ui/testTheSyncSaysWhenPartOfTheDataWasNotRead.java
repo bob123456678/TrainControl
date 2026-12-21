@@ -743,8 +743,8 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
      * the page box with the station's pages; the failure is the only thing said, with no "no layout" message stacked on
      * it.
      *
-     * MUTATION: have the `retry` of `TrainControlUI.fetchTheStationsPages` run `doSync(this)`, and the page box stays
-     * empty.
+     * MUTATION: have the `retry` of `TrainControlUI.fetchTheStationsPages` run `doSync(this)`, and the window stays
+     * on the folder it started on.
      */
     @Test
     public void testRetryAfterAFailedSwitchToTheStationsLayoutListsThePages() throws Exception
@@ -770,9 +770,10 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
                 // Not the pages of the folder the window started on, which are back until Retry is pressed (OB-624)
                 assertTrue(Settle.until(() -> support.Components.onTheEventThread(() -> ui.isRemoteLayout()
                     && !rig.model.getLayoutList().isEmpty()), 60000), "Retry read no pages");
-                assertTrue(Settle.until(() -> { try { return pagesListed(ui) > 0; } catch (Exception e) { return false; } },
-                    20000), "Retry left the page box empty; said " + answering.asked());
-                assertEquals(pagesListed(ui), rig.model.getLayoutList().size(), "the page box lists other pages");
+                Settle.until(() -> { try { return pagesListed(ui) == rig.model.getLayoutList().size(); }
+                    catch (Exception e) { return false; } }, 20000);
+                assertEquals(pagesListed(ui), rig.model.getLayoutList().size(), "the page box lists other pages; said "
+                    + answering.asked());
                 assertTrue(syncEnded(ui), "Retry's sync did not end; log " + logTail(rig));
                 assertFalse(answering.awaitAsked(2, 3000), "more than the failure was said: " + answering.asked());
             }

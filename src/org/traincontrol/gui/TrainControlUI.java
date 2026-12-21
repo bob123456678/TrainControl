@@ -14205,16 +14205,13 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         if (turnedAway || synced < 0 && !Preference.LAYOUT_FOLDER.text().isEmpty())
         {
             if (turnedAway) say.run();
-
             // Queued behind the repaint that turns the Track Diagram tab back on: LayoutGridRenderer is one thread.
             // Retry is offered last, or it would clear pages still being read.
             layoutEditingComplete(() -> this.LayoutGridRenderer.submit(() -> SwingUtilities.invokeLater(() ->
             {
                 if (this.KeyboardTab.isEnabledAt(tabWas)) this.KeyboardTab.setSelectedIndex(tabWas);
-
                 if (!turnedAway) say.run();
             })));
-
             if (turnedAway) JOptionPane.showMessageDialog(this, I18n.t("layout.ui.errorNotSwitchedTryAgain"));
         }
         else
@@ -14649,7 +14646,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     {
         // First: the Autonomy menu, Edit and Manage Pages ask it below, and a switch put back had no pages (OB-624)
         this.editorWindows.updateLayoutLoaded();
-
         followThePagesReadAgain();
 
         this.repaintLayout();
