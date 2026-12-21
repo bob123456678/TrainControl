@@ -75,15 +75,22 @@ public final class RunControl
         Locomotive.wakeEveryWait();
         owner.control.logf(java.util.logging.Level.WARNING, "autolayout.log.runEndedNow");
     }
-    /** A sensor wait: given up on a retired railway or an ended stop; after `endTheRunNow`, answered once set off. */
-    void awaitTheSensor(Locomotive loc, String s88, int stopsAtDispatch, int setOffAt)
+    /** A sensor wait: given up on a retired railway or an ended stop; a press at a `later` sensor answers with its point. */
+    int awaitTheSensor(Locomotive loc, String s88, int stopsAtDispatch, int setOffAt, LaterSensors later)
     {
         owner.updatePendingS88(loc, s88);
-        loc.waitForOccupiedFeedback(s88, Locomotive.FEEDBACK_DURATION_THRESHOLD, Locomotive.FEEDBACK_ADVISORY_MS,
-            () -> !owner.isCurrentLayout() || stopsAtDispatch < owner.stopsEnded || stopsAtDispatch < owner.stopsArrived);
+        java.util.function.BooleanSupplier over = () -> !owner.isCurrentLayout() || stopsAtDispatch < owner.stopsEnded
+            || stopsAtDispatch < owner.stopsArrived;
+        int reached = LaterSensors.NONE;
+        for (later.look(false); reached == LaterSensors.NONE; reached = later.held(s88, over))
+        {
+            loc.waitForOccupiedFeedback(s88, Locomotive.FEEDBACK_DURATION_THRESHOLD, Locomotive.FEEDBACK_ADVISORY_MS,
+                () -> over.getAsBoolean() || later.sees(s88));
+        }
         if (stopsAtDispatch < owner.stopsEnded) throw new Journeys.JourneyEnded();
         if (stopsAtDispatch < owner.stopsArrived && (setOffAt < 0 || setOffAt == owner.epochAtEnd))
             throw new Journeys.JourneyNeverSetOff();
+        return reached;
     }
     /** The Graceful Stop button's stop, counted under stopLock: a timetable starting sees it or is stopped by it. */
     public void stopGracefully()

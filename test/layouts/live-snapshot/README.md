@@ -190,3 +190,5 @@ not fix it. Name the square.
 - `ui.testChangeRouteIdTakesTheIdAlong`
 - `ui.testChangeRouteIdPaysWhatItCouldNotWrite`
 - `ui.testAClosedWindowAndItsStationLetGo`
+- `ui.testALaterSensorClickedOnTheDiagram`
+- `core.testItsOwnCarsCountNoTrain`

@@ -170,7 +170,8 @@ public class testTheMenuBarIsWired
             keys("ui.main.toolbar.showAddresses"), "Preferences > Track Diagram");
 
         assertEquals(read(submenu(preferences, "autolayout.ui.tabAutonomy")), keys(
-            "autolayout.ui.tabAutonomyEnhancedValidation", "---", "autolayout.ui.menuShowInactiveLabels",
+            "autolayout.ui.tabAutonomyEnhancedValidation", "autolayout.ui.tabAutonomyCountLaterSensors", "---",
+            "autolayout.ui.menuShowInactiveLabels",
             "ui.main.toolbar.greyStationLabels", "ui.main.toolbar.restrictionArrows", "ui.main.toolbar.allowedDirections"),
             "Preferences > Autonomy");
 
@@ -753,6 +754,8 @@ public class testTheMenuBarIsWired
             + " preferences>locControl>azertyKeyboard KEYBOARD_LAYOUT 2;"
             + " preferences>trackDiagramPreferences>showAddresses LAYOUT_SHOW_ADDRESSES false;"
             + " preferences>autolayout.ui.tabAutonomy>autolayout.ui.tabAutonomyEnhancedValidation ENHANCED_PATH_VALIDATION true;"
+            + " preferences>autolayout.ui.tabAutonomy>autolayout.ui.tabAutonomyCountLaterSensors Preference.COUNT_LATER_SENSORS"
+            + " false;"
             + " preferences>autolayout.ui.tabAutonomy>autolayout.ui.menuShowInactiveLabels Preference.INACTIVE_LABELS"
             + " true; preferences>autolayout.ui.tabAutonomy>greyStationLabels Preference.GRAY_STATION_LABELS true;"
             + " preferences>autolayout.ui.tabAutonomy>restrictionArrows Preference.RESTRICTION_ARROWS true;"

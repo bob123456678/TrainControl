@@ -476,6 +476,7 @@ Tab icons provided by Freepik.
             - A station on an s88 double curve whose track joins only the other curve is no longer a stop.
             - Closed ways in and lists of trains saved for the other curve of an s88 double curve are ignored, and removed the next time the setup is saved.  A note in the log says so, and names each double curve switched out of service with track at both ends of its other curve, when the setup is opened or another configuration is made active.
             - A train recorded on the other curve of an s88 double curve must be moved or placed again before autonomy sends anything.  A timetable stops at a step ending there and says why in the log.
+            - Added an option, `Skip Missed Sensors` in `Preferences` > `Autonomy`, that counts a train as having reached a sensor further along its route when that sensor is tripped before the ones in between.  It is off unless you turn it on.
     - Bug Fixes
         - Autonomy
             - Fixed a bug where the first locomotive was already chosen, so `OK` used it, when you opened `Another Locomotive...` in the `Train` list on the `Train Placement` tab of `Station Settings`.

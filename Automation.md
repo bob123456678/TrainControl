@@ -750,6 +750,7 @@ Per-station settings (importance, speed, train length, which trains are kept out
 A few more autonomy settings are under Preferences → Autonomy, because they belong to this computer and not to the configuration:
 
 - `Path Integrity Validation` (on, and recommended) makes each train wait until the Central Station confirms every switch and signal on its route. If it cannot, the train does not leave, autonomy tries again, and a message names the accessories. While the Central Station is still switching other accessories, the train waits longer for its own, up to 30 seconds.
+- `Skip Missed Sensors` (off unless you turn it on) helps where a sensor sometimes misses a train. Normally a train must trip each sensor on its route in order. With this on, a sensor tripped further along counts too: the ones before it are taken as passed, and tripping the destination's sensor is the arrival. A sensor doesn't count past a place where the train may turn around, where the train's own cars may still be standing over it, or while it was already occupied. Fill in the lengths of your trains and track: they tell TrainControl how far back a train reaches. A train with no length counts at any sensor on its route but the one it started from and those it has passed. There are two risks. Anything else that trips a sensor on the route, such as a pushed wagon or the last cars of a train with no length, its own or another's, moves the train's position forward, and the track behind that may be given to another train. And a train that missed the sensors before its destination stops there from the speed it had, so leave room.
 - `Display Travel Restrictions` and `Display Allowed Directions` draw the red and green direction marks on the ordinary track diagram.
 - `Show Inactive Labels` and `Gray Station Labels` decide which station captions are shown, and in what color.
 
@@ -856,7 +857,7 @@ The log names the train, the route, and the reason, too.
 
 ### The railway does not answer
 
-**The sensor is not reporting.** If TrainControl never sees the arrival, the train stays "running" forever and the track it holds is never released. Click the sensor square on the track diagram that the train was heading for: a left-click there switches the sensor as if the train had reached it, so TrainControl sees the arrival and the run carries on. Then find the faulty contact by watching its square while you push a train over it by hand.
+**The sensor is not reporting.** If TrainControl never sees the arrival, the train stays "running" forever and the track it holds is never released. Click the sensor square on the track diagram that the train was heading for: a left-click there switches the sensor as if the train had reached it, so TrainControl sees the arrival and the run carries on. Then find the faulty contact by watching its square while you push a train over it by hand. Until it is repaired, `Skip Missed Sensors` (Preferences → Autonomy) lets the next sensor on the route count instead; read there what it risks.
 
 **The Central Station does not confirm the switches.** With `Path Integrity Validation` on (Preferences → Autonomy), a train whose switches and signals are not confirmed does not leave. Check the network connection to the Central Station.
 
