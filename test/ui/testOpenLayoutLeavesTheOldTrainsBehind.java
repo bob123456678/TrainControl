@@ -217,7 +217,7 @@ public class testOpenLayoutLeavesTheOldTrainsBehind
     }
 
     /** Which train stands where, as "station=train". */
-    private static List<String> standing(Layout railway)
+    static List<String> standing(Layout railway)
     {
         List<String> out = new ArrayList<>();
 

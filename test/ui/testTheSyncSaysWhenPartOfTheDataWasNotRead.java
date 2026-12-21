@@ -400,7 +400,7 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
     private static final AtomicBoolean everyFileDropping = new AtomicBoolean();
 
     /** What a claim does with the window, once its start-up sync has ended. */
-    private interface OnTheWindow
+    interface OnTheWindow
     {
         void run(StationRig rig, TrainControlUI ui) throws Exception;
     }
@@ -662,12 +662,12 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
     }
 
     /**
-     * "Switch to the Central Station's layout" with the device file failing once, after the type was learned, keeps the
-     * station's diagram and offers the same Retry popup as Sync.
+     * "Switch to the Central Station's layout" with no layout folder open and the device file failing once, after the
+     * type was learned, keeps the station's diagram and offers the same Retry popup as Sync.
      *
      * MUTATION: withhold the diagram whenever detection failed, whatever was learned before (drop `typeLearned` from
-     * `MarklinControlStation.requireTheTypeKnown`), and the Layout tab is empty; drop the `offerSyncRetry` call of
-     * `switchCSLayoutMenuItemActionPerformed`, and the popup is not shown.
+     * `MarklinControlStation.requireTheTypeKnown`), and the Layout tab is empty; drop the `say.run()` of
+     * `TrainControlUI.fetchTheStationsPages` for no folder, and the popup is not shown.
      */
     @Test
     public void testTheSwitchToTheStationsLayoutKeepsTheDiagramAndOffersRetry() throws Exception
@@ -676,6 +676,9 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
 
         withAWindowWhoseRoutesDrop(dropping, (rig, ui) ->
         {
+            // Not the folder the start-up made, which a failed switch brings back (OB-624)
+            StationRig.layoutFolder("");
+            rig.model.clearLayouts();
             assertTrue(rig.model.syncWithCS2() >= 0, "the sync that imports the fixtures failed");
             assertFalse(rig.model.getLayoutList().isEmpty(), "precondition: the station's diagram is loaded");
 
@@ -743,8 +746,8 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
      * the page box with the station's pages; the failure is the only thing said, with no "no layout" message stacked on
      * it.
      *
-     * MUTATION: have the `retry` of `TrainControlUI.fetchTheStationsPages` run `doSync(this)`, and the page box stays
-     * empty.
+     * MUTATION: have the Retry of `TrainControlUI.fetchTheStationsPages` run `doSync(this)`, and the window stays
+     * on the folder it started on.
      */
     @Test
     public void testRetryAfterAFailedSwitchToTheStationsLayoutListsThePages() throws Exception
@@ -767,72 +770,19 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
                 assertTrue(answering.awaitAsked(1, 60000), "the failure was not shown");
                 assertTrue(answering.asked().get(0).startsWith(FAILED), answering.asked().get(0));
 
-                assertTrue(Settle.until(() -> !rig.model.getLayoutList().isEmpty(), 60000), "Retry read no pages");
-                assertTrue(Settle.until(() -> { try { return pagesListed(ui) > 0; } catch (Exception e) { return false; } },
-                    20000), "Retry left the page box empty; said " + answering.asked());
-                assertEquals(pagesListed(ui), rig.model.getLayoutList().size(), "the page box lists other pages");
+                // Not the pages of the folder the window started on, which are back until Retry is pressed (OB-624)
+                assertTrue(Settle.until(() -> support.Components.onTheEventThread(() -> ui.isRemoteLayout()
+                    && !rig.model.getLayoutList().isEmpty()), 60000), "Retry read no pages");
+                Settle.until(() -> { try { return pagesListed(ui) == rig.model.getLayoutList().size(); }
+                    catch (Exception e) { return false; } }, 20000);
+                assertEquals(pagesListed(ui), rig.model.getLayoutList().size(), "the page box lists other pages; said "
+                    + answering.asked());
                 assertTrue(syncEnded(ui), "Retry's sync did not end; log " + logTail(rig));
                 assertFalse(answering.awaitAsked(2, 3000), "more than the failure was said: " + answering.asked());
             }
             finally
             {
                 everyFileDropping.set(false);
-            }
-        });
-    }
-
-    /**
-     * The switch's sync refused because an editor is on its way offers the same Retry popup, naming the editor, and
-     * says nothing more; Retry, the editor gone, syncs.
-     *
-     * MUTATION: in `TrainControlUI.fetchTheStationsPages`, leave out the `offerSyncRetry` for `refused`, and nothing is
-     * said.
-     */
-    @Test
-    public void testASwitchSyncRefusedForAnEditorOffersRetry() throws Exception
-    {
-        withAWindowWhoseRoutesDrop(new AtomicBoolean(), (rig, ui) ->
-        {
-            java.lang.reflect.Field onItsWay = Reflect.field(TrainControlUI.class, "editorOnItsWay");
-            java.lang.reflect.Method tail = Reflect.method(TrainControlUI.class, "fetchTheStationsPages", Runnable.class, int.class);
-            int syncs = rig.station.requests("/config/geraet.vrs");
-            String retry = I18n.f("ui.syncFailedRetry", I18n.t("loc.ui.errorEditorOpenNoLinkOrSync"));
-
-            // Retry once the editor is gone, on that popup only; Close on any other
-            try (Answering answering = Answering.start(message ->
-            {
-                if (!message.equals(retry)) return Answering.pressAt(1);
-
-                try
-                {
-                    onItsWay.setBoolean(ui, false);
-                }
-                catch (IllegalAccessException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-
-                return Answering.pressAt(0);
-            }))
-            {
-                support.Components.onTheEventThread(() ->
-                {
-                    onItsWay.setBoolean(ui, true);
-
-                    return tail.invoke(ui, (Runnable) () -> { }, 0);
-                });
-
-                assertTrue(answering.awaitAsked(1, 60000), "the refused sync said nothing");
-                assertEquals(answering.asked().get(0), I18n.f("ui.syncFailedRetry",
-                    I18n.t("loc.ui.errorEditorOpenNoLinkOrSync")), "not the Retry popup naming the editor");
-                assertTrue(Settle.until(() -> rig.station.requests("/config/geraet.vrs") > syncs, 60000),
-                    "Retry did not sync");
-                assertTrue(syncEnded(ui), "Retry's sync did not end; log " + logTail(rig));
-                assertFalse(answering.awaitAsked(2, 3000), "more was said: " + answering.asked() + "; log " + logTail(rig));
-            }
-            finally
-            {
-                onItsWay.setBoolean(ui, false);
             }
         });
     }

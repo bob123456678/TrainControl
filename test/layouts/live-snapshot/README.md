@@ -192,3 +192,4 @@ not fix it. Name the square.
 - `ui.testAClosedWindowAndItsStationLetGo`
 - `ui.testALaterSensorClickedOnTheDiagram`
 - `core.testItsOwnCarsCountNoTrain`
+- `ui.testCancelingASync`

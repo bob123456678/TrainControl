@@ -14195,35 +14195,38 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }//GEN-LAST:event_switchCSLayoutMenuItemActionPerformed
 
     /**
-     * Switch to Central Station Layout's tail, once the pages are cleared: the sync, then the page list.  A failed or
-     * refused sync offers Retry, which runs this again, since a plain Sync never fills the page list.  A canceled one
-     * runs `putBack` and reads the layout left again, its pages, page windows and the tab `tabWas` kept, as Open Layout
-     * does (FR-265); after a Retry, the page windows the first failure closed stay closed.
+     * Switch to Central Station Layout's tail, once the pages are cleared: the sync, then the page list.  A sync that
+     * did not run or failed runs `putBack` and reads the layout folder left again, its pages, page windows and the tab
+     * `tabWas` kept, as Open Layout does (FR-265); a failed one then offers Retry, which presses the switch again, so
+     * Close keeps the folder (OB-624).
      */
     private void fetchTheStationsPages(Runnable putBack, int tabWas)
     {
-        // Asked quietly, so that the Retry popup alone says why
-        final boolean refused = anEditorIsOpenOrOnItsWay();
-        final int synced = refused ? MarklinControlStation.SYNC_REFUSED : this.syncNow();
-        final Runnable retry = () -> { if (!refuseWhileARunHoldsTheSetup(this)) fetchTheStationsPages(putBack, tabWas); };
+        final int synced = this.syncNow();
+        final boolean turnedAway = syncTurnedAway(synced);
+        final Runnable say = () -> saidTheSyncDidNotRun(this, synced, () -> switchCSLayoutMenuItemActionPerformed(null));
 
-        if (refused) offerSyncRetry(this, I18n.t("loc.ui.errorEditorOpenNoLinkOrSync"), retry);
-        else saidTheSyncDidNotRun(this, synced, retry);
+        if (synced < 0) putBack.run();
 
-        if (!refused && syncTurnedAway(synced))
+        if (turnedAway || synced < 0 && !Preference.LAYOUT_FOLDER.text().isEmpty())
         {
-            putBack.run();
-            // The folder's railway again, which a failure before a Retry had forgotten, so a switch forgets it (OB-363)
-            sourceIsNow(Preference.LAYOUT_FOLDER.text());
-            // Queued behind the repaint that turns the Track Diagram tab back on: LayoutGridRenderer is one thread
+            if (turnedAway) say.run();
+            // Queued behind the repaint that turns the Track Diagram tab back on: LayoutGridRenderer is one thread.
+            // Retry is offered last, or it would clear pages still being read.
             layoutEditingComplete(() -> this.LayoutGridRenderer.submit(() -> SwingUtilities.invokeLater(() ->
             {
                 if (this.KeyboardTab.isEnabledAt(tabWas)) this.KeyboardTab.setSelectedIndex(tabWas);
+                // Not over the station's layout, where the switch pressed again meanwhile works
+                if (!turnedAway && !Preference.LAYOUT_FOLDER.text().isEmpty()) say.run();
             })));
-            JOptionPane.showMessageDialog(this, I18n.t("layout.ui.errorNotSwitchedTryAgain"));
+            if (turnedAway) JOptionPane.showMessageDialog(this, I18n.t("layout.ui.errorNotSwitchedTryAgain"));
         }
-        // No "no layout" message over the Retry popup
-        else initializeTrackDiagram(true, !refused && synced != -1);
+        else
+        {
+            say.run();
+            // No "no layout" message over the Retry popup
+            initializeTrackDiagram(true, synced >= 0);
+        }
     }
 
     private void initializeLocalLayoutMenuItemActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_initializeLocalLayoutMenuItemActionPerformed
@@ -14684,16 +14687,15 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** The page list and the autonomy setup follow pages read again as new objects, as after a page edit. */
     private void followThePagesReadAgain()
     {
+        // First: the Autonomy menu, Edit and Manage Pages ask it below, and a switch put back had no pages (OB-624)
+        this.editorWindows.updateLayoutLoaded();
         Object shown = this.LayoutList.getSelectedItem();
         int at = this.LayoutList.getSelectedIndex();
         LayoutDiagram drawn = this.drawnPage;
         String id = drawn != null && shown != null && shown.equals(drawn.getName()) ? drawn.getPageId() : null;
 
-        // Update list of pages
-        if (this.model.getLayoutList() != null && !this.model.getLayoutList().isEmpty())
-        {
-            this.LayoutList.setModel(new DefaultComboBoxModel(this.model.getLayoutList().toArray()));
-        }
+        // Emptied too when none was read, so that a Sync that reads them is followed (OB-624)
+        this.LayoutList.setModel(new DefaultComboBoxModel(this.model.getLayoutList().toArray()));
 
         if (this.LayoutList.getModel().getSize() > 0) this.LayoutList.setSelectedIndex(whereThePageIsNow(shown, at, id));
 
