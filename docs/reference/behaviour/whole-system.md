@@ -267,8 +267,12 @@ send is not waited for: the send gate refuses it while the power is off.
 being replaced, Autonomy, Execute Timetable and Return Home wait before they choose a journey, as for the power, and the
 log says once that they are held and once that they resume. A journey still setting its route when the replacement
 begins is given back unrun, a hand send is refused with the reason in the log, and a held send is no timetable attempt.
-Journeys already under way carry on. The hold ends once TCP is back. When it is not, and UDP takes over for the rest of
-the session, the hold lasts until the station has answered on UDP and its sensors have been asked again (OB-625, D509 A):
+Journeys already under way carry on. Once TCP is back the hold lasts until every sensor has been asked again, so that no
+train is sent into a station that became occupied meanwhile (OB-627, D514 A): about half a second when they answer, and 1 s
+after the last query, a little more with many sensors, when one does not. Commands go over TCP meanwhile, and the window no
+longer says `Reconnecting...`. A connection lost again during those questions is held as a loss. When TCP does not come
+back, and UDP takes over for the rest of the session, the hold lasts until the station has answered on UDP and its
+sensors have been asked again (OB-625, D509 A):
 an answer is a frame with the response bit from the station's own address, received after UDP took over, and the sensors'
 two passes end about 2 s later, a little more with many sensors, answered or not. TrainControl pings every 6 s when no window does. A station that
 never answers holds new trips until TrainControl is restarted; Stop, Power Off and every other command still go out. Once
