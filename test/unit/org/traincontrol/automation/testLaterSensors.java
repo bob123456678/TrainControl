@@ -333,12 +333,11 @@ public class testLaterSensors
         return path;
     }
 
-    @SuppressWarnings("unchecked")
     private static Map<String, Integer> ahead(LaterSensors later, List<Edge> path, int i, Point turn) throws Exception
     {
         later.lookPast(path, i, p -> p == turn);
 
-        return (Map<String, Integer>) support.Reflect.get(LaterSensors.class, later, "ahead");
+        return later.ahead;
     }
 
     private static void point(Layout railway, String name, int sensor, String block) throws Exception

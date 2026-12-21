@@ -24,7 +24,7 @@ final class LaterSensors
     /** The sensors the train may lie over, which its own cars trip as they roll on: around its start, and each passed. */
     private final Set<String> under = new HashSet<>();
     /** The sensors looked at, and where on the route. */
-    private final Map<String, Integer> ahead = new LinkedHashMap<>();
+    final Map<String, Integer> ahead = new LinkedHashMap<>();
     private final Map<String, Reading> readings = new HashMap<>();
     /** The furthest point whose press has held, whether another has begun, and whether the wait ended for one. */
     private int counted = NEXT;
