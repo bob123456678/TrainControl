@@ -360,6 +360,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     // From a Graceful Stop's press until its trains have stopped; the flag above outlives the stop.
     private volatile boolean stopUnderWay = false;
 
+    // 1 from a run door's claim until it offers Graceful Stop, 2 once a stop was asked meanwhile (OB-615).
+    private final java.util.concurrent.atomic.AtomicInteger offer = new java.util.concurrent.atomic.AtomicInteger();
+
     private final UpdateFlow updateFlow;
     
     // Graph viewer instance
@@ -15429,6 +15432,13 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      */
     public void requestStopAutonomy() throws Exception
     {
+        // A run claimed before its Graceful Stop is offered: the offer presses it (OB-615); asked before the button
+        final Layout railway = this.model == null ? null : this.model.getAutoLayoutIfLoaded();
+        if (railway != null && railway.isAutoRunning() && this.offer.compareAndSet(1, 2))
+        {
+            autonomyLifecycle.run().setStopRequested(true);
+            return;
+        }
         if (this.gracefulStop.isEnabled())
         {
             gracefulStopActionPerformed(null);
@@ -15441,7 +15451,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         else
         {
             // "Already issued" only for a stop that was; a hand send is not autonomy
-            throw new Exception(I18n.t(this.stopUnderWay || autonomyLifecycle.run().isStaging()
+            throw new Exception(I18n.t(this.stopUnderWay || autonomyLifecycle.run().isStaging() || this.offer.get() == 2
                 ? "autolayout.errorStopRequestAlreadyIssuedWaitForTrains" : "autolayout.ui.errorNoAutonomyToStop"));
         }
     }
@@ -16503,15 +16513,24 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             return 0;
         }
 
+        this.offer.set(1);
         final int claim = railway.runs().claimTheRun(staging);
         if (claim == 0)
         {
+            this.offer.set(0);
             if (!staging) JOptionPane.showMessageDialog(this, I18n.t(RunGates.WAIT_FOR_THE_TRAINS));
             return 0;
         }
         this.startAutonomy.setEnabled(false);
-        this.gracefulStop.setEnabled(true);
+        offerGracefulStop();
         return claim;
+    }
+
+    /** Offers Graceful Stop for the run just claimed, pressed at once for a stop asked since the claim (OB-615). */
+    private void offerGracefulStop()
+    {
+        this.gracefulStop.setEnabled(true);
+        if (this.offer.getAndSet(0) == 2) gracefulStopActionPerformed(null);
     }
 
     /** What a run door gives back as its run ends or a press is refused; Start and Graceful Stop only if `ours`. */
@@ -16601,9 +16620,11 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                         if (editorCame[0]) return;
 
                         // Claimed in one step with the railway's own check: another door may have claimed it since.
+                        this.offer.set(1);
                         final int claim = starting.runs().claimTheRun(false);
                         if (claim == 0)
                         {
+                            this.offer.set(0);
                             sayWhyStartIsRefused(asked, starting);
                             return;
                         }
@@ -16614,7 +16635,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                             javax.swing.SwingUtilities.invokeLater(() ->
                                 {
                                     this.startAutonomy.setEnabled(false);
-                                    this.gracefulStop.setEnabled(true);
+                                    offerGracefulStop();
 
                                     // grayed with Graceful Stop offered, before the run's thread is counted
                                     refreshWhatWaitsForTheTrains();

@@ -492,6 +492,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where changes you had saved in the autonomy editor could be lost when you opened it right after closing the track diagram editor just as another page was opening.
             - Fixed a bug where the reasons a train has nowhere to go did not show until you moved the mouse again, when you stopped it on `No available paths.` before they were ready on the Auto tab.
             - Fixed a bug where the reasons a train has nowhere to go could go away when the Auto tab was redrawn with the mouse resting on `No available paths.`, such as when `Return Home` ended.
+            - Fixed a bug where the trains kept running when a program asked autonomy to stop just after `Start Autonomous Operation`, `Execute Timetable` or `Return Home` was pressed, or just after the program started autonomy itself.
         - Automation API
             - Fixed a bug where `Execute Timetable`, autonomy or a train sent by hand stopped with an error when a program that uses the Java API deleted a locomotive just as its journey was starting.
             - Fixed a bug where a locomotive deleted by a program that uses the Java API was put back on its starting point, so the saved autonomy setup could not be loaded, when the trains were stopped just as its journey was starting.
