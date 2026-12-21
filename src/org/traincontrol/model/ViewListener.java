@@ -227,7 +227,7 @@ public interface ViewListener
     Accessory newSwitch(int address, Accessory.accessoryDecoderType decoderType, boolean state);
     public boolean getNetworkCommState();
 
-    /** Whether the lost TCP connection to the station is not back, on UDP either: autonomy starts no new route (OB-625). */
+    /** Whether a lost connection to the station is not back, or its sensors not asked yet: no new route starts (OB-625). */
     public boolean isReplacingConnection();
 
     /** How many replacements of that connection have begun: two reads tell whether one began and ended in between. */

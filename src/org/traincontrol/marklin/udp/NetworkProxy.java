@@ -139,7 +139,8 @@ public class NetworkProxy
     // Written under this: the listener is replacing a lost connection, and sends go over UDP meanwhile
     private volatile boolean replacing;
 
-    // UDP took over for a lost connection: no new trip until the station answers on it and its sensors are asked (OB-625)
+    // A lost connection's sensors are not asked again yet: no new trip until then, on TCP (OB-627) or, once the station
+    // has answered there, on UDP (OB-625).  Set under this, before `replacing` ends
     private volatile boolean unheard;
     // Whether a UDP frame may be that answer: not one still queued as UDP took over
     private volatile boolean heeding;
@@ -558,7 +559,7 @@ public class NetworkProxy
         return this.tcp != null && !this.replacing;
     }
 
-    /** Whether UDP took over for a lost connection and the station's answer, or its sensors, are awaited (OB-625). */
+    /** Whether a lost connection was replaced, but the station's answer over UDP, or its sensors, are awaited (OB-625). */
     public boolean isAwaitingTheStation()
     {
         return this.unheard;
@@ -567,7 +568,7 @@ public class NetworkProxy
     /** Whether the station is not answering: a TCP frame unanswered over TCP_SUSPECT_MS, or a loss it is silent since. */
     public boolean isNotAnswering()
     {
-        return this.replacing || this.tcp != null && suspect() || this.unheard && this.stationAnswered.getCount() > 0;
+        return this.replacing || (this.tcp != null ? suspect() : this.unheard && this.stationAnswered.getCount() > 0);
     }
 
     /** How many replacements have begun; not under the lock either. */
@@ -871,7 +872,7 @@ public class NetworkProxy
     /**
      * Asks each sensor the model knows (deviceOf) for its state on the transport just made live, as frames missed
      * meanwhile are gone.  `passes` above 1 asks again RESYNC_AGAIN_NS after each start, for a late UDP copy.  Runs on
-     * a thread of its own that stops when the live transport changes.
+     * a thread of its own that stops when the live transport changes.  Over TCP its end lets new trips start (OB-627).
      */
     private void resync(boolean overTcp, int passes)
     {
@@ -880,8 +881,21 @@ public class NetworkProxy
         // Counted here, not on the thread, so no frame between this call and the thread's start fires a route (D133)
         beginAsk(true);
 
-        Thread asking = new Thread(() -> ask(overTcp, epoch, passes, "network.sensorsResynced", true),
-            "cs2-s88-resync");
+        Thread asking = new Thread(() ->
+        {
+            try
+            {
+                ask(overTcp, epoch, passes, "network.sensorsResynced", true);
+            }
+            finally
+            {
+                // Not after another loss, which has a hold of its own
+                synchronized (this)
+                {
+                    if (overTcp && this.liveEpoch.get() == epoch) this.unheard = false;
+                }
+            }
+        }, "cs2-s88-resync");
 
         asking.setDaemon(true);
         asking.start();
@@ -1203,6 +1217,7 @@ public class NetworkProxy
                     }
 
                     useTcp(fresh);
+                    this.unheard = true;
                     this.replacing = false;
                 }
 
