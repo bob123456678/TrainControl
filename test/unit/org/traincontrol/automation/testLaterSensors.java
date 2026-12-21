@@ -89,6 +89,7 @@ public class testLaterSensors
         assertEquals(lookedAt(60, 10), "[]", "a train of 60 on rails of 10 reaches six sensors back");
         assertEquals(lookedAt(0, 10), "[1, 2, 3, 4, 5, 6, 11]", "a guess was made for a train with no length");
         assertEquals(lookedAt(null, 10), "[1, 2, 3, 4, 5, 6, 11]", "a guess was made for a train with no length");
+        assertEquals(lookedAt(0, 0), "[1, 2, 3, 4, 5, 6, 11]", "a guess was made for a train with no length on unmeasured track");
         assertEquals(lookedAt(15, 0), "[5, 6]", "on unmeasured track a train may lie four rails back");
     }
 
