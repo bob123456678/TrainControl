@@ -17,6 +17,7 @@ import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.util.I18n;
 import support.Components;
 
 /**
@@ -30,6 +31,10 @@ public class testALaterSensorCountsTheTrain
 
     private static support.LayoutSandbox sandbox;
 
+    private static final List<String> logged = new java.util.concurrent.CopyOnWriteArrayList<>();
+
+    private static final java.util.logging.Handler tap = support.LogTap.messagesInto(logged);
+
     /** On the first rail, so whether the run still claims it says whether it was cleared behind the train. */
     private static MarklinAccessory behind;
 
@@ -41,6 +46,8 @@ public class testALaterSensorCountsTheTrain
         model = support.TestStation.simulatedInDebug();
         model.stop();
 
+        java.util.logging.Logger.getLogger(MarklinControlStation.class.getName()).addHandler(tap);
+
         // Nothing else in test/core uses this address; this class gets its own JVM in the battery.
         behind = model.newSwitch(233, Accessory.accessoryDecoderType.MM2, false);
     }
@@ -49,6 +56,7 @@ public class testALaterSensorCountsTheTrain
     public static void tearDownClass() throws Exception
     {
         Layout.COUNT_LATER_SENSORS = false;
+        java.util.logging.Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
 
         if (model != null) model.stop();
 
@@ -86,9 +94,11 @@ public class testALaterSensorCountsTheTrain
 
     /**
      * On, non-atomic: P3 pressed while the run waits for P1 counts P1, P2 and P3 reached, hands back the rails the
-     * tail has passed and drives at P4's speed; the destination's sensor alone then arrives.
+     * tail has passed, says so in one log line naming P3's sensor and the two passed, and drives at P4's speed; the
+     * destination's sensor alone then arrives.
      *
-     * MUTATION: count the train one point short of the press (`reachedBy` = the point before), and the rails stay held.
+     * MUTATION: count the train one point short of the press (`reachedBy` = the point before), and the rails stay held;
+     * or list the sensors of the points with none in the line, and it does not name the two passed.
      */
     @Test
     public void testOnALaterSensorMovesTheTrainUpToIt() throws Exception
@@ -102,6 +112,12 @@ public class testALaterSensorCountsTheTrain
             assertTrue(run.rail.releasedBehind(run.loc).contains(run.path.get(0))
                 && run.rail.releasedBehind(run.loc).contains(run.path.get(1)), "the rails behind the one-unit train were"
                 + " not handed back at P3: " + run.rail.releasedBehind(run.loc));
+
+            String line = I18n.f("autolayout.log.countedAtALaterSensor", run.loc.getName(), run.sensors[3],
+                run.sensors[1] + ", " + run.sensors[2]);
+
+            assertEquals(java.util.Collections.frequency(logged, line), 1, "one line should say P3's press passed P1 and P2: "
+                + logged);
 
             assertEquals(run.speedAfter(15, 2000), 15, "the train does not drive at P4's half speed after P3");
 
