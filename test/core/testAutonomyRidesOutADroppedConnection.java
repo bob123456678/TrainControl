@@ -21,6 +21,7 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.Test;
+import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.base.Accessory;
@@ -30,6 +31,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.marklin.udp.CS2Message;
 import org.traincontrol.marklin.udp.NetworkProxy;
+import org.traincontrol.model.ModelListener;
 import org.traincontrol.util.I18n;
 import support.FastSimulation;
 import support.Packets;
@@ -45,7 +47,8 @@ import static support.Settle.until;
  * drops the connection and refuses the first two reconnect tries, at least 2.4 s with the tries shortened.  During the gap the program
  * gives a train a speed, and a handset drives another train and throws a switch, broadcast over UDP as a CS3 does.
  * A simulation's station is always 127.0.0.1, so once the model has connected its UDP and its reconnects are aimed at
- * a loopback address of this class's own, where the test reads the UDP as the station would.
+ * a loopback address of this class's own, where the test reads the UDP as the station would, and answers it from there
+ * once `onUdp` is set.
  *
  * @author Adam
  */
@@ -88,6 +91,18 @@ public class testAutonomyRidesOutADroppedConnection
     // What the model sent over UDP to the station's address
     private final List<Stamped<byte[]>> udp = Collections.synchronizedList(new ArrayList<>());
 
+    // The station's address and UDP port, while a rig is open
+    private volatile DatagramSocket wire;
+
+    // The station as UDP reaches it: null while it is silent there, else it answers each frame it is sent
+    private volatile TcpStation onUdp;
+
+    // How long after a query over UDP the sensor's state is answered: none below 0
+    private volatile long sensorsAnswerAfterMs;
+
+    // The port the proxy hears UDP on
+    private int udpPort;
+
     private final Handler tap = new Handler()
     {
         @Override
@@ -125,15 +140,192 @@ public class testAutonomyRidesOutADroppedConnection
     }
 
     /**
-     * The same drop, and the station never takes a connection again: UDP takes over for the session, and routes resume
-     * over it.
+     * The same drop, and the station never takes a connection again: UDP takes over for the session, and no route starts
+     * while the station is silent there (OB-625).  Once it answers, here a ping no window sent, its sensors are read
+     * again, the log says the connection is back, and routes resume over UDP.
      *
-     * MUTATION: as above.
+     * MUTATION: in `NetworkProxy.recover`, take out `this.unheard = true;`.  And: in
+     * `awaitAnAnswerAndAsk`, take out `sendUdp(PROBE)`.
      */
     @Test(timeOut = 240000)
-    public void testRoutesResumeOnUdpWhenReconnectingFails() throws Exception
+    public void testRoutesResumeOnUdpOnlyOnceTheStationAnswers() throws Exception
     {
         ride(false);
+    }
+
+    /**
+     * A sensor that changed while the station was silent keeps a train from being sent into it: the hold lasts until
+     * the sensors have answered, not only until the station has (OB-625).
+     *
+     * MUTATION: in `NetworkProxy.awaitAnAnswerAndAsk`, `this.unheard = false;` before the `ask` as well.
+     */
+    @Test(timeOut = 240000)
+    public void testNoTrainIsSentOntoASensorOccupiedWhileTheStationWasSilent() throws Exception
+    {
+        onUdpWithATrain((model, station, layout, train) ->
+        {
+            layout.setLocomotivesToRun(Arrays.asList(train));
+            layout.runLocomotives();
+            station.sensorUnseen(UNSEEN, true);
+            assertFalse(until(() -> train.getSpeed() > 0, 2000), "a train set off while the station was silent: "
+                + texts());
+
+            this.sensorsAnswerAfterMs = 800;
+            this.onUdp = station;
+            fromTheStation(PING_ANSWER);
+
+            assertTrue(until(() -> said("autolayout.infoRoutesResumed"), 10000), "the hold never ended: " + texts());
+            assertTrue(model.getFeedbackState(Integer.toString(UNSEEN)), "new routes resumed on the sensor's old state: "
+                + texts());
+            assertFalse(until(() -> train.getSpeed() > 0, 2000), "a train was sent into an occupied station: " + texts());
+
+            fromTheStation(TcpStation.event(TcpStation.LINK_S88, UNSEEN, false));
+            assertTrue(until(() -> train.getSpeed() > 0, 10000), "the train never set off once the station was free: "
+                + texts());
+        });
+    }
+
+    /**
+     * While the station is silent after UDP took over, a train sent by hand is refused with the reason, and a Stop and a
+     * speed 0 still go out at once; once the station answers the train can be sent (OB-625).
+     *
+     * MUTATION: in `MarklinControlStation.isReplacingConnection`, take out `isAwaitingTheStation()`.  And: in
+     * `NetworkProxy.sendMessage`, `if (this.unheard) return false;` first.
+     */
+    @Test(timeOut = 240000)
+    public void testAHandSendIsRefusedAndAStopIsNotUntilTheStationAnswers() throws Exception
+    {
+        onUdpWithATrain((model, station, layout, train) ->
+        {
+            List<Edge> path = Arrays.asList(layout.getEdge("OUA", "OUB"));
+
+            Thread refused = sendByHand(layout, path, train);
+            assertTrue(until(() -> !refused.isAlive() || train.getSpeed() > 0, 5000), "precondition: the send neither"
+                + " ended nor set off: " + texts());
+            assertEquals(train.getSpeed(), 0, "a hand send went ahead while the station was silent: " + texts());
+            assertTrue(said("autolayout.log.notSentReconnecting"), "the refusal gave no reason: " + texts());
+
+            long at = System.currentTimeMillis();
+            model.stop();
+            train.setSpeed(0);
+            assertTrue(until(() -> udpSince(at).stream().anyMatch(f -> command(f) == CS2Message.CMD_SYSTEM
+                && f[9] == CS2Message.CMD_SYSSUB_STOP), 900), "a Stop was held while the station was silent");
+            assertTrue(until(() -> aimedAt(udpSince(at), train.getIntUID()) > 0, 900), "a speed 0 was held while the"
+                + " station was silent");
+
+            this.onUdp = station;
+            fromTheStation(PING_ANSWER);
+            assertTrue(until(() -> !model.isReplacingConnection(), 5000), "the hold never ended: " + texts());
+
+            sendByHand(layout, path, train);
+            assertTrue(until(() -> train.getSpeed() > 0, 5000), "a hand send was refused though the station answered: "
+                + texts());
+        });
+    }
+
+    /**
+     * Only an answer from the station's own address, heard since UDP took over, ends the hold: not another address's, not
+     * a frame that is no answer, not what was still queued.  Until then the window's mark says it is not answering, and
+     * nothing is asked beside a window's own pings, whose latency another answer would falsify.  Sensors that never
+     * answer do not keep the hold on (OB-625).
+     *
+     * MUTATION: in `NetworkProxy.deliverUdp`, take out `this.transmitIP.equals(from)`, or `(buffer[1] & 1) != 0`.  And:
+     * in `awaitAnAnswerAndAsk`, take out the `awaitTheBacklog` loop, or repeat the `ask` until a sensor answers.  And: in
+     * `isNotAnswering`, take out `this.unheard`.  And: in `sendUdp`, take out `this.pinged = true`.
+     */
+    @Test(timeOut = 240000)
+    public void testOnlyAFreshAnswerFromTheStationEndsTheHold() throws Exception
+    {
+        onTcp(true, (model, station) ->
+        {
+            NetworkProxy proxy = proxyOf(model);
+            java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+            java.util.concurrent.atomic.AtomicBoolean once = new java.util.concurrent.atomic.AtomicBoolean();
+
+            // The UDP listener is held up over the first datagram, so the next is still queued when UDP takes over
+            intercept(proxy, "receiveMessage", null, () ->
+            {
+                if (once.compareAndSet(false, true) && !release.await(20, java.util.concurrent.TimeUnit.SECONDS))
+                {
+                    throw new IllegalStateException("never released");
+                }
+            });
+
+            station.drop();
+            station.refuse();
+            awaitLine("network.tcpLostReconnecting", 5000);
+            fromTheStation(PING_ANSWER);
+            fromTheStation(PING_ANSWER);
+            awaitLine("network.tcpReconnectFailed", 10000);
+            release.countDown();
+
+            assertHeld(model, "an answer queued before UDP took over");
+            broadcast(proxy, PING_ANSWER);
+            assertHeld(model, "an answer from another address");
+            fromTheStation(PING);
+            assertHeld(model, "a frame that is no answer");
+            assertTrue(model.isConnectionNotAnswering(), "a silent station reads as answering");
+            assertEquals(udpSince(0).stream().filter(f -> command(f) == CS2Message.CAN_CMD_PING).count(), 3L, "the"
+                + " station was pinged beside the window's own three pings");
+
+            this.sensorsAnswerAfterMs = -1;
+            this.onUdp = station;
+            fromTheStation(PING_ANSWER);
+            assertTrue(until(() -> !model.isConnectionNotAnswering(), 1000), "an answering station reads as silent");
+            assertTrue(until(() -> !model.isReplacingConnection(), 5000), "sensors that never answer kept the hold on: "
+                + texts());
+        });
+    }
+
+    /**
+     * The other two ways into UDP wait for the station too (OB-625): a connection that never carried a frame, which is
+     * not tried again, and a listener ended by an error.  The first answer comes inside the confirmation of the
+     * sensors, so no S88 route fires on it (D133).
+     *
+     * MUTATION: in `NetworkProxy.readTcp`'s catch, take out `this.unheard = true;`, or `awaitTheStation();`.  And: in
+     * `recover`, `this.unheard = retry;`.  And: in `deliverUdp`, `beginAsk(true)` to `beginAsk(false)`.
+     */
+    @Test(timeOut = 240000)
+    public void testEveryWayIntoUdpWaitsForTheStation() throws Exception
+    {
+        for (boolean carried : new boolean[] {false, true})
+        {
+            onTcp(carried, (model, station) ->
+            {
+                if (carried) intercept(proxyOf(model), "logf", "network.tcpLostReconnecting", () ->
+                {
+                    throw new IllegalStateException("a fault injected into the listener");
+                });
+
+                station.drop();
+                awaitLine("network.tcpLostUsingUdp", 10000);
+                assertHeld(model, "nothing");
+
+                NetworkProxy proxy = proxyOf(model);
+                java.util.concurrent.atomic.AtomicBoolean confirming = new java.util.concurrent.atomic.AtomicBoolean();
+                intercept(proxy, "receiveMessage", null, () -> confirming.set(proxy.isConfirming()));
+
+                fromTheStation(PING_ANSWER);
+                assertTrue(until(() -> !model.isReplacingConnection(), 5000), "the hold never ended: " + texts());
+                assertTrue(confirming.get(), "the first answer was delivered as an event a route may fire on");
+            });
+        }
+    }
+
+    /**
+     * A CS3 that takes no TCP from the start is on UDP as a CS2 is, and is never held.
+     *
+     * MUTATION: in `NetworkProxy.startTcp`'s catch, `this.unheard = true;`.
+     */
+    @Test(timeOut = 240000)
+    public void testACS3OnUdpFromTheStartIsNotHeld() throws Exception
+    {
+        TcpStation.forSimulations(TcpStation.closedPort("127.0.0.1"), () -> onRig(StandInStation.cs3("260", CS3_INFO),
+            true, rig ->
+        {
+            assertTrue(rig.model.isCS3() && "UDP".equals(rig.model.getProtocol()), "precondition: no CS3 on UDP");
+            runsUnheld(rig.model);
+        }));
     }
 
     /**
@@ -180,17 +372,138 @@ public class testAutonomyRidesOutADroppedConnection
         void on(StationRig rig) throws Exception;
     }
 
+    private interface Connected
+    {
+        void on(MarklinControlStation model, TcpStation station) throws Exception;
+    }
+
+    private interface WithATrain
+    {
+        void on(MarklinControlStation model, TcpStation station, Layout layout, MarklinLocomotive train) throws Exception;
+    }
+
+    private interface Interruption
+    {
+        void run() throws Exception;
+    }
+
+    /** A CS3's own ping, and its answer to one. */
+    private static final byte[] PING = new CS2Message(CS2Message.CAN_CMD_PING, 0x4711, false, new byte[8]).getRawMessage();
+    private static final byte[] PING_ANSWER = new CS2Message(CS2Message.CAN_CMD_PING, 0x4711, true, new byte[8])
+        .getRawMessage();
+
+    private static NetworkProxy proxyOf(MarklinControlStation model) throws Exception
+    {
+        return (NetworkProxy) Reflect.get(MarklinControlStation.class, model, "NetworkInterface");
+    }
+
+    /** A model on TCP to a station, over a connection that has carried a frame or not, giving up on it quickly. */
+    private void onTcp(boolean carried, Connected check) throws Exception
+    {
+        NetworkProxy.setTcpTimeoutsForATest(500, 1, 300);
+
+        try (TcpStation station = new TcpStation())
+        {
+            TcpStation.forSimulations(station.port(), () -> onRig(StandInStation.cs3("260", CS3_INFO), true, rig ->
+            {
+                assertTrue(until(() -> station.connections() == 1, 5000), "precondition: not on TCP: " + texts());
+
+                if (carried)
+                {
+                    station.sensor(SEEN, true);
+                    station.sensor(UNSEEN, true);
+                    station.sensor(UNSEEN, false);
+                    assertTrue(until(() -> matchesTheStation(rig.model, station), 5000), "precondition: nothing carried");
+                }
+
+                check.on(rig.model, station);
+            }));
+        }
+        finally
+        {
+            NetworkProxy.restoreTcpTimeoutsAfterATest();
+        }
+    }
+
+    /**
+     * A train standing on SEEN with one way to go, onto UNSEEN, both the station's own contacts; TCP is given up and the
+     * station is silent on UDP.
+     */
+    private void onUdpWithATrain(WithATrain check) throws Exception
+    {
+        onTcp(true, (model, station) ->
+        {
+            MarklinLocomotive train = (MarklinLocomotive) model.getLocomotives().get(0);
+            Layout layout = new Layout(model);
+
+            layout.setSimulate(false);
+            layout.createPoint("OUA", true, Integer.toString(SEEN));
+            layout.createPoint("OUB", true, Integer.toString(UNSEEN));
+            layout.createEdge("OUA", "OUB");
+            layout.runs().makeCurrent();
+            layout.getPoint("OUA").setLocomotive(train);
+            train.setPreferredSpeed(30);
+
+            station.drop();
+            station.refuse();
+            awaitLine("network.tcpReconnectFailed", 10000);
+
+            try (FastSimulation fast = FastSimulation.unpace(layout))
+            {
+                check.on(model, station, layout, train);
+            }
+            finally
+            {
+                layout.stopLocomotives();
+            }
+        });
+    }
+
+    /** Sends a train by hand on a thread of its own, which ends when the send is refused or the train arrives. */
+    private static Thread sendByHand(Layout layout, List<Edge> path, Locomotive train)
+    {
+        Thread sending = new Thread(() -> layout.journeys().executePathByHand(path, train, 30, null, -1), "drop-hand-send");
+        sending.setDaemon(true);
+        sending.start();
+        return sending;
+    }
+
+    /** Pings as a window does; new trips are still held 3 s on, longer than a pass, though `after` was just heard. */
+    private void assertHeld(MarklinControlStation model, String after)
+    {
+        model.sendPing(true);
+        assertFalse(until(() -> !model.isReplacingConnection(), 3000), "new trips were let go, the station silent since"
+            + " UDP took over, by " + after + ": " + texts());
+    }
+
+    /** Runs `first` before each call of the model's method the proxy makes, only those naming `argument` unless null. */
+    private static void intercept(NetworkProxy proxy, String method, String argument, Interruption first) throws Exception
+    {
+        ModelListener real = (ModelListener) Reflect.get(NetworkProxy.class, proxy, "model");
+
+        Reflect.set(NetworkProxy.class, proxy, "model", java.lang.reflect.Proxy.newProxyInstance(
+            ModelListener.class.getClassLoader(), new Class<?>[] {ModelListener.class}, (self, called, args) ->
+        {
+            if (called.getName().equals(method) && (argument == null || Arrays.asList(args).contains(argument))) first.run();
+
+            return called.invoke(real, args);
+        }));
+    }
+
     /** Runs a check on a rig whose model sends UDP to STATION, with the log tapped and the UDP read. */
     private Object onRig(BiFunction<String, Integer, byte[]> answer, boolean atStartUp, Check check) throws Exception
     {
         this.log.clear();
         this.udp.clear();
+        this.onUdp = null;
+        this.sensorsAnswerAfterMs = 0;
         Logger logger = Logger.getLogger(MarklinControlStation.class.getName());
         logger.addHandler(this.tap);
 
         try (DatagramSocket wire = new DatagramSocket(new InetSocketAddress(InetAddress.getByName(STATION),
             NetworkProxy.TX_PORT)))
         {
+            this.wire = wire;
             Thread reading = new Thread(() -> read(wire), "drop-udp-wire");
             reading.setDaemon(true);
             reading.start();
@@ -199,7 +512,8 @@ public class testAutonomyRidesOutADroppedConnection
 
             try (StationRig rig = new StationRig(root, answer, false, atStartUp))
             {
-                Object proxy = Reflect.get(MarklinControlStation.class, rig.model, "NetworkInterface");
+                NetworkProxy proxy = proxyOf(rig.model);
+                this.udpPort = udpPort(proxy);
                 Reflect.set(NetworkProxy.class, proxy, "transmitIP", InetAddress.getByName(STATION));
                 check.on(rig);
             }
@@ -223,12 +537,55 @@ public class testAutonomyRidesOutADroppedConnection
                 wire.receive(packet);
                 byte[] frame = Arrays.copyOf(packet.getData(), packet.getLength());
                 this.udp.add(new Stamped<>(System.currentTimeMillis(), frame));
+
+                if (this.onUdp != null) answer(wire, frame, packet.getSocketAddress());
             }
         }
         catch (java.io.IOException closed)
         {
             // The wire is closed with its rig
         }
+    }
+
+    /** Answers a frame as the station does: a query with its sensor's state, any other with itself, response bit set. */
+    private void answer(DatagramSocket wire, byte[] frame, java.net.SocketAddress to) throws java.io.IOException
+    {
+        if (command(frame) != CS2Message.CMD_ACC_SENSOR)
+        {
+            frame[1] |= 1;
+            wire.send(new DatagramPacket(frame, frame.length, to));
+            return;
+        }
+
+        if (this.sensorsAnswerAfterMs < 0) return;
+
+        int contact = ((frame[7] & 0xFF) << 8) | (frame[8] & 0xFF);
+        byte[] state = TcpStation.answer(TcpStation.LINK_S88, contact, this.onUdp.occupied(contact));
+        java.util.Timer late = new java.util.Timer("drop-udp-sensor", true);
+
+        late.schedule(new java.util.TimerTask()
+        {
+            @Override
+            public void run()
+            {
+                try
+                {
+                    wire.send(new DatagramPacket(state, state.length, to));
+                }
+                catch (java.io.IOException closed)
+                {
+                    // The wire is closed with its rig
+                }
+
+                late.cancel();
+            }
+        }, this.sensorsAnswerAfterMs);
+    }
+
+    /** Sends a frame to the proxy's UDP socket from the station's own address. */
+    private void fromTheStation(byte[] frame) throws Exception
+    {
+        this.wire.send(new DatagramPacket(frame, frame.length, InetAddress.getByName("127.0.0.1"), this.udpPort));
     }
 
     /** Runs the railway on a model and asserts its routes start and nothing is held. */
@@ -271,7 +628,7 @@ public class testAutonomyRidesOutADroppedConnection
     {
         assertTrue(until(() -> station.connections() == 1, 5000), "precondition: not connected over TCP: " + texts());
 
-        NetworkProxy proxy = (NetworkProxy) Reflect.get(MarklinControlStation.class, model, "NetworkInterface");
+        NetworkProxy proxy = proxyOf(model);
 
         // The station's own contacts, each shown by an event, so the model learns their device
         station.sensor(SEEN, true);
@@ -346,7 +703,23 @@ public class testAutonomyRidesOutADroppedConnection
             }
             else
             {
-                back = awaitLine("network.tcpReconnectFailed", 30000);
+                Stamped<String> onUdpFrom = awaitLine("network.tcpReconnectFailed", 30000);
+
+                // Longer than the proxy waits before it asks by itself
+                assertFalse(until(() -> starts(onUdpFrom.at, Long.MAX_VALUE) > 0, 8000), "a new route started over UDP"
+                    + " though the station never answered there (OB-625): " + texts());
+                assertFalse(said("autolayout.infoRoutesResumed"), "the connection was said to be back while the station"
+                    + " was silent: " + texts());
+
+                back = new Stamped<>(System.currentTimeMillis(), null);
+                this.onUdp = station;
+
+                assertTrue(until(() -> lineAfter("network.sensorsResynced", back.at) != null, 15000), "the sensors were"
+                    + " not read again once the station answered: " + texts());
+                assertTrue(until(() -> lineAfter("autolayout.infoRoutesResumed", back.at) != null, 5000), "routes did not"
+                    + " resume once the station answered: " + texts());
+                assertEquals(starts(back.at, lineAfter("network.sensorsResynced", back.at).at), 0, "a new route started"
+                    + " before the sensors were read again: " + texts());
             }
 
             assertEquals(starts(lost.at + LOCK_GRACE_MS, back.at), 0, "a new route started while the connection was"
@@ -358,10 +731,11 @@ public class testAutonomyRidesOutADroppedConnection
             assertTrue(lineAfter("autolayout.infoRoutesResumed", back.at) != null, "the resumption was not said: "
                 + texts());
 
+            assertTrue(until(() -> matchesTheStation(model, station), 10000), "the sensors changed in the gap do not"
+                + " match the station once it is back: " + texts());
+
             if (reconnects)
             {
-                assertTrue(until(() -> matchesTheStation(model, station), 10000), "the sensors changed in the gap do not"
-                    + " match the station after the reconnect: " + texts());
                 assertEquals(aimedAt(station.receivedOn(2), given.getIntUID()), 0, "a command given before or during the"
                     + " gap was sent again on the new connection");
             }
@@ -430,12 +804,17 @@ public class testAutonomyRidesOutADroppedConnection
     /** Sends a datagram to the proxy's UDP socket, as the station's broadcast arrives. */
     private static void broadcast(NetworkProxy proxy, byte[] frame) throws Exception
     {
-        int port = ((DatagramSocket) Reflect.get(NetworkProxy.class, proxy, "socket")).getLocalPort();
+        int port = udpPort(proxy);
 
         try (DatagramSocket out = new DatagramSocket())
         {
             out.send(new DatagramPacket(frame, frame.length, InetAddress.getByName("127.0.0.1"), port));
         }
+    }
+
+    private static int udpPort(NetworkProxy proxy) throws Exception
+    {
+        return ((DatagramSocket) Reflect.get(NetworkProxy.class, proxy, "socket")).getLocalPort();
     }
 
     private static boolean matchesTheStation(MarklinControlStation model, TcpStation station)
@@ -450,10 +829,15 @@ public class testAutonomyRidesOutADroppedConnection
         return true;
     }
 
+    private static int command(byte[] frame)
+    {
+        return ((frame[0] & 0x01) << 7) | ((frame[1] & 0xFF) >> 1);
+    }
+
     /** Whether a frame is a locomotive or accessory command for `uid`. */
     private static boolean aims(byte[] frame, int uid)
     {
-        int command = ((frame[0] & 0x01) << 7) | ((frame[1] & 0xFF) >> 1);
+        int command = command(frame);
         int to = ((frame[5] & 0xFF) << 24) | ((frame[6] & 0xFF) << 16) | ((frame[7] & 0xFF) << 8) | (frame[8] & 0xFF);
 
         return to == uid && frame[4] >= 5 && (command == CS2Message.CMD_LOCO_VELOCITY

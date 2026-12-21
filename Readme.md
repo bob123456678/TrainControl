@@ -503,6 +503,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where the message said everything matched when you used `Sync Database w/ Central Station` after pages were added, removed or renamed on the Central Station or in the layout folder.
             - Fixed a bug where there was no busy sign, and no error message saying what to do when the picture could not be read, when you cropped a locomotive's Central Station picture in `Locomotive Settings`.
             - Fixed a bug where a failed sync showed no message when TrainControl synced on its own after you changed a route or a locomotive.
+            - Fixed a bug where the log said the connection was back, and trains were sent on new trips before the Central Station could be reached and its sensors were read again, when its network cable was out for more than about 15 seconds in autonomy.
         - Locomotive Control
             - Fixed a bug where a function button showed the previous locomotive's icon when you changed locomotives before its icons had loaded in the main window.
             - Fixed a bug where a locomotive picture on a key kept the old letter's shadow when you changed the keyboard layout in the main window.
