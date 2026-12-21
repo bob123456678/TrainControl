@@ -954,8 +954,8 @@ public class testCancelingASync
      * the folder's page window and trains gone, with no other popup (OB-624).
      *
      * MUTATION: in TrainControlUI.fetchTheStationsPages, run `say` before layoutEditingComplete for a failed sync too,
-     * and the popup shows while the diagram is drawn; have `retry` call `fetchTheStationsPages(putBack, tabWas)`,
-     * and the refused Retry offers another; in layoutRefreshCompleteInternal, leave out updateLayoutLoaded, and Edit,
+     * and the popup shows while the diagram is drawn; have the Retry call `fetchTheStationsPages(putBack, tabWas)`,
+     * and an editor on its way does not refuse it; in followThePagesReadAgain, leave out updateLayoutLoaded, and Edit,
      * Manage Pages and the Autonomy menu stay gray.
      */
     @Test(timeOut = 180000)
@@ -970,12 +970,7 @@ public class testCancelingASync
             {
                 final String before = everythingOf(rig, ui);
 
-                final CountDownLatch busy = holdTheRenderer(ui);
-                dropping = "/";
-                pressTheItem(ui);
-                assertTrue(Components.waitFor(() -> !rig.model.getLayoutList().isEmpty()
-                    && rig.model.getLastSyncError() != null, 30000), "the folder's pages were not read again");
-                Components.settle();
+                final CountDownLatch busy = failWithTheDrawingHeld(rig, ui);
                 List<String> early = popups();
                 busy.countDown();
                 assertEquals(early, new ArrayList<String>(), "Retry was offered before the folder was drawn again");
@@ -1001,6 +996,111 @@ public class testCancelingASync
                 closeTheWindows(ui);
             }
         }
+    }
+
+    /**
+     * The switch pressed again before that popup shows, the station back by then: the station's layout stays, and the
+     * first press's "Sync failed" does not come up over it (OB-624).
+     *
+     * MUTATION: in TrainControlUI.fetchTheStationsPages, run `say` whatever LAYOUT_FOLDER holds, and it does.
+     */
+    @Test(timeOut = 180000)
+    public void testASwitchPressedAgainBeforeThePopupThatWorksSaysNothing() throws Exception
+    {
+        withTrains((rig, ui) ->
+        {
+            final CountDownLatch busy = failWithTheDrawingHeld(rig, ui);
+            dropping = null;
+            pressTheItem(ui);
+            assertTrue(Components.waitFor(() -> ui.isRemoteLayout() && !rig.model.getLayoutList().isEmpty(), 30000),
+                "precondition: the second press read no pages");
+            assertEquals(popups(), new ArrayList<String>(), "precondition: the first press's popup is still to come");
+            busy.countDown();
+            // Drawn after the first press's popup would come, which is closed so that a failure ends the claim
+            Components.waitFor(() -> !popups().isEmpty() || inUse(rig, ui).endsWith(" tab true"), 30000);
+            Components.settle();
+            List<String> said = popups();
+            for (Window w : popupWindows()) answer((javax.swing.JDialog) w, "X");
+            assertEquals(said, new ArrayList<String>(), "the first press's failure is said over the station's layout");
+            assertTheStationsPages(rig, ui);
+        });
+    }
+
+    /**
+     * The station failing while the folder cannot be read either, a USB stick pulled out: once the folder is back, a Sync
+     * lists its pages, Edit, Manage Pages and the Autonomy menu can be pressed, and the setup loads again (OB-624).
+     *
+     * MUTATION: in TrainControlUI.followThePagesReadAgain, keep the page list when no page was read, or leave out
+     * updateLayoutLoaded, and they stay gray.
+     */
+    @Test(timeOut = 180000)
+    public void testTheControlsComeBackWithAFolderThatCouldNotBeRead() throws Exception
+    {
+        withTrains((rig, ui) ->
+        {
+            final String before = everythingOf(rig, ui), setup = ui.getActiveDiagramConfiguration();
+            final List<String> pages = rig.model.getLayoutList();
+            java.nio.file.Path index = java.nio.file.Paths.get(org.traincontrol.util.Preference.LAYOUT_FOLDER.text(),
+                "config", "gleisbild.cs2");
+            java.nio.file.Path away = index.resolveSibling("away");
+            Files.move(index, away);
+            dropping = "/";
+            pressTheItem(ui);
+            answer(syncFailed(), "Close");
+            Components.settle();
+            String gone = everythingOf(rig, ui);
+            assertTrue(gone.contains(" [] listed ") && gone.endsWith(" edit false manage false autonomy false switch true"),
+                "precondition: no page, so nothing to edit: " + gone);
+
+            Files.move(away, index);
+            dropping = null;
+            SwingUtilities.invokeLater(() -> ui.doSync(ui));
+            assertTrue(Components.waitFor(() -> !popups().isEmpty(), 60000), "the Sync said nothing");
+            answer((javax.swing.JDialog) popupWindows().get(0), "X");
+            final String controls = " listed " + pages + " windows [] tab true", four = before.substring(before
+                .lastIndexOf(" edit "));
+            Components.waitFor(() -> everythingOf(rig, ui).contains(controls) && everythingOf(rig, ui).endsWith(four), 30000);
+            support.Settle.theDiagram(ui);
+            String back = everythingOf(rig, ui);
+            assertTrue(back.contains(controls) && back.endsWith(four), "after the Sync: " + back + "; before: " + before);
+
+            SwingUtilities.invokeAndWait(() -> ui.getAutonomyViewerPanel().load(setup, false));
+            assertTrue(Components.waitFor(() -> before.substring(before.indexOf(" title ")).equals(everythingOf(rig, ui)
+                .substring(everythingOf(rig, ui).indexOf(" title "))), 30000), "the setup did not load again: "
+                + everythingOf(rig, ui) + "; before: " + before);
+        });
+    }
+
+    /** Runs `claim` on `onARailwayWithTrains`. */
+    private static void withTrains(testTheSyncSaysWhenPartOfTheDataWasNotRead.OnTheWindow claim) throws Exception
+    {
+        try (StationRig rig = onARailwayWithTrains())
+        {
+            TrainControlUI ui = (TrainControlUI) rig.model.getGUI();
+
+            try
+            {
+                claim.run(rig, ui);
+            }
+            finally
+            {
+                closeTheWindows(ui);
+            }
+        }
+    }
+
+    /** Presses the switch, the station dropping, with the renderer busy: the folder read again, its popup still to come. */
+    private static CountDownLatch failWithTheDrawingHeld(StationRig rig, TrainControlUI ui) throws Exception
+    {
+        final CountDownLatch busy = holdTheRenderer(ui);
+
+        dropping = "/";
+        pressTheItem(ui);
+        assertTrue(Components.waitFor(() -> !rig.model.getLayoutList().isEmpty()
+            && rig.model.getLastSyncError() != null, 30000), "the folder's pages were not read again");
+        Components.settle();
+
+        return busy;
     }
 
     /** Presses the sync window's Cancel, the station hanging. */

@@ -14189,16 +14189,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
      */
     private void fetchTheStationsPages(Runnable putBack, int tabWas)
     {
-        // Asked quietly, so that the Retry popup alone says why
-        final boolean refused = anEditorIsOpenOrOnItsWay();
-        final int synced = refused ? MarklinControlStation.SYNC_REFUSED : this.syncNow();
-        final boolean turnedAway = !refused && syncTurnedAway(synced);
-        final Runnable retry = () -> switchCSLayoutMenuItemActionPerformed(null);
-        final Runnable say = () ->
-        {
-            if (refused) offerSyncRetry(this, I18n.t("loc.ui.errorEditorOpenNoLinkOrSync"), retry);
-            else saidTheSyncDidNotRun(this, synced, retry);
-        };
+        final int synced = this.syncNow();
+        final boolean turnedAway = syncTurnedAway(synced);
+        final Runnable say = () -> saidTheSyncDidNotRun(this, synced, () -> switchCSLayoutMenuItemActionPerformed(null));
 
         if (synced < 0) putBack.run();
 
@@ -14210,7 +14203,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             layoutEditingComplete(() -> this.LayoutGridRenderer.submit(() -> SwingUtilities.invokeLater(() ->
             {
                 if (this.KeyboardTab.isEnabledAt(tabWas)) this.KeyboardTab.setSelectedIndex(tabWas);
-                if (!turnedAway) say.run();
+                // Not over the station's layout, where the switch pressed again meanwhile works
+                if (!turnedAway && !Preference.LAYOUT_FOLDER.text().isEmpty()) say.run();
             })));
             if (turnedAway) JOptionPane.showMessageDialog(this, I18n.t("layout.ui.errorNotSwitchedTryAgain"));
         }
@@ -14644,8 +14638,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     private void layoutRefreshCompleteInternal()
     {
-        // First: the Autonomy menu, Edit and Manage Pages ask it below, and a switch put back had no pages (OB-624)
-        this.editorWindows.updateLayoutLoaded();
         followThePagesReadAgain();
 
         this.repaintLayout();
@@ -14682,16 +14674,16 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** The page list and the autonomy setup follow pages read again as new objects, as after a page edit. */
     private void followThePagesReadAgain()
     {
+        // First: the Autonomy menu, Edit and Manage Pages ask it below, and a switch put back had no pages (OB-624)
+        this.editorWindows.updateLayoutLoaded();
+
         Object shown = this.LayoutList.getSelectedItem();
         int at = this.LayoutList.getSelectedIndex();
         LayoutDiagram drawn = this.drawnPage;
         String id = drawn != null && shown != null && shown.equals(drawn.getName()) ? drawn.getPageId() : null;
 
-        // Update list of pages
-        if (this.model.getLayoutList() != null && !this.model.getLayoutList().isEmpty())
-        {
-            this.LayoutList.setModel(new DefaultComboBoxModel(this.model.getLayoutList().toArray()));
-        }
+        // Emptied too when none was read, so that a Sync that reads them is followed (OB-624)
+        this.LayoutList.setModel(new DefaultComboBoxModel(this.model.getLayoutList().toArray()));
 
         if (this.LayoutList.getModel().getSize() > 0) this.LayoutList.setSelectedIndex(whereThePageIsNow(shown, at, id));
 
