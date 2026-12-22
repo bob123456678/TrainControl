@@ -1216,4 +1216,31 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
 
         assertEquals(String.join("; ", faults), "", "Is Active saved in Locomotive Settings with the autonomy editor open");
     }
+
+    /**
+     * With no configuration loaded, so an edit is announced only as unsaved, Is Active saved in Locomotive Settings leaves
+     * the autonomy editor's edit marked unsaved (OB-656).
+     *
+     * MUTATION: in `setLocomotivesPaused`, leave out `noteEdited`.
+     */
+    @Test(timeOut = 120000)
+    public void testIsActiveLeavesTheEditorsEditMarkedUnsaved() throws Exception
+    {
+        final TileKey held = aTrainStands(ui.getAutonomySession());
+
+        Components.onTheEventThread(ui.autonomyLifecycle()::unloadAutonomy);
+
+        final Watched editor = editPage(MAIN, true);
+        final AutonomySession session = ui.getAutonomySession();
+        final org.traincontrol.base.Locomotive train = model.getLocByName(session.trains().getLocomotiveNameAt(held));
+
+        pressIsActiveInSettings(train, true);
+        assertFalse(session.isDirty(), "Is Active marked a setup with nothing unsaved as unsaved");
+
+        Components.onTheEventThread(() -> session.stations().setPointNumber(held, "priority", 77, 0));
+        pressIsActiveInSettings(train, true);
+        assertTrue(session.isDirty(), "Is Active cleared the unsaved mark of the editor's edit");
+
+        support.WindowRailway.closeEditor(ui, editor.window);
+    }
 }
