@@ -44,7 +44,7 @@ public class testLocMappingPagesAlone
      * the empty page of three may go, the same page with a train may not, nor an empty one of two.
      *
      * MUTATION: in `LocomotiveKeyboardPages.canDeleteCurrentPage`, compare with `<` in place of `<=`, and one of two pages may
-     * be deleted; or leave out the `on != null` test, and the page with a train may.
+     * be deleted; or answer true at once in `isEmpty`, and the page with a train may.
      */
     @Test
     public void testOnlyAnEmptyPageAboveTheFewestMayBeDeleted()
@@ -505,7 +505,13 @@ public class testLocMappingPagesAlone
         @Override
         public Map<JButton, Locomotive> currentLocMapping()
         {
-            return this.pages.get(this.showing - 1);
+            return locMapping(this.showing);
+        }
+
+        @Override
+        public Map<JButton, Locomotive> locMapping(int number)
+        {
+            return this.pages.get(number - 1);
         }
 
         @Override

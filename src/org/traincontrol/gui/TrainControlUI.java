@@ -6973,7 +6973,14 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** The mapping page on screen, for `LocomotiveActions.findSimilarLocs` and the pages (event thread, no lock). */
     public Map<JButton, Locomotive> currentLocMapping()
     {
-        return this.locMapping.get(this.locMappingNumber - 1);
+        return locMapping(this.locMappingNumber);
+    }
+
+    /** Page `number` of the locomotive keyboard, from 1 (event thread, no lock). */
+    @Override
+    public Map<JButton, Locomotive> locMapping(int number)
+    {
+        return this.locMapping.get(number - 1);
     }
     
     /**

@@ -51,6 +51,7 @@ public final class LocomotiveActions
         void locomotiveSettingsClosedFor(Locomotive l);
         void mapLocToCurrentButton(String s, boolean emptyOnly);
         void mapLocomotivesToPage(int pageNumber, List<Locomotive> locs);
+        LocomotiveKeyboardPages locMappingPages();
         int getLocMappingNumber();
         Map<javax.swing.JButton, Locomotive> currentLocMapping();
         void repaintAutoLocList(boolean external);
@@ -578,7 +579,8 @@ public final class LocomotiveActions
                     if (pageNumber != null)
                     {
                         matches.add(searchLoc);
-                        this.ui.mapLocomotivesToPage(pageNumber, matches);
+                        if (this.ui.locMappingPages().mayMapTo(pageNumber, source))
+                            this.ui.mapLocomotivesToPage(pageNumber, matches);
                     }
                     else
                     {
