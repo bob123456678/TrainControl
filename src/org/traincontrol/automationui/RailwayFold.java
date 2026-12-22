@@ -75,8 +75,12 @@ public final class RailwayFold
         if (layoutJson == null || owner.reducer == null || configurationName == null) return;
 
         // Not after a rename or move (MT-135): this session's naming is stale and would place every train twice.
-        // Nothing is lost: the store was written and the session is about to be rebuilt.
-        if (owner.pagesStale || owner.squaresMoved) return;
+        // The settings name no square, so they are folded still (OB-657).
+        if (owner.pagesStale || owner.squaresMoved)
+        {
+            if (!placementsOnly) captureTheRailwaysSettings(layoutJson, configurationName, asBuilt);
+            return;
+        }
 
         JSONObject configuration = owner.store.getConfiguration(configurationName);
 
