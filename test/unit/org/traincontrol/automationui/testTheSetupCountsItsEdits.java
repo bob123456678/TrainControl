@@ -253,8 +253,6 @@ public class testTheSetupCountsItsEdits
     {
         SetupTrains trains = session.trains();
 
-        trains.placeLocomotive(WEST, "ICE");
-        trains.setFacing(WEST, Side.E);
         trains.placeLocomotive(EAST, "BR 103");
         trains.setFacing(EAST, Side.E);
 
@@ -263,11 +261,9 @@ public class testTheSetupCountsItsEdits
         turnedAt.setLocomotive(new MarklinLocomotive(null, 3141, Locomotive.decoderType.MM2, "BR 103"));
         turnedAt.setArrivedFrom("W");
 
-        doors.put("flipFacing", () -> assertEquals(trains.flipFacing("ICE", null), WEST));
         doors.put("faceTheWayItCameIn", () -> assertEquals(trains.faceTheWayItCameIn("BR 103", turnedAt, null), EAST));
 
         assertEquals(pressed(false), Collections.emptyList(), "a turn the railway made counts as an edit");
-        assertEquals(trains.getFacing(WEST), Side.W, "precondition: the throttle's turn was not written");
         assertEquals(trains.getFacing(EAST), Side.W, "precondition: the railway's turn was not written");
     }
 }

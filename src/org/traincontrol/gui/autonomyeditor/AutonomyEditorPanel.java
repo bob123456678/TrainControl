@@ -760,7 +760,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         excludePage = newExcludePage();
         excludePage.setToolTipText(TooltipText.wrapped(I18n.t("autosetup.ui.hintExcludeThisPage")));
         excludePage.setFocusable(false);
-        excludePage.addActionListener(e -> setPageExcluded(excludePage.isSelected()));
+        excludePage.addActionListener(e -> gesture(() -> setPageExcluded(excludePage.isSelected())));
 
         fillWidth(testButton, whyButton, oneWayButton, nameAll, pickButton);
 
@@ -1137,7 +1137,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
             {
                 if (settings == null || stationWindows.openOn(station) != settings) return;
                 if (guarded != null) signalPairing.pairGuardSignals(guard, guarded);
-                else prompts.promptBlockingPoints(held);
+                else gesture(() -> prompts.promptBlockingPoints(held));
             }
             finally
             {
@@ -1762,16 +1762,9 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         TileKey station = session.captions().getCaptionTarget(from);
 
         // One move through the session: two calls could leave the station uncaptioned between them.
-        if (!session.captions().moveCaption(from, to)) return false;
-
-        if (onDiagramChanged != null) onDiagramChanged.run();
+        if (!gesture(() -> session.captions().moveCaption(from, to))) return false;
 
         say(hint, I18n.f("autosetup.ui.setStationLabel", describeTile(station)));
-
-        refresh();
-
-        // The running layout draws the captions.
-        setupChanged();
 
         return true;
     }
@@ -4346,12 +4339,6 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         }
 
         session.setPageExcluded(page, excluded);
-
-        if (onDiagramChanged != null) onDiagramChanged.run();
-
-        refresh();
-
-        setupChanged();
     }
 
     /** Walks this page's unnamed sensors, one highlighted prompt each: a generated name surfaces in a timetable. */

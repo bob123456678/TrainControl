@@ -67,10 +67,9 @@ final class EditorClicks
             panel.dropTailPick();
 
             if (chosen != null) panel.recordTailRoad(standing, chosen.getRoad());
+            else panel.refresh();
 
             panel.say(panel.hint, I18n.t("autosetup.ui.hintClickToCycle"));
-
-            panel.refresh();
 
             return;
         }

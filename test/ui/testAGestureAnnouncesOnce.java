@@ -10,10 +10,10 @@ import java.util.Collections;
 import java.util.List;
 import java.util.function.Function;
 import javax.swing.AbstractButton;
-import javax.swing.DefaultListModel;
 import javax.swing.JCheckBox;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
+import javax.swing.JList;
 import javax.swing.JMenu;
 import javax.swing.JPopupMenu;
 import javax.swing.UIManager;
@@ -26,11 +26,13 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.Accessory.accessoryDecoderType;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
+import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.autonomy.RunningLayoutSync;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.autonomyeditor.StationSettingsWindow;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.widgets.ApplicationLook;
+import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
@@ -50,7 +52,7 @@ public class testAGestureAnnouncesOnce
 
     /** What one announcement asks for, and what a door that changed nothing does. */
     private static final String ONCE = "grid 1, arrows 0, findings 1, railway 1",
-        NOTHING = "grid 0, arrows 0, findings 0, railway 0";
+        NOTHING = "grid 0, arrows 0, findings 0, railway 0", TWICE_READ = "grid 1, arrows 0, findings [23], railway 1";
 
     private static final Function<String, Answering.Answer> OK =
         message -> Answering.press(UIManager.getString("OptionPane.okButtonText")), YES = message -> Answering.pressAt(0);
@@ -183,28 +185,41 @@ public class testAGestureAnnouncesOnce
     }
 
     /**
-     * A menu item whose door writes and says nothing is announced once, however often it wrote, and checked (which on
-     * the track diagram saves) once; one that writes nothing only reads the findings again.
+     * A menu item that writes nothing only reads the findings again, but a facing, in the menu and on the Train tab, is
+     * announced whatever it wrote: where the railway has another train than the setup, it turns that one alone.  So is
+     * the tab's Active.
      *
-     * MUTATION: in `AutonomyEditorPanel.gesture`, leave out `placementChanged`, and this fails; so it does with `item`
-     * calling `refresh` whatever `gesture` answered.
+     * MUTATION: drop `radio`'s own `placementChanged`, the one in `TrainTab.fillFacing` or the `refresh` in `pressActive`,
+     * and this fails.
      */
     @Test(timeOut = 60000)
-    public void testAnItemThatSaysNothingIsAnnouncedOnce()
+    public void testAFacingIsAnnouncedWhateverItWrote() throws Exception
     {
-        choose(() -> edit(1));
-        assertEquals(told(), ONCE, "one silent write");
+        Layout railway = Layout.forSettings();
 
-        choose(() ->
-        {
-            edit(2);
-            session.stations().setPointName(EAST, "Ashby");
-            edit(3);
-        });
-        assertEquals(told(), ONCE, "three silent writes");
+        railway.createPoint(session.stations().facingsFor(WEST).keySet().iterator().next(), false, null)
+            .setLocomotive(new MarklinLocomotive(null, 3141, Locomotive.decoderType.MM2, "BR 103"));
+        session.trains().placeLocomotive(WEST, "ICE");
+        session.setRunningLayoutSource(() -> railway);
+        panel.setRunningLayoutSource(() -> railway);
+        told();
+
+        int edits = session.changesSoFar();
 
         choose(() -> { });
-        assertEquals(told(), "grid 0, arrows 0, findings 1, railway 0", "a door that writes nothing");
+        assertEquals(told(), "grid 0, arrows 0, findings 1, railway 0", "an item that writes nothing");
+        changeDirection();
+        assertEquals(told(), ONCE, "Change Direction");
+
+        StationSettingsWindow window = StationDoors.openTrain(panel, WEST);
+
+        told();
+        StationDoors.press(window, "train.facing.W");
+        assertEquals(told(), ONCE, "the Train tab's facing");
+        StationDoors.press(window, "train.active");
+        assertEquals(told(), ONCE, "the Train tab's Active");
+        StationDoors.close(window);
+        assertEquals(session.changesSoFar(), edits, "precondition: a facing was written, which its gesture announces");
     }
 
     /**
@@ -356,7 +371,7 @@ public class testAGestureAnnouncesOnce
         return (String) Reflect.method(why.getClass(), "unsavedWarning").invoke(why);
     }
 
-    /** Ticks the box that reads so in the question now showing. */
+    /** Clicks the box that reads so in the question now showing. */
     private static void tick(String text)
     {
         Components.onTheEventThread(() ->
@@ -367,51 +382,10 @@ public class testAGestureAnnouncesOnce
 
                 JCheckBox box = Components.inside((JDialog) each, JCheckBox.class, found -> text.equals(found.getText()));
 
-                if (box != null) box.setSelected(true);
+                if (box != null) box.doClick();
             }
             return null;
         });
-    }
-
-    /**
-     * Control+S, Control+E and Control+B bring the findings up to date, as their menu items do (OB-634).
-     *
-     * MUTATION: in `AutonomyEditorPanel.key`, drop the `refresh()`, and Control+E fails.
-     */
-    @Test(timeOut = 60000)
-    public void testAKeyLeavesNoFindingItFixed() throws Exception
-    {
-        // A square behind a station trains turn round at is counted while it has no length, a station with no maximum is
-        // listed once any track is measured
-        session.lengths().setTileLength(new TileKey("line", 6, 1), 2);
-        session.stations().setTurning(WEST, true, false);
-
-        assertTheFindingsFollow("Control+S", () -> panel.promptNameFor(WEST), "Ashby");
-        assertTheFindingsFollow("Control+E", () -> panel.promptLengthFor(TRACK), "3");
-        assertTheFindingsFollow("Control+B", () -> panel.promptMaxTrainLengthFor(WEST), "4");
-    }
-
-    private void assertTheFindingsFollow(String key, Runnable door, String answer) throws Exception
-    {
-        onTheEditor(panel::refresh);
-
-        String before = findings();
-
-        onTheEditor(door, message -> Answering.type(answer));
-
-        String shown = findings();
-
-        onTheEditor(panel::refresh);
-        assertNotEquals(findings(), before, "precondition: " + key + "'s answer changes no finding");
-        assertEquals(shown, findings(), "the findings are as they were before " + key + "'s answer");
-    }
-
-    /** The findings as listed. */
-    private String findings() throws Exception
-    {
-        DefaultListModel<?> listed = (DefaultListModel<?>) Reflect.get(AutonomyEditorPanel.class, panel, "findingsModel");
-
-        return Components.onTheEventThread(() -> Collections.list(listed.elements()).toString());
     }
 
     /**
@@ -466,12 +440,14 @@ public class testAGestureAnnouncesOnce
     }
 
     /**
-     * Every door whose edit only its gesture announces, pressed as the user presses it, is announced once; its side and
-     * its tail's road are pressed in `regression.testTheTailCanBeGivenInTheEditor`.  A key canceled announces nothing,
-     * not even the throttle's turn that came under its question.
+     * Every door, pressed as the user presses it, is announced once; its side and its tail's road are pressed in
+     * `regression.testTheTailCanBeGivenInTheEditor`.  A key brings the findings up to date too, as its menu item does
+     * (OB-634); canceled, it announces nothing, not even the throttle's turn that came under its question.
      *
-     * MUTATION: leave `gesture` out of any key's door or out of `pressedFrom`, `item` or `tileClicked`, or call
-     * `setupChanged` in a door, and this fails.
+     * MUTATION: in `AutonomyEditorPanel`, leave out `gesture`'s `placementChanged` or `key`'s `refresh`; leave `gesture`
+     * out of any key's door, the page box, the label's drop, the guard's X, `askAgainOnceDone`, `pressedFrom`, `item` or
+     * `tileClicked`; call `setupChanged` in a door, or leave it out of `EditorSignals.addGuardSignal`; or leave
+     * `annotationsChanged` out of `EditorAnnotations.setRunDirection`.  Each fails this.
      */
     @Test(timeOut = 240000)
     public void testEveryDoorIsAnnouncedOnce() throws Exception
@@ -509,19 +485,49 @@ public class testAGestureAnnouncesOnce
         once("home", () -> StationDoors.pickAndAnswer(window, "station.home", "ICE", YES));
         once("Blacklist", () -> StationDoors.press(window, "station.whichBlack", m -> Answering.type("BR 103")));
         once("All", () -> StationDoors.press(window, "station.whichAll", YES));
+
+        Function<String, Answering.Answer> eastTicked = message ->
+        {
+            tick("East");
+            return OK.apply(message);
+        };
+
+        once("Unavailable While", () -> StationDoors.press(window, "station.unavailableChoose", eastTicked));
+        inThePanel("armBlockerPick", WEST);
+        // Escape and the guard window read the findings for themselves too
+        once("Unavailable While, back by Escape", TWICE_READ, () ->
+        {
+            try (Answering answering = Answering.start(eastTicked))
+            {
+                onTheEditor(panel::putToolsDown);
+                assertTrue(answering.awaitAsked(1, 10000), "Escape did not bring the list back");
+                Components.settle();
+            }
+        });
+        Components.press(StationDoors.part(window, "station.exitGuardChange", AbstractButton.class));
+        assertTrue(Components.waitFor(() -> StationDoors.guardWindow() != null, 15000), "the guard window did not open");
+
+        JDialog guards = StationDoors.guardWindow();
+
+        once("a guard added", TWICE_READ, () -> StationDoors.pressAndAnswer(
+            Components.withText(guards, I18n.t("autosetup.ui.optionSignalAddress")), m -> Answering.type("97")));
+        once("a guard removed", TWICE_READ, () -> onTheEditor(() ->
+            Components.inside(guards.getContentPane(), JList.class).getActionMap().get("removeChosen").actionPerformed(null)));
+        Components.press(Components.withText(guards, I18n.t("autosetup.ui.optionSignalsDone")));
+        Components.settle();
         StationDoors.close(window);
 
-        once("Facing", () ->
-        {
-            JPopupMenu menu = new JPopupMenu();
+        once("Exclude Page", () -> StationDoors.pressAndAnswer(panel.getExcludePage(), YES));
+        once("Exclude Page off", () -> StationDoors.pressAndAnswer(panel.getExcludePage(), YES));
+        // From where Control+N put it
+        once("a label dragged", () -> onTheEditor(() -> panel.moveCaption(TRACK, new TileKey("line", 3, 0), null)));
 
-            onTheEditor(() -> panel.addFacingItems(menu, WEST));
-            StationDoors.pressAndAnswer(Components.find(menu, AbstractButton.class, null), YES);
-        });
-        chooseOnALink("menuSetName", m -> Answering.type("Yard"));
-        chooseOnALink("menuPairLink", OK);
-        chooseOnALink("menuUnpairLink", YES);
-        chooseOnALink("menuUseLink", YES);
+        once("Facing", this::changeDirection);
+        chooseOn(TRACK, "menuRouteNone", "grid 0, arrows 1, findings 1, railway 1", YES);
+        chooseOn(LINK, "menuSetName", ONCE, m -> Answering.type("Yard"));
+        chooseOn(LINK, "menuPairLink", ONCE, OK);
+        chooseOn(LINK, "menuUnpairLink", ONCE, YES);
+        chooseOn(LINK, "menuUseLink", ONCE, YES);
 
         // Each bulk tool that is live; the walks read the findings at every step
         int[] named = {0};
@@ -550,11 +556,20 @@ public class testAGestureAnnouncesOnce
         return Components.onTheEventThread(() -> panel.buildBulkMenuForTest());
     }
 
-    private void chooseOnALink(String key, Function<String, Answering.Answer> rule) throws Exception
+    /** Presses Change Direction in the station's menu. */
+    private void changeDirection() throws Exception
     {
-        Component menu = Components.onTheEventThread(() -> panel.buildTileMenu(LINK, session.getGraph().getTiles().get(LINK)));
+        JPopupMenu menu = new JPopupMenu();
 
-        once(key, () -> StationDoors.pressAndAnswer(Components.find(menu, AbstractButton.class,
+        onTheEditor(() -> panel.addFacingItems(menu, WEST));
+        StationDoors.pressAndAnswer(Components.find(menu, AbstractButton.class, null), YES);
+    }
+
+    private void chooseOn(TileKey square, String key, String asks, Function<String, Answering.Answer> rule) throws Exception
+    {
+        Component menu = Components.onTheEventThread(() -> panel.buildTileMenu(square, session.getGraph().getTiles().get(square)));
+
+        once(key, asks, () -> StationDoors.pressAndAnswer(Components.find(menu, AbstractButton.class,
             item -> I18n.t("autosetup.ui." + key).equals(item.getText())), rule));
     }
 

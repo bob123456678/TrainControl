@@ -292,9 +292,6 @@ final class EditorPrompts
             return;
         }
 
-        // The restriction is built into the configuration as lock edges, so the running layout has to
-        // be regenerated for it to mean anything - the same seam every other setup edit uses.
-        editor.placementChanged(null);
         if (chose == 1) editor.armBlockerPick(station);
     }
 

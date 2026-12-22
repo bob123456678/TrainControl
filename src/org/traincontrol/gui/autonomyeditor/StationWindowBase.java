@@ -415,8 +415,6 @@ abstract class StationWindowBase extends JDialog
             {
                 editor.reportFailedDoor(ex);
             }
-
-            if (changed[0]) editor.placementChanged(null);
         });
 
         if (putBack || changed[0]) reload();
