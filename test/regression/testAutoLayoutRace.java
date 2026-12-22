@@ -49,7 +49,7 @@ import support.Reflect;
  *     blocks continue to give the writers their compound atomicity.
  *
  * Note: this exercises the primary activeLocomotives / getActiveAccs race.  The sibling
- * locomotiveMilestones race behind getReachedMilestones is the same pattern on a private
+ * trips race behind getReachedMilestones is the same pattern on a private
  * map that only executePath can populate, so it is addressed by the same fix plus the
  * defensive-copy return (validated separately by inspection).
  */

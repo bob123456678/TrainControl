@@ -2180,8 +2180,8 @@ public class testAutoLayout
         {
             assertFalse(e.isOccupied(loc),
                 "the abandoned path is still locked: " + e.getName() + ".  The handler had already "
-                + "removed this locomotive from activeLocomotives, locomotiveMilestones and "
-                + "clearedEdges - which is what getActiveAccs reads - so the track was held by "
+                + "removed this locomotive from activeLocomotives and trips "
+                + "- which is what getActiveAccs reads - so the track was held by "
                 + "nobody and protected by nothing at the same time, until a graph reload.  Adam's "
                 + "ruling: stop, alert, then unlock");
         }
