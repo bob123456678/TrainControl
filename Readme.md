@@ -498,6 +498,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where the reasons a train has nowhere to go could go away when the Auto tab was redrawn with the mouse resting on `No available paths.`, such as when `Return Home` ended.
             - Fixed a bug where a train kept driving, and its track stayed reserved, when TrainControl hit a serious error, such as running out of memory, during a trip in autonomy.
             - Fixed a bug where a train stood still, and its track stayed reserved until you reloaded the autonomy setup, when an error occurred just before it set off in autonomy.
+            - Fixed a bug where a train was taken off its station, and lost its home station and its timetable entries, when an error ended its trip just as its next trip was starting in `Execute Timetable`.
         - Automation API
             - Fixed a bug where `Execute Timetable`, autonomy or a train sent by hand stopped with an error when a program that uses the Java API deleted a locomotive just as its journey was starting.
             - Fixed a bug where a locomotive deleted by a program that uses the Java API was put back on its starting point, so the saved autonomy setup could not be loaded, when the trains were stopped just as its journey was starting.
