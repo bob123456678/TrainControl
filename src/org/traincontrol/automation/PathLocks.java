@@ -351,6 +351,26 @@ public final class PathLocks
             }
         }
 
+        boolean confirmed = true;
+        String why = null;
+        // The wait does not hold the Layout monitor.  Pure simulation actuates nothing (see setSimulate), so there is
+        // nothing to validate.
+        if (lockFailure == null && !configureFailed && !owner.isSimulate() && Layout.PATH_INTEGRITY_VALIDATION)
+        {
+            try
+            {
+                confirmed = this.validatePathActuation(path, stops, power, replacements);
+                // A Stop, power change or replaced connection ended the wait: the train goes back unrun, nothing counted.
+                if (!confirmed) why = owner.stopsOrdered.get() != stops ? "autolayout.log.notSentAfterTheStop"
+                    : owner.control.getPowerEpoch() != power ? "autolayout.log.notSentPowerOff"
+                    : owner.control.getReplacementEpoch() != replacements ? "autolayout.log.notSentReconnecting" : null;
+            }
+            catch (RuntimeException | Error e)
+            {
+                lockFailure = e;
+            }
+        }
+
         if (lockFailure != null)
         {
             // As a configuration failure does, and only the edges actually taken (releasing others clears lock edges
@@ -358,13 +378,12 @@ public final class PathLocks
             try
             {
                 if (edgesLocked > 0) this.handleMisconfiguredPath(path.subList(0, edgesLocked), loc, stood);
+                else owner.takingPath.remove(loc);
             }
             catch (RuntimeException | Error releaseFailure)
             {
                 owner.runs().logFailure(releaseFailure);
             }
-
-            owner.takingPath.remove(loc);
 
             // Rethrown, not turned into false: nobody can act on a fault reported as "the path was occupied".
             if (lockFailure instanceof Error) throw (Error) lockFailure;
@@ -378,33 +397,15 @@ public final class PathLocks
             // never locked, and that also clears their lock edges - which, precisely because we never
             // held them, may belong to another locomotive by now.
             this.handleMisconfiguredPath(path.subList(0, edgesLocked), loc, stood);
-            owner.takingPath.remove(loc);
             return false;
         }
 
-        // Pure simulation actuates nothing (see setSimulate), so there is nothing to validate.
-        if (owner.isSimulate() || !Layout.PATH_INTEGRITY_VALIDATION) return true;
+        if (confirmed) return true;
 
-        // The wait does not hold the Layout monitor.  On failure the locomotive stops and its locks go; power stays on
-        // and autonomy retries on its next cycle.
-        if (!this.validatePathActuation(path, stops, power, replacements))
-        {
-            // A Stop, power change or replaced connection ended the wait: the train goes back unrun, nothing counted.
-            String why = owner.stopsOrdered.get() != stops ? "autolayout.log.notSentAfterTheStop"
-                : owner.control.getPowerEpoch() != power ? "autolayout.log.notSentPowerOff"
-                : owner.control.getReplacementEpoch() != replacements ? "autolayout.log.notSentReconnecting" : null;
-
-            if (why != null) owner.runs().giveBackUnrun(path, loc, stood, why);
-            else
-            {
-                this.handleMisconfiguredPath(path, loc, stood);
-                owner.takingPath.remove(loc);
-            }
-
-            return false;
-        }
-
-        return true;
+        // The locomotive stops and its locks go; power stays on and autonomy retries on its next cycle.
+        if (why != null) owner.runs().giveBackUnrun(path, loc, stood, why);
+        else this.handleMisconfiguredPath(path, loc, stood);
+        return false;
     }
 
     /**
@@ -555,6 +556,8 @@ public final class PathLocks
                 // Provably at its start, even on a path looping back through it.  Re-reserved, not placed, so a train
                 // on several points is not swept down to this one.
                 owner.journeys().standBack(path.get(0).getStart(), stood, loc);
+                // With the track, so a failure below leaves nothing to give back twice (OB-631).
+                owner.takingPath.remove(loc);
             }
         }
 

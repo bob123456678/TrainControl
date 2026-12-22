@@ -494,15 +494,276 @@ public class testAFailedDispatchSaysWhichKindItWas
     }
 
     /**
-     * Sends a moving train over one switch, an Error thrown where `key` is logged and `afterwards` run at every log line
-     * and accessory asked for from then on, and at every speed if `stopFailsToo`.  Asserts that very Error comes back,
-     * with the train stopped where it set off, no longer under way, and the track free.
+     * A failure in the wait for the switches, once the whole route is locked, gives the track back like any other
+     * (OB-631): held on, it would be shut to every train until a reload.
+     *
+     * MUTATION: in `PathLocks.configureAndLockPath`, catch `Error` alone, or `RuntimeException` alone, around
+     * `validatePathActuation`.
      */
+    @Test
+    public void testAFailureInTheWaitForTheSwitchesGivesTheTrackBack() throws Exception
+    {
+        failOnALockedRoute("getAccessoryByName in validatePathActuation", 1500);
+    }
+
+    /**
+     * And one after the wait, as the train is about to set off: here, as the track power is read.
+     *
+     * MUTATION: in `Journeys.executePath`, take out the `giveBackUnrun` of a route never under way.
+     */
+    @Test
+    public void testAFailureBeforeATrainSetsOffGivesTheTrackBack() throws Exception
+    {
+        failOnALockedRoute("getPowerState in executePathInternal", 1512);
+    }
+
+    /** Either kind of failure there, with each of AFTERWARDS. */
+    private static void failOnALockedRoute(String where, int sensor) throws Exception
+    {
+        for (int i = 0; i < AFTERWARDS.length; i++)
+        {
+            failWith(new IllegalStateException("deliberate"), where, sensor + 4 * i, AFTERWARDS[i], false);
+            failWith(new NoClassDefFoundError("deliberate"), where, sensor + 4 * i + 2, AFTERWARDS[i], false);
+        }
+    }
+
+    /**
+     * A second dispatch of a train that fails before it locks anything leaves the first one its claim, its track and
+     * its speed, whether the first is locking its route or under way, and the first arrives (OB-631).
+     *
+     * MUTATION: in `Journeys.executePath`, take out the early rethrow for a train out on another dispatch's route.
+     */
+    @Test
+    public void testASecondDispatchThatFailsLeavesTheFirstItsTrack() throws Exception
+    {
+        Throwable[] kinds = {new IllegalStateException("deliberate"), new NoClassDefFoundError("deliberate")};
+
+        for (int i = 0; i < 4; i++)
+        {
+            boolean locking = i < 2;
+            Throwable failure = kinds[i % 2];
+            String what = (locking ? "locking, " : "under way, ") + failure.getClass().getSimpleName() + ": ";
+            Two two = new Two("S2", 1530 + 3 * i);
+            int[] sends = {0};
+
+            Runnable second = () ->
+            {
+                if (sends[0]++ > 0) return;
+
+                try
+                {
+                    two.layout.executePath(two.path, two.train, 40, null);
+                    fail(what + "precondition: the second dispatch did not fail");
+                }
+                catch (RuntimeException | Error thrown)
+                {
+                    assertSame(thrown, failure, what + "another failure reached the second dispatch's caller");
+                }
+
+                assertTrue(two.layout.runs().isAlreadyUnderway(two.train), what + "the first dispatch lost its train");
+                assertTrue(two.edge.isLockHeld(two.train), what + "the first dispatch lost its track");
+                assertEquals(two.train.getSpeed(), 30, what + "the first dispatch's train was given another speed");
+            };
+
+            two.hook((said, on) ->
+            {
+                if (locking && "autolayout.infoConfiguringAccessory".equals(said)) second.run();
+                if ("autolayout.errorLocomotiveBusy".equals(said)) throw failure;
+            });
+
+            two.train.setSpeed(30);
+            if (!locking) two.train.setCallback(Layout.CB_ROUTE_START, l -> second.run());
+
+            assertTrue(two.layout.executePath(two.path, two.train, 40, null), what + "the first dispatch was refused");
+            assertTrue(sends[0] > 0, what + "precondition: there was no second dispatch");
+            assertSame(two.layout.getPoint("S2_TO").getCurrentLocomotive(), two.train, what + "the first did not arrive");
+            assertFalse(two.edge.isLockHeld(two.train), what + "the first did not give its track back");
+        }
+    }
+
+    /**
+     * A route already given back is not given back again by a failure after it, which would free the track another train
+     * has taken since (OB-631): one that failed while locking, one whose switch did not confirm, and one a stop overtook.
+     *
+     * MUTATION: in `Journeys.executePathInternal`, set `held.unrunAt` before `configureAndLockPath`; or drop
+     * `held.unrunAt = null;` before `giveBackUnrun`.
+     */
+    @Test
+    public void testATrackGivenBackIsNotTakenFromTheNextTrain() throws Exception
+    {
+        String locking = "autolayout.infoConfiguringAccessory", unconfirmed = "autolayout.errorPathMisconfigured",
+            stopped = "autolayout.log.notSentAfterTheStop";
+        String[][] failsThenGivesBack = {{locking, unconfirmed}, {unconfirmed, unconfirmed}, {stopped, stopped}};
+        int waited = Layout.PATH_VALIDATION_MS;
+
+        try
+        {
+            Layout.PATH_VALIDATION_MS = 100;
+
+            for (int i = 0; i < failsThenGivesBack.length; i++)
+            {
+                String fails = failsThenGivesBack[i][0], givesBack = failsThenGivesBack[i][1], what = fails + ": ";
+                Two two = new Two("GB", 1550 + 3 * i);
+                RuntimeException failure = new IllegalStateException("deliberate");
+                Boolean[] tookIt = {null};
+
+                two.layout.setSimulate(!fails.equals(unconfirmed));
+                two.hook((said, on) ->
+                {
+                    // Not from the other train's own locking
+                    if (tookIt[0] != null || on != two.train) return;
+                    if (fails.equals(stopped) && locking.equals(said)) two.layout.stopEveryTrainWhereItIs();
+
+                    if (givesBack.equals(said))
+                    {
+                        tookIt[0] = false;
+                        tookIt[0] = two.layout.configureAndLockPath(Collections.singletonList(two.otherEdge), two.other);
+                    }
+                    if (fails.equals(said)) throw failure;
+                });
+
+                try
+                {
+                    two.layout.executePath(two.path, two.train, 40, null);
+                    fail(what + "the failure never reached the caller");
+                }
+                catch (IllegalStateException thrown)
+                {
+                    assertSame(thrown, failure, what + "another failure reached the caller");
+                }
+
+                assertEquals(tookIt[0], Boolean.TRUE, what + "precondition: whether the other train took the track "
+                    + tail());
+                assertTrue(two.otherEdge.isLockHeld(two.other), what + "the other train's track was freed under it");
+                assertTrue(two.layout.runs().isAlreadyUnderway(two.other), what + "the other train lost its claim");
+                assertSame(two.layout.getPoint("GB_TO").getCurrentLocomotive(), two.other, what + "it lost its destination");
+                assertSame(two.layout.getPoint("GB_FROM").getCurrentLocomotive(), two.train, what + "the train moved");
+                assertFalse(two.layout.runs().isAlreadyUnderway(two.train), what + "the train still counts as under way");
+            }
+        }
+        finally
+        {
+            Layout.PATH_VALIDATION_MS = waited;
+        }
+    }
+
+    /**
+     * A failure once a trip has ended leaves the train's next trip, begun meanwhile, its claim, track and speed (OB-631).
+     *
+     * MUTATION: in `Journeys.executePathInternal`, drop `held.underWay = false;`.
+     */
+    @Test
+    public void testAFailureAfterATripLeavesTheNextOneItsTrack() throws Exception
+    {
+        Two two = new Two("AT", 1565);
+        RuntimeException failure = new IllegalStateException("deliberate");
+        MarklinFeedback next = model.newFeedback(1568, null);
+
+        model.setFeedbackState(next.getName(), false);
+        two.layout.createPoint("AT_NEXT", true, next.getName());
+
+        Edge onward = two.layout.createEdge("AT_TO", "AT_NEXT");
+        Boolean[] claimed = {null};
+
+        two.hook((said, on) ->
+        {
+            if (!"autolayout.infoLocomotiveFinishedPath".equals(said)) return;
+
+            claimed[0] = two.layout.configureAndLockPath(Collections.singletonList(onward), two.train);
+            two.train.setSpeed(30);
+            throw failure;
+        });
+
+        try
+        {
+            two.layout.executePath(two.path, two.train, 40, null);
+            fail("the failure never reached the caller");
+        }
+        catch (IllegalStateException thrown)
+        {
+            assertSame(thrown, failure, "another failure reached the caller");
+        }
+
+        assertEquals(claimed[0], Boolean.TRUE, "precondition: whether the next trip claimed its route " + tail());
+        assertTrue(two.layout.runs().isAlreadyUnderway(two.train), "the next trip lost its claim");
+        assertTrue(onward.isLockHeld(two.train), "the next trip lost its track");
+        assertEquals(two.train.getSpeed(), 30, "the next trip's train was given another speed");
+    }
+
+    /** What a claim does at a log line, given its key and the train being dispatched by this thread's innermost lock. */
+    private interface AtALogLine
+    {
+        void said(String key, Locomotive on) throws Throwable;
+    }
+
+    /** Two trains whose one-edge routes, over a switch, end at the same station and shut each other out. */
+    private static final class Two
+    {
+        final Layout layout = new Layout(model);
+        final Locomotive train, other;
+        final Edge edge, otherEdge;
+        final List<Edge> path;
+
+        Two(String name, int sensor) throws Exception
+        {
+            train = new MarklinLocomotive(model, 77, MarklinLocomotive.decoderType.MM2, name + " " + sensor);
+            other = new MarklinLocomotive(model, 78, MarklinLocomotive.decoderType.MM2, name + " other " + sensor);
+
+            String[] points = {name + "_FROM", name + "_OTHER", name + "_TO"};
+
+            for (int i = 0; i < points.length; i++)
+            {
+                MarklinFeedback at = model.newFeedback(sensor + i, null);
+
+                model.setFeedbackState(at.getName(), i < 2);
+                layout.createPoint(points[i], true, at.getName());
+            }
+
+            edge = layout.createEdge(points[0], points[2]);
+            otherEdge = layout.createEdge(points[1], points[2]);
+            edge.addLockEdge(otherEdge);
+            otherEdge.addLockEdge(edge);
+            edge.addConfigCommand(model.newSwitch(191, Accessory.accessoryDecoderType.MM2, false).getName(),
+                Accessory.accessorySetting.TURN);
+            layout.setSimulate(true);
+            layout.getPoint(points[0]).setLocomotive(train);
+            layout.getPoint(points[1]).setLocomotive(other);
+            path = Collections.singletonList(edge);
+        }
+
+        /** Runs this before each line the railway logs by key. */
+        void hook(AtALogLine hook) throws Exception
+        {
+            support.Reflect.set(Layout.class, layout, "control", java.lang.reflect.Proxy.newProxyInstance(
+                ViewListener.class.getClassLoader(), new Class<?>[] {ViewListener.class}, (proxy, method, args) ->
+                {
+                    if ("logf".equals(method.getName()))
+                    {
+                        hook.said((String) (args[0] instanceof String ? args[0] : args[1]),
+                            otherEdge.isRunOver(other) ? other : train);
+                    }
+
+                    return method.invoke(model, args);
+                }));
+        }
+    }
+
     private static void failWithAnError(String key, int sensor, Runnable afterwards, boolean stopFailsToo)
         throws Exception
     {
+        failWith(new NoClassDefFoundError("deliberate"), key, sensor, afterwards, stopFailsToo);
+    }
+
+    /**
+     * Sends a moving train over one switch, `first` thrown where `key` is logged, or at "method in frame" once the route
+     * is locked, and `afterwards` run at every log line and accessory asked for from then on, and at every speed if
+     * `stopFailsToo`.  Asserts that very failure comes back, with the train stopped where it set off, no longer under
+     * way, and the track free.
+     */
+    private static void failWith(Throwable first, String key, int sensor, Runnable afterwards, boolean stopFailsToo)
+        throws Exception
+    {
         Layout layout = new Layout(model);
-        Error first = new NoClassDefFoundError("deliberate");
         int[] speedThen = {-1};
         String what = key + ", sensor " + sensor + ": ";
 
@@ -529,7 +790,7 @@ public class testAFailedDispatchSaysWhichKindItWas
 
         edge.addConfigCommand(model.newSwitch(191, Accessory.accessoryDecoderType.MM2, false).getName(),
             Accessory.accessorySetting.TURN);
-        layout.setSimulate(true);
+        layout.setSimulate(!key.contains("validatePathActuation"));
         layout.getPoint("E_FROM").setLocomotive(train);
         train.setSpeed(30);
 
@@ -538,7 +799,9 @@ public class testAFailedDispatchSaysWhichKindItWas
             {
                 if (speedThen[0] >= 0 && method.getName().matches("log|logf|getAccessoryByName")) afterwards.run();
 
-                if (speedThen[0] < 0 && "logf".equals(method.getName()) && key.equals(args[0]))
+                if (speedThen[0] < 0 && ("logf".equals(method.getName()) && key.equals(args[0])
+                    || key.startsWith(method.getName() + " in ") && edge.isLockHeld(train)
+                        && calledFrom(key.substring(key.lastIndexOf(' ') + 1))))
                 {
                     speedThen[0] = train.getSpeed();
                     throw first;
@@ -550,7 +813,7 @@ public class testAFailedDispatchSaysWhichKindItWas
         try
         {
             layout.executePath(new ArrayList<>(Collections.singletonList(edge)), train, 40, null);
-            fail(what + "the Error never reached the caller");
+            fail(what + "the failure never reached the caller");
         }
         catch (RuntimeException | Error thrown)
         {
@@ -564,6 +827,17 @@ public class testAFailedDispatchSaysWhichKindItWas
         assertFalse(edge.isLockHeld(train), what + "the track is still held");
         assertSame(layout.getPoint("E_FROM").getCurrentLocomotive(), train, what + "the train is not where it set off");
         assertNull(layout.getPoint("E_TO").getCurrentLocomotive(), what + "the destination is still reserved");
+    }
+
+    /** Whether this thread is inside a method of that name. */
+    private static boolean calledFrom(String method)
+    {
+        for (StackTraceElement frame : Thread.currentThread().getStackTrace())
+        {
+            if (frame.getMethodName().equals(method)) return true;
+        }
+
+        return false;
     }
 
     /** The last few lines, for a failure message somebody can act on */
