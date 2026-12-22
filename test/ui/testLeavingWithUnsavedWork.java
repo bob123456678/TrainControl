@@ -1588,6 +1588,43 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     }
 
     /**
+     * A turn the railway owes a train, written while the autonomy editor holds an edit, leaves the edit marked unsaved, and
+     * a saved setup marked saved (OB-660).
+     *
+     * MUTATION: in `DiagramTrainKeys.writeTheTurns`, save with `saveWithoutReconciling()`.
+     */
+    @Test(timeOut = 120000)
+    public void testATurnOwedLeavesTheEditorsEditMarkedUnsaved() throws Exception
+    {
+        final TileKey held = aTrainStands(ui.getAutonomySession());
+        final String train = trainOn(held).getName();
+        final Watched editor = editPage(MAIN, true);
+        final AutonomySession session = ui.getAutonomySession();
+
+        for (boolean unsaved : new boolean[] {false, true})
+        {
+            if (unsaved) Components.onTheEventThread(() -> session.stations().setPointNumber(held, "priority", 77, 0));
+
+            Components.onTheEventThread(() ->
+            {
+                final org.traincontrol.automation.Layout railway = model.getAutoLayout();
+                final org.traincontrol.automation.Point at = railway.getLocomotiveLocation(model.getLocByName(train));
+
+                at.setArrivedFrom(session.trains().facingChoices(held).get(0).name());
+                railway.journeys().restoreReversalsOnArrival(Collections.singletonMap(train, at.getName()));
+                ui.diagramLocGestures().reconcileFacingWhenIdle();
+                assertEquals(railway.journeys().takeReversalsOnArrival(), Collections.emptyMap(), "precondition: the turn"
+                    + " was not written");
+                return null;
+            });
+
+            assertEquals(session.isDirty(), unsaved, "the unsaved mark after a turn owed");
+        }
+
+        support.WindowRailway.closeEditor(ui, editor.window);
+    }
+
+    /**
      * A pause and a going from a train's card, and every setting moved on the Auto tab, with the track editor open outlive
      * each way out of it after a square was deleted, moved or shifted: on the train, the railway and disk (OB-657).
      *

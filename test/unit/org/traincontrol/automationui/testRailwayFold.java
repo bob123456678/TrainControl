@@ -155,7 +155,8 @@ public class testRailwayFold
     /**
      * The settings the railway changed are folded all the same (OB-657), but not the timetable, which names stations.
      *
-     * MUTATION: in `capture`, leave out `captureTheRailwaysSettings`, and this fails.
+     * MUTATION: in `capture`, leave out `captureTheRailwaysSettings`, and this fails; so it does with `!placementsOnly`
+     * left out, as a setup newer than its railway would then take every setting.
      */
     @Test
     public void testTheSettingsAreFoldedOnceAPageOrASquareMoved() throws Exception
@@ -177,6 +178,11 @@ public class testRailwayFold
             assertEquals(session.fold().getGlobal("ours"), "5", "the setup's own setting was lost" + when);
             assertNull(session.fold().getGlobal("timetable"), "the timetable was folded" + when);
             assertEquals(session.trains().getLocomotiveNameAt(WEST), "ICE", "a train was folded" + when);
+
+            // The setup's own, newer than the railway, which has not changed since it was built
+            session.fold().setGlobal("pace", 7);
+            session.fold().captureWhatTheRailwayOwns(railway.toString(), "Trains", asBuilt);
+            assertEquals(session.fold().getGlobal("pace"), "7", "the older railway's setting was taken" + when);
         }
     }
 
