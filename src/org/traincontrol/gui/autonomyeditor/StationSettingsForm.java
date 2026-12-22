@@ -329,7 +329,7 @@ final class StationSettingsForm
         {
             if (!asked(I18n.f("autosetup.ui.stationClearUnavailable",
                 window.namesOf(window.editor.session.getStore().getBlockingPoints(window.tile), NAMED)))) return false;
-            window.editor.session.getStore().setBlockingPoints(window.tile, Collections.emptyList());
+            window.editor.session.stations().setBlockingPoints(window.tile, Collections.emptyList());
             return true;
         }));
         window.perStation.addAll(rowsFrom(row - 1));

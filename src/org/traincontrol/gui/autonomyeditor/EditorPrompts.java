@@ -281,7 +281,7 @@ final class EditorPrompts
             if (boxes.get(at).isSelected()) chosen.add(choices.get(at));
         }
 
-        editor.session.getStore().setBlockingPoints(station, chosen);
+        editor.session.stations().setBlockingPoints(station, chosen);
 
         // Pick on the diagram: the ticks above are applied FIRST, then the next click is waited for; arming without
         // applying would quietly undo the operator's work in this dialog.  From the track diagram the editor takes the

@@ -213,7 +213,7 @@ final class EditorClicks
 
             if (!held.contains(tile)) held.add(tile);
 
-            panel.session.getStore().setBlockingPoints(station, held);
+            panel.session.stations().setBlockingPoints(station, held);
 
             // Built as lock edges, so the running layout is regenerated.
             panel.placementChanged(null);

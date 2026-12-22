@@ -49,6 +49,8 @@ public class AutonomySession
     volatile GraphReducer reducer;
 
     boolean dirty = false;
+    /** The edits made so far (FR-345); a write that is no edit in the editor puts it back as it was. */
+    long changes = 0;
     /** Whether a program's writes through `AutonomySetup` wait for its save; set and cleared there. */
     volatile boolean programWrote;
 
@@ -145,6 +147,11 @@ public class AutonomySession
     public boolean isDirty()
     {
         return dirty;
+    }
+    /** How many edits the setup has had, for telling whether something changed it; on the event thread. */
+    public long changesSoFar()
+    {
+        return changes;
     }
     /** Whether a program's setup writes wait for its save: a fold of the railway must save them first. */
     public boolean holdsAProgramsWrites()
@@ -1202,6 +1209,7 @@ public class AutonomySession
         if (value == null) points.getJSONObject(id).remove(key);
         else points.getJSONObject(id).put(key, value);
 
+        changes++;
         dirty = true;
     }
 
@@ -1264,6 +1272,7 @@ public class AutonomySession
 
     void touched()
     {
+        changes++;
         dirty = true;
 
         rebuild();
@@ -1334,7 +1343,11 @@ public class AutonomySession
             ? AutonomyCompanionStore.Reconciliation.declined(absent)
             : store.reconcile(existing);
 
+        final long before = changes;
+
         if (!incomplete) migration().forgetArrivalsThatNoLongerExist();
+
+        changes = before;
 
         store.save();
 

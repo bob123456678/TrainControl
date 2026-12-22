@@ -160,6 +160,25 @@ public class testAutonomySetup
     }
 
     /**
+     * A program's write is told to the window at its save: it marks the setup unsaved and counts no edit, so a question
+     * the editor has open meanwhile announces nothing when it is canceled (FR-345).
+     *
+     * MUTATION: in `answer`, leave `s.changes` where the write took it, and this fails.
+     */
+    @Test
+    public void testAProgramsWriteIsNoEditOfTheEditors() throws Exception
+    {
+        assertFalse(session.isDirty(), "precondition: the setup starts unsaved");
+        long before = session.changesSoFar();
+
+        setup.station("Ashby").setPriority(3);
+        setup.station("Ashby").setName("Alford");
+
+        assertTrue(session.isDirty(), "precondition: the program wrote nothing");
+        assertEquals(session.changesSoFar(), before, "a program's write counts as an edit of the editor's");
+    }
+
+    /**
      * A station is found by its name trimmed, case ignored; an unknown one is refused by name, and two squares of one
      * name are refused naming both, so a script never picks one by chance.
      *

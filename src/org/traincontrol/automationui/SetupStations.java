@@ -54,6 +54,13 @@ public final class SetupStations
         owner.touched();
     }
 
+    /** Sets the squares that make a station unavailable while occupied; none clears it. */
+    public void setBlockingPoints(TileKey tile, List<TileKey> blockers)
+    {
+        owner.store.setBlockingPoints(tile, blockers);
+        owner.touched();
+    }
+
     /**
      * The sides a train can arrive at a square by, from the split, in the build's order: a side no copy exists for
      * cannot be restricted.
