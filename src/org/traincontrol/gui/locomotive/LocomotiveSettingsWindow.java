@@ -1902,7 +1902,11 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
 
             if (active.isSelected() != loadedActive)
             {
-                main.pressIsActive(main.getAutonomySession(), loc, active.isSelected());
+                org.traincontrol.automationui.AutonomySession setup = main.getAutonomySession();
+
+                main.pressIsActive(setup, loc, active.isSelected());
+
+                if (setup != null) setup.edits().keepAPressFromOutside(loc);
             }
 
             main.repaintAutoLocList(false);

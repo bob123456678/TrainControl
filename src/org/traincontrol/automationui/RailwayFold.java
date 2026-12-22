@@ -545,7 +545,13 @@ public final class RailwayFold
             else listed.remove(name);
         }
 
-        return setGlobal(Layout.PAUSED_LOCOMOTIVES, listed.isEmpty() ? null : new JSONArray(listed));
+        boolean unsaved = owner.isDirty();
+        boolean written = setGlobal(Layout.PAUSED_LOCOMOTIVES, listed.isEmpty() ? null : new JSONArray(listed));
+
+        // OB-656
+        if (unsaved) owner.noteEdited();
+
+        return written;
     }
 
     /**

@@ -1,16 +1,23 @@
 package ui;
 
+import java.awt.event.KeyEvent;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import javax.swing.JMenuItem;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.Test;
+import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.autonomy.AutonomyMenu;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.I18n;
@@ -22,7 +29,8 @@ import support.Reflect;
  * FR-295: leaving or closing with unsaved work.  A Discard or Save that cannot be written, Cancel on the exit question,
  * the editor's Cancel button, a switch to a setup that went away, Edit with an editor open or a gray button, an update
  * that cannot start, and the application's close with an editor open (Discard, clean, Cancel): each refused exit keeps
- * the editor and its work, each allowed one closes the editor and leaves no note for the next start.
+ * the editor and its work, each allowed one closes the editor and leaves no note for the next start.  And the main window's
+ * doors onto the setup, which leave the autonomy editor's unsaved edit alone.
  *
  * Each claim has a window of its own over a fresh sandboxed copy of the five-page test layout.
  */
@@ -900,5 +908,339 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         assertTrue(Components.onTheEventThread(editor.window::canUndo), "Cancel lost the editor's unsaved turn");
 
         assertTrue(ui.isDisplayable(), "the main window closed");
+    }
+
+    /** One thing a user can press; what it throws counts as its refusal. */
+    private interface Door
+    {
+        void press() throws Exception;
+    }
+
+    /** Every item of a menu, those below its submenus too, by its path. */
+    private static void itemsOf(java.awt.Component part, String at, Map<String, JMenuItem> into)
+    {
+        String here = part instanceof JMenuItem ? at + " > " + ((JMenuItem) part).getText() : at;
+
+        if (!(part instanceof javax.swing.JMenu) && part instanceof JMenuItem) into.put(here, (JMenuItem) part);
+
+        java.awt.Component[] below = part instanceof javax.swing.JMenu ? ((javax.swing.JMenu) part).getMenuComponents()
+            : part instanceof javax.swing.JPopupMenu ? ((javax.swing.JPopupMenu) part).getComponents() : new java.awt.Component[0];
+
+        for (java.awt.Component each : below) itemsOf(each, here, into);
+    }
+
+    /** The main window's doors that save the setup or read it again, by name. */
+    private Map<String, Door> setupDoors(TileKey held) throws Exception
+    {
+        final Map<String, Door> doors = new LinkedHashMap<>();
+        final Map<String, JMenuItem> items = new LinkedHashMap<>();
+        final AutonomyMenu menu = Components.find(ui.getJMenuBar(), AutonomyMenu.class, each -> true);
+
+        Components.onTheEventThread(() ->
+        {
+            Reflect.call(AutonomyMenu.class, menu, "rebuild");
+            itemsOf(menu, "", items);
+            return null;
+        });
+
+        // Lit first: a menu open since before the editor still shows them so, and each door must refuse by itself.  Not
+        // the debug export, which writes no setup and opens a folder.
+        items.forEach((name, item) ->
+        {
+            if (!item.getText().equals(I18n.t("autosetup.ui.menuExportRawGraph"))) doors.put(name, () ->
+            {
+                item.setEnabled(true);
+                item.doClick();
+            });
+        });
+
+        for (String action : new String[] {"switchCSLayout", "initializeLocalLayout", "chooseLocalDataFolder", "downloadCSLayout",
+            "duplicateLayout", "renameLayout", "deleteLayout"})
+        {
+            doors.put(action, () -> Reflect.method(TrainControlUI.class, action + "MenuItemActionPerformed",
+                java.awt.event.ActionEvent.class).invoke(ui, (Object) null));
+        }
+
+        doors.put("Add a Configuration", ui.getAutonomyViewerPanel()::initialize);
+        doors.put("Load", () -> ui.getAutonomyViewerPanel().loadByRequest(ui.getActiveDiagramConfiguration()));
+        doors.put("Combine Pages", () -> ui.layoutFileActions().combineLinkedPages(null));
+        doors.put("Move Page", () -> ui.layoutFileActions().movePage(1, null));
+        doors.put("Backup", ui::foldForABackup);
+        doors.put("Restore", () -> Components.withText(ui, I18n.t("ui.main.toolbar.restoreData")).doClick());
+        doors.put("a Java program's page tick", () -> model.getAutonomySetup().setPageEnabled(held.getPage(), true));
+        doors.put("a Java program's save", () -> model.getAutonomySetup().save());
+
+        for (int key : new int[] {KeyEvent.VK_X, KeyEvent.VK_V, KeyEvent.VK_DELETE})
+        {
+            doors.put(KeyEvent.getKeyText(key) + " over a train", () ->
+            {
+                ui.diagramLocGestures().setHoveredDiagramTile(held.getPage(), held.getX(), held.getY());
+                Reflect.method(TrainControlUI.class, "locomotiveGestureOnDiagram", int.class, boolean.class)
+                    .invoke(ui, key, key != KeyEvent.VK_DELETE);
+            });
+        }
+
+        doors.put("Exit, then Cancel", ui::closeTheEditors);
+
+        return doors;
+    }
+
+    /**
+     * With a configuration loaded and idle and an edit in memory only in the autonomy editor, no door of the main window
+     * that saves the setup or reads it again writes the edit, loses it, clears its unsaved mark, touches the crash note or
+     * builds the railway with it; closing still asks after each, and Cancel after them all restores the opening state.
+     *
+     * MUTATION: make `RunGates.refuseWhileEditorOpen` answer false; or, one at a time, drop the editor test in
+     * `DiagramTrainKeys.locomotiveGestureOnDiagram`, `TrainControlUI.foldForABackup` or
+     * `WindowSetupHost.whyAnEditHoldsTheSetup`: each fails, naming its doors.
+     */
+    @Test(timeOut = 240000)
+    public void testNoMainWindowDoorSavesOrLosesTheAutonomyEditorsEdit() throws Exception
+    {
+        final AutonomySession session = ui.getAutonomySession();
+        final TileKey held = aTrainStands(session);
+        final Watched editor = editPage(MAIN, true);
+        final String opened = Components.onTheEventThread(() -> session.edits().snapshotSetup().toString());
+        final List<String> faults = new ArrayList<>();
+        int edit = 60;
+
+        assertTrue(ui.getActiveDiagramConfiguration() != null && !ui.aRunHoldsTheSetup(), "precondition: not loaded and idle");
+
+        for (Map.Entry<String, Door> door : setupDoors(held).entrySet())
+        {
+            final int priority = ++edit;
+
+            Components.onTheEventThread(() -> session.stations().setPointNumber(held, "priority", priority, 0));
+
+            final Map<String, String> saved = support.StandingTrain.setupFiles(sandbox.getFolder());
+            final Object setup = Components.onTheEventThread(() -> session.edits().snapshotSetup().toString());
+            final Object railway = model.getAutoLayout();
+
+            try (Answering answering = Answering.start(pressing(I18n.t("layout.ui.confirmSwitchWithUnsavedWork"),
+                I18n.t("layout.ui.switchCancel"))))
+            {
+                SwingUtilities.invokeLater(() ->
+                {
+                    try
+                    {
+                        door.getValue().press();
+                    }
+                    catch (Exception refused)
+                    {
+                        // A Java program's refusal
+                    }
+                });
+
+                answering.awaitAsked(1, 400);
+                Components.settle();
+
+                final String closing = I18n.t("layout.ui.confirmSwitchWithUnsavedWork");
+                final int asked = Collections.frequency(answering.asked(), closing);
+
+                if (Components.onTheEventThread(ui::closeTheEditors)
+                    || Collections.frequency(answering.asked(), closing) != asked + 1) faults.add(door.getKey() + " left closing without its question");
+            }
+
+            final Object left = Components.onTheEventThread(() -> ui.getAutonomySession().edits().snapshotSetup().toString());
+
+            if (!support.StandingTrain.setupFiles(sandbox.getFolder()).equals(saved)) faults.add(door.getKey() + " wrote the setup");
+            if (!left.equals(setup)) faults.add(door.getKey() + " changed the edited setup");
+            if (!ui.getAutonomySession().isDirty()) faults.add(door.getKey() + " cleared the unsaved mark");
+            if (model.getAutoLayout() != railway) faults.add(door.getKey() + " built the railway again");
+
+            // One that got through leaves nothing to press the rest against
+            if (!faults.isEmpty()) break;
+        }
+
+        assertEquals(String.join("; ", faults), "", "with an unsaved edit in the autonomy editor");
+        editor.wasNeverClosed();
+
+        support.WindowRailway.closeEditor(ui, editor.window);
+        Components.settle();
+
+        assertEquals(Components.onTheEventThread(() -> session.edits().snapshotSetup().toString()), opened,
+            "Cancel did not restore the setup as the editor opened it");
+    }
+
+    /** Stands a train on a station of the page and saves, so a key over it has one to take; that square. */
+    private TileKey aTrainStands(AutonomySession session) throws Exception
+    {
+        final TileKey square = session.getReducer().getPoints().keySet().stream().filter(tile -> MAIN.equals(tile.getPage())
+            && session.getStore().isStation(tile)).findFirst().orElseThrow(() -> new AssertionError("no station on " + MAIN));
+
+        support.StandingTrain.standOn(model, session, model.getLocList().get(0), square);
+
+        return square;
+    }
+
+    /** Waits for the setup's work and the window to come to rest, and answers which trains the setup on disk pauses. */
+    private java.util.Set<String> pausedOnDisk() throws Exception
+    {
+        Components.settle();
+
+        AutonomySession disk = new AutonomySession(sandbox.getFolder());
+        disk.getStore().load();
+
+        return disk.fold().getPausedLocomotives();
+    }
+
+    /** Presses Is Active on Locomotive Settings' Autonomy tab, and Save if asked; else the window stays open, unsaved. */
+    private void pressIsActiveInSettings(org.traincontrol.base.Locomotive train, boolean save) throws Exception
+    {
+        assertTrue(support.SettingsWindow.open(ui, train,
+            org.traincontrol.gui.locomotive.LocomotiveSettingsWindow.Tab.AUTONOMY, null), "precondition: no Settings window");
+        support.SettingsWindow.awaited();
+        support.SettingsWindow.press(support.SettingsWindow.part("autonomy.active", javax.swing.JCheckBox.class));
+
+        if (!save) return;
+
+        final boolean was = train.isAutonomyPaused();
+
+        support.SettingsWindow.press(support.SettingsWindow.save());
+        support.SettingsWindow.closeIfOpen();
+        assertEquals(train.isAutonomyPaused(), !was, "precondition: Save did not write Is Active");
+    }
+
+    /**
+     * Save answered in the track editor on the way out, and the exit then refused by Locomotive Settings: the crash note
+     * is what was saved, and Cancel later puts back what is edited after the Save and nothing from before it (OB-654).
+     *
+     * MUTATION: in `saveBeforeLeaving`'s track branch, call `undoPoint.forget()` in place of `takeTheUndoPoint`.
+     */
+    @Test(timeOut = 120000)
+    public void testCancelAfterASaveOnARefusedExitPutsTheSetupBack() throws Exception
+    {
+        final AutonomySession session = ui.getAutonomySession();
+        final TileKey held = aTrainStands(session);
+        final String train = session.trains().getLocomotiveNameAt(held);
+        final Watched editor = editPage(MAIN, false);
+        final int[] turned = turnASquare(editor);
+
+        // Before the Save, so Cancel must keep it
+        Components.onTheEventThread(() -> session.stations().setPointNumber(held, "priority", 77, 0));
+        pressIsActiveInSettings(model.getLocByName(train), false);
+
+        org.traincontrol.gui.locomotive.LocomotiveSettingsWindow.unsavedAnswerForTest = 2;
+
+        try (Answering answering = Answering.start(pressing(I18n.t("layout.ui.confirmSwitchWithUnsavedWork"),
+            I18n.t("layout.ui.switchSave"))))
+        {
+            support.NoExit guard = exitingWith(() -> { closeTheMainWindow(); return null; });
+
+            assertEquals(answering.asked().size(), 1, "precondition: the editor did not ask: " + answering.asked());
+            assertEquals(guard.exits(), Collections.emptyList(), "precondition: the exit was not refused");
+        }
+        finally
+        {
+            org.traincontrol.gui.locomotive.LocomotiveSettingsWindow.unsavedAnswerForTest = null;
+            support.SettingsWindow.closeIfOpen();
+        }
+
+        assertFalse(Components.onTheEventThread(editor.window::canUndo), "Undo still has what was saved");
+        assertTrue(session.edits().snapshotSetup().similar(session.getStore().editNote().unfinishedEdit()),
+            "the crash note is not what was saved, so the next start after a crash would undo the Save");
+
+        SwingUtilities.invokeAndWait(() -> editor.window.delete(Components.find(editor.window,
+            org.traincontrol.gui.layout.LayoutLabel.class, each -> each.getComponent() != null
+            && each.getComponent().getX() == held.getX() && each.getComponent().getY() == held.getY())));
+        assertFalse(session.getStore().isStation(held), "precondition: the station was not deleted");
+
+        support.WindowRailway.closeEditor(ui, editor.window);
+        Components.settle();
+
+        final AutonomySession after = ui.getAutonomySession();
+
+        assertNotNull(model.getLayout(MAIN).getComponent(held.getX(), held.getY()), "precondition: the track was not put back");
+        assertTrue(after.getStore().isStation(held), "Cancel put the track back without its station");
+        assertEquals(after.trains().getLocomotiveNameAt(held), train, "Cancel lost the train standing there");
+        assertEquals(after.stations().getPointProperty(held, "priority"), (Object) 77, "Cancel undid the setup from before the Save");
+        assertEquals(model.getLayout(MAIN).getComponent(turned[0], turned[1]).getOrientation(), turned[2],
+            "Cancel undid the turn that was saved");
+    }
+
+    /**
+     * Is Active saved in Locomotive Settings while the autonomy editor holds an edit is the train's, not the editor's: a
+     * pause and a going both outlive its Cancel and its Save, on the train and on disk, and with no configuration loaded
+     * the next load has them too (OB-655).
+     *
+     * MUTATION: leave `keepAPressFromOutside` out of `AutonomyTab.apply`.
+     */
+    @Test(timeOut = 180000)
+    public void testIsActiveSavedInLocomotiveSettingsOutlivesTheAutonomyEditor() throws Exception
+    {
+        final TileKey held = aTrainStands(ui.getAutonomySession());
+        final org.traincontrol.base.Locomotive train = model.getLocByName(
+            ui.getAutonomySession().trains().getLocomotiveNameAt(held));
+        final String configuration = ui.getActiveDiagramConfiguration();
+        final List<String> faults = new ArrayList<>();
+        int edit = 60;
+
+        assertFalse(train.isAutonomyPaused(), "precondition: the train is paused");
+
+        for (String leave : new String[] {"Cancel", "Save", "Cancel, nothing loaded"})
+        {
+            if (leave.endsWith("loaded")) Components.onTheEventThread(ui.autonomyLifecycle()::unloadAutonomy);
+
+            for (boolean paused : new boolean[] {true, false})
+            {
+                final int priority = ++edit;
+                final Watched editor = editPage(MAIN, true);
+
+                Components.onTheEventThread(() -> ui.getAutonomySession().stations().setPointNumber(held, "priority", priority, 0));
+                pressIsActiveInSettings(train, true);
+
+                if (leave.equals("Save"))
+                {
+                    SwingUtilities.invokeLater(Components.withText(editor.window, I18n.t("layout.ui.saveChanges"))::doClick);
+                    assertTrue(Components.waitFor(() -> !editor.window.isDisplayable(), 15000), "Save did not close the editor");
+                }
+                else support.WindowRailway.closeEditor(ui, editor.window);
+
+                String after = (paused ? "a pause" : "a going") + " after " + leave;
+
+                if (pausedOnDisk().contains(train.getName()) != paused) faults.add(after + " is not on disk");
+                if (train.isAutonomyPaused() != paused) faults.add(after + " is lost on the train");
+            }
+        }
+
+        // The last pause, for the load to bring
+        final Watched editor = editPage(MAIN, true);
+
+        pressIsActiveInSettings(train, true);
+        support.WindowRailway.closeEditor(ui, editor.window);
+        Components.settle();
+        Components.onTheEventThread(() -> ui.loadConfiguration(configuration));
+        Components.settle();
+
+        if (!train.isAutonomyPaused()) faults.add("the next load set the paused train going");
+
+        assertEquals(String.join("; ", faults), "", "Is Active saved in Locomotive Settings with the autonomy editor open");
+    }
+
+    /**
+     * With no configuration loaded, so an edit is announced only as unsaved, Is Active saved in Locomotive Settings leaves
+     * the autonomy editor's edit marked unsaved (OB-656).
+     *
+     * MUTATION: in `setLocomotivesPaused`, leave out `noteEdited`.
+     */
+    @Test(timeOut = 120000)
+    public void testIsActiveLeavesTheEditorsEditMarkedUnsaved() throws Exception
+    {
+        final TileKey held = aTrainStands(ui.getAutonomySession());
+
+        Components.onTheEventThread(ui.autonomyLifecycle()::unloadAutonomy);
+
+        final Watched editor = editPage(MAIN, true);
+        final AutonomySession session = ui.getAutonomySession();
+        final org.traincontrol.base.Locomotive train = model.getLocByName(session.trains().getLocomotiveNameAt(held));
+
+        pressIsActiveInSettings(train, true);
+        assertFalse(session.isDirty(), "Is Active marked a setup with nothing unsaved as unsaved");
+
+        Components.onTheEventThread(() -> session.stations().setPointNumber(held, "priority", 77, 0));
+        pressIsActiveInSettings(train, true);
+        assertTrue(session.isDirty(), "Is Active cleared the unsaved mark of the editor's edit");
+
+        support.WindowRailway.closeEditor(ui, editor.window);
     }
 }
