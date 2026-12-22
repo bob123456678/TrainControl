@@ -1,16 +1,23 @@
 package ui;
 
+import java.awt.event.KeyEvent;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import javax.swing.JMenuItem;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.Test;
+import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.autonomy.AutonomyMenu;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.I18n;
@@ -22,7 +29,8 @@ import support.Reflect;
  * FR-295: leaving or closing with unsaved work.  A Discard or Save that cannot be written, Cancel on the exit question,
  * the editor's Cancel button, a switch to a setup that went away, Edit with an editor open or a gray button, an update
  * that cannot start, and the application's close with an editor open (Discard, clean, Cancel): each refused exit keeps
- * the editor and its work, each allowed one closes the editor and leaves no note for the next start.
+ * the editor and its work, each allowed one closes the editor and leaves no note for the next start.  And the main window's
+ * doors onto the setup, which leave the autonomy editor's unsaved edit alone.
  *
  * Each claim has a window of its own over a fresh sandboxed copy of the five-page test layout.
  */
@@ -900,5 +908,168 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         assertTrue(Components.onTheEventThread(editor.window::canUndo), "Cancel lost the editor's unsaved turn");
 
         assertTrue(ui.isDisplayable(), "the main window closed");
+    }
+
+    /** One thing a user can press; what it throws counts as its refusal. */
+    private interface Door
+    {
+        void press() throws Exception;
+    }
+
+    /** Every item of a menu, those below its submenus too, by its path. */
+    private static void itemsOf(java.awt.Component part, String at, Map<String, JMenuItem> into)
+    {
+        String here = part instanceof JMenuItem ? at + " > " + ((JMenuItem) part).getText() : at;
+
+        if (!(part instanceof javax.swing.JMenu) && part instanceof JMenuItem) into.put(here, (JMenuItem) part);
+
+        java.awt.Component[] below = part instanceof javax.swing.JMenu ? ((javax.swing.JMenu) part).getMenuComponents()
+            : part instanceof javax.swing.JPopupMenu ? ((javax.swing.JPopupMenu) part).getComponents() : new java.awt.Component[0];
+
+        for (java.awt.Component each : below) itemsOf(each, here, into);
+    }
+
+    /** The main window's doors that save the setup or read it again, by name. */
+    private Map<String, Door> setupDoors(TileKey held) throws Exception
+    {
+        final Map<String, Door> doors = new LinkedHashMap<>();
+        final Map<String, JMenuItem> items = new LinkedHashMap<>();
+        final AutonomyMenu menu = Components.find(ui.getJMenuBar(), AutonomyMenu.class, each -> true);
+
+        Components.onTheEventThread(() ->
+        {
+            Reflect.call(AutonomyMenu.class, menu, "rebuild");
+            itemsOf(menu, "", items);
+            return null;
+        });
+
+        // Lit first: a menu open since before the editor still shows them so, and each door must refuse by itself.  Not
+        // the debug export, which writes no setup and opens a folder.
+        items.forEach((name, item) ->
+        {
+            if (!item.getText().equals(I18n.t("autosetup.ui.menuExportRawGraph"))) doors.put(name, () ->
+            {
+                item.setEnabled(true);
+                item.doClick();
+            });
+        });
+
+        for (String action : new String[] {"switchCSLayout", "initializeLocalLayout", "chooseLocalDataFolder", "downloadCSLayout",
+            "duplicateLayout", "renameLayout", "deleteLayout"})
+        {
+            doors.put(action, () -> Reflect.method(TrainControlUI.class, action + "MenuItemActionPerformed",
+                java.awt.event.ActionEvent.class).invoke(ui, (Object) null));
+        }
+
+        doors.put("Add a Configuration", ui.getAutonomyViewerPanel()::initialize);
+        doors.put("Load", () -> ui.getAutonomyViewerPanel().loadByRequest(ui.getActiveDiagramConfiguration()));
+        doors.put("Combine Pages", () -> ui.layoutFileActions().combineLinkedPages(null));
+        doors.put("Move Page", () -> ui.layoutFileActions().movePage(1, null));
+        doors.put("Backup", ui::foldForABackup);
+        doors.put("Restore", () -> Components.withText(ui, I18n.t("ui.main.toolbar.restoreData")).doClick());
+        doors.put("a Java program's page tick", () -> model.getAutonomySetup().setPageEnabled(held.getPage(), true));
+        doors.put("a Java program's save", () -> model.getAutonomySetup().save());
+
+        for (int key : new int[] {KeyEvent.VK_X, KeyEvent.VK_V, KeyEvent.VK_DELETE})
+        {
+            doors.put(KeyEvent.getKeyText(key) + " over a train", () ->
+            {
+                ui.diagramLocGestures().setHoveredDiagramTile(held.getPage(), held.getX(), held.getY());
+                Reflect.method(TrainControlUI.class, "locomotiveGestureOnDiagram", int.class, boolean.class)
+                    .invoke(ui, key, key != KeyEvent.VK_DELETE);
+            });
+        }
+
+        doors.put("Exit, then Cancel", ui::closeTheEditors);
+
+        return doors;
+    }
+
+    /**
+     * With a configuration loaded and idle and an edit in memory only in the autonomy editor, no door of the main window
+     * that saves the setup or reads it again writes the edit, loses it, clears its unsaved mark, touches the crash note or
+     * builds the railway with it; closing still asks after each, and Cancel after them all restores the opening state.
+     *
+     * MUTATION: make `RunGates.refuseWhileEditorOpen` answer false; or, one at a time, drop the editor test in
+     * `DiagramTrainKeys.locomotiveGestureOnDiagram`, `TrainControlUI.foldForABackup` or
+     * `WindowSetupHost.whyAnEditHoldsTheSetup`: each fails, naming its doors.
+     */
+    @Test(timeOut = 240000)
+    public void testNoMainWindowDoorSavesOrLosesTheAutonomyEditorsEdit() throws Exception
+    {
+        final AutonomySession session = ui.getAutonomySession();
+        final TileKey held = aTrainStands(session);
+        final Watched editor = editPage(MAIN, true);
+        final String opened = Components.onTheEventThread(() -> session.edits().snapshotSetup().toString());
+        final List<String> faults = new ArrayList<>();
+        int edit = 60;
+
+        assertTrue(ui.getActiveDiagramConfiguration() != null && !ui.aRunHoldsTheSetup(), "precondition: not loaded and idle");
+
+        for (Map.Entry<String, Door> door : setupDoors(held).entrySet())
+        {
+            final int priority = ++edit;
+
+            Components.onTheEventThread(() -> session.stations().setPointNumber(held, "priority", priority, 0));
+
+            final Map<String, String> saved = support.StandingTrain.setupFiles(sandbox.getFolder());
+            final Object setup = Components.onTheEventThread(() -> session.edits().snapshotSetup().toString());
+            final Object railway = model.getAutoLayout();
+
+            try (Answering answering = Answering.start(pressing(I18n.t("layout.ui.confirmSwitchWithUnsavedWork"),
+                I18n.t("layout.ui.switchCancel"))))
+            {
+                SwingUtilities.invokeLater(() ->
+                {
+                    try
+                    {
+                        door.getValue().press();
+                    }
+                    catch (Exception refused)
+                    {
+                        // A Java program's refusal
+                    }
+                });
+
+                answering.awaitAsked(1, 400);
+                Components.settle();
+
+                final String closing = I18n.t("layout.ui.confirmSwitchWithUnsavedWork");
+                final int asked = Collections.frequency(answering.asked(), closing);
+
+                if (Components.onTheEventThread(ui::closeTheEditors)
+                    || Collections.frequency(answering.asked(), closing) != asked + 1) faults.add(door.getKey() + " left closing without its question");
+            }
+
+            final Object left = Components.onTheEventThread(() -> ui.getAutonomySession().edits().snapshotSetup().toString());
+
+            if (!support.StandingTrain.setupFiles(sandbox.getFolder()).equals(saved)) faults.add(door.getKey() + " wrote the setup");
+            if (!left.equals(setup)) faults.add(door.getKey() + " changed the edited setup");
+            if (!ui.getAutonomySession().isDirty()) faults.add(door.getKey() + " cleared the unsaved mark");
+            if (model.getAutoLayout() != railway) faults.add(door.getKey() + " built the railway again");
+
+            // One that got through leaves nothing to press the rest against
+            if (!faults.isEmpty()) break;
+        }
+
+        assertEquals(String.join("; ", faults), "", "with an unsaved edit in the autonomy editor");
+        editor.wasNeverClosed();
+
+        support.WindowRailway.closeEditor(ui, editor.window);
+        Components.settle();
+
+        assertEquals(Components.onTheEventThread(() -> session.edits().snapshotSetup().toString()), opened,
+            "Cancel did not restore the setup as the editor opened it");
+    }
+
+    /** Stands a train on a station of the page and saves, so a key over it has one to take; that square. */
+    private TileKey aTrainStands(AutonomySession session) throws Exception
+    {
+        final TileKey square = session.getReducer().getPoints().keySet().stream().filter(tile -> MAIN.equals(tile.getPage())
+            && session.getStore().isStation(tile)).findFirst().orElseThrow(() -> new AssertionError("no station on " + MAIN));
+
+        support.StandingTrain.standOn(model, session, model.getLocList().get(0), square);
+
+        return square;
     }
 }
