@@ -4206,8 +4206,8 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
 
             layout.saveChanges(null, false);
 
-            // Dropped, so undoAutonomyEdits cannot put back what was just saved.
-            this.undoPoint.forget();
+            // Taken again, as above: Cancel puts back what is edited after the save, and nothing from before it (OB-654)
+            undoPoint.takeTheUndoPoint(parent.getAutonomySession());
 
             // And the undo history, for the same reason
             this.previousLayoutComponents.clear();

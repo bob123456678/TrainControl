@@ -1072,4 +1072,78 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
 
         return square;
     }
+
+    /** Presses Is Active on Locomotive Settings' Autonomy tab, and Save if asked; else the window stays open, unsaved. */
+    private void pressIsActiveInSettings(org.traincontrol.base.Locomotive train, boolean save) throws Exception
+    {
+        assertTrue(support.SettingsWindow.open(ui, train,
+            org.traincontrol.gui.locomotive.LocomotiveSettingsWindow.Tab.AUTONOMY, null), "precondition: no Settings window");
+        support.SettingsWindow.awaited();
+        support.SettingsWindow.press(support.SettingsWindow.part("autonomy.active", javax.swing.JCheckBox.class));
+
+        if (!save) return;
+
+        final boolean was = train.isAutonomyPaused();
+
+        support.SettingsWindow.press(support.SettingsWindow.save());
+        support.SettingsWindow.closeIfOpen();
+        assertEquals(train.isAutonomyPaused(), !was, "precondition: Save did not write Is Active");
+    }
+
+    /**
+     * Save answered in the track editor on the way out, and the exit then refused by Locomotive Settings: the crash note
+     * is what was saved, and Cancel later puts back what is edited after the Save and nothing from before it (OB-654).
+     *
+     * MUTATION: in `saveBeforeLeaving`'s track branch, call `undoPoint.forget()` in place of `takeTheUndoPoint`.
+     */
+    @Test(timeOut = 120000)
+    public void testCancelAfterASaveOnARefusedExitPutsTheSetupBack() throws Exception
+    {
+        final AutonomySession session = ui.getAutonomySession();
+        final TileKey held = aTrainStands(session);
+        final String train = session.trains().getLocomotiveNameAt(held);
+        final Watched editor = editPage(MAIN, false);
+        final int[] turned = turnASquare(editor);
+
+        // Before the Save, so Cancel must keep it
+        Components.onTheEventThread(() -> session.stations().setPointNumber(held, "priority", 77, 0));
+        pressIsActiveInSettings(model.getLocByName(train), false);
+
+        org.traincontrol.gui.locomotive.LocomotiveSettingsWindow.unsavedAnswerForTest = 2;
+
+        try (Answering answering = Answering.start(pressing(I18n.t("layout.ui.confirmSwitchWithUnsavedWork"),
+            I18n.t("layout.ui.switchSave"))))
+        {
+            support.NoExit guard = exitingWith(() -> { closeTheMainWindow(); return null; });
+
+            assertEquals(answering.asked().size(), 1, "precondition: the editor did not ask: " + answering.asked());
+            assertEquals(guard.exits(), Collections.emptyList(), "precondition: the exit was not refused");
+        }
+        finally
+        {
+            org.traincontrol.gui.locomotive.LocomotiveSettingsWindow.unsavedAnswerForTest = null;
+            support.SettingsWindow.closeIfOpen();
+        }
+
+        assertFalse(Components.onTheEventThread(editor.window::canUndo), "Undo still has what was saved");
+        assertTrue(session.edits().snapshotSetup().similar(session.getStore().editNote().unfinishedEdit()),
+            "the crash note is not what was saved, so the next start after a crash would undo the Save");
+
+        SwingUtilities.invokeAndWait(() -> editor.window.delete(Components.find(editor.window,
+            org.traincontrol.gui.layout.LayoutLabel.class, each -> each.getComponent() != null
+            && each.getComponent().getX() == held.getX() && each.getComponent().getY() == held.getY())));
+        assertFalse(session.getStore().isStation(held), "precondition: the station was not deleted");
+
+        support.WindowRailway.closeEditor(ui, editor.window);
+        Components.settle();
+
+        final AutonomySession after = ui.getAutonomySession();
+
+        assertNotNull(model.getLayout(MAIN).getComponent(held.getX(), held.getY()), "precondition: the track was not put back");
+        assertTrue(after.getStore().isStation(held), "Cancel put the track back without its station");
+        assertEquals(after.trains().getLocomotiveNameAt(held), train, "Cancel lost the train standing there");
+        assertEquals(after.stations().getPointProperty(held, "priority"), (Object) 77, "Cancel undid the setup from before the Save");
+        assertEquals(model.getLayout(MAIN).getComponent(turned[0], turned[1]).getOrientation(), turned[2],
+            "Cancel undid the turn that was saved");
+    }
 }

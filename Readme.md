@@ -521,6 +521,7 @@ Tab icons provided by Freepik.
         - Routes
             - Fixed a bug where a route could get a negative ID after you imported a file with a very large or very negative route ID using `Import Routes` in the `Routes` menu.
         - Track Diagram
+            - Fixed a bug where a station you had deleted, and the train standing on it, did not come back with its track when you pressed `Cancel` in the track diagram editor after answering `Save and Continue` while closing TrainControl and then choosing not to close it.
             - Fixed a bug where clicking a route on the track diagram could run it as it was before you changed it, when you had used `Clear Local Locomotive Icon` or reset a locomotive's functions in `Locomotive Settings` just before.
             - Fixed a bug where the track diagram stayed empty until you pressed `Sync Database w/ Central Station` when you used `Clear Local Locomotive Icon` or reset a locomotive's functions in `Locomotive Settings` while no page was shown.
             - Fixed a bug where the track diagram jumped to another page when you used `Sync Database w/ Central Station` after a page before it was added or removed.
