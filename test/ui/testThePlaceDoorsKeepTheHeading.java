@@ -1555,9 +1555,12 @@ public class testThePlaceDoorsKeepTheHeading
     {
         ArrivalSidePrompt.answerForTests(null);
 
-        session.edits().restoreSetup(asFound);
-
-        SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup());
+        // On the event thread, where a closed editor's reload may still be walking the setup
+        SwingUtilities.invokeAndWait(() ->
+        {
+            session.edits().restoreSetup(asFound);
+            ui.rebuildRunningLayoutFromSetup();
+        });
 
         Components.drain(8);
 

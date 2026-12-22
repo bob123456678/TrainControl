@@ -389,6 +389,47 @@ public class testAGestureAnnouncesOnce
     }
 
     /**
+     * Control+S, Control+E and Control+B bring the findings up to date, as their menu items do (OB-634).
+     *
+     * MUTATION: in `AutonomyEditorPanel.key`, drop the `refresh()`, and Control+E fails.
+     */
+    @Test(timeOut = 60000)
+    public void testAKeyLeavesNoFindingItFixed() throws Exception
+    {
+        // A square behind a station trains turn round at is counted while it has no length, a station with no maximum is
+        // listed once any track is measured
+        session.lengths().setTileLength(new TileKey("line", 6, 1), 2);
+        session.stations().setTurning(WEST, true, false);
+
+        assertTheFindingsFollow("Control+S", () -> panel.promptNameFor(WEST), "Ashby");
+        assertTheFindingsFollow("Control+E", () -> panel.promptLengthFor(TRACK), "3");
+        assertTheFindingsFollow("Control+B", () -> panel.promptMaxTrainLengthFor(WEST), "4");
+    }
+
+    private void assertTheFindingsFollow(String key, Runnable door, String answer) throws Exception
+    {
+        onTheEditor(panel::refresh);
+
+        String before = findings();
+
+        onTheEditor(door, message -> Answering.type(answer));
+
+        String shown = findings();
+
+        onTheEditor(panel::refresh);
+        assertNotEquals(findings(), before, "precondition: " + key + "'s answer changes no finding");
+        assertEquals(shown, findings(), "the findings are as they were before " + key + "'s answer");
+    }
+
+    /** The findings as listed. */
+    private String findings() throws Exception
+    {
+        DefaultListModel<?> listed = (DefaultListModel<?>) Reflect.get(AutonomyEditorPanel.class, panel, "findingsModel");
+
+        return Components.onTheEventThread(() -> Collections.list(listed.elements()).toString());
+    }
+
+    /**
      * Pick on the Diagram from the track diagram leaves the redraw to the one posted behind the editor it opens, so the
      * main window is not redrawn first, nor twice.
      *
