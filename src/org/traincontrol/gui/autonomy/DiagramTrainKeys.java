@@ -372,6 +372,9 @@ public final class DiagramTrainKeys
     {
         if (ui.refuseWhileARunHoldsTheSetup(ui.frame())) return true;
 
+        // Nothing to cut, as when the key repeats: the train cut before stays the one Control+V puts down (OB-639)
+        if (cut && point.getCurrentLocomotive() == null) return true;
+
         if (!byMenu)
         {
             // Remembered before the move, which clears the square.
@@ -382,9 +385,7 @@ public final class DiagramTrainKeys
             this.cutFrom = cut ? point.getName() : null;
 
             this.cutFacing = !cut || ui.getAutonomySession() == null ? null
-                : ui.getAutonomySession().facingOf(
-                    point.getCurrentLocomotive() == null ? null
-                        : point.getCurrentLocomotive().getName(),
+                : ui.getAutonomySession().facingOf(point.getCurrentLocomotive().getName(),
                     ui.getModel() == null ? null : ui.getModel().getAutoLayout());
 
             // AND THE HEADING FROM THE LAST DRAG GOES WITH IT.  This branch clears a square rather than filling one, so
