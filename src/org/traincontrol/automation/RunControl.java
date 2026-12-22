@@ -250,9 +250,22 @@ public final class RunControl
                 }
             }
         }
-        catch (RuntimeException e)
+        catch (RuntimeException | Error e)
         {
-            owner.control.log(e);
+            logFailure(e);
+        }
+    }
+
+    /** Logs a failure from inside a cleanup, which a log that fails too must not cut short (OB-630). */
+    void logFailure(Throwable e)
+    {
+        try
+        {
+            owner.control.log(e instanceof Exception ? (Exception) e : new Exception(e));
+        }
+        catch (RuntimeException | Error unsaid)
+        {
+            // Nowhere left to say it
         }
     }
 

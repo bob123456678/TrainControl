@@ -631,7 +631,7 @@ public final class Journeys
             {
                 return executePathInternal(path, loc, speed, ttp, reversals, stopsAtChoice);
             }
-            catch (RuntimeException e)
+            catch (RuntimeException | Error e)
             {
                 // A failure part way must not leave the locomotive in activeLocomotives.  Not a finally: the version
                 // fence returns normally and leaves its entry on purpose.  Rethrown: a false would feed
@@ -660,22 +660,29 @@ public final class Journeys
                 // resumed is the right approach."); `running` is read before the stop clears it.
                 final boolean wasRunning = owner.running;
                 final boolean ended = e instanceof JourneyEnded;
-                owner.stopLocomotives();
-
-                // The sentence for whichever it was: a hand dispatch also fails here, with autonomy stopped.
-                if (!ended) owner.control.logf(wasRunning
-                    ? "autolayout.errorRunStoppedByFailure"
-                    : "autolayout.errorHandDispatchFailed", loc.getName());
 
                 // Then the track goes back (Adam: "Force a graceful stop, alert the user, then unlock."), after the
-                // train is stopped.  Guarded, so a second failure cannot replace the first's exception.
+                // train is stopped.  Each guarded, so a second failure neither replaces the first nor skips the rest.
+                try
+                {
+                    owner.stopLocomotives();
+
+                    // The sentence for whichever it was: a hand dispatch also fails here, with autonomy stopped.
+                    if (!ended) owner.control.logf(wasRunning
+                        ? "autolayout.errorRunStoppedByFailure"
+                        : "autolayout.errorHandDispatchFailed", loc.getName());
+                }
+                catch (RuntimeException | Error logFailure)
+                {
+                    owner.runs().logFailure(logFailure);
+                }
                 try
                 {
                     loc.setSpeed(0);
                 }
-                catch (RuntimeException stopFailure)
+                catch (RuntimeException | Error stopFailure)
                 {
-                    owner.control.log(stopFailure);
+                    owner.runs().logFailure(stopFailure);
                 }
                 synchronized (owner.activeLocomotives)
                 {
@@ -713,7 +720,7 @@ public final class Journeys
 
                 if (ttp != null && e instanceof JourneyNeverSetOff) ttp.setExecutionTime(0);
                 if (ended) return true;
-                owner.control.log(e);
+                owner.runs().logFailure(e);
                 throw e;
             }
         }

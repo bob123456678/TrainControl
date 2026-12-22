@@ -3,8 +3,11 @@ package core;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertNull;
+import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.fail;
 import org.testng.annotations.AfterClass;
@@ -15,9 +18,11 @@ import org.traincontrol.automation.Journeys;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.RunControl;
 import org.traincontrol.automation.TimetablePath;
+import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinFeedback;
+import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.model.ViewListener;
 import org.traincontrol.util.I18n;
 
@@ -430,6 +435,135 @@ public class testAFailedDispatchSaysWhichKindItWas
         }
 
         return loc;
+    }
+
+    /** What goes wrong after the Error: nothing, or every log line, accessory and signal with either kind. */
+    private static final Runnable[] AFTERWARDS =
+    {
+        () -> { },
+        () -> { throw new IllegalStateException("deliberate, afterwards"); },
+        () -> { throw new LinkageError("deliberate, afterwards"); }
+    };
+
+    /**
+     * A Java Error part way through a trip is cleaned up after as an exception is, though the log and the signals fail
+     * from then on too (OB-630): otherwise the train drives on, its track held, with nothing watching it.
+     *
+     * MUTATION: in `Journeys.executePath`, catch `RuntimeException` alone.  Or: take the first of its two guards off.
+     * Or: in `PathLocks.refreshOneSignal`, catch `Exception` alone.
+     */
+    @Test
+    public void testAnErrorPartWayStopsTheTrainAndGivesTheTrackBack() throws Exception
+    {
+        for (int i = 0; i < AFTERWARDS.length; i++)
+        {
+            failWithAnError("autolayout.infoPreArrivalSpeedForLocomotive", 1470 + 2 * i, AFTERWARDS[i], false);
+        }
+    }
+
+    /**
+     * The same for an Error while the route is being locked, its first switch about to be thrown.
+     *
+     * MUTATION: in `PathLocks.configureAndLockPath`, catch `RuntimeException` alone at the end of the lock loop.  Or:
+     * take the guard off the release after it.  Or: in `handleMisconfiguredPath`, catch `RuntimeException` alone.
+     */
+    @Test
+    public void testAnErrorWhileTheRouteIsLockedStopsTheTrainAndGivesTheTrackBack() throws Exception
+    {
+        for (int i = 0; i < AFTERWARDS.length; i++)
+        {
+            failWithAnError("autolayout.infoConfiguringAccessory", 1476 + 2 * i, AFTERWARDS[i], false);
+        }
+    }
+
+    /**
+     * A train that cannot be told to stop after either Error still gives its track back, and the first Error is the one
+     * that reaches the caller.
+     *
+     * MUTATION: in `Journeys.executePath`, catch `RuntimeException` alone around `setSpeed(0)`.  Or: in
+     * `PathLocks.handleMisconfiguredPath`, take `setSpeed(0)` out of its try.
+     */
+    @Test
+    public void testAStopThatFailsTooStillGivesTheTrackBack() throws Exception
+    {
+        for (int i = 1; i < AFTERWARDS.length; i++)
+        {
+            failWithAnError("autolayout.infoPreArrivalSpeedForLocomotive", 1480 + 2 * i, AFTERWARDS[i], true);
+            failWithAnError("autolayout.infoConfiguringAccessory", 1484 + 2 * i, AFTERWARDS[i], true);
+        }
+    }
+
+    /**
+     * Sends a moving train over one switch, an Error thrown where `key` is logged and `afterwards` run at every log line
+     * and accessory asked for from then on, and at every speed if `stopFailsToo`.  Asserts that very Error comes back,
+     * with the train stopped where it set off, no longer under way, and the track free.
+     */
+    private static void failWithAnError(String key, int sensor, Runnable afterwards, boolean stopFailsToo)
+        throws Exception
+    {
+        Layout layout = new Layout(model);
+        Error first = new NoClassDefFoundError("deliberate");
+        int[] speedThen = {-1};
+        String what = key + ", sensor " + sensor + ": ";
+
+        Locomotive train = new MarklinLocomotive(model, 79, MarklinLocomotive.decoderType.MM2, "OB630 " + sensor)
+        {
+            @Override
+            public synchronized Locomotive setSpeed(int speed)
+            {
+                if (stopFailsToo && speedThen[0] >= 0) afterwards.run();
+                return super.setSpeed(speed);
+            }
+        };
+
+        MarklinFeedback from = model.newFeedback(sensor, null);
+        MarklinFeedback to = model.newFeedback(sensor + 1, null);
+        String signal = model.newSwitch(192, Accessory.accessoryDecoderType.MM2, false).getName();
+
+        model.setFeedbackState(from.getName(), true);
+        model.setFeedbackState(to.getName(), false);
+        layout.createPoint("E_FROM", true, from.getName()).setProtectingSignals(Collections.singletonList(signal));
+        layout.createPoint("E_TO", true, to.getName()).setProtectingSignals(Collections.singletonList(signal));
+
+        Edge edge = layout.createEdge("E_FROM", "E_TO");
+
+        edge.addConfigCommand(model.newSwitch(191, Accessory.accessoryDecoderType.MM2, false).getName(),
+            Accessory.accessorySetting.TURN);
+        layout.setSimulate(true);
+        layout.getPoint("E_FROM").setLocomotive(train);
+        train.setSpeed(30);
+
+        support.Reflect.set(Layout.class, layout, "control", java.lang.reflect.Proxy.newProxyInstance(
+            ViewListener.class.getClassLoader(), new Class<?>[] {ViewListener.class}, (proxy, method, args) ->
+            {
+                if (speedThen[0] >= 0 && method.getName().matches("log|logf|getAccessoryByName")) afterwards.run();
+
+                if (speedThen[0] < 0 && "logf".equals(method.getName()) && key.equals(args[0]))
+                {
+                    speedThen[0] = train.getSpeed();
+                    throw first;
+                }
+
+                return method.invoke(model, args);
+            }));
+
+        try
+        {
+            layout.executePath(new ArrayList<>(Collections.singletonList(edge)), train, 40, null);
+            fail(what + "the Error never reached the caller");
+        }
+        catch (RuntimeException | Error thrown)
+        {
+            assertSame(thrown, first, what + "another failure reached the caller");
+        }
+
+        assertTrue(speedThen[0] > 0, what + "precondition: the train was not moving when it failed");
+        assertEquals(train.getSpeed(), stopFailsToo ? speedThen[0] : 0, what + "the speed after the failure");
+        assertFalse(layout.runs().isAlreadyUnderway(train), what + "the train still counts as under way");
+        assertFalse(layout.isRunning(), what + "the railway still counts as running");
+        assertFalse(edge.isLockHeld(train), what + "the track is still held");
+        assertSame(layout.getPoint("E_FROM").getCurrentLocomotive(), train, what + "the train is not where it set off");
+        assertNull(layout.getPoint("E_TO").getCurrentLocomotive(), what + "the destination is still reserved");
     }
 
     /** The last few lines, for a failure message somebody can act on */

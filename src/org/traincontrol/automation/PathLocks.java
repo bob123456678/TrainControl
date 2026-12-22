@@ -264,7 +264,7 @@ public final class PathLocks
         final int power = owner.control.getPowerEpoch();
 
         // A throw out of the lock loop, rethrown once the track is given back: the edges taken would stay occupied.
-        RuntimeException lockFailure = null;
+        Throwable lockFailure = null;
 
         synchronized (owner)
         {
@@ -344,7 +344,7 @@ public final class PathLocks
                 loc.delay(Layout.CONFIGURE_SLEEP);
             }
             }
-            catch (RuntimeException e)
+            catch (RuntimeException | Error e)
             {
                 // Released outside the monitor, like the configureFailed path below.
                 lockFailure = e;
@@ -355,12 +355,21 @@ public final class PathLocks
         {
             // As a configuration failure does, and only the edges actually taken (releasing others clears lock edges
             // that may be another train's); none taken would make handleMisconfiguredPath throw.
-            if (edgesLocked > 0) this.handleMisconfiguredPath(path.subList(0, edgesLocked), loc, stood);
+            try
+            {
+                if (edgesLocked > 0) this.handleMisconfiguredPath(path.subList(0, edgesLocked), loc, stood);
+            }
+            catch (RuntimeException | Error releaseFailure)
+            {
+                owner.runs().logFailure(releaseFailure);
+            }
 
             owner.takingPath.remove(loc);
 
             // Rethrown, not turned into false: nobody can act on a fault reported as "the path was occupied".
-            throw lockFailure;
+            if (lockFailure instanceof Error) throw (Error) lockFailure;
+            if (lockFailure instanceof RuntimeException) throw (RuntimeException) lockFailure;
+            throw new IllegalStateException(lockFailure);
         }
 
         if (configureFailed)
@@ -519,29 +528,34 @@ public final class PathLocks
             // After the naming, so a switch on two edges is not named for having been forgotten at the first
             owner.runs().forgetConfirmations(path);
         }
-        catch (RuntimeException e)
+        catch (RuntimeException | Error e)
         {
-            owner.control.log(e);
+            owner.runs().logFailure(e);
         }
 
-        loc.setSpeed(0);
-
-        // Release only the locks configureAndLockPath just took; the loco stays at its start (it never departed).
-        synchronized (owner)
+        try
         {
-            for (Edge e : path)
+            loc.setSpeed(0);
+        }
+        finally
+        {
+            // Release only the locks configureAndLockPath just took; the loco stays at its start (it never departed).
+            synchronized (owner)
             {
-                e.setUnoccupied();
-
-                if (loc.equals(e.getEnd().getCurrentLocomotive()))
+                for (Edge e : path)
                 {
-                    e.getEnd().setLocomotive(null);
-                }
-            }
+                    e.setUnoccupied();
 
-            // Provably at its start, even on a path looping back through it.  Re-reserved, not placed, so a train on
-            // several points is not swept down to this one.
-            owner.journeys().standBack(path.get(0).getStart(), stood, loc);
+                    if (loc.equals(e.getEnd().getCurrentLocomotive()))
+                    {
+                        e.getEnd().setLocomotive(null);
+                    }
+                }
+
+                // Provably at its start, even on a path looping back through it.  Re-reserved, not placed, so a train
+                // on several points is not swept down to this one.
+                owner.journeys().standBack(path.get(0).getStart(), stood, loc);
+            }
         }
 
         String accList = String.join(", ", misconfigured);
@@ -672,9 +686,10 @@ public final class PathLocks
                     ? Accessory.accessorySetting.RED : Accessory.accessorySetting.GREEN);
             }
         }
-        catch (Exception e)
+        // An Error too: every unlock comes through here, and one cut short holds its track (OB-630).
+        catch (RuntimeException | Error e)
         {
-            owner.control.log(e);
+            owner.runs().logFailure(e);
         }
     }
 
