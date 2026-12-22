@@ -891,6 +891,48 @@ public class testAFailedDispatchSaysWhichKindItWas
     }
 
     /**
+     * A signal that a failed route held green, and that also protects a platform where another train stands, is red once
+     * the trip has ended, though the failed train never reached the station it shares it with (OB-340).
+     *
+     * MUTATION: in `Journeys.executePath`, after a failed trip's end, ask only the station where the train stands.
+     */
+    @Test
+    public void testAFailedRoutesSharedSignalProtectsTheOtherTrain() throws Exception
+    {
+        Two two = new Two("SS", 1617);
+        Accessory signal = model.newSwitch(194, Accessory.accessoryDecoderType.MM2, false);
+        List<Edge> path = java.util.Arrays.asList(two.edge, two.onward("SS_NEXT", 1620));
+        RuntimeException failure = new IllegalStateException("deliberate");
+        Boolean[] redBefore = {null};
+
+        path.get(1).addConfigCommand(signal.getName(), Accessory.accessorySetting.GREEN);
+        two.edge.getEnd().setProtectingSignals(Collections.singletonList(signal.getName()));
+        two.otherEdge.getStart().setProtectingSignals(Collections.singletonList(signal.getName()));
+        signal.setState(Accessory.accessorySetting.RED);
+        two.hook((said, on) ->
+        {
+            if (!"autolayout.infoLocomotiveStarted".equals(said)) return;
+
+            redBefore[0] = signal.isRed();
+            throw failure;
+        });
+
+        try
+        {
+            two.layout.executePath(path, two.train, 40, null);
+            fail("the failure never reached the caller");
+        }
+        catch (IllegalStateException thrown)
+        {
+            assertSame(thrown, failure, "another failure reached the caller");
+        }
+
+        assertEquals(redBefore[0], Boolean.FALSE, "precondition: whether the signal was red under the route that sets it");
+        assertSame(two.otherEdge.getStart().getCurrentLocomotive(), two.other, "precondition: the other train has gone");
+        assertTrue(signal.isRed(), "another train stands at a platform whose signal was left green");
+    }
+
+    /**
      * A dispatch accepted as the train's trip ends, once that trip is off the list of trains under way, keeps its own
      * claim (FR-344): without it, the train is taken for a deleted one at its hand-over.
      *

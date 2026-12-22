@@ -738,8 +738,12 @@ public final class Journeys
 
                         // Last, whatever threw: until here another dispatch of the train is refused (OB-632).
                         this.endTrip(loc, mine);
-                        // No longer only passing where it stands (OB-315)
-                        owner.locks().refreshProtectingSignal(reached);
+                        // Its route holds no signal green now (OB-340), and it is not only passing where it stands (OB-315)
+                        for (Edge on : path)
+                        {
+                            owner.locks().refreshProtectingSignal(on.getStart());
+                            owner.locks().refreshProtectingSignal(on.getEnd());
+                        }
                     }
                 }
 
