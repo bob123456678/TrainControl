@@ -38,7 +38,7 @@ import support.Reflect;
  *  - Layout.locomotivesToRun.
  *
  * Renaming is refused while the layout isRunning(), which also covers a graceful stop with paths still
- * finishing - so activeLocomotives and locomotiveMilestones cannot be stale, and are not covered here.
+ * finishing - so activeLocomotives and trips cannot be stale, and are not covered here.
  * The gap these tests pin is the idle one: graph loaded, nothing moving, the rename permitted and
  * correct to permit.
  *
@@ -215,7 +215,7 @@ public class testLayoutRenameKeys
     /**
      * Deleting a locomotive must take it out of the exclusion sets as well.
      *
-     * locDeleted cleared locomotivesToRun, activeLocomotives and locomotiveMilestones but not the
+     * locDeleted cleared locomotivesToRun, activeLocomotives and the milestones but not the
      * points' own sets, so a deleted locomotive stayed excluded for the life of the graph and its name
      * kept being exported as an exclusion for a locomotive that no longer exists.
      */

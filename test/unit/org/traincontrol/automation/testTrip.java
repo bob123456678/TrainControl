@@ -22,7 +22,7 @@ public class testTrip
     {
         Edge first = new Edge(new Point("A", false, null), new Point("B", false, null));
         Edge second = new Edge(first.getEnd(), new Point("C", false, null));
-        Trip trip = new Trip();
+        Trip trip = new Trip(null, null);
 
         for (Set<Edge> edges : Arrays.asList(trip.cleared, trip.releasedEarly))
         {

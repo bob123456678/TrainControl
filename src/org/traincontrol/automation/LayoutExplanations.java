@@ -483,15 +483,16 @@ public final class LayoutExplanations
         return mine != null && mine.contains(rail);
     }
 
-    /**
-     * The path a train is under way on or still claiming.  Claims first: the hand-over writes the journey before
-     * dropping the claim, so readers of the two maps as a union read them in this order.
-     */
+    /** The path a train is under way on or still claiming; the claim first, as in `claimedPaths`. */
     List<Edge> pathHeldBy(Locomotive loc)
     {
-        List<Edge> path = owner.takingPath.get(loc);
+        return this.pathHeldBy(loc, owner.trips.get(loc));
+    }
 
-        return path != null && !path.isEmpty() ? path : owner.activeLocomotives.get(loc);
+    /** The same by the caller's one read of its trip. */
+    List<Edge> pathHeldBy(Locomotive loc, Trip trip)
+    {
+        return trip != null && trip.claimed && !trip.path.isEmpty() ? trip.path : owner.activeLocomotives.get(loc);
     }
 
     /**

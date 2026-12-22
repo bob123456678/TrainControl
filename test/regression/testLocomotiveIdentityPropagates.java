@@ -67,8 +67,8 @@ public class testLocomotiveIdentityPropagates
     // autonomy state
 
     /**
-     * Every collection in the running layout lets go of a deleted locomotive: six keyed by the locomotive itself, plus
-     * the timetable.  `takingPath` is a claim on a slot in the cap on running trains (left behind it lowers the cap);
+     * Every collection in the running layout lets go of a deleted locomotive: those keyed by the locomotive itself, plus
+     * the timetable.  a trip in `trips` may be a claim on a slot in the cap on running trains (left behind it lowers the cap);
      * `locomotivePendingS88` is a sensor a route condition would wait on for ever.
      */
     @Test
@@ -294,7 +294,7 @@ public class testLocomotiveIdentityPropagates
      * store's collections guard: nothing connected "a new field holding locomotives" to "the sweep that has to let go
      * of them", and the fault is textual and invisible to a test that drives the model.
      *
-     * MUTATION: take `this.takingPath.remove(l);` out of `Layout.locDeleted`.
+     * MUTATION: take `this.trips.remove(l);` out of `Layout.locDeleted`.
      */
     @Test
     public void testEveryLocomotiveHolderIsNamedInTheSweep() throws Exception
@@ -501,7 +501,8 @@ public class testLocomotiveIdentityPropagates
         return (comparedWithAName || handedToNames) && !converted;
     }
 
-    /** Fields declared as a collection OF locomotives, or keyed by one, private or shared with the package. */
+    /** Fields declared as a collection OF locomotives, or keyed by one, private or shared with the package: `final` ones
+     * only, and none with the train as its value. */
     private List<String> holdersIn(String text)
     {
         List<String> out = new ArrayList<>();

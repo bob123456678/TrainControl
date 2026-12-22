@@ -282,7 +282,7 @@ public class testTrainTailClearsEdges
      * edges in `Trip.releasedEarly`, and the trip's record goes with it.  Runs a real path, non-atomic and unmeasured,
      * with another train claiming the first edge at the route's end.
      *
-     * MUTATION: stop recording the early release (`trip.releasedEarly.add(givenBack)`), or drop `trips.remove(loc)` at
+     * MUTATION: stop recording the early release (`trip.releasedEarly.add(givenBack)`), or drop `endTrip` at
      * the arrival, and this fails.
      */
     @Test

@@ -2,7 +2,6 @@ package org.traincontrol.automation;
 
 import java.util.ArrayList;
 import java.util.HashMap;
-import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
@@ -55,8 +54,7 @@ public final class PathLocks
         Map<Accessory, Boolean> activeAccessories = new HashMap<>();
 
         // Every train underway, including one still being dispatched; activeLocomotives wins where both hold one.
-        // Claims are read first, as in pathHeldBy.
-        Map<Locomotive, List<Edge>> underway = new LinkedHashMap<>(owner.takingPath);
+        Map<Locomotive, List<Edge>> underway = owner.runs().claimedPaths();
 
         for (Map.Entry<Locomotive, List<Edge>> journey : owner.activeLocomotives.entrySet())
         {
@@ -245,11 +243,10 @@ public final class PathLocks
         return result;
     }
 
-    /**
-     * configureAndLockPath with the reversal answer; moves a train found on `stood` onto the start under its claim.
-     */
-    boolean configureAndLockPath(List<Edge> path, Locomotive loc, Layout.ReversalPolicy reversals, Point stood)
+    /** configureAndLockPath for `mine`, which it claims; moves a train found on `stood` onto the start under that. */
+    boolean configureAndLockPath(Trip mine, Locomotive loc, Point stood)
     {
+        final List<Edge> path = mine.path;
         // Lock the path and send the accessory commands under the Layout monitor.  Holding it here is
         // fine - path locking must be atomic - but the validation wait below must NOT hold it, so other
         // locomotives' path checks are not blocked for the (possibly multi-second, scales with path size -
@@ -296,11 +293,8 @@ public final class PathLocks
                 return false;
             }
 
-            // The run's reversal answer, kept with its claim, before the route can be found.
-            owner.runPolicies.put(loc, java.util.Optional.ofNullable(reversals));
-
             // Claimed in the same monitor as the cap check, so another thread's check cannot fall between them.
-            owner.takingPath.put(loc, path);
+            owner.trips.put(loc, mine);
 
             try
             {
@@ -377,8 +371,8 @@ public final class PathLocks
             // that may be another train's); none taken would make handleMisconfiguredPath throw.
             try
             {
-                if (edgesLocked > 0) this.handleMisconfiguredPath(path.subList(0, edgesLocked), loc, stood);
-                else owner.takingPath.remove(loc);
+                if (edgesLocked > 0) this.handleMisconfiguredPath(path.subList(0, edgesLocked), mine, loc, stood);
+                else owner.journeys().endTrip(loc, mine);
             }
             catch (RuntimeException | Error releaseFailure)
             {
@@ -396,15 +390,15 @@ public final class PathLocks
             // Only the edges we actually took.  Releasing the rest would call setUnoccupied on edges we
             // never locked, and that also clears their lock edges - which, precisely because we never
             // held them, may belong to another locomotive by now.
-            this.handleMisconfiguredPath(path.subList(0, edgesLocked), loc, stood);
+            this.handleMisconfiguredPath(path.subList(0, edgesLocked), mine, loc, stood);
             return false;
         }
 
         if (confirmed) return true;
 
         // The locomotive stops and its locks go; power stays on and autonomy retries on its next cycle.
-        if (why != null) owner.runs().giveBackUnrun(path, loc, stood, why);
-        else this.handleMisconfiguredPath(path, loc, stood);
+        if (why != null) owner.runs().giveBackUnrun(mine, loc, stood, why);
+        else this.handleMisconfiguredPath(path, mine, loc, stood);
         return false;
     }
 
@@ -500,7 +494,7 @@ public final class PathLocks
      * `stood`) when a path's accessories could not be confirmed.  Power stays on.  The UI alert comes only once
      * failures reach PATH_VALIDATION_ALERT_THRESHOLD.
      */
-    private void handleMisconfiguredPath(List<Edge> path, Locomotive loc, Point stood)
+    private void handleMisconfiguredPath(List<Edge> path, Trip mine, Locomotive loc, Point stood)
     {
         // LinkedHashSet: if a path repeats the same accessory across edges (e.g. a shared throat switch
         // referenced by two consecutive edges), isPathClear already guarantees it's commanded to the same
@@ -557,7 +551,7 @@ public final class PathLocks
                 // on several points is not swept down to this one.
                 owner.journeys().standBack(path.get(0).getStart(), stood, loc);
                 // With the track, so a failure below leaves nothing to give back twice (OB-631).
-                owner.takingPath.remove(loc);
+                owner.journeys().endTrip(loc, mine);
             }
         }
 

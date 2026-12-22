@@ -2180,8 +2180,8 @@ public class testAutoLayout
         {
             assertFalse(e.isOccupied(loc),
                 "the abandoned path is still locked: " + e.getName() + ".  The handler had already "
-                + "removed this locomotive from activeLocomotives, locomotiveMilestones and "
-                + "clearedEdges - which is what getActiveAccs reads - so the track was held by "
+                + "removed this locomotive from activeLocomotives and trips "
+                + "- which is what getActiveAccs reads - so the track was held by "
                 + "nobody and protected by nothing at the same time, until a graph reload.  Adam's "
                 + "ruling: stop, alert, then unlock");
         }
@@ -2200,11 +2200,11 @@ public class testAutoLayout
     }
 
     /**
-     * A failure does not release an edge the tail had already given up: the handler must drop the trip after
-     * `unlockPath`, as the ordinary ending does, or each early-released edge is released twice; and it does drop it.
+     * A failure does not release an edge the tail had already given up: the handler
+     * must hand the trip to `unlockPath`, or each early-released edge is released twice.
      * Seeded, not driven.
      *
-     * MUTATION: moving `trips.remove(loc)` in the failure above the release, or dropping it, fails this.
+     * MUTATION: `unlockPath(path, loc, null)` in the failure, or dropping its `endTrip`, fails this.
      */
     @Test
     public void testAFailureDoesNotReleaseAnEdgeTheTailAlreadyGaveUp() throws Exception

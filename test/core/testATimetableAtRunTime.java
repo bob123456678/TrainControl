@@ -422,8 +422,8 @@ public class testATimetableAtRunTime
 
     /**
      * A program deletes a train just as its entry's journey is set up (OB-581): that journey ends without an error, the
-     * next entry runs, and the run ends itself as finished.  The deletion is exact: a hook on the milestones map makes
-     * it from another thread, as a program would, the moment the journey records its start.
+     * next entry runs, and the run ends itself as finished.  The deletion is exact: a hook on the map of journeys
+     * makes it from another thread, as a program would, the moment the journey is recorded there.
      *
      * MUTATION: drop the stamp where `Journeys.executePathInternal` finds its claim taken by a deletion and this fails:
      * the next entry waits forever for the deleted train's entry to start.
@@ -469,7 +469,7 @@ public class testATimetableAtRunTime
      * sets off, and a Graceful Stop ends the run with nothing kept for it.
      *
      * MUTATION: skip the deleted train's quiet end in `Journeys.executePathInternal` for all but timetable entries
-     * (`... == null && ttp != null`) and this fails: the deleted train sets off.
+     * (`... != mine && ttp != null`) and this fails: the deleted train sets off.
      */
     @Test(timeOut = 150000)
     public void testAutonomyGoesOnWhenATrainIsDeletedAsItIsSetUp() throws Exception
@@ -508,7 +508,7 @@ public class testATimetableAtRunTime
      * A program deletes a train while its route is locked and a Stop overtakes the journey (OB-589): the route is given
      * back unrun, and the deleted train is not stood back on its square.  Raced, so tried ten times.
      *
-     * MUTATION: drop the `takingPath` check in `Journeys.standBack` and this fails: the deleted train stands at
+     * MUTATION: drop the `claimedPaths` check in `Journeys.standBack` and this fails: the deleted train stands at
      * BranchPlatform again.
      */
     @Test(timeOut = 240000)
@@ -592,7 +592,7 @@ public class testATimetableAtRunTime
     }
 
     /**
-     * Has a program delete `gone` from another thread when its journey puts its first milestone, and waits for it; true
+     * Has a program delete `gone` from another thread when its journey is put among those under way, and waits for it; true
      * once that deletion finished inside the put.
      */
     private static java.util.concurrent.atomic.AtomicBoolean deleteAsItsJourneyStarts(Layout railway, Locomotive gone)
@@ -600,15 +600,14 @@ public class testATimetableAtRunTime
     {
         final java.util.concurrent.atomic.AtomicBoolean deletedInside = new java.util.concurrent.atomic.AtomicBoolean();
         final java.util.concurrent.atomic.AtomicBoolean once = new java.util.concurrent.atomic.AtomicBoolean();
-        java.lang.reflect.Field milestones = Layout.class.getDeclaredField("locomotiveMilestones");
-        milestones.setAccessible(true);
 
-        milestones.set(railway, new java.util.concurrent.ConcurrentHashMap<Locomotive, List<Point>>()
+        support.Reflect.set(Layout.class, railway, "activeLocomotives",
+            new java.util.concurrent.ConcurrentHashMap<Locomotive, List<Edge>>()
         {
             @Override
-            public List<Point> put(Locomotive loc, List<Point> reached)
+            public List<Edge> put(Locomotive loc, List<Edge> path)
             {
-                List<Point> before = super.put(loc, reached);
+                List<Edge> before = super.put(loc, path);
 
                 if (gone.equals(loc) && once.compareAndSet(false, true))
                 {

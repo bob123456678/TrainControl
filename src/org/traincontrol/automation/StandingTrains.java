@@ -687,17 +687,11 @@ public final class StandingTrains
         Map<Locomotive, Point> out = new HashMap<>();
 
         // Still locking its path: points reserved, none reached
-        for (Entry<Locomotive, List<Edge>> taking : owner.takingPath.entrySet())
-        {
-            if (taking.getValue() != null && !taking.getValue().isEmpty())
-            {
-                out.put(taking.getKey(), taking.getValue().get(0).getStart());
-            }
-        }
+        owner.runs().claimedPaths().forEach((loc, path) -> { if (!path.isEmpty()) out.put(loc, path.get(0).getStart()); });
 
         for (Entry<Locomotive, List<Edge>> running : owner.activeLocomotives.entrySet())
         {
-            Point known = this.lastKnownPoint(owner.locomotiveMilestones.get(running.getKey()), running.getValue());
+            Point known = this.lastKnownPoint(owner.getReachedMilestones(running.getKey()), running.getValue());
 
             if (known != null) out.put(running.getKey(), known);
         }
@@ -899,15 +893,15 @@ public final class StandingTrains
      */
     public Point copyItWillStandOn(Locomotive loc)
     {
-        List<Edge> path = loc == null ? null : owner.explanations().pathHeldBy(loc);
+        // Both from one read: a trip that ended between two would leave the route without its answer.
+        Trip trip = loc == null ? null : owner.trips.get(loc);
+        List<Edge> path = loc == null ? null : owner.explanations().pathHeldBy(loc, trip);
 
         if (path == null || path.isEmpty()) return null;
 
         Point end = path.get(path.size() - 1).getEnd();
 
-        java.util.Optional<Layout.ReversalPolicy> answer = owner.runPolicies.get(loc);
-
-        Layout.ReversalPolicy policy = answer == null ? null : answer.orElse(null);
+        Layout.ReversalPolicy policy = trip == null ? null : trip.reversals;
 
         // Turned: the copy it will face on from, for a turn the operator answered; a plan's turned train stays put.
         if (owner.journeys().turnsOnArrival(end, loc, policy))
@@ -1131,8 +1125,6 @@ public final class StandingTrains
             Point at = queue.poll();
 
             List<Edge> away = this.owner.getNeighbors(at);
-
-            if (away == null) continue;
 
             for (Edge e : away)
             {
