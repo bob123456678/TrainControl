@@ -280,7 +280,12 @@ public class testTheTailCanBeGivenInTheEditor
         }
     }
 
-    /** Choosing a sensor from the menu records the road from it, in the setup and on the running railway. */
+    /**
+     * Choosing a sensor from the menu records the road from it, in the setup and on the running railway, and like the side
+     * it came in by redraws the diagram once (FR-345).
+     *
+     * MUTATION: have `recordTailRoad` or `EditorTileMenus.setArrivedFrom` call `setupChanged`, and this fails.
+     */
     @Test
     public void testChoosingASensorFromTheMenuRecordsItsRoad() throws Exception
     {
@@ -294,11 +299,24 @@ public class testTheTailCanBeGivenInTheEditor
 
             assertNotNull(item, "precondition: no menu item for " + farthest.getLabel());
 
+            int[] redrawn = {0};
+            Runnable redraw = (Runnable) Reflect.get(AutonomyEditorPanel.class, f.panel, "onDiagramChanged");
+
+            f.panel.setOnDiagramChanged(() ->
+            {
+                redrawn[0]++;
+                redraw.run();
+            });
             SwingUtilities.invokeAndWait(item::doClick);
 
             Components.drain(8);
 
             f.assertRecorded(farthest, "chosen from the menu");
+            assertEquals(redrawn[0], 1, "the tail's road was not announced once");
+
+            SwingUtilities.invokeAndWait(() -> f.panel.buildArrivedFromMenu(f.tile).getItem(0).doClick());
+            Components.drain(8);
+            assertEquals(redrawn[0], 2, "the side it came in by was not announced once");
         }
         finally
         {

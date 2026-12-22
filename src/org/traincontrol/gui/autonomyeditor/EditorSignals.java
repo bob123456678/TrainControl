@@ -152,7 +152,7 @@ final class EditorSignals
 
             // Asked again at the press: a run may have begun while the window was open
             if (at >= paired.size() || editor.refusedWhileRunning(dialog)) return;
-            removeGuardSignal(guard, station, paired.get(at));
+            editor.gesture(() -> removeGuardSignal(guard, station, paired.get(at)));
             show.run();
         });
 
@@ -476,9 +476,6 @@ final class EditorSignals
         sayAbout(station, signalsOf(guard, station).isEmpty()
             ? I18n.f(guard.cleared, editor.describeTile(station))
             : opening(I18n.f(guard.removed, named(signal, station), editor.describeTile(station)), named(signal, station)));
-        editor.refresh();
-        // The running layout is what throws a protecting signal.
-        editor.setupChanged();
     }
 
     /** On the editor's line, and on the strip of the station's Station Settings, which covers that line (D399). */

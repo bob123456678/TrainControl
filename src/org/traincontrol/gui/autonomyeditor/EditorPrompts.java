@@ -91,12 +91,8 @@ final class EditorPrompts
         catch (NumberFormatException e)
         {
             // About numbers, not about lengths: this is also used for a station's priority, where negatives are valid.
-            // Nothing was written, so nothing to announce.
             return I18n.f("autosetup.ui.errorNotANumber", entered);
         }
-
-        // Persisted, and the running layout told (MT-246).
-        editor.setupChanged();
 
         return null;
     }
@@ -281,22 +277,21 @@ final class EditorPrompts
             if (boxes.get(at).isSelected()) chosen.add(choices.get(at));
         }
 
-        editor.session.getStore().setBlockingPoints(station, chosen);
+        editor.session.stations().setBlockingPoints(station, chosen);
 
         // Pick on the diagram: the ticks above are applied FIRST, then the next click is waited for; arming without
         // applying would quietly undo the operator's work in this dialog.  From the track diagram the editor takes the
         // pick and shows first: the redraws below are posted past its build, its show and the pick it hands over.
         if (chose == 1 && editor.menuOnly)
         {
+            // Said by those redraws, not by the gesture this ends
+            editor.changesSaid.set(editor.session.changesSoFar());
             editor.armBlockerPick(station);
             SwingUtilities.invokeLater(() -> SwingUtilities.invokeLater(() ->
                 SwingUtilities.invokeLater(() -> editor.placementChanged(null))));
             return;
         }
 
-        // The restriction is built into the configuration as lock edges, so the running layout has to
-        // be regenerated for it to mean anything - the same seam every other setup edit uses.
-        editor.placementChanged(null);
         if (chose == 1) editor.armBlockerPick(station);
     }
 
@@ -363,9 +358,6 @@ final class EditorPrompts
         if (side == null) editor.session.stations().setWhichTrains(tile, which, picked);
         else editor.session.stations().setWhichTrains(tile, side, through, which, picked);
 
-        // Persisted, and the running layout told (MT-246).
-        editor.setupChanged();
-
         return true;
     }
 
@@ -411,8 +403,5 @@ final class EditorPrompts
         if (name == null) return;
 
         editor.session.setLinkName(tile, name);
-
-        // The running layout carries link names too.
-        editor.setupChanged();
     }
 }

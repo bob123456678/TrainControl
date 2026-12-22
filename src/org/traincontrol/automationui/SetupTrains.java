@@ -284,8 +284,7 @@ public final class SetupTrains
         // A side no copy can face (OB-177): the build cannot hold it.
         if (!facingChoices(tile).contains(arrived)) return null;
 
-        setFacing(tile, arrived);
-
+        recordTheTurn(tile, arrived);
         moveOntoFacingCopy(running, locomotive, tile, arrived);
 
         return tile;
@@ -336,14 +335,21 @@ public final class SetupTrains
 
             if (now == null) continue;
 
-            setFacing(tile, now);
-
+            recordTheTurn(tile, now);
             moveOntoFacingCopy(running, locomotive, tile, now);
 
             return tile;
         }
 
         return null;
+    }
+
+    /** Writes a turn the railway made, which is no edit for the editor to announce (FR-345). */
+    private void recordTheTurn(TileKey tile, Side facing)
+    {
+        final int before = owner.changes.get();
+        setFacing(tile, facing);
+        owner.changes.set(before);
     }
 
     /**

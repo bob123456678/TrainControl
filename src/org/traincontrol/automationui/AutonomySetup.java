@@ -169,8 +169,11 @@ public final class AutonomySetup
         return host.write(() ->
         {
             AutonomySession s = editable();
+            final int before = s.changes.get();
             T answered = write.apply(s);
             s.programWrote |= s.isDirty();
+            // Told to the window at the program's save, not by a gesture going on meanwhile (FR-345)
+            s.changes.set(before);
             return answered;
         });
     }
@@ -622,8 +625,7 @@ public final class AutonomySetup
             {
                 List<TileKey> blockers = new ArrayList<>();
                 for (String name : stations) blockers.add(find(s, name));
-                s.getStore().setBlockingPoints(tile(s), blockers);
-                s.touched();
+                s.stations().setBlockingPoints(tile(s), blockers);
             });
         }
 

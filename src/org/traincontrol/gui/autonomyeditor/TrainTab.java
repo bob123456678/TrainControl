@@ -258,7 +258,8 @@ final class TrainTab extends StationWindowBase.RoomyPanel
             {
                 facing.add(choice("train.facing." + side.name(), I18n.t("autosetup.ui.facing" + side.name()), group,
                     facts.isTicked(side), !readOnly && facts.facings.size() > 1,
-                    () -> editor.tileMenus.chooseFacing(window.tile, side)));
+                    // Said whatever was written, as `AutonomyEditorPanel.radio` does
+                    () -> { editor.tileMenus.chooseFacing(window.tile, side); editor.placementChanged(null); }));
             }
         }
         else
@@ -433,7 +434,7 @@ final class TrainTab extends StationWindowBase.RoomyPanel
         }
         else
         {
-            window.act(() -> { editor.setActive(standing, on); return true; });
+            window.act(() -> { editor.setActive(standing, on); editor.refresh(); return true; });
         }
 
         window.reload();
