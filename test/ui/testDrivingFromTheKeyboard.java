@@ -819,6 +819,78 @@ public class testDrivingFromTheKeyboard
             "Turn Off All Functions did not tell the railway: " + wire.since(mark));
     }
 
+    /**
+     * Turn On All Lights lights the mapped trains when a key was cleared, and the menu items grayed for it come back
+     * (OB-641); they come back too when Turn Off All Functions fails.
+     *
+     * MUTATION: in `turnOnLightsMenuItemActionPerformed`, take out `if (l != null)`, and no light goes on; in
+     * `workOnLocomotives`, end the work outside the `finally`, and the failure leaves the items gray.
+     */
+    @Test
+    public void testTheLightsGoOnPastAClearedKeyAndTheItemsComeBack() throws Exception
+    {
+        AbstractButton[] waiting = {(AbstractButton) field0("syncMenuItem"), (AbstractButton) field0("turnOnLightsMenuItem"),
+            (AbstractButton) field0("turnOffFunctionsMenuItem"), (AbstractButton) field0("syncFullLocStateMenuItem")};
+        final Object real = field0("model");
+        final JButton cleared = letters().get(twoKey);
+
+        // Cleared as Delete clears it
+        Keys.press(keyboard(), twoKey);
+        Keys.press(keyboard(), KeyEvent.VK_DELETE);
+
+        try
+        {
+            assertTrue(waitFor(() -> ui.getButtonLocomotive(cleared) == null), "precondition: Delete did not"
+                + " clear the key");
+
+            int mark = wire.mark();
+
+            SwingUtilities.invokeLater(waiting[1]::doClick);
+
+            assertTrue(Components.waitFor(() -> one.getF(0) && lastFunction(mark, one, 0) == 1, WAIT * 4),
+                "Turn On All Lights lit nothing with a key cleared: " + wire.since(mark));
+            assertTrue(waitFor(() -> lit(waiting)), "the menu items are still gray after Turn On All Lights");
+
+            Reflect.set(TrainControlUI.class, ui, "model", java.lang.reflect.Proxy.newProxyInstance(
+                getClass().getClassLoader(), new Class<?>[] {org.traincontrol.model.ViewListener.class}, (proxy, method, args) ->
+                {
+                    if (method.getName().equals("allFunctionsOff")) throw new IllegalStateException("as a failure would");
+
+                    return method.invoke(real, args);
+                }));
+
+            Thread failing = Components.onTheEventThread(() ->
+            {
+                java.util.Set<Thread> before = Thread.getAllStackTraces().keySet();
+                waiting[2].doClick();
+                for (Thread each : Thread.getAllStackTraces().keySet()) if (!before.contains(each)) return each;
+                return null;
+            });
+
+            if (failing != null) failing.join(WAIT);
+
+            assertTrue(waitFor(() -> lit(waiting)), "the menu items are still gray after a failed Turn Off All Functions");
+        }
+        finally
+        {
+            Reflect.set(TrainControlUI.class, ui, "model", real);
+            put(twoKey, two);
+        }
+    }
+
+    /** Whether every one of these is offered. */
+    private static boolean lit(AbstractButton[] items)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            boolean all = true;
+
+            for (AbstractButton each : items) all &= each.isEnabled();
+
+            return all;
+        });
+    }
+
     // The accessory keyboard
 
     /**

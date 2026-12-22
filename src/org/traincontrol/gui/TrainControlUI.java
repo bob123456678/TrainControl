@@ -14046,51 +14046,40 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }//GEN-LAST:event_viewDatabaseMenuItemActionPerformed
 
     private void turnOnLightsMenuItemActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_turnOnLightsMenuItemActionPerformed
-        javax.swing.SwingUtilities.invokeLater(() ->
+        List<String> locs = new ArrayList<>();
+
+        for (Map<JButton, Locomotive> m : this.locMapping)
         {
-            setLocomotiveWorkInFlight(true);
-
-            new Thread(() ->
+            for (Locomotive l : m.values())
             {
-                List<String> locs = new ArrayList<>();
+                // A cleared key keeps its place, holding nothing (OB-641)
+                if (l != null) locs.add(l.getName());
+            }
+        }
 
-                for (Map<JButton, Locomotive> m : this.locMapping)
-                {
-                    for (Locomotive l : m.values())
-                    {
-                        locs.add(l.getName());
-                    }
-                }
-
-                this.model.lightsOn(locs);
-
-                // Back on the event thread; these keep their greyout, unlike the sibling above, because they are quick
-                // model calls and a modal window would be worse than the wait.
-                javax.swing.SwingUtilities.invokeLater(() ->
-                {
-                    setLocomotiveWorkInFlight(false);
-                });
-
-            }).start();
-        });
+        workOnLocomotives(() -> this.model.lightsOn(locs));
     }//GEN-LAST:event_turnOnLightsMenuItemActionPerformed
 
-    private void turnOffFunctionsMenuItemActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_turnOffFunctionsMenuItemActionPerformed
-        javax.swing.SwingUtilities.invokeLater(() -> 
-        {
-            setLocomotiveWorkInFlight(true);
-            
-            new Thread(() ->
-            {
-                this.model.allFunctionsOff();
+    /** Runs `work`, a quick model call, on its own thread; the items it would collide with gray until it ends or throws. */
+    private void workOnLocomotives(Runnable work)
+    {
+        setLocomotiveWorkInFlight(true);
 
-                // Back on the event thread, with the greyout kept, as above.
-                javax.swing.SwingUtilities.invokeLater(() ->
-                {
-                    setLocomotiveWorkInFlight(false);
-                });
-            }).start();
-        });
+        new Thread(() ->
+        {
+            try
+            {
+                work.run();
+            }
+            finally
+            {
+                SwingUtilities.invokeLater(() -> setLocomotiveWorkInFlight(false));
+            }
+        }).start();
+    }
+
+    private void turnOffFunctionsMenuItemActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_turnOffFunctionsMenuItemActionPerformed
+        workOnLocomotives(this.model::allFunctionsOff);
     }//GEN-LAST:event_turnOffFunctionsMenuItemActionPerformed
 
     /**
