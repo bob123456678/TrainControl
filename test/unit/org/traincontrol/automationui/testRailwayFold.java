@@ -186,6 +186,60 @@ public class testRailwayFold
         }
     }
 
+    /** A timetable of one entry for each road of one leg, delayed by its place in the list unless given as "road+delay". */
+    private static JSONArray timetable(String... roads)
+    {
+        JSONArray table = new JSONArray();
+
+        for (String road : roads)
+        {
+            String[] parts = road.split("[+]");
+            table.put(new JSONObject().put("loc", "ICE").put("secondsToNext", parts.length > 1 ? parts[1] : "0")
+                .put("path", new JSONArray().put(new JSONObject().put("start", parts[0]).put("end", "end of " + parts[0]))));
+        }
+
+        return table;
+    }
+
+    /**
+     * After a square moved, an entry taken out of the railway's timetable or changed there is so in the setup's, in the
+     * names the setup has for its road (OB-659); a timetable the setup's cannot be matched with is left alone.
+     *
+     * MUTATION: in `takeTheTimetableInTheSetupsNames`, take the road from `entry`, or leave out the test of
+     * the lengths or of the roads.
+     */
+    @Test
+    public void testATimetableChangedAfterASquareMovedIsFoldedInTheSetupsNames() throws Exception
+    {
+        JSONArray built = timetable("a", "b", "a");
+        JSONArray three = timetable("A", "B", "A");
+
+        Object[][] cases = {
+            {"an entry deleted", built, three, timetable("a", "a+5"), timetable("A", "A+5")},
+            {"a delay changed", built, three, timetable("a", "b+5", "a"), timetable("A", "B+5", "A")},
+            {"cleared", built, three, timetable(), timetable()},
+            {"cleared, the setup's not as built", built, timetable("A"), timetable(), timetable()},
+            {"an entry captured", built, three, timetable("a", "b", "a", "b"), three},
+            {"an entry deleted and one captured", built, three, timetable("a", "a", "c"), timetable("A", "A")},
+            {"the setup's not as built", built, timetable("A"), timetable("a", "b"), timetable("A")},
+            {"no record as built", null, three, timetable(), three},
+        };
+
+        for (Object[] each : cases)
+        {
+            AutonomySession session = theIceOnWest();
+            JSONObject asBuilt = each[1] == null ? null : new JSONObject().put("timetable", each[1]);
+
+            session.fold().setGlobal("timetable", new JSONArray(each[2].toString()));
+            session.moveTile(new TileKey("line", 7, 1), new TileKey("line", 7, 0));
+            session.fold().captureFromLayout(new JSONObject(theRailwaysIceOnEast()).put("timetable", each[3]).toString(),
+                "Trains", asBuilt);
+
+            assertTrue(new JSONArray(session.fold().getGlobal("timetable")).similar(each[4]), each[0] + ": "
+                + session.fold().getGlobal("timetable"));
+        }
+    }
+
     /**
      * Only a setting the railway changed since it was built is taken: the setup's own newer one stays.
      *

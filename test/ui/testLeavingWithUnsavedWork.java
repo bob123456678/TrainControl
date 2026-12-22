@@ -1624,6 +1624,121 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         support.WindowRailway.closeEditor(ui, editor.window);
     }
 
+    /** The timetable's entries by delay and by the squares they start and end on, which a move of the track changes. */
+    private static List<String> entriesOf(org.traincontrol.automation.Layout railway)
+    {
+        final List<String> entries = new ArrayList<>();
+
+        for (org.traincontrol.automation.TimetablePath entry : railway.getTimetable())
+        {
+            entries.add(entry.getSecondsToNext() + (entry.isRunnable() ? " " + entry.getStart().getSquare() + " to "
+                + entry.getEnd().getSquare() : " cannot run: " + entry.getStartName() + " to " + entry.getEndName()));
+        }
+
+        return entries;
+    }
+
+    /** Clear Timetable, or Delete Entry or Change Delay on the second row, answered. */
+    private void changeTheTimetable(String door) throws Exception
+    {
+        final javax.swing.JTable table = support.WindowField.of(ui, "timetable");
+
+        try (Answering answering = Answering.start(message -> door.equals("delay") ? Answering.type("9")
+            : Answering.press(I18n.t("ui.yes"))))
+        {
+            SwingUtilities.invokeLater(() ->
+            {
+                final java.awt.Rectangle row = table.getCellRect(1, 1, true);
+                final java.awt.event.MouseEvent onIt = new java.awt.event.MouseEvent(table,
+                    java.awt.event.MouseEvent.MOUSE_RELEASED, System.currentTimeMillis(), 0, row.x + 1, (int) row.getCenterY(), 1,
+                    true, java.awt.event.MouseEvent.BUTTON3);
+
+                if (door.equals("clear")) ui.timetableTab().clearTimetable();
+                else if (door.equals("delete")) ui.timetableTab().deleteTimetableEntry(onIt);
+                else ui.timetableTab().updateTimetableDelay(onIt);
+            });
+
+            assertTrue(answering.awaitAsked(1, 10000), "precondition: " + door + " asked nothing");
+            assertTrue(Components.waitFor(() -> door.equals("delay")
+                ? model.getAutoLayout().getTimetable().get(1).getSecondsToNext() == 9000
+                : model.getAutoLayout().getTimetable().size() == (door.equals("clear") ? 0 : 2), 10000),
+                "precondition: " + door + " changed nothing");
+        }
+
+        Components.settle();
+    }
+
+    /**
+     * Clear Timetable, Delete Entry and Change Delay on the main window outlive each way out of a track editor that deleted
+     * a square or shifted the rows, on the railway and on disk, each entry left between the squares it ran between (OB-659).
+     *
+     * MUTATION: in `RailwayFold.captureTheRailwaysSettings`, leave the timetable out under `squaresMoved`.
+     */
+    @Test(timeOut = 280000)
+    public void testATimetableChangeOutlivesATrackEditorThatChangedSquares() throws Exception
+    {
+        final List<String> faults = new ArrayList<>();
+
+        for (String way : new String[] {"Cancel, deleted", "Cancel, shifted", "Save, deleted", "Save, shifted",
+            "layout.ui.switchDiscard, deleted", "layout.ui.switchSave, shifted"})
+        {
+            for (String door : new String[] {"clear", "delete", "delay"})
+            {
+                final org.traincontrol.automation.Layout railway = model.getAutoLayout();
+                final List<org.traincontrol.automation.TimetablePath> entries = new ArrayList<>();
+
+                for (org.traincontrol.automation.Edge edge : railway.getEdges())
+                {
+                    // Below the row shifted in, so its track stays whole
+                    if (entries.size() == 3 || !belowTheShift(edge.getStart()) || !belowTheShift(edge.getEnd())) continue;
+
+                    entries.add(new org.traincontrol.automation.TimetablePath(model.getLocByName(model.getLocList().get(0)),
+                        Collections.singletonList(edge), 0));
+                    entries.get(entries.size() - 1).setSecondsToNext(1000 * entries.size());
+                }
+
+                assertEquals(entries.size(), 3, "precondition: too few edges for a timetable");
+                railway.setTimetable(entries);
+                ui.timetableTab().repaintTimetable();
+                assertTrue(Components.waitFor(() -> support.WindowField.<javax.swing.JTable>of(ui, "timetable").getRowCount() == 3,
+                    10000), "precondition: the tab does not show the timetable");
+
+                final Watched editor = editPage(MAIN, false);
+                final boolean first = !way.equals("Cancel, shifted");
+
+                if (first) changeTheSquares(editor, way.split(", ")[1]);
+                changeTheTimetable(door);
+
+                // The rows a Cancel shifts back are shifted after this
+                final List<String> wanted = entriesOf(railway);
+
+                if (!first) changeTheSquares(editor, way.split(", ")[1]);
+
+                leaveTheTrackEditor(editor, way.split(", ")[0]);
+                Components.settle();
+
+                final org.traincontrol.automationui.AutonomyCompanionStore disk = theSetupOnDisk().getStore();
+                final org.json.JSONArray stored = disk.getConfiguration(disk.getActiveConfiguration()).getJSONObject("globals")
+                    .getJSONArray("timetable");
+
+                if (!entriesOf(model.getAutoLayout()).equals(wanted)) faults.add(way + ", " + door + ": the railway has "
+                    + entriesOf(model.getAutoLayout()) + ", not " + wanted);
+                if (!stored.similar(new org.json.JSONObject(model.getAutoLayout().toJSON()).getJSONArray("timetable"))
+                    || stored.length() != wanted.size()) faults.add(way + ", " + door + ": on disk " + stored);
+            }
+        }
+
+        assertEquals(String.join("; ", faults), "", "the timetable changed with squares changed in the track editor");
+    }
+
+    private static boolean belowTheShift(org.traincontrol.automation.Point point)
+    {
+        final TileKey square = point.getSquare() == null ? null
+            : org.traincontrol.automationui.AutonomyCompanionStore.parseTileKey(point.getSquare());
+
+        return square != null && MAIN.equals(square.getPage()) && square.getY() > 2;
+    }
+
     /**
      * A pause and a going from a train's card, and every setting moved on the Auto tab, with the track editor open outlive
      * each way out of it after a square was deleted, moved or shifted: on the train, the railway and disk (OB-657).

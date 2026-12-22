@@ -338,8 +338,12 @@ public final class RailwayFold
         {
             if (asBuilt != null && asBuilt.has(key) && sameSetting(asBuilt.get(key), now.get(key))) continue;
 
-            // Not the timetable while pages are stale: the railway still has the old Point names.
-            if ((owner.pagesStale || owner.squaresMoved) && "timetable".equals(key)) continue;
+            // While pages are stale the railway still has the old Point names
+            if ((owner.pagesStale || owner.squaresMoved) && "timetable".equals(key))
+            {
+                changed |= takeTheTimetableInTheSetupsNames(now.getJSONArray(key), asBuilt, globals);
+                continue;
+            }
 
             changed = true;
 
@@ -386,6 +390,33 @@ public final class RailwayFold
 
         // Only a real change: a read's fold must not make the next configuration step rebuild the railway
         if (changed) owner.noteEdited();
+    }
+
+    /** Folds what was deleted or changed in the railway's timetable, each road as the setup names it (OB-659), if it can. */
+    private static boolean takeTheTimetableInTheSetupsNames(JSONArray now, JSONObject asBuilt, JSONObject globals)
+    {
+        JSONArray built = asBuilt == null ? null : asBuilt.optJSONArray("timetable");
+        JSONArray setup = globals.optJSONArray("timetable");
+
+        // Matched by place in the timetable as built; an emptied one names nothing
+        if (built == null || now.length() > 0 && (setup == null || setup.length() != built.length())) return false;
+
+        JSONArray table = new JSONArray();
+
+        // What is left over was captured since, and is known in the old names only
+        for (int at = 0; at < built.length() && table.length() < now.length(); at++)
+        {
+            JSONObject entry = now.getJSONObject(table.length());
+
+            if (sameSetting(built.getJSONObject(at).get("path"), entry.get("path")))
+            {
+                table.put(new JSONObject(entry.toString()).put("path", setup.getJSONObject(at).get("path")));
+            }
+        }
+
+        globals.put("timetable", table);
+
+        return true;
     }
 
     /**
