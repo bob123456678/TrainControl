@@ -748,10 +748,90 @@ public class testAFailedDispatchSaysWhichKindItWas
         }
     }
 
+    /**
+     * A dispatch accepted as the train's trip ends, once that trip is off the list of trains under way, keeps its own
+     * claim (FR-344): without it, the train is taken for a deleted one at its hand-over.
+     *
+     * MUTATION: in `Journeys.endTrip`, `owner.trips.remove(loc);`.
+     */
+    @Test
+    public void testADispatchAcceptedAsATripEndsKeepsItsClaim() throws Exception
+    {
+        aDispatchAsATripEnds(false, 1590);
+    }
+
+    /** Sends the train again, on another thread, the moment its trip is off that list by an arrival or a failure. */
+    private static void aDispatchAsATripEnds(boolean fails, int sensor) throws Exception
+    {
+        String what = fails ? "a failure: " : "an arrival: ";
+        Two two = new Two("NX", sensor);
+        RuntimeException failure = new IllegalStateException("deliberate");
+        List<Edge> next = fails ? two.path : Collections.singletonList(two.onward("NX_NEXT", sensor + 3));
+        Boolean[] claimed = {null}, went = {null};
+        Thread second = new Thread(() -> went[0] = two.layout.executePath(next, two.train, 40, null), "next-dispatch");
+
+        second.setDaemon(true);
+        two.underWay().removed = () ->
+        {
+            if (second.getState() != Thread.State.NEW) return;
+
+            second.start();
+            claimed[0] = support.Settle.until(() -> support.Trips.isClaimed(two.layout, two.train), 10000);
+        };
+        two.train.setCallback(Layout.CB_ROUTE_START, l ->
+        {
+            if (fails && Thread.currentThread() != second) throw failure;
+        });
+
+        try
+        {
+            two.layout.executePath(two.path, two.train, 40, null);
+            assertFalse(fails, what + "it never reached the caller");
+        }
+        catch (IllegalStateException thrown)
+        {
+            assertSame(thrown, failure, what + "another failure reached the caller");
+        }
+
+        second.join(20000);
+        assertEquals(claimed[0], Boolean.TRUE, what + "precondition: whether the next dispatch claimed its route " + tail());
+        assertEquals(went[0], Boolean.TRUE, what + "the next dispatch's answer");
+        assertSame(next.get(0).getEnd().getCurrentLocomotive(), two.train, what + "the train, sent again as its trip"
+            + " ended, was taken off the railway");
+    }
+
     /** What a claim does at a log line, given its key and the train being dispatched by this thread's innermost lock. */
     private interface AtALogLine
     {
         void said(String key, Locomotive on) throws Throwable;
+    }
+
+    /** The trains under way, with what is done before one is added or removed, and once one is removed. */
+    private static final class UnderWay extends java.util.concurrent.ConcurrentHashMap<Locomotive, List<Edge>>
+    {
+        private static final long serialVersionUID = 1L;
+
+        volatile Runnable adding = () -> { }, removing = () -> { }, removed = () -> { };
+
+        @Override
+        public List<Edge> put(Locomotive train, List<Edge> path)
+        {
+            adding.run();
+
+            return super.put(train, path);
+        }
+
+        @Override
+        public List<Edge> remove(Object train)
+        {
+            removing.run();
+
+            List<Edge> path = super.remove(train);
+
+            removed.run();
+
+            return path;
+        }
     }
 
     /** Two trains whose one-edge routes, over a switch, end at the same station and shut each other out. */
@@ -787,6 +867,27 @@ public class testAFailedDispatchSaysWhichKindItWas
             layout.getPoint(points[0]).setLocomotive(train);
             layout.getPoint(points[1]).setLocomotive(other);
             path = Collections.singletonList(edge);
+        }
+
+        /** An edge on from the station they share to a new one. */
+        Edge onward(String to, int sensor) throws Exception
+        {
+            MarklinFeedback at = model.newFeedback(sensor, null);
+
+            model.setFeedbackState(at.getName(), false);
+            layout.createPoint(to, true, at.getName());
+
+            return layout.createEdge(edge.getEnd().getName(), to);
+        }
+
+        /** The railway's list of trains under way, from now on one that can be hooked. */
+        UnderWay underWay() throws Exception
+        {
+            UnderWay hooked = new UnderWay();
+
+            support.Reflect.set(Layout.class, layout, "activeLocomotives", hooked);
+
+            return hooked;
         }
 
         /** Runs this before each line the railway logs by key. */

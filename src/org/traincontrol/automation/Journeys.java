@@ -498,7 +498,8 @@ public final class Journeys
         if (held != null && held != mine) return;
 
         owner.activeLocomotives.remove(loc);
-        owner.trips.remove(loc);
+        // Not by train alone: once off that list, another dispatch may have claimed it.
+        owner.trips.remove(loc, mine);
     }
 
     /**
