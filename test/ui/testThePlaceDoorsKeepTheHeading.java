@@ -420,6 +420,23 @@ public class testThePlaceDoorsKeepTheHeading
     @Test(timeOut = 200000)
     public void testAnEditMadeWhileTheTailQuestionWaitsStaysUnsaved() throws Exception
     {
+        assertAnEditStaysUnsavedWhileTheTailWaits(false);
+    }
+
+    /**
+     * The same where the tail question waits inside another press's gesture: Unavailable While's red X, pressed before the
+     * placement was finished and answered No (FR-345).
+     *
+     * MUTATION: in `AutonomyEditorPanel.gesture`, announce whether an editor is open or not, and this fails.
+     */
+    @Test(timeOut = 200000)
+    public void testAnEditMadeWhileTheTailQuestionWaitsUnderAPressStaysUnsaved() throws Exception
+    {
+        assertAnEditStaysUnsavedWhileTheTailWaits(true);
+    }
+
+    private static void assertAnEditStaysUnsavedWhileTheTailWaits(boolean underAPress) throws Exception
+    {
         final TileKey tunnel = squareNamed(session, "Tunnel");
         final java.lang.reflect.Field armed = Reflect.field(TailCrossedPrompt.class, "armed");
         final org.json.JSONObject asFound = Components.onTheEventThread(() -> session.edits().snapshotSetup());
@@ -431,6 +448,7 @@ public class testThePlaceDoorsKeepTheHeading
             Components.onTheEventThread(() ->
             {
                 session.trains().clearEveryPlacement();
+                session.stations().setBlockingPoints(tunnel, java.util.Collections.singletonList(mainB));
                 session.save();
                 return null;
             });
@@ -438,7 +456,29 @@ public class testThePlaceDoorsKeepTheHeading
             TailCrossedPrompt.answerForTests(null);
 
             Components.onTheEventThread(() -> ui.stationSettingsItem(tunnel));
-            support.StationDoors.pickTrain(support.StationDoors.openTrain(Reflect.liveSetupPanel(ui), tunnel), HIS_TRAIN);
+
+            final AutonomyEditorPanel diagram = Reflect.liveSetupPanel(ui);
+            final java.awt.Window window = support.StationDoors.openTrain(diagram, tunnel);
+
+            if (!underAPress) support.StationDoors.pickTrain(window, HIS_TRAIN);
+            // The X, pressed as the train is placed, is answered No once the tail question waits on top of its own
+            else try (support.Answering answering = support.Answering.start(message ->
+            {
+                Components.waitFor(() -> Components.onTheEventThread(() -> armed.get(null)) != null, 20000);
+                return support.Answering.pressAt(1);
+            }))
+            {
+                Components.onTheEventThread(() ->
+                {
+                    SwingUtilities.invokeLater(support.StationDoors.part(window, "station.unavailableReset",
+                        javax.swing.AbstractButton.class)::doClick);
+                    return Reflect.call(AutonomyEditorPanel.class, diagram, "pressedFrom", window,
+                        (Runnable) () -> Reflect.call(AutonomyEditorPanel.class, diagram, "placeLocomotive", tunnel, HIS_TRAIN));
+                });
+                Components.waitFor(() -> Components.onTheEventThread(() -> armed.get(null)) != null, 30000);
+                Components.settle();
+            }
+            assertEquals(Reflect.get(AutonomyEditorPanel.class, diagram, "inGesture"), underAPress, "precondition");
 
             final Object pick = Components.onTheEventThread(() -> armed.get(null));
 

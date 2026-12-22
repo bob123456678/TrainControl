@@ -2276,7 +2276,8 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         {
             inGesture = outer;
             unsaid = changesSaid.get() != session.changesSoFar();
-            if (unsaid) placementChanged(null);
+            // The track diagram says and saves nothing while an editor holds the setup: the edits are the editor's
+            if (unsaid && !(menuOnly && parentWindow() != null && parentWindow().isLayoutEditorOpen())) placementChanged(null);
         }
         return unsaid;
     }
