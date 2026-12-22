@@ -153,7 +153,7 @@ public class testRailwayFold
     }
 
     /**
-     * The settings the railway changed are folded all the same (OB-657), but not the timetable, which names stations.
+     * The settings the railway changed are folded all the same (OB-657).  The timetable has its own claim below.
      *
      * MUTATION: in `capture`, leave out `captureTheRailwaysSettings`, and this fails; so it does with `!placementsOnly`
      * left out, as a setup newer than its railway would then take every setting.
