@@ -55,6 +55,32 @@ public class testTimetableRun
     }
 
     /**
+     * An entry's delay is the time since the entry before it set off, and none where that one has not run since Restart
+     * Timetable or a Graceful Stop: its time is 0, and the gap would be counted from 1970 (OB-638).
+     *
+     * MUTATION: drop the `isExecuted()` in TimetableRun.addTimetableEntry, and this fails.
+     */
+    @Test
+    public void testNoDelayIsRecordedAfterAnEntryThatHasNotRun() throws Exception
+    {
+        Layout railway = recording();
+        List<Edge> path = Collections.singletonList(railway.getEdge("A", "B"));
+
+        railway.timetable().addTimetableEntry(train("Ten"), path);
+        railway.getTimetable().get(0).setExecutionTime(System.currentTimeMillis() - 7000);
+        railway.timetable().addTimetableEntry(train("Eleven"), path);
+
+        long gap = railway.getTimetable().get(1).getSecondsToNext();
+
+        assertTrue(gap >= 7000 && gap < 60000, "the time since the entry before it was not recorded: " + gap);
+
+        railway.resetTimetable();
+        railway.timetable().addTimetableEntry(train("Twelve"), path);
+
+        assertEquals(railway.getTimetable().get(2).getSecondsToNext(), 0, "a delay counted from an entry that has not run");
+    }
+
+    /**
      * Whether the arrival turned the train is written on the newest entry for that train and path, not an older one.
      *
      * MUTATION: in TimetableRun.answerTheEntryRecorded, walk the timetable from its first entry, and this fails.

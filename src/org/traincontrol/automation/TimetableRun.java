@@ -42,8 +42,9 @@ public final class TimetableRun
                     TimetablePath second = owner.timetable.get(owner.timetable.size() - 1);
                     TimetablePath first = owner.timetable.get(owner.timetable.size() - 2);
 
-                    // Stored on the later entry: the field is the delay BEFORE that entry runs.
-                    second.setSecondsToNext(second.getExecutionTime() - first.getExecutionTime());
+                    // Stored on the later entry: the field is the delay BEFORE that entry runs.  None after an entry
+                    // that has not run, whose time is 0 (OB-638).
+                    if (first.isExecuted()) second.setSecondsToNext(second.getExecutionTime() - first.getExecutionTime());
                 }
 
                 return true;
