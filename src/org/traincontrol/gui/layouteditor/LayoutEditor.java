@@ -3944,6 +3944,8 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         // Nobody points at the old page now (OB-198).
         autonomyHover = null;
 
+        final boolean unsaved = hasUnsavedWork();
+
         if (!settleUnsavedWork(pageAction != null
             ? "layout.ui.confirmPageActionWithUnsavedWork" : "layout.ui.confirmSwitchWithUnsavedWork")) return;
 
@@ -3975,8 +3977,10 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             return;
         }
 
-        // Both halves of the edit, or neither
-        undoPoint.undoAutonomyEdits();
+        // Both halves of the edit, or neither, but not what Save has just written (OB-663).  Asked nothing puts back too:
+        // the undo history is capped, so with all of it undone the setup may still differ.
+        if (unsaved && !this.settledByDiscarding) undoPoint.forget();
+        else undoPoint.undoAutonomyEdits();
 
         changingPage = true;
 

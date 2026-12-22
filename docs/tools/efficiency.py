@@ -481,7 +481,7 @@ def main():
     ap.add_argument("--to", dest="end")
     ap.add_argument("--append", action="store_true")
     ap.add_argument("--root", action="append", default=[], help="another folder whose turns count as TrainControl work")
-    ap.add_argument("--dev", help="the development branch (default dev, else origin/dev)")
+    ap.add_argument("--dev", help="the development branch (default origin/dev, else dev)")
     ap.add_argument("--projects", default=os.path.join(os.path.expanduser("~"), ".claude", "projects"))
     ap.add_argument("--selftest", action="store_true")
     a = ap.parse_args()
@@ -497,7 +497,7 @@ def main():
     version = tuple(int(x) for x in a.release.split("."))
     tags = dict(release_tags())
     exists = lambda r: subprocess.run(("git", "rev-parse", "-q", "--verify", r), stdout=subprocess.DEVNULL).returncode == 0
-    dev = a.dev or next(r for r in ("dev", "origin/dev", "HEAD") if exists(r))
+    dev = a.dev or next(r for r in ("origin/dev", "dev", "HEAD") if exists(r))
     earlier = [t for v, t in sorted(tags.items()) if v < version]
 
     from_label, start, base = bound(a.start, dev, earlier[-1] if earlier else None)

@@ -466,6 +466,7 @@ public final class DiagramTrainKeys
         // Forgotten only once written, so a turn that never reached the graph is put back.
         Map<String, String> turnedRound = built.journeys().takeReversalsOnArrival();
         boolean wrote = false;
+        final boolean unsaved = session != null && session.isDirty();
 
         try
         {
@@ -491,7 +492,7 @@ public final class DiagramTrainKeys
                 }
 
                 // Saved with an editor open, as a followed turn is: the railway's, not the editor's work to ask about
-                if (wrote && ui.isLayoutEditorOpen()) session.saveWithoutReconciling();
+                if (wrote && ui.isLayoutEditorOpen()) session.saveWithoutReconciling(unsaved);
             }
         }
         catch (java.io.IOException notSaved)
