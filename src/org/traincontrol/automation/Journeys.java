@@ -645,9 +645,10 @@ public final class Journeys
             }
             catch (RuntimeException | Error e)
             {
-                final boolean underWay = owner.trips.get(loc) == mine && !mine.claimed;
+                final Trip held = owner.trips.get(loc);
+                final boolean underWay = held == mine && !mine.claimed;
                 // Nothing held, and the train is out on another dispatch's route: its trip and speed are not touched.
-                if (mine.unrunAt == null && !underWay && owner.runs().isAlreadyUnderway(loc))
+                if (mine.unrunAt == null && held != null && held != mine)
                 {
                     owner.stopLocomotives();
                     owner.runs().logFailure(e);

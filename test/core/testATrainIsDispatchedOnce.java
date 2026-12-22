@@ -3364,7 +3364,8 @@ public class testATrainIsDispatchedOnce
      * journeys second, or a check straddling the hand-over would see the train in neither.  Held exactly: X at the
      * first statement of its hand-over.
      *
-     * MUTATION: read the journeys before the claims again, and this fails.
+     * MUTATION: read the journeys before the claims again, and this fails.  Or: in `Journeys.executePathInternal`, fill
+     * `mine.milestones` after `activeLocomotives.put`.
      */
     @Test
     public void testTheSensorRuleSeesATrainHandingOver() throws Exception
@@ -3514,6 +3515,7 @@ public class testATrainIsDispatchedOnce
         volatile Thread checker;
         volatile boolean fired;
         volatile boolean claimedAtThePut;
+        volatile boolean milestonesAtThePut;
 
         final java.util.concurrent.CountDownLatch letGo = new java.util.concurrent.CountDownLatch(1);
 
@@ -3542,7 +3544,7 @@ public class testATrainIsDispatchedOnce
                 + " never reached its hand-over from claim to journey");
         }
 
-        /** Lets the hand-over finish, which must have written the journey while the claim still stood. */
+        /** Lets the hand-over finish, which must have written the journey while the claim still stood, its milestones first. */
         void finish()
         {
             letGo.countDown();
@@ -3550,12 +3552,18 @@ public class testATrainIsDispatchedOnce
             assertTrue(until(() -> !support.Trips.isClaimed(rail, holding), 10000), "the hand-over never finished");
             assertTrue(claimedAtThePut, "the claim was dropped before the journey was written, so a reader between the two"
                 + " finds the train in neither");
+            assertTrue(milestonesAtThePut, "the journey was written before its milestones, so a reader between the two finds"
+                + " a train under way that has reached nothing, not even its start");
         }
 
         @Override
         public List<Edge> put(Locomotive key, List<Edge> value)
         {
-            if (key == holding) claimedAtThePut = support.Trips.isClaimed(rail, key);
+            if (key == holding)
+            {
+                claimedAtThePut = support.Trips.isClaimed(rail, key);
+                milestonesAtThePut = rail.getReachedMilestones(key) != null;
+            }
 
             return super.put(key, value);
         }

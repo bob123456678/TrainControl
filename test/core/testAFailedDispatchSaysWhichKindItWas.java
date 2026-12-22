@@ -800,6 +800,105 @@ public class testAFailedDispatchSaysWhichKindItWas
             + " ended, was taken off the railway");
     }
 
+    /**
+     * A train a program deletes at its hand-over, once the deletion has looked for it among the trains under way, never
+     * sets off: its trip went first, so the hand-over finds none (FR-344).
+     *
+     * MUTATION: in `Layout.locDeleted`, take the train off `activeLocomotives` before `trips`.
+     */
+    @Test
+    public void testATrainDeletedAtItsHandOverNeverSetsOff() throws Exception
+    {
+        Two two = new Two("HO", 1600);
+        CountDownLatch looked = new CountDownLatch(1), setOff = new CountDownLatch(1);
+        Thread sending = Thread.currentThread();
+        Thread program = new Thread(() -> two.layout.locDeleted(two.train), "program");
+        UnderWay underWay = two.underWay();
+        Boolean[] handedOver = {null};
+
+        program.setDaemon(true);
+        two.train.setCallback(Layout.CB_ROUTE_START, l -> setOff.countDown());
+        underWay.adding = () ->
+        {
+            program.start();
+            await(looked);
+        };
+        underWay.removed = () ->
+        {
+            if (Thread.currentThread() != program) return;
+
+            looked.countDown();
+
+            // Held up by the deletion's monitor once it has asked for its trip, or gone on without needing it
+            handedOver[0] = support.Settle.until(() -> underWay.containsKey(two.train)
+                && (sending.getState() == Thread.State.BLOCKED || setOff.getCount() == 0), 10000);
+        };
+
+        two.layout.executePath(two.path, two.train, 40, null);
+        program.join(20000);
+
+        assertEquals(handedOver[0], Boolean.TRUE, "precondition: whether the train was handed over inside its deletion");
+        assertEquals(setOff.getCount(), 1, "a train deleted at its hand-over set off");
+        assertFalse(two.layout.runs().isAlreadyUnderway(two.train), "the deleted train still counts as under way");
+        assertFalse(two.edge.isLockHeld(two.train), "its track is still held");
+        assertNull(two.layout.getLocomotiveLocation(two.train), "it still stands on the railway");
+    }
+
+    /**
+     * A trip that fails while a program is deleting its train, its trip gone and the train still among those under way,
+     * stops the train: no other dispatch has it.
+     *
+     * MUTATION: in `Journeys.executePath`, ask `isAlreadyUnderway` for the early rethrow, not whose trip there is.
+     */
+    @Test
+    public void testATripThatFailsAsItsTrainIsDeletedStopsIt() throws Exception
+    {
+        Two two = new Two("DL", 1603);
+        RuntimeException failure = new IllegalStateException("deliberate");
+        CountDownLatch half = new CountDownLatch(1), failed = new CountDownLatch(1);
+        Thread program = new Thread(() -> two.layout.locDeleted(two.train), "program");
+
+        program.setDaemon(true);
+        two.underWay().removing = () ->
+        {
+            if (Thread.currentThread() != program) return;
+
+            half.countDown();
+            await(failed);
+        };
+        two.train.setCallback(Layout.CB_ROUTE_START, l ->
+        {
+            two.train.setSpeed(30);
+            program.start();
+            await(half);
+            assertTrue(two.layout.runs().isAlreadyUnderway(two.train), "precondition: the train is no longer under way");
+            throw failure;
+        });
+
+        try
+        {
+            two.layout.executePath(two.path, two.train, 40, null);
+            fail("the failure never reached the caller");
+        }
+        catch (IllegalStateException thrown)
+        {
+            assertSame(thrown, failure, "another failure reached the caller");
+            assertEquals(half.getCount(), 0, "precondition: the deletion never began");
+            assertEquals(two.train.getSpeed(), 0, "the train drives on, though its trip failed");
+        }
+        finally
+        {
+            failed.countDown();
+            program.join(20000);
+        }
+    }
+
+    /** Waits for the latch, ten seconds at most. */
+    private static void await(CountDownLatch latch)
+    {
+        support.Settle.until(() -> latch.getCount() == 0, 10000);
+    }
+
     /** What a claim does at a log line, given its key and the train being dispatched by this thread's innermost lock. */
     private interface AtALogLine
     {
