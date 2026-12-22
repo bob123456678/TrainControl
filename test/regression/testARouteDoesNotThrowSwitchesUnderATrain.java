@@ -796,7 +796,7 @@ public class testARouteDoesNotThrowSwitchesUnderATrain
      * cannot pass.  Three legs, since an edge is released only once the train reaches the end of the one AFTER it, and
      * the assertions read the FIRST and LAST observation because clearance shows one leg late.
      *
-     * MUTATION: making `getActiveAccs` ignore `clearedEdges` fails the behind-the-train half only.
+     * MUTATION: making `getActiveAccs` ignore `Trip.cleared` fails the behind-the-train half only.
      */
     @Test
     public void testAnAccessoryBehindTheTrainIsStillSettable() throws Exception

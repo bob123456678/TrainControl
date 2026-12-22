@@ -10,7 +10,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
 import java.util.Set;
-import java.util.concurrent.ConcurrentHashMap;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /** How a train is driven along its route, and where it stands and faces once it has turned. */
@@ -665,7 +664,8 @@ public final class Journeys
                 {
                     hadItsPath = held.underWay && owner.activeLocomotives.containsKey(loc);
                     reached = owner.standingTrains().lastMilestone(loc);
-                    turnedThere = owner.turnedPartWay.remove(loc) == reached && reached != null;
+                    Trip trip = owner.trips.get(loc);
+                    turnedThere = reached != null && trip != null && trip.turnedAt == reached;
 
                     owner.activeLocomotives.remove(loc);
                     owner.locomotiveMilestones.remove(loc);
@@ -728,8 +728,8 @@ public final class Journeys
                         }
                     }
 
-                    owner.clearedEdges.remove(loc);
-                    owner.releasedEarly.remove(loc);
+                    // After the unlock, which reads what the trip gave back early.
+                    owner.trips.remove(loc);
                 }
 
                 // A route condition waiting on this sensor would wait forever; updatePendingS88 notifies any waiter.
@@ -885,8 +885,7 @@ public final class Journeys
             {                
                 // CopyOnWriteArrayList: only appended to and read by the UI, so reads iterate a snapshot with no lock.
                 owner.locomotiveMilestones.put(loc, new CopyOnWriteArrayList<>(Collections.singletonList(start)));
-                owner.clearedEdges.put(loc, ConcurrentHashMap.<Edge>newKeySet());
-                owner.releasedEarly.put(loc, ConcurrentHashMap.<Edge>newKeySet());
+                owner.trips.put(loc, new Trip());
                 owner.activeLocomotives.put(loc, path);
                 held.underWay = true;
                 held.unrunAt = null;
@@ -1053,7 +1052,8 @@ public final class Journeys
                     loc.switchDirection()
                     .delay(owner.getMinDelay(), owner.getMaxDelay()); // a more realistic appearance
 
-                    owner.turnedPartWay.put(loc, current);
+                    Trip turning = owner.trips.get(loc);
+                    if (turning != null) turning.turnedAt = current;
                     // Its cars now lie ahead: rails under a train are the only way it can leave, so their press is true.
                     later = new LaterSensors(owner, path.get(i + 1), loc, lengthAtDispatch);
 
@@ -1122,7 +1122,8 @@ public final class Journeys
                             }
 
                             // Cleared, by the same proof unlocking uses: a signal or turnout behind the train may move.
-                            Set<Edge> cleared = owner.clearedEdges.get(loc);
+                            Trip trip = owner.trips.get(loc);
+                            Set<Edge> cleared = trip == null ? null : trip.cleared;
 
                             if (cleared != null) cleared.add(path.get(waiting[0]));
 
@@ -1143,11 +1144,9 @@ public final class Journeys
                                 // the far end is not cleared: that unlocks the next edge early
 
                                 // What this run no longer holds, for unlockPath.
-                                Set<Edge> released = owner.releasedEarly.get(loc);
-
                                 Edge givenBack = path.get(waiting[0]);
 
-                                if (released != null) released.add(givenBack);
+                                if (trip != null) trip.releasedEarly.add(givenBack);
                             }
 
                             if (owner.control.isDebug())
@@ -1351,9 +1350,7 @@ public final class Journeys
             owner.activeLocomotives.remove(loc);
             held.underWay = false;
             owner.locomotiveMilestones.remove(loc);
-            owner.turnedPartWay.remove(loc);
-            owner.clearedEdges.remove(loc);
-            owner.releasedEarly.remove(loc);
+            owner.trips.remove(loc);
             // Its route no longer holds the station's guards, so one it came in past turns RED over the train.
             owner.locks().refreshProtectingSignal(arrived);
 

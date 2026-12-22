@@ -293,6 +293,8 @@ public class testLocomotiveIdentityPropagates
      * Every collection of locomotives in the running layout is named in the deletion sweep.  Source-level, like the
      * store's collections guard: nothing connected "a new field holding locomotives" to "the sweep that has to let go
      * of them", and the fault is textual and invisible to a test that drives the model.
+     *
+     * MUTATION: take `this.takingPath.remove(l);` out of `Layout.locDeleted`.
      */
     @Test
     public void testEveryLocomotiveHolderIsNamedInTheSweep() throws Exception
@@ -499,14 +501,14 @@ public class testLocomotiveIdentityPropagates
         return (comparedWithAName || handedToNames) && !converted;
     }
 
-    /** Fields declared as a collection OF locomotives, or keyed by one. */
+    /** Fields declared as a collection OF locomotives, or keyed by one, private or shared with the package. */
     private List<String> holdersIn(String text)
     {
         List<String> out = new ArrayList<>();
 
         // Nested generics too: `[^>]*` for the value type made `Map<Locomotive, List<Edge>>` invisible.
         java.util.regex.Matcher m = java.util.regex.Pattern.compile(
-            "private final (?:Map<Locomotive,.*?>|Set<Locomotive>|List<Locomotive>) (\\w+)")
+            "(?:private )?final (?:Map<Locomotive,.*?>|Set<Locomotive>|List<Locomotive>) (\\w+)")
             .matcher(withoutComments(text));
 
         while (m.find()) out.add(m.group(1));
