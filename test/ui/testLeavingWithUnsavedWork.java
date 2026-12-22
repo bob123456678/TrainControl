@@ -1073,6 +1073,17 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         return square;
     }
 
+    /** Waits for the setup's work and the window to come to rest, and answers which trains the setup on disk pauses. */
+    private java.util.Set<String> pausedOnDisk() throws Exception
+    {
+        Components.settle();
+
+        AutonomySession disk = new AutonomySession(sandbox.getFolder());
+        disk.getStore().load();
+
+        return disk.fold().getPausedLocomotives();
+    }
+
     /** Presses Is Active on Locomotive Settings' Autonomy tab, and Save if asked; else the window stays open, unsaved. */
     private void pressIsActiveInSettings(org.traincontrol.base.Locomotive train, boolean save) throws Exception
     {
@@ -1145,5 +1156,64 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         assertEquals(after.stations().getPointProperty(held, "priority"), (Object) 77, "Cancel undid the setup from before the Save");
         assertEquals(model.getLayout(MAIN).getComponent(turned[0], turned[1]).getOrientation(), turned[2],
             "Cancel undid the turn that was saved");
+    }
+
+    /**
+     * Is Active saved in Locomotive Settings while the autonomy editor holds an edit is the train's, not the editor's: a
+     * pause and a going both outlive its Cancel and its Save, on the train and on disk, and with no configuration loaded
+     * the next load has them too (OB-655).
+     *
+     * MUTATION: leave `keepAPressFromOutside` out of `AutonomyTab.apply`.
+     */
+    @Test(timeOut = 180000)
+    public void testIsActiveSavedInLocomotiveSettingsOutlivesTheAutonomyEditor() throws Exception
+    {
+        final TileKey held = aTrainStands(ui.getAutonomySession());
+        final org.traincontrol.base.Locomotive train = model.getLocByName(
+            ui.getAutonomySession().trains().getLocomotiveNameAt(held));
+        final String configuration = ui.getActiveDiagramConfiguration();
+        final List<String> faults = new ArrayList<>();
+        int edit = 60;
+
+        assertFalse(train.isAutonomyPaused(), "precondition: the train is paused");
+
+        for (String leave : new String[] {"Cancel", "Save", "Cancel, nothing loaded"})
+        {
+            if (leave.endsWith("loaded")) Components.onTheEventThread(ui.autonomyLifecycle()::unloadAutonomy);
+
+            for (boolean paused : new boolean[] {true, false})
+            {
+                final int priority = ++edit;
+                final Watched editor = editPage(MAIN, true);
+
+                Components.onTheEventThread(() -> ui.getAutonomySession().stations().setPointNumber(held, "priority", priority, 0));
+                pressIsActiveInSettings(train, true);
+
+                if (leave.equals("Save"))
+                {
+                    SwingUtilities.invokeLater(Components.withText(editor.window, I18n.t("layout.ui.saveChanges"))::doClick);
+                    assertTrue(Components.waitFor(() -> !editor.window.isDisplayable(), 15000), "Save did not close the editor");
+                }
+                else support.WindowRailway.closeEditor(ui, editor.window);
+
+                String after = (paused ? "a pause" : "a going") + " after " + leave;
+
+                if (pausedOnDisk().contains(train.getName()) != paused) faults.add(after + " is not on disk");
+                if (train.isAutonomyPaused() != paused) faults.add(after + " is lost on the train");
+            }
+        }
+
+        // The last pause, for the load to bring
+        final Watched editor = editPage(MAIN, true);
+
+        pressIsActiveInSettings(train, true);
+        support.WindowRailway.closeEditor(ui, editor.window);
+        Components.settle();
+        Components.onTheEventThread(() -> ui.loadConfiguration(configuration));
+        Components.settle();
+
+        if (!train.isAutonomyPaused()) faults.add("the next load set the paused train going");
+
+        assertEquals(String.join("; ", faults), "", "Is Active saved in Locomotive Settings with the autonomy editor open");
     }
 }

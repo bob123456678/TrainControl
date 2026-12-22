@@ -692,6 +692,17 @@ public final class SessionEdits
         }
     }
 
+    /** A pause or going saved in Locomotive Settings: the train's, not the open editor's, whose Cancel keeps it (OB-655). */
+    public void keepAPressFromOutside(Locomotive train)
+    {
+        String inUse = owner.store.getActiveConfiguration();
+
+        if (pausesTakenFromTheRailway == null || inUse == null) return;
+
+        pausesTakenFromTheRailway.computeIfAbsent(inUse, name -> new TreeMap<>())
+            .put(train.getName(), train.isAutonomyPaused());
+    }
+
     /**
      * Whether the setup now says other than a pause Cancel would keep from the railway: a gesture overtook it, and
      * Cancel has that to discard even where the setup reads as the editor opened it (OB-346).

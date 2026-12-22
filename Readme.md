@@ -497,6 +497,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where the reasons a train has nowhere to go did not show until you moved the mouse again, when you stopped it on `No available paths.` before they were ready on the Auto tab.
             - Fixed a bug where the reasons a train has nowhere to go could go away when the Auto tab was redrawn with the mouse resting on `No available paths.`, such as when `Return Home` ended.
             - Fixed a bug where `Why not Moving?` did not say that the setup had unsaved changes when you had changed only `Unavailable while` in the autonomy editor.
+            - Fixed a bug where a train you had paused with `Active` on the `Autonomy` tab of `Locomotive Settings` was set going again when you then pressed `Cancel` in the autonomy editor.
             - Fixed a bug where the list of findings still showed what you had just fixed when you gave a name, a length or a maximum train length with Ctrl+S, Ctrl+E or Ctrl+B in the autonomy editor.
             - Fixed a bug where a train kept driving, and its track stayed reserved, when TrainControl hit a serious error, such as running out of memory, during a trip in autonomy.
             - Fixed a bug where a train stood still, and its track stayed reserved until you reloaded the autonomy setup, when an error occurred just before it set off in autonomy.
