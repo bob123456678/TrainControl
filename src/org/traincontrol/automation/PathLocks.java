@@ -355,9 +355,9 @@ public final class PathLocks
         String why = null;
         // The wait does not hold the Layout monitor.  Pure simulation actuates nothing (see setSimulate), so there is
         // nothing to validate.
-        if (lockFailure == null && !configureFailed && !owner.isSimulate() && Layout.PATH_INTEGRITY_VALIDATION)
+        try
         {
-            try
+            if (lockFailure == null && !configureFailed && !owner.isSimulate() && Layout.PATH_INTEGRITY_VALIDATION)
             {
                 confirmed = this.validatePathActuation(path, stops, power, replacements);
                 // A Stop, power change or replaced connection ended the wait: the train goes back unrun, nothing counted.
@@ -365,10 +365,10 @@ public final class PathLocks
                     : owner.control.getPowerEpoch() != power ? "autolayout.log.notSentPowerOff"
                     : owner.control.getReplacementEpoch() != replacements ? "autolayout.log.notSentReconnecting" : null;
             }
-            catch (RuntimeException | Error e)
-            {
-                lockFailure = e;
-            }
+        }
+        catch (RuntimeException | Error e)
+        {
+            lockFailure = e;
         }
 
         if (lockFailure != null)

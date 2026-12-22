@@ -1836,12 +1836,17 @@ public class Layout
                         for (Edge lockEdge : e.getLockEdges()) lockEdge.setLockedEdgeUnoccupied();
                     }
 
-                    if (this.control.isDebug())
+                    try
                     {
-                        this.control.logf(
-                            "autolayout.infoSkippingUnlockDueToNonAtomicPaths",
-                            e.getName()
-                        );
+                        if (this.control.isDebug())
+                        {
+                            this.control.logf("autolayout.infoSkippingUnlockDueToNonAtomicPaths", e.getName());
+                        }
+                    }
+                    // Not out of the loop, which would leave the rest of the route held.
+                    catch (RuntimeException | Error logFailure)
+                    {
+                        runs().logFailure(logFailure);
                     }
                 }
                 

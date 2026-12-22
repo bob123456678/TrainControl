@@ -495,15 +495,16 @@ public class testAFailedDispatchSaysWhichKindItWas
 
     /**
      * A failure in the wait for the switches, once the whole route is locked, gives the track back like any other
-     * (OB-631): held on, it would be shut to every train until a reload.
+     * (OB-631): held on, it would be shut to every train until a reload.  So does one in asking whether to wait at all.
      *
      * MUTATION: in `PathLocks.configureAndLockPath`, catch `Error` alone, or `RuntimeException` alone, around
-     * `validatePathActuation`.
+     * `validatePathActuation`.  Or: ask `owner.isSimulate()` before that try.
      */
     @Test
     public void testAFailureInTheWaitForTheSwitchesGivesTheTrackBack() throws Exception
     {
         failOnALockedRoute("getAccessoryByName in validatePathActuation", 1500);
+        failOnALockedRoute("isSimulation in configureAndLockPath", 1570);
     }
 
     /**
@@ -790,7 +791,7 @@ public class testAFailedDispatchSaysWhichKindItWas
 
         edge.addConfigCommand(model.newSwitch(191, Accessory.accessoryDecoderType.MM2, false).getName(),
             Accessory.accessorySetting.TURN);
-        layout.setSimulate(!key.contains("validatePathActuation"));
+        if (!key.startsWith("isSimulation")) layout.setSimulate(!key.contains("validatePathActuation"));
         layout.getPoint("E_FROM").setLocomotive(train);
         train.setSpeed(30);
 

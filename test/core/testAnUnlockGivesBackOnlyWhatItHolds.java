@@ -161,6 +161,50 @@ public class testAnUnlockGivesBackOnlyWhatItHolds
         assertEquals(occupancy(second), 0, "an atomic run's unlock kept an edge it held");
     }
 
+    /**
+     * A log that fails while an unlock passes over a square another train has taken leaves none of the route held.
+     *
+     * MUTATION: in `Layout.unlockPath`, take the guard off the debug log, or catch either kind alone, and this fails.
+     */
+    @Test
+    public void testALogThatFailsDoesNotCutTheUnlockShort() throws Exception
+    {
+        for (Throwable failure : new Throwable[] {new IllegalStateException("deliberate"), new LinkageError("deliberate")})
+        {
+            Layout layout = new Layout(model);
+
+            layout.setAtomicRoutes(false);
+
+            Point s1 = point(layout, "W1");
+            Point s2 = point(layout, "W2");
+            Point s3 = point(layout, "W3");
+
+            List<Edge> path = Arrays.asList(layout.createEdge(s1.getName(), s2.getName()),
+                layout.createEdge(s2.getName(), s3.getName()));
+
+            for (Edge e : path) e.setOccupied();
+
+            s2.setLocomotive(model.getLocByName(model.getLocList().get(1)));
+
+            boolean[] failed = {false};
+
+            Reflect.set(Layout.class, layout, "control", java.lang.reflect.Proxy.newProxyInstance(
+                Layout.class.getClassLoader(), new Class<?>[] {org.traincontrol.model.ViewListener.class},
+                (proxy, method, args) ->
+                {
+                    if (!"logf".equals(method.getName())) return method.invoke(model, args);
+
+                    failed[0] = true;
+                    throw failure;
+                }));
+
+            assertEquals(layout.unlockPath(path, model.getLocByName(model.getLocList().get(0))), path.subList(0, 1),
+                "the edges passed over because another train has taken their end");
+            assertEquals(failed[0], true, "precondition: the log of the edge passed over did not fail");
+            assertEquals(occupancy(path.get(1)), 0, "the edge after it is still held");
+        }
+    }
+
     private static Point point(Layout layout, String name) throws Exception
     {
         org.traincontrol.marklin.MarklinFeedback sensor = model.newFeedback(addresses++, null);
