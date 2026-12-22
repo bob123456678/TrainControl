@@ -608,6 +608,12 @@ public final class PathLocks
      */
     void refreshProtectingSignal(Point point)
     {
+        this.refreshProtectingSignal(point, false);
+    }
+
+    /** The same; `onlyToRed` leaves a red one, which may since be an entry guard or another route's (OB-662). */
+    void refreshProtectingSignal(Point point, boolean onlyToRed)
+    {
         if (point == null || owner.control == null) return;
 
         // Only while trains are being run on the railway in use, so arranging it by hand throws no real signals.
@@ -620,7 +626,7 @@ public final class PathLocks
 
         try
         {
-            for (String accessory : accessories) refreshOneSignal(accessory);
+            for (String accessory : accessories) refreshOneSignal(accessory, onlyToRed);
         }
         catch (Exception e)
         {
@@ -638,7 +644,7 @@ public final class PathLocks
      * Throws one protecting signal to whatever the platforms behind it now say: per signal, since a signal may protect
      * several platforms and a platform have several signals.
      */
-    private void refreshOneSignal(String accessory)
+    private void refreshOneSignal(String accessory, boolean onlyToRed)
     {
         try
         {
@@ -665,6 +671,8 @@ public final class PathLocks
                         break;
                     }
                 }
+
+                if (onlyToRed && !claimed) return;
 
                 // Only when it changes: this fires on every reservation while configureAndLockPath holds the monitor.
                 // Remembered per signal, not per copy.  Not red under a path that holds it green (OB-340).
@@ -769,6 +777,6 @@ public final class PathLocks
 
         for (Point point : owner.points.values()) seen.addAll(point.getProtectingSignals());
 
-        for (String accessory : seen) refreshOneSignal(accessory);
+        for (String accessory : seen) refreshOneSignal(accessory, false);
     }
 }

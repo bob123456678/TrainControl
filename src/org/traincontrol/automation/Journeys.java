@@ -495,11 +495,16 @@ public final class Journeys
     void endTrip(Locomotive loc, Trip mine)
     {
         Trip held = owner.trips.get(loc);
-        if (held != null && held != mine) return;
-
-        owner.activeLocomotives.remove(loc);
+        if (held == null || held == mine) owner.activeLocomotives.remove(loc);
         // Not by train alone: once off that list, another dispatch may have claimed it.
         owner.trips.remove(loc, mine);
+
+        // Its route holds no signal green now (OB-340), and a train on it is no longer only passing (OB-315).
+        for (Edge on : mine.path)
+        {
+            owner.locks().refreshProtectingSignal(on.getStart(), true);
+            owner.locks().refreshProtectingSignal(on.getEnd(), true);
+        }
     }
 
     /**
@@ -738,12 +743,6 @@ public final class Journeys
 
                         // Last, whatever threw: until here another dispatch of the train is refused (OB-632).
                         this.endTrip(loc, mine);
-                        // Its route holds no signal green now (OB-340), and it is not only passing where it stands (OB-315)
-                        for (Edge on : path)
-                        {
-                            owner.locks().refreshProtectingSignal(on.getStart());
-                            owner.locks().refreshProtectingSignal(on.getEnd());
-                        }
                     }
                 }
 
@@ -1359,8 +1358,6 @@ public final class Journeys
             owner.unlockPath(path, loc);
 
             this.endTrip(loc, mine);
-            // Its route no longer holds the station's guards, so one it came in past turns RED over the train.
-            owner.locks().refreshProtectingSignal(arrived);
 
             // Now the train may be moved onto the copy it faces: after the unlock, inside the monitor.
             if (restandAfterUnlocking) standOnTheCopyItDidNotTurnOn(arrived, loc, path);

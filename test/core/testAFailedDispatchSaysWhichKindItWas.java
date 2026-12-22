@@ -14,6 +14,7 @@ import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.fail;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Journeys;
@@ -854,7 +855,7 @@ public class testAFailedDispatchSaysWhichKindItWas
      * A train that fails beyond a station on its way is stood there with the station's signal red: until its trip ends it
      * was only passing, which the signal does not show (OB-315).
      *
-     * MUTATION: in `Journeys.executePath`, drop the `refreshProtectingSignal` after a failed trip's end.
+     * MUTATION: in `Journeys.endTrip`, take out the loop over the route.
      */
     @Test
     public void testAFailedTrainsStationIsProtected() throws Exception
@@ -894,7 +895,7 @@ public class testAFailedDispatchSaysWhichKindItWas
      * A signal that a failed route held green, and that also protects a platform where another train stands, is red once
      * the trip has ended, though the failed train never reached the station it shares it with (OB-340).
      *
-     * MUTATION: in `Journeys.executePath`, after a failed trip's end, ask only the station where the train stands.
+     * MUTATION: as above.
      */
     @Test
     public void testAFailedRoutesSharedSignalProtectsTheOtherTrain() throws Exception
@@ -1079,6 +1080,97 @@ public class testAFailedDispatchSaysWhichKindItWas
         }
     }
 
+    /**
+     * A signal a route sets green, which protects a station the route passes and a platform where another train stands, is
+     * red over that train once the trip has ended (OB-662): after an ordinary trip, also where the tail gave the station
+     * back on the way; after a route whose switches do not confirm; and after a Stop before the train sets off.
+     *
+     * MUTATION: in `Journeys.endTrip`, take out the loop over the route.
+     */
+    @Test(dataProvider = "howATripEnds")
+    public void testASharedSignalIsRedAgainHoweverATripEnds(String how, int sensor) throws Exception
+    {
+        int waited = Layout.PATH_VALIDATION_MS;
+
+        try
+        {
+            Layout.PATH_VALIDATION_MS = 100;
+
+            Two two = new Two("PS", sensor);
+            List<Edge> way = two.way(sensor + 3, 3);
+            Accessory signal = model.newSwitch(195, Accessory.accessoryDecoderType.MM2, false);
+            boolean arrives = how.startsWith("arrives");
+            Boolean[] stopped = {false}, givenBack = {false};
+
+            two.layout.setAtomicRoutes(!how.contains("given back"));
+            two.layout.setSimulate(!how.equals("unconfirmed"));
+            way.get(2).addConfigCommand(signal.getName(), Accessory.accessorySetting.GREEN);
+            two.edge.getEnd().setProtectingSignals(Collections.singletonList(signal.getName()));
+            two.otherEdge.getStart().setProtectingSignals(Collections.singletonList(signal.getName()));
+            signal.setState(Accessory.accessorySetting.RED);
+            two.hook((said, on) ->
+            {
+                if (said.equals("autolayout.infoPreArrivalSpeedForLocomotive"))
+                {
+                    givenBack[0] = two.layout.releasedBehind(two.train).contains(way.get(1));
+                }
+
+                if (stopped[0] || !how.equals("stopped") || !said.equals("autolayout.infoConfiguringAccessory")) return;
+
+                stopped[0] = true;
+                two.layout.stopEveryTrainWhereItIs();
+            });
+
+            assertEquals(two.layout.executePath(way, two.train, 40, null), arrives, how + ": the dispatch " + tail());
+            assertEquals(givenBack[0].booleanValue(), how.contains("given back"), how + ": precondition: whether the"
+                + " station was given back on the way");
+            assertEquals(two.on(two.train), Collections.singletonList(arrives ? way.get(3).getEnd().getName()
+                : two.edge.getStart().getName()), how + ": precondition: where the train is");
+            assertEquals(two.on(two.other), Collections.singletonList(two.otherEdge.getStart().getName()), how
+                + ": precondition: where the other train is");
+            assertTrue(signal.isRed(), how + ": another train stands at a platform whose signal was left green");
+        }
+        finally
+        {
+            Layout.PATH_VALIDATION_MS = waited;
+        }
+    }
+
+    /** Each end of a trip, and its first sensor. */
+    @DataProvider
+    public static Object[][] howATripEnds()
+    {
+        return new Object[][] {{"arrives", 1630}, {"arrives, track given back on the way", 1640}, {"unconfirmed", 1650},
+            {"stopped", 1660}};
+    }
+
+    /**
+     * The end of a trip turns no signal green (OB-662): one that protects a station given back on the way and guards the
+     * entry of the destination stays as the arrival set it.
+     *
+     * MUTATION: in `Journeys.endTrip`, `refreshProtectingSignal(on.getStart(), false)` and `(on.getEnd(), false)`.
+     */
+    @Test
+    public void testATripsEndTurnsNoSignalGreen() throws Exception
+    {
+        Two two = new Two("EG", 1670);
+        List<Edge> way = two.way(1673, 3);
+        Accessory signal = model.newSwitch(196, Accessory.accessoryDecoderType.MM2, false);
+        Boolean[] redBefore = {null};
+
+        two.layout.setAtomicRoutes(false);
+        two.edge.getEnd().setProtectingSignals(Collections.singletonList(signal.getName()));
+        way.get(3).getEnd().setEntrySignals(Collections.singletonList(signal.getName()));
+        two.hook((said, on) ->
+        {
+            if (said.equals("autolayout.infoPreArrivalSpeedForLocomotive")) redBefore[0] = signal.isRed();
+        });
+
+        assertTrue(two.layout.executePath(way, two.train, 40, null), "the train did not go " + tail());
+        assertEquals(redBefore[0], Boolean.FALSE, "precondition: whether the signal was red before the arrival");
+        assertTrue(signal.isRed(), "the end of the trip turned the destination's entry signal green again");
+    }
+
     /** Waits for the latch, ten seconds at most. */
     private static void await(CountDownLatch latch)
     {
@@ -1163,6 +1255,37 @@ public class testAFailedDispatchSaysWhichKindItWas
             layout.createPoint(to, true, at.getName());
 
             return layout.createEdge(edge.getEnd().getName(), to);
+        }
+
+        /** The way through the station they share and over `more` new points beyond it, with no pauses. */
+        List<Edge> way(int sensor, int more) throws Exception
+        {
+            List<Edge> way = new ArrayList<>(path);
+
+            support.Settle.simulate(layout);
+
+            for (int i = 0; i < more; i++)
+            {
+                String from = way.get(way.size() - 1).getEnd().getName();
+
+                layout.createPoint(from + "_ON", true, model.newFeedback(sensor + i, null).getName());
+                model.setFeedbackState(Integer.toString(sensor + i), false);
+                way.add(layout.createEdge(from, from + "_ON"));
+            }
+
+            return way;
+        }
+
+        /** The names of the points the train is on. */
+        List<String> on(Locomotive which)
+        {
+            List<String> on = new ArrayList<>();
+
+            for (org.traincontrol.automation.Point p : layout.getPoints()) if (p.getCurrentLocomotive() == which) on.add(p.getName());
+
+            Collections.sort(on);
+
+            return on;
         }
 
         /** The railway's list of trains under way, from now on one that can be hooked. */
