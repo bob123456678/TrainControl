@@ -99,7 +99,7 @@ public class testTheSetupCountsItsEdits
     /**
      * Every method the editor writes a station with moves the count, those returning a refusal included.
      *
-     * MUTATION: in `AutonomySession.writePointProperty`, drop `changes++`, and this fails.
+     * MUTATION: in `AutonomySession.writePointProperty`, drop `changes.incrementAndGet()`, and this fails.
      */
     @Test
     public void testEveryStationSettingIsCounted() throws Exception
@@ -133,7 +133,7 @@ public class testTheSetupCountsItsEdits
     /**
      * Every method the editor writes the track with, and the station settings kept beside the graph, moves the count.
      *
-     * MUTATION: in `AutonomySession.touched`, drop `changes++`, and this fails; so it does with `owner.touched()` out of
+     * MUTATION: in `AutonomySession.touched`, drop `changes.incrementAndGet()`, and this fails; so it does with `owner.touched()` out of
      * `SetupStations.setBlockingPoints`.
      */
     @Test
@@ -183,7 +183,7 @@ public class testTheSetupCountsItsEdits
      * Reading, saving, undoing and the railway's own writes are no edits, though most change the setup.
      *
      * MUTATION: in `AutonomySession.save`, leave the count where `forgetArrivalsThatNoLongerExist` took it, and this
-     * fails; so it does with `changes++` in `noteEdited` or in `rebuild`.
+     * fails; so it does with `changes.incrementAndGet()` in `noteEdited` or in `rebuild`.
      */
     @Test
     public void testWhatNobodyEditedIsNotCounted() throws Exception
@@ -246,7 +246,7 @@ public class testTheSetupCountsItsEdits
     /**
      * A turn the railway made is written and no edit: it lands under a question a door of the editor may have open.
      *
-     * MUTATION: in `SetupTrains.recordTheTurn`, leave `owner.changes` where the write took it, and this fails.
+     * MUTATION: in `SetupTrains.recordTheTurn`, leave the count where the write took it, and this fails.
      */
     @Test
     public void testATurnTheRailwayMadeIsNotCounted() throws Exception

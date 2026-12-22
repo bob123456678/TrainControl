@@ -2,12 +2,7 @@ package org.traincontrol.gui.autonomyeditor;
 
 import java.lang.reflect.Proxy;
 import java.util.Collections;
-import java.util.LinkedHashMap;
-import java.util.Map;
-import java.util.function.Function;
-import javax.swing.DefaultListModel;
 import javax.swing.JFrame;
-import javax.swing.UIManager;
 import static org.testng.Assert.*;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
@@ -17,15 +12,12 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.gui.autonomy.RunningLayoutSync;
 import org.traincontrol.gui.widgets.ApplicationLook;
-import org.traincontrol.util.I18n;
-import support.Answering;
 import support.Components;
-import support.Reflect;
 
 /**
  * `AutonomyEditorPanel.gesture` (FR-345): a menu item, a window's press, a click and a key each tell the diagram, the
  * findings and the railway of what their door changed, once, whether or not the door said so.  On a fixture session and a
- * fake main window; the real one is in `ui.testAutonomySetupInTheApp`.
+ * fake main window; the doors that ask are in `ui.testTheEditorsQuestionsAnnounceTheirAnswers`.
  */
 public class testAGestureAnnouncesOnce
 {
@@ -141,7 +133,7 @@ public class testAGestureAnnouncesOnce
      * A door that says so itself is not announced again, the light way for an arrow included, or every tile would flicker
      * (MT-334); what it writes after saying so is.
      *
-     * MUTATION: drop `changesSaid = session.changesSoFar()` from `annotationsChanged` or `setupChanged`, and this fails.
+     * MUTATION: drop `changesSaid.set` from `annotationsChanged` or `setupChanged`, and this fails.
      */
     @Test
     public void testADoorThatSaidSoIsNotAnnouncedAgain()
@@ -187,131 +179,15 @@ public class testAGestureAnnouncesOnce
     }
 
     /**
-     * A window's press, a click on the diagram and each of the four keys announce what lands in them unsaid.
+     * A window's press is a gesture too.
      *
-     * MUTATION: in `pressedFrom`, `tileClicked` or a key's door (`promptNameFor`, `promptLengthFor`,
-     * `promptMaxTrainLengthFor`, `showStationNameFor`), run the door without `gesture`, and this fails.
+     * MUTATION: in `AutonomyEditorPanel.pressedFrom`, run the door without `gesture`, and this fails.
      */
-    @Test(timeOut = 60000)
-    public void testEveryGestureAnnouncesWhatItsDoorForgot()
+    @Test
+    public void testAWindowsPressIsAnnounced()
     {
         onTheEditor(() -> panel.pressedFrom(null, () -> edit(1)));
-        assertEquals(told(), "grid 1, arrows 0, findings 1, railway 1", "a window's press");
-
-        session.stations().setPointName(EAST, "East");
-
-        Map<String, Runnable> gestures = new LinkedHashMap<>();
-
-        gestures.put("Control+S", () -> panel.promptNameFor(WEST));
-        gestures.put("Control+E", () -> panel.promptLengthFor(TRACK));
-        gestures.put("Control+B", () -> panel.promptMaxTrainLengthFor(WEST));
-        gestures.put("Control+N", () -> panel.showStationNameFor(TRACK));
-
-        int priority = 1;
-
-        for (Map.Entry<String, Runnable> gesture : gestures.entrySet())
-        {
-            int next = ++priority;
-
-            canceled(gesture.getValue(), () -> edit(next));
-            assertTrue(told().startsWith("grid 1, "), gesture.getKey() + " did not announce what its door forgot");
-        }
-
-        // The click announces its own write before the list comes back, and then what lands under the list
-        onTheEditor(() -> panel.armBlockerPick(WEST));
-        told();
-        canceled(() -> panel.tileClicked(EAST, session.getGraph().getTiles().get(EAST), false), () -> edit(9));
-        assertTrue(told().startsWith("grid 2, "), "a click did not announce what its door forgot");
-    }
-
-    /** Runs a door on the event thread, does `meanwhile` there under its question, and cancels the question. */
-    private void canceled(Runnable door, Runnable meanwhile)
-    {
-        try (Answering answering = Answering.start(message ->
-        {
-            onTheEditor(meanwhile);
-            return Answering.press(UIManager.getString("OptionPane.cancelButtonText"));
-        }))
-        {
-            onTheEditor(door);
-            assertEquals(answering.asked().size(), 1, "precondition: the door did not ask once: " + answering.asked());
-        }
-    }
-
-    /**
-     * Control+S, Control+E and Control+B bring the findings up to date, as their menu items do (OB-634).
-     *
-     * MUTATION: in `AutonomyEditorPanel.key`, drop the `refresh()`, and all three fail.
-     */
-    @Test(timeOut = 60000)
-    public void testANameGivenByItsKeyLeavesTheFindings() throws Exception
-    {
-        assertTheFindingsFollow(() -> panel.promptNameFor(WEST), "Ashby");
-    }
-
-    /** The same for a length: the squares behind a station trains turn round at that have none are counted. */
-    @Test(timeOut = 60000)
-    public void testALengthGivenByItsKeyLeavesTheFindings() throws Exception
-    {
-        session.lengths().setTileLength(new TileKey("line", 6, 1), 2);
-        session.stations().setTurning(WEST, true, false);
-
-        assertTheFindingsFollow(() -> panel.promptLengthFor(TRACK), "3");
-    }
-
-    /** The same for a maximum train length: a station with none is listed once any track is measured. */
-    @Test(timeOut = 60000)
-    public void testAMaximumGivenByItsKeyLeavesTheFindings() throws Exception
-    {
-        session.lengths().setTileLength(new TileKey("line", 6, 1), 2);
-
-        assertTheFindingsFollow(() -> panel.promptMaxTrainLengthFor(WEST), "4");
-    }
-
-    private void assertTheFindingsFollow(Runnable key, String answer) throws Exception
-    {
-        onTheEditor(panel::refresh);
-
-        String before = findings();
-        Function<String, Answering.Answer> typed = message -> Answering.type(answer);
-
-        try (Answering answering = Answering.start(typed))
-        {
-            onTheEditor(key);
-        }
-
-        String shown = findings();
-
-        onTheEditor(panel::refresh);
-        assertNotEquals(findings(), before, "precondition: the answer changes no finding");
-        assertEquals(shown, findings(), "the findings are as they were before the key's answer");
-    }
-
-    /** The findings as listed. */
-    private String findings() throws Exception
-    {
-        DefaultListModel<?> listed = (DefaultListModel<?>) Reflect.get(AutonomyEditorPanel.class, panel, "findingsModel");
-
-        return Components.onTheEventThread(() -> Collections.list(listed.elements()).toString());
-    }
-
-    /**
-     * A throttle's turn while a key's question is open, then canceled, announces nothing: the turn goes to the railway
-     * its own way.
-     *
-     * MUTATION: in `SetupTrains.recordTheTurn`, leave `owner.changes` where the write took it, and this fails; so it does
-     * with `key` calling `refresh` for a door that changed nothing.
-     */
-    @Test(timeOut = 60000)
-    public void testATurnUnderACanceledQuestionAnnouncesNothing()
-    {
-        session.trains().placeLocomotive(WEST, "ICE");
-        session.trains().setFacing(WEST, Side.E);
-
-        canceled(() -> panel.promptNameFor(WEST), () -> assertEquals(session.trains().flipFacing("ICE", null), WEST));
-
-        assertEquals(session.trains().getFacing(WEST), Side.W, "precondition: the train was not turned");
-        assertEquals(told(), "grid 0, arrows 0, findings 0, railway 0", "a canceled question announced the turn");
+        assertEquals(told(), "grid 1, arrows 0, findings 1, railway 1");
     }
 
     /**
@@ -324,7 +200,6 @@ public class testAGestureAnnouncesOnce
     @Test(timeOut = 60000)
     public void testATrainNotPutBackAsksForNoSecondRebuild()
     {
-        session.stations().setPointName(EAST, "East");
         session.trains().placeLocomotive(WEST, "ICE");
 
         // The rebuild's own recorder, over a railway without the train's square
@@ -332,48 +207,22 @@ public class testAGestureAnnouncesOnce
             Collections.singletonMap("ICE", new String[] {"West", null, null, WEST.toString(), "E"}),
             Collections.singleton("ICE"), session, null);
 
-        onTheEditor(() -> panel.armBlockerPick(WEST));
-        told();
-        canceled(() -> panel.tileClicked(EAST, session.getGraph().getTiles().get(EAST), false), () -> { });
-
+        choose(() ->
+        {
+            edit(1);
+            panel.placementChanged(null);
+            askAndCancel();
+        });
         assertEquals(session.trains().getFacing(WEST), Side.E, "precondition: the rebuild recorded no train");
         assertTrue(told().matches("grid 1, arrows 0, findings \\d+, railway 1"), "the rebuild's own write was announced");
 
         choose(() ->
         {
             panel.setupChanged();
-            edit(1);
+            edit(2);
             askAndCancel();
         });
         assertTrue(told().startsWith("grid 2, "), "an edit before the rebuild was taken for the rebuild's own");
-    }
-
-    /**
-     * Unavailable while's Pick on the Diagram from the track diagram: the gesture's end leaves the redraw to the one
-     * posted behind the editor it opens, so the main window does not redraw first, nor twice.
-     *
-     * MUTATION: in `EditorPrompts.promptBlockingPoints`, drop the line that sets `changesSaid`, and this fails.
-     */
-    @Test(timeOut = 60000)
-    public void testAPickHandedToTheEditorIsAnnouncedBehindIt()
-    {
-        session.stations().setPointName(EAST, "East");
-
-        int[] atTheEnd = {-1};
-
-        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("autosetup.ui.optionPickBlockerOnDiagram"))))
-        {
-            onTheEditor(() ->
-            {
-                panel.setMenuOnly(true);
-                panel.pressedFrom(null, () -> panel.prompts.promptBlockingPoints(WEST));
-                atTheEnd[0] = grid;
-            });
-            assertEquals(answering.asked().size(), 1, "precondition: the list did not ask once: " + answering.asked());
-        }
-
-        assertEquals(atTheEnd[0], 0, "the diagram was redrawn before the editor could show");
-        assertTrue(told().matches("grid 1, arrows 0, findings \\d+, railway 1"), "the answer was not announced once behind it");
     }
 
     /** On the event thread: waits as a question does, letting what is posted run, and is answered by nothing. */

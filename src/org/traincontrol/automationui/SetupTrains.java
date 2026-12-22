@@ -285,7 +285,6 @@ public final class SetupTrains
         if (!facingChoices(tile).contains(arrived)) return null;
 
         recordTheTurn(tile, arrived);
-
         moveOntoFacingCopy(running, locomotive, tile, arrived);
 
         return tile;
@@ -337,7 +336,6 @@ public final class SetupTrains
             if (now == null) continue;
 
             recordTheTurn(tile, now);
-
             moveOntoFacingCopy(running, locomotive, tile, now);
 
             return tile;
@@ -349,9 +347,9 @@ public final class SetupTrains
     /** Writes a turn the railway made, which is no edit for the editor to announce (FR-345). */
     private void recordTheTurn(TileKey tile, Side facing)
     {
-        final long before = owner.changes;
+        final int before = owner.changes.get();
         setFacing(tile, facing);
-        owner.changes = before;
+        owner.changes.set(before);
     }
 
     /**

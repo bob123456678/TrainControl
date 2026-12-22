@@ -163,7 +163,7 @@ public class testAutonomySetup
      * A program's write is told to the window at its save: it marks the setup unsaved and counts no edit, so a question
      * the editor has open meanwhile announces nothing when it is canceled (FR-345).
      *
-     * MUTATION: in `answer`, leave `s.changes` where the write took it, and this fails.
+     * MUTATION: in `answer`, leave the count where the write took it, and this fails.
      */
     @Test
     public void testAProgramsWriteIsNoEditOfTheEditors() throws Exception

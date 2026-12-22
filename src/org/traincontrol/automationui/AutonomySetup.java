@@ -169,11 +169,11 @@ public final class AutonomySetup
         return host.write(() ->
         {
             AutonomySession s = editable();
-            final long before = s.changes;
+            final int before = s.changes.get();
             T answered = write.apply(s);
             s.programWrote |= s.isDirty();
             // Told to the window at the program's save, not by a gesture going on meanwhile (FR-345)
-            s.changes = before;
+            s.changes.set(before);
             return answered;
         });
     }

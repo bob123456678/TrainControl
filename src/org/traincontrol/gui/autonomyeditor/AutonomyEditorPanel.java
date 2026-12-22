@@ -1621,9 +1621,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
                     reportFailedDoor(ex);
                 }
             });
-
             if (!announced) refresh();
-
             flashMenuTarget();
         });
 
@@ -2263,22 +2261,18 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     }
 
     /** `AutonomySession.changesSoFar` when the setup's changes were last announced (FR-345). */
-    long changesSaid;
-
+    final AtomicInteger changesSaid = new AtomicInteger();
     /** Whether a door is running inside `gesture`: one begun in it, as under a question, adds to it. */
     private boolean inGesture;
 
     /**
-     * Runs one gesture's door; where it changed the setup and nothing in it has said so, says so once (FR-345).  A door
-     * that writes and then asks something announces before it asks.
-     * @return whether it was announced here, so drawn, checked and, on the track diagram, saved
+     * Runs a gesture's door and, where it changed the setup and nothing said so, says so once and answers true (FR-345).
      */
     boolean gesture(Runnable door)
     {
         final boolean outer = inGesture;
-        if (!outer) changesSaid = session.changesSoFar();
+        if (!outer) changesSaid.set(session.changesSoFar());
         inGesture = true;
-
         try
         {
             door.run();
@@ -2287,8 +2281,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         {
             inGesture = outer;
         }
-
-        if (changesSaid == session.changesSoFar()) return false;
+        if (changesSaid.get() == session.changesSoFar()) return false;
         placementChanged(null);
         return true;
     }
@@ -2296,7 +2289,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     /** A key's door as a gesture; a change the door announced itself still brings the findings up to date (OB-634). */
     private void key(Runnable door)
     {
-        final long before = session.changesSoFar();
+        final int before = session.changesSoFar();
         if (!gesture(door) && session.changesSoFar() != before) refresh();
     }
 
@@ -4058,8 +4051,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     /** A change moving only the arrows (OB-185): the railway still rebuilt, the tiles left; else the full redraw. */
     void annotationsChanged()
     {
-        changesSaid = session.changesSoFar();
-
+        changesSaid.set(session.changesSoFar());
         // The wash depends on directions (MT-455): a closed run is no longer unmeasured track.
         unmeasuredSquares = null;
         whySetup = null;
@@ -4079,8 +4071,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     /** Says the setup changed, where every door ends (MT-246): rebuilds its railway and redraws; `refresh()` saves. */
     void setupChanged()
     {
-        changesSaid = session.changesSoFar();
-
+        changesSaid.set(session.changesSoFar());
         // Forgotten here too: Control+E arrives without refresh().
         unmeasuredSquares = null;
         whySetup = null;
@@ -4110,13 +4101,10 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
 
             placementsJustEdited.clear();
 
-            final long before = session.changesSoFar();
-
+            final int before = session.changesSoFar();
             if (parentWindow() != null) parentWindow().rebuildRunningLayoutFromSetup(true, edited);
-
             // The rebuild's own writes, of a train it could not put back, are not a gesture's to announce
-            changesSaid += session.changesSoFar() - before;
-
+            changesSaid.addAndGet(session.changesSoFar() - before);
             // An open Station Settings asks the rebuilt railway, as an arrow change reloads it before the rebuild
             stationWindows.changed();
         });

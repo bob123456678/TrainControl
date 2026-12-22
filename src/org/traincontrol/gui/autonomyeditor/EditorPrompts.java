@@ -289,7 +289,7 @@ final class EditorPrompts
         if (chose == 1 && editor.menuOnly)
         {
             // Said by those redraws, not by the gesture this ends
-            editor.changesSaid = editor.session.changesSoFar();
+            editor.changesSaid.set(editor.session.changesSoFar());
             editor.armBlockerPick(station);
             SwingUtilities.invokeLater(() -> SwingUtilities.invokeLater(() ->
                 SwingUtilities.invokeLater(() -> editor.placementChanged(null))));
