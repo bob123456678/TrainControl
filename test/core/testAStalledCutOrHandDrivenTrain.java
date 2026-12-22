@@ -564,8 +564,8 @@ public class testAStalledCutOrHandDrivenTrain
      * A train that turned part way and drove on, failing at a later point, stands on the copy of that square it arrived
      * on, and the window is told of no turn: only a turn at the point it reached moves it (OB-493).
      *
-     * MUTATION: in `Journeys.executePath`'s catch, count a turn anywhere on the journey (`turnedPartWay.remove(loc) !=
-     * null`), and this fails.
+     * MUTATION: in `Journeys.executePath`'s catch, count a turn anywhere on the journey (`trip.turnedAt != null`), and
+     * this fails.
      */
     @Test(timeOut = 120000)
     public void testAFailureAfterATurnFurtherBackLeavesTheTrainOnTheCopyItArrivedOn() throws Exception

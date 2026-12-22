@@ -2200,10 +2200,11 @@ public class testAutoLayout
     }
 
     /**
-     * A failure does not release an edge the tail had already given up: the handler must clear `releasedEarly` after
-     * `unlockPath`, as the ordinary ending does, or each early-released edge is released twice.  Seeded, not driven.
+     * A failure does not release an edge the tail had already given up: the handler must drop the trip after
+     * `unlockPath`, as the ordinary ending does, or each early-released edge is released twice; and it does drop it.
+     * Seeded, not driven.
      *
-     * MUTATION: moving `releasedEarly.remove(loc)` back above the release fails this.
+     * MUTATION: moving `trips.remove(loc)` in the failure above the release, or dropping it, fails this.
      */
     @Test
     public void testAFailureDoesNotReleaseAnEdgeTheTailAlreadyGaveUp() throws Exception
@@ -2238,44 +2239,17 @@ public class testAutoLayout
 
         path.add(first);
 
-        // And the tail having already given `first` up, which is what clearedEdges records.
-        @SuppressWarnings("unchecked")
-        java.util.Map<Locomotive, java.util.Set<org.traincontrol.automation.Edge>> map =
-            (java.util.Map<Locomotive, java.util.Set<org.traincontrol.automation.Edge>>)
-                Reflect.get(Layout.class, layout, "clearedEdges");
-
-
         // The claim is made IN BETWEEN, after the path is locked and before it fails, because that is the sequence the
         // lookup exists for (a throat claimed beforehand refuses the lock and the handler never runs).  Read at the
         // MOMENT OF FAILURE, since a baseline taken beforehand is a different number.
         final int[] atTheMoment = { -1 };
         loc.setCallback(Layout.CB_ROUTE_START, l ->
         {
-            // SEEDED HERE, not before the dispatch: executePathInternal installs its own clearedEdges entry when the
-            // run starts, overwriting anything put there earlier; by this callback that entry exists, as when a real
-            // tail adds.
-            java.util.Set<org.traincontrol.automation.Edge> given = map.get(loc);
-
-            if (given == null) { given = new java.util.HashSet<>(); map.put(loc, given); }
-
-            given.add(first);
-
-            // AND AS RELEASED, which is what the unlock reads to know it was given back: the cleared set is kept
-            // in atomic mode too, where nothing in it is released, so it alone no longer says so.
-            try
-            {
-                java.lang.reflect.Field releasedField = Reflect.field(Layout.class, "releasedEarly");
-
-                @SuppressWarnings("unchecked")
-                java.util.Map<Locomotive, java.util.Set<org.traincontrol.automation.Edge>> released =
-                    (java.util.Map<Locomotive, java.util.Set<org.traincontrol.automation.Edge>>) releasedField.get(layout);
-
-                released.computeIfAbsent(loc, k -> new java.util.HashSet<>()).add(first);
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
+            // SEEDED HERE, not before the dispatch: executePathInternal starts the trip's own record when the run
+            // starts, overwriting anything put there earlier; by this callback it exists, as when a real tail adds.
+            // The tail has given `first` up: cleared, and released, which is what the unlock reads.
+            support.Trips.cleared(layout, loc).add(first);
+            support.Trips.releasedEarly(layout, loc).add(first);
 
             // And the claim another train makes in between.
             second.setOccupied();
@@ -2319,6 +2293,7 @@ public class testAutoLayout
         java.lang.reflect.Field occupancy = Reflect.field(org.traincontrol.automation.Edge.class, "occupancy");
 
         assertTrue(atTheMoment[0] > 0, "the callback never ran, so nothing below is exercised");
+        assertTrue(layout.releasedBehind(loc).isEmpty(), "the failed trip's record of its track was left behind");
 
         assertEquals(occupancy.getInt(second), atTheMoment[0],
             "the failure released a throat this locomotive had already given up, taking away the "

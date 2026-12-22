@@ -65,15 +65,15 @@ public final class PathLocks
 
         for (Map.Entry<Locomotive, List<Edge>> active : underway.entrySet())
         {
-            Set<Edge> cleared = owner.clearedEdges.get(active.getKey());
+            Trip trip = owner.trips.get(active.getKey());
 
             for (Edge e : active.getValue())
             {
                 // Only the part the train has not finished with: not an edge given up (atomicRoutes off), nor one its
-                // tail has provably passed (clearedEdges), so a turnout under the middle of a train is still refused.
+                // tail has provably passed (Trip.cleared), so a turnout under the middle of a train is still refused.
                 if (!e.isLockHeld(active.getKey())) continue;
 
-                if (cleared != null && cleared.contains(e)) continue;
+                if (trip != null && trip.cleared.contains(e)) continue;
 
                 for (Map.Entry<String, Accessory.accessorySetting> acc : e.getConfigCommands().entrySet())
                 {
@@ -355,9 +355,9 @@ public final class PathLocks
         String why = null;
         // The wait does not hold the Layout monitor.  Pure simulation actuates nothing (see setSimulate), so there is
         // nothing to validate.
-        if (lockFailure == null && !configureFailed && !owner.isSimulate() && Layout.PATH_INTEGRITY_VALIDATION)
+        try
         {
-            try
+            if (lockFailure == null && !configureFailed && !owner.isSimulate() && Layout.PATH_INTEGRITY_VALIDATION)
             {
                 confirmed = this.validatePathActuation(path, stops, power, replacements);
                 // A Stop, power change or replaced connection ended the wait: the train goes back unrun, nothing counted.
@@ -365,10 +365,10 @@ public final class PathLocks
                     : owner.control.getPowerEpoch() != power ? "autolayout.log.notSentPowerOff"
                     : owner.control.getReplacementEpoch() != replacements ? "autolayout.log.notSentReconnecting" : null;
             }
-            catch (RuntimeException | Error e)
-            {
-                lockFailure = e;
-            }
+        }
+        catch (RuntimeException | Error e)
+        {
+            lockFailure = e;
         }
 
         if (lockFailure != null)

@@ -2,8 +2,6 @@ package core;
 
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertSame;
 import org.testng.annotations.AfterClass;
@@ -17,6 +15,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Reflect;
 import support.Teardown;
+import support.Trips;
 
 /**
  * The end of a run gives back only the track that run still holds, whatever Atomic Routes says by then.
@@ -92,8 +91,8 @@ public class testAnUnlockGivesBackOnlyWhatItHolds
         s1.setLocomotive(null);
         s2.setLocomotive(null);
 
-        clearedEdges(layout).put(a, new java.util.HashSet<>(Arrays.asList(first)));
-        runMap(layout, "releasedEarly").put(a, new java.util.HashSet<>(Arrays.asList(first)));
+        Trips.cleared(layout, a).add(first);
+        Trips.releasedEarly(layout, a).add(first);
 
         // AND B TOOK IT, with the Point at its end.
         first.setOccupied();
@@ -152,13 +151,57 @@ public class testAnUnlockGivesBackOnlyWhatItHolds
         s3.setLocomotive(a);
 
         // ITS TAIL PASSED THE FIRST EDGE, recorded and - atomic - not released.
-        clearedEdges(layout).put(a, new java.util.HashSet<>(Arrays.asList(first)));
+        Trips.cleared(layout, a).add(first);
 
         layout.unlockPath(path, a);
 
         assertEquals(occupancy(first), 0, "an atomic run's unlock kept an edge its tail had passed - held for good, with"
             + " its locks, and the next route over it refused on a claim nobody holds");
         assertEquals(occupancy(second), 0, "an atomic run's unlock kept an edge it held");
+    }
+
+    /**
+     * A log that fails while an unlock passes over a square another train has taken leaves none of the route held.
+     *
+     * MUTATION: in `Layout.unlockPath`, take the guard off the debug log, or catch either kind alone, and this fails.
+     */
+    @Test
+    public void testALogThatFailsDoesNotCutTheUnlockShort() throws Exception
+    {
+        for (Throwable failure : new Throwable[] {new IllegalStateException("deliberate"), new LinkageError("deliberate")})
+        {
+            Layout layout = new Layout(model);
+
+            layout.setAtomicRoutes(false);
+
+            Point s1 = point(layout, "W1");
+            Point s2 = point(layout, "W2");
+            Point s3 = point(layout, "W3");
+
+            List<Edge> path = Arrays.asList(layout.createEdge(s1.getName(), s2.getName()),
+                layout.createEdge(s2.getName(), s3.getName()));
+
+            for (Edge e : path) e.setOccupied();
+
+            s2.setLocomotive(model.getLocByName(model.getLocList().get(1)));
+
+            boolean[] failed = {false};
+
+            Reflect.set(Layout.class, layout, "control", java.lang.reflect.Proxy.newProxyInstance(
+                Layout.class.getClassLoader(), new Class<?>[] {org.traincontrol.model.ViewListener.class},
+                (proxy, method, args) ->
+                {
+                    if (!"logf".equals(method.getName())) return method.invoke(model, args);
+
+                    failed[0] = true;
+                    throw failure;
+                }));
+
+            assertEquals(layout.unlockPath(path, model.getLocByName(model.getLocList().get(0))), path.subList(0, 1),
+                "the edges passed over because another train has taken their end");
+            assertEquals(failed[0], true, "precondition: the log of the edge passed over did not fail");
+            assertEquals(occupancy(path.get(1)), 0, "the edge after it is still held");
+        }
     }
 
     private static Point point(Layout layout, String name) throws Exception
@@ -170,18 +213,6 @@ public class testAnUnlockGivesBackOnlyWhatItHolds
         layout.createPoint(name + addresses, true, sensor.getName());
 
         return layout.getPoint(name + addresses);
-    }
-
-    @SuppressWarnings("unchecked")
-    private static Map<Locomotive, Set<Edge>> runMap(Layout layout, String name) throws Exception
-    {
-        return (Map<Locomotive, Set<Edge>>) Reflect.get(Layout.class, layout, name);
-    }
-
-    @SuppressWarnings("unchecked")
-    private static Map<Locomotive, Set<Edge>> clearedEdges(Layout layout) throws Exception
-    {
-        return (Map<Locomotive, Set<Edge>>) Reflect.get(Layout.class, layout, "clearedEdges");
     }
 
     private static int occupancy(Edge edge) throws Exception

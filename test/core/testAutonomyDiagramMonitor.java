@@ -623,17 +623,9 @@ public class testAutonomyDiagramMonitor
 
         assertTrue(railway.releasedBehind(train).isEmpty(), "precondition: a train with no run has given something back");
 
-        java.lang.reflect.Field released = Reflect.field(org.traincontrol.automation.Layout.class, "releasedEarly");
-
-        @SuppressWarnings("unchecked")
-        Map<org.traincontrol.base.Locomotive, java.util.Set<Edge>> early =
-            (Map<org.traincontrol.base.Locomotive, java.util.Set<Edge>>) released.get(railway);
-
-        java.util.Set<Edge> given = java.util.concurrent.ConcurrentHashMap.newKeySet();
+        java.util.Set<Edge> given = support.Trips.releasedEarly(railway, train);
 
         given.add(behind);
-
-        early.put(train, given);
 
         java.util.Set<Edge> asked = railway.releasedBehind(train);
 
