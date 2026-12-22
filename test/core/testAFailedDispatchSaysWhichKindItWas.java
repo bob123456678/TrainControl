@@ -694,39 +694,35 @@ public class testAFailedDispatchSaysWhichKindItWas
     }
 
     /**
-     * A second dispatch that sets off while the first one's failure is being cleaned up keeps its own trip: here it does
-     * so at the failure's log line, and is held at its start until the first has failed (OB-631).
+     * Until a failed trip is cleaned up its train is under way: a second dispatch then, here from the station the trip
+     * was to reach, is refused, and the train stands where it was last seen with its home, ready to go again (OB-632).
      *
-     * MUTATION: in `Journeys.executePath`, `owner.trips.remove(loc);` after the unlock of a failed trip.
+     * MUTATION: in `Journeys.executePath`, `this.endTrip(loc, mine);` as `hadItsPath` is read.
      */
     @Test
-    public void testAFailureLeavesATripBegunDuringItsCleanup() throws Exception
+    public void testASecondDispatchDuringAFailuresCleanupIsRefused() throws Exception
     {
         Two two = new Two("DC", 1570);
         RuntimeException failure = new IllegalStateException("deliberate");
-        MarklinFeedback next = model.newFeedback(1573, null);
+        List<Edge> onward = Collections.singletonList(two.onward("DC_NEXT", 1573));
+        Boolean[] went = {null}, listed = {null};
+        Thread second = new Thread(() -> went[0] = two.layout.executePath(onward, two.train, 40, null), "second-dispatch");
 
-        model.setFeedbackState(next.getName(), false);
-        two.layout.createPoint("DC_NEXT", true, next.getName());
-
-        List<Edge> onward = Collections.singletonList(two.layout.createEdge("DC_TO", "DC_NEXT"));
-        CountDownLatch setOff = new CountDownLatch(1), goOn = new CountDownLatch(1);
-        Thread second = new Thread(() -> two.layout.executePath(onward, two.train, 40, null), "second-dispatch");
+        two.layout.rebuildHomeStations();
+        assertSame(two.layout.getHomeStations().get(two.train), two.edge.getStart(), "precondition: the train's home");
 
         second.setDaemon(true);
         two.train.setCallback(Layout.CB_ROUTE_START, l ->
         {
             if (Thread.currentThread() != second) throw failure;
-
-            setOff.countDown();
-            support.Settle.until(() -> goOn.getCount() == 0, 20000);
         });
         two.hook((said, on) ->
         {
             if (!"autolayout.errorHandDispatchFailed".equals(said)) return;
 
+            listed[0] = two.layout.getActiveLocomotives().containsKey(two.train);
             second.start();
-            assertTrue(setOff.await(10, TimeUnit.SECONDS), "precondition: the second dispatch never set off");
+            second.join(20000);
         });
 
         try
@@ -737,27 +733,175 @@ public class testAFailedDispatchSaysWhichKindItWas
         catch (IllegalStateException thrown)
         {
             assertSame(thrown, failure, "another failure reached the caller");
-            assertEquals(setOff.getCount(), 0, "precondition: the second dispatch never set off " + tail());
-            assertEquals(two.layout.getReachedMilestones(two.train),
-                Collections.singletonList(two.layout.getPoint("DC_TO")), "the failure ended the second dispatch's trip");
         }
-        finally
+
+        assertEquals(went[0], Boolean.FALSE, "a train whose failed trip was still being cleaned up was sent again, from a"
+            + " station it never reached " + tail());
+        assertEquals(listed[0], Boolean.TRUE, "the train was off the list of trains under way before its track was back");
+        assertSame(two.edge.getStart().getCurrentLocomotive(), two.train, "the train is not where it was last seen");
+        assertSame(two.layout.getHomeStations().get(two.train), two.edge.getStart(), "the train lost its home");
+        assertFalse(two.layout.runs().isAlreadyUnderway(two.train), "the train still counts as under way");
+
+        two.train.setCallback(Layout.CB_ROUTE_START, l -> { });
+        assertTrue(two.layout.executePath(two.path, two.train, 40, null), "the train could not go again " + tail());
+        assertSame(two.edge.getEnd().getCurrentLocomotive(), two.train, "and did not arrive");
+    }
+
+    /**
+     * The way a timetable reaches it: run in parallel, the train's second entry tries as its first one's trip fails.  It is
+     * refused, the run ends as unfinished, and the train and both entries are still there.
+     *
+     * MUTATION: as above.
+     */
+    @Test(timeOut = 120000)
+    public void testATimetablesNextEntryIsRefusedWhileTheTrainsTripFails() throws Exception
+    {
+        Two two = new Two("TT", 1613);
+        CountDownLatch trying = new CountDownLatch(1), cleaning = new CountDownLatch(1), busy = new CountDownLatch(1);
+        List<Edge> onward = new ArrayList<Edge>(Collections.singletonList(two.onward("TT_NEXT", 1616)))
         {
-            goOn.countDown();
-            second.join(20000);
+            // The first thing asked of an entry's path in an attempt
+            @Override
+            public boolean isEmpty()
+            {
+                if (calledFrom("pathFromWhereItStands"))
+                {
+                    trying.countDown();
+                    await(cleaning);
+                }
+
+                return super.isEmpty();
+            }
+        };
+        int[] sent = {0};
+
+        two.layout.setMinDelay(0);
+        two.layout.setMaxDelay(0);
+        two.train.setPreferredSpeed(40);
+        two.train.setCallback(Layout.CB_ROUTE_START, l ->
+        {
+            if (sent[0]++ > 0) return;
+
+            await(trying);
+            throw new IllegalStateException("deliberate");
+        });
+        two.hook((said, on) ->
+        {
+            if ("autolayout.errorLocomotiveBusy".equals(said)) busy.countDown();
+            if (!"autolayout.errorRunStoppedByFailure".equals(said)) return;
+
+            assertEquals(trying.getCount(), 0, "precondition: the second entry never tried");
+            cleaning.countDown();
+            support.Settle.until(() -> busy.getCount() == 0 || support.Trips.isClaimed(two.layout, two.train), 10000);
+        });
+        two.layout.setTimetable(new ArrayList<>(java.util.Arrays.asList(new TimetablePath(two.train, two.path, 0),
+            new TimetablePath(two.train, onward, 0))));
+
+        assertFalse(two.layout.executeTimetable(), "a run whose trip failed ended as finished " + tail());
+
+        assertEquals(cleaning.getCount(), 0, "precondition: the first entry's trip never failed " + tail());
+        assertEquals(busy.getCount(), 0, "the second entry was not refused " + tail());
+        assertEquals(sent[0], 1, "the second entry set off from a station the train never reached");
+        assertFalse(two.layout.isRunning(), "the railway still counts as running");
+        assertSame(two.edge.getStart().getCurrentLocomotive(), two.train, "the train is not where it was last seen");
+        assertEquals(two.layout.getTimetable().size(), 2, "the train's entries left the timetable");
+    }
+
+    /**
+     * A failed trip ends though giving its track back fails too, and that failure is the one its caller gets: otherwise
+     * the train would read as under way until a reload.
+     *
+     * MUTATION: in `Journeys.executePath`, end the trip after the unlock without the `finally`.
+     */
+    @Test
+    public void testAFailedTripEndsThoughItsTrackCannotBeGivenBack() throws Exception
+    {
+        Two two = new Two("UT", 1610);
+        RuntimeException unlocking = new IllegalStateException("deliberate, in the unlock");
+        List<Edge> path = new ArrayList<Edge>(two.path)
+        {
+            @Override
+            public Edge get(int index)
+            {
+                if (calledFrom("unlockPath")) throw unlocking;
+
+                return super.get(index);
+            }
+        };
+
+        two.train.setCallback(Layout.CB_ROUTE_START, l ->
+        {
+            two.train.setSpeed(30);
+            throw new IllegalStateException("deliberate");
+        });
+
+        try
+        {
+            two.layout.executePath(path, two.train, 40, null);
+            fail("the failure never reached the caller");
         }
+        catch (IllegalStateException thrown)
+        {
+            assertSame(thrown, unlocking, "precondition: the unlock did not fail");
+        }
+
+        assertFalse(two.layout.runs().isAlreadyUnderway(two.train), "the train still counts as under way");
+        assertFalse(two.layout.isRunning(), "the railway still counts as running");
+        assertEquals(two.train.getSpeed(), 0, "the train was not stopped");
+    }
+
+    /**
+     * A train that fails beyond a station on its way is stood there with the station's signal red: until its trip ends it
+     * was only passing, which the signal does not show (OB-315).
+     *
+     * MUTATION: in `Journeys.executePath`, drop the `refreshProtectingSignal` after a failed trip's end.
+     */
+    @Test
+    public void testAFailedTrainsStationIsProtected() throws Exception
+    {
+        Two two = new Two("SG", 1606);
+        Accessory signal = model.newSwitch(193, Accessory.accessoryDecoderType.MM2, false);
+        List<Edge> path = java.util.Arrays.asList(two.edge, two.onward("SG_NEXT", 1609));
+        RuntimeException failure = new IllegalStateException("deliberate");
+        Boolean[] redBefore = {null};
+
+        signal.setSwitched(false);
+        two.edge.getEnd().setProtectingSignals(Collections.singletonList(signal.getName()));
+        two.hook((said, on) ->
+        {
+            if (!"autolayout.infoPreArrivalSpeedForLocomotive".equals(said)) return;
+
+            redBefore[0] = signal.isRed();
+            throw failure;
+        });
+
+        try
+        {
+            two.layout.executePath(path, two.train, 40, null);
+            fail("the failure never reached the caller");
+        }
+        catch (IllegalStateException thrown)
+        {
+            assertSame(thrown, failure, "another failure reached the caller");
+        }
+
+        assertEquals(redBefore[0], Boolean.FALSE, "precondition: whether the signal was red over a train passing through");
+        assertSame(two.edge.getEnd().getCurrentLocomotive(), two.train, "precondition: the train is not where it was seen");
+        assertTrue(signal.isRed(), "a train stands at the station and its signal is not red");
     }
 
     /**
      * A dispatch accepted as the train's trip ends, once that trip is off the list of trains under way, keeps its own
      * claim (FR-344): without it, the train is taken for a deleted one at its hand-over.
      *
-     * MUTATION: in `Journeys.endTrip`, `owner.trips.remove(loc);`.
+     * MUTATION: in `Journeys.endTrip`, `owner.trips.remove(loc);`.  Or: in `executePath`, end a failed trip before its
+     * track is given back.
      */
     @Test
     public void testADispatchAcceptedAsATripEndsKeepsItsClaim() throws Exception
     {
         aDispatchAsATripEnds(false, 1590);
+        aDispatchAsATripEnds(true, 1594);
     }
 
     /** Sends the train again, on another thread, the moment its trip is off that list by an arrival or a failure. */

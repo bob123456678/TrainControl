@@ -2200,11 +2200,11 @@ public class testAutoLayout
     }
 
     /**
-     * A failure does not release an edge the tail had already given up: the handler ends the trip first, and
-     * must still hand it to `unlockPath`, or each early-released edge is released twice.
+     * A failure does not release an edge the tail had already given up: the handler
+     * must hand the trip to `unlockPath`, or each early-released edge is released twice.
      * Seeded, not driven.
      *
-     * MUTATION: `unlockPath(path, loc)` in the failure, without the trip, or dropping its `endTrip`, fails this.
+     * MUTATION: `unlockPath(path, loc, null)` in the failure, or dropping its `endTrip`, fails this.
      */
     @Test
     public void testAFailureDoesNotReleaseAnEdgeTheTailAlreadyGaveUp() throws Exception

@@ -1744,11 +1744,11 @@ public class Layout
         return this.unlockPath(path, loc, this.trips.get(loc));
     }
 
-    /** The same, `trip` saying what it gave back early: a failing one has ended already. */
+    /** The same, `trip` saying what it gave back early: a deletion may have taken a failing one off `trips`. */
     synchronized List<Edge> unlockPath(List<Edge> path, Locomotive loc, Trip trip)
     {
         // The claim on a slot goes with the path, or a lock-and-unlock without a run would lower the cap for good.
-        // Whoever's it is: a second dispatch's would send the train from a station it never reached (OB-632).
+        // Whoever's it is: a program may delete a train on its way and send it again (OB-632).
         this.trips.computeIfPresent(loc, (l, held) -> held.claimed ? null : held);
 
         // The road follows what this run did, not the setting now.  By releasedEarly, not cleared, which atomic mode

@@ -670,9 +670,6 @@ public final class Journeys
                     hadItsPath = underWay && owner.activeLocomotives.containsKey(loc);
                     reached = owner.standingTrains().lastMilestone(loc);
                     turnedThere = reached != null && mine.turnedAt == reached;
-
-                    // Not a claim, which goes with its track below.
-                    if (!mine.claimed) this.endTrip(loc, mine);
                 }
 
                 // And the run stops itself gracefully (Adam: "Autonomy gracefully stopping itself so that it can be
@@ -705,36 +702,46 @@ public final class Journeys
                 }
                 synchronized (owner.activeLocomotives)
                 {
-                    // Locked and never under way: given back as for a stop, with its claim (OB-631).
-                    if (mine.unrunAt != null) owner.runs().giveBackUnrun(mine, loc, mine.unrunAt, null);
-                    // Only a path this locomotive actually got: configureAndLockPath recovers a lock-phase failure.
-                    // In the railway's monitor, so no path can reserve `reached` between the unlock and the placement.
-                    if (hadItsPath) synchronized (owner)
+                    try
                     {
-                        // The side and road the running walk claims track by, read before the unlock clears the start.
-                        Map.Entry<String, List<Edge>> tail = reached == null ? null
-                            : owner.standingTrains().tailOfTheRun(path, reached);
-
-                        owner.unlockPath(path, loc, mine);
-
-                        // Recorded where it last reached, not at the destination its path reserved (OB-493).
-                        if (reached != null && reached.getCurrentLocomotive() == null)
+                        // Locked and never under way: given back as for a stop, with its claim (OB-631).
+                        if (mine.unrunAt != null) owner.runs().giveBackUnrun(mine, loc, mine.unrunAt, null);
+                        // Only a path this locomotive actually got: configureAndLockPath recovers a lock-phase failure.
+                        // In the railway's monitor, so no path can reserve `reached` between the unlock and the placement.
+                        if (hadItsPath) synchronized (owner)
                         {
-                            reached.setLocomotive(loc).setArrivedAlong(tail.getValue());
-                            reached.setArrivedFrom(tail.getKey());
+                            // The side and road the running walk claims track by, read before the unlock clears the start.
+                            Map.Entry<String, List<Edge>> tail = reached == null ? null
+                                : owner.standingTrains().tailOfTheRun(path, reached);
 
-                            // A turn there stands it on the copy it now faces, as at a destination (MT-368).
-                            if (turnedThere && loc.getName() != null)
+                            owner.unlockPath(path, loc, mine);
+
+                            // Recorded where it last reached, not at the destination its path reserved (OB-493).
+                            if (reached != null && reached.getCurrentLocomotive() == null)
                             {
-                                owner.reversedOnArrival.put(loc.getName(), reached.getName());
-                                standOnTheCopyItFacesAfterTheTurn(reached, loc);
+                                reached.setLocomotive(loc).setArrivedAlong(tail.getValue());
+                                reached.setArrivedFrom(tail.getKey());
+
+                                // A turn there stands it on the copy it now faces, as at a destination (MT-368).
+                                if (turnedThere && loc.getName() != null)
+                                {
+                                    owner.reversedOnArrival.put(loc.getName(), reached.getName());
+                                    standOnTheCopyItFacesAfterTheTurn(reached, loc);
+                                }
                             }
                         }
                     }
-                }
+                    finally
+                    {
+                        // A route condition waiting on this sensor would wait forever; this notifies any waiter.
+                        owner.updatePendingS88(loc, null);
 
-                // A route condition waiting on this sensor would wait forever; updatePendingS88 notifies any waiter.
-                owner.updatePendingS88(loc, null);
+                        // Last, whatever threw: until here another dispatch of the train is refused (OB-632).
+                        this.endTrip(loc, mine);
+                        // No longer only passing where it stands (OB-315)
+                        owner.locks().refreshProtectingSignal(reached);
+                    }
+                }
 
                 if (ttp != null && e instanceof JourneyNeverSetOff) ttp.setExecutionTime(0);
                 if (ended) return true;
