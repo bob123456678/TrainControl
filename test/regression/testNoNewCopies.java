@@ -135,7 +135,8 @@ public class testNoNewCopies
 
         changedNames = new HashSet<>();
 
-        String[][] asks = {{"diff", "--name-only", "dev"}, {"diff", "--name-only", "HEAD"},
+        // The remote's dev first, as a folder's own can be far behind; HEAD where git knows neither
+        String[][] asks = {{"diff", "--name-only", "origin/dev"}, {"diff", "--name-only", "dev"}, {"diff", "--name-only", "HEAD"},
             {"ls-files", "--others", "--exclude-standard"}};
 
         for (int i = 0; i < asks.length; i++)
@@ -165,7 +166,7 @@ public class testNoNewCopies
                             changedNames.add(line.substring(line.lastIndexOf('/') + 1));
                         }
 
-                        if (i == 0) i++;  // dev named the whole branch; HEAD would add nothing
+                        if (i < 2) i = 2;  // dev named the whole branch; the asks before the untracked would add nothing
                     }
                 }
                 finally

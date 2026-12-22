@@ -1698,7 +1698,9 @@ public class testNoSetupEditDuringARun
                     journeys.incrementAndGet();
                     assertNull(aProgramAsksTheStop(ui), "a stop asked before Start's offer was refused");
                 });
-                assertTrue(Settle.until(() -> !pending(ui), 10000), "precondition: Start's press did not end");
+                // The stop is counted on a thread of its own
+                assertTrue(Settle.until(() -> !pending(ui) && !ui.getModel().getAutoLayout().isAutoRunning(), 10000),
+                    "precondition: Start's press or the first stop did not end");
                 assertEquals(asks(ui), I18n.t("autolayout.errorStopRequestAlreadyIssuedWaitForTrains"),
                     "a second stop while the trains of the first finish");
             }

@@ -1409,6 +1409,336 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
             "precondition: no square was " + how);
     }
 
+    /** Leaves by Save, by Cancel, by closing TrainControl ("exit"), or for another page with this answer, then Cancel. */
+    private void leaveTheTrackEditor(Watched editor, String leave) throws Exception
+    {
+        final String question = I18n.t("layout.ui.confirmSwitchWithUnsavedWork");
+
+        if (leave.equals("Save")) saveAndClose(editor);
+        else if (leave.equals("exit"))
+        {
+            try (Answering answering = Answering.start(pressing(question, I18n.t("layout.ui.switchDiscard"))))
+            {
+                assertEquals(exitingWith(() -> { closeTheMainWindow(); return null; }).exits(),
+                    Collections.singletonList(0), "TrainControl did not close: " + answering.asked());
+            }
+        }
+        else if (leave.startsWith("layout"))
+        {
+            try (Answering answering = Answering.start(pressing(question, I18n.t(leave))))
+            {
+                SwingUtilities.invokeLater(() -> leaveForAnotherPage(editor));
+                assertTrue(Components.waitFor(() -> editor.shows(anotherPage()), 15000), "the other page did not open: "
+                    + answering.asked());
+            }
+        }
+
+        if (editor.window.isDisplayable()) support.WindowRailway.closeEditor(ui, editor.window);
+    }
+
+    private String anotherPage()
+    {
+        return model.getLayoutList().stream().filter(page -> !MAIN.equals(page)).findFirst().get();
+    }
+
+    private void leaveForAnotherPage(Watched editor)
+    {
+        Reflect.call(LayoutEditor.class, editor.window, "leaveFor", anotherPage(), false);
+    }
+
+    /** Deletes the track of a square in the track editor. */
+    private static void deleteTheSquare(Watched editor, TileKey square) throws Exception
+    {
+        SwingUtilities.invokeAndWait(() -> editor.window.delete(Components.find(editor.window,
+            org.traincontrol.gui.layout.LayoutLabel.class, each -> each.getComponent() != null
+            && each.getComponent().getX() == square.getX() && each.getComponent().getY() == square.getY())));
+    }
+
+    /** The square of a train the railway has standing. */
+    private TileKey trainSquare() throws Exception
+    {
+        return Components.onTheEventThread(() -> org.traincontrol.automationui.AutonomyCompanionStore.parseTileKey(
+            ui.whereTheTrainsAre().values().iterator().next()[3]));
+    }
+
+    /** Each part of the setup, each square its configuration says something of, and the railway's square of each train. */
+    private java.util.Set<String> setupAndTrains() throws Exception
+    {
+        return Components.onTheEventThread(() ->
+        {
+            final org.json.JSONObject setup = ui.getAutonomySession().edits().snapshotSetup();
+            final org.json.JSONObject shared = setup.getJSONObject("shared");
+            final org.json.JSONObject points = setup.getJSONObject("configurations").getJSONObject(setup.getString("active"))
+                .getJSONObject("points");
+            final java.util.Set<String> parts = new java.util.TreeSet<>();
+
+            shared.toMap().forEach((key, part) -> parts.add(key + "=" + (part instanceof Map ? new java.util.TreeMap<>((Map<?, ?>) part)
+                : part)));
+            for (String key : points.keySet()) if (points.getJSONObject(key).length() > 0) parts.add(key + "=" + points.get(key));
+            ui.whereTheTrainsAre().forEach((train, at) -> parts.add(train + " on " + (at == null ? null : at[3])));
+
+            return parts;
+        });
+    }
+
+    /**
+     * Another page picked in the track editor and answered Save and Continue writes nothing on the way out: the setup was
+     * saved by each edit, and the read of the pages folds the railway into it once (OB-663).  Setup and trains are as
+     * saved.  Answered Discard, both halves are back: the track, its station and the train.
+     *
+     * MUTATION: in `leaveFor`, always call `undoAutonomyEdits`; or never, and Discard keeps the deleted station.
+     */
+    @Test(timeOut = 200000)
+    public void testSaveOnTheWayToAnotherPageWritesTheSetupOnce() throws Exception
+    {
+        final List<String> faults = new ArrayList<>();
+        final TileKey held = aTrainStands(ui.getAutonomySession());
+
+        Components.onTheEventThread(() ->
+        {
+            ui.rebuildRunningLayoutFromSetup();
+            return null;
+        });
+
+        for (String way : new String[] {"layout.ui.switchDiscard, station", "layout.ui.switchSave, moved",
+            "layout.ui.switchSave, deleted", "layout.ui.switchSave, shifted", "layout.ui.switchSave, station"})
+        {
+            final boolean discarded = way.contains("Discard");
+            final Watched editor = editPage(MAIN, false);
+            final java.util.Set<String> opened = setupAndTrains();
+
+            final TileKey station = trainSquare();
+
+            if (way.endsWith("station")) deleteTheSquare(editor, station);
+            else changeTheSquares(editor, way.split(", ")[1]);
+
+            final java.util.Set<String> before = discarded ? opened : setupAndTrains();
+            final List<File> files = java.util.Arrays.asList(new File(sandbox.getFolder(), "config/autonomy").listFiles(
+                file -> file.getName().equals("setup.json") || file.getName().startsWith("configuration-")));
+            final boolean[] written = {true};
+
+            for (File file : files) assertTrue(file.setLastModified(1000000), "precondition: " + file + " would not be dated");
+
+            try (Answering answering = Answering.start(pressing(I18n.t("layout.ui.confirmSwitchWithUnsavedWork"),
+                I18n.t(way.split(", ")[0]))))
+            {
+                // Read in the same turn of the event thread, before the pages are read again
+                SwingUtilities.invokeAndWait(() ->
+                {
+                    leaveForAnotherPage(editor);
+                    written[0] = files.stream().anyMatch(file -> file.lastModified() != 1000000);
+                });
+
+                assertTrue(Components.waitFor(() -> editor.shows(anotherPage()), 15000), "the other page did not open: "
+                    + answering.asked());
+                assertEquals(answering.asked().size(), 1, way + ": asked " + answering.asked());
+            }
+
+            Components.settle();
+
+            // Off the railway with its square
+            if (way.equals("layout.ui.switchSave, station")) before.removeIf(part -> part.endsWith(" on " + station));
+
+            if (written[0] != discarded) faults.add(way + ": the setup was " + (discarded ? "not put back" : "written again"));
+
+            final java.util.Set<String> after = setupAndTrains();
+            final java.util.Set<String> lost = new java.util.TreeSet<>(before);
+
+            lost.removeAll(after);
+            after.removeAll(before);
+
+            if (!lost.isEmpty() || !after.isEmpty()) faults.add(way + ": lost " + lost + ", new " + after);
+
+            support.WindowRailway.closeEditor(ui, editor.window);
+
+            if (discarded) assertNotNull(model.getLayout(MAIN).getComponent(held.getX(), held.getY()),
+                "Discard did not put the track back");
+        }
+
+        assertEquals(String.join("; ", faults), "", "on the way to another page");
+    }
+
+    /**
+     * More edits than the track editor can undo, all of it undone: nothing is asked on the way to another page, and the
+     * first edit's station, which Undo no longer reaches, is back with its track.
+     *
+     * MUTATION: in `leaveFor`, call `undoAutonomyEdits` after a Discard only.
+     */
+    @Test(timeOut = 200000)
+    public void testAStationUndoNoLongerReachesComesBackWithItsTrack() throws Exception
+    {
+        final TileKey held = aTrainStands(ui.getAutonomySession());
+        final Watched editor = editPage(MAIN, false);
+
+        deleteTheSquare(editor, held);
+        for (int i = 0; i < LayoutEditor.MAX_UNDO_HISTORY; i++) turnASquare(editor);
+        for (int i = 0; i < LayoutEditor.MAX_UNDO_HISTORY; i++) SwingUtilities.invokeAndWait(editor.window::undo);
+
+        assertFalse(Components.onTheEventThread(editor.window::canUndo), "precondition: there is more to undo");
+        assertFalse(ui.getAutonomySession().getStore().isStation(held), "precondition: Undo brought the station back");
+
+        SwingUtilities.invokeAndWait(() -> leaveForAnotherPage(editor));
+        assertTrue(Components.waitFor(() -> editor.shows(anotherPage()), 15000), "the other page did not open");
+        Components.settle();
+
+        assertNotNull(model.getLayout(MAIN).getComponent(held.getX(), held.getY()), "precondition: the track is not back");
+        assertTrue(ui.getAutonomySession().getStore().isStation(held), "the track is back without its station");
+
+        support.WindowRailway.closeEditor(ui, editor.window);
+    }
+
+    /**
+     * A turn the railway owes a train, written while the autonomy editor holds an edit, leaves the edit marked unsaved, and
+     * a saved setup marked saved (OB-660).
+     *
+     * MUTATION: in `DiagramTrainKeys.writeTheTurns`, save with `saveWithoutReconciling()`.
+     */
+    @Test(timeOut = 120000)
+    public void testATurnOwedLeavesTheEditorsEditMarkedUnsaved() throws Exception
+    {
+        final TileKey held = aTrainStands(ui.getAutonomySession());
+        final String train = trainOn(held).getName();
+        final Watched editor = editPage(MAIN, true);
+        final AutonomySession session = ui.getAutonomySession();
+
+        for (boolean unsaved : new boolean[] {false, true})
+        {
+            if (unsaved) Components.onTheEventThread(() -> session.stations().setPointNumber(held, "priority", 77, 0));
+
+            Components.onTheEventThread(() ->
+            {
+                final org.traincontrol.automation.Layout railway = model.getAutoLayout();
+                final org.traincontrol.automation.Point at = railway.getLocomotiveLocation(model.getLocByName(train));
+
+                at.setArrivedFrom(session.trains().facingChoices(held).get(0).name());
+                railway.journeys().restoreReversalsOnArrival(Collections.singletonMap(train, at.getName()));
+                ui.diagramLocGestures().reconcileFacingWhenIdle();
+                assertEquals(railway.journeys().takeReversalsOnArrival(), Collections.emptyMap(), "precondition: the turn"
+                    + " was not written");
+                return null;
+            });
+
+            assertEquals(session.isDirty(), unsaved, "the unsaved mark after a turn owed");
+        }
+
+        support.WindowRailway.closeEditor(ui, editor.window);
+    }
+
+    /** The timetable's entries by delay and by the squares they start and end on, which a move of the track changes. */
+    private static List<String> entriesOf(org.traincontrol.automation.Layout railway)
+    {
+        final List<String> entries = new ArrayList<>();
+
+        for (org.traincontrol.automation.TimetablePath entry : railway.getTimetable())
+        {
+            entries.add(entry.getSecondsToNext() + (entry.isRunnable() ? " " + entry.getStart().getSquare() + " to "
+                + entry.getEnd().getSquare() : " cannot run: " + entry.getStartName() + " to " + entry.getEndName()));
+        }
+
+        return entries;
+    }
+
+    /** Clear Timetable, or Delete Entry or Change Delay on the second row, answered. */
+    private void changeTheTimetable(String door) throws Exception
+    {
+        final javax.swing.JTable table = support.WindowField.of(ui, "timetable");
+
+        try (Answering answering = Answering.start(message -> door.equals("delay") ? Answering.type("9")
+            : Answering.press(I18n.t("ui.yes"))))
+        {
+            SwingUtilities.invokeLater(() ->
+            {
+                final java.awt.Rectangle row = table.getCellRect(1, 1, true);
+                final java.awt.event.MouseEvent onIt = new java.awt.event.MouseEvent(table,
+                    java.awt.event.MouseEvent.MOUSE_RELEASED, System.currentTimeMillis(), 0, row.x + 1, (int) row.getCenterY(), 1,
+                    true, java.awt.event.MouseEvent.BUTTON3);
+
+                if (door.equals("clear")) ui.timetableTab().clearTimetable();
+                else if (door.equals("delete")) ui.timetableTab().deleteTimetableEntry(onIt);
+                else ui.timetableTab().updateTimetableDelay(onIt);
+            });
+
+            assertTrue(answering.awaitAsked(1, 10000), "precondition: " + door + " asked nothing");
+            assertTrue(Components.waitFor(() -> door.equals("delay")
+                ? model.getAutoLayout().getTimetable().get(1).getSecondsToNext() == 9000
+                : model.getAutoLayout().getTimetable().size() == (door.equals("clear") ? 0 : 2), 10000),
+                "precondition: " + door + " changed nothing");
+        }
+
+        Components.settle();
+    }
+
+    /**
+     * Clear Timetable, Delete Entry and Change Delay on the main window outlive each way out of a track editor that deleted
+     * a square or shifted the rows, on the railway and on disk, each entry left between the squares it ran between (OB-659).
+     *
+     * MUTATION: in `RailwayFold.captureTheRailwaysSettings`, leave the timetable out under `squaresMoved`.
+     */
+    @Test(timeOut = 280000)
+    public void testATimetableChangeOutlivesATrackEditorThatChangedSquares() throws Exception
+    {
+        final List<String> faults = new ArrayList<>();
+
+        for (String way : new String[] {"Cancel, deleted", "Cancel, shifted", "Save, deleted", "Save, shifted",
+            "layout.ui.switchDiscard, deleted", "layout.ui.switchSave, shifted"})
+        {
+            for (String door : new String[] {"clear", "delete", "delay"})
+            {
+                final org.traincontrol.automation.Layout railway = model.getAutoLayout();
+                final List<org.traincontrol.automation.TimetablePath> entries = new ArrayList<>();
+
+                for (org.traincontrol.automation.Edge edge : railway.getEdges())
+                {
+                    // Below the row shifted in, so its track stays whole
+                    if (entries.size() == 3 || !belowTheShift(edge.getStart()) || !belowTheShift(edge.getEnd())) continue;
+
+                    entries.add(new org.traincontrol.automation.TimetablePath(model.getLocByName(model.getLocList().get(0)),
+                        Collections.singletonList(edge), 0));
+                    entries.get(entries.size() - 1).setSecondsToNext(1000 * entries.size());
+                }
+
+                assertEquals(entries.size(), 3, "precondition: too few edges for a timetable");
+                railway.setTimetable(entries);
+                ui.timetableTab().repaintTimetable();
+                assertTrue(Components.waitFor(() -> support.WindowField.<javax.swing.JTable>of(ui, "timetable").getRowCount() == 3,
+                    10000), "precondition: the tab does not show the timetable");
+
+                final Watched editor = editPage(MAIN, false);
+                final boolean first = !way.equals("Cancel, shifted");
+
+                if (first) changeTheSquares(editor, way.split(", ")[1]);
+                changeTheTimetable(door);
+
+                // The rows a Cancel shifts back are shifted after this
+                final List<String> wanted = entriesOf(railway);
+
+                if (!first) changeTheSquares(editor, way.split(", ")[1]);
+
+                leaveTheTrackEditor(editor, way.split(", ")[0]);
+                Components.settle();
+
+                final org.traincontrol.automationui.AutonomyCompanionStore disk = theSetupOnDisk().getStore();
+                final org.json.JSONArray stored = disk.getConfiguration(disk.getActiveConfiguration()).getJSONObject("globals")
+                    .getJSONArray("timetable");
+
+                if (!entriesOf(model.getAutoLayout()).equals(wanted)) faults.add(way + ", " + door + ": the railway has "
+                    + entriesOf(model.getAutoLayout()) + ", not " + wanted);
+                if (!stored.similar(new org.json.JSONObject(model.getAutoLayout().toJSON()).getJSONArray("timetable"))
+                    || stored.length() != wanted.size()) faults.add(way + ", " + door + ": on disk " + stored);
+            }
+        }
+
+        assertEquals(String.join("; ", faults), "", "the timetable changed with squares changed in the track editor");
+    }
+
+    private static boolean belowTheShift(org.traincontrol.automation.Point point)
+    {
+        final TileKey square = point.getSquare() == null ? null
+            : org.traincontrol.automationui.AutonomyCompanionStore.parseTileKey(point.getSquare());
+
+        return square != null && MAIN.equals(square.getPage()) && square.getY() > 2;
+    }
+
     /**
      * A pause and a going from a train's card, and every setting moved on the Auto tab, with the track editor open outlive
      * each way out of it after a square was deleted, moved or shifted: on the train, the railway and disk (OB-657).
@@ -1418,8 +1748,6 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     @Test(timeOut = 280000)
     public void testACardsPauseOutlivesATrackEditorThatChangedSquares() throws Exception
     {
-        final String question = I18n.t("layout.ui.confirmSwitchWithUnsavedWork");
-        final String other = model.getLayoutList().stream().filter(page -> !MAIN.equals(page)).findFirst().get();
         final TileKey held = aTrainStands(ui.getAutonomySession());
         final org.traincontrol.base.Locomotive train = trainOn(held);
         final List<String> faults = new ArrayList<>();
@@ -1449,26 +1777,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
 
             final org.json.JSONObject settings = settingsOfTheRailway();
 
-            if (leave.equals("Save")) saveAndClose(editor);
-            else if (leave.equals("exit"))
-            {
-                try (Answering answering = Answering.start(pressing(question, I18n.t("layout.ui.switchDiscard"))))
-                {
-                    assertEquals(exitingWith(() -> { closeTheMainWindow(); return null; }).exits(),
-                        Collections.singletonList(0), "TrainControl did not close: " + answering.asked());
-                }
-            }
-            else if (leave.startsWith("layout"))
-            {
-                try (Answering answering = Answering.start(pressing(question, I18n.t(leave))))
-                {
-                    SwingUtilities.invokeLater(() -> Reflect.call(LayoutEditor.class, editor.window, "leaveFor", other, false));
-                    assertTrue(Components.waitFor(() -> editor.shows(other), 15000), "the other page did not open: "
-                        + answering.asked());
-                }
-            }
-
-            if (editor.window.isDisplayable()) support.WindowRailway.closeEditor(ui, editor.window);
+            leaveTheTrackEditor(editor, leave);
 
             final java.util.Set<String> onDisk = pausedOnDisk();
 
