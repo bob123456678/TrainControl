@@ -32,6 +32,15 @@ public final class Journeys
     {
     }
 
+    /** What one dispatch holds itself, for its cleanup: the maps by train may be another dispatch's (OB-631). */
+    private static final class Holding
+    {
+        // Where the train stands while its route is locked and it is not yet under way, else null
+        Point unrunAt;
+        // From the hand-over to activeLocomotives until the journey leaves it
+        boolean underWay;
+    }
+
     /** Follows a locomotive rename in the records kept by name: where the railway turned it, and the cells per side. */
     public void locRenamed(String from, String to)
     {
@@ -488,7 +497,7 @@ public final class Journeys
         {
             if (!owner.takingPath.containsKey(loc)) return;
             start.reserve(loc);
-            if (stood != null) moveToCopy(start, stood, loc);
+            if (stood != null && stood != start) moveToCopy(start, stood, loc);
         }
     }
 
@@ -620,6 +629,7 @@ public final class Journeys
 
         // Marked only if not already, as a hand send is.
         final boolean homeBound = ttp != null && ttp.isReturnHome() && loc != null && owner.returningHome.add(loc);
+        final Holding held = new Holding();
 
         // Every dispatch is counted, by hand too: activeLocomotives is written only after the lock phase, and
         // isRunning() must hold through it.
@@ -629,13 +639,21 @@ public final class Journeys
         {
             try
             {
-                return executePathInternal(path, loc, speed, ttp, reversals, stopsAtChoice);
+                return executePathInternal(path, loc, speed, ttp, reversals, stopsAtChoice, held);
             }
-            catch (RuntimeException e)
+            catch (RuntimeException | Error e)
             {
+                // Nothing held, and the train is out on another dispatch's route: its trip and speed are not touched.
+                if (held.unrunAt == null && !held.underWay && owner.runs().isAlreadyUnderway(loc))
+                {
+                    owner.stopLocomotives();
+                    owner.runs().logFailure(e);
+                    throw e;
+                }
+
                 // A failure part way must not leave the locomotive in activeLocomotives.  Not a finally: the version
                 // fence returns normally and leaves its entry on purpose.  Rethrown: a false would feed
-                // executeTimetable's retry loop.  Membership, read before the removal, means the lock phase succeeded.
+                // executeTimetable's retry loop.  Membership, read before the removal: a deleted train's is gone.
                 final boolean hadItsPath;
 
                 // Where the train really stands (whereTheTrainIs's rule), read before its milestones go, and whether it
@@ -645,7 +663,7 @@ public final class Journeys
 
                 synchronized (owner.activeLocomotives)
                 {
-                    hadItsPath = owner.activeLocomotives.containsKey(loc);
+                    hadItsPath = held.underWay && owner.activeLocomotives.containsKey(loc);
                     reached = owner.standingTrains().lastMilestone(loc);
                     turnedThere = owner.turnedPartWay.remove(loc) == reached && reached != null;
 
@@ -653,32 +671,38 @@ public final class Journeys
                     owner.locomotiveMilestones.remove(loc);
                 }
 
-                // And any unfinished claim on a slot, which would lower the cap for good.
-                owner.takingPath.remove(loc);
-
                 // And the run stops itself gracefully (Adam: "Autonomy gracefully stopping itself so that it can be
                 // resumed is the right approach."); `running` is read before the stop clears it.
                 final boolean wasRunning = owner.running;
                 final boolean ended = e instanceof JourneyEnded;
-                owner.stopLocomotives();
-
-                // The sentence for whichever it was: a hand dispatch also fails here, with autonomy stopped.
-                if (!ended) owner.control.logf(wasRunning
-                    ? "autolayout.errorRunStoppedByFailure"
-                    : "autolayout.errorHandDispatchFailed", loc.getName());
 
                 // Then the track goes back (Adam: "Force a graceful stop, alert the user, then unlock."), after the
-                // train is stopped.  Guarded, so a second failure cannot replace the first's exception.
+                // train is stopped.  Each guarded, so a second failure neither replaces the first nor skips the rest.
+                try
+                {
+                    owner.stopLocomotives();
+
+                    // The sentence for whichever it was: a hand dispatch also fails here, with autonomy stopped.
+                    if (!ended) owner.control.logf(wasRunning
+                        ? "autolayout.errorRunStoppedByFailure"
+                        : "autolayout.errorHandDispatchFailed", loc.getName());
+                }
+                catch (RuntimeException | Error logFailure)
+                {
+                    owner.runs().logFailure(logFailure);
+                }
                 try
                 {
                     loc.setSpeed(0);
                 }
-                catch (RuntimeException stopFailure)
+                catch (RuntimeException | Error stopFailure)
                 {
-                    owner.control.log(stopFailure);
+                    owner.runs().logFailure(stopFailure);
                 }
                 synchronized (owner.activeLocomotives)
                 {
+                    // Locked and never under way: given back as for a stop, with its claim (OB-631).
+                    if (held.unrunAt != null) owner.runs().giveBackUnrun(path, loc, held.unrunAt, null);
                     // Only a path this locomotive actually got: configureAndLockPath recovers a lock-phase failure.
                     // In the railway's monitor, so no path can reserve `reached` between the unlock and the placement.
                     if (hadItsPath) synchronized (owner)
@@ -713,7 +737,7 @@ public final class Journeys
 
                 if (ttp != null && e instanceof JourneyNeverSetOff) ttp.setExecutionTime(0);
                 if (ended) return true;
-                owner.control.log(e);
+                owner.runs().logFailure(e);
                 throw e;
             }
         }
@@ -730,7 +754,7 @@ public final class Journeys
      * The body of executePath.  Call executePath, which adds the cleanup this cannot do for itself.
      */
     private boolean executePathInternal(List<Edge> path, Locomotive loc, int speed, TimetablePath ttp,
-        Layout.ReversalPolicy reversals, int stopsAtChoice)
+        Layout.ReversalPolicy reversals, int stopsAtChoice, Holding held)
     {    
         // The stops counted where this journey was chosen, or now: before the claim, which can wait seconds.
         final int stopsAtDispatch = stopsAtChoice < 0 ? owner.stopsOrdered.get() : stopsAtChoice;
@@ -824,33 +848,38 @@ public final class Journeys
         }
         else
         {
-            // A stop ordered while this claimed its route: given back unrun, the train standing where it was.
-            if (owner.stopsOrdered.get() != stopsAtDispatch)
+            held.unrunAt = stood != null ? stood : start;
+            // While its route was set, a stop was ordered, the track power went off, even briefly (by epoch), or the
+            // connection was replaced: a switch frame written into the lost one is not sent again (FR-186).
+            String why = owner.stopsOrdered.get() != stopsAtDispatch ? "autolayout.log.notSentAfterTheStop"
+                : !owner.control.getPowerState() || owner.control.getPowerEpoch() != powerAtDispatch
+                    ? "autolayout.log.notSentPowerOff"
+                : owner.control.isReplacingConnection() || owner.control.getReplacementEpoch() != replacementsAtDispatch
+                    ? "autolayout.log.notSentReconnecting" : null;
+
+            // Given back unrun, the train standing where it was, and only once, though the log of it fails.
+            if (why != null)
             {
-                owner.runs().giveBackUnrun(path, loc, stood, "autolayout.log.notSentAfterTheStop");
-
-                return false;
-            }
-
-            // Nor if the track power went off while its route was set, even briefly (by epoch): given back unrun.
-            if (!owner.control.getPowerState() || owner.control.getPowerEpoch() != powerAtDispatch)
-            {
-                owner.runs().giveBackUnrun(path, loc, stood, "autolayout.log.notSentPowerOff");
-
-                return false;
-            }
-
-            // Nor if the connection was replaced while its route was set: a switch frame written into the lost
-            // connection is not sent again (FR-186).
-            if (owner.control.isReplacingConnection() || owner.control.getReplacementEpoch() != replacementsAtDispatch)
-            {
-                owner.runs().giveBackUnrun(path, loc, stood, "autolayout.log.notSentReconnecting");
-
+                held.unrunAt = null;
+                owner.runs().giveBackUnrun(path, loc, stood, why);
                 return false;
             }
 
             // The turn it sets off by, settled before it drives as a turn part-way is.
-            if (stood != null) loc.switchDirection().delay(owner.getMinDelay(), owner.getMaxDelay());
+            if (stood != null)
+            {
+                final boolean forward = loc.goingForward();
+                try
+                {
+                    loc.switchDirection();
+                }
+                finally
+                {
+                    // Turned, though sending it may have failed: it stands on the copy facing the way it now drives.
+                    if (loc.goingForward() != forward) held.unrunAt = start;
+                }
+                loc.delay(owner.getMinDelay(), owner.getMaxDelay());
+            }
 
             synchronized (owner.activeLocomotives)
             {                
@@ -859,6 +888,8 @@ public final class Journeys
                 owner.clearedEdges.put(loc, ConcurrentHashMap.<Edge>newKeySet());
                 owner.releasedEarly.put(loc, ConcurrentHashMap.<Edge>newKeySet());
                 owner.activeLocomotives.put(loc, path);
+                held.underWay = true;
+                held.unrunAt = null;
 
                 // Counted for real now, so the claim is given up; trainsUnderway takes a union, so it counts once.  Gone
                 // already, locDeleted took it: the journey ends unrun, stamped so the next timetable entry goes (OB-581).
@@ -1318,6 +1349,7 @@ public final class Journeys
             owner.unlockPath(path, loc);
 
             owner.activeLocomotives.remove(loc);
+            held.underWay = false;
             owner.locomotiveMilestones.remove(loc);
             owner.turnedPartWay.remove(loc);
             owner.clearedEdges.remove(loc);

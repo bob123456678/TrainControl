@@ -475,8 +475,8 @@ public class testTrainsBySide
      * connection replaced) sends no turn: Q stands back on the plain copy, unturned, its tail and route with it.  A
      * trip from another station is refused as not where Q stands, Q neither turned nor moved.
      *
-     * MUTATION: send `switchDirection` before `configureAndLockPath` in `Journeys.executePathInternal`, or pass the
-     * stop's, the power's or the replacement's `giveBackUnrun` there no `stood`, and Q is left turned or on the turning
+     * MUTATION: send `switchDirection` before `configureAndLockPath` in `Journeys.executePathInternal`, or pass
+     * the `giveBackUnrun` there no `stood`, and Q is left turned or on the turning
      * copy; drop `setsOffFrom(standing, loc) != start` from `Journeys.turnsToSetOff` and the trip from MainPlatform runs.
      */
     @Test(timeOut = 120000)
@@ -638,6 +638,116 @@ public class testTrainsBySide
 
         assertEquals(plainCopy.getArrivedFrom(), plainCopy.getArrivalSide(), "Q's tail was left on the turning copy");
         assertEquals(plainCopy.getArrivedAlong(), along, "Q's route in was left on the turning copy");
+    }
+
+    /**
+     * A failure at the turn a train sets off by gives its route back (OB-631) and leaves Q on the copy its direction
+     * asks for: on the plain copy if it had not turned, else on the turning copy, which faces the way it now drives, so
+     * its next trip does not turn it again.  The same for a failure just after it set off.
+     *
+     * MUTATION: in `Journeys.executePath`, take out the `giveBackUnrun` of a route never under way; in
+     * `executePathInternal`, drop `held.unrunAt = start;`, or set it whether or not Q turned.
+     */
+    @Test(timeOut = 120000)
+    public void testAFailureAtTheTurnGivesTheRouteBack() throws Exception
+    {
+        st31();
+
+        Layout railway = scenario.buildSimulated();
+        Point plainCopy = copy(railway, "W", false), turnedOnto = copy(railway, "E", true);
+
+        for (Throwable failure : new Throwable[] {new IllegalStateException("deliberate"), new LinkageError("deliberate")})
+        {
+            for (String when : new String[] {"before the turn", "as the turn is sent", "once under way"})
+            {
+                String what = when + ", " + failure.getClass().getSimpleName() + ": ";
+                boolean turned = !when.startsWith("before");
+                List<Edge> trip = null;
+
+                for (List<Edge> path : pathsFrom(railway, q, plainCopy))
+                {
+                    if (path.get(path.size() - 1).getEnd() == railway.getPoint("MainPlatform")) trip = path;
+                }
+
+                assertNotNull(trip, what + "Q on the plain copy has no trip to MainPlatform");
+
+                plainCopy.setArrivedFrom(plainCopy.getArrivalSide());
+                q.setSpeed(20);
+
+                boolean forward = q.goingForward();
+
+                if (when.startsWith("once")) q.setCallback(Layout.CB_ROUTE_START, l -> sneak(failure));
+                else failAtTheTurn(failure, turned);
+
+                try
+                {
+                    railway.executePath(trip, q, 30, null);
+                    fail(what + "the failure never reached the caller");
+                }
+                catch (RuntimeException | Error thrown)
+                {
+                    assertSame(thrown, failure, what + "another failure reached the caller");
+                }
+                finally
+                {
+                    q.setCallback(Layout.CB_ROUTE_START, null);
+                }
+
+                Point stands = turned ? turnedOnto : plainCopy;
+
+                assertEquals(q.goingForward() != forward, turned, what + "precondition: whether Q had turned");
+                assertEquals(q.getSpeed(), 0, what + "Q's speed");
+                assertFalse(railway.runs().isAlreadyUnderway(q), what + "Q still counts as under way");
+
+                for (Edge e : trip) assertFalse(e.isLockHeld(q), what + e.getName() + " is still held");
+
+                for (Point each : railway.getPoints())
+                {
+                    assertEquals(each.getCurrentLocomotive(), each == stands ? q : null, what + "held by Q: " + each.getName());
+                }
+
+                assertEquals(stands.getArrivedFrom(), plainCopy.getArrivalSide(), what + "Q's tail was left");
+            }
+        }
+    }
+
+    /** Q's next turn fails, its direction changed first if `turned`: a locomotive linked to it fails for it. */
+    private static void failAtTheTurn(Throwable failure, boolean turned) throws Exception
+    {
+        Class<?> marklin = org.traincontrol.marklin.MarklinLocomotive.class;
+
+        Locomotive linked = new org.traincontrol.marklin.MarklinLocomotive(null, 3140, Locomotive.decoderType.MM2, "Linked")
+        {
+            @Override
+            public synchronized Locomotive setDirection(Locomotive.locDirection direction)
+            {
+                try
+                {
+                    support.Reflect.set(marklin, q, "linkedLocomotives", Collections.emptyMap());
+
+                    if (turned)
+                    {
+                        support.Reflect.method(Locomotive.class, "_setDirection", Locomotive.locDirection.class)
+                            .invoke(q, direction);
+                    }
+                }
+                catch (ReflectiveOperationException e)
+                {
+                    throw new AssertionError(e);
+                }
+
+                return sneak(failure);
+            }
+        };
+
+        support.Reflect.set(marklin, q, "linkedLocomotives", Collections.singletonMap(linked, 1.0));
+    }
+
+    private static Locomotive sneak(Throwable failure)
+    {
+        if (failure instanceof Error) throw (Error) failure;
+
+        throw (RuntimeException) failure;
     }
 
     /**
