@@ -375,10 +375,7 @@ final class EditorBulkTools
             count -> I18n.f("autolayout.ui.confirmHomeEveryTrainWhereItStands", count),
             "autolayout.ui.menuHomeEveryTrainWhereItStands")) return;
 
-        homesChangedInBulk(panel.session.trains().homeEveryPlacedTrain(), "autosetup.ui.infoTrainsHomed");
-
-        // And the running layout, or Return Home offers the arrangement just replaced (as `clearAllHomes`).
-        panel.setupChanged();
+        panel.say(panel.hint, I18n.f("autosetup.ui.infoTrainsHomed", panel.session.trains().homeEveryPlacedTrain()));
     }
 
     /**
@@ -488,9 +485,6 @@ final class EditorBulkTools
             "autolayout.ui.menuAllowEveryPath")) return;
 
         squaresChangedInBulk(panel.session.directions().allowEveryPath(), "autosetup.ui.infoEveryPathAllowed");
-
-        // Directions build the running railway
-        panel.setupChanged();
     }
 
     /** Forgets every length on every page after asking (FR-069); Cancel brings them back in the editor only. */
@@ -503,9 +497,6 @@ final class EditorBulkTools
             "autolayout.ui.menuClearAllTrackLengths")) return;
 
         squaresChangedInBulk(panel.session.lengths().clearEveryTileLength(), "autosetup.ui.infoTrackLengthsCleared");
-
-        // The room rule asks the running layout.
-        panel.setupChanged();
     }
 
     /** Clears the selection and says how many squares changed. */
@@ -528,9 +519,6 @@ final class EditorBulkTools
         int cleared = panel.session.lengths().clearEveryMaxTrainLength();
 
         panel.say(panel.hint, I18n.f("autosetup.ui.infoMaxTrainLengthsCleared", cleared));
-
-        // The running layout's Points read the maximum, so it is told.
-        panel.setupChanged();
     }
 
     /** Takes the home off every square, after confirming, through the session's bulk door; Cancel undoes it. */
@@ -542,18 +530,7 @@ final class EditorBulkTools
             count -> I18n.t("autolayout.ui.confirmClearAllHomeLocomotives"),
             "autolayout.ui.menuClearAllHomeLocomotives")) return;
 
-        homesChangedInBulk(panel.session.trains().clearEveryHome(), "autosetup.ui.infoHomesCleared");
-
-        // MT-246 in bulk: else Return Home sends trains to cleared homes.
-        panel.setupChanged();
-    }
-
-    /** Says how many homes changed, and redraws. */
-    private void homesChangedInBulk(int changed, String doneKey)
-    {
-        panel.say(panel.hint, I18n.f(doneKey, changed));
-
-        panel.refresh();
+        panel.say(panel.hint, I18n.f("autosetup.ui.infoHomesCleared", panel.session.trains().clearEveryHome()));
     }
 
     /** `noneKey` in the hint at 0 (OB-057), else the bulk warning; true on Yes. */

@@ -91,12 +91,8 @@ final class EditorPrompts
         catch (NumberFormatException e)
         {
             // About numbers, not about lengths: this is also used for a station's priority, where negatives are valid.
-            // Nothing was written, so nothing to announce.
             return I18n.f("autosetup.ui.errorNotANumber", entered);
         }
-
-        // Persisted, and the running layout told (MT-246).
-        editor.setupChanged();
 
         return null;
     }
@@ -365,9 +361,6 @@ final class EditorPrompts
         if (side == null) editor.session.stations().setWhichTrains(tile, which, picked);
         else editor.session.stations().setWhichTrains(tile, side, through, which, picked);
 
-        // Persisted, and the running layout told (MT-246).
-        editor.setupChanged();
-
         return true;
     }
 
@@ -413,8 +406,5 @@ final class EditorPrompts
         if (name == null) return;
 
         editor.session.setLinkName(tile, name);
-
-        // The running layout carries link names too.
-        editor.setupChanged();
     }
 }

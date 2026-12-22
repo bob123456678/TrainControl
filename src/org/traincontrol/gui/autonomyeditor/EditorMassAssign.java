@@ -53,7 +53,6 @@ final class EditorMassAssign
             return;
         }
 
-        boolean wroteAny = false;
         boolean stopped = false;
 
         for (int i = 0; i < pieces.size() && !stopped; i++)
@@ -72,7 +71,7 @@ final class EditorMassAssign
 
             // 0 IS AN ANSWER (OB-274).  Skip, and a blank box, leave the piece as it was.
             if (whole == null) stopped = true;
-            else if (whole >= 0 && lengths.assignStretchLength(piece, whole)) wroteAny = true;
+            else if (whole >= 0) lengths.assignStretchLength(piece, whole);
         }
 
         if (!stopped)
@@ -84,7 +83,7 @@ final class EditorMassAssign
                 Integer turnout = askOneLengthFor(switches, "autosetup.ui.promptMassAssignSwitches");
 
                 // 0 answers the switches as well (OB-274): two switches back to back are adjacent tracks.
-                if (turnout != null && turnout >= 0 && lengths.assignSwitchLength(switches, turnout)) wroteAny = true;
+                if (turnout != null && turnout >= 0) lengths.assignSwitchLength(switches, turnout);
 
                 if (turnout == null) stopped = true;
             }
@@ -99,14 +98,11 @@ final class EditorMassAssign
             {
                 Integer across = askOneLengthFor(crossings, "autosetup.ui.promptMassAssignCrossings");
 
-                if (across != null && across >= 0 && lengths.assignSwitchLength(crossings, across)) wroteAny = true;
+                if (across != null && across >= 0) lengths.assignSwitchLength(crossings, across);
             }
         }
 
         editor.selection.clear();
-
-        if (wroteAny) editor.setupChanged();
-        else editor.refresh();
     }
 
     /** Outlines `squares` and asks one length for them all, as `askForWholeLength` answers. */
@@ -136,8 +132,6 @@ final class EditorMassAssign
             return;
         }
 
-        boolean wroteAny = false;
-
         for (int i = 0; i < stations.size(); i++)
         {
             TileKey station = stations.get(i);
@@ -160,15 +154,9 @@ final class EditorMassAssign
             }
 
             if (maximum == null) break;
-
-            if (maximum >= 0) wroteAny = true;
         }
 
         editor.selection.clear();
-
-        // Persisted, and the running layout told - what `promptNumber` does for one station.
-        if (wroteAny) editor.setupChanged();
-        else editor.refresh();
     }
 
     /**

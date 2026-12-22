@@ -1,16 +1,21 @@
 package ui;
 
+import java.awt.Component;
 import java.awt.Container;
 import java.awt.Window;
 import java.lang.reflect.Proxy;
+import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.List;
 import java.util.function.Function;
 import javax.swing.AbstractButton;
 import javax.swing.DefaultListModel;
 import javax.swing.JCheckBox;
 import javax.swing.JDialog;
 import javax.swing.JFrame;
+import javax.swing.JMenu;
+import javax.swing.JPopupMenu;
 import javax.swing.UIManager;
 import static org.testng.Assert.*;
 import org.testng.annotations.BeforeMethod;
@@ -70,6 +75,8 @@ public class testAGestureAnnouncesOnce
         }
         session.open(session.getPages());
         session.stations().setPointName(EAST, "East");
+        // Its name on the diagram already, or a door draws it first
+        session.captions().setCaption(new TileKey("line", 3, 0), WEST);
         session.save();
         rebuild = () -> { };
 
@@ -369,7 +376,7 @@ public class testAGestureAnnouncesOnce
     /**
      * Control+S, Control+E and Control+B bring the findings up to date, as their menu items do (OB-634).
      *
-     * MUTATION: in `AutonomyEditorPanel.promptLengthFor`, drop the `refresh()`, and Control+E fails.
+     * MUTATION: in `AutonomyEditorPanel.key`, drop the `refresh()`, and Control+E fails.
      */
     @Test(timeOut = 60000)
     public void testAKeyLeavesNoFindingItFixed() throws Exception
@@ -428,5 +435,148 @@ public class testAGestureAnnouncesOnce
         });
         assertEquals(told(), ONCE, "the answer was not announced once");
         assertEquals(session.getStore().getBlockingPoints(WEST), Collections.singletonList(EAST));
+    }
+
+    /** Something the user presses. */
+    private interface Door
+    {
+        void press() throws Exception;
+    }
+
+    /** What was wrong with each door pressed. */
+    private final List<String> wrong = new ArrayList<>();
+
+    private void once(String name, Door door) throws Exception
+    {
+        once(name, ONCE, door);
+    }
+
+    /** Presses a door and notes it unless it changed the setup and `asks` was asked for. */
+    private void once(String name, String asks, Door door) throws Exception
+    {
+        int before = session.changesSoFar();
+
+        told();
+        door.press();
+
+        String said = told();
+
+        if (!said.matches(asks)) wrong.add(name + ": " + said);
+        if (session.changesSoFar() == before) wrong.add(name + " changed nothing");
+    }
+
+    /**
+     * Every door whose edit only its gesture announces, pressed as the user presses it, is announced once; its side and
+     * its tail's road are pressed in `regression.testTheTailCanBeGivenInTheEditor`.  A key canceled announces nothing,
+     * not even the throttle's turn that came under its question.
+     *
+     * MUTATION: leave `gesture` out of any key's door or out of `pressedFrom`, `item` or `tileClicked`, or call
+     * `setupChanged` in a door, and this fails.
+     */
+    @Test(timeOut = 240000)
+    public void testEveryDoorIsAnnouncedOnce() throws Exception
+    {
+        String[] keys = {"Control+S", "Control+E", "Control+B", "Control+N"};
+        Runnable[] pressed = {() -> panel.promptNameFor(WEST), () -> panel.promptLengthFor(TRACK),
+            () -> panel.promptMaxTrainLengthFor(WEST), () -> panel.showStationNameFor(TRACK)};
+
+        wrong.clear();
+        session.trains().placeLocomotive(WEST, "ICE");
+        session.trains().setFacing(WEST, Side.E);
+
+        for (int i = 0; i < keys.length; i++)
+        {
+            Runnable key = pressed[i];
+            Function<String, Answering.Answer> answer = i == 3 ? OK : i == 0 ? m -> Answering.type("Ashby") : m -> Answering.type("3");
+
+            told();
+            onTheEditor(key, message ->
+            {
+                onTheEditor(() -> session.trains().flipFacing("ICE", null));
+                return Answering.press(UIManager.getString("OptionPane.cancelButtonText"));
+            });
+            assertEquals(told(), NOTHING, keys[i] + " canceled");
+            once(keys[i], () -> onTheEditor(key, answer));
+        }
+
+        StationSettingsWindow window = StationDoors.open(panel, WEST);
+
+        for (String box : new String[] {"runsThrough", "turnMay", "arrive.E", "preset.TERMINUS"})
+        {
+            once(box, () -> StationDoors.press(window, "station." + box, YES));
+        }
+        once("speed", () -> StationDoors.typeAndEnter(window, "station.speed", "50"));
+        once("home", () -> StationDoors.pickAndAnswer(window, "station.home", "ICE", YES));
+        once("Blacklist", () -> StationDoors.press(window, "station.whichBlack", m -> Answering.type("BR 103")));
+        once("All", () -> StationDoors.press(window, "station.whichAll", YES));
+        StationDoors.close(window);
+
+        once("Facing", () ->
+        {
+            JPopupMenu menu = new JPopupMenu();
+
+            onTheEditor(() -> panel.addFacingItems(menu, WEST));
+            StationDoors.pressAndAnswer(Components.find(menu, AbstractButton.class, null), YES);
+        });
+        chooseOnALink("menuSetName", m -> Answering.type("Yard"));
+        chooseOnALink("menuPairLink", OK);
+        chooseOnALink("menuUnpairLink", YES);
+        chooseOnALink("menuUseLink", YES);
+
+        // Each bulk tool that is live; the walks read the findings at every step
+        int[] named = {0};
+        List<String> chosen = new ArrayList<>();
+
+        session.directions().setOneWayRun(WEST, EAST);
+        session.lengths().clearEveryTileLength();
+        for (int i = 0; i < bulk().getItemCount(); i++)
+        {
+            AbstractButton tool = bulk().getItem(i);
+
+            if (tool == null || !tool.isEnabled() || "massAssignTrainLengths".equals(tool.getName())
+                || tool.getText().equals(I18n.t("autosetup.ui.toolOneWay"))) continue;
+
+            chosen.add(tool.getText());
+            once(tool.getText(), "grid 1, arrows 0, findings \\d, railway 1", () -> StationDoors.pressAndAnswer(tool,
+                m -> m.contains("Name this") ? Answering.type("Name " + ++named[0])
+                    : m.startsWith("<html>") ? Answering.type("4") : Answering.pressAt(0)));
+        }
+        assertEquals(String.join("\n", wrong), "", "not announced once");
+        assertEquals(chosen.size(), 10, "the bulk tools chosen: " + chosen);
+    }
+
+    private JMenu bulk()
+    {
+        return Components.onTheEventThread(() -> panel.buildBulkMenuForTest());
+    }
+
+    private void chooseOnALink(String key, Function<String, Answering.Answer> rule) throws Exception
+    {
+        Component menu = Components.onTheEventThread(() -> panel.buildTileMenu(LINK, session.getGraph().getTiles().get(LINK)));
+
+        once(key, () -> StationDoors.pressAndAnswer(Components.find(menu, AbstractButton.class,
+            item -> I18n.t("autosetup.ui." + key).equals(item.getText())), rule));
+    }
+
+    /**
+     * A door that fails after its write is announced, from a window's press or a radio item, which catch nothing.
+     *
+     * MUTATION: in `AutonomyEditorPanel.gesture`, announce after the `finally` instead of in it, and this fails; so it
+     * does with `radio` running its door without `gesture`.
+     */
+    @Test(timeOut = 60000)
+    public void testADoorThatFailsAfterItsWriteIsAnnounced()
+    {
+        Runnable half = () ->
+        {
+            edit(1);
+            throw new IllegalStateException("half way");
+        };
+        AbstractButton radio = inThePanel("radio", null, "door", null, false, half);
+
+        assertThrows(IllegalStateException.class, () -> press(half));
+        assertEquals(told(), ONCE, "a window's press");
+        assertThrows(IllegalStateException.class, () -> onTheEditor(radio::doClick));
+        assertEquals(told(), ONCE, "a radio item");
     }
 }

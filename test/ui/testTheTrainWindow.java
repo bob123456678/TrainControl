@@ -3918,25 +3918,22 @@ public class testTheTrainWindow
         throw new AssertionError("precondition: " + square + " has no other facing");
     }
 
-    /** Calls one of the editor's square menu doors (`EditorTileMenus`) on a square, as its item does, and waits. */
-    private static void throughTheTileMenus(AutonomyEditorPanel panel, String door, Class<?> type, TileKey square,
-        Object value) throws Exception
+    /** Chooses the square menu's Change Direction (0) or Change Arrived From (1) for the train standing there, and waits. */
+    private static void chooseForTheTrain(AutonomyEditorPanel panel, TileKey square, int item)
     {
-        final Object menus = Reflect.get(AutonomyEditorPanel.class, panel, "tileMenus");
-        final java.lang.reflect.Method call = Reflect.method(menus.getClass(), door, TileKey.class, type);
+        final javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
 
-        Components.onTheEventThread(() -> { call.invoke(menus, square, value); return null; });
-
+        Components.onTheEventThread(() -> panel.addFacingItems(menu, square));
+        Components.press((javax.swing.AbstractButton) menu.getComponent(item));
         Components.settle();
     }
 
-    /** The editor's Facing door, turning the train on this square to `way`; asserts it turned on the railway. */
-    private static void faceFromTheMenu(AutonomyEditorPanel panel, TileKey square, String name,
-        org.traincontrol.automationui.TilePorts.Side way) throws Exception
+    /** The editor's Change Direction, turning the train on this square; asserts it turned on the railway. */
+    private static void faceFromTheMenu(AutonomyEditorPanel panel, TileKey square, String name) throws Exception
     {
         final String before = copyOf(name);
 
-        throughTheTileMenus(panel, "chooseFacing", org.traincontrol.automationui.TilePorts.Side.class, square, way);
+        chooseForTheTrain(panel, square, 0);
 
         assertFalse(before.equals(copyOf(name)), "precondition: the Facing door did not turn " + name
             + " on the railway");
@@ -3954,7 +3951,7 @@ public class testTheTrainWindow
     {
         forEachWayOutWithATrainThatCanTurn((how, panel, square, name, copyBefore) ->
         {
-            faceFromTheMenu(panel, square, name, theOtherWay(square));
+            faceFromTheMenu(panel, square, name);
 
             final String turned = standingAndFacing(name);
 
@@ -4011,7 +4008,7 @@ public class testTheTrainWindow
 
                 Components.settle();
 
-                faceFromTheMenu(panel, elsewhere, name, theOtherWay(elsewhere));
+                faceFromTheMenu(panel, elsewhere, name);
 
                 // Reversed for real: the command to its decoder, then its turn followed as the echo would be
                 final org.traincontrol.marklin.MarklinLocomotive loc = model.getLocByName(name);
@@ -4156,7 +4153,7 @@ public class testTheTrainWindow
 
             final String side = other;
 
-            throughTheTileMenus(theEditorsPanel(), "setArrivedFrom", String.class, square, side);
+            chooseForTheTrain(theEditorsPanel(), square, 1);
 
             assertEquals(model.getAutoLayout().getLocomotiveLocation(model.getLocByName(name)).getArrivedFrom(), side,
                 "precondition: the side door did not reach the railway");
@@ -5289,7 +5286,7 @@ public class testTheTrainWindow
 
         try
         {
-            faceFromTheMenu(panel, square, name, theOtherWay(square));
+            faceFromTheMenu(panel, square, name);
 
             reverse(name, copyOf(name));
 

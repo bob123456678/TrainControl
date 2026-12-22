@@ -753,7 +753,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         pickButton.setToolTipText(TooltipText.wrapped(I18n.t("autosetup.ui.tooltipPickStations")));
 
         nameAll = new JButton(I18n.t("autosetup.ui.btnNameEverything"));
-        nameAll.addActionListener(e -> nameEverything());
+        nameAll.addActionListener(e -> gesture(this::nameEverything));
         button(nameAll);
 
         // Leaving the page out, from the page itself; ticked, it grays at once and waits for Save.
@@ -1966,16 +1966,10 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     {
         session.captions().setCaption(tile, station);
 
-        // Rebuilt, not repainted: the caption is part of the tile art.
-        if (onDiagramChanged != null) onDiagramChanged.run();
-
         say(hint, station == null ? I18n.t("autosetup.ui.clearedStationLabel")
             : I18n.f("autosetup.ui.setStationLabel", describeTile(station)));
 
         flashMenuTarget();
-
-        // The running layout draws the captions.
-        setupChanged();
     }
 
     /** Which entry of a name list stands for a square (a split station has a name per way in, any will do), or null. */
@@ -2166,8 +2160,6 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
 
         session.stations().applyPreset(tile, preset);
 
-        setupChanged();
-
         return true;
     }
 
@@ -2269,12 +2261,11 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     /** Whether a door is running inside `gesture`: one begun in it, as under a question, adds to it. */
     private boolean inGesture;
 
-    /**
-     * Runs a gesture's door and, where it changed the setup and nothing said so, says so once and answers true (FR-345).
-     */
+    /** Runs a gesture's door; where it changed the setup and nothing said so, says so once and answers true (FR-345). */
     boolean gesture(Runnable door)
     {
         final boolean outer = inGesture;
+        boolean unsaid = false;
         if (!outer) changesSaid.set(session.changesSoFar());
         inGesture = true;
         try
@@ -2284,16 +2275,17 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         finally
         {
             inGesture = outer;
+            unsaid = changesSaid.get() != session.changesSoFar();
+            if (unsaid) placementChanged(null);
         }
-        if (changesSaid.get() == session.changesSoFar()) return false;
-        placementChanged(null);
-        return true;
+        return unsaid;
     }
 
     /** A key's door as a gesture; a change the door announced itself still brings the findings up to date (OB-634). */
     private void key(Runnable door)
     {
         final int before = session.changesSoFar();
+
         if (!gesture(door) && session.changesSoFar() != before) refresh();
     }
 
@@ -2362,8 +2354,6 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
 
             if (on != null) on.setArrivedAlong(names == null ? null : now.standingTrains().roadNamed(names));
         }
-
-        setupChanged();
     }
 
     /**
@@ -2548,11 +2538,8 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         {
             if (refusedWhileRunning()) return;
 
-            action.run();
-
-            // placementChanged, not refresh: the radios write the setup, and the track diagram's menu needs the
-            // rebuild.
-            placementChanged(null);
+            // Said whatever was written: a facing may turn the train on the railway alone
+            if (!gesture(action)) placementChanged(null);
 
             flashMenuTarget();
         });
@@ -2564,16 +2551,12 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     void setTurning(TileKey tile, boolean may, boolean must)
     {
         session.stations().setTurning(tile, may, must);
-
-        setupChanged();
     }
 
     /** Opens or shuts one side of a station to arriving trains (`SetupStations.setArrivalAllowed`). */
     void setArrivalAllowed(TileKey tile, TilePorts.Side side, boolean allowed)
     {
         session.stations().setArrivalAllowed(tile, side, allowed);
-
-        setupChanged();
     }
 
     /** Applies Station Settings' two boxes (FR-111) as the station's kind; false where its new name was canceled. */
@@ -2591,8 +2574,6 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         if (stops) captionIfNone(tile);
 
         // A demoted sensor keeps its "terminus" flag, read only of stations, and its active state.
-
-        setupChanged();
 
         return true;
     }
@@ -2661,8 +2642,6 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         {
             return I18n.t("autolayout.ui.errorInvalidSpeedMultiplier");
         }
-
-        setupChanged();
 
         return null;
     }
@@ -2812,10 +2791,6 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
 
         // Through setHome, which sweeps the locomotive's other homes.
         session.trains().setHome(tile, picked, facing);
-
-        refresh();
-
-        setupChanged();
     }
 
     /** Whether this locomotive could come to rest here, by the running layout; yes before one is loaded. */
@@ -3259,7 +3234,6 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
 
         if (side == null) session.stations().setWhichTrains(tile, which);
         else session.stations().setWhichTrains(tile, side, through, which, listed);
-        setupChanged();
 
         return true;
     }
@@ -3471,12 +3445,6 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     /** Names the square as typed, every naming door's one path (OB-578); why the name is refused, or null. */
     String applyName(TileKey tile, String typed)
     {
-        return applyName(tile, typed, true);
-    }
-
-    /** The same; `announce` is false only for a walk that calls `setupChanged` once at its end. */
-    private String applyName(TileKey tile, String typed, boolean announce)
-    {
         String name = SetupStations.asAName(typed);
         String refused = session.stations().whyNotNamed(tile, name);
 
@@ -3486,9 +3454,6 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         session.stations().setPointName(tile, name);
         captionIfNone(tile);
 
-        // And the running layout is rebuilt, or the label goes blank (OB-034): it still holds the old name.  Persisted
-        // too (MT-246).
-        if (announce) setupChanged();
         return null;
     }
 
@@ -3557,9 +3522,6 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         if (at < 0) return;
 
         session.pairPortals(tile, candidates.get(at));
-
-        // A portal pair is an edge of the running graph.
-        setupChanged();
     }
 
     /** Station Settings closed: a guard or Unavailable while pick waiting for a click for its square ends as if
@@ -4072,7 +4034,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         rebuildRunningLayoutSoon();
     }
 
-    /** Says the setup changed, where every door ends (MT-246): rebuilds its railway and redraws; `refresh()` saves. */
+    /** Says the setup changed, as `gesture` does for a door (MT-246): rebuilds its railway and redraws; `refresh()` saves. */
     void setupChanged()
     {
         changesSaid.set(session.changesSoFar());
@@ -4422,7 +4384,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
 
             // Named as asked, or asked again on a refusal; a name given earlier in this walk counts as taken.
             while (name != null && !SetupStations.asAName(name).isEmpty()
-                && (refused = applyName(tile, name, false)) != null)
+                && (refused = applyName(tile, name)) != null)
             {
                 JOptionPane.showMessageDialog(owner(), refused);
 
@@ -4434,10 +4396,6 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         }
 
         selection.clear();
-
-        refresh();
-        // One rebuild for the whole walk, Cancel part-way included (OB-034)
-        setupChanged();
     }
 
     static final String LENGTHS_TITLE = "autosetup.ui.menuMassAssignLengths";

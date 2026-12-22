@@ -333,14 +333,7 @@ final class EditorTileMenus
             menu.add(editor.toggle(I18n.t("autosetup.ui.menuUseLink"),
                 "autosetup.ui.hintUseLink",
                 !editor.session.getStore().isPortalDisabled(target),
-                on ->
-                {
-                    editor.session.directions().setPortalDisabled(target, !on);
-
-                    // A shut link is a missing edge in the running graph, so the railway has to be told.  This
-                    // writer is not inside a door, which is why it pushes no undo point.
-                    editor.setupChanged();
-                }));
+                on -> editor.session.directions().setPortalDisabled(target, !on)));
 
             menu.add(editor.item(I18n.t("autosetup.ui.menuPairLink"), () -> editor.pairFromList(target)));
 
@@ -353,16 +346,7 @@ final class EditorTileMenus
                 menu.add(editor.item(I18n.f("autosetup.ui.menuGoToLinkPartner", editor.linkLabel(partner)),
                     () -> editor.goToLink(partner)));
 
-                // The railway has to be told, because this item REMOVES an edge: `session.unpairPortal` rebuilds only the
-                // editor's own graph, so on the track-diagram door, which saves at once, the unpair would reach disk while
-                // autonomy went on routing through it.
-                menu.add(editor.item(I18n.t("autosetup.ui.menuUnpairLink"),
-                    () ->
-                    {
-                        editor.session.unpairPortal(target);
-
-                        editor.setupChanged();
-                    }));
+                menu.add(editor.item(I18n.t("autosetup.ui.menuUnpairLink"), () -> editor.session.unpairPortal(target)));
             }
 
             // And a rule under the group: above it is about the link as a link, below it about the SQUARE, the same items
@@ -717,9 +701,6 @@ final class EditorTileMenus
         // A road back describes one side: a changed side forgets it, here and on the railway below.
         if (!side.equals(recorded)) editor.session.trains().setArrivedAlong(target, null);
 
-        // SAVED AND SHOWN, like every other door that writes a point property.
-        editor.setupChanged();
-
         // The running layout too: what blocks track is the Point, so a diagram changed over an old railway value is a defect.
         Layout now = editor.runningLayout == null ? null : editor.runningLayout.get();
 
@@ -752,8 +733,6 @@ final class EditorTileMenus
     void chooseFacing(final TileKey target, final TilePorts.Side facing)
     {
         editor.session.setFacingAndMove(target, facing);
-
-        editor.setupChanged();
     }
 
     /** What the facing question offers here, or null unless a locomotive is standing there. */
