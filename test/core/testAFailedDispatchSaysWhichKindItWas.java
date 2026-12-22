@@ -654,7 +654,7 @@ public class testAFailedDispatchSaysWhichKindItWas
     /**
      * A failure once a trip has ended leaves the train's next trip, begun meanwhile, its claim, track and speed (OB-631).
      *
-     * MUTATION: in `Layout.unlockPath`, `here` always true and nothing recorded as given back at its end.
+     * MUTATION: in `Journeys.executePath`, take out the early rethrow for a train out on another dispatch's route.
      */
     @Test
     public void testAFailureAfterATripLeavesTheNextOneItsTrack() throws Exception
@@ -707,6 +707,7 @@ public class testAFailedDispatchSaysWhichKindItWas
         RuntimeException failure = new IllegalStateException("deliberate");
         Boolean[] claimed = {null};
 
+        support.Settle.simulate(two.layout);
         two.hook((said, on) ->
         {
             if (!"autolayout.infoLocomotiveFinishedPath".equals(said)) return;
@@ -1361,12 +1362,13 @@ public class testAFailedDispatchSaysWhichKindItWas
 
     /**
      * A train a program deletes, puts elsewhere and sends again keeps its new trip whatever its first one still does
-     * (OB-633): fail on its way or in its cleanup, find its switches not confirmed, be stopped before it sets off, or
-     * reach its hand-over, the new trip locking its route or already under way.
+     * (OB-633): fail on its way, in its cleanup or before it sets off, find its switches not confirmed, be stopped before
+     * it sets off, or reach its hand-over, the new trip locking its route or already under way.
      *
      * MUTATION: in `Layout.unlockPath`, drop a claimed trip whosever it is.  Or: in `Journeys.standBack`, `here` where
      * `claimedPaths()` holds the train.  Or: at the hand-over, `locDeleted` in place of what is undone there, or `others`
-     * not put back.  Or: in `executePath`, unlock nothing where another trip holds the train.
+     * not put back.  Or: in `executePath`, give back nothing where another trip
+     * holds the train.
      */
     @Test(dataProvider = "sentAgain")
     public void testATrainDeletedAndSentAgainKeepsItsNewTrip(String at, String then, int sensor) throws Exception
@@ -1400,6 +1402,7 @@ public class testAFailedDispatchSaysWhichKindItWas
                         two.layout.getActiveLocomotives().put(two.train, again);
                     }
                     if (at.equals(ON_ITS_WAY)) two.train.setSpeed(30);
+                    if (then.equals("fails")) throw new IllegalStateException("deliberate");
                 }
 
                 if (said.equals(ON_ITS_WAY)) throw new IllegalStateException("deliberate");
@@ -1407,9 +1410,9 @@ public class testAFailedDispatchSaysWhichKindItWas
 
             try
             {
-                assertEquals(two.layout.executePath(way, two.train, 40, null), at.equals(HAND_OVER), what
+                assertEquals(two.layout.executePath(way, two.train, 40, null), at.equals(HAND_OVER) && !then.equals("fails"), what
                     + "the first dispatch's answer " + tail());
-                assertFalse(at.startsWith("autolayout"), what + "the failure never reached the caller");
+                assertFalse(at.startsWith("autolayout") || then.equals("fails"), what + "the failure never reached the caller");
             }
             catch (IllegalStateException thrown)
             {
@@ -1440,7 +1443,8 @@ public class testAFailedDispatchSaysWhichKindItWas
     public static Object[][] sentAgain()
     {
         return new Object[][] {{ON_ITS_WAY, "", 1790}, {"autolayout.errorHandDispatchFailed", "", 1800},
-            {UNCONFIRMED, "", 1810}, {UNCONFIRMED, "stopped", 1820}, {HAND_OVER, "", 1830}, {HAND_OVER, "under way", 1840}};
+            {UNCONFIRMED, "", 1810}, {UNCONFIRMED, "stopped", 1820}, {HAND_OVER, "", 1830}, {HAND_OVER, "under way", 1840},
+            {HAND_OVER, "fails", 1870}};
     }
 
     /**
