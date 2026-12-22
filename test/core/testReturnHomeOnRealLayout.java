@@ -271,7 +271,10 @@ public class testReturnHomeOnRealLayout
             // The same wait, polled: no two trains may hold one track meanwhile (see support.TrackWatch).
             long until = System.currentTimeMillis() + seconds * 1000L;
 
-            while (System.currentTimeMillis() < until)
+            // The last round goes on until two trains have been out together often enough: which routes run is not seeded.
+            while (System.currentTimeMillis() < until || round == ROUNDS
+                && watch.pollsWithTwoOut() < MIN_POLLS_WITH_TWO_TRAINS
+                && System.currentTimeMillis() < until + SETTLE_TIMEOUT_MS)
             {
                 try
                 {

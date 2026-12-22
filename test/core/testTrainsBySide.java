@@ -646,7 +646,7 @@ public class testTrainsBySide
      * its next trip does not turn it again.  The same for a failure just after it set off.
      *
      * MUTATION: in `Journeys.executePath`, take out the `giveBackUnrun` of a route never under way; in
-     * `executePathInternal`, drop `held.unrunAt = start;`, or set it whether or not Q turned.
+     * `executePathInternal`, drop `mine.unrunAt = start;`, or set it whether or not Q turned.
      */
     @Test(timeOut = 120000)
     public void testAFailureAtTheTurnGivesTheRouteBack() throws Exception

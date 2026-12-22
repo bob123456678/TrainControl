@@ -87,80 +87,71 @@ public class testATrainIsDispatchedOnce
     }
 
     /**
-     * A reader that finds a train's route finds the run's own reversal answer with it: the answer is written BEFORE
-     * the route, so a reader between the two writes never sees the new route with the previous run's answer.
+     * A reader that finds a train's route finds the run's own reversal answer with it: `copyItWillStandOn` reads both
+     * from the trip at once, so a trip that ends just after it was read does not leave the route without its answer.
      *
-     * MUTATION: write the route before the answer again, and this fails.
+     * MUTATION: read the answer from `trips` a second time, after the path, and this fails.
      */
     @Test
     public void testTheRouteIsNeverSeenWithoutItsAnswer() throws Exception
     {
         final Layout layout = oneEdge();
-
         final Locomotive train = aTrainAtTheStart(layout);
-
-        java.lang.reflect.Field answersField = Reflect.field(Layout.class, "runPolicies");
-
-        @SuppressWarnings("unchecked")
-        final java.util.Map<Locomotive, Object> answers = (java.util.Map<Locomotive, Object>) answersField.get(layout);
-
-        // A PREVIOUS RUN'S ANSWER, still held
-        answers.put(train, java.util.Optional.of(Layout.ALWAYS_REVERSE));
+        final boolean[] asked = {false};
 
         final Layout.ReversalPolicy thisRuns = new Layout.ReversalPolicy()
         {
             @Override
             public boolean shouldReverse(Locomotive t, org.traincontrol.automation.Point at)
             {
+                asked[0] = true;
+
                 return false;
             }
 
             @Override
             public boolean asksAbout(org.traincontrol.automation.Point at)
             {
-                return false;
+                return true;
             }
         };
 
-        // THE CLAIMS, which read the answer the moment the route is written
-        final Object[] seen = {"nothing read"};
-
-        java.util.concurrent.ConcurrentHashMap<Locomotive, List<Edge>> claims =
-            new java.util.concurrent.ConcurrentHashMap<Locomotive, List<Edge>>()
+        // THE TRIPS, one of which ends the moment it has been read
+        swap(layout, "trips", new java.util.concurrent.ConcurrentHashMap<Locomotive, Object>()
         {
             @Override
-            public List<Edge> put(Locomotive key, List<Edge> value)
+            public Object get(Object key)
             {
-                List<Edge> was = super.put(key, value);
-
-                if (train.equals(key)) seen[0] = answers.get(train);
-
-                return was;
+                return super.remove(key);
             }
-        };
+        });
 
-        Reflect.set(Layout.class, layout, "takingPath", claims);
+        support.Trips.claim(layout, train, theRoute(layout), thisRuns);
 
-        java.lang.reflect.Method lock = Reflect.method(PathLocks.class,
-            "configureAndLockPath", List.class, Locomotive.class, Layout.ReversalPolicy.class,
-            org.traincontrol.automation.Point.class);
+        final boolean reversibleWas = train.isReversible();
 
-        boolean locked = (boolean) lock.invoke(layout.locks(), theRoute(layout), train, thisRuns, null);
+        // One that cannot turn is not asked about
+        train.setReversible(true);
 
         try
         {
-            assertTrue(locked, "precondition: the route would not lock");
-
-            assertEquals(seen[0], java.util.Optional.of(thisRuns), "as the route was written, the answer a reader would"
-                + " find with it was " + seen[0] + " - the previous run's, not this one's (RSA31-C1)");
+            assertEquals(layout.standingTrains().copyItWillStandOn(train), layout.getPoint("DSP_b"), "precondition: the"
+                + " train's route was not read");
         }
         finally
         {
-            layout.unlockPath(theRoute(layout), train);
+            train.setReversible(reversibleWas);
         }
+
+        assertTrue(asked[0], "a train's route was read without the reversal answer it was sent with, so its label would"
+            + " face as if nobody had been asked (RSA31-C1)");
     }
 
-    /** A locomotive that has locked its route is not dispatched again while it is locking. */
+    /**
+     * A locomotive that has locked its route is not dispatched again while it is locking, and has reached nothing yet.
+     *
+     * MUTATION: fill `Trip.milestones` at the claim, in `PathLocks.configureAndLockPath`, and this fails.
+     */
     @Test
     public void testALocomotiveStillClaimingItsRouteIsNotSentOutAgain() throws Exception
     {
@@ -181,6 +172,8 @@ public class testATrainIsDispatchedOnce
                 "a locomotive that has locked a route and not yet set off is not counted as under "
                 + "way. It joins activeLocomotives only after configureAndLockPath returns, and that "
                 + "is seconds of throwing accessories - the whole window a second dispatch fits in");
+
+            assertEquals(layout.getReachedMilestones(train), null, "a train still locking its route has reached a milestone");
 
             assertRefusedPromptly(layout, train,
                 "a locomotive already claiming a route was dispatched onto it a second time. Two "
@@ -275,11 +268,11 @@ public class testATrainIsDispatchedOnce
 
     /**
      * A duplicate dispatch refused inside the lock leaves the winner's claim alone, on the same route too: a refused
-     * dispatch must not remove the claim by value (`takingPath.remove(loc, path)`), or a double dispatch of ONE route
-     * would leave the train in neither map.  Two threads dispatch while this thread holds the layout's monitor and the
+     * dispatch must not end the trip by its train or its path, or a double dispatch of ONE route would leave the train
+     * on no trip.  Two threads dispatch while this thread holds the layout's monitor and the
      * run list's until both are parked.
      *
-     * MUTATION: put back the caller's `takingPath.remove(loc, path)` and this fails.
+     * MUTATION: `owner.trips.remove(loc)` where `Journeys.executePathInternal` is refused its lock, and this fails.
      */
     @Test
     public void testARefusedDuplicateLeavesTheWinnersClaim() throws Exception
@@ -289,10 +282,6 @@ public class testATrainIsDispatchedOnce
         Locomotive train = aTrainAtTheStart(layout);
 
         Object runList = field(layout, "activeLocomotives");
-
-        @SuppressWarnings("unchecked")
-        java.util.Map<Locomotive, List<Edge>> claims =
-            (java.util.Map<Locomotive, List<Edge>>) field(layout, "takingPath");
 
         final Boolean[] answered = new Boolean[2];
         final Thread[] dispatch = new Thread[2];
@@ -340,7 +329,7 @@ public class testATrainIsDispatchedOnce
                 assertEquals(answered[loser], Boolean.FALSE, "precondition: the duplicate was not refused - it answered "
                     + answered[loser]);
 
-                assertTrue(claims.containsKey(train), "a duplicate dispatch of the same route was refused inside the lock,"
+                assertTrue(support.Trips.isClaimed(layout, train), "a duplicate dispatch of the same route was refused inside the lock,"
                     + " and its clean-up removed the winner's claim while the winner was still locking - the train is"
                     + " in neither map, so a third dispatch could pass and the cap undercounts (AUT2-C1, TDY2-C6)");
             }
@@ -1255,15 +1244,15 @@ public class testATrainIsDispatchedOnce
 
         for (String name : reached) points.add(layout.getPoint(name));
 
-        ((java.util.Map<Locomotive, List<org.traincontrol.automation.Point>>) field(layout, "locomotiveMilestones"))
-            .put(loc, points);
+        support.Trips.claim(layout, loc, path, null);
+        support.Trips.setOff(layout, loc, points);
     }
 
     /** Takes every train set off by hand off the railway's run lists. */
     private static void clearUnderWay(Layout layout) throws Exception
     {
         ((java.util.Map<?, ?>) field(layout, "activeLocomotives")).clear();
-        ((java.util.Map<?, ?>) field(layout, "locomotiveMilestones")).clear();
+        support.Trips.all(layout).clear();
     }
 
     /** A point's name, or null. */
@@ -3261,6 +3250,22 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testASensorAJourneyHasPassedIsFreeAgain() throws Exception
     {
+        aSensorPassed(false);
+    }
+
+    /**
+     * With atomic routes that is at the arrival, though its tail has long cleared the rail.
+     *
+     * MUTATION: ask `trip.cleared` in `RunControl.whoseJourneyAwaits`, and this fails.
+     */
+    @Test
+    public void testAnAtomicJourneyKeepsASensorItHasPassed() throws Exception
+    {
+        aSensorPassed(true);
+    }
+
+    private static void aSensorPassed(boolean atomic) throws Exception
+    {
         org.traincontrol.marklin.MarklinFeedback[] s = sensors(1891, 5);
 
         final Locomotive x = model.getLocByName(model.getLocList().get(11));
@@ -3290,7 +3295,7 @@ public class testATrainIsDispatchedOnce
             rail.createEdge("PXM", "PXN");
             rail.createEdge("PXN", "PXB");
             rail.createEdge("PYA", "PYP");
-            rail.setAtomicRoutes(false);
+            rail.setAtomicRoutes(atomic);
             rail.runs().makeCurrent();
 
             rail.getPoint("PXA").setLocomotive(x);
@@ -3327,10 +3332,18 @@ public class testATrainIsDispatchedOnce
             // AND ONE SENSOR ON, where the rail to the shared sensor is given back
             model.setFeedbackState(s[4].getName(), true);
 
-            assertTrue(until(() -> !rail.getEdge("PXA", "PXM").isRunOver(x), 5000), "precondition: the rail to the"
+            assertTrue(until(() -> atomic ? support.Trips.cleared(rail, x).contains(rail.getEdge("PXA", "PXM"))
+                : !rail.getEdge("PXA", "PXM").isRunOver(x), 5000), "precondition: the rail to the"
                 + " shared sensor was not given back one sensor on");
 
             model.setFeedbackState(s[4].getName(), false);
+
+            if (atomic)
+            {
+                assertFalse(rail.isPathClear(toTheSharedSensor, y, false), "its route still held, its sensor is free");
+
+                model.setFeedbackState(s[2].getName(), true);
+            }
 
             // THE RELEASE RECORDED a moment after the rail reads free: until then the sensor is refused, the safe way
             until(() -> rail.isPathClear(toTheSharedSensor, y, false), 5000);
@@ -3351,7 +3364,8 @@ public class testATrainIsDispatchedOnce
      * journeys second, or a check straddling the hand-over would see the train in neither.  Held exactly: X at the
      * first statement of its hand-over.
      *
-     * MUTATION: read the journeys before the claims again, and this fails.
+     * MUTATION: read the journeys before the claims again, and this fails.  Or: in `Journeys.executePathInternal`, fill
+     * `mine.milestones` after `activeLocomotives.put`.
      */
     @Test
     public void testTheSensorRuleSeesATrainHandingOver() throws Exception
@@ -3419,7 +3433,7 @@ public class testATrainIsDispatchedOnce
     /**
      * X claims PXA -> PXM and is held at the first statement of its hand-over; Y stands at PYA, whose road ends at PYP,
      * a second place on PXM's sensor.  The question is asked on this thread, and where a method is named the hand-over
-     * is let run the moment that method reads the second of the two maps.
+     * is let run the moment that method has read the journeys.
      *
      * @return the answer
      */
@@ -3449,31 +3463,31 @@ public class testATrainIsDispatchedOnce
             rail.createEdge("PYA", "PYP");
             rail.runs().makeCurrent();
 
-            swap(rail, "locomotiveMilestones", held.milestones);
-            swap(rail, "activeLocomotives", held.journeys);
-            swap(rail, "takingPath", held.claims);
+            held.watch(rail);
 
             rail.getPoint("PXA").setLocomotive(x);
             rail.getPoint("PYA").setLocomotive(y);
 
             sent = sendOn(rail, through(rail, "PXA", "PXM"), x);
 
-            assertTrue(held.atHandOver.await(10, TimeUnit.SECONDS), "precondition: the first train never reached its"
-                + " hand-over from claim to journey");
-
-            assertTrue(held.claims.containsKey(x) && !held.journeys.containsKey(x), "precondition: the first train is not"
-                + " held as a claim");
+            held.awaitTheHandOver(sent);
 
             held.checker = Thread.currentThread();
 
+            Object answer;
+
             try
             {
-                return question.ask(rail, x, y);
+                answer = question.ask(rail, x, y);
             }
             finally
             {
                 held.checker = null;
             }
+
+            held.finish();
+
+            return answer;
         }
         finally
         {
@@ -3485,24 +3499,25 @@ public class testATrainIsDispatchedOnce
         }
     }
 
-    /** The three maps a hand-over from claim to journey writes, as a railway's own, and a way to hold one there. */
-    private static final class HandOver
+    /**
+     * A railway's journeys, whose monitor is held so that one train's hand-over from claim to journey waits at its first
+     * statement.  The first read of them inside the method named answers as before the hand-over, which finishes before
+     * the reader goes on: one that asks for the claim only then finds the train in neither.
+     */
+    private static final class HandOver extends java.util.concurrent.ConcurrentHashMap<Locomotive, List<Edge>>
     {
+        private static final long serialVersionUID = 1L;
+
         final Locomotive holding;
         final String inside;
 
+        Layout rail;
         volatile Thread checker;
         volatile boolean fired;
+        volatile boolean claimedAtThePut;
+        volatile boolean milestonesAtThePut;
 
-        final java.util.concurrent.CountDownLatch atHandOver = new java.util.concurrent.CountDownLatch(1);
         final java.util.concurrent.CountDownLatch letGo = new java.util.concurrent.CountDownLatch(1);
-        final java.util.concurrent.CountDownLatch handedOver = new java.util.concurrent.CountDownLatch(1);
-
-        final java.util.Set<Object> read = java.util.Collections.newSetFromMap(new java.util.IdentityHashMap<>());
-
-        final Held milestones = new Held();
-        final Watched journeys = new Watched(false);
-        final Watched claims = new Watched(true);
 
         HandOver(Locomotive holding, String inside)
         {
@@ -3510,105 +3525,96 @@ public class testATrainIsDispatchedOnce
             this.inside = inside;
         }
 
-        /** A read of one of the two maps: the second, inside the method named, first lets the hand-over finish. */
-        void reading(Object map)
+        void watch(Layout railway) throws Exception
         {
-            if (inside == null || Thread.currentThread() != checker || !calledFrom(inside)) return;
+            java.util.concurrent.CountDownLatch held = new java.util.concurrent.CountDownLatch(1);
 
-            if (!fired && !read.isEmpty() && !read.contains(map))
+            this.rail = railway;
+
+            swap(railway, "activeLocomotives", this);
+            holdingTheMonitor(this, held, letGo, 30, "hand-over-held");
+
+            assertTrue(held.await(5, TimeUnit.SECONDS), "precondition: the journeys' monitor was not taken");
+        }
+
+        void awaitTheHandOver(Thread sent)
+        {
+            assertTrue(until(() -> sent.getState() == Thread.State.BLOCKED && support.Trips.isClaimed(rail, holding)
+                && "executePathInternal".equals(sent.getStackTrace()[0].getMethodName()), 10000), "precondition: the train"
+                + " never reached its hand-over from claim to journey");
+        }
+
+        /** Lets the hand-over finish, which must have written the journey while the claim still stood, its milestones first. */
+        void finish()
+        {
+            letGo.countDown();
+
+            assertTrue(until(() -> !support.Trips.isClaimed(rail, holding), 10000), "the hand-over never finished");
+            assertTrue(claimedAtThePut, "the claim was dropped before the journey was written, so a reader between the two"
+                + " finds the train in neither");
+            assertTrue(milestonesAtThePut, "the journey was written before its milestones, so a reader between the two finds"
+                + " a train under way that has reached nothing, not even its start");
+        }
+
+        @Override
+        public List<Edge> put(Locomotive key, List<Edge> value)
+        {
+            if (key == holding)
+            {
+                claimedAtThePut = support.Trips.isClaimed(rail, key);
+                milestonesAtThePut = rail.getReachedMilestones(key) != null;
+            }
+
+            return super.put(key, value);
+        }
+
+        /** The journeys as they are now, the hand-over then let finish if this is the read it waits for. */
+        private java.util.concurrent.ConcurrentHashMap<Locomotive, List<Edge>> asRead()
+        {
+            java.util.concurrent.ConcurrentHashMap<Locomotive, List<Edge>> read = new java.util.concurrent.ConcurrentHashMap<>();
+
+            super.forEach(read::put);
+
+            if (inside != null && !fired && Thread.currentThread() == checker && calledFrom(inside))
             {
                 fired = true;
 
-                letGo.countDown();
-
-                awaitQuietly(handedOver, 10);
+                finish();
             }
 
-            read.add(map);
+            return read;
         }
 
-        /** `locomotiveMilestones`: its first write is the hand-over's first statement. */
-        final class Held extends java.util.concurrent.ConcurrentHashMap<Locomotive, List<org.traincontrol.automation.Point>>
+        @Override
+        public boolean containsKey(Object key)
         {
-            private static final long serialVersionUID = 1L;
-
-            @Override
-            public List<org.traincontrol.automation.Point> put(Locomotive key, List<org.traincontrol.automation.Point> value)
-            {
-                if (key == holding && atHandOver.getCount() > 0)
-                {
-                    atHandOver.countDown();
-
-                    awaitQuietly(letGo, 15);
-                }
-
-                return super.put(key, value);
-            }
+            return asRead().containsKey(key);
         }
 
-        /** `activeLocomotives` and `takingPath`: they say when they are read, and the claims when X's is taken away. */
-        final class Watched extends java.util.concurrent.ConcurrentHashMap<Locomotive, List<Edge>>
+        /** A copy made by a map's constructor asks the size first, and reads no entry of an empty map. */
+        @Override
+        public int size()
         {
-            private static final long serialVersionUID = 1L;
+            return asRead().size();
+        }
 
-            private final boolean isTheClaims;
+        /** Counts for the train held, and no other. */
+        @Override
+        public List<Edge> get(Object key)
+        {
+            return key == holding ? asRead().get(key) : super.get(key);
+        }
 
-            Watched(boolean isTheClaims)
-            {
-                this.isTheClaims = isTheClaims;
-            }
+        @Override
+        public java.util.Set<java.util.Map.Entry<Locomotive, List<Edge>>> entrySet()
+        {
+            return asRead().entrySet();
+        }
 
-            @Override
-            public boolean containsKey(Object key)
-            {
-                reading(this);
-
-                return super.containsKey(key);
-            }
-
-            /** Read by `get` too, as the tail rule reads it - for the train held, and no other. */
-            @Override
-            public List<Edge> get(Object key)
-            {
-                if (key == holding) reading(this);
-
-                return super.get(key);
-            }
-
-            /** A copy made by a map's constructor asks the size first, and reads no entry of an empty map. */
-            @Override
-            public int size()
-            {
-                reading(this);
-
-                return super.size();
-            }
-
-            @Override
-            public java.util.Set<java.util.Map.Entry<Locomotive, List<Edge>>> entrySet()
-            {
-                reading(this);
-
-                return super.entrySet();
-            }
-
-            @Override
-            public java.util.concurrent.ConcurrentHashMap.KeySetView<Locomotive, List<Edge>> keySet()
-            {
-                reading(this);
-
-                return super.keySet();
-            }
-
-            @Override
-            public List<Edge> remove(Object key)
-            {
-                List<Edge> was = super.remove(key);
-
-                if (isTheClaims && key == holding) handedOver.countDown();
-
-                return was;
-            }
+        @Override
+        public java.util.concurrent.ConcurrentHashMap.KeySetView<Locomotive, List<Edge>> keySet()
+        {
+            return asRead().keySet();
         }
     }
 
@@ -4094,15 +4100,13 @@ public class testATrainIsDispatchedOnce
             rail.getEdge("GXA", "GXB").addConfigCommand(onThePath.getName(),
                 org.traincontrol.base.Accessory.accessorySetting.TURN);
 
-            swap(rail, "locomotiveMilestones", held.milestones);
-            swap(rail, "activeLocomotives", held.journeys);
-            swap(rail, "takingPath", held.claims);
+            held.watch(rail);
 
             rail.getPoint("GXA").setLocomotive(x);
 
             sent = sendOn(rail, through(rail, "GXA", "GXB"), x);
 
-            assertTrue(held.atHandOver.await(10, TimeUnit.SECONDS), "precondition: the train never reached its hand-over");
+            held.awaitTheHandOver(sent);
 
             held.checker = Thread.currentThread();
 
@@ -4177,7 +4181,7 @@ public class testATrainIsDispatchedOnce
     /**
      * PV - PW - start - PXM - PXN in a line, every rail 100 long; X, 150 long, stands at the start come in from the
      * west, its tail over PW -> start and PV -> PW; Y stands at PU.  X is sent start -> PXM -> PXN and held at its
-     * hand-over; the hand-over runs on when the named method reads the second map.  The start is not the first of X's
+     * hand-over; the hand-over runs on when the named method has read the journeys.  The start is not the first of X's
      * reserved Points in the map.
      */
     private static Object acrossATailedHandOver(int firstSensor, String inside, AskedAcrossATail question) throws Exception
@@ -4253,13 +4257,11 @@ public class testATrainIsDispatchedOnce
             assertFalse(rail.isPathClear(Arrays.asList(rail.getEdge("PU", "PV"), rail.getEdge("PV", "PW")), y, false),
                 "precondition: at rest, the track X's body lies across is not refused, so the claim cannot tell");
 
-            swap(rail, "locomotiveMilestones", held.milestones);
-            swap(rail, "activeLocomotives", held.journeys);
-            swap(rail, "takingPath", held.claims);
+            held.watch(rail);
 
             sent = sendOn(rail, through(rail, start, "PXM", "PXN"), x);
 
-            assertTrue(held.atHandOver.await(10, TimeUnit.SECONDS), "precondition: the train never reached its hand-over");
+            held.awaitTheHandOver(sent);
 
             held.checker = Thread.currentThread();
 

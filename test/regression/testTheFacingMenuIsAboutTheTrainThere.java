@@ -454,9 +454,7 @@ public class testTheFacingMenuIsAboutTheTrainThere
 
         final Object journeys = Reflect.get(org.traincontrol.automation.Layout.class, running, "activeLocomotives");
 
-        java.lang.reflect.Field takingField = Reflect.field(org.traincontrol.automation.Layout.class, "takingPath");
-
-        final java.util.Map<?, ?> taking = (java.util.Map<?, ?>) takingField.get(running);
+        final java.util.Map<?, ?> taking = support.Trips.all(running);
 
         final TileKey where = square;
 

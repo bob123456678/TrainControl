@@ -373,12 +373,7 @@ public class testBothProtectingSignalsAreThrown
 
         final Locomotive train = model.getLocByName(model.getLocList().get(0));
 
-        java.lang.reflect.Field takingField = Reflect.field(Layout.class, "takingPath");
-
-        @SuppressWarnings("unchecked")
-        final java.util.Map<Locomotive, List<Edge>> taking = (java.util.Map<Locomotive, List<Edge>>) takingField.get(layout);
-
-        // THE JOURNEYS, read by this thread: the value read, then the hand-over done - journey written, claim taken away
+        // THE JOURNEYS, read by this thread: the value read, then the hand-over done - journey written, claim dropped
         final Thread reader = Thread.currentThread();
 
         final java.util.concurrent.ConcurrentHashMap<Locomotive, List<Edge>> journeys =
@@ -389,11 +384,11 @@ public class testBothProtectingSignalsAreThrown
             {
                 List<Edge> read = super.get(key);
 
-                if (Thread.currentThread() == reader && train.equals(key) && taking.containsKey(train))
+                if (Thread.currentThread() == reader && train.equals(key) && support.Trips.isClaimed(layout, train))
                 {
                     super.put(train, path);
 
-                    taking.remove(train);
+                    support.Trips.setOff(layout, train, null);
                 }
 
                 return read;
@@ -403,7 +398,7 @@ public class testBothProtectingSignalsAreThrown
         Reflect.set(Layout.class, layout, "activeLocomotives", journeys);
 
         // THE CLAIM TAKEN
-        taking.put(train, path);
+        support.Trips.claim(layout, train, path, null);
 
         java.lang.reflect.Method passing =
             Reflect.method(org.traincontrol.automation.StandingTrains.class, "onlyPassing", Locomotive.class,
@@ -411,7 +406,7 @@ public class testBothProtectingSignalsAreThrown
 
         boolean passed = (boolean) passing.invoke(layout.standingTrains(), train, layout.getPoint("HO M"));
 
-        assertTrue(journeys.containsKey(train) || !taking.containsKey(train) || passed, "precondition: nothing happened");
+        assertTrue(journeys.containsKey(train) || !support.Trips.isClaimed(layout, train) || passed, "precondition: nothing happened");
 
         assertTrue(passed, "a train passing HO M, read while it handed over from its claim to its journey, was read as"
             + " standing there - so HO M's exit guard turns red in front of it (RSA30-C1)");

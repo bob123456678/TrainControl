@@ -123,8 +123,16 @@ public final class RunControl
      */
     public boolean isAlreadyUnderway(Locomotive loc)
     {
-        // Claims first: the hand-over writes the journey before dropping the claim.
-        return owner.takingPath.containsKey(loc) || owner.activeLocomotives.containsKey(loc);
+        return this.claimedPaths().containsKey(loc) || owner.activeLocomotives.containsKey(loc);
+    }
+
+    /** The route each train is still locking, a copy.  Ask it BEFORE activeLocomotives: the hand-over drops a claim
+     * only once the train is there, so it is then found in one of the two. */
+    Map<Locomotive, List<Edge>> claimedPaths()
+    {
+        Map<Locomotive, List<Edge>> claimed = new java.util.HashMap<>();
+        owner.trips.forEach((loc, trip) -> { if (trip.claimed) claimed.put(loc, trip.path); });
+        return claimed;
     }
 
     /**
@@ -136,8 +144,7 @@ public final class RunControl
         Set<Locomotive> both = Collections.newSetFromMap(
             new java.util.IdentityHashMap<Locomotive, Boolean>());
 
-        // Claims first, as in isAlreadyUnderway.
-        both.addAll(owner.takingPath.keySet());
+        both.addAll(this.claimedPaths().keySet());
         both.addAll(owner.activeLocomotives.keySet());
 
         synchronized (owner.sentByHand)
@@ -156,8 +163,7 @@ public final class RunControl
     {
         if (s88 == null) return null;
 
-        // Claims first, as in pathHeldBy.
-        for (Map.Entry<Locomotive, List<Edge>> claim : owner.takingPath.entrySet())
+        for (Map.Entry<Locomotive, List<Edge>> claim : this.claimedPaths().entrySet())
         {
             if (claim.getKey() == asking) continue;
 
@@ -171,9 +177,8 @@ public final class RunControl
         {
             if (journey.getKey() == asking) continue;
 
-            List<Point> reached = owner.locomotiveMilestones.get(journey.getKey());
-
             Trip trip = owner.trips.get(journey.getKey());
+            List<Point> reached = trip == null ? null : trip.milestones;
 
             for (Edge e : journey.getValue())
             {
@@ -213,8 +218,9 @@ public final class RunControl
      * squares released, the train reserved where it stands, or stood back on `stood` (`standBack`), before the claim
      * goes.  `why` is the log key naming the train, or null to say nothing.
      */
-    void giveBackUnrun(List<Edge> path, Locomotive loc, Point stood, String why)
+    void giveBackUnrun(Trip mine, Locomotive loc, Point stood, String why)
     {
+        final List<Edge> path = mine.path;
         forgetConfirmations(path);
         synchronized (owner)
         {
@@ -228,7 +234,7 @@ public final class RunControl
             owner.journeys().standBack(path.get(0).getStart(), stood, loc);
         }
 
-        owner.takingPath.remove(loc);
+        owner.journeys().endTrip(loc, mine);
 
         // A hand send answers a false with "check log".
         if (why != null) owner.control.logf(java.util.logging.Level.WARNING, why, loc.getName());
