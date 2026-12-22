@@ -1126,8 +1126,6 @@ public final class StandingTrains
 
             List<Edge> away = this.owner.getNeighbors(at);
 
-            if (away == null) continue;
-
             for (Edge e : away)
             {
                 Point end = e.getEnd();
