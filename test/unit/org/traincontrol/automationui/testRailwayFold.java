@@ -153,6 +153,34 @@ public class testRailwayFold
     }
 
     /**
+     * The settings the railway changed are folded all the same (OB-657), but not the timetable, which names stations.
+     *
+     * MUTATION: in `capture`, leave out `captureTheRailwaysSettings`, and this fails.
+     */
+    @Test
+    public void testTheSettingsAreFoldedOnceAPageOrASquareMoved() throws Exception
+    {
+        for (boolean page : new boolean[] {true, false})
+        {
+            AutonomySession session = theIceOnWest();
+            session.fold().setGlobal("ours", 5);
+
+            if (page) session.markPagesStale();
+            else session.moveTile(new TileKey("line", 7, 1), new TileKey("line", 7, 0));
+
+            JSONObject railway = new JSONObject(theRailwaysIceOnEast()).put("timetable", new JSONArray().put("a leg"));
+            JSONObject asBuilt = new JSONObject().put("pace", 1).put("timetable", new JSONArray());
+            session.fold().captureFromLayout(railway.toString(), "Trains", asBuilt);
+
+            String when = page ? " under a stale page" : " after a square moved";
+            assertEquals(session.fold().getGlobal("pace"), "2", "a setting was lost" + when);
+            assertEquals(session.fold().getGlobal("ours"), "5", "the setup's own setting was lost" + when);
+            assertNull(session.fold().getGlobal("timetable"), "the timetable was folded" + when);
+            assertEquals(session.trains().getLocomotiveNameAt(WEST), "ICE", "a train was folded" + when);
+        }
+    }
+
+    /**
      * Only a setting the railway changed since it was built is taken: the setup's own newer one stays.
      *
      * MUTATION: in `captureTheRailwaysSettings`, drop the `sameSetting` check, and this fails; so it does without the

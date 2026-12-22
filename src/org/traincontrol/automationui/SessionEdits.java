@@ -621,6 +621,12 @@ public final class SessionEdits
         return owner.store.editNote().rememberBeforeEdit(owner.store.snapshotSetup());
     }
 
+    /** Whether an editor's edit is open. */
+    boolean isUnderWay()
+    {
+        return takenFromTheRailway != null;
+    }
+
     /** The editing session ended properly, so there is nothing to undo. */
     public boolean endEditSession()
     {
