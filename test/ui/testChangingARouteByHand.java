@@ -365,6 +365,30 @@ public class testChangingARouteByHand
     }
 
     /**
+     * A route with a percent sign in its name is copied as any other, under the next free number (OB-647).
+     *
+     * MUTATION: in `RouteListPanel.duplicateRoute`, put the route's name into a format string.
+     */
+    @Test
+    public void testARouteWithAPercentSignIsDuplicated() throws Exception
+    {
+        final String name = aYardRoute("100% power, 50%s");
+
+        for (int i = 1; i <= 2; i++)
+        {
+            final String copy = name + " (" + I18n.t("route.ui.copy") + " " + i + ")";
+
+            support.Mouse.choose((javax.swing.JMenuItem) Components.withText(RouteListDoors.rightClick(ui, name),
+                I18n.t("route.ui.menuDuplicateRoute")));
+
+            assertTrue(Components.waitFor(() -> model.getRoute(copy) != null, 15000), "Duplicate Route made no " + copy);
+            assertTrue(Components.waitFor(() -> !RouteListDoors.duplicating(), 60000), "Duplicate Route's worker was"
+                + " still going a minute on");
+            assertEquals(commandsOf(model.getRoute(copy)), commandsOf(model.getRoute(name)), "the copy's commands");
+        }
+    }
+
+    /**
      * Scenario 6: a route duplicated from the route list, and the copy changed.  The copy is the original's commands and
      * conditions, manual; it is renamed, made to fire on sensor 11, its first switch given another address and set
      * straight, its call deleted by the trash and its group's rule made All, and saved.  The copy holds exactly that,

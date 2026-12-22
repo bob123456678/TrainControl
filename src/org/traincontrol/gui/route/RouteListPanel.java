@@ -456,15 +456,15 @@ public final class RouteListPanel
 
                 if (currentRoute != null && currentRoute instanceof Route)
                 {
-                    String proposedName = currentRoute.getName() + " (" + I18n.t("route.ui.copy") + " %s)";
+                    String proposedName = currentRoute.getName() + " (" + I18n.t("route.ui.copy") + " ";
 
                     int i = 1;
 
-                    while (this.ui.getModel().getRoute(String.format(proposedName, i)) != null) i++;
+                    while (this.ui.getModel().getRoute(proposedName + i + ")") != null) i++;
 
                     final LayoutDiagram before = this.ui.shownDiagram();
 
-                    this.ui.getModel().newRoute(String.format(proposedName, i), currentRoute.getRoute(), 
+                    this.ui.getModel().newRoute(proposedName + i + ")", currentRoute.getRoute(), 
                             currentRoute.getS88(), currentRoute.getTriggerType(), false, currentRoute.getConditions()); 
 
                     // The list first, and again after the sync: the copy exists the moment newRoute returns, and the
