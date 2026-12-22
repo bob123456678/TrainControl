@@ -350,9 +350,7 @@ public final class SetupTrains
     private void recordTheTurn(TileKey tile, Side facing)
     {
         final long before = owner.changes;
-
         setFacing(tile, facing);
-
         owner.changes = before;
     }
 

@@ -1344,9 +1344,7 @@ public class AutonomySession
             : store.reconcile(existing);
 
         final long before = changes;
-
         if (!incomplete) migration().forgetArrivalsThatNoLongerExist();
-
         changes = before;
 
         store.save();

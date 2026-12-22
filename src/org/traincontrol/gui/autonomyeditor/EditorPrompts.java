@@ -288,6 +288,8 @@ final class EditorPrompts
         // pick and shows first: the redraws below are posted past its build, its show and the pick it hands over.
         if (chose == 1 && editor.menuOnly)
         {
+            // Said by those redraws, not by the gesture this ends
+            editor.changesSaid = editor.session.changesSoFar();
             editor.armBlockerPick(station);
             SwingUtilities.invokeLater(() -> SwingUtilities.invokeLater(() ->
                 SwingUtilities.invokeLater(() -> editor.placementChanged(null))));

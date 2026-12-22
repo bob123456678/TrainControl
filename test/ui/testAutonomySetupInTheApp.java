@@ -1214,6 +1214,46 @@ public class testAutonomySetupInTheApp
     }
 
     /**
+     * A menu item on the track diagram whose door only writes the setup, saying nothing of it, still saves it and has the
+     * railway rebuilt with it (FR-345); the other gestures are claimed in `testAGestureAnnouncesOnce`.
+     *
+     * MUTATION: in `AutonomyEditorPanel.gesture`, return false before `placementChanged`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testATrackDiagramItemThatSaysNothingReachesTheRailway() throws Exception
+    {
+        AutonomySession session = ui.getAutonomySession();
+        TileKey tile = Components.onTheEventThread(() -> support.AskingWindows.stationNamed(session, "BottomMainC"));
+        int priority = model.getAutonomySetup().station("BottomMainC").getPriority();
+
+        assertNotNull(Components.onTheEventThread(() -> ui.stationSettingsItem(tile)), "precondition: the diagram offers it");
+
+        try
+        {
+            chooseADoorThatOnlyWrites(session, tile, priority + 6);
+            assertBuilt(priority + 6);
+            assertFalse(session.isDirty(), "the edit was not saved, and this menu has no Save");
+        }
+        finally
+        {
+            chooseADoorThatOnlyWrites(session, tile, priority);
+            model.getAutonomySetup().save();
+            Components.settle();
+        }
+    }
+
+    private static void chooseADoorThatOnlyWrites(AutonomySession session, TileKey tile, int priority) throws Exception
+    {
+        AutonomyEditorPanel menus = Reflect.liveSetupPanel(ui);
+        Runnable door = () -> session.stations().setPointNumber(tile, "priority", priority, 0);
+        javax.swing.JMenuItem item = (javax.swing.JMenuItem) Components.onTheEventThread(() ->
+            Reflect.method(AutonomyEditorPanel.class, "item", String.class, Runnable.class).invoke(menus, "door", door));
+
+        Components.press(item);
+        Components.settle();
+    }
+
+    /**
      * BottomMainC's priority raised by 6 from a built setup, then `write` and `door`: asserts the setup and the railway
      * keep it, and puts the priority back.
      */

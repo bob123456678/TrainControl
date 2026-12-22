@@ -1610,16 +1610,19 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
             // Not while trains run
             if (refusedWhileRunning()) return;
 
-            try
+            final boolean announced = gesture(() ->
             {
-                action.run();
-            }
-            catch (RuntimeException ex)
-            {
-                reportFailedDoor(ex);
-            }
+                try
+                {
+                    action.run();
+                }
+                catch (RuntimeException ex)
+                {
+                    reportFailedDoor(ex);
+                }
+            });
 
-            refresh();
+            if (!announced) refresh();
 
             flashMenuTarget();
         });
@@ -2250,13 +2253,51 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
 
         try
         {
-            if (parentWindow() != null) parentWindow().pressFromWindow(from, door);
-            else door.run();
+            if (parentWindow() != null) parentWindow().pressFromWindow(from, () -> gesture(door));
+            else gesture(door);
         }
         finally
         {
             askingWindow = before;
         }
+    }
+
+    /** `AutonomySession.changesSoFar` when the setup's changes were last announced (FR-345). */
+    long changesSaid;
+
+    /** Whether a door is running inside `gesture`: one begun in it, as under a question, adds to it. */
+    private boolean inGesture;
+
+    /**
+     * Runs one gesture's door; where it changed the setup and nothing in it has said so, says so once (FR-345).  A door
+     * that writes and then asks something announces before it asks.
+     * @return whether it was announced here, so drawn, checked and, on the track diagram, saved
+     */
+    boolean gesture(Runnable door)
+    {
+        final boolean outer = inGesture;
+        if (!outer) changesSaid = session.changesSoFar();
+        inGesture = true;
+
+        try
+        {
+            door.run();
+        }
+        finally
+        {
+            inGesture = outer;
+        }
+
+        if (changesSaid == session.changesSoFar()) return false;
+        placementChanged(null);
+        return true;
+    }
+
+    /** A key's door as a gesture; a change the door announced itself still brings the findings up to date (OB-634). */
+    private void key(Runnable door)
+    {
+        final long before = session.changesSoFar();
+        if (!gesture(door) && session.changesSoFar() != before) refresh();
     }
 
     /** Where to parent dialogs when this panel is not in a window of its own. */
@@ -3264,7 +3305,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         // A gesture in progress is put down first.
         cancelPendingGesture();
 
-        if (canBeNamed(tile)) promptName(tile);
+        if (canBeNamed(tile)) key(() -> promptName(tile));
     }
 
     /**
@@ -3308,7 +3349,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
             return;
         }
 
-        promptStationLabel(tile, componentAt(tile));
+        key(() -> promptStationLabel(tile, componentAt(tile)));
     }
 
     /**
@@ -3319,7 +3360,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
      */
     public void promptLengthFor(TileKey tile)
     {
-        prompts.promptLengthFor(tile);
+        key(() -> prompts.promptLengthFor(tile));
     }
 
     /**
@@ -3355,8 +3396,8 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     {
         if (!keyActsOn(tile, this::offersAMaximumTrainLength, "autosetup.ui.infoNotAStationHere")) return;
 
-        prompts.promptNumber(squareTheMaximumWouldGoOn(tile), "maxTrainLength",
-            "autolayout.ui.promptEnterMaxTrainLength", 0);
+        key(() -> prompts.promptNumber(squareTheMaximumWouldGoOn(tile), "maxTrainLength",
+            "autolayout.ui.promptEnterMaxTrainLength", 0));
     }
 
     /** Whether a key may ask the menu's question `offers`; where it may not, it says why (else `nothingHere`). */
@@ -3842,7 +3883,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     /** LayoutEditor's door to `EditorClicks.tileClicked`. */
     public void tileClicked(TileKey tile, LayoutDiagramComponent component, boolean addToSelection)
     {
-        clicks.tileClicked(tile, component, addToSelection);
+        gesture(() -> clicks.tileClicked(tile, component, addToSelection));
     }
 
     /** LayoutEditor's door to `EditorClicks.clickChangesDirections`. */
@@ -4017,6 +4058,8 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     /** A change moving only the arrows (OB-185): the railway still rebuilt, the tiles left; else the full redraw. */
     void annotationsChanged()
     {
+        changesSaid = session.changesSoFar();
+
         // The wash depends on directions (MT-455): a closed run is no longer unmeasured track.
         unmeasuredSquares = null;
         whySetup = null;
@@ -4036,6 +4079,8 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     /** Says the setup changed, where every door ends (MT-246): rebuilds its railway and redraws; `refresh()` saves. */
     void setupChanged()
     {
+        changesSaid = session.changesSoFar();
+
         // Forgotten here too: Control+E arrives without refresh().
         unmeasuredSquares = null;
         whySetup = null;
@@ -4065,7 +4110,12 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
 
             placementsJustEdited.clear();
 
+            final long before = session.changesSoFar();
+
             if (parentWindow() != null) parentWindow().rebuildRunningLayoutFromSetup(true, edited);
+
+            // The rebuild's own writes, of a train it could not put back, are not a gesture's to announce
+            changesSaid += session.changesSoFar() - before;
 
             // An open Station Settings asks the rebuilt railway, as an arrow change reloads it before the rebuild
             stationWindows.changed();
