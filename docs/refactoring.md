@@ -15,10 +15,12 @@ comment rule"*).  The full plan, its measurements and phases are in git: `git sh
 
 ## Extracting from a large class
 
-**The method.**  Delegate into a package-private collaborator in the same package: a cluster of methods moves to
-`final class X { private final TrainControlUI ui; ... }`, built once by a field of the owner.  Fields stay on the owner
-unless no test reflects them.  Each moved method leaves a delegator with its name and visibility.  No superclass chain:
-it breaks `getDeclaredField` and hides where state lives.  Subclass only where several copies already share a shape.
+**The method.**  A cluster of methods moves to a `final class X` in its feature's package, built once by a field of the
+owner.  A class taken out of the window declares what it asks of it in `public interface Main` and holds it only as that
+(`private final Main ui`): `regression.testThePackagesKeepTheirLayers` lets no class outside `gui` name
+`TrainControlUI`.  State moves to the class that uses it (`docs/architecture.md`, section 4).  Each moved method leaves
+a delegator with its name and visibility.  No superclass chain: it breaks `getDeclaredField` and hides where
+state lives.  Subclass only where several copies already share a shape.
 Done this way: LocomotiveIconActions, TimetableTab, AutonomySettingsTab, LayoutMenus, DiagramTrainKeys, EditorWindows,
 AutonomyLifecycle.
 
