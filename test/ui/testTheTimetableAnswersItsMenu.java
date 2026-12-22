@@ -1058,6 +1058,84 @@ public class testTheTimetableAnswersItsMenu
     }
 
     /**
+     * The tab shows the timetable of the configuration loaded, and Capture what the railway does (OB-637): another
+     * configuration chosen leaves no row of the first one's, choosing the first again brings its rows back, Stop Using
+     * Autonomy empties the tab and unticks Capture, and a load after it shows the rows again.
+     *
+     * MUTATION: in `TrainControlUI.autonomySetupChanged`, take out `this.timetableTab.repaintTimetable();`.
+     */
+    @Test
+    public void testTheTabFollowsTheConfigurationLoaded() throws Exception
+    {
+        final String first = ui.getActiveDiagramConfiguration();
+        final String second = "TT menu other";
+        final javax.swing.JToggleButton capture = (javax.swing.JToggleButton) field("timetableCapture");
+
+        try (Answering answering = Answering.start(message ->
+            message.equals(I18n.t("autosetup.ui.promptConfigurationName")) ? Answering.type(second) : null))
+        {
+            SwingUtilities.invokeLater(() -> ui.getAutonomyViewerPanel().newConfiguration());
+
+            assertTrue(Components.waitFor(() -> ui.getAutonomySession().getStore().getConfigurationNames().contains(second),
+                PATIENCE_MS), "precondition: no second configuration was made: " + answering.asked());
+
+            Components.settle();
+        }
+
+        try
+        {
+            twoEntries(false);
+            Components.select(capture);
+            if (!Components.onTheEventThread(capture::isSelected)) Mouse.click(capture);
+            assertTrue(Components.waitFor(() -> railway().isTimetableCapture(), PATIENCE_MS), "precondition: Capture did"
+                + " not turn on");
+
+            loaded(second);
+            assertEquals(railway().getTimetable().size(), 0, "precondition: the new configuration has a timetable");
+            assertTrue(Components.waitFor(() -> rows() == 0, PATIENCE_MS), "with " + second + " loaded the tab still"
+                + " shows " + rows() + " rows of " + first + "'s");
+
+            loaded(first);
+            assertEquals(railway().getTimetable().size(), 2, "precondition: the timetable was not kept");
+            assertTrue(Components.waitFor(() -> rows() == 2, PATIENCE_MS), "with " + first + " loaded again the tab shows "
+                + rows() + " rows of its two");
+
+            Components.onTheEventThread(() -> ui.autonomyLifecycle().unloadAutonomy());
+            assertTrue(Components.waitFor(() -> rows() == 0 && !Components.onTheEventThread(capture::isSelected),
+                PATIENCE_MS), "after Stop Using Autonomy the tab shows " + rows() + " rows, and Capture is ticked: "
+                + Components.onTheEventThread(capture::isSelected));
+
+            loaded(first);
+            assertTrue(Components.waitFor(() -> rows() == 2, PATIENCE_MS), "loaded after Stop Using Autonomy, the tab"
+                + " shows " + rows() + " rows of the two");
+            assertEquals(Components.onTheEventThread(capture::isSelected), Boolean.valueOf(railway().isTimetableCapture()),
+                "Capture does not say what the railway does");
+        }
+        finally
+        {
+            loaded(first);
+            railway().setTimetableCapture(false);
+            model.getAutonomySetup().deleteConfiguration(second);
+            Components.settle();
+        }
+    }
+
+    /** Loads a configuration as choosing it does, and waits until the window runs it. */
+    private static void loaded(String name) throws Exception
+    {
+        Components.onTheEventThread(() ->
+        {
+            ui.getAutonomyViewerPanel().load(name, false);
+            return null;
+        });
+
+        assertTrue(Components.waitFor(() -> name.equals(ui.getActiveDiagramConfiguration()), PATIENCE_MS),
+            "precondition: " + name + " did not load");
+
+        Components.settle();
+    }
+
+    /**
      * The row under a right-click is what the window reports: its index and its entry, and nothing for a point past the
      * last row or no click at all.
      *

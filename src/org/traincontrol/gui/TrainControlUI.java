@@ -2089,6 +2089,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // Locomotive panels are built from what is placed, so a configuration with placements must rebuild them.
         repaintAutoLocList(false);
 
+        // The timetable is the configuration's, and gone with it (OB-637)
+        this.timetableTab.repaintTimetable();
+
         // The grid is rebuilt only where its captions changed (MT-670): a rebuild redraws every square of the page, and
         // a grid cannot be told afterwards which squares carry a caption.  An arrow, a length or a direction changes
         // neither, so the captions are rewritten in place; a station added, renamed, shut or moved still rebuilds.
