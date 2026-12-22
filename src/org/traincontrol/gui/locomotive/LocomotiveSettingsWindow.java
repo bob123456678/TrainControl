@@ -590,6 +590,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
         locomotiveTab.refreshPicture();
         functionsTab.setBlocked(blocked);
         functionsTab.refresh();
+        if (multiUnitTab.members != null) multiUnitTab.members.refreshNames();
 
         // The strip takes its room from the tabs, laid out first so the least height counts it at once: the window is
         // not resized under the operator unless it is at its least

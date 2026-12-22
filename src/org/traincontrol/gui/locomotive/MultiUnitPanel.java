@@ -48,11 +48,12 @@ final class MultiUnitPanel extends JPanel
     private final JPanel top = new JPanel(new BorderLayout(6, 0));
     private final JLabel filterLabel = UiStyle.label(UiStyle.withoutColon(I18n.t("loc.ui.filterList")));
     private final JTextField filterField = new JTextField();
-    private final List<JPanel> rowPanels = new ArrayList<>();
+    /** Each row and its locomotive, whose name is read when it is needed: a Sync or an import can change it (OB-645). */
+    private final Map<JPanel, Locomotive> rows = new LinkedHashMap<>();
     private final JScrollPane scrollPane = new JScrollPane(scrollPanel);
     private final Runnable onChange;
     private final int reverseWidth;
-    private Map<String, Double> loaded;
+    private Map<Locomotive, Double> loaded;
 
     /** @param onChange told whenever a tick or a number changes, or null */
     MultiUnitPanel(LocomotiveSettingsWindow.Main ui, Locomotive l, Runnable onChange)
@@ -126,7 +127,7 @@ final class MultiUnitPanel extends JPanel
             if (readOnly || // show all the CS MU's locomotives for informational purposes
                 l.canBeLinkedTo(loco, false) || l.isLinkedTo(loco))
             {
-                rowPanels.add(buildRow(loco, keyOf.apply(loco), currentLinkedLocos));
+                rows.put(buildRow(loco, keyOf.apply(loco), currentLinkedLocos), loco);
             }
         }
 
@@ -151,7 +152,7 @@ final class MultiUnitPanel extends JPanel
         gbc.fill = GridBagConstraints.BOTH;
         add(scrollPane, gbc);
 
-        this.loaded = chosen();
+        this.loaded = ticked();
     }
 
     /** Says what the list is for, as an (i) at the end of the filter's row. */
@@ -215,11 +216,9 @@ final class MultiUnitPanel extends JPanel
 
         rowPanel.setOpaque(false);
 
-        JCheckBox checkBox = new JCheckBox(loco.getName().length() > MAX_MU_SELECTOR_LOC_NAME_LENGTH
-            ? loco.getName().substring(0, MAX_MU_SELECTOR_LOC_NAME_LENGTH) + "..."
-            : loco.getName(), key != null);
+        JCheckBox checkBox = new JCheckBox("", key != null);
 
-        checkBox.setToolTipText(loco.getName());
+        name(checkBox, loco);
         checkBox.setFocusable(false);
 
         double multiplierValue = key == null ? 1.0 : currentLinkedLocos.get(key);
@@ -289,6 +288,21 @@ final class MultiUnitPanel extends JPanel
         return rowPanel;
     }
 
+    private static void name(JCheckBox checkBox, Locomotive loco)
+    {
+        String name = loco.getName();
+
+        checkBox.setText(name.length() > MAX_MU_SELECTOR_LOC_NAME_LENGTH
+            ? name.substring(0, MAX_MU_SELECTOR_LOC_NAME_LENGTH) + "..." : name);
+        checkBox.setToolTipText(name);
+    }
+
+    /** Shows every locomotive under the name it has now; the ticks and numbers stay. */
+    void refreshNames()
+    {
+        rows.forEach((rowPanel, loco) -> name((JCheckBox) rowPanel.getComponent(0), loco));
+    }
+
     private void changed()
     {
         if (onChange != null) onChange.run();
@@ -313,7 +327,7 @@ final class MultiUnitPanel extends JPanel
 
         boolean hasRows = false;
 
-        for (JPanel rowPanel : rowPanels)
+        for (JPanel rowPanel : rows.keySet())
         {
             JCheckBox checkBox = (JCheckBox) rowPanel.getComponent(0);
 
@@ -348,16 +362,24 @@ final class MultiUnitPanel extends JPanel
         return readOnly;
     }
 
-    /**
-     * The locomotives ticked, each with its multiplier (negative when Reverse is ticked).  Read from every row, not
-     * only the ones the filter shows.
-     */
+    /** The names now of the locomotives ticked, each with its multiplier (negative when Reverse is ticked). */
     Map<String, Double> chosen()
     {
-        Map<String, Double> out = new LinkedHashMap<>();
+        Map<String, Double> out = new HashMap<>();
 
-        for (JPanel rowPanel : rowPanels)
+        ticked().forEach((loco, multiplier) -> out.put(loco.getName(), multiplier));
+
+        return out;
+    }
+
+    /** Read from every row, not only the ones the filter shows. */
+    private Map<Locomotive, Double> ticked()
+    {
+        Map<Locomotive, Double> out = new HashMap<>();
+
+        for (Map.Entry<JPanel, Locomotive> row : rows.entrySet())
         {
+            JPanel rowPanel = row.getKey();
             JCheckBox checkBox = (JCheckBox) rowPanel.getComponent(0);
             JSlider multiplierSlider = (JSlider) rowPanel.getComponent(1);
             JCheckBox reverseCheckBox = (JCheckBox) rowPanel.getComponent(2);
@@ -370,17 +392,17 @@ final class MultiUnitPanel extends JPanel
 
                 if (multiplier != 0 && multiplier >= -2 && multiplier <= 2)
                 {
-                    out.put(checkBox.getToolTipText(), multiplier);
+                    out.put(row.getValue(), multiplier);
                 }
             }
         }
 
-        return new HashMap<>(out);
+        return out;
     }
 
     /** Whether the list differs from what it showed when it was built. */
     boolean isDirty()
     {
-        return !readOnly && !chosen().equals(loaded);
+        return !readOnly && !ticked().equals(loaded);
     }
 }
