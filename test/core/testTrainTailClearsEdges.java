@@ -190,7 +190,7 @@ public class testTrainTailClearsEdges
     {
         String source = SourceOf.declaration("private boolean executePathInternal(");
 
-        int clears = source.indexOf("if (cleared != null) cleared.add(path.get(waiting[0]));");
+        int clears = source.indexOf("mine.cleared.add(path.get(waiting[0]));");
         // setUnoccupied, not setLockedEdgeUnoccupied (OB-164): the early release gives up the throats it locked too.
         int unlocks = source.indexOf("path.get(waiting[0]).setUnoccupied();");
         int asks = source.indexOf("tailHasProvablyPassed(pathIsUnmeasured, waiting[1],");

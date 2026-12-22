@@ -432,7 +432,7 @@ public class testAStalledCutOrHandDrivenTrain
      * locked, the train is not left counted as under way, and it is recorded at FB, the last point it reached, with
      * its destination free (OB-493).
      *
-     * MUTATION: in `Journeys.executePath`'s catch, drop `if (hadItsPath) owner.unlockPath(path, loc);`, and this fails.
+     * MUTATION: in `Journeys.executePath`'s catch, drop `owner.unlockPath(path, loc, mine);`, and this fails.
      */
     @Test(timeOut = 120000)
     public void testAFailureInTheProgressCallbackGivesTheTrackBack() throws Exception

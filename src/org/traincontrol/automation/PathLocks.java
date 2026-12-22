@@ -537,19 +537,7 @@ public final class PathLocks
             // Release only the locks configureAndLockPath just took; the loco stays at its start (it never departed).
             synchronized (owner)
             {
-                for (Edge e : path)
-                {
-                    e.setUnoccupied();
-
-                    if (loc.equals(e.getEnd().getCurrentLocomotive()))
-                    {
-                        e.getEnd().setLocomotive(null);
-                    }
-                }
-
-                // Provably at its start, even on a path looping back through it.  Re-reserved, not placed, so a train
-                // on several points is not swept down to this one.
-                owner.journeys().standBack(path.get(0).getStart(), stood, loc);
+                owner.journeys().standBack(path, stood, loc, mine);
                 // With the track, so a failure below leaves nothing to give back twice (OB-631).
                 owner.journeys().endTrip(loc, mine);
             }

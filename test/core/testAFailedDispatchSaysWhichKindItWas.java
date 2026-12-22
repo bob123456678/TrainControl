@@ -654,7 +654,7 @@ public class testAFailedDispatchSaysWhichKindItWas
     /**
      * A failure once a trip has ended leaves the train's next trip, begun meanwhile, its claim, track and speed (OB-631).
      *
-     * MUTATION: in `Journeys.executePath`, `underWay` by `!mine.claimed` alone, without asking whose trip it is.
+     * MUTATION: in `Layout.unlockPath`, `here` always true and nothing recorded as given back at its end.
      */
     @Test
     public void testAFailureAfterATripLeavesTheNextOneItsTrack() throws Exception
@@ -695,10 +695,47 @@ public class testAFailedDispatchSaysWhichKindItWas
     }
 
     /**
+     * A failure once a trip has ended gives nothing back again: the track beside its own, which another train took
+     * meanwhile, stays that train's (OB-633).
+     *
+     * MUTATION: in `Layout.unlockPath`, record nothing as given back at its end.
+     */
+    @Test
+    public void testAFailureAfterATripLeavesAnotherTrainItsTrack() throws Exception
+    {
+        Two two = new Two("AO", 1860);
+        RuntimeException failure = new IllegalStateException("deliberate");
+        Boolean[] claimed = {null};
+
+        two.hook((said, on) ->
+        {
+            if (!"autolayout.infoLocomotiveFinishedPath".equals(said)) return;
+
+            two.edge.getEnd().setLocomotive(null);
+            support.Settle.until(() -> !model.getFeedbackState(two.edge.getEnd().getS88()), 10000);
+            claimed[0] = two.layout.configureAndLockPath(Collections.singletonList(two.otherEdge), two.other);
+            throw failure;
+        });
+
+        try
+        {
+            two.layout.executePath(two.path, two.train, 40, null);
+            fail("the failure never reached the caller");
+        }
+        catch (IllegalStateException thrown)
+        {
+            assertSame(thrown, failure, "another failure reached the caller");
+        }
+
+        assertEquals(claimed[0], Boolean.TRUE, "precondition: whether the other train claimed its route " + tail());
+        assertTrue(two.otherEdge.isLockHeld(two.other), "the other train's track was given back under it");
+    }
+
+    /**
      * Until a failed trip is cleaned up its train is under way: a second dispatch then, here from the station the trip
      * was to reach, is refused, and the train stands where it was last seen with its home, ready to go again (OB-632).
      *
-     * MUTATION: in `Journeys.executePath`, `this.endTrip(loc, mine);` as `hadItsPath` is read.
+     * MUTATION: in `Journeys.executePath`, `this.endTrip(loc, mine);` before `owner.stopLocomotives();`.
      */
     @Test
     public void testASecondDispatchDuringAFailuresCleanupIsRefused() throws Exception
@@ -1051,7 +1088,7 @@ public class testAFailedDispatchSaysWhichKindItWas
             if (Thread.currentThread() != program) return;
 
             half.countDown();
-            await(failed);
+            support.Settle.until(() -> failed.getCount() == 0 || two.train.getSpeed() == 0, 10000);
         };
         two.train.setCallback(Layout.CB_ROUTE_START, l ->
         {
@@ -1171,13 +1208,285 @@ public class testAFailedDispatchSaysWhichKindItWas
         assertTrue(signal.isRed(), "the end of the trip turned the destination's entry signal green again");
     }
 
+    /**
+     * A train a program deletes on its way gives each piece of its track back once, and none of another train's (OB-633):
+     * not the track another train has since claimed, whether the deletion came before or after the tail gave it back, nor
+     * the point where the deleted train set off, where another now stands.  The other train is sent with Atomic Routes off.
+     *
+     * MUTATION: in `Journeys.executePathInternal`, at the arrival, `unlockPath(path, loc)`.  Or: record in
+     * `releasedEarly` through `owner.trips.get(loc)`.  Or: clear the start of an edge given back without asking whose
+     * trip it is.  Or: in `Layout.unlockPath`, `here` always true.
+     */
+    @Test(dataProvider = "deletedOnItsWay")
+    public void testATrainDeletedOnItsWayGivesBackOnlyItsOwnTrack(boolean atomic, String when, int sensor) throws Exception
+    {
+        String what = "atomic " + atomic + ", " + when + ": ";
+        Two two = new Two("DW", sensor);
+        List<Edge> way = two.way(sensor + 3, 2);
+        Locomotive third = new MarklinLocomotive(model, 79, MarklinLocomotive.decoderType.MM2, "DW third " + sensor);
+        Boolean[] deleted = {false}, claimed = {null};
+
+        two.layout.setAtomicRoutes(atomic);
+        two.hook((said, on) ->
+        {
+            if (!deleted[0] && said.equals(when))
+            {
+                deleted[0] = true;
+                two.layout.locDeleted(two.train);
+                two.edge.getStart().setLocomotive(third);
+            }
+
+            if (!atomic && claimed[0] == null && said.equals("autolayout.infoPreArrivalSpeedForLocomotive"))
+            {
+                claimed[0] = false;
+                support.Settle.until(() -> !model.getFeedbackState(two.edge.getEnd().getS88()), 10000);
+                claimed[0] = two.layout.configureAndLockPath(Collections.singletonList(two.otherEdge), two.other);
+            }
+        });
+
+        assertTrue(two.layout.executePath(way, two.train, 40, null), what + "the train did not go " + tail());
+
+        assertTrue(deleted[0], what + "precondition: the train was not deleted");
+        assertEquals(two.on(third), Collections.singletonList(two.edge.getStart().getName()), what + "where the third train is");
+        assertEquals(two.on(two.train), Collections.emptyList(), what + "where the deleted train is");
+        for (Edge e : way.subList(1, 3)) assertFalse(e.isLockHeld(null), what + "its track is still held: " + e.getName());
+
+        if (atomic)
+        {
+            assertFalse(two.edge.isLockHeld(null), what + "its first track is still held");
+            return;
+        }
+
+        assertEquals(claimed[0], Boolean.TRUE, what + "precondition: whether the other train took its track " + tail());
+        assertTrue(two.otherEdge.isLockHeld(null), what + "the other train's track was given back under it");
+        assertSame(two.edge.getEnd().getCurrentLocomotive(), two.other, what + "the other train lost its destination");
+    }
+
+    /** With Atomic Routes on or off, the line at which the train is deleted, and the first sensor. */
+    @DataProvider
+    public static Object[][] deletedOnItsWay()
+    {
+        return new Object[][] {{true, "autolayout.infoLocomotiveReachedMilestone", 1680},
+            {false, "autolayout.infoLocomotiveReachedMilestone", 1690},
+            {false, "autolayout.infoPreArrivalSpeedForLocomotive", 1700}};
+    }
+
+    /** Every pair of answers, and a sensor of its own for each: 0, 10, 20 or 30. */
+    @DataProvider
+    public static Object[][] everyPair()
+    {
+        return new Object[][] {{true, true, 0}, {true, false, 10}, {false, true, 20}, {false, false, 30}};
+    }
+
+    /**
+     * A trip that fails, or that a stop ends, after a program deleted its train gives its track back (OB-633).
+     *
+     * MUTATION: in `Journeys.executePath`, unlock a failed route only while `owner.trips.get(loc) == mine`.
+     */
+    @Test(dataProvider = "everyPair")
+    public void testATrainDeletedOnItsWayFreesItsTrackWhenItsTripFails(boolean atomic, boolean fails, int sensor) throws Exception
+    {
+        String what = "atomic " + atomic + ", " + (fails ? "fails: " : "ended: ");
+        Two two = new Two("DF", 1710 + sensor);
+        List<Edge> way = two.way(1713 + sensor, 2);
+        RuntimeException failure = new IllegalStateException("deliberate");
+
+        two.layout.setAtomicRoutes(atomic);
+        two.hook((said, on) ->
+        {
+            if (!said.equals("autolayout.infoPreArrivalSpeedForLocomotive")) return;
+
+            two.layout.locDeleted(two.train);
+            if (fails) throw failure;
+
+            // Not through setSimulate, which refuses while a train runs: the sensor must not answer
+            support.Reflect.set(Layout.class, two.layout, "simulate", false);
+            two.layout.stopEveryTrainWhereItIs();
+            two.layout.runs().endTheStoppedJourneys();
+        });
+
+        try
+        {
+            two.layout.executePath(way, two.train, 40, null);
+            assertFalse(fails, what + "the failure never reached the caller");
+        }
+        catch (IllegalStateException thrown)
+        {
+            assertSame(thrown, failure, what + "another failure reached the caller");
+        }
+
+        for (Edge e : way) assertFalse(e.isLockHeld(null), what + "its track is still held: " + e.getName());
+        assertFalse(two.otherEdge.isLockHeld(null), what + "the track beside it is still held");
+        assertEquals(two.on(two.train), Collections.emptyList(), what + "where the deleted train is");
+    }
+
+    /**
+     * A train a program deletes while its failed trip is cleaned up is not stood back on the railway, and one the program
+     * then put elsewhere stays there (OB-633).
+     *
+     * MUTATION: in `Journeys.executePath`, stand a failed trip's train back whosever trip `owner.trips` holds for it.
+     */
+    @Test(dataProvider = "everyPair")
+    public void testATrainDeletedInItsFailuresCleanupIsNotStoodBack(boolean atomic, boolean putElsewhere, int sensor) throws Exception
+    {
+        String what = "atomic " + atomic + ", put elsewhere " + putElsewhere + ": ";
+        Two two = new Two("DE", 1750 + sensor);
+        List<Edge> way = two.way(1753 + sensor, 2);
+        Edge elsewhere = two.elsewhere(1755 + sensor);
+
+        two.layout.setAtomicRoutes(atomic);
+        two.hook((said, on) ->
+        {
+            if (said.equals("autolayout.infoPreArrivalSpeedForLocomotive")) throw new IllegalStateException("deliberate");
+            if (!said.equals("autolayout.errorHandDispatchFailed")) return;
+
+            two.layout.locDeleted(two.train);
+            if (putElsewhere) elsewhere.getStart().setLocomotive(two.train);
+        });
+
+        try
+        {
+            two.layout.executePath(way, two.train, 40, null);
+            fail(what + "the failure never reached the caller");
+        }
+        catch (IllegalStateException thrown)
+        {
+            assertEquals(thrown.getMessage(), "deliberate", what + "another failure reached the caller");
+        }
+
+        assertEquals(two.on(two.train), putElsewhere ? Collections.singletonList("ELSEWHERE0")
+            : Collections.<String>emptyList(), what + "where the train is");
+        for (Edge e : way) assertFalse(e.isLockHeld(null), what + "its track is still held: " + e.getName());
+    }
+
+    /**
+     * A train a program deletes, puts elsewhere and sends again keeps its new trip whatever its first one still does
+     * (OB-633): fail on its way or in its cleanup, find its switches not confirmed, be stopped before it sets off, or
+     * reach its hand-over, the new trip locking its route or already under way.
+     *
+     * MUTATION: in `Layout.unlockPath`, drop a claimed trip whosever it is.  Or: in `Journeys.standBack`, `here` where
+     * `claimedPaths()` holds the train.  Or: at the hand-over, `locDeleted` in place of what is undone there, or `others`
+     * not put back.  Or: in `executePath`, unlock nothing where another trip holds the train.
+     */
+    @Test(dataProvider = "sentAgain")
+    public void testATrainDeletedAndSentAgainKeepsItsNewTrip(String at, String then, int sensor) throws Exception
+    {
+        int waited = Layout.PATH_VALIDATION_MS;
+
+        try
+        {
+            Layout.PATH_VALIDATION_MS = 100;
+
+            String what = at + " " + then + ": ";
+            Two two = new Two("SA", sensor);
+            List<Edge> way = two.way(sensor + 3, 2), again = Collections.singletonList(two.elsewhere(sensor + 5));
+            Boolean[] claimed = {null};
+
+            two.layout.setSimulate(!at.equals(UNCONFIRMED));
+            two.hook((said, on) ->
+            {
+                if (claimed[0] == null && said.equals(at) && two.edge.isLockHeld(null)
+                    && (!said.equals(UNCONFIRMED) || calledFrom("validatePathActuation")))
+                {
+                    claimed[0] = false;
+                    two.layout.locDeleted(two.train);
+                    again.get(0).getStart().setLocomotive(two.train);
+                    claimed[0] = two.layout.configureAndLockPath(again, two.train);
+
+                    if (then.equals("stopped")) two.layout.stopEveryTrainWhereItIs();
+                    if (then.equals("under way"))
+                    {
+                        support.Trips.setOff(two.layout, two.train, new ArrayList<>());
+                        two.layout.getActiveLocomotives().put(two.train, again);
+                    }
+                    if (at.equals(ON_ITS_WAY)) two.train.setSpeed(30);
+                }
+
+                if (said.equals(ON_ITS_WAY)) throw new IllegalStateException("deliberate");
+            });
+
+            try
+            {
+                assertEquals(two.layout.executePath(way, two.train, 40, null), at.equals(HAND_OVER), what
+                    + "the first dispatch's answer " + tail());
+                assertFalse(at.startsWith("autolayout"), what + "the failure never reached the caller");
+            }
+            catch (IllegalStateException thrown)
+            {
+                assertEquals(thrown.getMessage(), "deliberate", what + "another failure reached the caller");
+            }
+
+            assertEquals(claimed[0], Boolean.TRUE, what + "precondition: whether the train was sent again " + tail());
+            assertTrue(support.Trips.all(two.layout).containsKey(two.train), what + "the new trip lost its claim");
+            assertSame(two.layout.getActiveLocomotives().get(two.train), then.equals("under way") ? again : null, what
+                + "the route it is under way on");
+            assertTrue(again.get(0).isLockHeld(null), what + "the new trip lost its track");
+            assertEquals(two.on(two.train), java.util.Arrays.asList("ELSEWHERE0", "ELSEWHERE1"), what
+                + "the points the train holds");
+            for (Edge e : way) assertFalse(e.isLockHeld(null), what + "its first track is still held: " + e.getName());
+            if (at.equals(ON_ITS_WAY)) assertEquals(two.train.getSpeed(), 30, what + "the new trip's train has another speed");
+        }
+        finally
+        {
+            Layout.PATH_VALIDATION_MS = waited;
+        }
+    }
+
+    private static final String UNCONFIRMED = "getAccessoryByName", HAND_OVER = "getPowerState",
+        ON_ITS_WAY = "autolayout.infoPreArrivalSpeedForLocomotive";
+
+    /** Where the first trip is as the program does so, what follows, and the first sensor. */
+    @DataProvider
+    public static Object[][] sentAgain()
+    {
+        return new Object[][] {{ON_ITS_WAY, "", 1790}, {"autolayout.errorHandDispatchFailed", "", 1800},
+            {UNCONFIRMED, "", 1810}, {UNCONFIRMED, "stopped", 1820}, {HAND_OVER, "", 1830}, {HAND_OVER, "under way", 1840}};
+    }
+
+    /**
+     * A train that is not turned on a turning copy of its destination is moved to the copy it faces, but not one a program
+     * deleted on the way (OB-633).
+     *
+     * MUTATION: in `Journeys.executePathInternal`, restand it without asking who is at `arrived`.
+     */
+    @Test
+    public void testATrainDeletedOnItsWayIsNotPutOnAnotherCopyOfItsDestination() throws Exception
+    {
+        for (boolean delete : new boolean[] {false, true})
+        {
+            Two two = new Two("CP", delete ? 1854 : 1850);
+
+            support.Settle.simulate(two.layout);
+            two.edge.getEnd().setReversing(true).setBlock("square");
+            two.layout.createPoint("CP_PLAIN", true, model.newFeedback(delete ? 1857 : 1853, null).getName())
+                .setBlock("square");
+            two.layout.createEdge(two.edge.getStart().getName(), "CP_PLAIN");
+            two.hook((said, on) ->
+            {
+                if (delete && said.equals("autolayout.infoPreArrivalSpeedForLocomotive")) two.layout.locDeleted(two.train);
+            });
+
+            assertTrue(two.layout.journeys().executePath(two.path, two.train, 40, null, new Layout.ReversalPolicy()
+            {
+                @Override
+                public boolean shouldReverse(Locomotive loc, org.traincontrol.automation.Point at)
+                {
+                    return false;
+                }
+            }), "the train did not go " + tail());
+
+            assertEquals(two.on(two.train), delete ? Collections.<String>emptyList() : Collections.singletonList("CP_PLAIN"),
+                "where the train is, deleted " + delete);
+        }
+    }
+
     /** Waits for the latch, ten seconds at most. */
     private static void await(CountDownLatch latch)
     {
         support.Settle.until(() -> latch.getCount() == 0, 10000);
     }
 
-    /** What a claim does at a log line, given its key and the train being dispatched by this thread's innermost lock. */
+    /** What a claim does at a log line, given its key, or at any other call, given its name, and the train being dispatched by this thread's innermost lock. */
     private interface AtALogLine
     {
         void said(String key, Locomotive on) throws Throwable;
@@ -1276,6 +1585,18 @@ public class testAFailedDispatchSaysWhichKindItWas
             return way;
         }
 
+        /** Two stations of their own, for a train a program puts elsewhere. */
+        Edge elsewhere(int sensor) throws Exception
+        {
+            for (int i = 0; i < 2; i++)
+            {
+                layout.createPoint("ELSEWHERE" + i, true, model.newFeedback(sensor + i, null).getName());
+                model.setFeedbackState(Integer.toString(sensor + i), false);
+            }
+
+            return layout.createEdge("ELSEWHERE0", "ELSEWHERE1");
+        }
+
         /** The names of the points the train is on. */
         List<String> on(Locomotive which)
         {
@@ -1298,17 +1619,14 @@ public class testAFailedDispatchSaysWhichKindItWas
             return hooked;
         }
 
-        /** Runs this before each line the railway logs by key. */
+        /** Runs this before each line the railway logs by key, and each other call it makes. */
         void hook(AtALogLine hook) throws Exception
         {
             support.Reflect.set(Layout.class, layout, "control", java.lang.reflect.Proxy.newProxyInstance(
                 ViewListener.class.getClassLoader(), new Class<?>[] {ViewListener.class}, (proxy, method, args) ->
                 {
-                    if ("logf".equals(method.getName()))
-                    {
-                        hook.said((String) (args[0] instanceof String ? args[0] : args[1]),
-                            otherEdge.isRunOver(other) ? other : train);
-                    }
+                    hook.said(!"logf".equals(method.getName()) ? method.getName()
+                        : (String) (args[0] instanceof String ? args[0] : args[1]), otherEdge.isRunOver(other) ? other : train);
 
                     return method.invoke(model, args);
                 }));

@@ -220,19 +220,8 @@ public final class RunControl
      */
     void giveBackUnrun(Trip mine, Locomotive loc, Point stood, String why)
     {
-        final List<Edge> path = mine.path;
-        forgetConfirmations(path);
-        synchronized (owner)
-        {
-            for (Edge e : path)
-            {
-                e.setUnoccupied();
-
-                if (loc.equals(e.getEnd().getCurrentLocomotive())) e.getEnd().setLocomotive(null);
-            }
-
-            owner.journeys().standBack(path.get(0).getStart(), stood, loc);
-        }
+        forgetConfirmations(mine.path);
+        owner.journeys().standBack(mine.path, stood, loc, mine);
 
         owner.journeys().endTrip(loc, mine);
 

@@ -1747,8 +1747,10 @@ public class Layout
     synchronized List<Edge> unlockPath(List<Edge> path, Locomotive loc, Trip trip)
     {
         // The claim on a slot goes with the path, or a lock-and-unlock without a run would lower the cap for good.
-        // Whoever's it is: a program may delete a train on its way and send it again (OB-632).
-        this.trips.computeIfPresent(loc, (l, held) -> held.claimed ? null : held);
+        // Only `trip`'s: a program may delete a train on its way and send it again, and its points, cleared then, may be
+        // another's, so such a trip gives back its track alone, once (OB-633).
+        final boolean here = this.trips.get(loc) == trip;
+        if (trip != null && trip.claimed) this.trips.remove(loc, trip);
 
         // The road follows what this run did, not the setting now.  By releasedEarly, not cleared, which atomic mode
         // fills without releasing anything.
@@ -1762,7 +1764,11 @@ public class Layout
         {
             Edge e = path.get(i);
 
-            if (this.atomicRoutes && heldItAll)
+            if (!here)
+            {
+                if (!givenBackEarly.contains(e)) e.setUnoccupied();
+            }
+            else if (this.atomicRoutes && heldItAll)
             {            
                 // The edge given back first, so the start's guards are asked without this path holding them (OB-340).
                 e.setUnoccupied();
@@ -1832,7 +1838,10 @@ public class Layout
                 }
             }
         }
-        
+
+        // All of it now, so a failure after the trip gives nothing back twice.
+        if (trip != null) trip.releasedEarly.addAll(path);
+
         return output;
     }
         
