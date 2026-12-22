@@ -449,9 +449,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     // The locomotive mapping page being displayed
     private int locMappingNumber = 1;
     
-    // The locomotive mapping that was just painted
-    private int lastLocMappingPainted = 0;
-    
     // Number of keys per page
     private static final int KEYBOARD_KEYS = AccessoryKeyboard.KEYS;
 
@@ -1050,7 +1047,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         getPrefs().putInt(LOC_MAPPING_PAGES_PREF, this.numLocMappings);
     }
 
-    /** Takes page `number` out and stores the new count. */
+    /**
+     * Takes page `number` out and stores the new count.  A copied locomotive and the chosen key follow their page
+     * (OB-646); a copy made on `number` is let go, and a key chosen on it is chosen on the page shown in its place.
+     */
     @Override
     public void removePage(int number)
     {
@@ -1059,6 +1059,18 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.numLocMappings--;
 
         getPrefs().putInt(LOC_MAPPING_PAGES_PREF, this.numLocMappings);
+
+        if (this.copyTargetPage == number) clearCopyTarget();
+        else if (this.copyTargetPage > number) this.copyTargetPage--;
+
+        if (this.currentButtonlocMappingNumber > Math.min(number, this.numLocMappings)) this.currentButtonlocMappingNumber--;
+
+        // Once the page in its place is shown
+        SwingUtilities.invokeLater(() ->
+        {
+            redisplayCurrentKey();
+            repaintLoc();
+        });
     }
 
     /**
@@ -5876,7 +5888,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 {
                     // Gray out if the active page corresponds to the active loc
                     if (b.equals(this.currentButton) 
-                            && this.lastLocMappingPainted == this.locMappingNumber)
+                            && this.currentButtonlocMappingNumber == this.locMappingNumber)
                     {
                         b.setEnabled(false);
                         this.labelMapping.get(b).setForeground(Color.red);
@@ -7017,8 +7029,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
                 this.labelMapping.get(this.currentButton).setForeground(Color.red);
             }
-
-            this.lastLocMappingPainted = this.locMappingNumber;
 
             repaintLoc();  
             repaintMappings();

@@ -218,6 +218,9 @@ public final class LocomotiveKeyboardPages
 
         ui.removePage(going);
 
+        // The copied page moves up too, or is gone (OB-646)
+        if (pageCopied() && this.pageToCopy >= going) this.pageToCopy = this.pageToCopy == going ? null : this.pageToCopy - 1;
+
         controls.locKeyTabs.remove(count - 1);
 
         for (int at = 0; at < count - 1; at++)
