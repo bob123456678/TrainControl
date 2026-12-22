@@ -1,6 +1,11 @@
 package org.traincontrol.automation;
 
+import java.util.Collections;
 import org.testng.annotations.Test;
+import org.traincontrol.base.Accessory;
+import org.traincontrol.base.Locomotive;
+import org.traincontrol.marklin.MarklinLocomotive;
+import org.traincontrol.model.ViewListener;
 import static org.testng.Assert.*;
 
 /**
@@ -78,5 +83,40 @@ public class testRunControl
         assertEquals(runs.claimTheRun(true, before), 0, "a staging flow was granted to a press made before the stop");
         assertFalse(railway.isAutoRunning() || railway.isStagingInProgress(), "a refused claim holds the railway");
         assertTrue(runs.claimTheRun(false, runs.gracefulStops()) > 0, "a press after the Graceful Stop was refused");
+    }
+
+    /**
+     * A route given back unrun gives its track back though its switches cannot be looked up, for a Java Error too
+     * (OB-630).
+     *
+     * MUTATION: in `RunControl.forgetConfirmations`, catch `RuntimeException` alone, and this fails.
+     */
+    @Test
+    public void testARouteGivenBackIsFreeThoughItsSwitchesFail() throws Exception
+    {
+        ViewListener model = (ViewListener) java.lang.reflect.Proxy.newProxyInstance(ViewListener.class.getClassLoader(),
+            new Class<?>[] {ViewListener.class}, (proxy, method, args) ->
+            {
+                if ("getAccessoryByName".equals(method.getName())) throw new LinkageError("deliberate");
+                return method.getReturnType() == boolean.class ? (Object) false : null;
+            });
+        Layout railway = new Layout(model);
+        Locomotive train = new MarklinLocomotive(null, 1, MarklinLocomotive.decoderType.MM2, "OB630");
+
+        railway.createPoint("From", false, null);
+        railway.createPoint("To", false, null);
+
+        Edge edge = railway.createEdge("From", "To");
+
+        edge.addConfigCommand("Switch 1", Accessory.accessorySetting.TURN);
+        railway.takingPath.put(train, Collections.singletonList(edge));
+        edge.setOccupied();
+        edge.getEnd().reserve(train);
+
+        railway.runs().giveBackUnrun(Collections.singletonList(edge), train, null, "autolayout.log.notSentAfterTheStop");
+
+        assertFalse(edge.isLockHeld(train), "the track given back is still held");
+        assertFalse(railway.runs().isAlreadyUnderway(train), "the train still counts as under way");
+        assertSame(railway.getPoint("From").getCurrentLocomotive(), train, "the train is not where it stood");
     }
 }

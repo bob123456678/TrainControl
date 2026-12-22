@@ -173,6 +173,8 @@ Note that as of v2.3.2, all TrainControl code has been moved into the org.trainc
 
 For class and method details, read the Javadoc comments in the source: most public classes and methods carry one.
 
+The API is what this manual, [Automation.md](Automation.md) and the example programs name.  The parts behind `Layout` and the autonomy setup, for example what `layout.journeys()` returns, are public only so that TrainControl's own packages can reach them.  They are internal and may change without notice.
+
 ### More examples
 
 Besides the program above, the folder [`test/examples`](test/examples) holds seven short ones, each for one job you may want to do.  They are compiled with the tests (they are not in the program's jar) and a test runs every one of them, so they keep working as the program changes.

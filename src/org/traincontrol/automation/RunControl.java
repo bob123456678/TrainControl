@@ -211,7 +211,7 @@ public final class RunControl
     /**
      * Gives back a route a stop has overtaken before the train moved, as handleMisconfiguredPath does: track and
      * squares released, the train reserved where it stands, or stood back on `stood` (`standBack`), before the claim
-     * goes.  `why` is the log key naming the train.
+     * goes.  `why` is the log key naming the train, or null to say nothing.
      */
     void giveBackUnrun(List<Edge> path, Locomotive loc, Point stood, String why)
     {
@@ -231,7 +231,7 @@ public final class RunControl
         owner.takingPath.remove(loc);
 
         // A hand send answers a false with "check log".
-        owner.control.logf(java.util.logging.Level.WARNING, why, loc.getName());
+        if (why != null) owner.control.logf(java.util.logging.Level.WARNING, why, loc.getName());
     }
 
     /** A path given up or given back may still have its commands queued at the station: the next path waits for an
@@ -250,9 +250,22 @@ public final class RunControl
                 }
             }
         }
-        catch (RuntimeException e)
+        catch (RuntimeException | Error e)
         {
-            owner.control.log(e);
+            logFailure(e);
+        }
+    }
+
+    /** Logs a failure from inside a cleanup, which a log that fails too must not cut short (OB-630). */
+    void logFailure(Throwable e)
+    {
+        try
+        {
+            owner.control.log(e instanceof Exception ? (Exception) e : new Exception(e));
+        }
+        catch (RuntimeException | Error unsaid)
+        {
+            // Nowhere left to say it
         }
     }
 
