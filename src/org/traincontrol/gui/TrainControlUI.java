@@ -541,6 +541,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         if (session == null) return;
 
+        boolean unsaved = session.isDirty();
         boolean changed = false;
 
         for (Map.Entry<String, Object> each : values.entrySet())
@@ -560,7 +561,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         try
         {
-            session.saveWithoutReconciling();
+            session.saveWithoutReconciling(unsaved);
         }
         catch (IOException e)
         {
@@ -6529,6 +6530,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         if (session == null) return null;
 
+        final boolean unsaved = session.isDirty();
+
         // The running layout too: captureFromLayout writes its answer back over the setup at the next editor open.
         // Asked, not built: this is posted and can land after Unload, when the setup is written alone.
         final TileGraph.TileKey moved = session.trains().flipFacing(name, this.model.getAutoLayoutIfLoaded());
@@ -6548,7 +6551,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             // Saved, as a preset speed is, or the open editor would ask about it at Cancel
             try
             {
-                session.saveWithoutReconciling();
+                session.saveWithoutReconciling(unsaved);
             }
             catch (IOException e)
             {

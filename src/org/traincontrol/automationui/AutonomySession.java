@@ -1363,9 +1363,15 @@ public class AutonomySession
      */
     public void saveWithoutReconciling() throws IOException
     {
+        saveWithoutReconciling(false);
+    }
+
+    /** The same for a write that is not an open editor's work, which stays `unsaved` as it was before it (OB-656). */
+    public void saveWithoutReconciling(boolean unsaved) throws IOException
+    {
         store.save();
 
-        dirty = false;
+        dirty = unsaved && edits().isUnderWay();
     }
     /**
      * How to look a train's length up (FR-046): a function, as the length lives on the Locomotive.  Null until

@@ -485,7 +485,7 @@ public final class RailwayFold
     public boolean setGlobal(String key, Object value) throws IOException
     {
         if (!putGlobal(key, value)) return false;
-        owner.saveWithoutReconciling();
+        owner.saveWithoutReconciling(owner.isDirty());
         return true;
     }
 
@@ -549,13 +549,7 @@ public final class RailwayFold
             else listed.remove(name);
         }
 
-        boolean unsaved = owner.isDirty();
-        boolean written = setGlobal(Layout.PAUSED_LOCOMOTIVES, listed.isEmpty() ? null : new JSONArray(listed));
-
-        // OB-656
-        if (unsaved) owner.noteEdited();
-
-        return written;
+        return setGlobal(Layout.PAUSED_LOCOMOTIVES, listed.isEmpty() ? null : new JSONArray(listed));
     }
 
     /**

@@ -1078,10 +1078,29 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     {
         Components.settle();
 
+        return theSetupOnDisk().fold().getPausedLocomotives();
+    }
+
+    private AutonomySession theSetupOnDisk() throws Exception
+    {
         AutonomySession disk = new AutonomySession(sandbox.getFolder());
         disk.getStore().load();
 
-        return disk.fold().getPausedLocomotives();
+        return disk;
+    }
+
+    /** The locomotive the setup stands on this square. */
+    private org.traincontrol.base.Locomotive trainOn(TileKey held)
+    {
+        return model.getLocByName(ui.getAutonomySession().trains().getLocomotiveNameAt(held));
+    }
+
+    /** Presses the editor's Save and waits for the editor to close and Edit to be back. */
+    private void saveAndClose(Watched editor)
+    {
+        SwingUtilities.invokeLater(Components.withText(editor.window, I18n.t("layout.ui.saveChanges"))::doClick);
+        assertTrue(Components.waitFor(() -> !editor.window.isDisplayable()
+            && ui.editorWindows().whyLayoutCannotBeEdited() == null, 15000), "Save did not close the editor");
     }
 
     /** Presses Is Active on Locomotive Settings' Autonomy tab, and Save if asked; else the window stays open, unsaved. */
@@ -1169,8 +1188,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     public void testIsActiveSavedInLocomotiveSettingsOutlivesTheAutonomyEditor() throws Exception
     {
         final TileKey held = aTrainStands(ui.getAutonomySession());
-        final org.traincontrol.base.Locomotive train = model.getLocByName(
-            ui.getAutonomySession().trains().getLocomotiveNameAt(held));
+        final org.traincontrol.base.Locomotive train = trainOn(held);
         final String configuration = ui.getActiveDiagramConfiguration();
         final List<String> faults = new ArrayList<>();
         int edit = 60;
@@ -1189,11 +1207,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
                 Components.onTheEventThread(() -> ui.getAutonomySession().stations().setPointNumber(held, "priority", priority, 0));
                 pressIsActiveInSettings(train, true);
 
-                if (leave.equals("Save"))
-                {
-                    SwingUtilities.invokeLater(Components.withText(editor.window, I18n.t("layout.ui.saveChanges"))::doClick);
-                    assertTrue(Components.waitFor(() -> !editor.window.isDisplayable(), 15000), "Save did not close the editor");
-                }
+                if (leave.equals("Save")) saveAndClose(editor);
                 else support.WindowRailway.closeEditor(ui, editor.window);
 
                 String after = (paused ? "a pause" : "a going") + " after " + leave;
@@ -1221,7 +1235,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
      * With no configuration loaded, so an edit is announced only as unsaved, Is Active saved in Locomotive Settings leaves
      * the autonomy editor's edit marked unsaved (OB-656).
      *
-     * MUTATION: in `setLocomotivesPaused`, leave out `noteEdited`.
+     * MUTATION: in `setGlobal`, save with `saveWithoutReconciling()`.
      */
     @Test(timeOut = 120000)
     public void testIsActiveLeavesTheEditorsEditMarkedUnsaved() throws Exception
@@ -1232,7 +1246,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
 
         final Watched editor = editPage(MAIN, true);
         final AutonomySession session = ui.getAutonomySession();
-        final org.traincontrol.base.Locomotive train = model.getLocByName(session.trains().getLocomotiveNameAt(held));
+        final org.traincontrol.base.Locomotive train = trainOn(held);
 
         pressIsActiveInSettings(train, true);
         assertFalse(session.isDirty(), "Is Active marked a setup with nothing unsaved as unsaved");
@@ -1242,6 +1256,57 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         assertTrue(session.isDirty(), "Is Active cleared the unsaved mark of the editor's edit");
 
         support.WindowRailway.closeEditor(ui, editor.window);
+    }
+
+    /**
+     * The same of a train turned round and of a preset speed the setup keeps a copy of (OB-658).
+     *
+     * MUTATION: in `followTheTurn`, then in `recordInTheSetup`, save with `saveWithoutReconciling()`.
+     */
+    @Test(timeOut = 120000)
+    public void testATurnAndASavedSpeedLeaveTheEditorsEditMarkedUnsaved() throws Exception
+    {
+        final TileKey held = aTrainStands(ui.getAutonomySession());
+        final org.traincontrol.base.Locomotive train = trainOn(held);
+        final List<String> faults = new ArrayList<>();
+        int speed = 20;
+
+        Components.onTheEventThread(ui.autonomyLifecycle()::unloadAutonomy);
+
+        final Watched editor = editPage(MAIN, true);
+        final AutonomySession session = ui.getAutonomySession();
+
+        for (boolean unsaved : new boolean[] {false, true})
+        {
+            for (String door : new String[] {"a turn", "a saved speed"})
+            {
+                final int stored = speed;
+                final int saved = speed += 7;
+
+                SwingUtilities.invokeAndWait(() -> session.stations().setPointProperty(held, "loc",
+                    new org.json.JSONObject().put("name", train.getName()).put("speed", stored)));
+                assertTrue(Components.onTheEventThread(session::saveQuietly), "precondition: the setup was not saved");
+                if (unsaved) Components.onTheEventThread(() -> session.stations().setPointNumber(held, "priority", 50 + stored, 0));
+
+                assertNotNull(Components.onTheEventThread(() ->
+                {
+                    if (door.equals("a turn"))
+                        return Reflect.<Object>call(TrainControlUI.class, ui, "followTheTurn", train.getName());
+
+                    train.setPreferredSpeed(saved);
+                    ui.recordPresetSpeedInTheSetup(train);
+
+                    return ((org.json.JSONObject) session.stations().getPointProperty(held, "loc")).getInt("speed") == saved
+                        ? door : null;
+                }), "precondition: " + door + " wrote nothing into the setup");
+
+                if (session.isDirty() != unsaved) faults.add(door + (unsaved ? " cleared the mark" : " marked a saved setup"));
+            }
+        }
+
+        support.WindowRailway.closeEditor(ui, editor.window);
+
+        assertEquals(String.join("; ", faults), "", "the unsaved mark of the autonomy editor's edit");
     }
 
     /**
@@ -1344,15 +1409,6 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
             "precondition: no square was " + how);
     }
 
-    /** The settings the setup on disk has. */
-    private org.json.JSONObject settingsOnDisk() throws Exception
-    {
-        AutonomySession disk = new AutonomySession(sandbox.getFolder());
-        disk.getStore().load();
-
-        return disk.getStore().getConfiguration(disk.getStore().getActiveConfiguration()).getJSONObject("globals");
-    }
-
     /**
      * A pause and a going from a train's card, and every setting moved on the Auto tab, with the track editor open outlive
      * each way out of it after a square was deleted, moved or shifted: on the train, the railway and disk (OB-657).
@@ -1365,8 +1421,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         final String question = I18n.t("layout.ui.confirmSwitchWithUnsavedWork");
         final String other = model.getLayoutList().stream().filter(page -> !MAIN.equals(page)).findFirst().get();
         final TileKey held = aTrainStands(ui.getAutonomySession());
-        final org.traincontrol.base.Locomotive train = model.getLocByName(
-            ui.getAutonomySession().trains().getLocomotiveNameAt(held));
+        final org.traincontrol.base.Locomotive train = trainOn(held);
         final List<String> faults = new ArrayList<>();
         boolean paused = false;
 
@@ -1394,12 +1449,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
 
             final org.json.JSONObject settings = settingsOfTheRailway();
 
-            if (leave.equals("Save"))
-            {
-                SwingUtilities.invokeLater(Components.withText(editor.window, I18n.t("layout.ui.saveChanges"))::doClick);
-                assertTrue(Components.waitFor(() -> !editor.window.isDisplayable()
-                    && ui.editorWindows().whyLayoutCannotBeEdited() == null, 15000), "Save did not close the editor");
-            }
+            if (leave.equals("Save")) saveAndClose(editor);
             else if (leave.equals("exit"))
             {
                 try (Answering answering = Answering.start(pressing(question, I18n.t("layout.ui.switchDiscard"))))
@@ -1425,7 +1475,8 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
             if (onDisk.contains(train.getName()) != paused) faults.add(way + ": paused " + paused + " is not on disk");
             if (train.isAutonomyPaused() != paused) faults.add(way + ": paused " + paused + " is lost on the train");
 
-            final org.json.JSONObject stored = settingsOnDisk();
+            final org.traincontrol.automationui.AutonomyCompanionStore disk = theSetupOnDisk().getStore();
+            final org.json.JSONObject stored = disk.getConfiguration(disk.getActiveConfiguration()).getJSONObject("globals");
             final org.json.JSONObject now = leave.equals("exit") ? settings : settingsOfTheRailway();
 
             for (String key : settings.keySet())
