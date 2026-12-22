@@ -501,7 +501,8 @@ public class testLocomotiveIdentityPropagates
         return (comparedWithAName || handedToNames) && !converted;
     }
 
-    /** Fields declared as a collection OF locomotives, or keyed by one, private or shared with the package. */
+    /** Fields declared as a collection OF locomotives, or keyed by one, private or shared with the package: `final` ones
+     * only, and none with the train as its value. */
     private List<String> holdersIn(String text)
     {
         List<String> out = new ArrayList<>();

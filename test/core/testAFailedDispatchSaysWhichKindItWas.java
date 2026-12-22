@@ -3,6 +3,8 @@ package core;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
@@ -651,7 +653,7 @@ public class testAFailedDispatchSaysWhichKindItWas
     /**
      * A failure once a trip has ended leaves the train's next trip, begun meanwhile, its claim, track and speed (OB-631).
      *
-     * MUTATION: in `Journeys.executePathInternal`, drop `held.underWay = false;`.
+     * MUTATION: in `Journeys.executePath`, `underWay` by `!mine.claimed` alone, without asking whose trip it is.
      */
     @Test
     public void testAFailureAfterATripLeavesTheNextOneItsTrack() throws Exception
@@ -689,6 +691,61 @@ public class testAFailedDispatchSaysWhichKindItWas
         assertTrue(two.layout.runs().isAlreadyUnderway(two.train), "the next trip lost its claim");
         assertTrue(onward.isLockHeld(two.train), "the next trip lost its track");
         assertEquals(two.train.getSpeed(), 30, "the next trip's train was given another speed");
+    }
+
+    /**
+     * A second dispatch that sets off while the first one's failure is being cleaned up keeps its own trip: here it does
+     * so at the failure's log line, and is held at its start until the first has failed (OB-631).
+     *
+     * MUTATION: in `Journeys.executePath`, `owner.trips.remove(loc);` after the unlock of a failed trip.
+     */
+    @Test
+    public void testAFailureLeavesATripBegunDuringItsCleanup() throws Exception
+    {
+        Two two = new Two("DC", 1570);
+        RuntimeException failure = new IllegalStateException("deliberate");
+        MarklinFeedback next = model.newFeedback(1573, null);
+
+        model.setFeedbackState(next.getName(), false);
+        two.layout.createPoint("DC_NEXT", true, next.getName());
+
+        List<Edge> onward = Collections.singletonList(two.layout.createEdge("DC_TO", "DC_NEXT"));
+        CountDownLatch setOff = new CountDownLatch(1), goOn = new CountDownLatch(1);
+        Thread second = new Thread(() -> two.layout.executePath(onward, two.train, 40, null), "second-dispatch");
+
+        second.setDaemon(true);
+        two.train.setCallback(Layout.CB_ROUTE_START, l ->
+        {
+            if (Thread.currentThread() != second) throw failure;
+
+            setOff.countDown();
+            support.Settle.until(() -> goOn.getCount() == 0, 20000);
+        });
+        two.hook((said, on) ->
+        {
+            if (!"autolayout.errorHandDispatchFailed".equals(said)) return;
+
+            second.start();
+            assertTrue(setOff.await(10, TimeUnit.SECONDS), "precondition: the second dispatch never set off");
+        });
+
+        try
+        {
+            two.layout.executePath(two.path, two.train, 40, null);
+            fail("the failure never reached the caller");
+        }
+        catch (IllegalStateException thrown)
+        {
+            assertSame(thrown, failure, "another failure reached the caller");
+            assertEquals(setOff.getCount(), 0, "precondition: the second dispatch never set off " + tail());
+            assertEquals(two.layout.getReachedMilestones(two.train),
+                Collections.singletonList(two.layout.getPoint("DC_TO")), "the failure ended the second dispatch's trip");
+        }
+        finally
+        {
+            goOn.countDown();
+            second.join(20000);
+        }
     }
 
     /** What a claim does at a log line, given its key and the train being dispatched by this thread's innermost lock. */

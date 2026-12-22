@@ -3250,6 +3250,22 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testASensorAJourneyHasPassedIsFreeAgain() throws Exception
     {
+        aSensorPassed(false);
+    }
+
+    /**
+     * With atomic routes that is at the arrival, though its tail has long cleared the rail.
+     *
+     * MUTATION: ask `trip.cleared` in `RunControl.whoseJourneyAwaits`, and this fails.
+     */
+    @Test
+    public void testAnAtomicJourneyKeepsASensorItHasPassed() throws Exception
+    {
+        aSensorPassed(true);
+    }
+
+    private static void aSensorPassed(boolean atomic) throws Exception
+    {
         org.traincontrol.marklin.MarklinFeedback[] s = sensors(1891, 5);
 
         final Locomotive x = model.getLocByName(model.getLocList().get(11));
@@ -3279,7 +3295,7 @@ public class testATrainIsDispatchedOnce
             rail.createEdge("PXM", "PXN");
             rail.createEdge("PXN", "PXB");
             rail.createEdge("PYA", "PYP");
-            rail.setAtomicRoutes(false);
+            rail.setAtomicRoutes(atomic);
             rail.runs().makeCurrent();
 
             rail.getPoint("PXA").setLocomotive(x);
@@ -3316,10 +3332,18 @@ public class testATrainIsDispatchedOnce
             // AND ONE SENSOR ON, where the rail to the shared sensor is given back
             model.setFeedbackState(s[4].getName(), true);
 
-            assertTrue(until(() -> !rail.getEdge("PXA", "PXM").isRunOver(x), 5000), "precondition: the rail to the"
+            assertTrue(until(() -> atomic ? support.Trips.cleared(rail, x).contains(rail.getEdge("PXA", "PXM"))
+                : !rail.getEdge("PXA", "PXM").isRunOver(x), 5000), "precondition: the rail to the"
                 + " shared sensor was not given back one sensor on");
 
             model.setFeedbackState(s[4].getName(), false);
+
+            if (atomic)
+            {
+                assertFalse(rail.isPathClear(toTheSharedSensor, y, false), "its route still held, its sensor is free");
+
+                model.setFeedbackState(s[2].getName(), true);
+            }
 
             // THE RELEASE RECORDED a moment after the rail reads free: until then the sensor is refused, the safe way
             until(() -> rail.isPathClear(toTheSharedSensor, y, false), 5000);
@@ -3445,18 +3469,24 @@ public class testATrainIsDispatchedOnce
 
             sent = sendOn(rail, through(rail, "PXA", "PXM"), x);
 
-            held.awaitTheHandOver();
+            held.awaitTheHandOver(sent);
 
             held.checker = Thread.currentThread();
 
+            Object answer;
+
             try
             {
-                return question.ask(rail, x, y);
+                answer = question.ask(rail, x, y);
             }
             finally
             {
                 held.checker = null;
             }
+
+            held.finish();
+
+            return answer;
         }
         finally
         {
@@ -3469,9 +3499,9 @@ public class testATrainIsDispatchedOnce
     }
 
     /**
-     * A railway's journeys, which hold one train's hand-over from claim to journey just before it is written there.  The
-     * first read of them inside the method named answers as before the hand-over, which finishes before the reader goes
-     * on: one that asks for the claim only then finds the train in neither.
+     * A railway's journeys, whose monitor is held so that one train's hand-over from claim to journey waits at its first
+     * statement.  The first read of them inside the method named answers as before the hand-over, which finishes before
+     * the reader goes on: one that asks for the claim only then finds the train in neither.
      */
     private static final class HandOver extends java.util.concurrent.ConcurrentHashMap<Locomotive, List<Edge>>
     {
@@ -3483,8 +3513,8 @@ public class testATrainIsDispatchedOnce
         Layout rail;
         volatile Thread checker;
         volatile boolean fired;
+        volatile boolean claimedAtThePut;
 
-        final java.util.concurrent.CountDownLatch atHandOver = new java.util.concurrent.CountDownLatch(1);
         final java.util.concurrent.CountDownLatch letGo = new java.util.concurrent.CountDownLatch(1);
 
         HandOver(Locomotive holding, String inside)
@@ -3495,28 +3525,37 @@ public class testATrainIsDispatchedOnce
 
         void watch(Layout railway) throws Exception
         {
+            java.util.concurrent.CountDownLatch held = new java.util.concurrent.CountDownLatch(1);
+
             this.rail = railway;
 
             swap(railway, "activeLocomotives", this);
+            holdingTheMonitor(this, held, letGo, 30, "hand-over-held");
+
+            assertTrue(held.await(5, TimeUnit.SECONDS), "precondition: the journeys' monitor was not taken");
         }
 
-        void awaitTheHandOver() throws Exception
+        void awaitTheHandOver(Thread sent)
         {
-            assertTrue(atHandOver.await(10, TimeUnit.SECONDS), "precondition: the train never reached its hand-over");
+            assertTrue(until(() -> sent.getState() == Thread.State.BLOCKED && support.Trips.isClaimed(rail, holding)
+                && "executePathInternal".equals(sent.getStackTrace()[0].getMethodName()), 10000), "precondition: the train"
+                + " never reached its hand-over from claim to journey");
+        }
 
-            assertTrue(support.Trips.isClaimed(rail, holding) && !containsKey(holding), "a train at its hand-over from"
-                + " claim to journey is not held as a claim, and is no journey yet: a reader finds it in neither");
+        /** Lets the hand-over finish, which must have written the journey while the claim still stood. */
+        void finish()
+        {
+            letGo.countDown();
+
+            assertTrue(until(() -> !support.Trips.isClaimed(rail, holding), 10000), "the hand-over never finished");
+            assertTrue(claimedAtThePut, "the claim was dropped before the journey was written, so a reader between the two"
+                + " finds the train in neither");
         }
 
         @Override
         public List<Edge> put(Locomotive key, List<Edge> value)
         {
-            if (key == holding && atHandOver.getCount() > 0)
-            {
-                atHandOver.countDown();
-
-                awaitQuietly(letGo, 15);
-            }
+            if (key == holding) claimedAtThePut = support.Trips.isClaimed(rail, key);
 
             return super.put(key, value);
         }
@@ -3532,9 +3571,7 @@ public class testATrainIsDispatchedOnce
             {
                 fired = true;
 
-                letGo.countDown();
-
-                assertTrue(until(() -> !support.Trips.isClaimed(rail, holding), 10000), "the hand-over never finished");
+                finish();
             }
 
             return read;
@@ -4061,7 +4098,7 @@ public class testATrainIsDispatchedOnce
 
             sent = sendOn(rail, through(rail, "GXA", "GXB"), x);
 
-            held.awaitTheHandOver();
+            held.awaitTheHandOver(sent);
 
             held.checker = Thread.currentThread();
 
@@ -4216,7 +4253,7 @@ public class testATrainIsDispatchedOnce
 
             sent = sendOn(rail, through(rail, start, "PXM", "PXN"), x);
 
-            held.awaitTheHandOver();
+            held.awaitTheHandOver(sent);
 
             held.checker = Thread.currentThread();
 
