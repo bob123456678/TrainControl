@@ -412,6 +412,81 @@ public class testThePlaceDoorsKeepTheHeading
     }
 
     /**
+     * The tail question waits on the track diagram with the whole program live: an edit made meanwhile in the autonomy
+     * editor is still unsaved once a lit sensor is clicked, and the railway is not rebuilt with it (FR-345).
+     *
+     * MUTATION: in `AutonomyEditorPanel.askWhereTheTailIsOnceBuilt`, ask through `pressedFrom`, and this fails.
+     */
+    @Test(timeOut = 200000)
+    public void testAnEditMadeWhileTheTailQuestionWaitsStaysUnsaved() throws Exception
+    {
+        final TileKey tunnel = squareNamed(session, "Tunnel");
+        final java.lang.reflect.Field armed = Reflect.field(TailCrossedPrompt.class, "armed");
+        final org.json.JSONObject asFound = Components.onTheEventThread(() -> session.edits().snapshotSetup());
+        final Integer lengthWas = train.getTrainLength();
+
+        try
+        {
+            train.setTrainLength(5);
+            Components.onTheEventThread(() ->
+            {
+                session.trains().clearEveryPlacement();
+                session.save();
+                return null;
+            });
+            nothingStanding();
+            TailCrossedPrompt.answerForTests(null);
+
+            Components.onTheEventThread(() -> ui.stationSettingsItem(tunnel));
+            support.StationDoors.pickTrain(support.StationDoors.openTrain(Reflect.liveSetupPanel(ui), tunnel), HIS_TRAIN);
+
+            final Object pick = Components.onTheEventThread(() -> armed.get(null));
+
+            assertNotNull(pick, "precondition: no tail question waits on the diagram");
+
+            SwingUtilities.invokeLater(() -> ui.openAutonomyEditor(tunnel));
+            assertTrue(Components.waitFor(() -> Components.onTheEventThread(ui.editorWindows()::isLayoutEditorOpen), 60000),
+                "precondition: no editor opened");
+            Components.settle();
+            Components.onTheEventThread(() -> session.stations().setPointNumber(mainA, "priority", 77, 0));
+
+            final int edits = session.changesSoFar();
+            final Object built = railway();
+            final Map<String, String> saved = support.StandingTrain.setupFiles(sandbox.getFolder());
+
+            // Each picture of each lit sensor, as a square may have a picture off the screen too, until one answers
+            for (Object lit : ((Map<?, ?>) Reflect.get(pick.getClass(), pick, "bySquare")).keySet())
+            {
+                for (javax.swing.JLabel sensor : ui.getDiagramTileRegistry().labelsFor((TileKey) lit))
+                {
+                    if (Components.onTheEventThread(() -> armed.get(null)) == null) break;
+
+                    SwingUtilities.invokeLater(() -> sensor.dispatchEvent(new java.awt.event.MouseEvent(sensor,
+                        java.awt.event.MouseEvent.MOUSE_CLICKED, 0, 0, 10, 10, 1, false, java.awt.event.MouseEvent.BUTTON1)));
+                    Components.waitFor(() -> Components.onTheEventThread(() -> armed.get(null)) == null, 1000);
+                }
+            }
+            assertNull(Components.onTheEventThread(() -> armed.get(null)), "precondition: no click answered the question");
+            Components.settle();
+
+            assertEquals(session.changesSoFar(), edits, "precondition: the late answer was written");
+            assertEquals(support.StandingTrain.setupFiles(sandbox.getFolder()), saved, "the answer saved the editor's edit");
+            assertTrue(session.isDirty(), "the editor's edit is no longer marked unsaved");
+            assertSame(railway(), built, "the answer rebuilt the railway with the editor's edit");
+        }
+        finally
+        {
+            TailCrossedPrompt.answerForTests(TailCrossedPrompt.DISMISSED);
+            train.setTrainLength(lengthWas);
+            if (ui.editorWindows().isLayoutEditorOpen())
+            {
+                support.WindowRailway.closeEditor(ui, (java.awt.Window) Reflect.get(TrainControlUI.class, ui, "openEditor"));
+            }
+            putBack(asFound);
+        }
+    }
+
+    /**
      * With the autonomy editor open but minimized, the tail question's list belongs to the main window, where it can be
      * seen: on Windows a window owned by a minimized frame is hidden, so the question would be a modal nobody could
      * see.

@@ -1972,8 +1972,6 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         say(hint, station == null ? I18n.t("autosetup.ui.clearedStationLabel")
             : I18n.f("autosetup.ui.setStationLabel", describeTile(station)));
 
-        refresh();
-
         flashMenuTarget();
 
         // The running layout draws the captions.
@@ -2242,8 +2240,14 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
     /** The window whose control is being pressed (`pressedFrom`), or null. */
     private Window askingWindow;
 
-    /** Runs a door for a window of this panel's, whose questions hang off that window while it runs (OB-324). */
+    /** Runs a window's press: a gesture, whose questions hang off that window while it runs (OB-324). */
     void pressedFrom(Window from, Runnable door)
+    {
+        askedFrom(from, () -> gesture(door));
+    }
+
+    /** The same for a question that waits with the whole program live: what is edited meanwhile is not its to say. */
+    private void askedFrom(Window from, Runnable door)
     {
         final Window before = askingWindow;
 
@@ -2251,8 +2255,8 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
 
         try
         {
-            if (parentWindow() != null) parentWindow().pressFromWindow(from, () -> gesture(door));
-            else gesture(door);
+            if (parentWindow() != null) parentWindow().pressFromWindow(from, door);
+            else door.run();
         }
         finally
         {
@@ -3017,7 +3021,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         final Window asker = askingWindow;
         final AutonomySession asked = session;
 
-        SwingUtilities.invokeLater(() -> pressedFrom(asker, () ->
+        SwingUtilities.invokeLater(() -> askedFrom(asker, () ->
         {
             Main ui = parentWindow();
             Layout running = layoutSource == null ? null : layoutSource.get();
