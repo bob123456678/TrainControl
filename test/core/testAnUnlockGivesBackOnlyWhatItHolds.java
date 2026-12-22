@@ -2,8 +2,6 @@ package core;
 
 import java.util.Arrays;
 import java.util.List;
-import java.util.Map;
-import java.util.Set;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertSame;
 import org.testng.annotations.AfterClass;
@@ -17,6 +15,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Reflect;
 import support.Teardown;
+import support.Trips;
 
 /**
  * The end of a run gives back only the track that run still holds, whatever Atomic Routes says by then.
@@ -92,8 +91,8 @@ public class testAnUnlockGivesBackOnlyWhatItHolds
         s1.setLocomotive(null);
         s2.setLocomotive(null);
 
-        clearedEdges(layout).put(a, new java.util.HashSet<>(Arrays.asList(first)));
-        runMap(layout, "releasedEarly").put(a, new java.util.HashSet<>(Arrays.asList(first)));
+        Trips.cleared(layout, a).add(first);
+        Trips.releasedEarly(layout, a).add(first);
 
         // AND B TOOK IT, with the Point at its end.
         first.setOccupied();
@@ -152,7 +151,7 @@ public class testAnUnlockGivesBackOnlyWhatItHolds
         s3.setLocomotive(a);
 
         // ITS TAIL PASSED THE FIRST EDGE, recorded and - atomic - not released.
-        clearedEdges(layout).put(a, new java.util.HashSet<>(Arrays.asList(first)));
+        Trips.cleared(layout, a).add(first);
 
         layout.unlockPath(path, a);
 
@@ -214,18 +213,6 @@ public class testAnUnlockGivesBackOnlyWhatItHolds
         layout.createPoint(name + addresses, true, sensor.getName());
 
         return layout.getPoint(name + addresses);
-    }
-
-    @SuppressWarnings("unchecked")
-    private static Map<Locomotive, Set<Edge>> runMap(Layout layout, String name) throws Exception
-    {
-        return (Map<Locomotive, Set<Edge>>) Reflect.get(Layout.class, layout, name);
-    }
-
-    @SuppressWarnings("unchecked")
-    private static Map<Locomotive, Set<Edge>> clearedEdges(Layout layout) throws Exception
-    {
-        return (Map<Locomotive, Set<Edge>>) Reflect.get(Layout.class, layout, "clearedEdges");
     }
 
     private static int occupancy(Edge edge) throws Exception

@@ -18,7 +18,7 @@ import org.traincontrol.base.Locomotive;
  * were never out at once, which would have passed the claim for nothing.
  *
  * Held means the edges of a running path its tail has not given back, read inside the monitor the dispatcher writes
- * `activeLocomotives` and `releasedEarly` under, so a poll never sees a release half done.  Two trains clash when one
+ * `activeLocomotives` and `Trip.releasedEarly` under, so a poll never sees a release half done.  Two trains clash when one
  * holds an edge the other holds or lists as a lock edge, or one is headed for the square the other stands on.
  */
 public final class TrackWatch
@@ -33,12 +33,8 @@ public final class TrackWatch
     }
 
     /** Checks the railway as it is now, failing on the first clash. */
-    @SuppressWarnings("unchecked")
     public void poll() throws Exception
     {
-        Map<Locomotive, Set<Edge>> givenBack =
-            (Map<Locomotive, Set<Edge>>) Reflect.get(Layout.class, layout, "releasedEarly");
-
         Map<Locomotive, List<Edge>> held = new LinkedHashMap<>();
         Map<Locomotive, Point> heading = new LinkedHashMap<>();
         String clash = null;
@@ -51,12 +47,12 @@ public final class TrackWatch
 
                 if (path == null || path.isEmpty()) continue;
 
-                Set<Edge> given = givenBack.get(journey.getKey());
+                Set<Edge> given = layout.releasedBehind(journey.getKey());
                 List<Edge> still = new ArrayList<>();
 
                 for (Edge e : path)
                 {
-                    if (given == null || !given.contains(e)) still.add(e);
+                    if (!given.contains(e)) still.add(e);
                 }
 
                 held.put(journey.getKey(), still);

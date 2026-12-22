@@ -173,7 +173,7 @@ public final class RunControl
 
             List<Point> reached = owner.locomotiveMilestones.get(journey.getKey());
 
-            Set<Edge> givenBack = owner.releasedEarly.get(journey.getKey());
+            Trip trip = owner.trips.get(journey.getKey());
 
             for (Edge e : journey.getValue())
             {
@@ -182,7 +182,7 @@ public final class RunControl
                 // Held until the rail to it is given back, not only until the head reaches it: a gap between two axles
                 // reads clear.
                 boolean reachedIt = reached != null && reached.contains(e.getEnd());
-                boolean released = givenBack != null && givenBack.contains(e);
+                boolean released = trip != null && trip.releasedEarly.contains(e);
 
                 if (!reachedIt || !released) return journey.getKey();
             }

@@ -65,15 +65,15 @@ public final class PathLocks
 
         for (Map.Entry<Locomotive, List<Edge>> active : underway.entrySet())
         {
-            Set<Edge> cleared = owner.clearedEdges.get(active.getKey());
+            Trip trip = owner.trips.get(active.getKey());
 
             for (Edge e : active.getValue())
             {
                 // Only the part the train has not finished with: not an edge given up (atomicRoutes off), nor one its
-                // tail has provably passed (clearedEdges), so a turnout under the middle of a train is still refused.
+                // tail has provably passed (Trip.cleared), so a turnout under the middle of a train is still refused.
                 if (!e.isLockHeld(active.getKey())) continue;
 
-                if (cleared != null && cleared.contains(e)) continue;
+                if (trip != null && trip.cleared.contains(e)) continue;
 
                 for (Map.Entry<String, Accessory.accessorySetting> acc : e.getConfigCommands().entrySet())
                 {

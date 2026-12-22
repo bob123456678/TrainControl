@@ -220,21 +220,9 @@ public class Layout
     final Map<Locomotive, java.util.Optional<ReversalPolicy>> runPolicies = new ConcurrentHashMap<>();
     final Map<Locomotive, List<Point>> locomotiveMilestones;
 
-    /**
-     * Edges of a running path the train has finished with, tail and all; separate from the lock, which atomic routes
-     * hold to the end.
-     */
-    final Map<Locomotive, Set<Edge>> clearedEdges;
-
-    /**
-     * Edges each running train has released early as its tail cleared them.  Not clearedEdges, which atomic routes
-     * also fill but never release before the end: unlockPath needs to know what the run still holds.
-     */
-    final Map<Locomotive, Set<Edge>> releasedEarly;
+    /** What each running train's trip has done, from the hand-over until the trip ends or its train is deleted. */
+    final Map<Locomotive, Trip> trips = new ConcurrentHashMap<>();
     final Map<Locomotive, String> locomotivePendingS88;
-
-    /** The point each running train last turned at part way, for a failure that stops it there (OB-493). */
-    final Map<Locomotive, Point> turnedPartWay = new ConcurrentHashMap<>();
 
     /**
      * The pending-s88 monitor, not the layout's: a train blocked in updatePendingS88 behind configureAndLockPath
@@ -434,9 +422,6 @@ public class Layout
         this.activeLocomotives = new ConcurrentHashMap<>();
         this.takingPath = new ConcurrentHashMap<>();
         this.locomotiveMilestones = new ConcurrentHashMap<>();
-        // Written on locomotive threads, read by the UI and the route guard without a lock.
-        this.clearedEdges = new ConcurrentHashMap<>();
-        this.releasedEarly = new ConcurrentHashMap<>();
         // Copy on write: getTimetable hands out the list, read on the event thread while a train's capture appends.
         this.timetable = new java.util.concurrent.CopyOnWriteArrayList<>();
         this.homeStations = new LinkedHashMap<>();
@@ -527,9 +512,7 @@ public class Layout
 
         this.runPolicies.remove(l);
         this.locomotiveMilestones.remove(l);
-        this.turnedPartWay.remove(l);
-        this.clearedEdges.remove(l);
-        this.releasedEarly.remove(l);
+        this.trips.remove(l);
 
         // A claim left behind would lower the cap on trains out for the rest of the session.
         this.takingPath.remove(l);
@@ -1775,11 +1758,12 @@ public class Layout
         // The claim on a slot goes with the path, or a lock-and-unlock without a run would lower the cap for good.
         this.takingPath.remove(loc);
 
-        // The road follows what this run did, not the setting now.  By releasedEarly, not clearedEdges, which atomic
-        // mode fills without releasing anything.
-        Set<Edge> givenBackEarly = this.releasedEarly.get(loc);
+        // The road follows what this run did, not the setting now.  By releasedEarly, not cleared, which atomic mode
+        // fills without releasing anything.
+        Trip trip = this.trips.get(loc);
+        Set<Edge> givenBackEarly = trip == null ? Collections.<Edge>emptySet() : trip.releasedEarly;
 
-        boolean heldItAll = givenBackEarly == null || givenBackEarly.isEmpty();
+        boolean heldItAll = givenBackEarly.isEmpty();
 
         List<Edge> output = new LinkedList<>();
 
@@ -1812,9 +1796,7 @@ public class Layout
                     (loc.equals(e.getEnd().getCurrentLocomotive()) || null == e.getEnd().getCurrentLocomotive())
                 )
                 {
-                    Set<Edge> alreadyGivenUp = this.releasedEarly.get(loc);
-
-                    if (alreadyGivenUp != null && alreadyGivenUp.contains(e))
+                    if (givenBackEarly.contains(e))
                     {
                           // Already released when the tail passed it (OB-164); occupancy counts, so not twice.
                     }
@@ -1829,9 +1811,7 @@ public class Layout
 
                     // Another locomotive has taken the end point, so only the lock edges are released, unless the tail
                     // already gave this edge up with them (OB-164).  Occupancy counts: each claim is given back once.
-                    Set<Edge> givenUp = this.releasedEarly.get(loc);
-
-                    if (givenUp == null || !givenUp.contains(e))
+                    if (!givenBackEarly.contains(e))
                     {
                         for (Edge lockEdge : e.getLockEdges()) lockEdge.setLockedEdgeUnoccupied();
                     }
@@ -2575,9 +2555,9 @@ public class Layout
      */
     public Set<Edge> releasedBehind(Locomotive loc)
     {
-        Set<Edge> given = loc == null ? null : this.releasedEarly.get(loc);
+        Trip trip = loc == null ? null : this.trips.get(loc);
 
-        return given == null ? java.util.Collections.<Edge>emptySet() : new java.util.HashSet<>(given);
+        return trip == null ? java.util.Collections.<Edge>emptySet() : new java.util.HashSet<>(trip.releasedEarly);
     }
 
     /**

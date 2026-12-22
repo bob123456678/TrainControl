@@ -24,7 +24,7 @@ import org.traincontrol.automation.TrainFit;
  *
  * Adam: "I added train lengths to the layout, so make some tests that include various size trains."
  *
- * There is ONE rule, and "cannot be known" means "assume the train is still there": `clearedEdges` is read by
+ * There is ONE rule, and "cannot be known" means "assume the train is still there": `Trip.cleared` is read by
  * `Layout.getActiveAccs`, and with atomicRoutes on, being reported clear is the ONLY thing that drops an edge's
  * protection, so an early clear lets a route throw a TURNOUT under a train.  The single escape is a path with no
  * measured lengths anywhere.  The rule is asked directly; the call site is checked separately.
@@ -202,7 +202,7 @@ public class testTrainTailClearsEdges
         assertTrue(asks < clears && asks < unlocks,
             "the rule is asked after an edge has already been reported clear or unlocked");
 
-        // COUNTED, not positioned: a mutation that ADDS a second write to clearedEdges in front of the gate leaves the
+        // COUNTED, not positioned: a mutation that ADDS a second write to Trip.cleared in front of the gate leaves the
         // statement above where it was and passes.  Exactly one edge is ever added to that set.
         int adds = SourceOf.occurrences(".add(path.get(waiting[0]))");
 
@@ -279,10 +279,11 @@ public class testTrainTailClearsEdges
 
     /**
      * An edge a non-atomic run gave back on the way is not given back again when the run ends: `unlockPath` skips the
-     * edges in `releasedEarly`.  Runs a real path, non-atomic and unmeasured, with another train claiming the first
-     * edge at the route's end.
+     * edges in `Trip.releasedEarly`, and the trip's record goes with it.  Runs a real path, non-atomic and unmeasured,
+     * with another train claiming the first edge at the route's end.
      *
-     * MUTATION: stop recording the early release (`released.add(givenBack)`) and this fails.
+     * MUTATION: stop recording the early release (`trip.releasedEarly.add(givenBack)`), or drop `trips.remove(loc)` at
+     * the arrival, and this fails.
      */
     @Test
     public void testAnEdgeGivenBackOnTheWayIsNotGivenBackAgain() throws Exception
@@ -343,6 +344,8 @@ public class testTrainTailClearsEdges
 
             assertEquals(occupancy(ab), 1, "the run's unlock gave back the first edge a second time: it had given it back"
                 + " when its tail passed it, and the claim another train made since was taken away (GUI-A1, GUI2-C2)");
+
+            assertTrue(layout.releasedBehind(loc).isEmpty(), "the finished trip's record of its track was left behind");
         }
         finally
         {

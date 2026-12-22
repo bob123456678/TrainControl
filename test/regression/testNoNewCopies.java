@@ -51,7 +51,7 @@ public class testNoNewCopies
         "CurrentKeyRow:1,TileAnnotation:1 (89)",
         "EditorBulkTools:2 (117)",
         "FeedbackEvents:1,FullAutonomyExample:1 (60)",
-        "Layout:1,TrainControlUI:1 (94)",
+        "Layout:1,TrainControlUI:1 (80)",
         "LocomotiveIconCropDialog:1,TileAnnotation:1 (95)",
         "LocomotiveIconCropDialog:2 (66)",
         "LocomotiveButtonSlot:1,MarklinAccessory:1,TimetablePath:1 (105)",
