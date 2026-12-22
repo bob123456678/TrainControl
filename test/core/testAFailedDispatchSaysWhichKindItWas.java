@@ -586,8 +586,8 @@ public class testAFailedDispatchSaysWhichKindItWas
      * A route already given back is not given back again by a failure after it, which would free the track another train
      * has taken since (OB-631): one that failed while locking, one whose switch did not confirm, and one a stop overtook.
      *
-     * MUTATION: in `Journeys.executePathInternal`, set `held.unrunAt` before `configureAndLockPath`; or drop
-     * `held.unrunAt = null;` before `giveBackUnrun`.
+     * MUTATION: in `Journeys.executePathInternal`, set `mine.unrunAt` before `configureAndLockPath`; or drop
+     * `mine.unrunAt = null;` before `giveBackUnrun`.
      */
     @Test
     public void testATrackGivenBackIsNotTakenFromTheNextTrain() throws Exception

@@ -1,6 +1,9 @@
 package org.traincontrol.automation;
 
+import java.util.Collections;
 import org.testng.annotations.Test;
+import org.traincontrol.base.Locomotive;
+import org.traincontrol.marklin.MarklinLocomotive;
 import static org.testng.Assert.*;
 
 /**
@@ -10,6 +13,30 @@ import static org.testng.Assert.*;
  */
 public class testJourneys
 {
+    /**
+     * The end of a trip takes its train off the railway's lists; one that is no longer the train's leaves both alone.
+     *
+     * MUTATION: drop the test for another's trip from Journeys.endTrip, and this fails.
+     */
+    @Test
+    public void testATripEndsItselfAlone() throws Exception
+    {
+        Layout railway = squares();
+        Locomotive train = new MarklinLocomotive(null, 1, MarklinLocomotive.decoderType.MM2, "FR344");
+        Trip ended = new Trip(Collections.<Edge>emptyList(), null), next = new Trip(ended.path, null);
+
+        railway.trips.put(train, next);
+        railway.activeLocomotives.put(train, next.path);
+        railway.journeys().endTrip(train, ended);
+
+        assertSame(railway.trips.get(train), next, "a dispatch ended another's trip of the same train (OB-631)");
+        assertTrue(railway.activeLocomotives.containsKey(train), "and took the train off the run list");
+
+        railway.journeys().endTrip(train, next);
+
+        assertTrue(railway.trips.isEmpty() && railway.activeLocomotives.isEmpty(), "a trip that ended is still kept");
+    }
+
     /** A blank railway: A and B two copies of one square, B a turning copy, and C a square of its own. */
     private static Layout squares() throws Exception
     {

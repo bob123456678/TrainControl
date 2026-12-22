@@ -109,11 +109,14 @@ public class testRunControl
         Edge edge = railway.createEdge("From", "To");
 
         edge.addConfigCommand("Switch 1", Accessory.accessorySetting.TURN);
-        railway.takingPath.put(train, Collections.singletonList(edge));
+
+        Trip trip = new Trip(Collections.singletonList(edge), null);
+
+        railway.trips.put(train, trip);
         edge.setOccupied();
         edge.getEnd().reserve(train);
 
-        railway.runs().giveBackUnrun(Collections.singletonList(edge), train, null, "autolayout.log.notSentAfterTheStop");
+        railway.runs().giveBackUnrun(trip, train, null, "autolayout.log.notSentAfterTheStop");
 
         assertFalse(edge.isLockHeld(train), "the track given back is still held");
         assertFalse(railway.runs().isAlreadyUnderway(train), "the train still counts as under way");

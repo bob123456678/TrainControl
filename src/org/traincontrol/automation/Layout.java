@@ -210,17 +210,7 @@ public class Layout
     private final Set<Locomotive> locomotivesToRun;
     final Map<Locomotive, List<Edge>> activeLocomotives;
 
-    /**
-     * Locomotives that have locked a path but are not yet in activeLocomotives, so the cap counts them and
-     * getActiveAccs sees their accessories.
-     */
-    final Map<Locomotive, List<Edge>> takingPath;
-
-    /** The reversal answer each run was dispatched with, read only while its path is in activeLocomotives (OB-314). */
-    final Map<Locomotive, java.util.Optional<ReversalPolicy>> runPolicies = new ConcurrentHashMap<>();
-    final Map<Locomotive, List<Point>> locomotiveMilestones;
-
-    /** What each running train's trip has done, from the hand-over until the trip ends or its train is deleted. */
+    /** Each train's trip, from the claim on its route, before activeLocomotives has it, until `Journeys.endTrip`. */
     final Map<Locomotive, Trip> trips = new ConcurrentHashMap<>();
     final Map<Locomotive, String> locomotivePendingS88;
 
@@ -413,15 +403,13 @@ public class Layout
         this.edges = new HashMap<>();
         this.points = new HashMap<>();
         this.adjacency = new HashMap<>();    
-        // These four are read by the UI without the writers' synchronized(activeLocomotives) lock, so each must be
+        // These are read by the UI without the writers' synchronized(activeLocomotives) lock, so each must be
         // thread-safe; ConcurrentHashMap rejects nulls, so accessors taking a Locomotive null-guard first.
         this.locomotivesToRun = ConcurrentHashMap.<Locomotive>newKeySet();
         // ConcurrentHashMap: setCallback (e.g. opening the graph view) puts on the EDT while
         // executePath iterates callbacks.values() on loco threads - a plain HashMap would CME.
         this.callbacks = new ConcurrentHashMap<>();
         this.activeLocomotives = new ConcurrentHashMap<>();
-        this.takingPath = new ConcurrentHashMap<>();
-        this.locomotiveMilestones = new ConcurrentHashMap<>();
         // Copy on write: getTimetable hands out the list, read on the event thread while a train's capture appends.
         this.timetable = new java.util.concurrent.CopyOnWriteArrayList<>();
         this.homeStations = new LinkedHashMap<>();
@@ -508,14 +496,10 @@ public class Layout
         if (l == null) return;
 
         this.locomotivesToRun.remove(l);
-        this.activeLocomotives.remove(l);
 
-        this.runPolicies.remove(l);
-        this.locomotiveMilestones.remove(l);
+        // Its trip first: a hand-over adds the train below and then asks for the trip, so one of the two undoes it.
         this.trips.remove(l);
-
-        // A claim left behind would lower the cap on trains out for the rest of the session.
-        this.takingPath.remove(l);
+        this.activeLocomotives.remove(l);
 
         this.sentByHand.remove(l);
 
@@ -786,7 +770,9 @@ public class Layout
     {
         if (loc == null) return null;
 
-        return this.locomotiveMilestones.get(loc);
+        Trip trip = this.trips.get(loc);
+
+        return trip == null ? null : trip.milestones;
     }
     
     /** A copy: where each train under way, or locking its path, last was: its last station reached, or its start. */
@@ -803,7 +789,7 @@ public class Layout
     {
        if (loc == null) return null;
 
-       List<Point> milestones = this.locomotiveMilestones.get(loc);
+       List<Point> milestones = this.getReachedMilestones(loc);
 
        if (milestones == null || milestones.isEmpty()) return null;
 
@@ -1720,7 +1706,7 @@ public class Layout
      */
     public boolean configureAndLockPath(List<Edge> path, Locomotive loc)
     {
-        return pathLocks.configureAndLockPath(path, loc, null, null);
+        return pathLocks.configureAndLockPath(new Trip(path, null), loc, null);
     }
 
     /**
@@ -1755,12 +1741,18 @@ public class Layout
      */
     synchronized public List<Edge> unlockPath(List<Edge> path, Locomotive loc)
     {
+        return this.unlockPath(path, loc, this.trips.get(loc));
+    }
+
+    /** The same, `trip` saying what it gave back early: a failing one has ended already. */
+    synchronized List<Edge> unlockPath(List<Edge> path, Locomotive loc, Trip trip)
+    {
         // The claim on a slot goes with the path, or a lock-and-unlock without a run would lower the cap for good.
-        this.takingPath.remove(loc);
+        // Whoever's it is: a second dispatch's would send the train from a station it never reached (OB-632).
+        this.trips.computeIfPresent(loc, (l, held) -> held.claimed ? null : held);
 
         // The road follows what this run did, not the setting now.  By releasedEarly, not cleared, which atomic mode
         // fills without releasing anything.
-        Trip trip = this.trips.get(loc);
         Set<Edge> givenBackEarly = trip == null ? Collections.<Edge>emptySet() : trip.releasedEarly;
 
         boolean heldItAll = givenBackEarly.isEmpty();
