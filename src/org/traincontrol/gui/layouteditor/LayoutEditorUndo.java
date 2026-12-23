@@ -9,7 +9,9 @@ import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.function.Predicate;
+import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
@@ -88,11 +90,42 @@ final class LayoutEditorUndo
         /** What the setup held of this page, captions with it: the names on the squares travel with the squares. */
         private Map<String, Object> captions;
         private int columns, rows;
+        private final List<Map<String, String>> unmodelled;
         private Map<TileGraph.TileKey, TileGraph.TileKey> moved = Collections.emptyMap();
         private Set<TileGraph.TileKey> emptied;
         /** The group held then, if it was cut, and what waited with it: undoing the cut makes it a copy. */
         private LayoutEditor.HeldGroup cut;
         private Map<String, Object> waiting;
+
+        /** The page as it is now, on copies of its squares. */
+        Step(LayoutDiagram of, Consumer<Exception> log)
+        {
+            this.columns = of.getSx();
+            this.rows = of.getSy();
+            this.unmodelled = of.getUnmodelledElements();
+            for (LayoutDiagramComponent lc : of.getAll())
+            {
+                try
+                {
+                    this.page.add(new LayoutDiagramComponent(lc));
+                }
+                catch (IOException ex)
+                {
+                    log.accept(ex);
+                }
+            }
+        }
+
+        /** Puts the page back on `on`, its size too. */
+        void putOn(LayoutDiagram on) throws IOException
+        {
+            for (LayoutDiagramComponent lc : on.getAll()) on.addComponent(null, lc.getX(), lc.getY());
+
+            on.resize(this.columns, this.rows);
+            on.setUnmodelledElements(this.unmodelled);
+
+            for (LayoutDiagramComponent lc : this.page) on.addComponent(lc, lc.getX(), lc.getY());
+        }
     }
 
     /** No page's name, for the squares off the page (`LayoutEditorSelection.square`). */
@@ -175,11 +208,9 @@ final class LayoutEditorUndo
     /** A copy of the current layout, of the edit that moved these squares. */
     private Step deepCopyLayout(Map<TileGraph.TileKey, TileGraph.TileKey> moved)
     {
-        Step history = new Step();
+        Step history = new Step(this.editor.layout, ex -> this.editor.parent.getModel().log(ex));
         history.moved = moved;
         history.captions = captionSnapshot();
-        history.columns = this.editor.layout.getSx();
-        history.rows = this.editor.layout.getSy();
         history.emptied = this.editor.selectionOps.emptyCutOrigins();
         LayoutEditor.HeldGroup held = this.editor.groupClipboard;
         if (held != null && held.cut)
@@ -187,18 +218,7 @@ final class LayoutEditorUndo
             history.cut = held;
             history.waiting = held.waiting;
         }
-        for (LayoutDiagramComponent lc : this.editor.layout.getAll())
-        {
-            try
-            {
-                history.page.add(new LayoutDiagramComponent(lc));
-            }
-            catch (IOException ex)
-            {
-                this.editor.parent.getModel().log(ex);
-            }
-        }
-        
+
         return history;
     }
 
@@ -251,14 +271,7 @@ final class LayoutEditorUndo
     /** Puts a page from history on screen, then its captions, as restoreCaptions rebuilds the graph from the pages. */
     private void show(Step history, Map<TileGraph.TileKey, TileGraph.TileKey> moves) throws IOException
     {
-        for (LayoutDiagramComponent lc : this.editor.layout.getAll())
-        {
-            this.editor.layout.addComponent(null, lc.getX(), lc.getY());
-        }
-
-        this.editor.layout.resize(history.columns, history.rows);
-
-        for (LayoutDiagramComponent lc : history.page) this.editor.layout.addComponent(lc, lc.getX(), lc.getY());
+        history.putOn(this.editor.layout);
 
         this.editor.selectionOps.follow(moves);
 
