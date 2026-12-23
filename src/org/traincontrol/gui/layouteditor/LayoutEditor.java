@@ -390,51 +390,47 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     /** Where the dragged group would land, outlined, or empty when nothing is dragged. */
     private final TileSelection landingSelection = new TileSelection();
 
-    /**
-     * What a group copy took: one entry per square of the BOUNDING BOX, holes included.
-     *
-     * A piece of railway with holes is not what the user pointed at, and pasting it would show old tiles through them.
-     */
-    List<CarriedTile> groupClipboard;
+    /** The group held for a paste, or null. */
+    HeldGroup groupClipboard;
 
-    /**
-     * One square of a copied group, by its offset from the top left of what was copied.
-     */
+    /** What a group copy or cut took. */
+    static final class HeldGroup
+    {
+        /** One entry per square of the BOUNDING BOX, holes included, or a paste would show old tiles through them. */
+        final List<CarriedTile> tiles = new ArrayList<>();
+
+        /**
+         * Whether it was CUT: its setup follows the track, a copy's stays.  Still true after its paste, whose landing
+         * squares are then its origins: full, so a second paste is a copy, until that paste is undone.  A cut of blank
+         * squares alone is spent by its paste.
+         */
+        boolean cut;
+
+        /** What the setup held of its squares built over since the cut, as a snapshot of the page `AWAY` (OB-665). */
+        Map<String, Object> waiting;
+    }
+
+    /** One square of a copied group, by its offset from the top left of what was copied. */
     static final class CarriedTile
     {
         final int dx;
         final int dy;
         final LayoutDiagramComponent component;
 
-        CarriedTile(int dx, int dy, LayoutDiagramComponent component)
+        /** Where it came from or was moved since; off the page if built over. */
+        TileGraph.TileKey from;
+
+        /** Whether the cut emptied it: a picked square, not the rest of the bounding box. */
+        boolean emptied;
+
+        CarriedTile(int dx, int dy, LayoutDiagramComponent component, TileGraph.TileKey from)
         {
             this.dx = dx;
             this.dy = dy;
             this.component = component;
+            this.from = from;
         }
     }
-    
-    /** Where each carried tile came from or was moved since, for moving a cut's setup; off the page if built over. */
-    List<TileGraph.TileKey> clipboardOrigins;
-
-    /**
-     * Whether the clipboard was CUT: a cut's setup follows the track, a copy's stays.  Still true after its paste,
-     * whose landing squares are then its origins: full, so a second paste is a copy, until that paste is undone.  A
-     * cut of blank squares alone is spent by its paste.
-     */
-    boolean clipboardWasCut = false;
-
-    /**
-     * The squares a cut actually emptied, the picked ones, not the clipboard's bounding box: only these may have their
-     * setup moved.
-     */
-    Set<TileGraph.TileKey> clipboardCutSquares;
-
-    /**
-     * The cut squares that held a tile, so `emptyCutOrigins` tells a cut pasted or drawn over from an outstanding one
-     * (an empty square is empty either way).
-     */
-    Set<TileGraph.TileKey> clipboardCutHadTiles;
 
     /** The generated `newComponents`, for `LayoutEditorSelection`. */
     JPanel newComponents()
@@ -457,14 +453,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     // Undo history
     Deque<LayoutEditorUndo.Step> previousLayoutComponents = new ConcurrentLinkedDeque<>();
     Deque<LayoutEditorUndo.Step> previousLayoutComponentsRedo = new ConcurrentLinkedDeque<>();
-
-    /**
-     * The captions, one snapshot per component snapshot, pushed and popped together: a caption is the setup's, not the
-     * tile's.  This page's only, so an undo touches nothing elsewhere.
-     */
-    Deque<Map<String, Object>> previousCaptions = new ConcurrentLinkedDeque<>();
-
-    Deque<Map<String, Object>> previousCaptionsRedo = new ConcurrentLinkedDeque<>();
 
     /** Undo and redo (FR-136). */
     final LayoutEditorUndo undoOps = new LayoutEditorUndo(this);
@@ -2159,12 +2147,8 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
      */
     synchronized public void executeTool(LayoutLabel label)
     {
-        // Control+X or Control+C over a blank square picked nothing up (OB-667)
-        if (this.lastComponent == null)
-        {
-            this.resetClipboard();
-            return;
-        }
+        // Let go of while it was dragged, as by Delete
+        if (this.lastComponent == null) return;
 
         this.snapshotLayout();
         this.selectionOps.execCopy(label, toolFlag == tool.MOVE);
@@ -2450,7 +2434,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
      */
     public boolean hasGroupClipboard()
     {
-        return this.groupClipboard != null && !this.groupClipboard.isEmpty();
+        return this.groupClipboard != null;
     }
 
     /**
@@ -3975,7 +3959,8 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
 
         // The names, trains and homes of a cut group built over are free to give away in the setup, and a
         // page action may rename or delete the page they are kept for (OB-665)
-        if (this.settledByDiscarding || autonomy || pageAction != null) this.undoOps.waiting = null;
+        if ((this.settledByDiscarding || autonomy || pageAction != null) && this.groupClipboard != null)
+            this.groupClipboard.waiting = null;
 
         changingPage = true;
 
@@ -4092,7 +4077,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             }
 
             // Everything about squares on the page left is cleared before the diagram changes.  A pending cut is kept:
-            // `cutMoves` asks per square and skips other pages, so coming back keeps it.
+            // `emptyCutOrigins` skips other pages, so coming back keeps it.
 
             this.selection.clear();
             this.previewSelection.clear();
@@ -4212,8 +4197,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             // And the undo history, for the same reason
             this.previousLayoutComponents.clear();
             this.previousLayoutComponentsRedo.clear();
-            this.previousCaptions.clear();
-            this.previousCaptionsRedo.clear();
             this.undoOps.stepLetGo = false;
 
             return true;

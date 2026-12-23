@@ -129,11 +129,11 @@ src/org/traincontrol/gui/autonomyeditor/StationWindowBase.java	266	6
 src/org/traincontrol/gui/autonomyeditor/StationWindows.java	285	2
 src/org/traincontrol/gui/autonomyeditor/TrainTab.java	-	1
 src/org/traincontrol/gui/layouteditor/FindAPointPrompt.java	-	2
-src/org/traincontrol/gui/layouteditor/LayoutEditor.java	291	63
+src/org/traincontrol/gui/layouteditor/LayoutEditor.java	291	59
 src/org/traincontrol/gui/layouteditor/LayoutEditorAddressPopup.java	-	2
 src/org/traincontrol/gui/layouteditor/LayoutEditorReshape.java	467	10
 src/org/traincontrol/gui/layouteditor/LayoutEditorContextMenu.java	252	2
-src/org/traincontrol/gui/layouteditor/LayoutEditorSelection.java	373	16
+src/org/traincontrol/gui/layouteditor/LayoutEditorSelection.java	373	15
 src/org/traincontrol/gui/layouteditor/LayoutEditorTrainDrag.java	-	3
 src/org/traincontrol/gui/layouteditor/LayoutEditorUndo.java	396	4
 src/org/traincontrol/gui/locomotive/CurrentKeyRow.java	354	3

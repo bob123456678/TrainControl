@@ -21,7 +21,7 @@ public class testTheEditorTellsAutonomy
      * name, length, facings, barred arrivals, signal, portal partner and locomotive keyed to the emptied squares.
      *
      * MUTATION this catches: delete the moveTiles call from pasteSelection, or stop cutSelection setting
-     * clipboardWasCut - either leaves the paste with nothing to carry.
+     * the group's `cut` - either leaves the paste with nothing to carry.
      */
     @Test
     public void testAGroupCutCarriesItsSetupToWhereItIsPasted() throws Exception
@@ -36,17 +36,17 @@ public class testTheEditorTellsAutonomy
 
         // The ASSIGNMENT, not a mention of the name: setting the flag to false here ("the paste cannot tell a move from
         // a copy") must fail the test.
-        assertTrue(cut.contains("clipboardWasCut = cut"),
+        assertTrue(cut.contains("carried.cut = cut"),
             "cutSelection no longer sets the cut flag FROM the delete's result, so the paste cannot "
             + "tell a move from a copy and will not carry the setup (LE-A1)");
 
-        assertTrue(cut.contains("this.editor.clipboardCutSquares = emptied"),
+        assertTrue(cut.contains("tile.emptied = this.editor.selection.contains("),
             "cutSelection no longer records WHICH squares it emptied, so a non-rectangular cut moves "
             + "the setup off squares that still hold their track (LE-A5)");
 
         // The ORDER: the picked squares have to be collected before deleteSelection, because deleting clears the
         // selection; collected after, the set is empty, every origin is skipped and the paste carries nothing.
-        int collected = cut.indexOf("this.editor.selection.all()");
+        int collected = cut.indexOf("this.editor.selection.contains(");
         int deleted = cut.indexOf("this.editor.deleteSelection(");
 
         // Both proved present before they are compared, as this class's header promises: an absent term's index is -1,
@@ -64,40 +64,24 @@ public class testTheEditorTellsAutonomy
             "cutSelection lets the delete forget the captions, so a cut and paste carries the station, "
             + "its length and its locomotive but loses the name drawn on the diagram (LE2-B7)");
 
-        // Every other assertion here asks whether a call is present; this one asks that the decision is taken from the
-        // ARGUMENT, the only part of reachability a source scan can see (cutMoves once re-read the field that
-        // snapshotLayout had just cleared).
-        String moves = bodyOf("> cutMoves(int atX, int atY, boolean wasCut,");
+        // Asked before the paste places anything: an origin that is also a landing is full after that
+        int asked = paste.indexOf("vacated = emptyCutOrigins()");
+        int placed = paste.indexOf("layout.addComponent(");
 
-        // Unqualified, because "clipboardWasCut" and "this.clipboardWasCut" are the same read; the method has no
-        // legitimate mention of the field, since the caller decides.
-        assertFalse(moves.contains("clipboardWasCut"),
-            "cutMoves reads the cut flag from the field again instead of the argument it was handed. "
-            + "The decision belongs to the gesture, and a field re-read is how LE-A7 turned the whole "
-            + "group-cut fix into dead code while every one of these tests stayed green");
-
-        // And it uses the answer it was handed. The question is taken OUT of this method because asking it here is too
-        // late: pasteSelection places its tiles first, so an origin that is also a landing has been refilled by the
-        // paste itself. So the method uses what the caller worked out and does not look again.
-        assertTrue(moves.contains("!vacated.contains(origin)"),
-            "cutMoves does not consult the set of squares the caller found empty, so either it is "
-            + "carrying setup off squares that are full or it is asking the diagram itself - and "
-            + "asking the diagram from here is RC-A6, where the paste had already refilled them");
-
-        assertFalse(moves.contains("layout.getComponent("),
-            "cutMoves asks the diagram which squares are empty.  By the time it runs, pasteSelection "
-            + "has placed its tiles, so an origin that is also a landing reads as full and its setup "
-            + "is skipped and then forgotten as built over (RC-A6)");
+        assertTrue(asked >= 0 && placed >= 0, "pasteSelection no longer asks which origins are empty, or places nothing");
+        assertTrue(asked < placed, "pasteSelection asks which origins are empty after it has placed its tiles, so one that "
+            + "is also a landing reads as full and its setup is skipped and then forgotten as built over (RC-A6)");
+        assertTrue(paste.contains("if (vacated.contains(tile.from)"), "pasteSelection carries setup off squares that are full");
 
         // Where the question lives now. Both halves of it, asked before anything is placed.
         String vacated = bodyOf("> emptyCutOrigins()");
 
-        assertTrue(vacated.contains("getComponent(square.getX(), square.getY()) == null"),
+        assertTrue(vacated.contains("getComponent(tile.from.getX(), tile.from.getY()) == null"),
             "emptyCutOrigins no longer checks that the square is still EMPTY, so a cut whose squares "
             + "have been refilled - by an undo, or by a page switch answered with Discard - would "
             + "carry their setup to the paste target and strip squares that still hold track (RC-A1)");
 
-        assertTrue(vacated.contains("layout.getName().equals(square.getPage())"),
+        assertTrue(vacated.contains("this.editor.undoOps.waitingFor : tile.from.getPage())) continue;"),
             "emptyCutOrigins no longer checks that the square is on the page being pasted onto, so a "
             + "cut on one page and a paste on another would move the setup across pages - which "
             + "cannot be undone, because arriveAt has thrown the source page's history away (RC-A1)");
@@ -106,8 +90,8 @@ public class testTheEditorTellsAutonomy
         // station and its placed locomotive away from squares still holding track.
         String copy = bodyOf("    boolean copySelection()");
 
-        assertTrue(copy.contains("clipboardWasCut = false"),
-            "copySelection must clear the cut flag, or pasting a COPY would move the original's setup "
+        assertTrue(copy.contains("new LayoutEditor.HeldGroup(") && !copy.contains("cut = "),
+            "copySelection must hold a group that is not cut, or pasting a COPY would move the original's setup "
             + "onto the copy and leave the original squares bare (LE-A1)");
 
         // Undo making the cut untrue is not pinned here: the rule is the per-square emptiness test above, which undo

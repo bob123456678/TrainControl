@@ -10,7 +10,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.UnaryOperator;
-import java.util.stream.Collectors;
 import javax.swing.JOptionPane;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.base.LayoutDiagramComponent;
@@ -132,21 +131,14 @@ final class LayoutEditorSelection
             .anyMatch(at -> moves.containsKey(at) || moves.containsValue(at)) || !this.editor.selection.fitsAfterMove(0, 0,
                 this.editor.layout.getSx(), this.editor.layout.getSy())) this.editor.selection.clear();
 
-        if (this.editor.clipboardOrigins != null) this.editor.clipboardOrigins.replaceAll(now);
-        this.editor.clipboardCutSquares = followed(this.editor.clipboardCutSquares, now);
-        this.editor.clipboardCutHadTiles = followed(this.editor.clipboardCutHadTiles, now);
+        if (this.editor.groupClipboard != null)
+            this.editor.groupClipboard.tiles.forEach(tile -> tile.from = now.apply(tile.from));
     }
 
     /** A square of the page being edited, or a place off it. */
     private TileGraph.TileKey square(int x, int y)
     {
         return new TileGraph.TileKey(x < 0 ? LayoutEditorUndo.AWAY : this.editor.layout.getName(), x, y);
-    }
-
-    /** These squares where they are now; null for null. */
-    private static Set<TileGraph.TileKey> followed(Set<TileGraph.TileKey> squares, UnaryOperator<TileGraph.TileKey> now)
-    {
-        return squares == null ? null : squares.stream().map(now).collect(Collectors.toSet());
     }
 
     /** Whether a square gets back the piece it holds, or was cut from it; asked before the piece is placed (OB-643). */
@@ -188,18 +180,17 @@ final class LayoutEditorSelection
 
     /**
      * Adds this label's location to the clipboard; `component` is the component at the label location, or one that's
-     * specified.
+     * specified.  A blank square picks nothing up, and nor does a null label (the pointer off the squares): what is held
+     * stays held (OB-667).
      */
     void initCopy(LayoutLabel label, LayoutDiagramComponent component, boolean move)
     {
-        // Guarded on "nothing at all", no narrower: Ctrl+X and Ctrl+C pass the hovered label unchecked, null while the
-        // pointer is over the palette.  Two callers legitimately pass one half: the palette (a COMPONENT with a label
-        // whose `getX` is -1; placingFromPalette is built on that state) and a column drag (a real grid LABEL and no
-        // component, since a dragged column carries its blank squares too).
-        if (label == null && component == null) return;
-
+        // -1 for a palette tile, which placingFromPalette is built on
         int x = this.editor.getX(label);
         int y = this.editor.getY(label);
+
+        if (component == null) component = this.editor.layout.getComponent(x, y);
+        if (component == null) return;
 
         // Picking up a single tile puts the group down: paste prefers the group, and resetClipboard does not run on cut or
         // copy, so a stale group would otherwise be stamped over the layout.
@@ -207,17 +198,8 @@ final class LayoutEditorSelection
 
         this.editor.lastX = x;
         this.editor.lastY = y;
+        this.editor.lastComponent = component;
         this.editor.pauseRepaint = false;
-
-        if (component != null)
-        {
-            this.editor.lastComponent = component;
-        }
-        else
-        {
-            this.editor.lastComponent = this.editor.layout.getComponent(x, y);
-        }
-
         this.editor.toolFlag = move ? LayoutEditor.tool.MOVE : LayoutEditor.tool.COPY;
         
         // For colored border highlight
@@ -233,9 +215,8 @@ final class LayoutEditorSelection
 
         if (bounds == null) return false;
 
-        List<LayoutEditor.CarriedTile> taken = new ArrayList<>();
-
-        List<TileGraph.TileKey> origins = new ArrayList<>();
+        // A copy until `cutSelection` says otherwise: the original keeps its setup
+        LayoutEditor.HeldGroup taken = new LayoutEditor.HeldGroup();
 
         try
         {
@@ -245,12 +226,8 @@ final class LayoutEditorSelection
                 {
                     LayoutDiagramComponent lc = this.editor.layout.getComponent(x, y);
 
-                    taken.add(new LayoutEditor.CarriedTile(x - bounds[0], y - bounds[1],
-                        lc == null ? null : new LayoutDiagramComponent(lc)));
-
-                    // Square for square with `taken`, including the empty ones - an empty square can
-                    // still hold a caption, so it has a setup worth moving.
-                    origins.add(new TileGraph.TileKey(this.editor.layout.getName(), x, y));
+                    taken.tiles.add(new LayoutEditor.CarriedTile(x - bounds[0], y - bounds[1],
+                        lc == null ? null : new LayoutDiagramComponent(lc), square(x, y)));
                 }
             }
         }
@@ -262,86 +239,31 @@ final class LayoutEditorSelection
         }
 
         this.editor.groupClipboard = taken;
-        this.editor.clipboardOrigins = origins;
-        this.editor.clipboardCutSquares = null;
-        this.editor.clipboardCutHadTiles = null;
-
-        // A copy is not a move: the original keeps its setup, so pasting one only clears what it
-        // builds over, exactly as it always did.
-        this.editor.clipboardWasCut = false;
 
         return true;
     }
 
     /**
-     * Where each cut square is landing: origin square to landing square, empty when there is nothing to carry or what is
-     * on the clipboard was copied.  A square that is not moving is left out: every square in a block shares one offset, so
-     * a paste back over the origin makes the map EMPTY, which is not a move (see pasteSelection).
-     * `wasCut` is decided by the caller BEFORE it snapshotted; the snapshot has cleared the field by then.
-     */
-    private Map<TileGraph.TileKey,
-        TileGraph.TileKey> cutMoves(int atX, int atY, boolean wasCut,
-        Set<TileGraph.TileKey> vacated)
-    {
-        Map<TileGraph.TileKey, TileGraph.TileKey> moves = new LinkedHashMap<>();
-
-        // The flag is passed in, not re-read: the caller decides before it snapshots, and a decision passed in cannot go
-        // stale between being made and being used.
-        if (!wasCut) return moves;
-
-        for (int at = 0; at < this.editor.groupClipboard.size(); at++)
-        {
-            LayoutEditor.CarriedTile tile = this.editor.groupClipboard.get(at);
-            TileGraph.TileKey to = new TileGraph.TileKey(this.editor.layout.getName(), atX + tile.dx, atY + tile.dy);
-
-            TileGraph.TileKey origin = this.editor.clipboardOrigins.get(at);
-
-            // Only squares the cut emptied (the clipboard covers a bounding box) and left empty, on this page, asked of
-            // the caller before anything is placed: pasteSelection places its tiles first, so an origin that is also a
-            // landing is full again by then.  Per square, because any edit snapshots and would falsify a flag.
-            // A setup is not carried ACROSS pages: paste snapshots only the destination page and arriveAt discards the
-            // source page's undo history, so a cross-page move could not be undone.  It stays on the source page.
-            if (!vacated.contains(origin)) continue;
-
-            if (!to.equals(origin)) moves.put(origin, to);
-        }
-
-        return moves;
-    }
-
-    /**
      * Which of the squares of the cut held are still empty, on this page, or built over since; never null.  Asked BEFORE
      * an edit: the paste refills any origin that is also a landing, and one read as "full" after that would be skipped
-     * by cutMoves and then forgotten as built over.
+     * and then forgotten as built over.
      */
     Set<TileGraph.TileKey> emptyCutOrigins()
     {
         Set<TileGraph.TileKey> empty = new LinkedHashSet<>();
+        LayoutEditor.HeldGroup held = this.editor.groupClipboard;
 
-        if (!this.editor.clipboardWasCut || this.editor.groupClipboard == null) return empty;
+        if (held == null || !held.cut) return empty;
 
-        // A pasted cut is outstanding nowhere, not on its blank squares either: if any square the cut emptied OF A TILE
-        // is full, there is nothing to carry.  Conservative when a user redrew one square by hand: the setup then stays
-        // where it is, which loses nothing.
-        if (this.editor.clipboardCutHadTiles != null)
+        for (LayoutEditor.CarriedTile tile : held.tiles)
         {
-            for (TileGraph.TileKey square : this.editor.clipboardCutHadTiles)
-            {
-                if (this.editor.layout.getName().equals(square.getPage())
-                    && this.editor.layout.getComponent(square.getX(), square.getY()) != null)
-                {
-                    return empty;
-                }
-            }
-        }
+            // A setup is not carried ACROSS pages: a paste's undo step holds only the page pasted on
+            if (!tile.emptied || !this.editor.layout.getName().equals(
+                tile.from.getX() < 0 ? this.editor.undoOps.waitingFor : tile.from.getPage())) continue;
 
-        for (TileGraph.TileKey square : this.editor.clipboardCutSquares)
-        {
-            if (this.editor.layout.getName().equals(square.getX() < 0 ? this.editor.undoOps.waitingFor : square.getPage())
-                && this.editor.layout.getComponent(square.getX(), square.getY()) == null)
-            {
-                empty.add(square);
-            }
+            if (this.editor.layout.getComponent(tile.from.getX(), tile.from.getY()) == null) empty.add(tile.from);
+            // One the cut emptied OF A TILE is full: pasted, or redrawn by hand, and the setup stays where it is
+            else if (tile.component != null) return Collections.emptySet();
         }
 
         return empty;
@@ -359,7 +281,9 @@ final class LayoutEditorSelection
         int width = 0;
         int height = 0;
 
-        for (LayoutEditor.CarriedTile tile : this.editor.groupClipboard)
+        LayoutEditor.HeldGroup held = this.editor.groupClipboard;
+
+        for (LayoutEditor.CarriedTile tile : held.tiles)
         {
             width = Math.max(width, tile.dx);
             height = Math.max(height, tile.dy);
@@ -373,12 +297,6 @@ final class LayoutEditorSelection
             return false;
         }
 
-        // Both halves of the decision are taken before anything is placed and passed down, never re-read: the flag
-        // because a guard consulting the field after the snapshot was false on every paste, and the vacated squares
-        // because the placement loop refills any origin that is also a landing (cut a column, paste it one square
-        // down).
-        boolean wasCut = this.editor.clipboardWasCut;
-
         Set<TileGraph.TileKey> vacated = emptyCutOrigins();
 
         this.editor.snapshotLayout();
@@ -386,15 +304,17 @@ final class LayoutEditorSelection
         // Every square this writes over, told to the setup once when the gesture is done (see forgetBuiltOver).
         Set<TileGraph.TileKey> builtOver = new LinkedHashSet<>();
 
+        // Where each cut square is landing: none for a copy, nor for a square pasted back where it was
+        Map<TileGraph.TileKey, TileGraph.TileKey> moves = new LinkedHashMap<>();
+
         boolean was = this.editor.pauseRepaint;
 
         this.editor.pauseRepaint = true;
 
         try
         {
-            for (int at = 0; at < this.editor.groupClipboard.size(); at++)
+            for (LayoutEditor.CarriedTile tile : held.tiles)
             {
-                LayoutEditor.CarriedTile tile = this.editor.groupClipboard.get(at);
                 int x = atX + tile.dx;
                 int y = atY + tile.dy;
 
@@ -409,28 +329,24 @@ final class LayoutEditorSelection
 
                 // Collected, not announced (see forgetBuiltOver).  Per index: the origins are the bounding BOX, and only
                 // the picked squares moved.
-                if (!keepsItsOwn(this.editor.clipboardOrigins.get(at), square(x, y), placing, wasCut))
-                {
-                    builtOver.add(square(x, y));
-                }
+                if (!keepsItsOwn(tile.from, square(x, y), placing, held.cut)) builtOver.add(square(x, y));
+                if (vacated.contains(tile.from) && !square(x, y).equals(tile.from)) moves.put(tile.from, square(x, y));
 
                 this.editor.layout.addComponent(placing, x, y);
             }
 
             // When the track was cut rather than copied, the setup follows it.  moveTiles is given what was built over as
             // well and does both jobs in one write, so calling forgetBuiltOver too would clear the setup just delivered.
-            Map<TileGraph.TileKey, TileGraph.TileKey> moves = cutMoves(atX, atY, wasCut, vacated);
-
             this.editor.undoOps.moveTiles(moves, builtOver);
 
             // Blank squares alone are never full, so their second paste is made a copy here
-            if (!moves.isEmpty() && this.editor.clipboardCutHadTiles.isEmpty())
-                this.editor.clipboardWasCut = false;
+            if (!moves.isEmpty() && held.tiles.stream().noneMatch(tile -> tile.emptied && tile.component != null))
+                held.cut = false;
 
             // What was just pasted becomes the selection, so it can be nudged into place
             this.editor.selection.clear();
 
-            for (LayoutEditor.CarriedTile tile : this.editor.groupClipboard)
+            for (LayoutEditor.CarriedTile tile : held.tiles)
             {
                 this.editor.selection.add(atX + tile.dx, atY + tile.dy);
             }
@@ -597,25 +513,12 @@ final class LayoutEditorSelection
 
         // Held across the delete and put back afterwards: delete() ends by resetting the clipboard, which would wipe the
         // copy taken one line above and leave a cut with nothing to paste.
-        List<LayoutEditor.CarriedTile> carried = this.editor.groupClipboard;
+        LayoutEditor.HeldGroup carried = this.editor.groupClipboard;
 
-        List<TileGraph.TileKey> from = this.editor.clipboardOrigins;
-
-        // Taken BEFORE the delete, which clears the selection, and covering only the picked squares -
-        // the clipboard above covers their whole bounding box.
-        Set<TileGraph.TileKey> emptied = new LinkedHashSet<>();
-
-        // And which of them had a tile on it, which is what says later whether the cut is still
-        // outstanding.  Read here because after the delete every one of them is empty.
-        Set<TileGraph.TileKey> hadTiles = new LinkedHashSet<>();
-
-        for (TileSelection.At at : this.editor.selection.all())
+        // Taken BEFORE the delete, which clears the selection
+        for (LayoutEditor.CarriedTile tile : carried.tiles)
         {
-            TileGraph.TileKey square = new TileGraph.TileKey(this.editor.layout.getName(), at.getX(), at.getY());
-
-            emptied.add(square);
-
-            if (this.editor.layout.getComponent(at.getX(), at.getY()) != null) hadTiles.add(square);
+            tile.emptied = this.editor.selection.contains(tile.from.getX(), tile.from.getY());
         }
 
         // FALSE: the paste carries the setup, captions included, and forgetting them here would
@@ -623,13 +526,7 @@ final class LayoutEditorSelection
         boolean cut = this.editor.deleteSelection(false);
 
         this.editor.groupClipboard = carried;
-        this.editor.clipboardOrigins = from;
-        this.editor.clipboardCutSquares = emptied;
-        this.editor.clipboardCutHadTiles = hadTiles;
-
-        // Set after the delete, not before: delete() resets the clipboard and would clear the flag.  The paste that
-        // follows is the move half of this gesture.
-        this.editor.clipboardWasCut = cut;
+        carried.cut = cut;
 
         return cut;
     }
@@ -642,7 +539,7 @@ final class LayoutEditorSelection
     {
         if (this.editor.selection.isEmpty()) return false;
 
-        if (!this.editor.hasToolFlag() || this.editor.lastComponent == null)
+        if (!this.editor.hasToolFlag())
         {
             JOptionPane.showMessageDialog(this.editor, I18n.t("layout.ui.errorNothingToFillWith"));
 

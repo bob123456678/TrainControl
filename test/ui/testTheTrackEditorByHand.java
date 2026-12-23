@@ -1532,7 +1532,7 @@ public class testTheTrackEditorByHand
      * and so does one shifted onto it when that square, blank but for the name, was cut and the cut undone.
      *
      * MUTATION: in `LayoutEditorUndo.moveTiles`, put every square built over off the page in the setup too (first part);
-     * in `LayoutEditorUndo.show`, leave `clipboardWasCut` as it is (second).
+     * in `LayoutEditorUndo.show`, leave the group's `cut` as it is (second).
      */
     @Test
     public void testAStationDraggedOntoItsLabelKeepsIt() throws Exception
@@ -1663,9 +1663,11 @@ public class testTheTrackEditorByHand
      * A square that is given the piece it already holds keeps its name and length: a copy pasted on itself, a group on
      * itself or twice in one place, and Fill over the copied square.  A square given another piece loses them (OB-643).
      * So does a blank square with its caption; cut alone, it moves with its first paste, and the second is a copy (OB-642).
+     * Cut with a piece, it moves with a later paste too once a shift took the pasted piece away.
      *
      * MUTATION: `LayoutEditorSelection.keepsItsOwn` always false, and each first part fails; true wherever the square is
-     * the copy's own, and the last part fails; `wasCut` alone for an empty square, or the cut not spent, and a caption goes.
+     * the copy's own, and the last part fails; `wasCut` alone for an empty square, or the cut not spent, and a caption goes;
+     * the cut spent by any paste, and one stays.
      */
     @Test
     public void testASquareGivenItsOwnPieceKeepsItsSetup() throws Exception
@@ -1681,7 +1683,8 @@ public class testTheTrackEditorByHand
             // The steps, and where the caption is after them
             for (String step : new String[] {"pick 7,3, pick 7,5, copy, paste 7,3: 7,5",
                 "escape, pick 7,5, copy, paste 7,5: 7,5", "escape, pick 7,5, cut, paste 9,6: 9,6", "paste 10,8: 9,6",
-                "undo, undo, undo, undo, undo, escape: 7,5"})
+                "undo, undo, undo, undo, undo, escape: 7,5",
+                "pick 8,3, pick 7,5, cut, paste 10,8, shiftUp 0,8, paste 1,8: 1,10", "undo, undo, undo, undo, escape: 7,5"})
             {
                 play(editor, step.split(": ")[0].split(", "));
                 assertEquals(theCaptionOf(at), step.split(": ")[1], "the caption after " + step);
@@ -1719,58 +1722,134 @@ public class testTheTrackEditorByHand
     }
 
     /**
-     * Cut or Copy of the blank square under the pointer, then Paste by key or menu, or a click, on a blank square or on a
-     * piece: no error, no step to undo, and every piece where it was, also with another piece held before (OB-667).
+     * Cut or Copy of the blank square under the pointer does nothing: Paste stays gray, a click still picks a piece up and
+     * there is no step to undo.  What is held, a piece or a group, cut or copied or built over since, keeps its outline, and
+     * its paste, by key, menu or click, does what it does without that key, the setup's part with it (OB-667).
      *
-     * MUTATION: take the check of `lastComponent` out of `LayoutEditor.executeTool`.
+     * MUTATION: take `if (component == null) return;` out of `LayoutEditorSelection.initCopy`, or call `resetClipboard`
+     * before it.
      */
     @Test
-    public void testCuttingABlankSquareLeavesNothingToPaste() throws Exception
+    public void testCuttingABlankSquareChangesNothing() throws Exception
     {
         final List<String> faults = new java.util.ArrayList<>();
+        final TileKey main = new TileKey(PAGE, 7, 3);
         LayoutEditor editor = open();
 
         // An error in the menu's Paste comes up in a window; one from a key fails the step itself
         try (Answering answering = Answering.start(message -> null))
         {
-            final java.util.Map<String, Integer> all = headings(editor.getMarklinLayout());
+            inTheSetup(setup -> setup.setTileLength(main, 77));
 
-            for (String blank : new String[] {"cut 12,9", "copy 12,9", "cut 7,3, cut 12,9", "pick 7,3, copy, pick 7,3, cut 12,9"})
+            // Picked squares would be what is cut, so the copied one is let go of
+            for (String held : new String[] {"", "cut 7,3, ", "copy 7,3, ", "pick 7,3, pick 8,3, cut, ", "pick 7,3, copy, pick 7,3, ",
+                "pick 7,3, pick 8,3, cut, pick 6,3, drag 6,3 7,3, "})
             {
-                for (String on : new String[] {"paste 13,8", "paste 8,3", "menu ui.paste", "click 13,8"})
+                for (String then : new String[] {"", "paste 13,8", "menu 13,8", "click 13,8", "click 5,3"})
                 {
-                    try
+                    String without = after(editor, held + then);
+
+                    if (held.isEmpty()) assertTrue(without.endsWith("undo false"), "precondition: nothing to undo: " + without);
+
+                    for (String blank : new String[] {"cut 12,9, ", "copy 12,9, "})
                     {
-                        for (String step : (blank + ", " + on).split(", "))
-                        {
-                            if (step.equals("menu ui.paste"))
-                            {
-                                if (enabled(editor, 8, 3, I18n.t("ui.paste"))) choose(editor, 8, 3, I18n.t("ui.paste"));
-                            }
-                            else play(editor, step);
-                        }
+                        String with = after(editor, held + blank + then);
+
+                        if (!with.equals(without)) faults.add(held + blank + then + ": " + with + "\n    not " + without);
                     }
-                    catch (Exception | Error e)
-                    {
-                        faults.add(blank + ", " + on + ": " + e);
-                    }
-
-                    Components.settle();
-
-                    if (editor.canUndo()) faults.add(blank + ", " + on + ": a step to undo");
-                    if (!headings(editor.getMarklinLayout()).equals(all)) faults.add(blank + ", " + on + ": the track changed");
-
-                    while (editor.canUndo()) play(editor, "undo");
-                    Components.onTheEventThread(() ->
-                    {
-                        editor.clearSelection();
-                        return Reflect.call(LayoutEditor.class, editor, "resetClipboard");
-                    });
                 }
             }
 
-            assertEquals(String.join("\n", faults), "", "Cut or Copy of a blank square, then Paste");
+            assertEquals(String.join("\n", faults), "", "Cut or Copy of a blank square changed what came after it");
+
+            play(editor, "cut 7,3", "cut 12,9", "paste 13,8");
+            assertEquals(theSquareNamed("MainPlatform"), new TileKey(PAGE, 13, 8), "the name of a piece cut before a blank square");
+            assertEquals(ui.getAutonomySession().getStore().getTileLength(new TileKey(PAGE, 13, 8)), 77, "and its length");
             assertEquals(answering.asked(), java.util.Collections.emptyList(), "Paste brought up an error");
+        }
+        finally
+        {
+            discard(editor);
+        }
+    }
+
+    /**
+     * What these steps lead to, "menu" being the menu's Paste where it is not gray: the page and setup, whether Paste is on,
+     * the squares outlined as held or picked and whether there is a step to undo.  All of it is then taken back.
+     */
+    private static String after(LayoutEditor editor, String steps) throws Exception
+    {
+        for (String step : steps.split(", "))
+        {
+            if (step.startsWith("menu") && enabled(editor, 13, 8, I18n.t("ui.paste"))) choose(editor, 13, 8, I18n.t("ui.paste"));
+            else if (!step.isEmpty() && !step.startsWith("menu")) play(editor, step);
+        }
+
+        Components.settle();
+
+        boolean paste = enabled(editor, 13, 9, I18n.t("ui.paste"));
+        String outlined = Components.onTheEventThread(() ->
+        {
+            StringBuilder out = new StringBuilder();
+
+            for (LayoutDiagramComponent c : editor.getMarklinLayout().getAll())
+            {
+                javax.swing.border.Border border = square(editor, c.getX(), c.getY()).getBorder();
+
+                if (border instanceof javax.swing.border.LineBorder && Arrays.asList(java.awt.Color.RED, new java.awt.Color(210, 0, 0))
+                    .contains(((javax.swing.border.LineBorder) border).getLineColor())) out.append(c.getX()).append(',').append(c.getY()).append(' ');
+            }
+
+            return out.toString();
+        });
+        String end = new java.util.TreeMap<>(pageAndSetup(editor)) + " paste " + paste + " outlined " + outlined + " undo "
+            + editor.canUndo();
+
+        while (editor.canUndo()) play(editor, "undo");
+
+        Components.onTheEventThread(() ->
+        {
+            editor.clearSelection();
+            return Reflect.call(LayoutEditor.class, editor, "resetClipboard");
+        });
+
+        return end;
+    }
+
+    /**
+     * A piece deleted while it is dragged is not put down where the button is let go: no error, and the delete is the one
+     * step to undo.
+     *
+     * MUTATION: take the check of `lastComponent` out of `LayoutEditor.executeTool`.
+     */
+    @Test
+    public void testAPieceDeletedWhileDraggedIsNotPutDown() throws Exception
+    {
+        final LayoutEditor editor = open();
+
+        try
+        {
+            final List<String> all = pieces(editor);
+            final LayoutLabel from = square(editor, 7, 3);
+
+            Mouse.enter(from);
+            Mouse.press(from, MouseEvent.BUTTON1);
+            Components.onTheEventThread(() ->
+            {
+                editor.updateDrag(mouse(from, MouseEvent.MOUSE_DRAGGED, new java.awt.Point(8, 8)), from);
+                return null;
+            });
+            key(editor, KeyEvent.VK_DELETE, false);
+            assertNull(editor.getMarklinLayout().getComponent(7, 3), "precondition: Delete took nothing");
+
+            Mouse.enter(square(editor, 12, 9));
+            Mouse.release(from, MouseEvent.BUTTON1);
+            Components.settle();
+            assertNull(editor.getMarklinLayout().getComponent(12, 9), "the deleted piece was put down");
+
+            play(editor, "undo");
+            assertEquals(pieces(editor), all, "the pieces after undoing the delete");
+            assertFalse(editor.canUndo(), "the release left a step to undo");
         }
         finally
         {
