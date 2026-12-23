@@ -2064,4 +2064,204 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
 
         assertEquals(String.join("; ", faults), "", "a pause and the settings with squares changed in the track editor");
     }
+
+    /** The layout Shift then Cancel was found on, with trains, homes, guards and a timetable, for the claim that needs them. */
+    @Override
+    protected File fixtureFor(java.lang.reflect.Method test)
+    {
+        return test.getName().equals("testATrackEditThrownAwayChangesNothing") ? support.Scenario.folderFor("live-snapshot")
+            : super.fixtureFor(test);
+    }
+
+    /** Every value of a JSON object by its path, so a claim names what differs. */
+    private static void valuesOf(String at, Object value, Map<String, String> into)
+    {
+        if (!(value instanceof org.json.JSONObject)) into.put(at, String.valueOf(value));
+        else for (String key : ((org.json.JSONObject) value).keySet())
+            valuesOf(at + "/" + key, ((org.json.JSONObject) value).get(key), into);
+    }
+
+    /** The layout's files, the setup, the running railway and each train's place, facing, side and road. */
+    private Map<String, String> everything() throws Exception
+    {
+        final Map<String, String> all = new java.util.TreeMap<>();
+
+        for (String folder : new String[] {"config", "config/gleisbilder", "config/autonomy"})
+        {
+            for (File file : new File(sandbox.getFolder(), folder).listFiles())
+            {
+                if (!file.isFile() || file.equals(preEditNote()) || file.getName().endsWith(".bak")) continue;
+                if (file.getName().endsWith(".json")) valuesOf(file.getName(), new org.json.JSONObject(textOf(file)), all);
+                else all.put(file.getName(), textOf(file));
+            }
+        }
+
+        return Components.onTheEventThread(() ->
+        {
+            valuesOf("setup", ui.getAutonomySession().edits().snapshotSetup(), all);
+            valuesOf("railway", new org.json.JSONObject(model.getAutoLayout().toJSON()), all);
+            ui.whereTheTrainsAre().forEach((train, at) -> all.put(train, java.util.Arrays.toString(at)));
+            return all;
+        });
+    }
+
+    /** Every edit of the track editor that moves, turns or takes away track, by name. */
+    private static Map<String, java.util.function.Consumer<LayoutEditor>> trackEdits()
+    {
+        final Map<String, java.util.function.Consumer<LayoutEditor>> edits = new LinkedHashMap<>();
+
+        for (int[] at : new int[][] {{0, 11}, {0, 3}, {13, 9}})
+        {
+            final java.util.function.Consumer<LayoutEditor> there = editor -> Components.onTheEventThread(() ->
+            {
+                Reflect.set(LayoutEditor.class, editor, "lastHoveredX", at[0]);
+                Reflect.set(LayoutEditor.class, editor, "lastHoveredY", at[1]);
+                return null;
+            });
+            final String where = " at " + at[0] + "," + at[1];
+
+            edits.put("shift left" + where, there.andThen(LayoutEditor::shiftLeft));
+            edits.put("shift right" + where, there.andThen(LayoutEditor::shiftRight));
+            edits.put("shift up" + where, there.andThen(LayoutEditor::shiftUp));
+            edits.put("shift down" + where, there.andThen(LayoutEditor::shiftDown));
+        }
+
+        final java.util.function.Consumer<LayoutEditor> group = editor ->
+        {
+            for (int x = 11; x < 16; x++) for (int y = 7; y < 11; y++) editor.getSelection().add(x, y);
+        };
+
+        edits.put("larger", LayoutEditor::growEdges);
+        edits.put("smaller", editor ->
+        {
+            editor.selectRow(editor.getMarklinLayout().getSy() - 1);
+            editor.selectColumn(editor.getMarklinLayout().getSx() - 1);
+            editor.deleteSelection();
+            editor.shrinkEdges();
+        });
+        edits.put("row deleted", editor -> { editor.selectRow(9); editor.deleteSelection(); });
+        edits.put("column deleted", editor -> { editor.selectColumn(13); editor.deleteSelection(); });
+        edits.put("group cut", group.andThen(LayoutEditor::cutSelection));
+        edits.put("group cut and pasted", group.andThen(LayoutEditor::cutSelection).andThen(e -> e.pasteSelection(2, 1)));
+        edits.put("group dragged", group.andThen(editor -> editor.moveSelection(1, 2)));
+        edits.put("station deleted", editor -> editor.delete(labelAt(editor, 13, 9)));
+        edits.put("turnout turned", editor -> editor.rotate(aTurnoutOn(editor)));
+        edits.put("turnout swapped", editor ->
+        {
+            final org.traincontrol.gui.layout.LayoutLabel turnout = aTurnoutOn(editor);
+
+            editor.initCopy(null, labelAt(editor, 13, 9).getComponent(), false);
+            editor.executeTool(turnout);
+        });
+
+        return edits;
+    }
+
+    private static org.traincontrol.gui.layout.LayoutLabel labelAt(LayoutEditor editor, int x, int y)
+    {
+        return Components.find(editor, org.traincontrol.gui.layout.LayoutLabel.class, each -> each.getComponent() != null
+            && each.getComponent().getX() == x && each.getComponent().getY() == y);
+    }
+
+    private static org.traincontrol.gui.layout.LayoutLabel aTurnoutOn(LayoutEditor editor)
+    {
+        final LayoutDiagramComponent turnout = editor.getMarklinLayout().getAll().stream()
+            .filter(LayoutDiagramComponent::isSwitch).findFirst().get();
+
+        return labelAt(editor, turnout.getX(), turnout.getY());
+    }
+
+    /** Throws the track editor's work away by this way out. */
+    private void throwAwayBy(String way, Watched editor) throws Exception
+    {
+        final String discard = I18n.t("layout.ui.switchDiscard");
+
+        try (Answering answering = Answering.start(message -> message.contains(I18n.t("layout.ui.confirmExitWithoutSaving"))
+            ? Answering.press(I18n.t("ui.yes")) : message.contains(I18n.t("layout.ui.confirmSwitchWithUnsavedWork"))
+            || message.contains(I18n.t("layout.ui.confirmPageActionWithUnsavedWork")) ? Answering.press(discard) : null))
+        {
+            if (way.equals("exit")) assertEquals(exitingWith(() -> { closeTheMainWindow(); return null; }).exits(),
+                Collections.singletonList(0), "TrainControl did not close: " + answering.asked());
+            else SwingUtilities.invokeLater(() ->
+            {
+                if (way.equals("Cancel")) Components.withText(editor.window, I18n.t("ui.cancel")).doClick();
+                else if (way.equals("X")) editor.window.dispatchEvent(new java.awt.event.WindowEvent(editor.window,
+                    java.awt.event.WindowEvent.WINDOW_CLOSING));
+                else if (way.equals("page action")) editor.window.stepOutFor(() -> editor.window.arriveOn(null));
+                else Reflect.call(LayoutEditor.class, editor.window, "leaveFor", way.equals("page") ? anotherPage() : MAIN,
+                    way.equals("setup"));
+            });
+
+            assertTrue(Components.waitFor(() -> way.equals("page") ? editor.shows(anotherPage())
+                : way.equals("setup") ? editor.window.isAutonomyMode()
+                : way.equals("page action") ? !Components.onTheEventThread(editor.window::canUndo)
+                : !editor.window.isDisplayable() && (way.equals("exit")
+                    || ui.editorWindows().whyLayoutCannotBeEdited() == null), 15000), "not left by " + way
+                + ": " + answering.asked());
+            Components.settle();
+        }
+    }
+
+    @DataProvider(name = "waysToThrowATrackEditAway")
+    public static Object[][] waysToThrowATrackEditAway()
+    {
+        return new Object[][] {{"Cancel", ""}, {"X", "shift left"}, {"page", "shift left"},
+            {"page action", "shift left"}, {"setup", "shift left"}, {"exit", "shift left at 0,11"}, {"exit", "shift right at 0,3"}};
+    }
+
+    /**
+     * A track edit thrown away changes nothing, whatever it moved and whichever way out threw it away: the pages, the
+     * setup's files, the railway and its timetable, and each train's place, facing, side and road (OB-678).  Every edit
+     * by Cancel, the shifts by the other ways, which share its undo.
+     *
+     * MUTATION: in `EditorUndoPoint.undoAutonomyEdits`, leave the page as edited (no `putOn`).
+     */
+    @Test(timeOut = 280000, dataProvider = "waysToThrowATrackEditAway")
+    public void testATrackEditThrownAwayChangesNothing(String way, String only) throws Exception
+    {
+        final List<String> faults = new ArrayList<>();
+        Map<String, String> before = null;
+
+        assertNotNull(ui.whereTheTrainsAre().get("EN57-947"), "precondition: no train on the railway");
+
+        final Map<String, java.util.function.Consumer<LayoutEditor>> edits = new LinkedHashMap<>();
+
+        // The first round edits nothing: the setup is then as any visit leaves it
+        edits.put("nothing", editor -> { });
+        edits.putAll(trackEdits());
+        edits.keySet().removeIf(edit -> !edit.equals("nothing") && !edit.startsWith(only));
+
+        for (Map.Entry<String, java.util.function.Consumer<LayoutEditor>> edit : edits.entrySet())
+        {
+            final Watched editor = editPage(MAIN, false);
+
+            SwingUtilities.invokeAndWait(() -> edit.getValue().accept(editor.window));
+            assertEquals(Components.onTheEventThread(editor.window::canUndo).booleanValue(), before != null,
+                "precondition: " + edit.getKey() + " made an edit");
+
+            // The window goes with an exit
+            throwAwayBy(before == null && way.equals("exit") ? "Cancel" : way, editor);
+
+            final Map<String, String> after = everything();
+
+            if (before != null)
+            {
+                final List<String> changed = new ArrayList<>();
+
+                for (String part : before.keySet())
+                {
+                    if (!before.get(part).equals(after.get(part))) changed.add(part + ": " + before.get(part) + " is now "
+                        + after.get(part));
+                }
+                for (String part : after.keySet()) if (!before.containsKey(part)) changed.add(part + " is new: " + after.get(part));
+                if (!changed.isEmpty()) faults.add(edit.getKey() + " changed " + changed.size() + ": " + changed.subList(0,
+                    Math.min(4, changed.size())));
+            }
+
+            before = after;
+            if (editor.window.isDisplayable()) support.WindowRailway.closeEditor(ui, editor.window);
+        }
+
+        assertEquals(String.join("\n", faults), "", "after an edit thrown away by " + way);
+    }
 }

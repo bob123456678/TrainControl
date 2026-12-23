@@ -1,5 +1,6 @@
 package org.traincontrol.gui.layouteditor;
 
+import java.io.IOException;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
@@ -14,6 +15,7 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.SetupRepairs;
 import org.traincontrol.automationui.TileGraph;
 import org.traincontrol.automationui.TilePorts;
+import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.I18n;
@@ -32,6 +34,12 @@ final class EditorUndoPoint
     /** The setup as this window opened, for Cancel; null with no session, cleared once the edits are kept. */
     private JSONObject autonomyAsOpened;
 
+    /** The page the window shows. */
+    private final Supplier<LayoutDiagram> page;
+
+    /** The page as `autonomyAsOpened` was taken: what a Cancel's rebuild must see, long before it is read again (OB-678). */
+    LayoutEditorUndo.Step pageAsOpened;
+
     /** Where each train stood on the railway at the point, by locomotive so a rename keeps it. */
     private final Map<Locomotive, String[]> railwayAsOpened = new java.util.IdentityHashMap<>();
 
@@ -47,9 +55,10 @@ final class EditorUndoPoint
     /** The session the disk undo note was written through, so the window's dispose can give it back. */
     private AutonomySession autonomySessionForTheNote;
 
-    EditorUndoPoint(LayoutEditor.Main parent, Consumer<AutonomySession> remember)
+    EditorUndoPoint(LayoutEditor.Main parent, Supplier<LayoutDiagram> page, Consumer<AutonomySession> remember)
     {
         this.parent = parent;
+        this.page = page;
         this.remember = remember;
     }
 
@@ -57,6 +66,9 @@ final class EditorUndoPoint
     void takeTheUndoPoint(AutonomySession live)
     {
         this.autonomyAsOpened = live == null ? null : live.edits().snapshotSetup();
+
+        this.pageAsOpened = live == null ? null
+            : new LayoutEditorUndo.Step(this.page.get(), ex -> parent.getModel().log(ex));
 
         this.autonomySessionForTheNote = live;
 
@@ -276,6 +288,16 @@ final class EditorUndoPoint
 
         AutonomySession autonomy = parent.getAutonomySession();
         Map<String, String[]> standing = railwayAsPictured(true);
+
+        // The track first: the restore's rebuild fits the setup to the page and saves it (OB-678)
+        try
+        {
+            this.pageAsOpened.putOn(this.page.get());
+        }
+        catch (IOException ex)
+        {
+            parent.getModel().log(ex);
+        }
 
         if (autonomy != null && !autonomy.edits().restoreSetup(asOpenedKeepingTheTurns(autonomy)) && parent.getModel() != null)
         {

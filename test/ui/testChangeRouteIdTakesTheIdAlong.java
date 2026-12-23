@@ -165,7 +165,7 @@ public class testChangeRouteIdTakesTheIdAlong extends support.ChangeRouteIdWindo
      * With the page editor open and an undo step pending, Change Route ID reaches that step too: Undo puts the page
      * back with the route's squares still on the new id, running the route (OB-577).
      *
-     * MUTATION: leave out the undo stacks in `LayoutEditor.routeRenumbered`, and this fails.
+     * MUTATION: leave out the undo stacks, or `pageAsOpened`, in `LayoutEditor.routeRenumbered`, and this fails.
      */
     @Test
     public void testAnUndoAfterChangeRouteIdKeepsTheNewId() throws Exception
@@ -196,6 +196,12 @@ public class testChangeRouteIdTakesTheIdAlong extends support.ChangeRouteIdWindo
         Components.settle();
 
         assertEquals(squaresOf(to), squares, "Undo put the route's squares back on " + id + ", not " + to);
+
+        // And the page as opened, which Cancel puts back before the setup (OB-678)
+        final Object opened = Reflect.get(LayoutEditor.class, open, "undoPoint");
+
+        Components.onTheEventThread(() -> Reflect.call(opened.getClass(), opened, "undoAutonomyEdits"));
+        assertEquals(squaresOf(to), squares, "Cancel put the route's squares back on " + id + ", not " + to);
     }
 
     /**
