@@ -579,7 +579,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     /** Whether leaving must ask, in either mode: between pages the track's undo history was settled too. */
     private boolean hasUnsavedWork()
     {
-        return isAutonomyMode() ? hasUnsavedAutonomyWork() : !changingPage && canUndo();
+        return isAutonomyMode() ? hasUnsavedAutonomyWork() : !changingPage && (canUndo() || undoOps.stepLetGo);
     }
 
     /**
@@ -3979,7 +3979,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         }
 
         // Both halves of the edit, or neither, but not what Save has just written (OB-663).  Asked nothing puts back too:
-        // the undo history is capped, so with all of it undone the setup may still differ.
+        // undoing everything does not give back a caption that a smaller page lost.
         if (unsaved && !this.settledByDiscarding) undoPoint.forget();
         else undoPoint.undoAutonomyEdits();
 
@@ -4112,6 +4112,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             // The undo history goes with the page: its snapshots name no page, and describe files since re-read.
             this.previousLayoutComponents.clear();
             this.previousLayoutComponentsRedo.clear();
+            this.undoOps.stepLetGo = false;
 
             this.layout = arriving;
 
@@ -4219,6 +4220,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             this.previousLayoutComponentsRedo.clear();
             this.previousCaptions.clear();
             this.previousCaptionsRedo.clear();
+            this.undoOps.stepLetGo = false;
 
             return true;
         }

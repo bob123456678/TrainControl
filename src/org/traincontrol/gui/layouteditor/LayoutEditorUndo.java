@@ -117,6 +117,9 @@ final class LayoutEditorUndo
         return !this.editor.previousLayoutComponentsRedo.isEmpty();
     }
 
+    /** Whether an unsaved edit is past undoing: with nothing left to undo, the page is not as on disk (OB-664). */
+    boolean stepLetGo = false;
+
     /** A page before or after an edit, and the squares that edit moved, old to new. */
     static final class Step
     {
@@ -172,6 +175,7 @@ final class LayoutEditorUndo
         if (this.editor.previousLayoutComponents.size() >= LayoutEditor.MAX_UNDO_HISTORY)
         {
             this.editor.previousLayoutComponents.removeLast();
+            this.stepLetGo = true;
         }
                 
         this.editor.previousLayoutComponents.push(deepCopyLayout(Collections.emptyMap()));
@@ -231,16 +235,6 @@ final class LayoutEditorUndo
                 // The captions go forward with it
                 Map<String, Object> captions =
                     swapCaptions(this.editor.previousCaptionsRedo, this.editor.previousCaptions);
-
-                if (this.editor.previousLayoutComponents.size() >= LayoutEditor.MAX_UNDO_HISTORY)
-                {
-                    this.editor.previousLayoutComponents.removeLast();
-                }
-
-                while (this.editor.previousCaptions.size() > this.editor.previousLayoutComponents.size())
-                {
-                    this.editor.previousCaptions.removeLast();
-                }
 
                 show(history, captions, history.moved);
             }
