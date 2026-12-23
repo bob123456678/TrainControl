@@ -90,6 +90,7 @@ final class LayoutEditorUndo
         /** What the setup held of this page, captions with it: the names on the squares travel with the squares. */
         private Map<String, Object> captions;
         private int columns, rows;
+        private final List<Map<String, String>> unmodelled;
         private Map<TileGraph.TileKey, TileGraph.TileKey> moved = Collections.emptyMap();
         private Set<TileGraph.TileKey> emptied;
         /** The group held then, if it was cut, and what waited with it: undoing the cut makes it a copy. */
@@ -101,6 +102,7 @@ final class LayoutEditorUndo
         {
             this.columns = of.getSx();
             this.rows = of.getSy();
+            this.unmodelled = of.getUnmodelledElements();
             for (LayoutDiagramComponent lc : of.getAll())
             {
                 try
@@ -120,6 +122,7 @@ final class LayoutEditorUndo
             for (LayoutDiagramComponent lc : on.getAll()) on.addComponent(null, lc.getX(), lc.getY());
 
             on.resize(this.columns, this.rows);
+            on.setUnmodelledElements(this.unmodelled);
 
             for (LayoutDiagramComponent lc : this.page) on.addComponent(lc, lc.getX(), lc.getY());
         }

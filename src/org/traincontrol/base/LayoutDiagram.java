@@ -494,6 +494,18 @@ public class LayoutDiagram
 
         if (!kept.isEmpty()) unmodelledElements.add(kept);
     }
+
+    /** The elements this program could not model, where they are now, for an undo to put back (OB-681). */
+    public List<Map<String, String>> getUnmodelledElements()
+    {
+        return new ArrayList<>(unmodelledElements);
+    }
+
+    public void setUnmodelledElements(List<Map<String, String>> elements)
+    {
+        unmodelledElements.clear();
+        unmodelledElements.addAll(elements);
+    }
     
     /**
      * Gets the path to the layout file

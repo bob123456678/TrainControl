@@ -19,6 +19,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomy.AutonomyMenu;
@@ -2069,7 +2070,8 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     @Override
     protected File fixtureFor(java.lang.reflect.Method test)
     {
-        return test.getName().equals("testATrackEditThrownAwayChangesNothing") ? support.Scenario.folderFor("live-snapshot")
+        return java.util.Arrays.asList("testATrackEditThrownAwayChangesNothing", "testUnknownElementsFollowUndoAndRedo")
+            .contains(test.getName()) ? support.Scenario.folderFor("live-snapshot")
             : super.fixtureFor(test);
     }
 
@@ -2263,5 +2265,63 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         }
 
         assertEquals(String.join("\n", faults), "", "after an edit thrown away by " + way);
+    }
+
+    /**
+     * Elements TrainControl does not know follow the squares through each undo and redo of the edits that move them, and
+     * a Save after the undos writes them where they were (OB-681).
+     *
+     * MUTATION: leave `setUnmodelledElements` out of `LayoutEditorUndo.Step.putOn`.
+     */
+    @Test(timeOut = 120000)
+    public void testUnknownElementsFollowUndoAndRedo() throws Exception
+    {
+        final Watched editor = editPage(MAIN, false);
+        final LayoutDiagram page = editor.window.getMarklinLayout();
+        final Map<String, java.util.function.Consumer<LayoutEditor>> edits = trackEdits();
+        final List<String> pages = new ArrayList<>();
+
+        edits.keySet().removeIf(edit -> !edit.startsWith("shift") && !edit.equals("larger"));
+        edits.put("smaller again", LayoutEditor::shrinkEdges);
+
+        for (String id : new String[] {"0x505", "0xc12", "0x0"})
+        {
+            final Map<String, String> element = new LinkedHashMap<>();
+
+            element.put("id", id);
+            element.put("typ", "neuesding");
+            page.addUnmodelledElement(element);
+        }
+
+        pages.add(page.exportToCS2TextFormat());
+
+        for (java.util.function.Consumer<LayoutEditor> edit : edits.values())
+        {
+            SwingUtilities.invokeAndWait(() -> edit.accept(editor.window));
+            pages.add(page.exportToCS2TextFormat());
+        }
+
+        final List<String> faults = new ArrayList<>();
+
+        for (int round = 0; round < 3; round++)
+        {
+            final boolean back = round != 1;
+
+            for (int step = 1; step < pages.size(); step++)
+            {
+                final int at = back ? pages.size() - 1 - step : step;
+
+                SwingUtilities.invokeAndWait(back ? editor.window::undo : editor.window::redo);
+
+                if (!pages.get(at).equals(page.exportToCS2TextFormat())) faults.add((back ? "undo of " : "redo of ")
+                    + new ArrayList<>(edits.keySet()).get(back ? at : at - 1));
+            }
+        }
+
+        assertFalse(Components.onTheEventThread(editor.window::canUndo), "precondition: an edit was more than one step");
+        assertEquals(faults, Collections.emptyList(), "the page is not as it was");
+        saveAndClose(editor);
+        assertEquals(textOf(pageFile(MAIN)).split("\\.id=0x505\n \\.typ=neuesding", -1).length, 2,
+            "the Save after the undos moved an element");
     }
 }
