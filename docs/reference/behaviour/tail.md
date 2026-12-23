@@ -62,11 +62,14 @@ Part of the behavior reference: [`../behaviour.md`](../behaviour.md) is the inde
       railway then running still holds the train with the side and road it was put down with (a railway rebuilt in the
       wait counts, its new copy being the one asked), and the setup is still the window's. **So the answer follows the
       train** (Adam: *"Follow the
-      train."*): another configuration loaded in the wait, whose copy holds the train as it was put, gets it; closing
-      the track-diagram editor, which replaces the session, drops it, and a door whose setup was let go saves nothing. An
+      train."*): another configuration loaded in the wait, whose copy holds the train as it was put, gets it; a door
+      whose setup was let go saves nothing. An
       editor opened in the wait drops it too, since its Cancel would take the answer back out, as every main-window door
       that writes the setup refuses while an editor is open. A dropped answer (Not known included, a Cancel not) is
       logged, naming the train and the square; the facing was written before the question, so only the road waits.
+    - **The question on the diagram ends, as its Cancel does, once its window, its train or its setup goes** (OB-636):
+      Station Settings or the page window it hangs off closes, the train leaves the square or is deleted, Stop Using
+      Autonomy, a load without the train there, or the setup read again. A rename or a run starting does not end it.
       `regression.testTheTailIsPickedOnTheDiagram`.
     - **The offered sensors are a suggestion**, worked out from the measured lengths of the roads back; what blocks
       track is still this walk, reading the road chosen. `core.testTheTailCrossedQuestion`,
