@@ -504,6 +504,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where a train kept driving, and its track stayed reserved, when TrainControl hit a serious error, such as running out of memory, during a trip in autonomy.
             - Fixed a bug where a train stood still, and its track stayed reserved until you reloaded the autonomy setup, when an error occurred just before it set off in autonomy.
             - Fixed a bug where a train was taken off its station, and lost its home station and its timetable entries, when an error ended its trip just as its next trip was starting in `Execute Timetable`.
+            - Improved input validation on the guard signal windows in `Station Settings`: an address no signal can have is refused with a message giving the ranges, and `DCC` typed after an invalid address is no longer applied to the signal before it.
         - Automation API
             - Fixed a bug where `Execute Timetable`, autonomy or a train sent by hand stopped with an error when a program that uses the Java API deleted a locomotive just as its journey was starting.
             - Fixed a bug where a locomotive deleted by a program that uses the Java API was put back on its starting point, so the saved autonomy setup could not be loaded, when the trains were stopped just as its journey was starting.
@@ -519,11 +520,15 @@ Tab icons provided by Freepik.
             - Fixed a bug where a failed sync showed no message when TrainControl synced on its own after you changed a route or a locomotive.
             - Fixed a bug where the log said the connection was back, and autonomy sent trains on new trips, while the Central Station still could not be reached, when a CS3's network connection was lost for longer than TrainControl tries to reconnect.
             - Fixed a bug where autonomy could send a train into a station that had become occupied while the Central Station could not be reached, when a CS3's network connection was lost for a few seconds in the middle of a run.
+        - Interface
+            - Fixed a bug where nothing was saved, and no message said so, when you exported anything under a file name Windows does not allow, such as one with a colon.  TrainControl now says why and keeps the `Save` window open with what you typed.
         - Locomotive Control
             - Fixed a bug where a function button showed the previous locomotive's icon when you changed locomotives before its icons had loaded in the main window.
             - Fixed a bug where a locomotive picture on a key kept the old letter's shadow when you changed the keyboard layout in the main window.
+            - Fixed a bug where a multi-unit lost a locomotive when a sync or an import renamed it while the multi-unit was open in `Locomotive Settings`.
         - Routes
             - Fixed a bug where a route could get a negative ID after you imported a file with a very large or very negative route ID using `Import Routes` in the `Routes` menu.
+            - Fixed a bug where no copy was made when you chose `Duplicate Route` for a route with a percent sign in its name on the `Routes` tab.
         - Track Diagram
             - Fixed a bug where a station you had deleted, and the train standing on it, did not come back with its track when you pressed `Cancel` in the track diagram editor after answering `Save and Continue` while closing TrainControl and then choosing not to close it.
             - Fixed a bug where clicking a route on the track diagram could run it as it was before you changed it, when you had used `Clear Local Locomotive Icon` or reset a locomotive's functions in `Locomotive Settings` just before.
