@@ -212,6 +212,8 @@ public final class PathLocks
                 // Under the accessory's signal lock, as the exit guards are (see signalLocks).
                 synchronized (this.signalLock(acc))
                 {
+                    // Thrown the other way and maybe not answered yet: the echo before that proves nothing
+                    if (acc.isTurned() != Accessory.isThrow(state)) acc.forgetConfirmation();
                     commanded = acc.setState(state);
                 }
 
@@ -337,10 +339,14 @@ public final class PathLocks
                         loc.delay(Layout.CONFIGURE_SLEEP);
                     }
                 }
-            }
 
-            // Nothing confirms the last switch, so it gets twice the time
-            if (!Layout.PATH_INTEGRITY_VALIDATION) loc.delay(Layout.CONFIGURE_SLEEP);
+                // Switches nothing confirms get more time, and a station's signal is a command as well
+                if (!Layout.PATH_INTEGRITY_VALIDATION
+                    || e.getConfigCommands().isEmpty() && !e.getEnd().getProtectingSignals().isEmpty())
+                {
+                    loc.delay(Layout.CONFIGURE_SLEEP);
+                }
+            }
             }
             catch (RuntimeException | Error e)
             {

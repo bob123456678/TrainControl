@@ -94,11 +94,11 @@ public class testAutonomyPathValidation
     }
 
     /**
-     * A route waits between its commands and nowhere else: a section that sets nothing takes no time.  With the
-     * validation off, the last command still gets twice the wait before the train may go.
+     * A confirmed route waits between its commands, a station's signal included, and nowhere else: a section that sets
+     * nothing takes no time.  With the validation off, every section still gets its own wait.
      *
-     * MUTATION: in `PathLocks.configureAndLockPath`, wait after every edge.  Or: after no exit guard.  Or: take out the
-     * wait at the end.
+     * MUTATION: in `PathLocks.configureAndLockPath`, wait after every edge.  Or: after no exit guard.  Or: after no
+     * station's signal.  Or: drop the wait that the validation being off brings.
      */
     @Test
     public void testARouteWaitsOnlyBetweenItsCommands() throws Exception
@@ -109,7 +109,14 @@ public class testAutonomyPathValidation
             Layout layout = new Layout(model);
 
             layout.setSimulate(false);
-            for (int i = 0; i <= 10; i++) layout.createPoint("W" + base + "_" + i, false, null);
+
+            for (int i = 0; i <= 10; i++)
+            {
+                // A running railway sends trains from a station only
+                boolean station = i % 10 == 0;
+                if (station) model.setFeedbackState(model.newFeedback(base + i, null).getName(), false);
+                layout.createPoint("W" + base + "_" + i, station, station ? "" + (base + i) : null);
+            }
 
             Edge[] path = new Edge[10];
 
@@ -121,6 +128,11 @@ public class testAutonomyPathValidation
             path[0].addConfigCommand(model.newSwitch(base + 2, MM2, false).getName(), accessorySetting.TURN);
             path[0].addConfigCommand(model.newSwitch(base + 3, MM2, false).getName(), accessorySetting.TURN);
             path[9].addConfigCommand(model.newSwitch(base + 4, MM2, false).getName(), accessorySetting.TURN);
+
+            // A station passed on the way, whose signal turns red as its square is taken
+            layout.getPoint("W" + base + "_9").setProtectingSignals(Arrays.asList(
+                model.newSignal(base + 5, MM2, false).getName()));
+            support.Reflect.set(Layout.class, layout, "running", true);
 
             java.util.Map<Integer, Long> sent = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>());
             Layout.PATH_INTEGRITY_VALIDATION = validated;
@@ -143,23 +155,27 @@ public class testAutonomyPathValidation
             {
                 model.setSentMessageObserver(null);
                 Layout.PATH_INTEGRITY_VALIDATION = true;
+                support.Reflect.set(Layout.class, layout, "running", false);
             }
 
             List<Long> at = new java.util.ArrayList<>(sent.values());
             String what = "validated " + validated + ", sent at " + at + ", done at " + done;
 
-            assertEquals(at.size(), 5, "precondition: the accessories commanded, " + what);
+            assertEquals(at.size(), 6, "precondition: the accessories commanded, " + what);
 
-            for (int i = 1; i < 5; i++)
+            // 5 ms for a clock that wakes early
+            long pause = (Layout.CONFIGURE_SLEEP - 5) * 1000000L;
+
+            for (int i = 1; i < 6; i++)
             {
-                assertTrue(at.get(i) - at.get(i - 1) >= Layout.CONFIGURE_SLEEP * 1000000L,
+                assertTrue(at.get(i) - at.get(i - 1) >= pause,
                     "command " + i + " came too soon after the one before, " + what);
             }
 
-            assertTrue(at.get(4) - at.get(3) < 4 * Layout.CONFIGURE_SLEEP * 1000000L,
-                "the eight sections that set nothing took time, " + what);
-            assertTrue(done - at.get(4) >= (validated ? 1 : 2) * Layout.CONFIGURE_SLEEP * 1000000L,
-                "the last switch had too little time, " + what);
+            if (validated) assertTrue(at.get(4) - at.get(3) < 4 * pause, "sections that set nothing took time, " + what);
+            else assertTrue(at.get(4) - at.get(3) >= 8 * pause, "a section got no wait of its own, " + what);
+
+            assertTrue(done - at.get(5) >= (validated ? 1 : 2) * pause, "the last switch had too little time, " + what);
         }
     }
 
@@ -609,6 +625,34 @@ public class testAutonomyPathValidation
             station.shutdownNow();
             station.awaitTermination(5, java.util.concurrent.TimeUnit.SECONDS);
         }
+    }
+
+    /**
+     * A switch thrown the other way just before the route takes it is not confirmed by the echo of the position before
+     * that: the opposite throw can still be queued at the station (FR-346).
+     * MUTATION: drop `acc.forgetConfirmation()` in `PathLocks.configureEdge`; the path starts at once.
+     */
+    @Test
+    public void testASwitchJustThrownTheOtherWayWaitsForItsOwnEcho() throws Exception
+    {
+        TestPath tp = buildPath(240, "_opposite");
+        tp.path.get(0).clearConfigCommand(tp.acc2.getName());
+        tp.acc1.setState(accessorySetting.TURN);
+        assertTrue(waitFor(() -> tp.acc1.isConfirmedAt(true), 2000), "precondition: the old echo must land");
+        MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;
+
+        try
+        {
+            tp.acc1.setState(accessorySetting.STRAIGHT);
+            assertFalse(tp.layout.configureAndLockPath(tp.path, dummyLoc()),
+                "The path started on the switch's old echo while the opposite throw could still be queued");
+        }
+        finally
+        {
+            MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
+        }
+
+        assertTrue(tp.layout.configureAndLockPath(tp.path, dummyLoc()), "The path must start on its own command's echo");
     }
 
     /**
