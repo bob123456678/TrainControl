@@ -2512,6 +2512,33 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         // Swing will happily leave a disabled tab selected, showing its contents and refusing clicks
         if (!enabled && KeyboardTab.getSelectedIndex() == 2) KeyboardTab.setSelectedIndex(0);
+
+        sayWhyTheTabsAreGray();
+    }
+
+    /** The same for the track diagram's tab (index 1). */
+    private void setDiagramTabEnabled(boolean enabled)
+    {
+        KeyboardTab.setEnabledAt(1, enabled);
+
+        if (!enabled && KeyboardTab.getSelectedIndex() == 1) KeyboardTab.setSelectedIndex(0);
+
+        sayWhyTheTabsAreGray();
+        editorWindows.applyLayoutEditingAvailability();
+    }
+
+    /** The diagram's and the Auto tab's tooltips: the tab's name, or while it is gray the reason. */
+    private void sayWhyTheTabsAreGray()
+    {
+        String unavailable = whyAutonomyIsUnavailable();
+
+        KeyboardTab.setToolTipTextAt(1, KeyboardTab.isEnabledAt(1) ? I18n.t("ui.tooltip.Layout")
+            : TooltipText.wrappedIfLong(layoutFolderHeld() ? unavailable : I18n.t("layout.ui.tooltipNoDiagramYet")));
+
+        // With no session it is the setup that cannot be opened, not a configuration that waits to be loaded
+        KeyboardTab.setToolTipTextAt(2, KeyboardTab.isEnabledAt(2) ? I18n.t("ui.tooltip.FullAutomation")
+            : TooltipText.wrappedIfLong(unavailable != null ? unavailable : getAutonomySession() == null
+                ? sayWhyAutonomyEditorCannotOpen(whyAutonomyEditorCannotOpen()) : I18n.t("autosetup.ui.tooltipNeedsLoaded")));
     }
 
     /**
@@ -4489,6 +4516,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             this.KeyboardTab.setToolTipTextAt(at, (String) tab[2]);
             this.KeyboardTab.setTitleAt(at, "");
         }
+        sayWhyTheTabsAreGray();
     }
     
     public void setViewListener(ViewListener listener, CountDownLatch latch) throws IOException
@@ -14019,6 +14047,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // The read rewrites what is held of every locomotive a run is driving (MT-141)
         if (RunGates.refuseWhileAutonomyRunning(this, evt == null ? this : (Component) evt.getSource())) return;
 
+        if (this.locomotiveActions.refuseWithNoLocomotives(this)) return;
+
         javax.swing.SwingUtilities.invokeLater(() -> 
         {
             int dialogResult = JOptionPane.showOptionDialog(
@@ -14047,8 +14077,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                     for (int i = 0; i < names.size(); i++)
                     {
                         busy.say(I18n.f("ui.busyReadingFunctions", i + 1, names.size()));
-        if (this.locomotiveActions.refuseWithNoLocomotives(this)) return;
-
                         this.model.syncLocomotive(names.get(i));
                     }
                 }
@@ -14183,11 +14211,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             {
                 //this.KeyboardTab.remove(this.layoutPanel);
                 final int tabWas = this.KeyboardTab.getSelectedIndex();
-                this.KeyboardTab.setEnabledAt(1, false);
-                if (this.KeyboardTab.getSelectedIndex() == 1)
-                {
-                    this.KeyboardTab.setSelectedIndex(0);
-                }
+                setDiagramTabEnabled(false);
 
                 final Runnable putBack = this.layoutFileActions.switchPrefsPutBack();
                 LayoutFileActions.layoutFolderIs("");
@@ -18812,11 +18836,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
                 if (!editorWindows.isLayoutLoaded())
                 {
-                    this.KeyboardTab.setEnabledAt(1, false);
-                    if (this.KeyboardTab.getSelectedIndex() == 1)
-                    {
-                        this.KeyboardTab.setSelectedIndex(0);
-                    }
+                    setDiagramTabEnabled(false);
 
                     // And emptied, not just grayed (OB-128): the grid stayed mounted, so anything that reached this tab
                     // showed the railway just unloaded, looking live.
@@ -18839,7 +18859,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                     if (selectedLayout == null || this.model.getLayout(selectedLayout.toString()) == null) return;
 
                     // Only now: with no page in the list the grid is still the layout left's (OB-536)
-                    this.KeyboardTab.setEnabledAt(1, true);
+                    setDiagramTabEnabled(true);
 
                     //InnerLayoutPanel.setVisible(false);
                     String cacheKey = selectedLayout.toString() + " " + this.SizeList.getSelectedItem().toString();

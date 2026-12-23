@@ -11,6 +11,7 @@ import javax.swing.JMenu;
 import javax.swing.JMenuItem;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeMethod;
@@ -39,6 +40,8 @@ public class testEveryWayBackFromALayoutSwitch
     private File a;
     private File b;
     private int made;
+    /** The station has no track diagram stored. */
+    private volatile boolean emptied;
     private String recentWas;
     private String lastLocalWas;
 
@@ -53,7 +56,11 @@ public class testEveryWayBackFromALayoutSwitch
         a = copyOfTheTestLayout(new File(root, "A"));
         b = copyOfTheTestLayout(new File(root, "B"));
 
-        rig = new StationRig(root, StandInStation.cs3("260", null), true, true);
+        emptied = false;
+        java.util.function.BiFunction<String, Integer, byte[]> cs3 = StandInStation.cs3("260", null);
+        rig = new StationRig(root, (path, n) -> emptied && "/config/gleisbild.cs2".equals(path)
+            ? "[gleisbild]\nversion\n .major=1\n".getBytes() : cs3.apply(path, n),
+            true, true);
         ui = (TrainControlUI) rig.model.getGUI();
 
         assertTrue(Components.waitFor(() -> !rig.model.getLayoutList().isEmpty(), 30000),
@@ -208,6 +215,84 @@ public class testEveryWayBackFromALayoutSwitch
 
         landed(Door.RECENT.go(this, b), "Recent Layouts after a gone folder was said");
         landed(Door.RECENT.go(this, a), "Recent Layouts a second time after a gone folder was said");
+    }
+
+    /**
+     * The gray diagram tab, Auto tab, Edit button and Edit/Add Pages... each say in their tooltip why (D537), on the
+     * station's layout, on a folder with nothing loaded, on a station with no diagram and with an editor open; each has
+     * its own tooltip back once it can be used.
+     *
+     * MUTATION: leave `sayWhyTheTabsAreGray` out of `setDiagramTabEnabled` or `setAutoTabEnabled`, drop its isEnabledAt
+     * questions, or leave the button's tooltip out of `EditorWindows.applyLayoutEditingAvailability`.
+     */
+    @Test(timeOut = 180000)
+    public void testWhatIsGraySaysWhyThroughTheSwitches() throws Exception
+    {
+        final String diagram = I18n.t("ui.tooltip.Layout"), edit = I18n.t("ui.main.tooltip.editLayout");
+        final String none = I18n.t("layout.ui.tooltipNoDiagramYet");
+        final String localOnly = I18n.t("layout.ui.errorEditingOnlySupportedForLocalFiles");
+
+        says("on the station's layout", diagram, I18n.t("autosetup.ui.tooltipNeedsLocalLayout"), localOnly);
+
+        landed(Door.OPEN.go(this, a), "setting up on A");
+        says("on a folder with nothing loaded", diagram, I18n.t("autosetup.ui.tooltipNeedsLoaded"), edit);
+
+        Components.press((AbstractButton) Reflect.get(TrainControlUI.class, ui, "editLayoutButton"));
+        assertTrue(Components.waitFor(() -> !support.EditorsOpen.editors().isEmpty()
+            && support.EditorsOpen.editors().get(0).isShowing(), 30000), "precondition: Edit opened no editor");
+        says("with an editor open", diagram, I18n.t("autosetup.ui.tooltipNeedsLoaded"),
+            I18n.t("autosetup.ui.errorEditorAlreadyOpen"));
+        final java.awt.Window editor = support.EditorsOpen.editors().get(0);
+        SwingUtilities.invokeLater(() -> editor.dispatchEvent(new java.awt.event.WindowEvent(editor,
+            java.awt.event.WindowEvent.WINDOW_CLOSING)));
+        says("with the editor closed", diagram, I18n.t("autosetup.ui.tooltipNeedsLoaded"), edit);
+
+        emptied = true;
+        Door.STATION.go(this, null);
+        assertTrue(rig.model.getLayoutList().isEmpty(), "precondition: the station still has pages: " + state());
+        says("with no diagram", none, I18n.t("autosetup.ui.tooltipNoLayout"), none);
+        assertFalse(tabs().isEnabledAt(1), "precondition: the diagram tab is not gray");
+        assertEquals(plain(Components.onTheEventThread(() ->
+        {
+            ui.layoutMenus().guardLayoutMenu();
+            return ui.layoutMenus().managePagesItem().getToolTipText();
+        })), none, "the gray Edit/Add Pages...");
+
+        landed(Door.OPEN.go(this, b), "a folder again");
+        says("on a folder again", diagram, I18n.t("autosetup.ui.tooltipNeedsLoaded"), edit);
+
+        landed(Door.CREATE.go(this, null), "a new layout, with its sample setup");
+        says("with the sample not loaded", diagram, I18n.t("autosetup.ui.tooltipNeedsLoaded"), edit);
+        SwingUtilities.invokeAndWait(() -> ui.getAutonomyViewerPanel().loadActive());
+        says("with a configuration loaded", diagram, I18n.t("ui.tooltip.FullAutomation"), edit);
+
+        landed(Door.OPEN.go(this, a), "away from the loaded one");
+        says("with it unloaded", diagram, I18n.t("autosetup.ui.tooltipNeedsLoaded"), edit);
+    }
+
+    private javax.swing.JTabbedPane tabs() throws Exception
+    {
+        return (javax.swing.JTabbedPane) Reflect.get(TrainControlUI.class, ui, "KeyboardTab");
+    }
+
+    /** The tooltips of the diagram tab, the Auto tab and Edit. */
+    private void says(String when, String diagram, String autonomy, String edit) throws Exception
+    {
+        final javax.swing.JTabbedPane tabs = tabs();
+        final AbstractButton button = (AbstractButton) Reflect.get(TrainControlUI.class, ui, "editLayoutButton");
+        final List<String> wanted = java.util.Arrays.asList(plain(diagram), plain(autonomy), plain(edit));
+        final java.util.concurrent.Callable<List<String>> now = () -> java.util.Arrays.asList(plain(tabs.getToolTipTextAt(1)),
+            plain(tabs.getToolTipTextAt(2)), plain(button.getToolTipText()));
+
+        Components.waitFor(() -> wanted.equals(Components.onTheEventThread(now)), 10000);
+        assertEquals(Components.onTheEventThread(now), wanted, when);
+    }
+
+    /** A tooltip without the page that wraps it. */
+    private static String plain(String tip)
+    {
+        return String.valueOf(tip).replaceAll("<[^>]*>", "").replace("&gt;", ">").replace("&lt;", "<").replace("&amp;", "&")
+            .replaceAll("\\s+", " ").trim();
     }
 
     private void everySwitchThenEveryWayBack(boolean withWindows) throws Exception

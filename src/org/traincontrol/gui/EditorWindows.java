@@ -9,6 +9,7 @@ import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.layout.LayoutMenus;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.util.ControlHints;
+import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Preference;
 import java.awt.Component;
@@ -108,6 +109,8 @@ public final class EditorWindows
         boolean live = ui.noEditorOpen && !isLayoutEditorOpen() && layoutCanBeEdited() && !ui.diagramRefreshUnderWay();
 
         ui.editLayoutButton().setEnabled(live);
+        ui.editLayoutButton().setToolTipText(TooltipText.wrappedIfLong(
+            I18n.t(live ? "ui.main.tooltip.editLayout" : reasonLayoutIsNotEditable())));
 
         // Manage Pages goes with it: same permission, same folder
         if (ui.modifyLocalLayoutMenu() != null) ui.modifyLocalLayoutMenu().setEnabled(live);
