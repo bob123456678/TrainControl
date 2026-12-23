@@ -13,6 +13,8 @@ every class with --whole) and says of each claim, a test method with its row:
                  every assertion all of them ran is there, nothing of a new form, and no other count where they agree.
                  A text that differs between baselines (a log or a random route in a message) counts by the part it
                  has in common
+    loose        the same, for a claim that runs on random routes or logs: only the kinds of assertion and how their
+                 messages begin are the same, each about as often, not the values.  Run its MUTATION when you rewrote what it reads
     count        the same assertions, some more or less often (a loop's rows, or one of two alike dropped)
     order        the same assertions in another order
     message      only messages differ
@@ -33,7 +35,7 @@ changed.
     core.testA.testOne + core.testA.testTwo = ...          on either side
     core.testA.(setup) : why the difference is meant       listed as "accepted" with the reason, no longer counted
 
-Exit status 0 when every claim is same, varies or accepted; 1 otherwise.
+Exit status 0 when every claim is same, varies, loose or accepted; 1 otherwise.
 """
 import collections
 import glob
@@ -45,8 +47,8 @@ import time
 for s in (sys.stdout, sys.stderr):
     s.reconfigure(encoding="utf-8", errors="replace")
 
-GOOD = ("same", "varies", "accepted")
-KINDS = ("same", "varies", "accepted", "count", "order", "message", "guard lost", "differs", "missing", "new")
+GOOD = ("same", "varies", "loose", "accepted")
+KINDS = ("same", "varies", "loose", "accepted", "count", "order", "message", "guard lost", "differs", "missing", "new")
 
 Claim = collections.namedtuple("Claim", "status why seq guards")
 
@@ -269,6 +271,36 @@ def fits(text, form):
     return without_message(shape(text)) == values and len(said) >= len(start) + len(end) and said.startswith(start) and said.endswith(end)
 
 
+def sentence(text):
+    """An assertion by its kind and the start of its message, up to what it lists."""
+    said = re.split(r"[\[{]", message(shape(text)))[0]
+
+    return text.split("  ")[0] + (" says " + said[:30] if said.strip('" ') else " without words")
+
+
+def sentences(texts):
+    """How often each kind of assertion ran."""
+    n = collections.Counter()
+
+    for t, times in texts.items():
+        n[sentence(t)] += times
+
+    return n
+
+
+def off(said, here):
+    """Sentences run other than as often as the baselines have it: exactly, or near their range where they differ."""
+    wrong = []
+
+    for t in sorted(set(here).union(*said)):
+        low, high = min(n[t] for n in said), max(n[t] for n in said)
+
+        if not (here[t] == low if low == high else low * 0.7 <= here[t] <= high * 1.4 and (here[t] or not low)):
+            wrong.append("%d times, was %s: %s" % (here[t], low if low == high else "%d to %d" % (low, high), t))
+
+    return wrong
+
+
 def within(olds, new):
     """(kind, detail lines) of a claim whose baselines differ from each other."""
     if new.status not in [o.status for o in olds]:
@@ -292,11 +324,16 @@ def within(olds, new):
     other = [t for t in always if t in now and len({e[t] for e in each}) == 1 and now[t] != each[0][t]]
     lost = sorted(frozenset.intersection(*[o.guards for o in olds]) - new.guards)
 
+    wrong = off([sentences(e) for e in each], sentences(now))
+
+    if (gone or added) and not lost and not wrong:
+        return "loose", ["%d texts the baselines share are not here, %d are new" % (len(gone), len(added))]
+
     if gone or added:
         return "differs", ["(the baselines differ too; compared as a set)"] + listed("gone", gone) + listed("added", added) + listed("guard lost", lost)
 
-    if other:
-        return "count", ["(the baselines differ elsewhere)"] + ["%d times, was %d: %s" % (now[t], each[0][t], short(t)) for t in other[:4]]
+    if other or wrong:
+        return "count", ["(the baselines differ elsewhere)"] + (["%d times, was %d: %s" % (now[t], each[0][t], short(t)) for t in other] or wrong)[:4]
 
     if lost:
         return "guard lost", listed("guard lost", lost)
