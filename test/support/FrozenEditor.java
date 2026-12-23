@@ -150,6 +150,14 @@ public final class FrozenEditor implements AutoCloseable
         return editorOn(model, ui, session, page);
     }
 
+    /** The size an earlier class of the run left the editor at, which its next opening would take over. */
+    private static void forgetTheSize()
+    {
+        java.util.prefs.Preferences kept = org.traincontrol.util.Preference.node();
+
+        for (String key : new String[] {"_x", "_y", "_width", "_height", "_state"}) kept.remove("LayoutEditor_editor" + key);
+    }
+
     /** {@link #editorOn(String)} for a window this class did not open. */
     public static LayoutEditor editorOn(MarklinControlStation model, TrainControlUI ui, AutonomySession session, String page)
     {
@@ -159,6 +167,8 @@ public final class FrozenEditor implements AutoCloseable
 
         LayoutEditor built = Components.onTheEventThread(() ->
         {
+            forgetTheSize();
+
             LayoutEditor editor = new LayoutEditor(diagram, 30, ui, 0);
 
             editor.render();
