@@ -601,7 +601,6 @@ public final class LayoutFileActions
         session.setPageExcluded(page, true);
         if (!session.exists()) return false;
         if (session.saveQuietly()) return true;
-
         this.ui.getModel().logf(java.util.logging.Level.SEVERE, "autosetup.log.saveFailedAfterCombine");
         return false;
     }
@@ -749,7 +748,6 @@ public final class LayoutFileActions
                         {
                             SwingUtilities.invokeLater(() -> this.ui.showPage(show));
                         }
-
                         SwingUtilities.invokeLater(shown);
                     });
 
@@ -808,7 +806,6 @@ public final class LayoutFileActions
         }
 
         final boolean[] leftOut = new boolean[1];
-
         runPageEdit(from, newLayoutName, newLayoutName, () ->
         {
             if (leftOut[0])

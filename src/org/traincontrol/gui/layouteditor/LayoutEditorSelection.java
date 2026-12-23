@@ -136,7 +136,6 @@ final class LayoutEditorSelection
     void follow(Map<TileGraph.TileKey, TileGraph.TileKey> moves)
     {
         UnaryOperator<TileGraph.TileKey> now = at -> moves.getOrDefault(at, at);
-
         TileGraph.TileKey held = now.apply(square(this.editor.lastX, this.editor.lastY));
         this.editor.lastX = held.getX();
         this.editor.lastY = held.getY();
@@ -169,7 +168,6 @@ final class LayoutEditorSelection
         boolean wasCut)
     {
         LayoutDiagramComponent there = this.editor.layout.getComponent(landing.getX(), landing.getY());
-
         return landing.equals(origin) && (there == null && wasCut || samePiece(placing, there));
     }
 
@@ -313,7 +311,6 @@ final class LayoutEditorSelection
         for (int at = 0; at < this.editor.groupClipboard.size(); at++)
         {
             LayoutEditor.CarriedTile tile = this.editor.groupClipboard.get(at);
-
             TileGraph.TileKey to = new TileGraph.TileKey(this.editor.layout.getName(), atX + tile.dx, atY + tile.dy);
 
             TileGraph.TileKey origin = this.editor.clipboardOrigins.get(at);
@@ -424,7 +421,6 @@ final class LayoutEditorSelection
             for (int at = 0; at < this.editor.groupClipboard.size(); at++)
             {
                 LayoutEditor.CarriedTile tile = this.editor.groupClipboard.get(at);
-
                 int x = atX + tile.dx;
                 int y = atY + tile.dy;
 

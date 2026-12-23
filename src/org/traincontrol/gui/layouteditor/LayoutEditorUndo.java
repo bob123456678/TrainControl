@@ -131,7 +131,6 @@ final class LayoutEditorUndo
     void moved(Map<TileGraph.TileKey, TileGraph.TileKey> moves)
     {
         Map<TileGraph.TileKey, TileGraph.TileKey> all = new HashMap<>(moves);
-
         // What is held of a square built over waits off the page, for an undo to bring it back
         for (TileGraph.TileKey to : moves.values())
         {
@@ -147,7 +146,6 @@ final class LayoutEditorUndo
     {
         Step history = new Step();
         history.moved = moved;
-
         for (LayoutDiagramComponent lc : this.editor.layout.getAll())
         {
             try
