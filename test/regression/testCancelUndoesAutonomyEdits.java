@@ -1049,11 +1049,9 @@ public class testCancelUndoesAutonomyEdits extends support.FrozenWindowTest
      * MUTATION: take the undo point where the autonomy mode is built instead of in `LayoutEditor`'s constructor, or
      * skip `restoreSetup` in `EditorUndoPoint.undoAutonomyEdits`, and this fails.
      */
-    // Last: the track editor's exit re-reads the pages, and the page and session the other claims hold go stale.
-    @Test(priority = 1)
+    @Test
     public void testCancelInTheTrackEditorPutsTheSetupBackAsOpened() throws Exception
     {
-        org.json.JSONObject asFound = session.edits().snapshotSetup();
         final TileKey square = aSquareWithOneRoute();
         final int asOpened = session.getStore().getTileLength(square);
         final LayoutEditor[] built = new LayoutEditor[1];
@@ -1072,7 +1070,11 @@ public class testCancelUndoesAutonomyEdits extends support.FrozenWindowTest
         finally
         {
             if (built[0] != null) support.FrozenEditor.dispose(built[0]);
-            putBack(asFound);
+
+            // The track editor's exit re-reads the pages and the page and session here go stale: a new window for the
+            // other claims
+            closeTheWindow();
+            setUpClass();
         }
     }
 

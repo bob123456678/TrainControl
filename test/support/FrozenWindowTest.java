@@ -2,7 +2,11 @@ package support;
 
 import javax.swing.SwingUtilities;
 import org.testng.Assert;
+import org.testng.IHookCallBack;
+import org.testng.IHookable;
+import org.testng.ITestResult;
 import org.testng.annotations.AfterClass;
+import org.testng.annotations.BeforeClass;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
@@ -14,8 +18,11 @@ import org.traincontrol.marklin.MarklinControlStation;
  * The start and end of a test class over the main window on a frozen railway: the class's `@BeforeClass` calls
  * `use(FrozenEditor.window("live-snapshot"), why)`, and what it opened is closed after its last claim.  Not a test.
  */
-public abstract class FrozenWindowTest
+public abstract class FrozenWindowTest implements IHookable
 {
+    /** The class whose setup ran last: the fields below are one set for all the classes of a JVM. */
+    private static Class<?> holder;
+
     protected static FrozenEditor frozen;
     protected static LayoutSandbox sandbox;
     protected static MarklinControlStation model;
@@ -25,6 +32,29 @@ public abstract class FrozenWindowTest
     /** The editor a class keeps open across its claims, if any: disposed before the window. */
     protected static LayoutEditor editor;
 
+    /** Before the class's own setup, so that one whose window never opens finds nothing of the class before it. */
+    @BeforeClass
+    public void takeTheFields()
+    {
+        holder = getClass();
+        frozen = null;
+        sandbox = null;
+        model = null;
+        ui = null;
+        session = null;
+        editor = null;
+    }
+
+    /** Runs a claim, unless another class took the window since this one's setup, as before one with a priority. */
+    @Override
+    public void run(IHookCallBack claim, ITestResult result)
+    {
+        Assert.assertEquals(holder, getClass(), "another class of this JVM took the window since this class's setup, so"
+            + " the claim would run on a closed window that is not its own (does it have a priority?)");
+
+        claim.runTestMethod(result);
+    }
+
     /** Takes this window for the class; its session is null on a railway with no autonomy setup. */
     protected static void use(FrozenEditor opened)
     {
@@ -33,6 +63,7 @@ public abstract class FrozenWindowTest
         model = opened.model;
         ui = opened.ui;
         session = opened.session;
+        editor = null;
     }
 
     /** The same for a class that needs the autonomy setup: an AssertionError saying `why` when there is none. */
