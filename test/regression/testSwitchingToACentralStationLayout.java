@@ -692,8 +692,8 @@ public class testSwitchingToACentralStationLayout
         // placed before a safety check hides it.  Every SAFETY assertion comes first and the numbers that merely record
         // where we are come after.  Raise the count when a class that builds a window and opens its sandbox first is
         // added.
-        assertEquals(checked, 104,
-            checked + " test classes were found to build a window, not the 104 there were when this "
+        assertEquals(checked, 126,
+            checked + " test classes were found to build a window, not the 126 there were when this "
             + "was pinned. Fewer means the pattern has gone stale and is checking less than it "
             + "thinks; more means a new class builds a window and this line wants updating - and "
             + "nothing else in this method is hidden by that any more, because the checks that "
@@ -704,9 +704,10 @@ public class testSwitchingToACentralStationLayout
             + " recorded. Lower MODELS_WITHOUT_A_SANDBOX to " + loose + " so the improvement is kept.");
     }
 
-    /** Where a window is built, qualified or not. */
+    /** Where a window is built, qualified or not, or by the helper that opens no sandbox of its own. */
     private static final java.util.regex.Pattern WINDOW_BUILT =
-        java.util.regex.Pattern.compile("new\\s+(?:org\\.traincontrol\\.gui\\.)?TrainControlUI\\s*\\(");
+        java.util.regex.Pattern.compile("new\\s+(?:org\\.traincontrol\\.gui\\.)?TrainControlUI\\s*\\(|"
+            + "SandboxedWindow\\s*\\.\\s*openSettled\\s*\\(");
 
     /** Calls to the support helpers that build a window behind their own sandbox. */
     private static final java.util.regex.Pattern WINDOW_HELPER_CALLED = java.util.regex.Pattern.compile(
