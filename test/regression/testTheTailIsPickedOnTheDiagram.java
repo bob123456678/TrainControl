@@ -2589,6 +2589,9 @@ public class testTheTailIsPickedOnTheDiagram
     {
         final java.util.Set<TileKey> marked = new java.util.HashSet<>();
 
+        // An earlier claim's load may still say which deleted train it left out, over this claim's picker
+        takeDownDialogs();
+
         whileItWaits(inStationSettings, (tunnel, train) ->
         {
             final TileKey pre = tunnelPreSquare(ui.getAutonomySession());

@@ -246,7 +246,8 @@ public final class StationDoors
         {
             pick(window, "train.train", org.traincontrol.util.I18n.t("autosetup.ui.trainsForAnother"));
             // The picker alone, which has no words, answered
-            Assert.assertEquals(answering.asked(), java.util.Collections.singletonList(""), "picking " + train + " asked");
+            Assert.assertEquals(answering.asked(), java.util.Collections.singletonList(""), "picking " + train + " asked "
+                + answering.asked());
         }
     }
 
