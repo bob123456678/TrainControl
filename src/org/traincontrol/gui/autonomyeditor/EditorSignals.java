@@ -380,7 +380,8 @@ final class EditorSignals
 
     /**
      * Adds guards by the addresses typed (FR-326), several separated by commas or spaces, a protocol after an address
-     * ("88 DCC").  Any address is taken, on the diagram or not; a switch's with a warning, as it will be thrown.
+     * ("88 DCC").  Any address a decoder can have is taken, on the diagram or not; a switch's with a warning, as it will
+     * be thrown.
      *
      * @param station the station's square
      * @param window the guard window, which its question and answer hang off
@@ -421,15 +422,24 @@ final class EditorSignals
         // a row of them to dismiss before seeing whether anything worked.  A signal found and refused is said too (MT-505).
         List<String> trouble = new ArrayList<>();
         if (!notNumbers.isEmpty()) trouble.add(I18n.f("autosetup.ui.errorSignalAddressNotANumber", joined(notNumbers)));
+        List<String> outOfRange = new ArrayList<>();
         boolean any = false;
         for (int i = 0; i < addresses.size(); i++)
         {
             GuardSignal signal = editor.session.guards().typedGuard(addresses.get(i), protocols.get(i));
+            // One on the diagram brings its own protocol; without one or the other an address is MM2 (OB-650)
+            if (signal.square == null && !Accessory.isValidLogicalAddress(signal.address, protocols.get(i)))
+            {
+                outOfRange.add(signal.label());
+                continue;
+            }
             String why = addGuardSignal(guard, station, signal, false);
             any |= why == null;
             if (why != null) trouble.add(why);
             else if (editor.session.guards().isSwitchAddress(signal)) trouble.add(I18n.f("autosetup.ui.warnGuardIsASwitch", signal.label()));
         }
+        if (!outOfRange.isEmpty()) trouble.add(I18n.f("autosetup.ui.errorSignalAddressOutOfRange", joined(outOfRange),
+            Accessory.MAX_MM2_ADDRESS + 1, Accessory.MAX_DCC_ADDRESS + 1));
         if (any) editor.refresh();
         if (!trouble.isEmpty()) popUpOver(window, String.join("\n", trouble));
     }

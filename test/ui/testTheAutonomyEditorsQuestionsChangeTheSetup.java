@@ -979,8 +979,8 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     }
 
     /**
-     * An address no square carries is taken with no question and kept, and the run commands it (FR-326): a guard is
-     * kept by address, on the diagram or not.
+     * An address in range that no square carries is taken with no question and kept, and the run commands it (FR-326): a
+     * guard is kept by address, on the diagram or not.
      *
      * MUTATION: have By Address refuse an address no signal on the diagram carries, and this fails.
      */
@@ -989,13 +989,117 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     {
         TileKey station = aStationWithNoSignal();
 
-        assertTrue(carrying(1999, org.traincontrol.base.Accessory.accessoryDecoderType.MM2).isEmpty(),
-            "precondition: a square carries address 1999");
+        assertTrue(carrying(319, org.traincontrol.base.Accessory.accessoryDecoderType.MM2).isEmpty(),
+            "precondition: a square carries address 319");
 
-        assertEquals(pairBy(station, "1999", 1, 1), java.util.Collections.singletonList(I18n.t("autosetup.ui.promptSignalAddress")),
+        assertEquals(pairBy(station, "319", 1, 1), java.util.Collections.singletonList(I18n.t("autosetup.ui.promptSignalAddress")),
             "an address on no page brought a question");
-        assertEquals(saveAndReadBack().guards().protectingSignalNames().get(station), java.util.Collections.singletonList("Signal 1999"),
+        assertEquals(saveAndReadBack().guards().protectingSignalNames().get(station), java.util.Collections.singletonList("Signal 319"),
             "the guard typed by an address on no page was not kept, or is not commanded");
+    }
+
+    /**
+     * Addresses no decoder has (over 320 for MM2, which an address without DCC is, or over 2048 for DCC) are refused in
+     * one sentence giving both ranges, and the ones typed beside them that a decoder can have are kept (OB-650).
+     *
+     * MUTATION: in `EditorSignals.pairSignalsByAddress`, leave out the `isValidLogicalAddress` check.
+     */
+    @Test
+    public void testAnAddressNoDecoderHasIsRefusedWithTheRanges() throws Exception
+    {
+        TileKey station = aStationWithNoSignal();
+
+        List<String> asked = pairBy(station, "500, 320, 321 MM2, 2049 DCC, 2048 DCC, 99999", 2, 2);
+
+        assertEquals(saveAndReadBack().guards().protectingSignalNames().get(station),
+            java.util.Arrays.asList("Signal 320", "Signal 2048 DCC"), "the guards kept");
+        assertEquals(asked, java.util.Arrays.asList(I18n.t("autosetup.ui.promptSignalAddress"),
+            I18n.f("autosetup.ui.errorSignalAddressOutOfRange", "500, 321, 2049 DCC, 99999", 320, 2048)), "what was said");
+    }
+
+    /**
+     * A bare address on the diagram as DCC only is that signal's, so one over 320 is taken (OB-650).
+     *
+     * MUTATION: in `EditorSignals.pairSignalsByAddress`, check the address without asking whether `signal.square` is set.
+     */
+    @Test
+    public void testABareAddressOfADccSignalOnTheDiagramIsTaken() throws Exception
+    {
+        TileKey station = aStationWithNoSignal();
+        TileKey signal = aSignalOnThePage();
+        org.traincontrol.base.LayoutDiagramComponent square = session.getGraph().getTiles().get(signal);
+        int address = square.getAddress();
+        org.traincontrol.base.Accessory.accessoryDecoderType protocol = square.getProtocol();
+
+        square.setLogicalAddress(500, org.traincontrol.base.Accessory.accessoryDecoderType.DCC, false);
+        square.setProtocol(org.traincontrol.base.Accessory.accessoryDecoderType.DCC);
+
+        try
+        {
+            assertEquals(pairBy(station, "500", 1, 1), java.util.Collections.singletonList(
+                I18n.t("autosetup.ui.promptSignalAddress")), "the address of a DCC signal on the diagram was refused");
+            assertEquals(Components.onTheEventThread(() -> session.guards().protectingSignalNames().get(station)),
+                java.util.Collections.singletonList("Signal 500 DCC"), "the guard kept");
+        }
+        finally
+        {
+            square.setLogicalAddress(address, protocol, false);
+            square.setProtocol(protocol);
+        }
+    }
+
+    /**
+     * An address no decoder has that a setup already holds is still listed and can be taken off (OB-650).
+     *
+     * MUTATION: in `SetupGuards.getGuards`, leave out a guard whose address is out of range.
+     */
+    @Test
+    public void testAStoredAddressNoDecoderHasIsListedAndRemoved() throws Exception
+    {
+        TileKey station = aStationWithNoSignal();
+
+        assertNull(Components.onTheEventThread(() -> session.guards().addGuard(station, false,
+            session.guards().typedGuard(500, null))), "precondition: the setup holds no such guard");
+
+        final List<String> rows = new java.util.concurrent.CopyOnWriteArrayList<>();
+        final AbstractButton item = support.StationDoors.part(support.StationDoors.open(panel(), station),
+            "station.exitGuardChange", AbstractButton.class);
+        final String title = I18n.t("autosetup.ui.menuPairSignal");
+
+        // The window is modal: opened from a posted task, driven from this thread
+        javax.swing.SwingUtilities.invokeLater(item::doClick);
+
+        assertTrue(Components.waitFor(() -> guardWindow(title) != null, 10000), "the guard window did not open");
+
+        Components.onTheEventThread(() ->
+        {
+            javax.swing.JDialog window = guardWindow(title);
+            JList<?> list = Components.find(window, JList.class, null);
+
+            rows.add(String.valueOf(list.getModel().getElementAt(0)));
+            list.setSelectedIndex(0);
+            list.getActionMap().get("removeChosen").actionPerformed(new java.awt.event.ActionEvent(list,
+                java.awt.event.ActionEvent.ACTION_PERFORMED, ""));
+            rows.add(String.valueOf(list.getModel().getElementAt(0)));
+            Components.press(Components.withText(window, I18n.t("autosetup.ui.optionSignalsDone")));
+
+            return null;
+        });
+
+        assertEquals(rows, java.util.Arrays.asList(I18n.f("autosetup.ui.signalListEntryOffDiagram", "500"),
+            I18n.t("autosetup.ui.signalListEmpty")), "the guard list, before and after Remove");
+    }
+
+    /** The guard window up under this title, or null. */
+    private static javax.swing.JDialog guardWindow(String title)
+    {
+        for (java.awt.Window w : java.awt.Window.getWindows())
+        {
+            if (w instanceof javax.swing.JDialog && w.isShowing() && title.equals(((javax.swing.JDialog) w).getTitle())
+                && Components.find(w, JList.class, null) != null) return (javax.swing.JDialog) w;
+        }
+
+        return null;
     }
 
     /**
