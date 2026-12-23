@@ -10,7 +10,9 @@ every class with --whole) and says of each claim, a test method with its row:
 
     same         the same assertions in the same order, with the same values and messages
     varies       the baselines themselves differ here; the new record stays inside what they show, compared as a set:
-                 every assertion all of them ran is there, nothing of a new form, and no other count where they agree
+                 every assertion all of them ran is there, nothing of a new form, and no other count where they agree.
+                 A text that differs between baselines (a log or a random route in a message) counts by the part it
+                 has in common
     count        the same assertions, some more or less often (a loop's rows, or one of two alike dropped)
     order        the same assertions in another order
     message      only messages differ
@@ -38,6 +40,7 @@ import glob
 import os
 import re
 import sys
+import time
 
 for s in (sys.stdout, sys.stderr):
     s.reconfigure(encoding="utf-8", errors="replace")
@@ -46,6 +49,26 @@ GOOD = ("same", "varies", "accepted")
 KINDS = ("same", "varies", "accepted", "count", "order", "message", "guard lost", "differs", "missing", "new")
 
 Claim = collections.namedtuple("Claim", "status why seq guards")
+
+
+# What the recorder leaves in and differs from run to run
+VARIES = [(re.compile(a), b) for a, b in (
+    (r"20[2-9]\d-\d\d-\d\d[T _]\d\d[:.-]\d\d[:.-]\d\d([.,]\d+)?", "<time>"),
+    (r"(?<!\d)\d\d:\d\d:\d\d([.,]\d+)?(?!\d)", "<time>"),
+    (r"\d+(\.\d+)? s after\b", "# s after"),
+    (r"\d{14,}", "#"),
+    (r"(?<=\w)#[0-9a-f]{6,8}\b", "#"),
+    (r"(?<=<tmp>\\\\)(tc-sandbox-\w*?|tmp)[\w#]+", r"\1#"),
+    # a setting's key ends in a hash of the checkout's folder
+    (r"(?<=[A-Za-z])(?=[0-9a-f]*\d)[0-9a-f]{10}\b", "<folder>"),
+    (r"\b127\.\d+\.\d+\.\d+\b", "<local>"))]
+
+
+def tidy(text, day):
+    for a, b in VARIES:
+        text = a.sub(b, text)
+
+    return text.replace(day, "<today>")
 
 
 def load(folder, classes=None):
@@ -58,37 +81,39 @@ def load(folder, classes=None):
         sys.exit("no recording (*.rec) in " + folder)
 
     for path in files:
-        name = os.path.basename(path)[:-4]
+        jvm = os.path.basename(path)[:-4]
 
-        if classes is not None and re.sub(r"-\d+$", "", name) not in classes:
+        if classes is not None and re.sub(r"-\d+$", "", jvm) not in classes:
             continue
 
         texts, ended, here = {}, False, collections.defaultdict(dict)
+        day = time.strftime("%Y-%m-%d", time.localtime(os.path.getmtime(path)))
 
         with open(path, encoding="utf-8", errors="replace", newline="\n") as f:
             for line in f:
                 p = line.rstrip("\n").split("\t")
 
                 if p[0] == "D" and len(p) == 3:
-                    texts[p[1]] = p[2]
+                    texts[p[1]] = tidy(p[2], day)
                 elif p[0] == "T" and len(p) == 7:
                     seq = [(texts[i.split("*")[0]], int((i + "*1").split("*")[1])) for i in p[5].split()]
-                    claim = Claim(p[3], p[4], seq, frozenset(texts[i] for i in p[6].split()))
-                    key, n = p[2], 1
+                    claim = Claim(p[3], tidy(p[4], day), seq, frozenset(texts[i] for i in p[6].split()))
+                    name = key = tidy(p[2], day)
+                    n = 1
 
                     while key in here[p[1]]:
                         n += 1
-                        key = "%s #%d" % (p[2], n)
+                        key = "%s #%d" % (name, n)
 
                     if not (key.startswith("(") and not seq and not claim.guards and claim.status == "PASS"):
                         here[p[1]][key] = claim
                 elif p[0] == "X":
-                    broken.append("%s: the recorder failed on %s" % (name, p[1:]))
+                    broken.append("%s: the recorder failed on %s" % (jvm, p[1:]))
                 elif p[0] == "E":
                     ended = True
 
         if not ended:
-            broken.append(name + ": the recording stops before the run's end")
+            broken.append(jvm + ": the recording stops before the run's end")
 
         for cls, claims in here.items():
             found[cls].update(claims)
@@ -163,6 +188,75 @@ def against(old, new):
     return kind, detail + more
 
 
+def message(text):
+    return text.partition("  says=")[2]
+
+
+def ends(a, b):
+    """How much two texts share at their start and at their end."""
+    i, n = 0, min(len(a), len(b))
+
+    while i < n and a[i] == b[i]:
+        i += 1
+
+    j = 0
+
+    while j < n - i and a[-1 - j] == b[-1 - j]:
+        j += 1
+
+    return i, j
+
+
+def forms(a, b):
+    """What the texts only one of two baselines has are, with the part that varies taken out: functions of a text."""
+    found = {}
+    a, b = [t for t in a if t not in b], [t for t in b if t not in a]
+
+    for t in a:
+        kind, best = t.split("  ")[0], None
+
+        for u in b:
+            if u.split("  ")[0] != kind:
+                continue
+
+            x, y = shape(t), shape(u)
+
+            if without_message(x) != without_message(y) and message(x) == message(y):
+                score, form = 10000, (kind, None, message(x), "")
+            elif without_message(x) == without_message(y):
+                m, n = message(x), message(y)
+                i, k = ends(m, n)
+
+                # Enough in common to be the same sentence
+                if m != n and i + k < 12:
+                    continue
+
+                score, form = i + k + (20000 if m == n else 0), (kind, without_message(x), m[:i], m[len(m) - k:])
+            else:
+                continue
+
+            if best is None or score > best[0]:
+                best = score, form
+
+        if best:
+            found[best[1]] = t
+
+    return found
+
+
+def fits(text, form):
+    kind, values, start, end = form
+    said = message(shape(text))
+
+    if text.split("  ")[0] != kind:
+        return False
+
+    if values is None:
+        return said == start
+
+    return without_message(shape(text)) == values and len(said) >= len(start) + len(end) and said.startswith(start) and said.endswith(end)
+
+
 def within(olds, new):
     """(kind, detail lines) of a claim whose baselines differ from each other."""
     if new.status not in [o.status for o in olds]:
@@ -171,10 +265,18 @@ def within(olds, new):
     each = [counts(o) for o in olds]
     now = counts(new)
     always = [t for t in first_seen(olds[0]) if all(t in e for e in each)]
-    forms = {shape(t) for e in each for t in e}
+    known = {t for e in each for t in e}
+    shapes = {shape(t) for t in known}
+    shared = {}
 
+    for i in range(len(each)):
+        for e in each[i + 1:]:
+            shared.update(forms(each[i], e))
+
+    # A form every baseline shows must be there still
     gone = [t for t in always if t not in now]
-    added = [t for t in first_seen(new) if shape(t) not in forms]
+    gone += ["one like: " + t for f, t in shared.items() if all(any(fits(x, f) for x in e) for e in each) and not any(fits(x, f) for x in now)]
+    added = [t for t in first_seen(new) if t not in known and shape(t) not in shapes and not any(fits(t, f) for f in shared)]
     other = [t for t in always if t in now and len({e[t] for e in each}) == 1 and now[t] != each[0][t]]
     lost = sorted(frozenset.intersection(*[o.guards for o in olds]) - new.guards)
 
@@ -240,6 +342,7 @@ def judge(bases, new, moves=()):
     result = []
     new = dict(new)
     bases = [dict(b) for b in bases]
+    held = [{class_of(n) for n in b} for b in bases]
 
     for old_names, new_names in moves:
         wrong = [n for n in old_names if not any(n in b for b in bases)] + [n for n in new_names if n not in new]
@@ -262,7 +365,7 @@ def judge(bases, new, moves=()):
 
         if name in new:
             result.append((name, name) + verdict(olds, new.pop(name)))
-        elif len(olds) < len(bases):
+        elif len(olds) < sum(class_of(name) in h for h in held):
             result.append((name, "", "varies", ["not in every baseline either"]))
         else:
             result.append((name, "", "missing", ["%d assertions were checked" % sum(n for _, n in olds[0].seq)]))
