@@ -1355,24 +1355,9 @@ public class testMappingPagesAndLocomotiveDoors
         assertTrue(Components.waitFor(() -> Components.onTheEventThread(on::isShowing), WAIT),
             "precondition: the component to right-click is not on screen");
 
-        Components.onTheEventThread(() ->
-        {
-            long now = System.currentTimeMillis();
-
-            int x = at != null ? at.x : Math.max(1, on.getWidth() / 2);
-            int y = at != null ? at.y : Math.max(1, on.getHeight() / 2);
-
-            on.dispatchEvent(new MouseEvent(on, MouseEvent.MOUSE_PRESSED, now, InputEvent.BUTTON3_DOWN_MASK, x, y, 1,
-                false, MouseEvent.BUTTON3));
-            on.dispatchEvent(new MouseEvent(on, MouseEvent.MOUSE_RELEASED, now + 20, 0, x, y, 1, true,
-                MouseEvent.BUTTON3));
-
-            return null;
-        });
-
-        Components.settle();
-
-        JPopupMenu menu = Components.popupShowing();
+        // Clicked once more where AWT closes the menu as it opens (OB-514)
+        JPopupMenu menu = Mouse.rightClickAt(on, at != null ? at
+            : new java.awt.Point(Math.max(1, on.getWidth() / 2), Math.max(1, on.getHeight() / 2)), WAIT);
 
         assertNotNull(menu, "the right-click opened no menu");
 

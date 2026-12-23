@@ -276,10 +276,10 @@ public class testTheKeyboardPages
 
     /**
      * Copied mappings are pasted from the page they were copied on when an earlier page was deleted, and the question
-     * names that page (OB-646).  What was copied on the deleted page itself, a locomotive or the mappings, is let go.
+     * names that page (OB-646).  The deleted page's own mappings are let go; a locomotive copied there is still pasted.
      *
      * MUTATION: in `LocomotiveKeyboardPages.deleteCurrentLocMappingPage`, take out the line on `pageToCopy`; in
-     * `TrainControlUI.removePage`, take out the `clearCopyTarget()` line.
+     * `TrainControlUI.removePage`, call `clearCopyTarget()` where the page is the copied locomotive's.
      */
     @Test
     public void testCopiedMappingsFollowTheirPageAndGoWithIt() throws Exception
@@ -310,8 +310,40 @@ public class testTheKeyboardPages
         put(3, KeyEvent.VK_D, null);
         deleteThroughTheMenu(3);
 
-        assertFalse(ui.hasCopyTarget(), "a locomotive copied on the deleted page can still be pasted");
         assertFalse(ui.locMappingPages().pageCopied(), "the deleted page's mappings can still be pasted");
+
+        turnTo(1);
+        choose(KeyEvent.VK_W);
+        Keys.press(keyboard(), KeyEvent.VK_V, InputEvent.CTRL_DOWN_MASK);
+        Components.settle();
+
+        assertSame(onKey(1, KeyEvent.VK_W), more, "a locomotive copied on the deleted page is not pasted");
+    }
+
+    /**
+     * Control+X again on the key it emptied, as a held key repeats it, keeps the locomotive cut for Control+V (OB-639).
+     *
+     * MUTATION: in `TrainControlUI`'s key row "cut the button", take out the `buttonHasLocomotive` question.
+     */
+    @Test
+    public void testARepeatedCutKeepsTheLocomotiveCut() throws Exception
+    {
+        put(2, KeyEvent.VK_D, one);
+        turnTo(2);
+        choose(KeyEvent.VK_D);
+
+        for (int press = 1; press <= 2; press++)
+        {
+            Keys.press(keyboard(), KeyEvent.VK_X, InputEvent.CTRL_DOWN_MASK);
+            Components.settle();
+        }
+
+        assertNull(onKey(2, KeyEvent.VK_D), "precondition: Control+X left the locomotive on its key");
+
+        Keys.press(keyboard(), KeyEvent.VK_V, InputEvent.CTRL_DOWN_MASK);
+        Components.settle();
+
+        assertSame(onKey(2, KeyEvent.VK_D), one, "Control+V did not put the cut locomotive back");
     }
 
     /**

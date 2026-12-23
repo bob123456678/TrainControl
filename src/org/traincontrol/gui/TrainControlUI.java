@@ -1049,7 +1049,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
     /**
      * Takes page `number` out and stores the new count.  A copied locomotive and the chosen key follow their page
-     * (OB-646); a copy made on `number` is let go, and a key chosen on it is chosen on the page shown in its place.
+     * (OB-646); one copied on `number` can still be pasted, and a key chosen on it is chosen on the page in its place.
      */
     @Override
     public void removePage(int number)
@@ -1060,7 +1060,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         getPrefs().putInt(LOC_MAPPING_PAGES_PREF, this.numLocMappings);
 
-        if (this.copyTargetPage == number) clearCopyTarget();
+        if (this.copyTargetPage == number) this.copyTargetPage = 0;
         else if (this.copyTargetPage > number) this.copyTargetPage--;
 
         if (this.currentButtonlocMappingNumber > Math.min(number, this.numLocMappings)) this.currentButtonlocMappingNumber--;
@@ -13136,8 +13136,11 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                     key.ui.doPaste(key.ui.currentButton, true, false);
                 }
             });
-            row("cut the button", Held.CONTROL.on(KeyEvent.VK_X),
-                key -> key.ui.setCopyTarget(key.ui.currentButton, true));
+            row("cut the button", Held.CONTROL.on(KeyEvent.VK_X), key ->
+            {
+                // An empty key, as when Control+X repeats, leaves the locomotive cut before (OB-639)
+                if (key.ui.buttonHasLocomotive(key.ui.currentButton)) key.ui.setCopyTarget(key.ui.currentButton, true);
+            });
             // Autonomy's run doors (FR-200), Control alone: AltGr, which Windows reports as Control+Alt, types @ on Q.
             // What Start says in a message is said on screen, once per press; the rest only in the log.
             row("start autonomous operation", Held.CONTROL_ONLY.on(KeyEvent.VK_G), key ->

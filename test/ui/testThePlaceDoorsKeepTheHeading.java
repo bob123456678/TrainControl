@@ -268,10 +268,10 @@ public class testThePlaceDoorsKeepTheHeading
     }
 
     /**
-     * Control+X again over the square it emptied, as a held key repeats it, changes nothing: Control+V puts down the
-     * train cut, facing as it did, and not the selected locomotive (OB-639).
+     * Control+X again over the square it emptied, as a held key repeats it, or Delete there changes nothing: Control+V
+     * puts down the train cut, facing as it did, and not the selected locomotive (OB-639).
      *
-     * MUTATION: in `DiagramTrainKeys.takeOff`, take out the `cut && point.getCurrentLocomotive() == null` return.
+     * MUTATION: in `DiagramTrainKeys.takeOff`, take out the `!byMenu && point.getCurrentLocomotive() == null` return.
      */
     @Test
     public void testARepeatedCutKeepsTheTrainCut() throws Exception
@@ -286,6 +286,8 @@ public class testThePlaceDoorsKeepTheHeading
         {
             assertEquals(gesture(mainA, KeyEvent.VK_X), Boolean.TRUE, "Control+X number " + press + " was not taken");
         }
+
+        assertEquals(support.WindowRailway.keyOver(ui, mainA, KeyEvent.VK_DELETE, false), Boolean.TRUE, "Delete was not taken");
 
         assertNull(railway().getLocomotiveLocation(train), "precondition: Control+X left the train on the railway");
 

@@ -372,8 +372,8 @@ public final class DiagramTrainKeys
     {
         if (ui.refuseWhileARunHoldsTheSetup(ui.frame())) return true;
 
-        // Nothing to cut, as when the key repeats: the train cut before stays the one Control+V puts down (OB-639)
-        if (cut && point.getCurrentLocomotive() == null) return true;
+        // Nothing for the key to take, as when it repeats: the train cut before stays the one Control+V puts down (OB-639)
+        if (!byMenu && point.getCurrentLocomotive() == null) return true;
 
         if (!byMenu)
         {
