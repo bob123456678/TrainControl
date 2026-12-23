@@ -1451,37 +1451,115 @@ public class testAFailedDispatchSaysWhichKindItWas
      * A train that is not turned on a turning copy of its destination is moved to the copy it faces, but not one a program
      * deleted on the way (OB-633).
      *
-     * MUTATION: in `Journeys.executePathInternal`, restand it without asking who is at `arrived`.
+     * MUTATION: in `Journeys.executePathInternal`, restand it whatever `here` says.
      */
     @Test
     public void testATrainDeletedOnItsWayIsNotPutOnAnotherCopyOfItsDestination() throws Exception
     {
         for (boolean delete : new boolean[] {false, true})
         {
-            Two two = new Two("CP", delete ? 1854 : 1850);
+            Two two = aMayTurnSquare("CP", delete ? 1854 : 1850);
 
-            support.Settle.simulate(two.layout);
-            two.edge.getEnd().setReversing(true).setBlock("square");
-            two.layout.createPoint("CP_PLAIN", true, model.newFeedback(delete ? 1857 : 1853, null).getName())
-                .setBlock("square");
-            two.layout.createEdge(two.edge.getStart().getName(), "CP_PLAIN");
             two.hook((said, on) ->
             {
                 if (delete && said.equals("autolayout.infoPreArrivalSpeedForLocomotive")) two.layout.locDeleted(two.train);
             });
 
-            assertTrue(two.layout.journeys().executePath(two.path, two.train, 40, null, new Layout.ReversalPolicy()
-            {
-                @Override
-                public boolean shouldReverse(Locomotive loc, org.traincontrol.automation.Point at)
-                {
-                    return false;
-                }
-            }), "the train did not go " + tail());
+            assertTrue(two.layout.journeys().executePath(two.path, two.train, 40, null, answering(false)),
+                "the train did not go " + tail());
 
             assertEquals(two.on(two.train), delete ? Collections.<String>emptyList() : Collections.singletonList("CP_PLAIN"),
                 "where the train is, deleted " + delete);
         }
+    }
+
+    /**
+     * A train whose route passes its destination, a turning copy, on the way and is not turned at its end stands on the
+     * copy it faces, not nowhere: giving the route back clears the turning copy.
+     *
+     * MUTATION: in `Journeys.executePathInternal`, restand it only while it is at `arrived`.
+     */
+    @Test(dataProvider = "yesAndNo")
+    public void testARouteThroughItsOwnDestinationLeavesItsTrainThere(boolean atomic, int sensor) throws Exception
+    {
+        Two two = aMayTurnSquare("LP", 1880 + sensor);
+        List<Edge> way = two.way(1884 + sensor, 1);
+
+        two.layout.setAtomicRoutes(atomic);
+        two.layout.createEdge("LP_TO_ON", "LP_PLAIN");
+        way.add(two.layout.createEdge("LP_TO_ON", "LP_TO"));
+
+        assertTrue(two.layout.journeys().executePath(way, two.train, 40, null, answering(false)), "the train did not go "
+            + tail());
+        assertEquals(two.on(two.train), Collections.singletonList("LP_PLAIN"), "atomic " + atomic + ": where the train is");
+    }
+
+    /**
+     * A train a program deletes on its way, puts on its destination and sends on from there keeps its new trip's points
+     * when the first trip arrives, turned there or not (OB-633).
+     *
+     * MUTATION: in `Journeys.executePathInternal`, on either kind of copy, restand it whatever `here` says.
+     */
+    @Test(dataProvider = "yesAndNo")
+    public void testATrainSentOnFromItsDestinationIsNotMovedByItsFirstTrip(boolean turned, int sensor) throws Exception
+    {
+        Two two = aMayTurnSquare("SO", 1890 + sensor);
+        List<Edge> on = Collections.singletonList(two.onward("SO_NEXT", 1894 + sensor));
+        Boolean[] claimed = {null};
+        boolean forward = two.train.goingForward();
+
+        two.train.setReversible(true);
+        two.hook((said, at) ->
+        {
+            if (claimed[0] != null || !said.equals(ON_ITS_WAY)) return;
+
+            claimed[0] = false;
+            two.layout.locDeleted(two.train);
+            two.edge.getEnd().setLocomotive(two.train);
+            claimed[0] = two.layout.configureAndLockPath(on, two.train);
+        });
+
+        assertTrue(two.layout.journeys().executePath(two.path, two.train, 40, null, answering(turned)), "the train did not go "
+            + tail());
+        assertEquals(claimed[0], Boolean.TRUE, "precondition: whether the train was sent on " + tail());
+        assertEquals(two.train.goingForward() != forward, turned, "precondition: whether it was turned");
+        assertEquals(two.on(two.train), java.util.Arrays.asList("SO_NEXT", "SO_TO"), "turned " + turned
+            + ": the points its new trip holds");
+    }
+
+    /** Both answers, and a sensor of its own for each: 0 or 5. */
+    @DataProvider
+    public static Object[][] yesAndNo()
+    {
+        return new Object[][] {{true, 0}, {false, 5}};
+    }
+
+    /** Two trains whose shared station is the turning copy of a may-turn square, `name`_PLAIN the copy facing on. */
+    private static Two aMayTurnSquare(String name, int sensor) throws Exception
+    {
+        Two two = new Two(name, sensor);
+
+        support.Settle.simulate(two.layout);
+        two.edge.setEntrySide("S");
+        two.edge.getEnd().setReversing(true).setBlock("square").setCopyFacing("N");
+        two.layout.createPoint(name + "_PLAIN", true, model.newFeedback(sensor + 3, null).getName()).setBlock("square")
+            .setCopyFacing("S");
+        two.layout.createEdge(two.edge.getStart().getName(), name + "_PLAIN");
+
+        return two;
+    }
+
+    /** Answers every question whether to turn a train the same way. */
+    private static Layout.ReversalPolicy answering(boolean turn)
+    {
+        return new Layout.ReversalPolicy()
+        {
+            @Override
+            public boolean shouldReverse(Locomotive loc, org.traincontrol.automation.Point at)
+            {
+                return turn;
+            }
+        };
     }
 
     /** Waits for the latch, ten seconds at most. */

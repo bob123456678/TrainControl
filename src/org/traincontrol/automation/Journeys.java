@@ -1357,20 +1357,20 @@ public final class Journeys
 
         synchronized (owner.activeLocomotives)
         {
+            // Read before the unlock ends the trip: a train a program deleted on the way, sent again or not, is not
+            // this trip's to move (OB-633).
+            final boolean here = owner.trips.get(loc) == mine;
+
             owner.unlockPath(path, loc, mine);
 
             this.endTrip(loc, mine);
 
-            // Now the train may be moved onto the copy it faces: after the unlock, inside the monitor.  Not one a program
-            // deleted on the way (OB-633).
-            if (restandAfterUnlocking && arrived.getCurrentLocomotive() == loc)
-            {
-                standOnTheCopyItDidNotTurnOn(arrived, loc, path);
-            }
+            // Now the train may be moved onto the copy it faces: after the unlock, inside the monitor.
+            if (here && restandAfterUnlocking) standOnTheCopyItDidNotTurnOn(arrived, loc, path);
 
             // And a train that turned, onto the copy it now faces on from, here: a timetable never reaches the idle
             // drain.
-            else if (restandAfterTheTurn) standOnTheCopyItFacesAfterTheTurn(arrived, loc);
+            else if (here && restandAfterTheTurn) standOnTheCopyItFacesAfterTheTurn(arrived, loc);
 
             // Fire callbacks
             for (Layout.TriFunction<List<Edge>, Locomotive, Boolean, Void> callback : owner.callbacks.values())
