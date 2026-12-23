@@ -431,8 +431,8 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     Set<TileGraph.TileKey> clipboardCutSquares;
 
     /**
-     * The cut squares that held a tile, so `emptyCutOrigins` tells an undone cut from an outstanding one (an empty
-     * square is empty either way).
+     * The cut squares that held a tile, so `emptyCutOrigins` tells a cut pasted or drawn over from an outstanding one
+     * (an empty square is empty either way).
      */
     Set<TileGraph.TileKey> clipboardCutHadTiles;
 
@@ -509,12 +509,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         undoPoint.locomotiveRenamed(from, to);
 
         // And every undo snapshot, as restoring one writes and saves the page's point properties.
-        for (Map<String, Object> was : this.previousCaptions)
-        {
-            SetupRepairs.repairLocomotiveInPageSnapshot(was, from, to);
-        }
-
-        for (Map<String, Object> was : this.previousCaptionsRedo)
+        for (Map<String, Object> was : this.undoOps.snapshots())
         {
             SetupRepairs.repairLocomotiveInPageSnapshot(was, from, to);
         }
@@ -528,11 +523,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     {
         undoPoint.recordUpdated(locomotive, key, value);
 
-        List<Map<String, Object>> held = new ArrayList<>(this.previousCaptions);
-
-        held.addAll(this.previousCaptionsRedo);
-
-        for (Map<String, Object> was : held)
+        for (Map<String, Object> was : this.undoOps.snapshots())
         {
             SetupRepairs.updateRecordInPageSnapshot(was, locomotive, key, value);
         }
@@ -579,7 +570,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     /** Whether leaving must ask, in either mode: between pages the track's undo history was settled too. */
     private boolean hasUnsavedWork()
     {
-        return isAutonomyMode() ? hasUnsavedAutonomyWork() : !changingPage && canUndo();
+        return isAutonomyMode() ? hasUnsavedAutonomyWork() : !changingPage && (canUndo() || undoOps.stepLetGo);
     }
 
     /**
@@ -697,8 +688,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             this.paletteHeading = this.jLabel1.getText();
 
             buildPalette();
-
-            showDiagramSize();
 
         // The pointer, watched wherever it arrives; removed in dispose
             Toolkit.getDefaultToolkit().addAWTEventListener(this.pointerWatch, AWTEvent.MOUSE_EVENT_MASK);
@@ -2170,8 +2159,14 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
      */
     synchronized public void executeTool(LayoutLabel label)
     {
-        this.snapshotLayout();
+        // Control+X or Control+C over a blank square picked nothing up (OB-667)
+        if (this.lastComponent == null)
+        {
+            this.resetClipboard();
+            return;
+        }
 
+        this.snapshotLayout();
         this.selectionOps.execCopy(label, toolFlag == tool.MOVE);
         
         // Tile is on the main diagram- update borders
@@ -2687,13 +2682,13 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
                     layout.addComponent(lc, grid.getCoordinates(label)[0], grid.getCoordinates(label)[1]);
                     lc.setProtocol(addressPopup.getProtocol());
                     // A guard picked on this square follows its new address (FR-326), warned about at a switch's (D381)
-                    AutonomySession autonomy = parent.getAutonomySession();
-                    if (autonomy != null && !lc.isLink() && autonomy.guards().signalReaddressed(new TileGraph.TileKey(layout.getName(),
-                        grid.getCoordinates(label)[0], grid.getCoordinates(label)[1]), lc.getAddress(), lc.getProtocol()))
+                    TileGraph.TileKey at = new TileGraph.TileKey(layout.getName(), grid.getCoordinates(label)[0],
+                        grid.getCoordinates(label)[1]);
+                    if (!lc.isLink() && undoOps.tellTheSetup(autonomy -> autonomy.guards().signalReaddressed(at, lc.getAddress(),
+                        lc.getProtocol())))
                     {
-                        rememberAutonomy(autonomy);
-                        if (autonomy.guards().isSwitchAddress(new AutonomyCompanionStore.GuardSignal(lc.getAddress(), lc.getProtocol(),
-                            null)))
+                        if (parent.getAutonomySession().guards().isSwitchAddress(new AutonomyCompanionStore.GuardSignal(
+                            lc.getAddress(), lc.getProtocol(), null)))
                         {
                             JOptionPane.showMessageDialog(this, I18n.f("autosetup.ui.warnGuardFollowsASwitch", lc.getAddress()
                                 + Accessory.getProtocolStringForName(lc.getProtocol().name())));
@@ -3235,8 +3230,8 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         this.reshapeOps.shiftRight();
     }
 
-    /** Writes the page's size into the Diagram Size heading's tooltip, re-read after every grow and shrink. */
-    void showDiagramSize()
+    /** Writes the page's size into the Diagram Size heading's tooltip, with every drawing of the page. */
+    private void showDiagramSize()
     {
         if (this.diagramSize == null) return;
 
@@ -3396,10 +3391,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     /** Tells the setup every square of this page has gone, in one call (`forgetBuiltOver` says why). */
     private void forgetWholePage()
     {
-        AutonomySession autonomy = parent.getAutonomySession();
-
-        if (autonomy == null) return;
-
         List<TileGraph.TileKey> everywhere = new ArrayList<>();
 
         for (int x = 0; x < layout.getSx(); x++)
@@ -3410,7 +3401,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             }
         }
 
-        if (autonomy.forgetTiles(everywhere)) rememberAutonomy(autonomy);
+        this.undoOps.tellTheSetup(autonomy -> autonomy.forgetTiles(everywhere));
     }
     /**
      * Toggles the display of text
@@ -3525,6 +3516,8 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
                 this.ExtLayoutPanel,
                 this,
                 true, parent);
+
+            showDiagramSize();
 
             // A new panel, so it is told whether a drag picks
             this.showWhetherADragPicks();
@@ -3945,8 +3938,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         // Nobody points at the old page now (OB-198).
         autonomyHover = null;
 
-        final boolean unsaved = hasUnsavedWork();
-
         if (!settleUnsavedWork(pageAction != null
             ? "layout.ui.confirmPageActionWithUnsavedWork" : "layout.ui.confirmSwitchWithUnsavedWork")) return;
 
@@ -3978,10 +3969,13 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             return;
         }
 
-        // Both halves of the edit, or neither, but not what Save has just written (OB-663).  Asked nothing puts back too:
-        // the undo history is capped, so with all of it undone the setup may still differ.
-        if (unsaved && !this.settledByDiscarding) undoPoint.forget();
-        else undoPoint.undoAutonomyEdits();
+        // Both halves of the edit, or neither, but not what Save has just written (OB-663)
+        if (this.settledByDiscarding) undoPoint.undoAutonomyEdits();
+        else undoPoint.forget();
+
+        // The names, trains and homes of a cut group built over are free to give away in the setup, and a
+        // page action may rename or delete the page they are kept for (OB-665)
+        if (this.settledByDiscarding || autonomy || pageAction != null) this.undoOps.waiting = null;
 
         changingPage = true;
 
@@ -4112,6 +4106,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             // The undo history goes with the page: its snapshots name no page, and describe files since re-read.
             this.previousLayoutComponents.clear();
             this.previousLayoutComponentsRedo.clear();
+            this.undoOps.stepLetGo = false;
 
             this.layout = arriving;
 
@@ -4219,6 +4214,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             this.previousLayoutComponentsRedo.clear();
             this.previousCaptions.clear();
             this.previousCaptionsRedo.clear();
+            this.undoOps.stepLetGo = false;
 
             return true;
         }

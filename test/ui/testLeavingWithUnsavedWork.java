@@ -12,10 +12,14 @@ import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
+import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomy.AutonomyMenu;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
@@ -1473,7 +1477,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
             final java.util.Set<String> parts = new java.util.TreeSet<>();
 
             shared.toMap().forEach((key, part) -> parts.add(key + "=" + (part instanceof Map ? new java.util.TreeMap<>((Map<?, ?>) part)
-                : part)));
+                : part instanceof List ? new java.util.TreeSet<>((List<?>) part) : part)));
             for (String key : points.keySet()) if (points.getJSONObject(key).length() > 0) parts.add(key + "=" + points.get(key));
             ui.whereTheTrainsAre().forEach((train, at) -> parts.add(train + " on " + (at == null ? null : at[3])));
 
@@ -1558,18 +1562,31 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         assertEquals(String.join("; ", faults), "", "on the way to another page");
     }
 
+    @org.testng.annotations.DataProvider(name = "waysOutOfMoreEditsThanUndoHolds")
+    public static Object[][] waysOutOfMoreEditsThanUndoHolds()
+    {
+        return new Object[][] {{"exit", "Discard"}, {"exit", "Save"}, {"switch", "Discard"}, {"switch", "Save"},
+            {"exit", "Save, then refused"}, {"Cancel", "Yes"}};
+    }
+
     /**
-     * More edits than the track editor can undo, all of it undone: nothing is asked on the way to another page, and the
-     * first edit's station, which Undo no longer reaches, is back with its track.
+     * More edits than the track editor can undo, all of it undone, leave the first edit: the deleted square of a station
+     * with a train.  Every way out asks once, stays where told to, and leaves page and setup alike on disk: both with the
+     * station, or after a Save both without, and then nothing more to ask (OB-652, OB-664).
      *
-     * MUTATION: in `leaveFor`, call `undoAutonomyEdits` after a Discard only.
+     * MUTATION: in `LayoutEditorUndo.snapshotLayout`, leave `stepLetGo` alone, and all fail; keep it in
+     * `saveBeforeLeaving`, and "then refused" does; in `arriveAt`, and "switch" does.
      */
-    @Test(timeOut = 200000)
-    public void testAStationUndoNoLongerReachesComesBackWithItsTrack() throws Exception
+    @Test(timeOut = 200000, dataProvider = "waysOutOfMoreEditsThanUndoHolds")
+    public void testAnEditPastUndoingIsStillAskedAbout(String way, String answer) throws Exception
     {
         final TileKey held = aTrainStands(ui.getAutonomySession());
         final Watched editor = editPage(MAIN, false);
+        final String train = ui.getAutonomySession().trains().getLocomotiveNameAt(held);
+        final String track = ".id=0x" + Integer.toHexString(held.getY() * 256 + held.getX()) + "\n";
+        final String question = I18n.t("layout.ui.confirmSwitchWithUnsavedWork");
 
+        assertTrue(textOf(pageFile(MAIN)).contains(track), "precondition: no square " + track + " in the page file");
         deleteTheSquare(editor, held);
         for (int i = 0; i < LayoutEditor.MAX_UNDO_HISTORY; i++) turnASquare(editor);
         for (int i = 0; i < LayoutEditor.MAX_UNDO_HISTORY; i++) SwingUtilities.invokeAndWait(editor.window::undo);
@@ -1577,14 +1594,262 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         assertFalse(Components.onTheEventThread(editor.window::canUndo), "precondition: there is more to undo");
         assertFalse(ui.getAutonomySession().getStore().isStation(held), "precondition: Undo brought the station back");
 
-        SwingUtilities.invokeAndWait(() -> leaveForAnotherPage(editor));
-        assertTrue(Components.waitFor(() -> editor.shows(anotherPage()), 15000), "the other page did not open");
-        Components.settle();
+        // Stay first: the question is the only thing that comes of it
+        try (Answering answering = Answering.start(pressing(way.equals("Cancel") ? I18n.t("layout.ui.confirmExitWithoutSaving")
+            : question, I18n.t(way.equals("Cancel") ? "ui.no" : "layout.ui.switchCancel"))))
+        {
+            if (way.equals("exit")) assertEquals(exitingWith(() -> { closeTheMainWindow(); return null; }).exits(),
+                Collections.emptyList(), "TrainControl closed: " + answering.asked());
+            else if (way.equals("switch")) SwingUtilities.invokeAndWait(() -> leaveForAnotherPage(editor));
+            else Components.press(Components.withText(editor.window, I18n.t("ui.cancel")));
 
-        assertNotNull(model.getLayout(MAIN).getComponent(held.getX(), held.getY()), "precondition: the track is not back");
-        assertTrue(ui.getAutonomySession().getStore().isStation(held), "the track is back without its station");
+            answering.awaitAsked(1, 10000);
+            Components.settle();
+            assertEquals(answering.asked().size(), 1, "asked on the way out: " + answering.asked());
+        }
 
+        editor.wasNeverClosed();
+        assertTrue(editor.shows(MAIN), "the editor left the page: " + titles());
+        assertNull(Components.onTheEventThread(() -> editor.window.getMarklinLayout().getComponent(held.getX(), held.getY())),
+            "staying brought the deleted square back");
+
+        if (!way.equals("Cancel")) try (Answering answering = Answering.start(pressing(question,
+            I18n.t("layout.ui.switch" + answer.split(",")[0]))))
+        {
+            if (answer.endsWith("refused")) assertEquals(Components.onTheEventThread(editor.window::maySettleBeforeExit),
+                Boolean.TRUE, "Save did not let the exit go on");
+            else if (way.equals("exit")) assertEquals(exitingWith(() -> { closeTheMainWindow(); return null; }).exits(),
+                Collections.singletonList(0), "TrainControl did not close: " + answering.asked());
+            else if (way.equals("switch"))
+            {
+                SwingUtilities.invokeAndWait(() -> leaveForAnotherPage(editor));
+                assertTrue(Components.waitFor(() -> editor.shows(anotherPage()), 15000), "the other page did not open");
+            }
+        }
+
+        // Closing asks only on the way that has not settled the edit
+        if (editor.window.isDisplayable()) assertEquals(support.WindowRailway.closeEditor(ui, editor.window),
+            way.equals("Cancel") ? 1 : 0, "questions as the editor closed");
+
+        final boolean saved = answer.startsWith("Save");
+        final AutonomySession disk = new AutonomySession(sandbox.getFolder());
+
+        disk.open(support.LayoutSandbox.wiredPages(model));
+        assertEquals(textOf(pageFile(MAIN)).contains(track), !saved, "the square is in the page file");
+        assertEquals(disk.getStore().isStation(held), !saved, "the station is in the setup on disk");
+        assertEquals(disk.trains().getLocomotiveNameAt(held), saved ? null : train, "the train there on disk");
+    }
+
+    private static String textOf(File file) throws Exception
+    {
+        return new String(java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8)
+            .replace("\r", "");
+    }
+
+    /**
+     * The last row and column deleted, the page made smaller, and both undone: nothing is asked on any way out, and the
+     * page file and the whole setup are as they were on disk, with the caption that stood in that column (OB-670).
+     *
+     * MUTATION: leave `resize` out of `LayoutEditorUndo.show`.
+     */
+    @Test(timeOut = 200000)
+    public void testASmallerPageUndoneLeavesNothingBehind() throws Exception
+    {
+        final AutonomySession session = ui.getAutonomySession();
+        final TileKey held = aTrainStands(session);
+        final int right = model.getLayout(MAIN).getSx() - 1;
+        int blank = 0;
+
+        while (model.getLayout(MAIN).getComponent(right, blank) != null) blank++;
+
+        final TileKey caption = new TileKey(MAIN, right, blank);
+        SwingUtilities.invokeAndWait(() -> { session.getStore().setCaption(caption, held); session.saveQuietly(); });
+
+        final String page = textOf(pageFile(MAIN));
+        java.util.Set<String> setup = null;
+
+        // The first round edits nothing: the setup is then as any visit leaves it
+        for (String way : new String[] {"untouched switch", "switch", "Cancel", "exit"})
+        {
+            final Watched editor = editPage(MAIN, false);
+
+            if (setup != null) SwingUtilities.invokeAndWait(() ->
+            {
+                editor.window.selectRow(editor.window.getMarklinLayout().getSy() - 1);
+                editor.window.selectColumn(right);
+                editor.window.deleteSelection();
+                editor.window.shrinkEdges();
+            });
+            Components.settle();
+            if (setup != null) assertEquals(editor.window.getMarklinLayout().getSx(), right, "precondition: the page is no smaller");
+
+            while (Components.onTheEventThread(editor.window::canUndo)) SwingUtilities.invokeAndWait(editor.window::undo);
+
+            try (Answering answering = Answering.start(message -> null))
+            {
+                if (way.endsWith("switch"))
+                {
+                    SwingUtilities.invokeAndWait(() -> leaveForAnotherPage(editor));
+                    assertTrue(Components.waitFor(() -> editor.shows(anotherPage()), 15000), "the other page did not open");
+                }
+
+                if (way.equals("exit")) assertEquals(exitingWith(() -> { closeTheMainWindow(); return null; }).exits(),
+                    Collections.singletonList(0), "TrainControl did not close: " + answering.asked());
+                else support.WindowRailway.closeEditor(ui, editor.window);
+
+                assertEquals(answering.asked(), Collections.emptyList(), "asked with everything undone: " + way);
+            }
+
+            final AutonomySession disk = new AutonomySession(sandbox.getFolder());
+
+            disk.open(support.LayoutSandbox.wiredPages(model));
+            assertEquals(textOf(pageFile(MAIN)), page, "the page file after " + way);
+            assertEquals(disk.getStore().getCaptions().get(caption), held, "the caption on disk after " + way);
+            if (setup != null) assertEquals(setupAndTrains(), setup, "the setup after " + way);
+            setup = setupAndTrains();
+        }
+    }
+
+    /**
+     * A cut station a drag has built over keeps its setup for the paste while another page is shown, and only its own page
+     * gets it.  Discarded, or with the setup opened between, where its name and train can go to another station, or its
+     * page renamed, it is pasted bare: no name and no train is ever in two places, and the setup names no square off the
+     * page, even where it is newer than the railway, and none of the page's old name (OB-665).
+     *
+     * MUTATION: in `LayoutEditorSelection.emptyCutOrigins`, take every square off the page, or leave `waiting` out of
+     * `LayoutEditorUndo.snapshots` (fails the first row); in `LayoutEditor.leaveFor`, keep what is waiting (the others but
+     * the newer setup's; for the rename, where `pageAction` is set); in `RunningLayoutSync.recordTheTrainsNotPutBack`,
+     * record a train off the page too (the newer setup's).
+     */
+    @Test(dataProvider = "waysToLeaveACutStation", timeOut = 200000)
+    public void testACutStationBuiltOverWaitsForItsOwnPage(String answer, String way, boolean carried) throws Exception
+    {
+        final AutonomySession session = ui.getAutonomySession();
+        final AutonomyCompanionStore store = session.getStore();
+        final TileKey held = aTrainStands(session);
+        final String name = store.getPointName(held), train = session.trains().getLocomotiveNameAt(held);
+        final TileKey other = store.getNamedTiles().stream().filter(tile -> !tile.equals(held)).findFirst().get();
+        final LayoutDiagramComponent over = model.getLayout(MAIN).getAll().stream().filter(piece -> store.getPointName(
+            new TileKey(MAIN, piece.getX(), piece.getY())) == null).findFirst().get();
+        final int[] blank = blankOn(MAIN), away = blankOn(anotherPage());
+        final String page = way.equals("rename") ? "Another name" : MAIN;
+
+        SwingUtilities.invokeAndWait(() -> store.setBlockingPoints(other, java.util.Arrays.asList(held,
+            new TileKey(MAIN, over.getX(), over.getY()))));
+
+        final Watched editor = editPage(MAIN, false);
+
+        try (Answering answering = Answering.start(message -> message.startsWith(I18n.t("layout.ui.confirmSwitchWithUnsavedWork"))
+            || message.equals(I18n.t("layout.ui.confirmPageActionWithUnsavedWork")) ? Answering.press(I18n.t(answer))
+            : Answering.type(page)))
+        {
+            SwingUtilities.invokeAndWait(() ->
+            {
+                if (way.equals("newer")) ui.setupNewerThanTheRailway(true);
+                editor.window.clearSelection();
+                editor.window.getSelection().add(held.getX(), held.getY());
+                editor.window.cutSelection();
+                editor.window.getSelection().add(over.getX(), over.getY());
+                editor.window.moveSelection(held.getX() - over.getX(), held.getY() - over.getY());
+            });
+            assertNull(store.getPointName(held), "precondition: the station was not built over");
+
+            // A new name for the train reaches what is waiting too
+            SwingUtilities.invokeAndWait(() -> model.renameLoc(train, "Renamed"));
+
+            if (way.equals("rename"))
+            {
+                SwingUtilities.invokeLater(() -> ui.renamePageFromTheEditor(editor.window));
+                assertTrue(Components.waitFor(() -> editor.shows(page), 15000), "not renamed: " + answering.asked());
+            }
+            else if (way.equals("setup"))
+            {
+                SwingUtilities.invokeAndWait(() -> Reflect.call(LayoutEditor.class, editor.window, "leaveFor", MAIN, true));
+                assertTrue(Components.waitFor(editor.window::isAutonomyMode, 15000), "the setup did not open");
+                SwingUtilities.invokeAndWait(() ->
+                {
+                    ui.getAutonomySession().getStore().setPointName(other, name);
+                    ui.getAutonomySession().saveQuietly();
+                });
+            }
+            else
+            {
+                SwingUtilities.invokeAndWait(() -> leaveForAnotherPage(editor));
+                assertTrue(Components.waitFor(() -> editor.shows(anotherPage()), 15000), "the other page did not open");
+                Components.settle();
+                assertFalse(theSetupSays("\\n:-"), "a square off the page in the setup");
+                SwingUtilities.invokeAndWait(() -> editor.window.pasteSelection(away[0], away[1]));
+                assertNull(ui.getAutonomySession().getStore().getPointName(new TileKey(anotherPage(), away[0], away[1])),
+                    "carried to another page");
+            }
+
+            if (page.equals(MAIN)) SwingUtilities.invokeAndWait(() ->
+                Reflect.call(LayoutEditor.class, editor.window, "leaveFor", MAIN, false));
+            assertTrue(Components.waitFor(() -> editor.shows(page) && !editor.window.isAutonomyMode(), 15000), "no way back");
+            SwingUtilities.invokeAndWait(() -> editor.window.pasteSelection(blank[0], blank[1]));
+        }
+
+        final TileKey pasted = new TileKey(page, blank[0], blank[1]);
+        final AutonomyCompanionStore now = ui.getAutonomySession().getStore();
+
+        assertNotNull(model.getLayout(page).getComponent(blank[0], blank[1]), "precondition: nothing was pasted");
+        assertEquals(now.getPointName(pasted), carried ? name : null, "the name pasted");
+        assertEquals(ui.getAutonomySession().trains().getLocomotiveNameAt(pasted), carried ? "Renamed" : null, "the train pasted");
+        assertEquals(now.getNamedTiles().stream().filter(tile -> name.equals(now.getPointName(tile))).count(), page.equals(MAIN) ? 1L : 0L,
+            "named " + name);
+        assertEquals(theSetupSays(MAIN + ":"), page.equals(MAIN), "squares of " + MAIN + " in the setup");
         support.WindowRailway.closeEditor(ui, editor.window);
+    }
+
+    /** Whether these words are anywhere in the setup in memory, as it would be written. */
+    private boolean theSetupSays(String words)
+    {
+        return Components.onTheEventThread(() -> ui.getAutonomySession().edits().snapshotSetup().toString().contains(words));
+    }
+
+    @DataProvider(name = "waysToLeaveACutStation")
+    public static Object[][] waysToLeaveACutStation()
+    {
+        return new Object[][] {{"layout.ui.switchSave", "page", true}, {"layout.ui.switchDiscard", "page", false},
+            {"layout.ui.switchSave", "setup", false}, {"layout.ui.switchSave", "rename", false},
+            {"layout.ui.switchSave", "newer", true}};
+    }
+
+    /** A square of a page with nothing on it. */
+    private int[] blankOn(String page)
+    {
+        for (int y = 0; y < model.getLayout(page).getSy(); y++) for (int x = 0; x < model.getLayout(page).getSx(); x++)
+        {
+            if (model.getLayout(page).getComponent(x, y) == null) return new int[] {x, y};
+        }
+
+        throw new AssertionError("no blank square on " + page);
+    }
+
+    /**
+     * As many edits as Undo holds can all be undone after a Redo too: the first edit's station is back, and closing the
+     * editor asks nothing (OB-664).
+     *
+     * MUTATION: in `LayoutEditorUndo.redo`, let the oldest step go at `MAX_UNDO_HISTORY`, or set `stepLetGo`.
+     */
+    @Test(timeOut = 200000)
+    public void testARedoLosesNoStepToUndo() throws Exception
+    {
+        final TileKey held = aTrainStands(ui.getAutonomySession());
+        final Watched editor = editPage(MAIN, false);
+
+        deleteTheSquare(editor, held);
+        for (int i = 1; i < LayoutEditor.MAX_UNDO_HISTORY; i++) turnASquare(editor);
+
+        SwingUtilities.invokeAndWait(editor.window::undo);
+        SwingUtilities.invokeAndWait(editor.window::redo);
+        for (int i = 0; i < LayoutEditor.MAX_UNDO_HISTORY; i++) SwingUtilities.invokeAndWait(editor.window::undo);
+
+        assertFalse(Components.onTheEventThread(editor.window::canUndo), "there is more to undo");
+        assertNotNull(Components.onTheEventThread(() -> editor.window.getMarklinLayout().getComponent(held.getX(), held.getY())),
+            "Undo did not reach the first edit");
+        assertTrue(ui.getAutonomySession().getStore().isStation(held), "the track is back without its station");
+        assertEquals(support.WindowRailway.closeEditor(ui, editor.window), 0, "asked with everything undone");
     }
 
     /**

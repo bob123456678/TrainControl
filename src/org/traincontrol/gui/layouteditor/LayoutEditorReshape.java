@@ -3,7 +3,6 @@ package org.traincontrol.gui.layouteditor;
 import javax.swing.JOptionPane;
 import org.traincontrol.gui.layout.LayoutGrid;
 import org.traincontrol.util.I18n;
-import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph;
 import java.util.Map;
 
@@ -51,11 +50,7 @@ final class LayoutEditorReshape
         return true;
     }
 
-    /**
-     * Whether shiftLeft would do anything.  Public because the menu asks it before offering the item and the method
-     * asks it before acting: ONE predicate, so the two cannot drift.  False on the edge, where there is no column to
-     * its right to move left into.
-     */
+    /** Whether shiftLeft would do anything, asked as canShiftUp is.  False on the edge, with no column to its right. */
     boolean canShiftLeft()
     {
         return !(this.editor.lastHoveredX < 0 || this.editor.lastHoveredX > this.editor.layout.getSx() - 2);
@@ -159,17 +154,8 @@ final class LayoutEditorReshape
 
                 shift.at(hovered);
 
-                this.editor.undoOps.moved(moving);
-
-                // And applied after, so the graph is rebuilt from a diagram that has already moved.
-                AutonomySession autonomy = this.editor.parent.getAutonomySession();
-
-                if (autonomy != null)
-                {
-                    autonomy.moveTiles(moving);
-
-                    this.editor.rememberAutonomy(autonomy);
-                }
+                // Applied after, so the graph is rebuilt from a diagram that has already moved.
+                this.editor.undoOps.moveTiles(moving, null);
 
                 this.editor.refreshGrid();
             }
@@ -232,10 +218,7 @@ final class LayoutEditorReshape
         {
             this.editor.layout.addRowsAndColumns(1, 1);
 
-            this.editor.showDiagramSize();
-
-            // The picked squares are let go of: a selection that outlived a resize would name coordinates by number,
-            // and after a SHRINK some of those are off the diagram.  Growing does the same so the two behave alike.
+            // The picked squares are let go of, as after a shrink, where some are off the diagram.
             this.editor.clearSelection();
 
             this.editor.refreshGrid();
@@ -248,31 +231,27 @@ final class LayoutEditorReshape
     }
 
     /**
-     * Drops any caption sitting on the row and column a shrink is about to remove.
+     * Drops any caption sitting outside the size a shrink is about to give the page.
      *
      * Called before trimEdges, while those squares still exist to be named.
      */
-    private void forgetCaptionsOnTrimmedEdge()
+    private void forgetCaptionsOnTrimmedEdge(int columns, int rows)
     {
-        AutonomySession autonomy = this.editor.parent.getAutonomySession();
-
-        if (autonomy == null) return;
-
-        boolean changed = false;
-
-        for (int y = 0; y < this.editor.layout.getSy(); y++)
+        this.editor.undoOps.tellTheSetup(autonomy ->
         {
-            changed |= autonomy.captions().forgetCaptionsAt(new TileGraph.TileKey(
-                this.editor.layout.getName(), this.editor.layout.getSx() - 1, y));
-        }
+            boolean changed = false;
 
-        for (int x = 0; x < this.editor.layout.getSx(); x++)
-        {
-            changed |= autonomy.captions().forgetCaptionsAt(new TileGraph.TileKey(
-                this.editor.layout.getName(), x, this.editor.layout.getSy() - 1));
-        }
+            for (int x = 0; x < this.editor.layout.getSx(); x++)
+            {
+                for (int y = x < columns ? rows : 0; y < this.editor.layout.getSy(); y++)
+                {
+                    changed |= autonomy.captions().forgetCaptionsAt(new TileGraph.TileKey(
+                        this.editor.layout.getName(), x, y));
+                }
+            }
 
-        if (changed) this.editor.rememberAutonomy(autonomy);
+            return changed;
+        });
     }
 
     /**
@@ -289,6 +268,12 @@ final class LayoutEditorReshape
             return;
         }
 
+        // `LayoutEditor.drawGrid` grows a page below the smallest size back to it (OB-671)
+        int columns = Math.max(this.editor.layout.getSx() - 1, LayoutEditor.DEFAULT_NEW_SIZE_COLS);
+        int rows = Math.max(this.editor.layout.getSy() - 1, LayoutEditor.DEFAULT_NEW_SIZE_ROWS);
+
+        if (columns >= this.editor.layout.getSx() && rows >= this.editor.layout.getSy()) return;
+
         this.editor.snapshotLayout();
 
         try
@@ -296,11 +281,9 @@ final class LayoutEditorReshape
             // The edge may hold a caption even when it holds no track: edgesAreEmpty looks at the grid.  Forgotten
             // rather than refused: the caption is where a name is DRAWN, not the name, so the station keeps its name
             // and the user is offered the caption again.
-            forgetCaptionsOnTrimmedEdge();
+            forgetCaptionsOnTrimmedEdge(columns, rows);
 
             this.editor.layout.trimEdges();
-
-            this.editor.showDiagramSize();
 
             this.editor.clearSelection();
 

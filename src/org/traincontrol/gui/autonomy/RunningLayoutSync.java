@@ -374,7 +374,8 @@ public final class RunningLayoutSync
             org.traincontrol.automationui.TileGraph.TileKey square = was == null || was.length < 4 || was[3] == null
                 ? null : org.traincontrol.automationui.AutonomyCompanionStore.parseTileKey(was[3]);
 
-            if (setup == null || square == null) continue;
+            // Off the page, it waits in the track editor for its station's paste (OB-665)
+            if (setup == null || square == null || square.getX() < 0) continue;
 
             setup.trains().placeLocomotive(square, train);
 

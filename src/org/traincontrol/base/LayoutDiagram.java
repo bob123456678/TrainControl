@@ -876,25 +876,21 @@ public class LayoutDiagram
      */
     synchronized public void trimEdges() throws IOException
     {
-        if (!edgesAreEmpty()) return;
+        if (edgesAreEmpty()) resize(sx - 1, sy - 1);
+    }
 
-        // The rightmost column
-        grid.remove(sx - 1);
-        sx -= 1;
+    /**
+     * Cuts or grows the page to this size.  Only at the right and the bottom, so nothing MOVES: every coordinate stored
+     * about this page (stations, signal pairings, arrival restrictions, captions) still means the same square.
+     */
+    synchronized public void resize(int columns, int rows) throws IOException
+    {
+        while (sx > columns) grid.remove(--sx);
 
-        // The bottom row
-        for (List<LayoutDiagramComponent> col : grid)
-        {
-            col.remove(col.size() - 1);
-        }
+        for (List<LayoutDiagramComponent> col : grid) while (col.size() > rows) col.remove(col.size() - 1);
 
-        sy -= 1;
-
-        // Nothing MOVES.  Removing only the far edges leaves every remaining square where it was,
-        // which is what keeps every coordinate anything else has stored about this page - stations,
-        // signal pairings, arrival restrictions, captions - pointing at the same square it did before.
-        maxx = sx - 1;
-        maxy = sy - 1;
+        sy = Math.min(sy, rows);
+        addRowsAndColumns(rows - sy, columns - sx);
 
         checkBounds();
     }

@@ -1426,6 +1426,7 @@ public class testTheTrackEditorByHand
             {"a group, Shift Right", 12, 9, "pick 7,3, pick 8,3, cut, shiftRight 1,6, paste 12,9"},
             {"a group, the shift undone", 12, 9, "pick 7,3, pick 8,3, cut, shiftDown 0,1, undo, paste 12,9"},
             {"a group, the shift redone", 12, 9, "pick 7,3, pick 8,3, cut, shiftDown 0,1, undo, redo, paste 12,9"},
+            {"a group, its cut redone", 12, 9, "pick 7,3, pick 8,3, cut, undo, redo, paste 12,9"},
             {"a group, its paste undone", 12, 9, "pick 7,3, pick 8,3, cut, paste 10,9, undo, paste 12,9"},
         }));
 
@@ -1439,6 +1440,149 @@ public class testTheTrackEditorByHand
         }
 
         return rows.toArray(new Object[0][]);
+    }
+
+    /**
+     * A cut group whose squares a shift or a drag took away before the paste takes all the setup says of it along, as if it
+     * had been pasted first: the page and the whole setup are the same either way, with what is on other squares about it.
+     * The setup never holds a square off the page, in memory or on disk; undoing all of it gives the start back, and redoing
+     * all of it the end (OB-665).
+     *
+     * MUTATION: in `LayoutEditorUndo.moveTiles`, put nothing off the page in the setup, and all fail; keep the `waiting` of
+     * an undone step in `show`, and the rows that undo do; leave `deletePage` out of `tellTheSetup`, and all do.
+     */
+    @Test(dataProvider = "cutGroupsTheTrackMovesOver")
+    public void testACutGroupBuiltOverIsPastedWithItsSetup(String pastedFirst, String steps) throws Exception
+    {
+        final TileKey main = new TileKey(PAGE, 7, 3), branch = new TileKey(PAGE, 6, 2);
+        final String cut = pastedFirst.contains("6,2") ? "pick 5,2, pick 6,2, pick 7,2, cut, " : "pick 7,3, pick 8,3, cut, ";
+        LayoutEditor editor = open();
+
+        try
+        {
+            for (TileKey station : new TileKey[] {main, branch})
+            {
+                TileKey other = station == main ? branch : main;
+
+                inTheSetup(setup ->
+                {
+                    setup.setTileLength(station, station.getX() * 11);
+                    setup.setCaption(new TileKey(PAGE, station.getX() + 3, 0), station);
+                    setup.setBarredArrivals(station, java.util.Collections.singleton(org.traincontrol.automationui.TilePorts.Side.E));
+                    setup.setBlockingPoints(station, Arrays.asList(new TileKey(PAGE, 3, 3), other));
+                    setup.setProtectingSignals(station, Arrays.asList(new TileKey(PAGE, 5, 3), other));
+                    setup.getConfiguration("Main").getJSONObject("points").put(station.toString(), new org.json.JSONObject(
+                        "{\"priority\": 4, \"home\": \"Test\", \"loc\": {\"name\": \"Test\"}, \"facing\": \"W\"}"));
+                });
+            }
+
+            java.util.Map<String, Object> start = pageAndSetup(editor);
+
+            play(editor, (cut + pastedFirst).replace("6,2: ", "").split(", "));
+            java.util.Map<String, Object> end = pageAndSetup(editor);
+            assertNotEquals(end, start, "precondition: nothing changed");
+
+            key(editor, KeyEvent.VK_ESCAPE, false);
+            while (editor.canUndo()) play(editor, "undo");
+            assertEquals(pageAndSetup(editor), start, "undone the first time");
+
+            for (String step : (cut + steps).split(", "))
+            {
+                play(editor, step);
+                pageAndSetup(editor);
+            }
+
+            assertEquals(pageAndSetup(editor), end, "pasted after: " + steps);
+
+            int undone = 0;
+            for (; editor.canUndo(); undone++) play(editor, "undo");
+            assertEquals(pageAndSetup(editor), start, "all undone");
+
+            while (undone-- > 0) play(editor, "redo");
+            assertEquals(pageAndSetup(editor), end, "all redone");
+        }
+        finally
+        {
+            discard(editor);
+        }
+    }
+
+    /** What to do with the group cut (BranchPlatform's where 6,2 leads, else MainPlatform's), pasted first and last. */
+    @DataProvider(name = "cutGroupsTheTrackMovesOver")
+    public static Object[][] cutGroupsTheTrackMovesOver()
+    {
+        String up = "6,2: paste 10,9, shiftUp 0,2";
+
+        return new Object[][]
+        {
+            {up, "shiftUp 0,2, paste 10,8"},
+            {"paste 12,9, shiftLeft 7,6, shiftLeft 7,6", "shiftLeft 7,6, shiftLeft 7,6, paste 10,9"},
+            {up + ", shiftDown 0,1, shiftRight 1,6", "shiftUp 0,2, shiftDown 0,1, shiftRight 1,6, paste 11,9"},
+            {"paste 12,9, escape, pick 6,3, drag 6,3 7,3", "pick 6,3, drag 6,3 7,3, paste 12,9"},
+            {up, "shiftUp 0,2, undo, redo, paste 10,8, undo, undo, redo, paste 10,8"},
+            {up, "shiftUp 0,2, paste 12,6, undo, paste 10,8, undo, redo"},
+            {up + ", paste 12,5", "shiftUp 0,2, paste 10,8, paste 12,5"},
+            {up + ", pick 4,2, drag 4,2 9,0", "shiftUp 0,2, pick 4,2, drag 4,2 9,0, paste 10,8"},
+            {up + ", pick 10,8, delete", "shiftUp 0,2, pick 4,5, paste 10,8, escape, pick 10,8, delete"},
+        };
+    }
+
+    /**
+     * Only a cut group's setup waits for a paste: a station dragged onto the square that shows its name still shows it,
+     * and so does one shifted onto it when that square, blank but for the name, was cut and the cut undone.
+     *
+     * MUTATION: in `LayoutEditorUndo.moveTiles`, put every square built over off the page in the setup too (first part);
+     * in `LayoutEditorUndo.show`, leave `clipboardWasCut` as it is (second).
+     */
+    @Test
+    public void testAStationDraggedOntoItsLabelKeepsIt() throws Exception
+    {
+        for (String[] way : new String[][] {{"MainPlatform", "pick 7,3, drag 7,3 7,5"},
+            {"BranchPlatform", "pick 6,1, cut, undo, shiftUp 0,1"}})
+        {
+            final TileKey label = way[0].startsWith("Main") ? new TileKey(PAGE, 7, 5) : new TileKey(PAGE, 6, 1);
+            LayoutEditor editor = open();
+
+            try
+            {
+                inTheSetup(setup -> setup.setCaption(label, theSquareNamed(way[0])));
+                play(editor, way[1].split(", "));
+
+                final AutonomyCompanionStore setup = ui.getAutonomySession().getStore();
+                assertEquals(setup.getPointName(label), way[0], "precondition: the station is not on its label's square");
+                assertEquals(setup.getCaptionTarget(label), label, "the label after " + way[1]);
+            }
+            finally
+            {
+                discard(editor);
+            }
+        }
+    }
+
+    /** The page's pieces and size and all the setup holds; fails when any of it is off the page, in memory or on disk. */
+    private static java.util.Map<String, Object> pageAndSetup(LayoutEditor editor) throws Exception
+    {
+        return Components.onTheEventThread(() ->
+        {
+            org.json.JSONObject setup = ui.getAutonomySession().edits().snapshotSetup();
+            java.util.Map<String, Object> all = setup.toMap();
+            StringBuilder text = new StringBuilder(setup.toString());
+
+            for (java.io.File file : new java.io.File(sandbox.getFolder(), "config/autonomy").listFiles())
+            {
+                text.append(new String(java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8));
+            }
+
+            assertFalse(java.util.regex.Pattern.compile("[: ]-\\d+,-?\\d|\\d,-\\d").matcher(text).find(), "off the page: " + text);
+
+            ((java.util.Map<String, Object>) all.get("shared")).computeIfPresent("stations",
+                (key, stations) -> new java.util.HashSet<>((List<?>) stations));
+            all.put("page", editor.getMarklinLayout().getAll().stream().map(c -> c.getX() + "," + c.getY() + " " + c.getType()
+                + " " + c.getRawAddress() + " " + c.getOrientation()).collect(java.util.stream.Collectors.toSet()));
+            all.put("size", editor.getMarklinLayout().getSx() + " x " + editor.getMarklinLayout().getSy());
+
+            return all;
+        });
     }
 
     /**
@@ -1574,6 +1718,66 @@ public class testTheTrackEditorByHand
         }
     }
 
+    /**
+     * Cut or Copy of the blank square under the pointer, then Paste by key or menu, or a click, on a blank square or on a
+     * piece: no error, no step to undo, and every piece where it was, also with another piece held before (OB-667).
+     *
+     * MUTATION: take the check of `lastComponent` out of `LayoutEditor.executeTool`.
+     */
+    @Test
+    public void testCuttingABlankSquareLeavesNothingToPaste() throws Exception
+    {
+        final List<String> faults = new java.util.ArrayList<>();
+        LayoutEditor editor = open();
+
+        // An error in the menu's Paste comes up in a window; one from a key fails the step itself
+        try (Answering answering = Answering.start(message -> null))
+        {
+            final java.util.Map<String, Integer> all = headings(editor.getMarklinLayout());
+
+            for (String blank : new String[] {"cut 12,9", "copy 12,9", "cut 7,3, cut 12,9", "pick 7,3, copy, pick 7,3, cut 12,9"})
+            {
+                for (String on : new String[] {"paste 13,8", "paste 8,3", "menu ui.paste", "click 13,8"})
+                {
+                    try
+                    {
+                        for (String step : (blank + ", " + on).split(", "))
+                        {
+                            if (step.equals("menu ui.paste"))
+                            {
+                                if (enabled(editor, 8, 3, I18n.t("ui.paste"))) choose(editor, 8, 3, I18n.t("ui.paste"));
+                            }
+                            else play(editor, step);
+                        }
+                    }
+                    catch (Exception | Error e)
+                    {
+                        faults.add(blank + ", " + on + ": " + e);
+                    }
+
+                    Components.settle();
+
+                    if (editor.canUndo()) faults.add(blank + ", " + on + ": a step to undo");
+                    if (!headings(editor.getMarklinLayout()).equals(all)) faults.add(blank + ", " + on + ": the track changed");
+
+                    while (editor.canUndo()) play(editor, "undo");
+                    Components.onTheEventThread(() ->
+                    {
+                        editor.clearSelection();
+                        return Reflect.call(LayoutEditor.class, editor, "resetClipboard");
+                    });
+                }
+            }
+
+            assertEquals(String.join("\n", faults), "", "Cut or Copy of a blank square, then Paste");
+            assertEquals(answering.asked(), java.util.Collections.emptyList(), "Paste brought up an error");
+        }
+        finally
+        {
+            discard(editor);
+        }
+    }
+
     /** The picked squares, as the editor holds them. */
     private static String picked(LayoutEditor editor)
     {
@@ -1615,7 +1819,7 @@ public class testTheTrackEditorByHand
 
     /**
      * Does each step as the user does: a key (cut, copy, paste, rotate, over a square where one is given; undo, redo,
-     * delete, escape), a click, a shift-click (pick), a drag, or one of the four shifts from a square's menu.
+     * delete, escape), a click, a shift-click (pick), a drag, + or -, or one of the four shifts from a square's menu.
      */
     private static void play(LayoutEditor editor, String... steps) throws Exception
     {
@@ -1630,6 +1834,7 @@ public class testTheTrackEditorByHand
                 chooseIn(editor, Integer.parseInt(at[0]), Integer.parseInt(at[1]), I18n.t("layout.ui.menuDiagram"),
                     I18n.t("layout.ui." + words[0]));
             }
+            else if (words[0].equals("+") || words[0].equals("-")) Components.press(Components.withText(editor, words[0]));
             else if (words[0].equals("click")) Mouse.click(on);
             else if (words[0].equals("pick")) Mouse.click(on, MouseEvent.BUTTON1, 1, InputEvent.SHIFT_DOWN_MASK);
             else if (words[0].equals("drag"))
@@ -1971,6 +2176,73 @@ public class testTheTrackEditorByHand
         assertEquals(page.getSy(), sy, "- did not take the row away");
 
         discard(editor);
+    }
+
+    /**
+     * Undo and redo give the page the size it had with every piece, name and caption, one step at a time: through + and -,
+     * the four shifts, and - on a last row and column that held a piece and a caption (OB-670).  A square picked outside
+     * the page an undo makes smaller is let go of.
+     *
+     * MUTATION: leave `resize` out of `LayoutEditorUndo.show`, and this fails; leave `fitsAfterMove` out of
+     * `LayoutEditorSelection.follow`, and only its last part does.
+     */
+    @Test
+    public void testUndoAndRedoGiveThePageItsSizeBack() throws Exception
+    {
+        LayoutEditor editor = open();
+
+        try
+        {
+            LayoutDiagram page = editor.getMarklinLayout();
+            List<String> were = new java.util.ArrayList<>();
+
+            play(editor, "+");
+            int right = page.getSx() - 1, bottom = page.getSy() - 1;
+            inTheSetup(setup -> setup.setCaption(new TileKey(PAGE, 1, bottom), theSquareNamed("MainPlatform")));
+            were.add(sizeAndContents(editor));
+
+            for (String step : new String[] {"copy 8,3, paste " + right + ",1", "copy 5,3, paste 0," + bottom,
+                "pick " + right + ",1, pick 0," + bottom + ", delete", "-", "shiftDown 0,1", "+", "shiftLeft 3,1", "-",
+                "shiftRight 0,1", "shiftUp 0,0"})
+            {
+                play(editor, step.split(", "));
+                were.add(sizeAndContents(editor));
+            }
+
+            for (String way : new String[] {"undo", "redo", "undo"})
+            {
+                for (int i = 1; i < were.size(); i++)
+                {
+                    play(editor, way);
+                    assertEquals(sizeAndContents(editor), were.get(way.equals("undo") ? were.size() - 1 - i : i), way + " " + i);
+                }
+            }
+
+            play(editor, "pick 2," + bottom, "undo");
+            assertEquals(picked(editor), "[]", "a square is picked outside the page");
+        }
+        finally
+        {
+            discard(editor);
+        }
+    }
+
+    /** The page's size as it is and as the heading's tooltip says it, and its pieces, names and captions by square. */
+    private static String sizeAndContents(LayoutEditor editor)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            LayoutDiagram page = editor.getMarklinLayout();
+            AutonomyCompanionStore setup = ui.getAutonomySession().getStore();
+            java.util.Set<String> parts = new java.util.TreeSet<>();
+
+            page.getAll().forEach(c -> parts.add(c.getType() + " " + c.getRawAddress() + " at " + c.getX() + "," + c.getY()));
+            setup.getNamedTiles().forEach(at -> parts.add(setup.getPointName(at) + " at " + at));
+            setup.getCaptions().forEach((at, station) -> parts.add("caption at " + at + " of " + station));
+
+            return page.getSx() + " x " + page.getSy() + " " + parts + " " + Components.find(editor,
+                javax.swing.JLabel.class, l -> I18n.t("layout.ui.sectionDiagramSize").equals(l.getText())).getToolTipText();
+        });
     }
 
     /**

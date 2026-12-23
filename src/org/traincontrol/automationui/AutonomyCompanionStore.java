@@ -1277,6 +1277,9 @@ public class AutonomyCompanionStore
             {
                 for (Map.Entry<TileKey, TileKey> move : byKey.entrySet())
                 {
+                    // A square on its way off the page (OB-665) has no name there
+                    if (move.getValue().getX() < 0) continue;
+
                     String was = GraphReducer.generatedName(move.getKey());
 
                     if (name.equals(was) || name.startsWith(was + " ("))
