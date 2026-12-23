@@ -213,7 +213,7 @@ public class testASetupFromANewerBuildOpens
     }
 
     /**
-     * A list All remembers keeps nobody out, in any build: it must not read as a Blacklist or a Whitelist.
+     * A list All remembers keeps nobody out, in any build: it must not read as an All except list or an Only list.
      *
      * MUTATION: store it in the fixture as `excludedLocs` with `excludedLocsMode: all` and run this in 3.0.8: it fails.
      */

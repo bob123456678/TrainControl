@@ -425,7 +425,7 @@ public class testAPageWindowsSetupMenuAsksOverIt
     // ---------------------------------------------------------------- the advanced parameters
 
     /**
-     * Unavailable While asks over Station Settings, and Cancel writes nothing.
+     * Closed While Occupied asks over Station Settings, and Cancel writes nothing.
      *
      * MUTATION: have `pressedFrom` skip setting `askingWindow`, and it hangs off the window behind.
      */
@@ -442,7 +442,7 @@ public class testAPageWindowsSetupMenuAsksOverIt
     }
 
     /**
-     * Blacklist on an empty list asks over Station Settings, and Cancel writes nothing; with no locomotives it says so over
+     * All except on an empty list asks over Station Settings, and Cancel writes nothing; with no locomotives it says so over
      * it; keeping out the station's home locomotive is warned about over it, and No writes nothing.
      *
      * MUTATION: have `pressedFrom` skip setting `askingWindow`, and they hang off the window behind.

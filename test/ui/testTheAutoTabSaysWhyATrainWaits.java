@@ -40,7 +40,7 @@ import support.Settle;
  * refreshes the tab as the window does, and reads the card, its tooltip and the window the click opens.
  *
  * The answer is a table of stations, each saying whether the train can go there now, by hand only or not right now,
- * and why (FR-221), as the editor's Why not Moving? says it.  Autonomy's own refusals to start it (paused,
+ * and why (FR-221), as the editor's Why Not Moving? says it.  Autonomy's own refusals to start it (paused,
  * switched-off start) reach a card only when it has not been redrawn since the run began.
  */
 public class testTheAutoTabSaysWhyATrainWaits

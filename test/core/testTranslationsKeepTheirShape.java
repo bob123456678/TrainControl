@@ -63,7 +63,7 @@ public class testTranslationsKeepTheirShape
      */
     private static final Map<String, Set<String>> MEANT_AS_ENGLISH = meant(
         "app.title = da de es fr it nl pl sv; autolayout.ui.reversible = es; "
-        + "autolayout.ui.tailCrossedVia = da it nl sv; autolayout.ui.whyColumnStation = da de nl sv; "
+        + "autolayout.ui.tailCrossedVia = da it nl sv; autolayout.ui.whyColumnStation = da nl sv; "
         + "autosetup.ui.compassE = es fr it pl; autosetup.ui.compassN = da de es fr it nl pl sv; "
         + "autosetup.ui.compassS = da de es fr it pl sv; autosetup.ui.compassW = de nl pl; "
         + "autosetup.ui.captionFilterFindings = da de nl sv; autosetup.ui.countErrorsOne = es; "
@@ -83,7 +83,7 @@ public class testTranslationsKeepTheirShape
         + "loc.ui.errorLocomotiveEditException = es; "
         + "loc.ui.settingsColumnFn = da de es fr it nl pl sv; loc.ui.settingsColumnTest = nl sv; "
         + "loc.ui.settingsColumnPreset = de; " // German says Preset throughout the Functions tab
-        + "loc.ui.settingsMetadata = da nl sv; loc.ui.settingsTabMultiUnit = da de es fr it nl pl; "
+        + "loc.ui.settingsMetadata = da nl sv; loc.ui.settingsTabMultiUnit = da es fr it nl pl; "
         + "loc.ui.settingsTabNotes = fr; log.cs3Firmware = da sv; page.ui.labelDefaultPageName = fr; "
         + "page.ui.pageNo = fr; page.ui.plainPageName = fr; route.kind.SIGNAL = da de fr sv; "
         + "route.reads.route = nl; route.reads.signal = da de fr sv; route.ui.frameColProtocol = nl; "

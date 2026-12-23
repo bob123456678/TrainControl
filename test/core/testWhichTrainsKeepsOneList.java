@@ -21,7 +21,7 @@ import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 
 /**
- * Which Trains (FR-111): All, Blacklist or Whitelist sharing one list.  All keeps the list and the railway never sees
+ * Which Trains (FR-111): All, All except or Only sharing one list.  All keeps the list and the railway never sees
  * it, so a list held back keeps nobody out, here or in an older build.  On `single-switch`, at `Approach`.
  *
  * @author Adam
@@ -99,7 +99,7 @@ public class testWhichTrainsKeepsOneList
         session.stations().setTrainList(square, theList());
         session.stations().setWhichTrains(square, WhichTrains.BLACKLIST);
 
-        assertEquals(session.stations().getWhichTrains(square), WhichTrains.BLACKLIST, "a list in force does not read Blacklist");
+        assertEquals(session.stations().getWhichTrains(square), WhichTrains.BLACKLIST, "a list in force does not read All except");
 
         session.stations().setWhichTrains(square, WhichTrains.ALL);
 
@@ -133,17 +133,17 @@ public class testWhichTrainsKeepsOneList
 
         Point whitelist = built();
 
-        assertFalse(whitelist.excludes(listed), "a Whitelist kept out the train it lists");
-        assertTrue(whitelist.excludes(unlisted), "a Whitelist let in a train it does not list");
+        assertFalse(whitelist.excludes(listed), "an Only list kept out the train it lists");
+        assertTrue(whitelist.excludes(unlisted), "an Only list let in a train it does not list");
 
         session.stations().setWhichTrains(square, WhichTrains.BLACKLIST);
 
-        assertEquals(session.stations().getTrainList(square), theList(), "Blacklist has another list");
+        assertEquals(session.stations().getTrainList(square), theList(), "All except has another list");
 
         Point blacklist = built();
 
-        assertTrue(blacklist.excludes(listed), "a Blacklist let in the train it lists");
-        assertFalse(blacklist.excludes(unlisted), "a Blacklist kept out a train it does not list");
+        assertTrue(blacklist.excludes(listed), "an All except list let in the train it lists");
+        assertFalse(blacklist.excludes(unlisted), "an All except list kept out a train it does not list");
 
         session.stations().setWhichTrains(square, WhichTrains.ALL);
 
@@ -155,7 +155,7 @@ public class testWhichTrainsKeepsOneList
     }
 
     /**
-     * An empty Whitelist keeps every train out; an empty All or Blacklist is nothing at all, with no key to show for it.
+     * An empty Only list keeps every train out; an empty All or All except is nothing at all, with no key to show for it.
      *
      * MUTATION: write the mode only with a list in `SetupStations.storeTrains` and this fails.
      */
@@ -164,9 +164,9 @@ public class testWhichTrainsKeepsOneList
     {
         session.stations().setWhichTrains(square, WhichTrains.WHITELIST);
 
-        assertEquals(session.stations().getWhichTrains(square), WhichTrains.WHITELIST, "an empty Whitelist did not read back");
+        assertEquals(session.stations().getWhichTrains(square), WhichTrains.WHITELIST, "an empty Only list did not read back");
 
-        assertTrue(built().excludes(listed), "an empty Whitelist let a train in");
+        assertTrue(built().excludes(listed), "an empty Only list let a train in");
 
         session.stations().setWhichTrains(square, WhichTrains.ALL);
 
@@ -177,11 +177,11 @@ public class testWhichTrainsKeepsOneList
 
         session.stations().setWhichTrains(square, WhichTrains.BLACKLIST);
 
-        assertEquals(session.stations().getWhichTrains(square), WhichTrains.ALL, "a Blacklist of nobody is not All");
+        assertEquals(session.stations().getWhichTrains(square), WhichTrains.ALL, "an All except list of nobody is not All");
     }
 
     /**
-     * A file written before this reads as it did: a list with no mode is a Blacklist, the whitelist key a Whitelist,
+     * A file written before this reads as it did: a list with no mode is an All except list, the whitelist key an Only list,
      * neither key All.
      *
      * MUTATION: read an absent mode as ALL in `SetupStations.getWhichTrains` and this fails.
@@ -193,7 +193,7 @@ public class testWhichTrainsKeepsOneList
 
         session.stations().setPointProperty(square, "excludedLocs", new JSONArray(theList()));
 
-        assertEquals(session.stations().getWhichTrains(square), WhichTrains.BLACKLIST, "an old list did not read as a Blacklist");
+        assertEquals(session.stations().getWhichTrains(square), WhichTrains.BLACKLIST, "an old list did not read as an All except list");
 
         assertEquals(session.stations().getTrainList(square), theList(), "an old list was not found");
 

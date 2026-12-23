@@ -471,7 +471,7 @@ public class testTheEditorSaysWhatItsToolsDo
     }
 
     /**
-     * The same for the Unavailable while pick (D295): its prompt comes back once a refused square's notice fades, and
+     * The same for the Closed while occupied pick (D295): its prompt comes back once a refused square's notice fades, and
      * not once the pick has ended.
      *
      * MUTATION: say the refusal with `say` alone in the blocker branch of `EditorClicks.tileClicked`, and this fails.
@@ -504,7 +504,7 @@ public class testTheEditorSaysWhatItsToolsDo
 
     /**
      * The picks' prompts in English, as the banner shows them (D341): the guard pick says only what to click and how to
-     * stop, and the Unavailable while pick names the stations that must stay clear.
+     * stop, and the Closed while occupied pick names the stations that must stay clear.
      *
      * MUTATION: put "Everything that is not a signal is grayed out." back into `autosetup.ui.promptClickSignal`.
      */
@@ -535,7 +535,7 @@ public class testTheEditorSaysWhatItsToolsDo
             String blockers = bannerSays(banner);
 
             assertTrue(blockers.contains("must be free before a train is sent to " + station + ".")
-                && blockers.endsWith("Right-click anywhere to stop."), "the Unavailable while pick's prompt: " + blockers);
+                && blockers.endsWith("Right-click anywhere to stop."), "the Closed while occupied pick's prompt: " + blockers);
         }
         finally
         {

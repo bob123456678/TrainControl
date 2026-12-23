@@ -754,11 +754,11 @@ public class testWhyStuck
         turnable.moveLocomotive(loc.getName(), "WS9 Platform (eastbound)", false);
 
         assertNotNull(turnable.explainCannotStart(loc), "a train on the copy of WS9 Platform that reaches no station"
-            + " autonomy may choose is given no reason of its own - Why not Moving? lists the stations' reasons (OB-299)");
+            + " autonomy may choose is given no reason of its own - Why Not Moving? lists the stations' reasons (OB-299)");
 
         assertEquals(turnable.explainCannotStart(loc), org.traincontrol.util.I18n.f("autolayout.why.startReachesNoStation",
             "WS9 Platform"), "a train on the copy of WS9 Platform that reaches no station autonomy may choose is not told"
-            + " so - Why not Moving? lists the stations' reasons, not the copy's (OB-299)");
+            + " so - Why Not Moving? lists the stations' reasons, not the copy's (OB-299)");
 
         assertNull(turnable.explanations().explainCannotStart(loc, true), "by hand, reaching no station autonomy may choose is given as a"
             + " reason not to move - a train sent by hand may go where autonomy never sends one");

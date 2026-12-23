@@ -318,7 +318,7 @@ public class testAGestureAnnouncesOnce
     }
 
     /**
-     * Unavailable While marks the setup unsaved from its list, from a square clicked on the diagram and from the red X
+     * Closed While Occupied marks the setup unsaved from its list, from a square clicked on the diagram and from the red X
      * (OB-635); the list's OK with nothing changed does not.  A click also announces what lands under the list it opens.
      *
      * MUTATION: in `SetupStations.setBlockingPoints`, leave out `touched()`, and this fails; leave out the return for the
@@ -359,12 +359,12 @@ public class testAGestureAnnouncesOnce
     private void assertHeldBack(String door, TileKey... by) throws Exception
     {
         assertEquals(session.getStore().getBlockingPoints(WEST), Arrays.asList(by), "precondition: " + door + " wrote nothing");
-        assertNotEquals(unsavedLine(), "", door + " changed Unavailable While alone, and Why not Moving? does not say the"
+        assertNotEquals(unsavedLine(), "", door + " changed Closed While Occupied alone, and Why Not Moving? does not say the"
             + " setup is unsaved");
         session.save();
     }
 
-    /** The line Why not Moving? ends with while the setup is unsaved. */
+    /** The line Why Not Moving? ends with while the setup is unsaved. */
     private String unsavedLine() throws Exception
     {
         Object why = Reflect.get(AutonomyEditorPanel.class, panel, "whyAnswers");
@@ -525,7 +525,7 @@ public class testAGestureAnnouncesOnce
         }
         once("speed", () -> StationDoors.typeAndEnter(window, "station.speed", "50"));
         once("home", () -> StationDoors.pickAndAnswer(window, "station.home", "ICE", YES));
-        once("Blacklist", () -> StationDoors.press(window, "station.whichBlack", m -> Answering.type("BR 103")));
+        once("All except", () -> StationDoors.press(window, "station.whichBlack", m -> Answering.type("BR 103")));
         once("All", () -> StationDoors.press(window, "station.whichAll", YES));
 
         Function<String, Answering.Answer> eastTicked = message ->
@@ -534,10 +534,10 @@ public class testAGestureAnnouncesOnce
             return OK.apply(message);
         };
 
-        once("Unavailable While", () -> StationDoors.press(window, "station.unavailableChoose", eastTicked));
+        once("Closed While Occupied", () -> StationDoors.press(window, "station.unavailableChoose", eastTicked));
         inThePanel("armBlockerPick", WEST);
         // Escape and the guard window read the findings for themselves too
-        once("Unavailable While, back by Escape", TWICE_READ, () ->
+        once("Closed While Occupied, back by Escape", TWICE_READ, () ->
         {
             try (Answering answering = Answering.start(eastTicked))
             {

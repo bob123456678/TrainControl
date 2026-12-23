@@ -4,9 +4,9 @@ Part of the behavior reference: [`../behaviour.md`](../behaviour.md) is the inde
 
 ## 7. Routing checks in the editor
 
-**Test a path and Why not Moving? answer for both tiers at once** (FR-221; Adam: *"I do think we can retire it, with
+**Test a Path and Why Not Moving? answer for both tiers at once** (FR-221; Adam: *"I do think we can retire it, with
 the missing details clearly shown in the output.  also, the output should include a table of destinations, rather than
-just text."*). The Auto Path / Manual Path radios under Path Debugging are gone, and nothing remembered them. The two
+just text."*). The Auto Path / Manual Path radios under Check Paths are gone, and nothing remembered them. The two
 tiers differ **only** in where a train may be sent: an inactive square stops both, a barred arrival stops both, a
 compulsory turn turns both.
 
@@ -24,7 +24,7 @@ length behind a turn asks about that side; the two berth notices, about a train 
 
 **A train can still stand facing the barred way, and is not started there** (OB-284). The copy is its direction
 (section 3), so a train reversed on the throttle, turned by the Facing menu, standing when the side was barred, or built
-from a setup recording that facing stands on the barred copy. Autonomy does not start it there, and Why not Moving? and
+from a setup recording that facing stands on the barred copy. Autonomy does not start it there, and Why Not Moving? and
 Return Home say that trains may not arrive facing its way and what to do: drive it off by hand, turn it around, or open
 the side. The rebuild's put-back stands it there again where no station copy faces its way; a placement keeps it where
 the train can leave that way (OB-284); a home does not save such a facing. An import of an old autonomy.json takes each
@@ -47,7 +47,7 @@ squares are `canReverse`, so both are that shape.
 **Barring every way in is reported, not enforced.** `SetupDirections.shutStations` names a station whose every arrival
 side is barred, since it is then no longer a destination by any road.
 
-**Test a path draws autonomy's route each way**, yellow there and amber back: the search autonomy runs, turning only
+**Test a Path draws autonomy's route each way**, yellow there and amber back: the search autonomy runs, turning only
 where the train stands and never on the way, and never to a station it is told to leave alone
 (`AutonomySession.testPathForAutonomy`). **Where autonomy has none and a hand send has one, that leg is drawn purple**
 (`AutonomySession.testPath`), and the message strip says what purple is and why autonomy would not take it: the station

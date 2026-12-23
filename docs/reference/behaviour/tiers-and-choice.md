@@ -23,8 +23,8 @@ tooltip**, as the right-click Start beside it is; the Return Home, Execute Timet
 explain on a click. `regression.testAHandSendIsRefusedWhileTheSetupIsBroken`.
 
 **Return Home sits with Manual on the question of where a train may be sent.** `isAutoDestination` appears
-nowhere in `HomeStaging`, and Adam: *"Return Home still fills it; only full autonomy leaves it alone."* Test a path and
-Why not Moving? show it in purple, by hand only, for this reason.
+nowhere in `HomeStaging`, and Adam: *"Return Home still fills it; only full autonomy leaves it alone."* Test a Path and
+Why Not Moving? show it in purple, by hand only, for this reason.
 
 **Occupancy restrictions bind every tier.** A station can be marked unavailable while some other named square has a
 train standing on it, and **autonomy, a hand-driven send and Return Home all obey it**. Adam:
@@ -39,7 +39,7 @@ trains shouldn't be sent to THIS square while trains are STANDING ON or hold a l
 station(s)."*). The lock half (the watched square's approach held by a route) is built into every edge arriving at the
 square, so it closes a square to routes through it as well. The standing half (a train standing on the watched square)
 is asked of every square on the route, so a square trains only pass is shut by it too, and the notice
-*"{0} is unavailable while {1} is occupied"* is true of such a square. Return Home's planner asks it of every square a
+*"{0} is closed while {1} is occupied"* is true of such a square. Return Home's planner asks it of every square a
 plan passes, against the occupancy the plan has reached. **Two restrictions can hold each other**: where each watched
 train's only way out passes the square the other holds back, neither is sent, by any tier, until one is moved without
 TrainControl's routing (driven on the throttle, or taken off the diagram) or one restriction is cleared.

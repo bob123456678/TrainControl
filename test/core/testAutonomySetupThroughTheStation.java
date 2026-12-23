@@ -617,7 +617,7 @@ public class testAutonomySetupThroughTheStation
     }
 
     /**
-     * Export first saves the program's unsaved changes, as `save` does: a setting, and then an Unavailable while
+     * Export first saves the program's unsaved changes, as `save` does: a setting, and then a Closed while occupied
      * occupied list, each written alone and not saved, are on disk after an Export.
      *
      * MUTATION: in `AutonomySetup.putGlobal`, skip `s.touched()` and a setup read again has the old speed.
@@ -645,7 +645,7 @@ public class testAutonomySetupThroughTheStation
             c.setUnavailableWhileOccupied(wanted);
             setup.exportConfiguration(inUse, file);
             assertTrue(station.getAutonomySetup().station("BottomMainC").getUnavailableWhileOccupied()
-                .contains("BottomCrossover"), "Export did not save the Unavailable while occupied list");
+                .contains("BottomCrossover"), "Export did not save the Closed while occupied list");
         }
         finally
         {

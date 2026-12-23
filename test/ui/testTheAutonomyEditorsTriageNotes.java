@@ -281,7 +281,7 @@ public class testTheAutonomyEditorsTriageNotes
 
     /**
      * A one-page list is eight rows tall by default, and a blue Station Tools heading with a heading's air above and
-     * below sits between Why not Moving? and Bulk Edit....
+     * below sits between Why Not Moving? and Bulk Edit....
      *
      * MUTATION: set `LayoutEditor.SIDEBAR_ROWS_AT_LEAST` back to 6, drop the heading, or put it under the button, and
      * this fails.
@@ -317,23 +317,23 @@ public class testTheAutonomyEditorsTriageNotes
 
         assertTrue(headingY < bulkY, "Station Tools is not above Bulk Edit...");
         assertTrue(headingY + heading.getHeight() <= bulkY, "Station Tools overlaps Bulk Edit...");
-        assertTrue(whyBottom <= headingY, "Station Tools is not under Why not Moving?");
+        assertTrue(whyBottom <= headingY, "Station Tools is not under Why Not Moving?");
     }
 
     // ------------------------------------------------------------------------------------------------ OB-438
 
     /**
-     * The column is headed Path Debugging in every language, Test a path and Why not Moving? stand in it with no radios
+     * The column is headed Check Paths in every language, Test a Path and Why Not Moving? stand in it with no radios
      * under them (FR-221; D172's Auto Path and Manual Path are retired, their words gone from every language), and the
      * buttons share the left edge of Bulk Edit... below.
      *
-     * MUTATION: put `autosetup.ui.titleCap` back to Debugging Tools, or put a radio back under Why not Moving?, and
+     * MUTATION: put `autosetup.ui.titleCap` back to Debugging Tools, or put a radio back under Why Not Moving?, and
      * this fails.
      */
     @Test(timeOut = 120000)
     public void testPathDebuggingHasNoPathTypeAndItsButtonsAreAligned() throws Exception
     {
-        assertEquals(I18n.t("autosetup.ui.titleCap"), "Path Debugging");
+        assertEquals(I18n.t("autosetup.ui.titleCap"), "Check Paths");
 
         // Each language's heading before D172: none may come back.  Nor may the retired radios' words.
         String[] old = {"da|Debug-v\u00e6rkt\u00f8jer", "de|Debugging-Werkzeuge", "es|Herramientas de depuraci\u00f3n",
@@ -368,12 +368,12 @@ public class testTheAutonomyEditorsTriageNotes
 
         int edge = left(test);
 
-        assertEquals(left(why), edge, "Why not Moving? is not flush with Test a path");
+        assertEquals(left(why), edge, "Why Not Moving? is not flush with Test a Path");
         assertEquals(left(StationDoors.part(panel, "autonomy.pickStations", Component.class)), edge,
-            "Bulk Edit... is not flush with Test a path");
+            "Bulk Edit... is not flush with Test a Path");
 
         assertTrue(top(why) - (top(test) + Components.onTheEventThread(test::getHeight)) < 10,
-            "something stands between Test a path and Why not Moving?");
+            "something stands between Test a Path and Why Not Moving?");
     }
 
     // ------------------------------------------------------------------------------------------------ OB-437
@@ -791,8 +791,8 @@ public class testTheAutonomyEditorsTriageNotes
     }
 
     /**
-     * The guard window and the Unavailable while window open centered over Station Settings, whole on the screen and
-     * hanging off it, which stays up behind; Unavailable while's Pick on the Diagram... hides both, and the window comes
+     * The guard window and the Closed while occupied window open centered over Station Settings, whole on the screen and
+     * hanging off it, which stays up behind; Closed while occupied's Pick on the Diagram... hides both, and the window comes
      * back there after the click (FR-283).
      *
      * MUTATION: have `EditorSignals.place` put the guard window under Station Settings again, or have
@@ -822,7 +822,7 @@ public class testTheAutonomyEditorsTriageNotes
 
             JDialog list = dialogTitled(title, null);
 
-            assertOver(list, window, screen, "the Unavailable while window");
+            assertOver(list, window, screen, "the Closed while occupied window");
             Components.onTheEventThread(() ->
             {
                 Components.withText(list, I18n.t("autosetup.ui.optionPickBlockerOnDiagram")).doClick();
@@ -835,7 +835,7 @@ public class testTheAutonomyEditorsTriageNotes
 
             SwingUtilities.invokeLater(() -> panel.tileClicked(other, session.getGraph().getTiles().get(other), false));
 
-            assertOver(dialogTitled(title, list), window, screen, "the Unavailable while window back after the pick");
+            assertOver(dialogTitled(title, list), window, screen, "the Closed while occupied window back after the pick");
         }
         finally
         {
@@ -1197,7 +1197,7 @@ public class testTheAutonomyEditorsTriageNotes
     }
 
     /**
-     * While a click is awaited for a guard or for Unavailable while, Escape in the editor or a right-click on another
+     * While a click is awaited for a guard or for Closed while occupied, Escape in the editor or a right-click on another
      * station ends it and brings Station Settings back where it was, with the pick's window over it as a pick does and
      * no menu (OB-562); opening another station's settings brings that station back, with no window.  The setup is
      * unchanged.
@@ -1214,7 +1214,7 @@ public class testTheAutonomyEditorsTriageNotes
         List<TileKey> held = Components.onTheEventThread(() -> new ArrayList<>(session.getStore().getBlockingPoints(station)));
         List<TileKey> guards = Components.onTheEventThread(() -> new ArrayList<>(session.guards().getProtectingSignals(station)));
 
-        for (String pick : new String[] {"guard", "Unavailable while"})
+        for (String pick : new String[] {"guard", "Closed while occupied"})
         {
             String title = I18n.t(pick.equals("guard") ? "autosetup.ui.menuPairSignal" : "autosetup.ui.menuBlockedByPointsTitle");
 
@@ -1254,14 +1254,14 @@ public class testTheAutonomyEditorsTriageNotes
                 }
 
                 assertFalse(Components.onTheEventThread(panel::isFocusedOnSignals), at + ": the click is still awaited");
-                assertEquals(Components.onTheEventThread(() -> session.getStore().getBlockingPoints(station)), held, at + ": Unavailable while changed");
+                assertEquals(Components.onTheEventThread(() -> session.getStore().getBlockingPoints(station)), held, at + ": Closed while occupied changed");
                 assertEquals(Components.onTheEventThread(() -> session.guards().getProtectingSignals(station)), guards, at + ": the guards changed");
             }
         }
     }
 
     /**
-     * No click between a guard or Unavailable while pick's end by a right-click and its window's return edits
+     * No click between a guard or Closed while occupied pick's end by a right-click and its window's return edits
      * (fix315k): a left click on a square a click turns, 300 ms later (the guard flow validator clicked at 150 ms) or
      * queued in the same turn, changes no direction, in memory or saved, and a right-click then opens no menu.
      *
@@ -1276,7 +1276,7 @@ public class testTheAutonomyEditorsTriageNotes
         org.traincontrol.base.LayoutDiagramComponent part = Components.onTheEventThread(() -> session.getGraph().getTiles().get(track));
         java.util.Map<String, Object> before = directions(session);
 
-        for (String pick : new String[] {"guard", "Unavailable while"})
+        for (String pick : new String[] {"guard", "Closed while occupied"})
         {
             String title = I18n.t(pick.equals("guard") ? "autosetup.ui.menuPairSignal" : "autosetup.ui.menuBlockedByPointsTitle");
 
@@ -1343,7 +1343,7 @@ public class testTheAutonomyEditorsTriageNotes
         TileKey track = aSquareAClickTurns();
         org.traincontrol.base.LayoutDiagramComponent part = Components.onTheEventThread(() -> session.getGraph().getTiles().get(track));
 
-        for (String pick : new String[] {"guard", "Unavailable while"})
+        for (String pick : new String[] {"guard", "Closed while occupied"})
         {
             String title = I18n.t(pick.equals("guard") ? "autosetup.ui.menuPairSignal" : "autosetup.ui.menuBlockedByPointsTitle");
 
@@ -1592,7 +1592,7 @@ public class testTheAutonomyEditorsTriageNotes
         });
     }
 
-    /** Starts a guard or Unavailable while pick from Station Settings, as its window's Pick on the Diagram does. */
+    /** Starts a guard or Closed while occupied pick from Station Settings, as its window's Pick on the Diagram does. */
     private JDialog awaitAClickFor(String pick, String title, StationSettingsWindow window) throws Exception
     {
         if (!pick.equals("guard")) Components.press(StationDoors.part(window, "station.unavailableChoose", AbstractButton.class));
@@ -1619,7 +1619,7 @@ public class testTheAutonomyEditorsTriageNotes
     }
 
     /**
-     * An Unavailable while pick ends with Station Settings too: a right-click afterward opens its menu, and Escape brings
+     * A Closed while occupied pick ends with Station Settings too: a right-click afterward opens its menu, and Escape brings
      * no checklist back.
      *
      * MUTATION: in `AutonomyEditorPanel.endGuardPick`, end only a guard pick, and this fails.
@@ -1634,7 +1634,7 @@ public class testTheAutonomyEditorsTriageNotes
         {
             StationSettingsWindow window = StationDoors.open(panel, stations().get(0));
 
-            awaitAClickFor("Unavailable while", title, window);
+            awaitAClickFor("Closed while occupied", title, window);
             closeBy("close box", window);
             Components.settle();
 

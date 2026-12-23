@@ -227,7 +227,7 @@ public class testWhatTheStationSendsIsHeard
         assertTrue(Components.waitFor(() -> RouteMonitor.watching(route), HEARD_MS),
             "precondition: the route is not watching its sensor");
 
-        // Switched off as the route list's Disable Auto Execution writes it
+        // Switched off as the route list's Disable Automatic Firing writes it
         assertTrue(model.editRoute(route.getName(), route.getName(), route.getRoute(), route.getS88(), route.getTriggerType(),
             false, route.getConditions()), "precondition: the route could not be switched off");
 
@@ -698,7 +698,7 @@ public class testWhatTheStationSendsIsHeard
 
     /**
      * The sensor reported clear and then made, each held long enough to count - made only once the route's monitor is
-     * waiting for it (`support.RouteMonitor.watching`), as the route list's Enable Auto Execution claim waits (FR-136,
+     * waiting for it (`support.RouteMonitor.watching`), as the route list's Enable Automatic Firing claim waits (FR-136,
      * issue 22).  Arming a route, or a pass of its monitor that did not fire, leaves the monitor still on its way to its
      * wait, and a sensor made before it gets there is not heard.
      */

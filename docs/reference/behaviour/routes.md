@@ -73,7 +73,7 @@ route tile on the diagram run the route whatever its conditions say: the same ru
 A station can be paired with signals of two kinds, each set up from the station's right-click menu in the autonomy
 editor through the same dialog. The dialog is a list that opens over Station Settings (FR-283). It offers **Click It on the
 Diagram**, where a click on a signal adds it and ends the pick with the list back, a click that is not a signal keeps the
-pick on, and a right-click or Escape brings the list back with no menu, as for Unavailable while (OB-562), and **Enter Its
+pick on, and a right-click or Escape brings the list back with no menu, as for Closed while occupied (OB-562), and **Enter Its
 Address...** for several signals at once, separated by commas or spaces, a protocol after an address ("88 DCC"; a bare
 address takes the protocol of the signals on the diagram carrying it, MM2 where none or both do). One outside MM2's 1 to
 320 or DCC's 1 to 2048 is refused with a sentence giving both ranges (OB-650); one a setup already holds stays listed

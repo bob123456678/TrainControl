@@ -2430,7 +2430,7 @@ public class testTheTrainWindow
 
     /**
      * The destinations sort as they are read, in the top-level list and in More Destinations: numbers counted as numbers
-     * (ParkingTrack4 before ParkingTrack10), capitals not changing the order, by the rule Why not Moving? sorts by
+     * (ParkingTrack4 before ParkingTrack10), capitals not changing the order, by the rule Why Not Moving? sorts by
      * (OB-450, MT-874).
      *
      * MUTATION: have `PathOptions.sortAsRead` sort by `Edge.pathToString` alone, and this fails on ParkingTrack10.

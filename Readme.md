@@ -143,9 +143,9 @@ The Station Settings window has a picture of the station and a table of what tra
 
 The track diagram shows each running train's route, the track it is holding, and where every train is standing.  While trains are stopped, right-click a station to place a train there, or to change the settings of the train standing on it.
 
-When a train is not moving, `Why not Moving?` in the autonomy editor shows where it can go, and why it can't go to the other stations.
+When a train is not moving, `Why Not Moving?` in the autonomy editor shows where it can go, and why it can't go to the other stations.
 
-<img src="assets/automation/08-why-not-moving.png?raw=true" alt="Why not Moving? on BR 218 at Bramley: it can go to Ashby and Carlton, both marked green with the routes to them drawn in yellow, while Thornbury, where ICE 3 is standing, is marked gray" width="800">
+<img src="assets/automation/08-why-not-moving.png?raw=true" alt="Why Not Moving? on BR 218 at Bramley: it can go to Ashby and Carlton, both marked green with the routes to them drawn in yellow, while Thornbury, where ICE 3 is standing, is marked gray" width="800">
 
 You can give your trains home stations and send them all back with one button.  You can also record timetables and play them back.
 
@@ -478,7 +478,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where a message said a configuration was imported, although it could not be saved, when you imported it from the `Autonomy` menu.
             - Fixed a bug where items such as `Clear All Track Lengths` did nothing when another page was opening in the autonomy editor.
             - Fixed a bug where the reasons a train has nowhere to go did not show, or went away, when you rested the mouse on `No available paths.` on the Auto tab.
-            - Fixed a bug where `Why not Moving?` did not mention unsaved changes when the setup had an error in the autonomy editor.
+            - Fixed a bug where `Why Not Moving?` did not mention unsaved changes when the setup had an error in the autonomy editor.
             - Fixed a bug where the list of findings still showed what you had fixed when you used Ctrl+S, Ctrl+E or Ctrl+B in the autonomy editor.
             - Fixed a bug where `Toggle specified routes` switched when you right-clicked it in the autonomy settings.
             - Fixed a bug where `OK` could be pressed with no locomotive chosen, buttons were cut off or the chosen locomotive was out of sight in the locomotive lists of `Station Settings`.

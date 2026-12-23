@@ -279,7 +279,7 @@ public class testEveryLanguageFitsTheSettingsWindows
         });
     }
 
-    /** Both guards, Unavailable while and a blacklist of the shortest name set, so every pencil's X shows. */
+    /** Both guards, Closed while occupied and a blacklist of the shortest name set, so every pencil's X shows. */
     private static void awayFromTheDefaults(TileKey station)
     {
         List<TileKey> signals = new ArrayList<>();

@@ -518,7 +518,7 @@ public class testATrainIsPutOnlyWhereItCanStart
 
     /**
      * A train facing the way trains may not arrive at a station is told so, by the square's name, with what to do, and
-     * nothing refuses its start by hand; the editor's Why not Moving? does not say it on Manual.
+     * nothing refuses its start by hand; the editor's Why Not Moving? does not say it on Manual.
      *
      * MUTATION: name the copy, or refuse the start by hand, and this fails.
      */
@@ -542,7 +542,7 @@ public class testATrainIsPutOnlyWhereItCanStart
             + " BottomMainA is told something else about why autonomy will not start it (GUI3-C1)");
 
         assertEquals(running.explanations().explainCannotStart(train, true), null, "by hand a route may start from where the train"
-            + " stands, and Why not Moving? on Manual still said it cannot be sent anywhere (GUI3-C1)");
+            + " stands, and Why Not Moving? on Manual still said it cannot be sent anywhere (GUI3-C1)");
 
         // AND THE PAUSE IS AUTONOMY'S ALONE: nothing a hand send passes through reads it.
         train.setAutonomyPaused(true);

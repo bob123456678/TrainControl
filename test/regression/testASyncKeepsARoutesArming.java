@@ -30,7 +30,7 @@ import support.TcpStation;
  *
  * Each claim starts a model whose start-up sync finds a CS3 at a `support.StandInStation`, serving the fixture's routes
  * and one of its own, and connects over TCP to a `support.TcpStation`, the Link S88 the route's sensor is on.  The route
- * is armed through the door Enable Auto Execution uses, `editRoute`.
+ * is armed through the door Enable Automatic Firing uses, `editRoute`.
  *
  * @author Adam
  */
@@ -118,7 +118,7 @@ public class testASyncKeepsARoutesArming
         }
     }
 
-    /** Enable Auto Execution's write: the route edited with its flag on. */
+    /** Enable Automatic Firing's write: the route edited with its flag on. */
     private static MarklinRoute armed(StationRig rig, int contact)
     {
         MarklinRoute r = rig.model.getRoute(name(contact));

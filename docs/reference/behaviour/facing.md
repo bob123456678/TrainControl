@@ -133,7 +133,7 @@ train's heading."*): the heading over every copy the train can leave by, a copy 
 the copy the paste would take (`copyFacing`); otherwise the first copy the menu offers. The item is offered wherever a
 copy has a way out.
 
-**A copy with a way out that reaches no station autonomy may choose is kept too** (OB-299), and Why not Moving? says
+**A copy with a way out that reaches no station autonomy may choose is kept too** (OB-299), and Why Not Moving? says
 why autonomy never starts a train there and what to do:
 - where another copy of the square reaches a station and a train may be started from it: turn it around;
 - where that copy is barred: open its side and turn it around, except where every train turns around at the square
