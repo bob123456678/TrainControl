@@ -467,7 +467,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where a train lost its place, its home and its timetable entries when an error ended its trip during `Execute Timetable`.
             - Fixed a bug where a guard signal was green in front of a standing train when another train had set it, or had just left, in autonomy.
             - Fixed a bug where a standing train lost the side it came in by when the train before it at that platform reached its destination with `Atomic Routes` off in autonomy.
-            - Fixed a bug where a captured journey got a delay of many years when you captured it after `Restart Timetable` on the `Timetable` tab.
+            - Fixed a bug where a captured journey got a delay of days or years when you captured it after `Restart Timetable`, or after loading a timetable from an earlier session, on the `Timetable` tab.
             - Fixed a bug where saved autonomy changes could be lost when you opened the autonomy editor right after closing the track diagram editor.
             - Fixed a bug where shortcuts such as Ctrl+V and Delete used the wrong square when you had scrolled without moving the mouse in the autonomy editor or the track diagram editor.
             - Fixed a bug where a page made with `Combine Linked Pages` could be put back into autonomy when you clicked a finding or closed the window before the page had opened in the autonomy editor.
