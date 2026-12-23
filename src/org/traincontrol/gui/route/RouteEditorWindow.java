@@ -261,7 +261,7 @@ public class RouteEditorWindow extends JFrame
 
         java.awt.GraphicsConfiguration screen =
             (parent == null || parent.frame() == null ? this : parent.frame()).getGraphicsConfiguration();
-        stayOn(screen.getBounds(), getToolkit().getScreenInsets(screen));
+        stayOn(screen.getBounds(), java.awt.Toolkit.getDefaultToolkit().getScreenInsets(screen));
     }
 
     /** No taller than the screen without its taskbar, the tables giving way, and nowhere off it (OB-673). */
