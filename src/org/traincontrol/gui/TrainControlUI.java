@@ -16877,7 +16877,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** Whether the menu opened from the picture or its wrench is showing, which keeps the wrench (FR-281). */
     private boolean wrenchMenuOpen = false;
     /** Whether the pointer is over the picture, counting the wrench: a field, so a claim can say without moving it. */
-    private java.util.function.BooleanSupplier pointerOnThePicture = () -> this.locIcon.getMousePosition(true) != null;
+    private java.util.function.BooleanSupplier pointerOnThePicture = () -> OnMouse.over(this.locIcon) != null;
 
     /**
      * Puts the hover wrench on the big locomotive picture (FR-104); either click opens the locomotive menu (FR-281).

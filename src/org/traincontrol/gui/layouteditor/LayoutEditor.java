@@ -2973,7 +2973,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     }
 
     /** Where the pointer is over the squares' panel, or null: a field, so a claim can say where without moving it. */
-    private java.util.function.Function<JPanel, java.awt.Point> pointerOver = squares -> squares.getMousePosition(true);
+    private java.util.function.Function<JPanel, java.awt.Point> pointerOver = OnMouse::over;
 
     private final PointerWatch pointerWatch = new PointerWatch(this);
 
