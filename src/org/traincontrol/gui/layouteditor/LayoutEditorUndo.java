@@ -2,12 +2,16 @@ package org.traincontrol.gui.layouteditor;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.Collections;
 import java.util.Deque;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.function.Predicate;
 import org.traincontrol.base.LayoutDiagramComponent;
+import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph;
 
@@ -87,23 +91,84 @@ final class LayoutEditorUndo
         final List<LayoutDiagramComponent> page = new ArrayList<>();
         private int columns, rows;
         private Map<TileGraph.TileKey, TileGraph.TileKey> moved = Collections.emptyMap();
+        private Set<TileGraph.TileKey> emptied;
+        private Map<String, Object> waiting;
     }
+
+    /** No page's name, for the squares off the page (`LayoutEditorSelection.square`). */
+    static final String AWAY = "\n";
 
     /** Counts down, so each square built over has a place of its own off the page. */
     private int away = 0;
 
-    /** Has what is held follow the edit just made, and its undo and redo too (OB-642). */
-    void moved(Map<TileGraph.TileKey, TileGraph.TileKey> moves)
+    /** What the setup held of a cut group's squares built over since, as a snapshot of the page `AWAY` (OB-665). */
+    Map<String, Object> waiting;
+
+    /** The page that group was cut on; a setup is not carried to another. */
+    String waitingFor;
+
+    /**
+     * Has the setup and what is held follow the edit just made, and its undo and redo too (OB-642).  What is held of a
+     * square built over goes to a place off the page, for an undo to bring back; so does a cut group's setup, for its
+     * paste (OB-665).
+     */
+    void moveTiles(Map<TileGraph.TileKey, TileGraph.TileKey> moves, Collection<TileGraph.TileKey> builtOver)
     {
-        Map<TileGraph.TileKey, TileGraph.TileKey> all = new HashMap<>(moves);
-        // What is held of a square built over waits off the page, for an undo to bring it back
+        Step step = this.editor.previousLayoutComponents.peek();
+        Map<TileGraph.TileKey, TileGraph.TileKey> inSetup = new HashMap<>(moves);
+        step.moved = new HashMap<>(moves);
+
         for (TileGraph.TileKey to : moves.values())
         {
-            all.putIfAbsent(to, new TileGraph.TileKey(to.getPage(), -2, --this.away));
+            if (moves.containsKey(to)) continue;
+
+            step.moved.put(to, new TileGraph.TileKey(AWAY, -2, --this.away));
+            if (!step.emptied.contains(to)) continue;
+
+            inSetup.put(to, step.moved.get(to));
+            this.waitingFor = to.getPage();
         }
 
-        this.editor.previousLayoutComponents.peek().moved = all;
-        this.editor.selectionOps.follow(all);
+        this.editor.selectionOps.follow(step.moved);
+        tellTheSetup(autonomy -> autonomy.moveTiles(inSetup, builtOver));
+    }
+
+    /** Makes an edit's change to the setup, and saves the setup if it says something changed. */
+    boolean tellTheSetup(Predicate<AutonomySession> change)
+    {
+        AutonomySession autonomy = this.editor.parent.getAutonomySession();
+        if (autonomy == null) return false;
+
+        AutonomyCompanionStore store = autonomy.getStore();
+        boolean changed;
+        // What is waiting is in the setup for the change alone, to follow it: nothing off the page is ever written
+        store.restorePage(AWAY, this.waiting);
+        try
+        {
+            changed = change.test(autonomy);
+        }
+        finally
+        {
+            this.waiting = store.snapshotPage(AWAY);
+            store.deletePage(AWAY);
+        }
+
+        if (changed) this.editor.rememberAutonomy(autonomy);
+        return changed;
+    }
+
+    /** Every snapshot of the setup held here, for a repair of what they name. */
+    List<Map<String, Object>> snapshots()
+    {
+        List<Map<String, Object>> held = new ArrayList<>(this.editor.previousCaptions);
+        List<Step> steps = new ArrayList<>(this.editor.previousLayoutComponents);
+
+        held.addAll(this.editor.previousCaptionsRedo);
+        steps.addAll(this.editor.previousLayoutComponentsRedo);
+        for (Step step : steps) held.add(step.waiting);
+        held.add(this.waiting);
+
+        return held;
     }
 
     /** A copy of the current layout, of the edit that moved these squares. */
@@ -113,6 +178,8 @@ final class LayoutEditorUndo
         history.moved = moved;
         history.columns = this.editor.layout.getSx();
         history.rows = this.editor.layout.getSy();
+        history.emptied = this.editor.selectionOps.emptyCutOrigins();
+        history.waiting = this.waiting;
         for (LayoutDiagramComponent lc : this.editor.layout.getAll())
         {
             try
@@ -236,6 +303,7 @@ final class LayoutEditorUndo
 
         this.editor.selectionOps.follow(moves);
 
+        this.waiting = history.waiting;
         restoreCaptions(captions);
 
         if (this.editor.autonomyMode() != null) this.editor.autonomyMode().setupPutBack();

@@ -1442,6 +1442,143 @@ public class testTheTrackEditorByHand
     }
 
     /**
+     * A cut group whose squares a shift or a drag took away before the paste takes all the setup says of it along, as if it
+     * had been pasted first: the page and the whole setup are the same either way, with what is on other squares about it.
+     * The setup never holds a square off the page, in memory or on disk; undoing all of it gives the start back, and redoing
+     * all of it the end (OB-665).
+     *
+     * MUTATION: in `LayoutEditorUndo.moveTiles`, put nothing off the page in the setup, and all fail; keep the `waiting` of
+     * an undone step in `show`, and the rows that undo do; leave `deletePage` out of `tellTheSetup`, and all do.
+     */
+    @Test(dataProvider = "cutGroupsTheTrackMovesOver")
+    public void testACutGroupBuiltOverIsPastedWithItsSetup(String pastedFirst, String steps) throws Exception
+    {
+        final TileKey main = new TileKey(PAGE, 7, 3), branch = new TileKey(PAGE, 6, 2);
+        final String cut = pastedFirst.contains("6,2") ? "pick 5,2, pick 6,2, pick 7,2, cut, " : "pick 7,3, pick 8,3, cut, ";
+        LayoutEditor editor = open();
+
+        try
+        {
+            for (TileKey station : new TileKey[] {main, branch})
+            {
+                TileKey other = station == main ? branch : main;
+
+                inTheSetup(setup ->
+                {
+                    setup.setTileLength(station, station.getX() * 11);
+                    setup.setCaption(new TileKey(PAGE, station.getX() + 3, 0), station);
+                    setup.setBarredArrivals(station, java.util.Collections.singleton(org.traincontrol.automationui.TilePorts.Side.E));
+                    setup.setBlockingPoints(station, Arrays.asList(new TileKey(PAGE, 3, 3), other));
+                    setup.setProtectingSignals(station, Arrays.asList(new TileKey(PAGE, 5, 3), other));
+                    setup.getConfiguration("Main").getJSONObject("points").put(station.toString(), new org.json.JSONObject(
+                        "{\"priority\": 4, \"home\": \"Test\", \"loc\": {\"name\": \"Test\"}, \"facing\": \"W\"}"));
+                });
+            }
+
+            java.util.Map<String, Object> start = pageAndSetup(editor);
+
+            play(editor, (cut + pastedFirst).replace("6,2: ", "").split(", "));
+            java.util.Map<String, Object> end = pageAndSetup(editor);
+            assertNotEquals(end, start, "precondition: nothing changed");
+
+            key(editor, KeyEvent.VK_ESCAPE, false);
+            while (editor.canUndo()) play(editor, "undo");
+            assertEquals(pageAndSetup(editor), start, "undone the first time");
+
+            for (String step : (cut + steps).split(", "))
+            {
+                play(editor, step);
+                pageAndSetup(editor);
+            }
+
+            assertEquals(pageAndSetup(editor), end, "pasted after: " + steps);
+
+            int undone = 0;
+            for (; editor.canUndo(); undone++) play(editor, "undo");
+            assertEquals(pageAndSetup(editor), start, "all undone");
+
+            while (undone-- > 0) play(editor, "redo");
+            assertEquals(pageAndSetup(editor), end, "all redone");
+        }
+        finally
+        {
+            discard(editor);
+        }
+    }
+
+    /** What to do with the group cut (BranchPlatform's where 6,2 leads, else MainPlatform's), pasted first and last. */
+    @DataProvider(name = "cutGroupsTheTrackMovesOver")
+    public static Object[][] cutGroupsTheTrackMovesOver()
+    {
+        String up = "6,2: paste 10,9, shiftUp 0,2";
+
+        return new Object[][]
+        {
+            {up, "shiftUp 0,2, paste 10,8"},
+            {"paste 12,9, shiftLeft 7,6, shiftLeft 7,6", "shiftLeft 7,6, shiftLeft 7,6, paste 10,9"},
+            {up + ", shiftDown 0,1, shiftRight 1,6", "shiftUp 0,2, shiftDown 0,1, shiftRight 1,6, paste 11,9"},
+            {"paste 12,9, escape, pick 6,3, drag 6,3 7,3", "pick 6,3, drag 6,3 7,3, paste 12,9"},
+            {up, "shiftUp 0,2, undo, redo, paste 10,8, undo, undo, redo, paste 10,8"},
+            {up, "shiftUp 0,2, paste 12,6, undo, paste 10,8, undo, redo"},
+            {up + ", paste 12,5", "shiftUp 0,2, paste 10,8, paste 12,5"},
+            {up + ", pick 4,2, drag 4,2 9,0", "shiftUp 0,2, pick 4,2, drag 4,2 9,0, paste 10,8"},
+            {up + ", pick 10,8, delete", "shiftUp 0,2, pick 4,5, paste 10,8, escape, pick 10,8, delete"},
+        };
+    }
+
+    /**
+     * Only a cut group's setup waits for a paste: a station dragged onto the square that shows its name still shows it.
+     *
+     * MUTATION: in `LayoutEditorUndo.moveTiles`, put every square built over off the page in the setup too.
+     */
+    @Test
+    public void testAStationDraggedOntoItsLabelKeepsIt() throws Exception
+    {
+        final TileKey label = new TileKey(PAGE, 7, 5);
+        LayoutEditor editor = open();
+
+        try
+        {
+            inTheSetup(setup -> setup.setCaption(label, new TileKey(PAGE, 7, 3)));
+            for (String step : "pick 7,3, drag 7,3 7,5".split(", ")) play(editor, step);
+
+            final AutonomyCompanionStore setup = ui.getAutonomySession().getStore();
+            assertEquals(setup.getPointName(label), "MainPlatform", "precondition: the station was not dragged");
+            assertEquals(setup.getCaptionTarget(label), label, "the label of the station dragged onto it");
+        }
+        finally
+        {
+            discard(editor);
+        }
+    }
+
+    /** The page's pieces and size and all the setup holds; fails when any of it is off the page, in memory or on disk. */
+    private static java.util.Map<String, Object> pageAndSetup(LayoutEditor editor) throws Exception
+    {
+        return Components.onTheEventThread(() ->
+        {
+            org.json.JSONObject setup = ui.getAutonomySession().edits().snapshotSetup();
+            java.util.Map<String, Object> all = setup.toMap();
+            StringBuilder text = new StringBuilder(setup.toString());
+
+            for (java.io.File file : new java.io.File(sandbox.getFolder(), "config/autonomy").listFiles())
+            {
+                text.append(new String(java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8));
+            }
+
+            assertFalse(java.util.regex.Pattern.compile("[: ]-\\d+,-?\\d|\\d,-\\d").matcher(text).find(), "off the page: " + text);
+
+            ((java.util.Map<String, Object>) all.get("shared")).computeIfPresent("stations",
+                (key, stations) -> new java.util.HashSet<>((List<?>) stations));
+            all.put("page", editor.getMarklinLayout().getAll().stream().map(c -> c.getX() + "," + c.getY() + " " + c.getType()
+                + " " + c.getRawAddress() + " " + c.getOrientation()).collect(java.util.stream.Collectors.toSet()));
+            all.put("size", editor.getMarklinLayout().getSx() + " x " + editor.getMarklinLayout().getSy());
+
+            return all;
+        });
+    }
+
+    /**
      * Picked squares are let go of when a shift, or the undo or redo of an edit that moved squares, changes one of them,
      * so Delete takes nothing that moved in.  Any other edit's undo and a shift elsewhere leave them picked, as a paste
      * leaves its landing squares (OB-642).

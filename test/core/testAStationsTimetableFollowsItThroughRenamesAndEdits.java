@@ -588,9 +588,10 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
     }
 
     /**
-     * A square with no name of its own moved on its page takes its stored names with it: it is named after where it is.
+     * A square with no name of its own moved on its page takes its stored names with it: it is named after where it is.  A
+     * place off the page names nothing (OB-665).
      *
-     * MUTATION: move the setup's keys alone, and this fails.
+     * MUTATION: move the setup's keys alone, or rename for a square below 0 too, and this fails.
      */
     @Test
     public void testAnUnnamedSquareMovedTakesItsLegsWithIt() throws Exception
@@ -614,6 +615,11 @@ public class testAStationsTimetableFollowsItThroughRenamesAndEdits extends Auton
 
         assertEquals(moved, "main 3,2" + leg[0].substring("main 3,1".length()), "the leg through the unnamed station"
             + " still names the square it was moved off (RSA5-B2)");
+
+        session.getStore().moveTiles(java.util.Collections.singletonMap(new TileKey("main", 3, 2), new TileKey("main", -2, -1)));
+
+        assertFalse(String.valueOf(session.getStore().getConfiguration("B2 move").getJSONObject("globals").get("timetable"))
+            .contains("-2,-1"), "a leg names a place off the page");
     }
 
     /** Names the three stations of the row Alpha, Beta and Gamma. */

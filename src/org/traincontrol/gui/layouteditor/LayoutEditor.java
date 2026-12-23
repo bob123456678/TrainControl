@@ -509,12 +509,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         undoPoint.locomotiveRenamed(from, to);
 
         // And every undo snapshot, as restoring one writes and saves the page's point properties.
-        for (Map<String, Object> was : this.previousCaptions)
-        {
-            SetupRepairs.repairLocomotiveInPageSnapshot(was, from, to);
-        }
-
-        for (Map<String, Object> was : this.previousCaptionsRedo)
+        for (Map<String, Object> was : this.undoOps.snapshots())
         {
             SetupRepairs.repairLocomotiveInPageSnapshot(was, from, to);
         }
@@ -528,11 +523,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     {
         undoPoint.recordUpdated(locomotive, key, value);
 
-        List<Map<String, Object>> held = new ArrayList<>(this.previousCaptions);
-
-        held.addAll(this.previousCaptionsRedo);
-
-        for (Map<String, Object> was : held)
+        for (Map<String, Object> was : this.undoOps.snapshots())
         {
             SetupRepairs.updateRecordInPageSnapshot(was, locomotive, key, value);
         }
@@ -2691,13 +2682,13 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
                     layout.addComponent(lc, grid.getCoordinates(label)[0], grid.getCoordinates(label)[1]);
                     lc.setProtocol(addressPopup.getProtocol());
                     // A guard picked on this square follows its new address (FR-326), warned about at a switch's (D381)
-                    AutonomySession autonomy = parent.getAutonomySession();
-                    if (autonomy != null && !lc.isLink() && autonomy.guards().signalReaddressed(new TileGraph.TileKey(layout.getName(),
-                        grid.getCoordinates(label)[0], grid.getCoordinates(label)[1]), lc.getAddress(), lc.getProtocol()))
+                    TileGraph.TileKey at = new TileGraph.TileKey(layout.getName(), grid.getCoordinates(label)[0],
+                        grid.getCoordinates(label)[1]);
+                    if (!lc.isLink() && undoOps.tellTheSetup(autonomy -> autonomy.guards().signalReaddressed(at, lc.getAddress(),
+                        lc.getProtocol())))
                     {
-                        rememberAutonomy(autonomy);
-                        if (autonomy.guards().isSwitchAddress(new AutonomyCompanionStore.GuardSignal(lc.getAddress(), lc.getProtocol(),
-                            null)))
+                        if (parent.getAutonomySession().guards().isSwitchAddress(new AutonomyCompanionStore.GuardSignal(
+                            lc.getAddress(), lc.getProtocol(), null)))
                         {
                             JOptionPane.showMessageDialog(this, I18n.f("autosetup.ui.warnGuardFollowsASwitch", lc.getAddress()
                                 + Accessory.getProtocolStringForName(lc.getProtocol().name())));
@@ -3400,10 +3391,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     /** Tells the setup every square of this page has gone, in one call (`forgetBuiltOver` says why). */
     private void forgetWholePage()
     {
-        AutonomySession autonomy = parent.getAutonomySession();
-
-        if (autonomy == null) return;
-
         List<TileGraph.TileKey> everywhere = new ArrayList<>();
 
         for (int x = 0; x < layout.getSx(); x++)
@@ -3414,7 +3401,7 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             }
         }
 
-        if (autonomy.forgetTiles(everywhere)) rememberAutonomy(autonomy);
+        this.undoOps.tellTheSetup(autonomy -> autonomy.forgetTiles(everywhere));
     }
     /**
      * Toggles the display of text
@@ -3985,6 +3972,9 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         // Both halves of the edit, or neither, but not what Save has just written (OB-663)
         if (this.settledByDiscarding) undoPoint.undoAutonomyEdits();
         else undoPoint.forget();
+
+        // The names, trains and homes of a cut group built over are free to give away in the setup (OB-665)
+        if (this.settledByDiscarding || autonomy) this.undoOps.waiting = null;
 
         changingPage = true;
 
