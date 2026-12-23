@@ -505,6 +505,9 @@ Tab icons provided by Freepik.
             - Fixed a bug where a train stood still, and its track stayed reserved until you reloaded the autonomy setup, when an error occurred just before it set off in autonomy.
             - Fixed a bug where a train was taken off its station, and lost its home station and its timetable entries, when an error ended its trip just as its next trip was starting in `Execute Timetable`.
             - Improved input validation on the guard signal windows in `Station Settings`: an address no signal can have is refused with a message giving the ranges, and `DCC` typed after an invalid address is no longer applied to the signal before it.
+            - Fixed a bug where the `Timetable` tab kept the previous configuration's entries when you loaded another configuration or chose `Stop Using Autonomy`.
+            - Fixed a bug where a train you had cut was forgotten, and Control+V placed the selected locomotive instead, when you pressed Control+X again, or Delete, over an empty station on the track diagram.
+            - Fixed a bug where `Toggle specified routes` switched when you right-clicked it, or pressed it and moved the mouse away, in the autonomy settings.
         - Automation API
             - Fixed a bug where `Execute Timetable`, autonomy or a train sent by hand stopped with an error when a program that uses the Java API deleted a locomotive just as its journey was starting.
             - Fixed a bug where a locomotive deleted by a program that uses the Java API was put back on its starting point, so the saved autonomy setup could not be loaded, when the trains were stopped just as its journey was starting.
@@ -526,6 +529,10 @@ Tab icons provided by Freepik.
             - Fixed a bug where a function button showed the previous locomotive's icon when you changed locomotives before its icons had loaded in the main window.
             - Fixed a bug where a locomotive picture on a key kept the old letter's shadow when you changed the keyboard layout in the main window.
             - Fixed a bug where a multi-unit lost a locomotive when a sync or an import renamed it while the multi-unit was open in `Locomotive Settings`.
+            - Fixed a bug where no lights turned on, and the menu items stayed gray, when you chose `Turn On All Lights` with a cleared key in the locomotive keyboard.
+            - Fixed a bug where a locomotive you had cut was lost when you pressed Control+X again, or held it, on its empty key in the locomotive keyboard.
+            - Fixed a bug where the copied locomotive, the copied mappings and the page number shown pointed at the wrong page when you deleted a page of the locomotive keyboard.
+            - Fixed a bug where a page's locomotives were replaced without a question when you chose `Map to Page...` in the search for similar locomotives.
         - Routes
             - Fixed a bug where a route could get a negative ID after you imported a file with a very large or very negative route ID using `Import Routes` in the `Routes` menu.
             - Fixed a bug where no copy was made when you chose `Duplicate Route` for a route with a percent sign in its name on the `Routes` tab.
