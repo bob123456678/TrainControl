@@ -680,15 +680,7 @@ public class testAFailedDispatchSaysWhichKindItWas
             throw failure;
         });
 
-        try
-        {
-            two.layout.executePath(two.path, two.train, 40, null);
-            fail("the failure never reached the caller");
-        }
-        catch (IllegalStateException thrown)
-        {
-            assertSame(thrown, failure, "another failure reached the caller");
-        }
+        two.failsWith(two.path, failure);
 
         assertEquals(claimed[0], Boolean.TRUE, "precondition: whether the next trip claimed its route " + tail());
         assertTrue(two.layout.runs().isAlreadyUnderway(two.train), "the next trip lost its claim");
@@ -721,15 +713,7 @@ public class testAFailedDispatchSaysWhichKindItWas
             throw failure;
         });
 
-        try
-        {
-            two.layout.executePath(two.path, two.train, 40, null);
-            fail("the failure never reached the caller");
-        }
-        catch (IllegalStateException thrown)
-        {
-            assertSame(thrown, failure, "another failure reached the caller");
-        }
+        two.failsWith(two.path, failure);
 
         assertEquals(claimed[0], Boolean.TRUE, "precondition: whether the other train claimed its route " + tail());
         assertTrue(two.otherEdge.isLockHeld(two.other), "the other train's track was given back under it");
@@ -767,15 +751,7 @@ public class testAFailedDispatchSaysWhichKindItWas
             second.join(20000);
         });
 
-        try
-        {
-            two.layout.executePath(two.path, two.train, 40, null);
-            fail("the failure never reached the caller");
-        }
-        catch (IllegalStateException thrown)
-        {
-            assertSame(thrown, failure, "another failure reached the caller");
-        }
+        two.failsWith(two.path, failure);
 
         assertEquals(went[0], Boolean.FALSE, "a train whose failed trip was still being cleaned up was sent again, from a"
             + " station it never reached " + tail());
@@ -882,15 +858,7 @@ public class testAFailedDispatchSaysWhichKindItWas
             throw new IllegalStateException("deliberate");
         });
 
-        try
-        {
-            two.layout.executePath(path, two.train, 40, null);
-            fail("the failure never reached the caller");
-        }
-        catch (IllegalStateException thrown)
-        {
-            assertSame(thrown, unlocking, "precondition: the unlock did not fail");
-        }
+        two.failsWith(path, unlocking);
 
         assertFalse(two.layout.runs().isAlreadyUnderway(two.train), "the train still counts as under way");
         assertFalse(two.layout.isRunning(), "the railway still counts as running");
@@ -910,30 +878,12 @@ public class testAFailedDispatchSaysWhichKindItWas
         Two two = new Two("SG", 1606);
         Accessory signal = model.newSwitch(193, Accessory.accessoryDecoderType.MM2, false);
         List<Edge> path = java.util.Arrays.asList(two.edge, two.onward("SG_NEXT", 1609));
-        RuntimeException failure = new IllegalStateException("deliberate");
-        Boolean[] redBefore = {null};
 
         signal.setSwitched(false);
         two.edge.getEnd().setProtectingSignals(Collections.singletonList(signal.getName()));
-        two.hook((said, on) ->
-        {
-            if (!"autolayout.infoPreArrivalSpeedForLocomotive".equals(said)) return;
 
-            redBefore[0] = signal.isRed();
-            throw failure;
-        });
-
-        try
-        {
-            two.layout.executePath(path, two.train, 40, null);
-            fail("the failure never reached the caller");
-        }
-        catch (IllegalStateException thrown)
-        {
-            assertSame(thrown, failure, "another failure reached the caller");
-        }
-
-        assertEquals(redBefore[0], Boolean.FALSE, "precondition: whether the signal was red over a train passing through");
+        assertEquals(two.redAsItFails(path, signal, "autolayout.infoPreArrivalSpeedForLocomotive"), Boolean.FALSE,
+            "precondition: whether the signal was red over a train passing through");
         assertSame(two.edge.getEnd().getCurrentLocomotive(), two.train, "precondition: the train is not where it was seen");
         assertTrue(signal.isRed(), "a train stands at the station and its signal is not red");
     }
@@ -950,32 +900,14 @@ public class testAFailedDispatchSaysWhichKindItWas
         Two two = new Two("SS", 1617);
         Accessory signal = model.newSwitch(194, Accessory.accessoryDecoderType.MM2, false);
         List<Edge> path = java.util.Arrays.asList(two.edge, two.onward("SS_NEXT", 1620));
-        RuntimeException failure = new IllegalStateException("deliberate");
-        Boolean[] redBefore = {null};
 
         path.get(1).addConfigCommand(signal.getName(), Accessory.accessorySetting.GREEN);
         two.edge.getEnd().setProtectingSignals(Collections.singletonList(signal.getName()));
         two.otherEdge.getStart().setProtectingSignals(Collections.singletonList(signal.getName()));
         signal.setState(Accessory.accessorySetting.RED);
-        two.hook((said, on) ->
-        {
-            if (!"autolayout.infoLocomotiveStarted".equals(said)) return;
 
-            redBefore[0] = signal.isRed();
-            throw failure;
-        });
-
-        try
-        {
-            two.layout.executePath(path, two.train, 40, null);
-            fail("the failure never reached the caller");
-        }
-        catch (IllegalStateException thrown)
-        {
-            assertSame(thrown, failure, "another failure reached the caller");
-        }
-
-        assertEquals(redBefore[0], Boolean.FALSE, "precondition: whether the signal was red under the route that sets it");
+        assertEquals(two.redAsItFails(path, signal, "autolayout.infoLocomotiveStarted"), Boolean.FALSE,
+            "precondition: whether the signal was red under the route that sets it");
         assertSame(two.otherEdge.getStart().getCurrentLocomotive(), two.other, "precondition: the other train has gone");
         assertTrue(signal.isRed(), "another train stands at a platform whose signal was left green");
     }
@@ -1033,8 +965,8 @@ public class testAFailedDispatchSaysWhichKindItWas
         assertEquals(claimed[0], Boolean.TRUE, what + "precondition: whether the next dispatch claimed its route, or waits to "
             + tail());
         assertEquals(went[0], Boolean.TRUE, what + "the next dispatch's answer");
-        assertSame(next.get(0).getEnd().getCurrentLocomotive(), two.train, what + "the train, sent again as its trip"
-            + " ended, was taken off the railway");
+        assertEquals(two.on(two.train), Collections.singletonList(next.get(0).getEnd().getName()),
+            what + "where the train, sent again as its trip ended, is");
     }
 
     /**
@@ -1871,6 +1803,38 @@ public class testAFailedDispatchSaysWhichKindItWas
             support.Reflect.set(Layout.class, layout, "activeLocomotives", hooked);
 
             return hooked;
+        }
+
+        /** Sends the train over this route, fails it as this is logged, and answers whether the signal was red then. */
+        Boolean redAsItFails(List<Edge> route, Accessory signal, String when) throws Exception
+        {
+            RuntimeException failure = new IllegalStateException("deliberate");
+            Boolean[] red = {null};
+
+            hook((said, on) ->
+            {
+                if (!when.equals(said)) return;
+
+                red[0] = signal.isRed();
+                throw failure;
+            });
+            failsWith(route, failure);
+
+            return red[0];
+        }
+
+        /** Sends the train over this route, which must end in this failure. */
+        void failsWith(List<Edge> route, Throwable failure)
+        {
+            try
+            {
+                layout.executePath(route, train, 40, null);
+                fail("the failure never reached the caller");
+            }
+            catch (IllegalStateException thrown)
+            {
+                assertSame(thrown, failure, "another failure reached the caller");
+            }
         }
 
         /** Runs this before each line the railway logs by key, and each other call it makes. */
