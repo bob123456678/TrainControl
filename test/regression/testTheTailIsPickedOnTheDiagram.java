@@ -2673,6 +2673,21 @@ public class testTheTailIsPickedOnTheDiagram
             rename(tunnel, "Tunnel Two");
             rename(tunnel, "Tunnel Three");
         }), marked);
+
+        // And the train itself, its new name told to the window as in the program
+        assertEquals(assertRecordedAfter("renaming the train", true, (tunnel, train) ->
+        {
+            Reflect.set(MarklinControlStation.class, model, "view", ui);
+
+            try
+            {
+                javax.swing.SwingUtilities.invokeAndWait(() -> model.renameLoc(train.getName(), train.getName() + " renamed"));
+            }
+            finally
+            {
+                Reflect.set(MarklinControlStation.class, model, "view", null);
+            }
+        }), marked);
     }
 
     /**
