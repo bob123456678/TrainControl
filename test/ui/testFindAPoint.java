@@ -327,7 +327,7 @@ public class testFindAPoint
                     "Control+F to another page did not ask the page switch's question about the unsaved work");
             }
 
-            assertTrue(editor.isDisplayable() && editor == support.EditorsOpen.editorOn(PAGE), "Cancel left the page");
+            assertTrue(editor.isDisplayable() && editor == support.EditorWindow.editorOn(PAGE), "Cancel left the page");
             assertEquals(nameOfTwinHere(), "Qx Edited", "Cancel threw the work away");
 
             prompt = pressControlF(editor);
@@ -593,7 +593,7 @@ public class testFindAPoint
     /** Closes every editor by its X, as the user does, so the main window is told and opens the next. */
     private static void closeThem() throws Exception
     {
-        for (final LayoutEditor editor : support.EditorsOpen.editors())
+        for (final LayoutEditor editor : support.EditorWindow.editors())
         {
             support.Components.onTheEventThread(() ->
             {
@@ -603,7 +603,7 @@ public class testFindAPoint
             });
         }
 
-        support.Components.waitFor(() -> support.EditorsOpen.editors().isEmpty(), 5000);
+        support.Components.waitFor(() -> support.EditorWindow.editors().isEmpty(), 5000);
         support.Components.settle();
     }
 
@@ -625,9 +625,9 @@ public class testFindAPoint
         });
 
         assertTrue(support.Components.waitFor(() -> editorReady(page), 15000), "the autonomy editor on " + page
-            + " did not open: " + support.EditorsOpen.titles());
+            + " did not open: " + support.EditorWindow.titles());
 
-        return support.EditorsOpen.editorOn(page);
+        return support.EditorWindow.editorOn(page);
     }
 
     private static LayoutEditor aTrackEditor(String page) throws Exception
@@ -641,18 +641,18 @@ public class testFindAPoint
             return null;
         });
 
-        assertTrue(support.Components.waitFor(() -> support.EditorsOpen.editorOn(page) != null
-            && support.EditorsOpen.editorOn(page).getJMenuBar() != null, 15000), "the track editor did not open: "
-            + support.EditorsOpen.titles());
+        assertTrue(support.Components.waitFor(() -> support.EditorWindow.editorOn(page) != null
+            && support.EditorWindow.editorOn(page).getJMenuBar() != null, 15000), "the track editor did not open: "
+            + support.EditorWindow.titles());
 
         support.Components.settle();
 
-        return support.EditorsOpen.editorOn(page);
+        return support.EditorWindow.editorOn(page);
     }
 
     private static boolean editorReady(String page)
     {
-        LayoutEditor editor = support.EditorsOpen.editorOn(page);
+        LayoutEditor editor = support.EditorWindow.editorOn(page);
 
         return editor != null && editor.isAutonomyMode() && editor.getJMenuBar() != null;
     }
@@ -661,10 +661,10 @@ public class testFindAPoint
     private static LayoutEditor editorAfterTheSwitch(String page, TileKey outlined) throws Exception
     {
         assertTrue(support.Components.waitFor(() -> editorReady(page)
-            && AutonomyEditorPanel.of(support.EditorsOpen.editorOn(page)).isOutlined(outlined), 15000),
-            "no editor opened on " + page + " with the square outlined: " + support.EditorsOpen.titles());
+            && AutonomyEditorPanel.of(support.EditorWindow.editorOn(page)).isOutlined(outlined), 15000),
+            "no editor opened on " + page + " with the square outlined: " + support.EditorWindow.titles());
 
-        return support.EditorsOpen.editorOn(page);
+        return support.EditorWindow.editorOn(page);
     }
 
     private static boolean isFlashing(LayoutEditor editor, TileKey tile) throws Exception

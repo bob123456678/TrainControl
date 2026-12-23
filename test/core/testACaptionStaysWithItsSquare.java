@@ -12,7 +12,9 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import support.AutonomySessionFixture;
 import support.Diagrams;
+import support.SetupPages;
 
 /**
  * A station's caption is written on a page, kept inside the drawn area, carried by its square and taken away
@@ -35,7 +37,7 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
     @Test
     public void testRenamingAStationTouchesNoPage() throws Exception
     {
-        LayoutDiagram page = pageOnDisk();
+        LayoutDiagram page = SetupPages.run(pageFileUrl());
 
         TileKey station = onMain(1, 1);
         TileKey caption = onMain(1, 2);
@@ -76,7 +78,7 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
     @Test
     public void testALegacyLabelBecomesACaptionAndAnOrphanIsDropped() throws Exception
     {
-        LayoutDiagram page = pageOnDisk();
+        LayoutDiagram page = SetupPages.run(pageFileUrl());
 
         // authored before the migration runs, so the names are there to be matched against
         session.open(Arrays.asList(page));
@@ -320,7 +322,7 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
     @Test
     public void testAnUnrecognisedLabelIsLeftOnTheDiagram() throws Exception
     {
-        LayoutDiagram page = pageOnDisk();
+        LayoutDiagram page = SetupPages.run(pageFileUrl());
 
         page.addComponent(componentType.TEXT, 3, 2, 0, 0, 0, 0, accessoryDecoderType.MM2,
             AutonomySession.STATION_LABEL_PREFIX + "GhostSiding");
@@ -346,7 +348,7 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
     @Test
     public void testAPageThatCannotBeMigratedIsNeverWritten() throws Exception
     {
-        LayoutDiagram page = pageOnDisk();
+        LayoutDiagram page = SetupPages.run(pageFileUrl());
 
         page.addComponent(componentType.TEXT, 3, 2, 0, 0, 0, 0, accessoryDecoderType.MM2,
             AutonomySession.STATION_LABEL_PREFIX + "GhostSiding");
@@ -523,7 +525,7 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
         // A SQUARE THAT GENUINELY BECOMES TWO POINTS: the middle sensor has track on both sides, so trains can arrive
         // either way and it is emitted twice.  A square with one arrival side emits one Node, and the loop below would
         // only evaluate `sameSquare(x, x)`, which short-circuits on identity and cannot fail.
-        LayoutDiagram page = pageWithATwoEndedStation();
+        LayoutDiagram page = SetupPages.twoEndedStation(pageFileUrl());
 
         session.open(Arrays.asList(page));
 
@@ -641,7 +643,7 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
     @Test
     public void testAPagesCaptionsRoundTripThroughASnapshot() throws Exception
     {
-        session.open(Arrays.asList(pageWithATwoEndedStation()));
+        session.open(Arrays.asList(SetupPages.twoEndedStation(pageFileUrl())));
 
         TileKey station = onMain(3, 1);
         TileKey plaque = onMain(3, 2);
@@ -671,7 +673,7 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
     @Test
     public void testRestoringASnapshotRemovesWhatWasAddedAfterIt() throws Exception
     {
-        session.open(Arrays.asList(pageWithATwoEndedStation()));
+        session.open(Arrays.asList(SetupPages.twoEndedStation(pageFileUrl())));
 
         TileKey station = onMain(3, 1);
         TileKey first = onMain(3, 2);
@@ -702,7 +704,7 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
     @Test
     public void testACaptionSnapshotIsPerPage() throws Exception
     {
-        session.open(Arrays.asList(pageWithATwoEndedStation()));
+        session.open(Arrays.asList(SetupPages.twoEndedStation(pageFileUrl())));
 
         TileKey station = onMain(3, 1);
         TileKey plaque = onMain(3, 2);
@@ -745,7 +747,7 @@ public class testACaptionStaysWithItsSquare extends AutonomySessionFixture
         session.save();
 
         AutonomySession reopened = new AutonomySession(layout);
-        reopened.open(Arrays.asList(pageOnDisk()));
+        reopened.open(Arrays.asList(SetupPages.run(pageFileUrl())));
 
         assertNull(reopened.captions().getCaptionTarget(caption), "a caption kept for a square that is not a station is drawn");
 

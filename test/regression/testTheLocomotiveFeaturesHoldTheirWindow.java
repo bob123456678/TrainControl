@@ -19,8 +19,8 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
+import support.MainWindow;
 import support.Reflect;
-import support.SettingsWindow;
 
 /** The locomotive features reach the window only as their `Main` (FR-339): each holds the window itself. */
 public class testTheLocomotiveFeaturesHoldTheirWindow
@@ -36,7 +36,7 @@ public class testTheLocomotiveFeaturesHoldTheirWindow
     @Test
     public void testTheLocomotiveFeaturesHoldTheWindow() throws Exception
     {
-        testTheLogIsStampedAndExports.inAWindow(ui ->
+        support.SandboxedWindow.with("live-snapshot", ui ->
         {
             assertSame(Reflect.get(LocomotiveActions.class, ui.locomotiveActions(), "ui"), ui,
                 "the locomotive operations' Main is not the window");
@@ -74,7 +74,7 @@ public class testTheLocomotiveFeaturesHoldTheirWindow
     @Test
     public void testADeletedLocomotiveIsForgottenOnEveryPage() throws Exception
     {
-        testTheLogIsStampedAndExports.inAWindow(ui ->
+        support.SandboxedWindow.with("live-snapshot", ui ->
         {
             java.util.Set<Integer> taken = new java.util.HashSet<>();
             int address = 0x3F00;
@@ -140,9 +140,9 @@ public class testTheLocomotiveFeaturesHoldTheirWindow
     @Test
     public void testTheDatabasesAssignItemMapsTheActiveKey() throws Exception
     {
-        testTheLogIsStampedAndExports.inAWindow(ui ->
+        support.SandboxedWindow.with("live-snapshot", ui ->
         {
-            javax.swing.JButton keyA = SettingsWindow.key(ui, java.awt.event.KeyEvent.VK_A);
+            javax.swing.JButton keyA = MainWindow.key(ui, java.awt.event.KeyEvent.VK_A);
             Locomotive held = Components.onTheEventThread(() -> ui.getButtonLocomotive(keyA));
             Locomotive other = ui.getModel().getLocomotives().stream().filter(l -> l != held).findFirst().get();
 
@@ -180,7 +180,7 @@ public class testTheLocomotiveFeaturesHoldTheirWindow
     @Test
     public void testTheUsageChartTakesTheWindowsOnTop() throws Exception
     {
-        testTheLogIsStampedAndExports.inAWindow(ui ->
+        support.SandboxedWindow.with("live-snapshot", ui ->
         {
             UsageChart[] chart = new UsageChart[1];
             boolean wasOnTop = ui.isAlwaysOnTop();

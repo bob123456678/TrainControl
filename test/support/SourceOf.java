@@ -537,4 +537,14 @@ public final class SourceOf
             else if (child.getName().endsWith(".java")) into.add(child);
         }
     }
+
+    /** Every file under a folder whose name ends so, in path order. */
+    public static List<File> filesUnder(String folder, String ending) throws IOException
+    {
+        try (java.util.stream.Stream<java.nio.file.Path> walk = Files.walk(new File(folder).toPath()))
+        {
+            return walk.filter(file -> Files.isRegularFile(file) && file.getFileName().toString().endsWith(ending)).sorted()
+                .map(java.nio.file.Path::toFile).collect(java.util.stream.Collectors.toList());
+        }
+    }
 }

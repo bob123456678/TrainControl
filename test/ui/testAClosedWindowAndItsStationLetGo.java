@@ -34,10 +34,10 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
-import support.AskingWindows;
 import support.Components;
 import support.LayoutSandbox;
 import support.LogTap;
+import support.Railway;
 import support.Reflect;
 import support.TestStation;
 import support.TrackRun;
@@ -84,14 +84,14 @@ public class testAClosedWindowAndItsStationLetGo
 
         LOG.addHandler(ours);
 
-        AskingWindows.Railway second = null;
+        Railway second = null;
 
         try
         {
             final Set<Handler> handlersBefore = new HashSet<>(Arrays.asList(LOG.getHandlers()));
             final WeakReference<TrainControlUI> first = openAndCloseTheFirst(handlersBefore, ours);
 
-            second = AskingWindows.openRailway("live-snapshot", null);
+            second = Railway.open("live-snapshot");
 
             final String marker = "OB-590 said once " + System.nanoTime();
 
@@ -139,8 +139,8 @@ public class testAClosedWindowAndItsStationLetGo
     @Test
     public void testAPictureAskedOfAClosedWindowReachesTheNext() throws Exception
     {
-        AskingWindows.Railway first = AskingWindows.openRailway("live-snapshot", null);
-        AskingWindows.Railway second = null;
+        Railway first = Railway.open("live-snapshot");
+        Railway second = null;
 
         try
         {
@@ -156,7 +156,7 @@ public class testAClosedWindowAndItsStationLetGo
             first.sandbox.close();
             first = null;
 
-            second = AskingWindows.openRailway("live-snapshot", null);
+            second = Railway.open("live-snapshot");
 
             try
             {
@@ -297,7 +297,7 @@ public class testAClosedWindowAndItsStationLetGo
     public void testAWindowClosedWithATrainUnderWayIsLetGo() throws Exception
     {
         final WeakReference<TrainControlUI> first = closeWithATrainUnderWay();
-        final AskingWindows.Railway second = AskingWindows.openRailway("live-snapshot", null);
+        final Railway second = Railway.open("live-snapshot");
 
         try
         {
@@ -317,7 +317,7 @@ public class testAClosedWindowAndItsStationLetGo
     /** Opens a window, sends a train over switches or signals and closes the window with the train under way. */
     private static WeakReference<TrainControlUI> closeWithATrainUnderWay() throws Exception
     {
-        final AskingWindows.Railway first = AskingWindows.openRailway("live-snapshot", null);
+        final Railway first = Railway.open("live-snapshot");
         final boolean echoWas = MarklinControlStation.DEBUG_SIMULATE_PACKETS;
 
         try
@@ -354,7 +354,7 @@ public class testAClosedWindowAndItsStationLetGo
     private WeakReference<TrainControlUI> openAndCloseTheFirst(Set<Handler> handlersBefore, Handler ours) throws Exception
     {
         final Set<Thread> threadsBefore = Thread.getAllStackTraces().keySet();
-        final AskingWindows.Railway first = AskingWindows.openRailway("live-snapshot", null);
+        final Railway first = Railway.open("live-snapshot");
 
         try
         {
@@ -448,7 +448,7 @@ public class testAClosedWindowAndItsStationLetGo
     }
 
     /** Closes the window and its station as a program does, then the sandbox. */
-    private static void close(AskingWindows.Railway railway) throws Exception
+    private static void close(Railway railway) throws Exception
     {
         try
         {
@@ -462,7 +462,7 @@ public class testAClosedWindowAndItsStationLetGo
         }
     }
 
-    private static void closeTheWindow(AskingWindows.Railway railway) throws Exception
+    private static void closeTheWindow(Railway railway) throws Exception
     {
         Components.onTheEventThread(() ->
         {

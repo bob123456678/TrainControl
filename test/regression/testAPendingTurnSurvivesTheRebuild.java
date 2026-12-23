@@ -16,9 +16,10 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomy.AutonomyLifecycle;
 import org.traincontrol.marklin.MarklinControlStation;
 import static org.traincontrol.marklin.MarklinControlStation.init;
-import static regression.testNoSetupEditDuringARun.showsSomethingRuns;
+import static support.MainWindow.showsSomethingRuns;
 import support.Components;
 import support.Display;
+import support.MainWindow;
 import support.Reflect;
 import support.Settle;
 
@@ -216,7 +217,7 @@ public class testAPendingTurnSurvivesTheRebuild
 
         assertNotNull(before, "precondition: the window shows no track diagram");
 
-        String page = String.valueOf(((javax.swing.JComboBox<?>) windowField("LayoutList")).getSelectedItem());
+        String page = String.valueOf(((javax.swing.JComboBox<?>) MainWindow.part(ui, "LayoutList")).getSelectedItem());
 
         // A DIRECTION ON A PIECE OF TRACK ON THE PAGE SHOWN, as an arrow click sets one, and put back
         org.traincontrol.automationui.TileGraph.TileKey track = null;
@@ -316,10 +317,10 @@ public class testAPendingTurnSurvivesTheRebuild
 
         java.lang.reflect.Field flag = Reflect.field(Layout.class, "running");
 
-        final javax.swing.JButton graceful = (javax.swing.JButton) windowField("gracefulStop");
+        final javax.swing.JButton graceful = (javax.swing.JButton) MainWindow.part(ui, "gracefulStop");
 
         final java.util.concurrent.atomic.AtomicInteger hands =
-            (java.util.concurrent.atomic.AtomicInteger) windowField("handSendsUnderWay");
+            (java.util.concurrent.atomic.AtomicInteger) MainWindow.part(ui, "handSendsUnderWay");
 
         final boolean gracefulWas = graceful.isEnabled();
 
@@ -489,7 +490,7 @@ public class testAPendingTurnSurvivesTheRebuild
         settle();
 
         @SuppressWarnings("unchecked")
-        final javax.swing.JComboBox<Object> pages = (javax.swing.JComboBox<Object>) windowField("LayoutList");
+        final javax.swing.JComboBox<Object> pages = (javax.swing.JComboBox<Object>) MainWindow.part(ui, "LayoutList");
 
         final Object first = pages.getSelectedItem();
 
@@ -513,7 +514,7 @@ public class testAPendingTurnSurvivesTheRebuild
             settle();
 
             @SuppressWarnings("unchecked")
-            java.util.Map<String, javax.swing.JPanel> cache = (java.util.Map<String, javax.swing.JPanel>) windowField(
+            java.util.Map<String, javax.swing.JPanel> cache = (java.util.Map<String, javax.swing.JPanel>) MainWindow.part(ui,
                 "layoutCache");
 
             assertTrue(cache.size() >= 2, "precondition: the page cache does not hold both pages: " + cache.keySet());
@@ -536,7 +537,7 @@ public class testAPendingTurnSurvivesTheRebuild
 
                 @SuppressWarnings("unchecked")
                 java.util.Map<String, javax.swing.JPanel> after = (java.util.Map<String, javax.swing.JPanel>)
-                    windowField("layoutCache");
+                    MainWindow.part(ui, "layoutCache");
 
                 for (javax.swing.JPanel kept : after.values())
                 {
@@ -640,10 +641,10 @@ public class testAPendingTurnSurvivesTheRebuild
         settle();
 
         @SuppressWarnings("unchecked")
-        final javax.swing.JComboBox<Object> pages = (javax.swing.JComboBox<Object>) windowField("LayoutList");
+        final javax.swing.JComboBox<Object> pages = (javax.swing.JComboBox<Object>) MainWindow.part(ui, "LayoutList");
 
         @SuppressWarnings("unchecked")
-        final javax.swing.JComboBox<Object> sizes = (javax.swing.JComboBox<Object>) windowField("SizeList");
+        final javax.swing.JComboBox<Object> sizes = (javax.swing.JComboBox<Object>) MainWindow.part(ui, "SizeList");
 
         final Object page = pages.getSelectedItem();
         final Object size = sizes.getSelectedItem();
@@ -706,7 +707,7 @@ public class testAPendingTurnSurvivesTheRebuild
         settle();
 
         @SuppressWarnings("unchecked")
-        final javax.swing.JComboBox<Object> pages = (javax.swing.JComboBox<Object>) windowField("LayoutList");
+        final javax.swing.JComboBox<Object> pages = (javax.swing.JComboBox<Object>) MainWindow.part(ui, "LayoutList");
 
         final Object page = pages.getSelectedItem();
 
@@ -729,7 +730,7 @@ public class testAPendingTurnSurvivesTheRebuild
             settle();
 
             @SuppressWarnings("unchecked")
-            java.util.Map<String, javax.swing.JPanel> cache = (java.util.Map<String, javax.swing.JPanel>) windowField(
+            java.util.Map<String, javax.swing.JPanel> cache = (java.util.Map<String, javax.swing.JPanel>) MainWindow.part(ui,
                 "layoutCache");
 
             assertTrue(cache.keySet().stream().anyMatch(k -> k.startsWith(leftOut + " ")), "precondition: page "
@@ -757,7 +758,7 @@ public class testAPendingTurnSurvivesTheRebuild
             }
 
             @SuppressWarnings("unchecked")
-            java.util.Map<String, javax.swing.JPanel> after = (java.util.Map<String, javax.swing.JPanel>) windowField(
+            java.util.Map<String, javax.swing.JPanel> after = (java.util.Map<String, javax.swing.JPanel>) MainWindow.part(ui,
                 "layoutCache");
 
             assertFalse(after.keySet().stream().anyMatch(k -> k.startsWith(leftOut + " ")), "a page left out in an edit the"
@@ -972,7 +973,7 @@ public class testAPendingTurnSurvivesTheRebuild
         final org.traincontrol.automationui.TileGraph.TileKey square = drawnOnce[1];
 
         @SuppressWarnings("unchecked")
-        final javax.swing.JComboBox<Object> pages = (javax.swing.JComboBox<Object>) windowField("LayoutList");
+        final javax.swing.JComboBox<Object> pages = (javax.swing.JComboBox<Object>) MainWindow.part(ui, "LayoutList");
 
         // REMEMBER WINDOW LOCATION, the operator's own choice put back below: off while it opens, or it would open at the
         // size another class of a battery's lane left for the page's name, not at its page's; then on
@@ -1211,7 +1212,7 @@ public class testAPendingTurnSurvivesTheRebuild
         settle();
 
         @SuppressWarnings("unchecked")
-        final javax.swing.JComboBox<Object> pages = (javax.swing.JComboBox<Object>) windowField("LayoutList");
+        final javax.swing.JComboBox<Object> pages = (javax.swing.JComboBox<Object>) MainWindow.part(ui, "LayoutList");
 
         String shownPage = String.valueOf(pages.getSelectedItem());
 
@@ -1240,7 +1241,7 @@ public class testAPendingTurnSurvivesTheRebuild
         settle();
 
         @SuppressWarnings("unchecked")
-        final javax.swing.JComboBox<Object> pages = (javax.swing.JComboBox<Object>) windowField("LayoutList");
+        final javax.swing.JComboBox<Object> pages = (javax.swing.JComboBox<Object>) MainWindow.part(ui, "LayoutList");
 
         String shownPage = String.valueOf(pages.getSelectedItem());
 
@@ -1384,7 +1385,7 @@ public class testAPendingTurnSurvivesTheRebuild
     private static int captionsOf(java.awt.Component panel) throws Exception
     {
         java.util.Map<Object, java.util.Set<javax.swing.JLabel>> stations =
-            (java.util.Map<Object, java.util.Set<javax.swing.JLabel>>) windowField("layoutStations");
+            (java.util.Map<Object, java.util.Set<javax.swing.JLabel>>) MainWindow.part(ui, "layoutStations");
 
         final int[] count = new int[1];
 
@@ -1407,7 +1408,7 @@ public class testAPendingTurnSurvivesTheRebuild
     private static org.traincontrol.automationui.TileGraph.TileKey[] aStationDrawnOnceOnTheShownPage() throws Exception
     {
         @SuppressWarnings("unchecked")
-        final javax.swing.JComboBox<Object> pages = (javax.swing.JComboBox<Object>) windowField("LayoutList");
+        final javax.swing.JComboBox<Object> pages = (javax.swing.JComboBox<Object>) MainWindow.part(ui, "LayoutList");
 
         String shownPage = String.valueOf(pages.getSelectedItem());
 
@@ -1449,7 +1450,7 @@ public class testAPendingTurnSurvivesTheRebuild
      */
     private static void setADirectionAndPutItBack(WithADirection then) throws Exception
     {
-        String page = String.valueOf(((javax.swing.JComboBox<?>) windowField("LayoutList")).getSelectedItem());
+        String page = String.valueOf(((javax.swing.JComboBox<?>) MainWindow.part(ui, "LayoutList")).getSelectedItem());
 
         org.traincontrol.automationui.TileGraph.TileKey track = null;
         org.traincontrol.automationui.TileGraph.RouteId road = null;
@@ -1488,7 +1489,7 @@ public class testAPendingTurnSurvivesTheRebuild
     /** The panel the track diagram shows, or null. */
     private static java.awt.Component shownDiagram() throws Exception
     {
-        javax.swing.JPanel inner = (javax.swing.JPanel) windowField("InnerLayoutPanel");
+        javax.swing.JPanel inner = (javax.swing.JPanel) MainWindow.part(ui, "InnerLayoutPanel");
 
         final java.awt.Component[] shown = new java.awt.Component[1];
 
@@ -1498,17 +1499,11 @@ public class testAPendingTurnSurvivesTheRebuild
         return shown[0];
     }
 
-    /** One of the window's own fields. */
-    private static Object windowField(String name) throws Exception
-    {
-        return Reflect.get(TrainControlUI.class, ui, name);
-    }
-
     /** Lets a setup change finish on the window: the posted refresh, the grid renderer's job, and the grid it posts. */
     private static void settle() throws Exception
     {
         java.util.concurrent.ExecutorService renderer =
-            (java.util.concurrent.ExecutorService) windowField("LayoutGridRenderer");
+            (java.util.concurrent.ExecutorService) MainWindow.part(ui, "LayoutGridRenderer");
 
         for (int round = 0; round < 3; round++)
         {

@@ -40,7 +40,7 @@ public class testTheFeaturesHoldTheirWindow
     @Test
     public void testTheRouteListHoldsTheWindowsOwnControls() throws Exception
     {
-        testTheLogIsStampedAndExports.inAWindow(ui ->
+        support.SandboxedWindow.with("live-snapshot", ui ->
         {
             RouteListPanel routes = ui.routeListPanel();
             Object controls = Reflect.get(RouteListPanel.class, routes, "controls");
@@ -74,7 +74,7 @@ public class testTheFeaturesHoldTheirWindow
     @Test
     public void testTheBackupAndTheUpdateHoldTheirMenuItems() throws Exception
     {
-        testTheLogIsStampedAndExports.inAWindow(ui ->
+        support.SandboxedWindow.with("live-snapshot", ui ->
         {
             Object backup = Reflect.get(TrainControlUI.class, ui, "backupAction");
             Object update = Reflect.get(TrainControlUI.class, ui, "updateFlow");
@@ -100,7 +100,7 @@ public class testTheFeaturesHoldTheirWindow
     @Test
     public void testTheKeyboardPagesHoldTheWindowsOwnControls() throws Exception
     {
-        testTheLogIsStampedAndExports.inAWindow(ui ->
+        support.SandboxedWindow.with("live-snapshot", ui ->
         {
             Object controls = Reflect.get(LocomotiveKeyboardPages.class, ui.locMappingPages(), "controls");
             int checked = 0;
@@ -132,7 +132,7 @@ public class testTheFeaturesHoldTheirWindow
     @Test
     public void testTheKeysAndTheDatabaseHoldTheWindow() throws Exception
     {
-        testTheLogIsStampedAndExports.inAWindow(ui ->
+        support.SandboxedWindow.with("live-snapshot", ui ->
         {
             JButton key = ui.keyButtons().iterator().next();
             LocomotiveButtonContextMenu menu = null;
@@ -168,7 +168,7 @@ public class testTheFeaturesHoldTheirWindow
     @Test
     public void testTheRouteEditorOpensThroughTheWindow() throws Exception
     {
-        testTheLogIsStampedAndExports.inAWindow(ui ->
+        support.SandboxedWindow.with("live-snapshot", ui ->
         {
             ui.routeListPanel().addRoute();
 
@@ -201,7 +201,7 @@ public class testTheFeaturesHoldTheirWindow
     @Test
     public void testTheAutonomyRunHoldsTheWindowsOwnControls() throws Exception
     {
-        testTheLogIsStampedAndExports.inAWindow(ui ->
+        support.SandboxedWindow.with("live-snapshot", ui ->
         {
             assertEquals(holdsTheWindowsControls(ui, ui.autonomyLifecycle(), AutonomyLifecycle.Controls.class), 12,
                 "the lifecycle holds another number of controls than the twelve it is handed");
@@ -222,7 +222,7 @@ public class testTheFeaturesHoldTheirWindow
     @Test
     public void testTheAutoSettingsHoldTheWindowsOwnControls() throws Exception
     {
-        testTheLogIsStampedAndExports.inAWindow(ui ->
+        support.SandboxedWindow.with("live-snapshot", ui ->
             assertEquals(holdsTheWindowsControls(ui, ui.autonomySettingsTab(), AutonomySettingsTab.Controls.class), 15,
                 "the Auto tab holds another number of controls than the fifteen it is handed"));
     }
@@ -236,7 +236,7 @@ public class testTheFeaturesHoldTheirWindow
     @Test
     public void testTheLayoutsMenuHoldsTheWindowsOwnControls() throws Exception
     {
-        testTheLogIsStampedAndExports.inAWindow(ui ->
+        support.SandboxedWindow.with("live-snapshot", ui ->
             assertEquals(holdsTheWindowsControls(ui, ui.layoutMenus(), LayoutMenus.Controls.class), 13,
                 "the Layouts menu holds another number of controls than the thirteen it is handed"));
     }
@@ -250,7 +250,7 @@ public class testTheFeaturesHoldTheirWindow
     @Test
     public void testTheLayoutFileActionsHoldCreateNewLayout() throws Exception
     {
-        testTheLogIsStampedAndExports.inAWindow(ui ->
+        support.SandboxedWindow.with("live-snapshot", ui ->
         {
             Object actions = Reflect.get(TrainControlUI.class, ui, "layoutFileActions");
 

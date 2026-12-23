@@ -13,6 +13,7 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import support.Components;
 import support.Display;
+import support.MainWindow;
 import support.Reflect;
 
 /**
@@ -160,13 +161,13 @@ public class testTheKeyMapReachesTheWholeWindow
 
         Components.drain(5);
 
-        java.awt.Component keyboard = (java.awt.Component) field("KeyboardTab");
+        java.awt.Component keyboard = (java.awt.Component) MainWindow.part(ui, "KeyboardTab");
 
-        int before = (int) field("keyboardNumber");
+        int before = (int) MainWindow.part(ui, "keyboardNumber");
 
         pressForReal(keyboard, java.awt.event.KeyEvent.VK_EQUALS);
 
-        int after = (int) field("keyboardNumber");
+        int after = (int) MainWindow.part(ui, "keyboardNumber");
 
         assertEquals(after, before + 1,
             "one press of \"next keyboard page\" moved " + (after - before) + " pages. The map "
@@ -335,7 +336,7 @@ public class testTheKeyMapReachesTheWholeWindow
 
                     for (int key : new int[]{java.awt.event.KeyEvent.VK_G, java.awt.event.KeyEvent.VK_H, java.awt.event.KeyEvent.VK_Q})
                     {
-                        if (post(holding, key, java.awt.event.InputEvent.CTRL_DOWN_MASK) != field("theKeyTheMapAlreadySaw"))
+                        if (post(holding, key, java.awt.event.InputEvent.CTRL_DOWN_MASK) != MainWindow.part(ui, "theKeyTheMapAlreadySaw"))
                         {
                             missed.add("Control+" + (char) key + " on " + place.getClass().getSimpleName() + " (tab " + which + ")");
                         }
@@ -381,8 +382,8 @@ public class testTheKeyMapReachesTheWholeWindow
         try
         {
             javax.swing.JTextArea log = (javax.swing.JTextArea) Reflect.get(
-                org.traincontrol.gui.app.LogPanel.class, field("logView"), "area");
-            java.awt.Component logTab = (java.awt.Component) field("logPanel");
+                org.traincontrol.gui.app.LogPanel.class, MainWindow.<Object>part(ui, "logView"), "area");
+            java.awt.Component logTab = (java.awt.Component) MainWindow.part(ui, "logPanel");
             javax.swing.SwingUtilities.invokeAndWait(() -> tabs().setSelectedComponent(logTab));
             Components.drain(5);
 
@@ -416,12 +417,12 @@ public class testTheKeyMapReachesTheWholeWindow
 
             // A locomotive on the picked button, so the speed keys have a train to change
             final org.traincontrol.base.Locomotive loc = model.getLocByName(model.getLocList().get(0));
-            if (field("activeLoc") != loc)
+            if (MainWindow.<Object>part(ui, "activeLoc") != loc)
             {
                 javax.swing.SwingUtilities.invokeAndWait(() -> ui.mapLocToCurrentButton(loc.getName()));
                 Components.drain(5);
             }
-            assertSame(field("activeLoc"), loc, "precondition: the picked button does not drive " + loc.getName());
+            assertSame(MainWindow.<Object>part(ui, "activeLoc"), loc, "precondition: the picked button does not drive " + loc.getName());
             loc.setSpeed(50);
             org.testng.Assert.assertTrue(Components.waitFor(() -> loc.getSpeed() == 50, 5000), "precondition: 50");
 
@@ -438,7 +439,7 @@ public class testTheKeyMapReachesTheWholeWindow
             for (int k = 0; k < keptKeys.length; k++)
             {
                 java.awt.event.KeyEvent sent = hand(log, keptKeys[k][0], keptKeys[k][1]);
-                assertNotSame(field("theKeyTheMapAlreadySaw"), sent, names[k] + " is the log's, yet it reached the "
+                assertNotSame(MainWindow.<Object>part(ui, "theKeyTheMapAlreadySaw"), sent, names[k] + " is the log's, yet it reached the "
                     + "window's key table");
                 // Control+Up after it lands one step above 50 only if the kept key left the train alone
                 hand(log, java.awt.event.KeyEvent.VK_UP, control);
@@ -466,7 +467,7 @@ public class testTheKeyMapReachesTheWholeWindow
             loc.setSpeed(0);
 
             hand(log, java.awt.event.KeyEvent.VK_HOME, 0);
-            java.awt.event.KeyEvent saw = (java.awt.event.KeyEvent) field("theKeyTheMapAlreadySaw");
+            java.awt.event.KeyEvent saw = (java.awt.event.KeyEvent) MainWindow.part(ui, "theKeyTheMapAlreadySaw");
             org.testng.Assert.assertTrue(saw != null && saw.getKeyCode() == java.awt.event.KeyEvent.VK_HOME
                 && saw.getSource() == log, "Home in the log never reached the window's key table, which saw " + saw);
 
@@ -506,11 +507,11 @@ public class testTheKeyMapReachesTheWholeWindow
     public void testEscapeInTheLogSearchGivesTheLocomotiveKeysBack() throws Exception
     {
         int wasOn = tabs().getSelectedIndex();
-        Object view = field("logView");
+        Object view = MainWindow.part(ui, "logView");
         javax.swing.JTextField search = (javax.swing.JTextField) Reflect.get(
             org.traincontrol.gui.app.LogPanel.class, view, "search");
 
-        java.awt.Component logTab = (java.awt.Component) field("logPanel");
+        java.awt.Component logTab = (java.awt.Component) MainWindow.part(ui, "logPanel");
 
         try
         {
@@ -641,7 +642,7 @@ public class testTheKeyMapReachesTheWholeWindow
     {
         try
         {
-            return (javax.swing.JTabbedPane) field("KeyboardTab");
+            return (javax.swing.JTabbedPane) MainWindow.part(ui, "KeyboardTab");
         }
         catch (Exception noSuchField)
         {
@@ -737,7 +738,7 @@ public class testTheKeyMapReachesTheWholeWindow
     /** Something in this window that is neither the keyboard nor a place to type. */
     private static java.awt.Component somethingThatIsNotTheKeyboard() throws Exception
     {
-        java.awt.Component keyboard = (java.awt.Component) field("KeyboardTab");
+        java.awt.Component keyboard = (java.awt.Component) MainWindow.part(ui, "KeyboardTab");
 
         return search(ui.getContentPane(), keyboard);
     }
@@ -795,13 +796,13 @@ public class testTheKeyMapReachesTheWholeWindow
 
     private static javax.swing.JButton currentButton() throws Exception
     {
-        return (javax.swing.JButton) field("currentButton");
+        return (javax.swing.JButton) MainWindow.part(ui, "currentButton");
     }
 
     @SuppressWarnings("unchecked")
     private static java.util.Map<Integer, javax.swing.JButton> mapping() throws Exception
     {
-        return (java.util.Map<Integer, javax.swing.JButton>) field("buttonMapping");
+        return (java.util.Map<Integer, javax.swing.JButton>) MainWindow.part(ui, "buttonMapping");
     }
 
     /** A mapped letter whose button is not the one already active, so "it changed" is answerable. */
@@ -818,10 +819,5 @@ public class testTheKeyMapReachesTheWholeWindow
             + "anything - the fixture is wrong, not the window");
 
         return -1;
-    }
-
-    private static Object field(String name) throws Exception
-    {
-        return Reflect.get(TrainControlUI.class, ui, name);
     }
 }

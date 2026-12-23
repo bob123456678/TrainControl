@@ -31,6 +31,8 @@ import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
+import support.MainWindow;
+import support.Menus;
 import support.Mouse;
 import support.Reflect;
 
@@ -631,7 +633,7 @@ public class testTheTimetableAnswersItsMenu
                         return refused.getMessage();
                     }
                 }));
-                stop.add(Components.waitFor(() -> !Boolean.TRUE.equals(field("stopUnderWay")), PATIENCE_MS));
+                stop.add(Components.waitFor(() -> !Boolean.TRUE.equals(MainWindow.<Object>part(ui, "stopUnderWay")), PATIENCE_MS));
             }
             catch (RuntimeException | AssertionError e)
             {
@@ -664,22 +666,9 @@ public class testTheTimetableAnswersItsMenu
         assertTrue(!entry.isExecuted() && railway().getActiveLocomotives().isEmpty()
             && before.equals(railway().getLocomotiveLocation(model.getLocByName(TRAIN))),
             "Graceful Stop was pressed once Execute Timetable offered it, and its run sent the train all the same");
-        assertTrue(Components.onTheEventThread(() -> ((AbstractButton) field("startAutonomy")).isEnabled()
-            && !((AbstractButton) field("gracefulStop")).isEnabled()), "the buttons did not come back after the stop");
+        assertTrue(Components.onTheEventThread(() -> ((AbstractButton) MainWindow.part(ui, "startAutonomy")).isEnabled()
+            && !((AbstractButton) MainWindow.part(ui, "gracefulStop")).isEnabled()), "the buttons did not come back after the stop");
         assertTrue(asked.isEmpty(), "the timetable that stopped said " + asked);
-    }
-
-    /** A field of the window, by name. */
-    private static Object field(String name)
-    {
-        try
-        {
-            return Reflect.get(TrainControlUI.class, ui, name);
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new IllegalStateException(e);
-        }
     }
 
     /**
@@ -778,7 +767,7 @@ public class testTheTimetableAnswersItsMenu
         final Runnable hook = () -> during.addAll(Components.onTheEventThread(() ->
         {
             List<Boolean> now = new ArrayList<>(runButtons());
-            now.add(((AbstractButton) field("returnHomeButton")).isEnabled());
+            now.add(((AbstractButton) MainWindow.part(ui, "returnHomeButton")).isEnabled());
             return now;
         }));
 
@@ -869,7 +858,7 @@ public class testTheTimetableAnswersItsMenu
                 Reflect.method(MarklinControlStation.class, "setPowerState", boolean.class).invoke(model, false);
                 ended.add(model.waitForPowerState(false, PATIENCE_MS));
                 Components.onTheEventThread(() -> Reflect.method(TrainControlUI.class, "forceEndAutonomy").invoke(ui));
-                ended.add(Components.waitFor(() -> !Boolean.TRUE.equals(field("stopUnderWay")), PATIENCE_MS));
+                ended.add(Components.waitFor(() -> !Boolean.TRUE.equals(MainWindow.<Object>part(ui, "stopUnderWay")), PATIENCE_MS));
             }
             catch (Exception | AssertionError e)
             {
@@ -1003,7 +992,7 @@ public class testTheTimetableAnswersItsMenu
         timetableFromThePlatform();
 
         final TimetablePath entry = railway().getTimetable().get(0);
-        final Object warned = field("conditionalRouteWarningShown");
+        final Object warned = MainWindow.part(ui, "conditionalRouteWarningShown");
 
         powerOn();
 
@@ -1044,8 +1033,8 @@ public class testTheTimetableAnswersItsMenu
     /** Whether Start, Graceful Stop and Execute Timetable are offered, read on the event thread. */
     private static List<Boolean> runButtons()
     {
-        return Components.onTheEventThread(() -> Arrays.asList(((AbstractButton) field("startAutonomy")).isEnabled(),
-            ((AbstractButton) field("gracefulStop")).isEnabled(), ((AbstractButton) field("executeTimetable"))
+        return Components.onTheEventThread(() -> Arrays.asList(((AbstractButton) MainWindow.part(ui, "startAutonomy")).isEnabled(),
+            ((AbstractButton) MainWindow.part(ui, "gracefulStop")).isEnabled(), ((AbstractButton) MainWindow.part(ui, "executeTimetable"))
             .isEnabled()));
     }
 
@@ -1118,7 +1107,7 @@ public class testTheTimetableAnswersItsMenu
     {
         final String first = ui.getActiveDiagramConfiguration();
         final String second = "TT menu other";
-        final javax.swing.JToggleButton capture = (javax.swing.JToggleButton) field("timetableCapture");
+        final javax.swing.JToggleButton capture = (javax.swing.JToggleButton) MainWindow.part(ui, "timetableCapture");
 
         try (Answering answering = Answering.start(message ->
             message.equals(I18n.t("autosetup.ui.promptConfigurationName")) ? Answering.type(second) : null))
@@ -1400,7 +1389,7 @@ public class testTheTimetableAnswersItsMenu
      */
     private static void press(JPopupMenu menu, String key)
     {
-        JMenuItem item = Components.itemNamed(menu, I18n.t(key));
+        JMenuItem item = Menus.find(menu, I18n.t(key));
 
         assertNotNull(item, "the timetable's menu has no " + I18n.t(key));
 

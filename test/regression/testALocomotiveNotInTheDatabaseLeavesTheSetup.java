@@ -21,10 +21,10 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.util.I18n;
-import static regression.testTheImportDoorReadsAnOldFile.importFromTheMenu;
-import static regression.testTheImportDoorReadsAnOldFile.loggedEntries;
-import static regression.testTheImportDoorReadsAnOldFile.openTheWindow;
-import static regression.testTheImportDoorReadsAnOldFile.textOf;
+import support.SandboxedWindow;
+import static support.SetupImport.importFromTheMenu;
+import static support.LogTap.loggedEntries;
+import static support.SetupImport.textOf;
 
 /**
  * A locomotive the database does not hold leaves the setup when a configuration naming it is loaded or imported
@@ -105,7 +105,7 @@ public class testALocomotiveNotInTheDatabaseLeavesTheSetup
 
             dialogs = Dismisser.start();
 
-            ui[0] = openTheWindow();
+            ui[0] = SandboxedWindow.openSettled();
 
             for (int wait = 0; wait < 200 && ui[0].getActiveDiagramConfiguration() == null; wait++)
             {
@@ -272,7 +272,7 @@ public class testALocomotiveNotInTheDatabaseLeavesTheSetup
             sandboxed.sandbox().withNoTrains().standing(STANDS, "75 407 DB", "E", "W")
                 .standing(KEPT, "2-8-4 3505 SP", "E", "N");
 
-            ui[0] = sandboxed.hold(openTheWindow());
+            ui[0] = sandboxed.hold(SandboxedWindow.openSettled());
 
             AutonomySession session = ui[0].getAutonomySession();
 
@@ -406,7 +406,7 @@ public class testALocomotiveNotInTheDatabaseLeavesTheSetup
 
             Files.write(file.toPath(), old.toString(2).getBytes(StandardCharsets.UTF_8));
 
-            ui[0] = sandboxed.hold(openTheWindow());
+            ui[0] = sandboxed.hold(SandboxedWindow.openSettled());
 
             int logBefore = loggedEntries().size();
 

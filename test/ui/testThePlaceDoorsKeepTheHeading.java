@@ -29,8 +29,8 @@ import org.traincontrol.util.I18n;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Components;
 import support.Display;
+import support.Menus;
 import support.Reflect;
-import static support.Components.itemNamed;
 import static support.StandingTrain.squareNamed;
 
 /**
@@ -62,13 +62,11 @@ public class testThePlaceDoorsKeepTheHeading
         Display.needed("the diagram's doors belong to a window, and a window needs a display");
 
         // THE FROZEN COPY, NOT THE RAILWAY HE IS OPERATING (OB-111).
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+        final support.Railway railway = support.Railway.open("live-snapshot");
 
-        model = support.WindowRailway.open();
-
-        ui = (TrainControlUI) model.getGUI();
-
-        assertNotNull(ui, "there is no window");
+        sandbox = railway.sandbox;
+        model = railway.model;
+        ui = railway.ui;
 
         session = ui.getAutonomySession();
 
@@ -287,7 +285,7 @@ public class testThePlaceDoorsKeepTheHeading
             assertEquals(gesture(mainA, KeyEvent.VK_X), Boolean.TRUE, "Control+X number " + press + " was not taken");
         }
 
-        assertEquals(support.WindowRailway.keyOver(ui, mainA, KeyEvent.VK_DELETE, false), Boolean.TRUE, "Delete was not taken");
+        assertEquals(support.MainWindow.keyOver(ui, mainA, KeyEvent.VK_DELETE, false), Boolean.TRUE, "Delete was not taken");
 
         assertNull(railway().getLocomotiveLocation(train), "precondition: Control+X left the train on the railway");
 
@@ -437,7 +435,7 @@ public class testThePlaceDoorsKeepTheHeading
 
             closeEveryDialog();
 
-            if (editor != null) support.WindowRailway.closeEditor(ui, editor);
+            if (editor != null) support.EditorWindow.closeAnsweringYes(ui, editor);
 
             train.setTrainLength(lengthWas);
         }
@@ -524,7 +522,7 @@ public class testThePlaceDoorsKeepTheHeading
 
             final int edits = session.changesSoFar();
             final Object built = railway();
-            final Map<String, String> saved = support.StandingTrain.setupFiles(sandbox.getFolder());
+            final Map<String, String> saved = support.DiskState.setup(sandbox.getFolder());
 
             // Each picture of each lit sensor, as a square may have a picture off the screen too, until one answers
             for (Object lit : ((Map<?, ?>) Reflect.get(pick.getClass(), pick, "bySquare")).keySet())
@@ -542,7 +540,7 @@ public class testThePlaceDoorsKeepTheHeading
             Components.settle();
 
             assertEquals(session.changesSoFar(), edits, "precondition: the late answer was written");
-            assertEquals(support.StandingTrain.setupFiles(sandbox.getFolder()), saved, "the answer saved the editor's edit");
+            assertEquals(support.DiskState.setup(sandbox.getFolder()), saved, "the answer saved the editor's edit");
             assertTrue(session.isDirty(), "the editor's edit is no longer marked unsaved");
             assertSame(railway(), built, "the answer rebuilt the railway with the editor's edit");
         }
@@ -552,7 +550,7 @@ public class testThePlaceDoorsKeepTheHeading
             train.setTrainLength(lengthWas);
             if (ui.editorWindows().isLayoutEditorOpen())
             {
-                support.WindowRailway.closeEditor(ui, (java.awt.Window) Reflect.get(TrainControlUI.class, ui, "openEditor"));
+                support.EditorWindow.closeAnsweringYes(ui, (java.awt.Window) Reflect.get(TrainControlUI.class, ui, "openEditor"));
             }
             putBack(asFound);
         }
@@ -683,7 +681,7 @@ public class testThePlaceDoorsKeepTheHeading
 
             closeEveryDialog();
 
-            if (editor != null) support.WindowRailway.closeEditor(ui, editor);
+            if (editor != null) support.EditorWindow.closeAnsweringYes(ui, editor);
 
             train.setTrainLength(lengthWas);
         }
@@ -768,7 +766,7 @@ public class testThePlaceDoorsKeepTheHeading
             }
             else
             {
-                assertEquals(support.WindowRailway.keyOver(ui, mainB, "Delete".equals(door) ? KeyEvent.VK_DELETE
+                assertEquals(support.MainWindow.keyOver(ui, mainB, "Delete".equals(door) ? KeyEvent.VK_DELETE
                     : KeyEvent.VK_X, !"Delete".equals(door)), Boolean.TRUE, door + " over BottomMainB was not taken");
 
                 Components.drain(1);
@@ -1371,7 +1369,7 @@ public class testThePlaceDoorsKeepTheHeading
 
         assertNotNull(menu, "a right-click on " + name(square) + " opened no menu");
 
-        return Components.onTheEventThread(() -> itemNamed(menu, label));
+        return Components.onTheEventThread(() -> Menus.find(menu, label));
     }
 
     /** The main window's "Show autonomy" box; with it off, the menu is the one a real right-click opens. */
@@ -1471,7 +1469,7 @@ public class testThePlaceDoorsKeepTheHeading
             if (!ui.addAutonomyFacingItems(menu, square)) return;
 
             // The radio where there is no one-click turn, else the one click
-            item[0] = itemNamed(menu, I18n.t("autosetup.ui.facing" + heading.name()));
+            item[0] = Menus.find(menu, I18n.t("autosetup.ui.facing" + heading.name()));
 
             java.awt.Component change = menu.getComponent(0);
 
@@ -1525,7 +1523,7 @@ public class testThePlaceDoorsKeepTheHeading
     /** Presses a key over a square, through the diagram's own gesture door. */
     private static Object gesture(TileKey over, int key) throws Exception
     {
-        Object handled = support.WindowRailway.keyOver(ui, over, key, true);
+        Object handled = support.MainWindow.keyOver(ui, over, key, true);
 
         Components.drain(1);
 

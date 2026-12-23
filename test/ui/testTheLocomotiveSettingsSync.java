@@ -20,6 +20,7 @@ import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
 import support.Components;
+import support.MainWindow;
 import support.Reflect;
 import support.SettingsWindow;
 
@@ -70,7 +71,7 @@ public class testTheLocomotiveSettingsSync extends support.SettingsClass
 
         fixture.forget(NAME, TWIN);
 
-        SettingsWindow.power(ui, fixture.model, false);
+        MainWindow.power(ui, fixture.model, false);
 
         loc = fixture.model.newDCCLocomotive(NAME, 1931);
 
@@ -82,7 +83,7 @@ public class testTheLocomotiveSettingsSync extends support.SettingsClass
     {
         loc.setSpeed(0);
 
-        SettingsWindow.power(ui, fixture.model, false);
+        MainWindow.power(ui, fixture.model, false);
 
         connected(false);
 
@@ -178,7 +179,7 @@ public class testTheLocomotiveSettingsSync extends support.SettingsClass
     {
         connected(true);
 
-        SettingsWindow.power(ui, fixture.model, true);
+        MainWindow.power(ui, fixture.model, true);
         loc.setSpeed(40);
 
         Components.onTheEventThread(() ->
@@ -494,7 +495,7 @@ public class testTheLocomotiveSettingsSync extends support.SettingsClass
     {
         fixture.model.newDCCLocomotive(TWIN, 1931);
 
-        SettingsWindow.power(ui, fixture.model, true);
+        MainWindow.power(ui, fixture.model, true);
         loc.setSpeed(40);
 
         Components.onTheEventThread(() ->

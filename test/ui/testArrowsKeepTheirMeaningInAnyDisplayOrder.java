@@ -282,11 +282,11 @@ public class testArrowsKeepTheirMeaningInAnyDisplayOrder extends support.PageWin
 
         SwingUtilities.invokeAndWait(() -> ui.openLayoutEditor("2 - Bottom", false, null));
 
-        assertTrue(Components.waitFor(() -> support.EditorsOpen.editorOn("2 - Bottom") != null, 15000), "no editor");
+        assertTrue(Components.waitFor(() -> support.EditorWindow.editorOn("2 - Bottom") != null, 15000), "no editor");
 
         Components.settle();
 
-        final org.traincontrol.gui.layouteditor.LayoutEditor editor = support.EditorsOpen.editorOn("2 - Bottom");
+        final org.traincontrol.gui.layouteditor.LayoutEditor editor = support.EditorWindow.editorOn("2 - Bottom");
 
         final org.traincontrol.gui.layout.LayoutLabel square = Components.find(editor, org.traincontrol.gui.layout.LayoutLabel.class,
             l -> l.getComponent() != null && !l.getComponent().isText());
@@ -425,14 +425,14 @@ public class testArrowsKeepTheirMeaningInAnyDisplayOrder extends support.PageWin
 
         SwingUtilities.invokeAndWait(() -> ui.openLayoutEditor("3 - Top Parking", false, null));
 
-        assertTrue(Components.waitFor(() -> support.EditorsOpen.editorOn("3 - Top Parking") != null, 15000), "no editor");
+        assertTrue(Components.waitFor(() -> support.EditorWindow.editorOn("3 - Top Parking") != null, 15000), "no editor");
 
         Components.settle();
 
         // Taken with the editor open: opening it writes its own undo copy and may refresh the configuration
         Map<String, String> before = fingerprint();
 
-        Components.press(Components.all(support.EditorsOpen.editorOn("3 - Top Parking"), javax.swing.AbstractButton.class,
+        Components.press(Components.all(support.EditorWindow.editorOn("3 - Top Parking"), javax.swing.AbstractButton.class,
             b -> I18n.t("layout.ui.tooltipMovePageUp").equals(b.getToolTipText())).get(0));
 
         assertTrue(Components.waitFor(() -> !namesInTheIndex().equals(was), 15000), "the page did not move");
@@ -472,11 +472,11 @@ public class testArrowsKeepTheirMeaningInAnyDisplayOrder extends support.PageWin
 
         SwingUtilities.invokeAndWait(() -> ui.openLayoutEditor("1 - Main", false, null));
 
-        assertTrue(Components.waitFor(() -> support.EditorsOpen.editorOn("1 - Main") != null, 15000), "no editor");
+        assertTrue(Components.waitFor(() -> support.EditorWindow.editorOn("1 - Main") != null, 15000), "no editor");
 
         Components.settle();
 
-        Components.press(Components.all(support.EditorsOpen.editorOn("1 - Main"), javax.swing.AbstractButton.class,
+        Components.press(Components.all(support.EditorWindow.editorOn("1 - Main"), javax.swing.AbstractButton.class,
             b -> I18n.t("layout.ui.tooltipMovePageDown").equals(b.getToolTipText())).get(0));
 
         // An index read while the writer swaps it in is empty: not moved yet, asked again

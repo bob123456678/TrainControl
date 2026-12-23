@@ -19,6 +19,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Preference;
 import support.Components;
+import support.Menus;
 import support.Reflect;
 
 /**
@@ -260,7 +261,7 @@ public class testALaterSensorClickedOnTheDiagram
             JMenu menu = (JMenu) Reflect.get(TrainControlUI.class, ui, "autonomyToolbarMenu");
 
             return (JCheckBoxMenuItem) Components.onTheEventThread(() ->
-                Components.itemNamed(menu, I18n.t("autolayout.ui.tabAutonomyCountLaterSensors")));
+                Menus.find(menu, I18n.t("autolayout.ui.tabAutonomyCountLaterSensors")));
         }
 
         /** Ticks or unticks the item as a click does. */

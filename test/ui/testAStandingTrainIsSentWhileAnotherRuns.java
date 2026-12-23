@@ -21,9 +21,12 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
-import support.AskingWindows;
 import support.Components;
+import support.MainWindow;
+import support.Menus;
 import support.Mouse;
+import support.Questions;
+import support.Railway;
 import support.Reflect;
 import org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu;
 
@@ -52,7 +55,7 @@ public class testAStandingTrainIsSentWhileAnotherRuns
     @BeforeMethod
     public void aRailwayAtRest() throws Exception
     {
-        AskingWindows.Railway opened = AskingWindows.openRailway("live-snapshot", null);
+        Railway opened = Railway.open("live-snapshot");
 
         sandbox = opened.sandbox;
         model = opened.model;
@@ -81,7 +84,7 @@ public class testAStandingTrainIsSentWhileAnotherRuns
         {
             Mouse.closeMenus();
 
-            AskingWindows.closeEveryDialog();
+            Questions.closeAll();
 
             if (driving != null) driving.interrupt();
 
@@ -125,7 +128,7 @@ public class testAStandingTrainIsSentWhileAnotherRuns
 
         JPopupMenu menu = menuOver(standing);
 
-        assertTrue(AskingWindows.hasItem(menu, I18n.t("autolayout.ui.menuStopAutonomyGracefully")),
+        assertTrue(Menus.has(menu, I18n.t("autolayout.ui.menuStopAutonomyGracefully")),
             "precondition: this is not the menu shown while a train runs");
 
         List<String> listed = destinations(menu);
@@ -160,7 +163,7 @@ public class testAStandingTrainIsSentWhileAnotherRuns
 
         try (Answering answering = Answering.start(message -> null))
         {
-            Mouse.choose(AskingWindows.itemOf(menuOver(standing), "-> " + to));
+            Mouse.choose(Menus.item(menuOver(standing), "-> " + to));
 
             assertTrue(Components.waitFor(() -> railway().runs().isAlreadyUnderway(train), 30000), "choosing -> " + to
                 + " did not send " + train.getName() + ": " + answering.asked());
@@ -290,7 +293,7 @@ public class testAStandingTrainIsSentWhileAnotherRuns
     /** Sends a train other than this one along a path, as the import door's claim does; the Point it set off from. */
     private Point sendOneOut(String notThis) throws Exception
     {
-        Object[] dispatched = regression.testTheImportDoorReadsAnOldFile.dispatchATrain(ui, notThis);
+        Object[] dispatched = support.StandingTrain.dispatchATrain(ui, notThis);
 
         out = model.getLocByName((String) dispatched[0]);
         outOn = railway().getActiveLocomotives().get(out);
@@ -381,9 +384,9 @@ public class testAStandingTrainIsSentWhileAnotherRuns
     /** The right-click menu over this train's square in the main window, opened as the mouse opens it. */
     private static JPopupMenu menuOver(Point standing) throws Exception
     {
-        AskingWindows.showThePageOf(ui, squareOf(standing));
+        MainWindow.showThePageOf(ui, squareOf(standing));
 
-        return AskingWindows.menuOn(ui, ui, squareOf(standing));
+        return MainWindow.menuOn(ui, ui, squareOf(standing));
     }
 
     /** The destinations a menu lists, top level and More Destinations, by name. */
@@ -415,7 +418,7 @@ public class testAStandingTrainIsSentWhileAnotherRuns
 
         assertFalse(listed.isEmpty(), "precondition: the menu lists no destination");
 
-        return AskingWindows.itemOf(menu, "-> " + listed.get(0));
+        return Menus.item(menu, "-> " + listed.get(0));
     }
 
     /** The destinations this train's Auto tab card offers, by name, as the menu names them. */

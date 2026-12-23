@@ -34,6 +34,7 @@ import org.traincontrol.base.Accessory.accessoryDecoderType;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.util.I18n;
+import support.AutonomyPanel;
 import support.Diagrams;
 import support.Reflect;
 
@@ -889,7 +890,7 @@ public class testTheArrowsTellTheWholeStory
     /** A left click on a square, as the editor takes it. */
     private static void cycle(final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel, final TileKey square) throws Exception
     {
-        AutonomySessionFixture.leftClick(panel, square);
+        AutonomyPanel.click(panel, square);
     }
 
     /** The text of every item on a menu and its submenus. */

@@ -23,9 +23,9 @@ import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layout.StationCaption;
 import org.traincontrol.marklin.MarklinControlStation;
-import support.AskingWindows;
 import support.Components;
-import support.Reflect;
+import support.MainWindow;
+import support.SettingsWindow;
 
 /**
  * The station captions of the main track diagram are written in the event that puts their page up, so its first paint
@@ -70,7 +70,7 @@ public class testTheCaptionsComeWithTheirPage
     @Test(timeOut = 120000)
     public void testARebuiltPageHasItsCaptionsOnItsFirstPaint() throws Exception
     {
-        final JPanel inner = (JPanel) windowField("InnerLayoutPanel");
+        final JPanel inner = (JPanel) MainWindow.part(ui, "InnerLayoutPanel");
 
         final int[] seen = {-1, -1};
 
@@ -424,7 +424,7 @@ public class testTheCaptionsComeWithTheirPage
     /** Renames as the Locomotive Settings window's Save does. */
     private static void rename(Locomotive train, String name) throws Exception
     {
-        AskingWindows.renameInSettings(ui, train, name);
+        SettingsWindow.renameInSettings(ui, train, name);
     }
 
     /** Draws the page shown afresh, as Show Addresses or a sync does, and waits for it. */
@@ -443,7 +443,7 @@ public class testTheCaptionsComeWithTheirPage
 
     private static Component shownPage() throws Exception
     {
-        JPanel inner = (JPanel) windowField("InnerLayoutPanel");
+        JPanel inner = (JPanel) MainWindow.part(ui, "InnerLayoutPanel");
 
         return onTheEventThread(() -> inner.getComponentCount() == 0 ? null : inner.getComponent(0));
     }
@@ -511,10 +511,5 @@ public class testTheCaptionsComeWithTheirPage
     private static <T> T onTheEventThread(java.util.concurrent.Callable<T> work) throws Exception
     {
         return Components.onTheEventThread(work);
-    }
-
-    private static Object windowField(String name) throws Exception
-    {
-        return Reflect.get(TrainControlUI.class, ui, name);
     }
 }

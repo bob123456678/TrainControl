@@ -539,7 +539,7 @@ public class testAutonomySetupInTheApp
             setup.setDefaultLocSpeed(speed + 5);
             station.setPriority(priority + 6);
             assertTrue(setup.clearEveryPlacement() >= 1, "precondition: trains placed");
-            support.WindowRailway.closeEditor(ui, openTheEditor());
+            support.EditorWindow.closeAnsweringYes(ui, openTheEditor());
             assertEquals(setup.getDefaultLocSpeed(), speed + 5, "opening the editor undid an unsaved speed");
             assertEquals(station.getPriority(), priority + 6, "opening the editor undid an unsaved priority");
             assertEquals(setup.clearEveryPlacement(), 0, "opening the editor put the cleared trains back on the setup");
@@ -848,7 +848,7 @@ public class testAutonomySetupInTheApp
             at.addHandler(tap);
             java.awt.Window editor = openTheEditor();
             assertPlacedOn(to, "the editor opened over Station Settings");
-            assertEquals(support.WindowRailway.closeEditor(ui, editor), 0, "closing the untouched editor asked to throw away changes");
+            assertEquals(support.EditorWindow.closeAnsweringYes(ui, editor), 0, "closing the untouched editor asked to throw away changes");
             for (String line : new java.util.ArrayList<>(said))
                 assertFalse(line.contains(I18n.t("autosetup.ui.errorStationSettingsOpen")), "the fold logged the refusal: " + line);
 
@@ -1185,7 +1185,7 @@ public class testAutonomySetupInTheApp
             Components.settle();
             Components.onTheEventThread(() ->
             {
-                session.trains().placeLocomotive(support.AskingWindows.stationNamed(session, "BottomMainC"), gone);
+                session.trains().placeLocomotive(support.StandingTrain.squareNamed(session, "BottomMainC"), gone);
                 session.saveWithoutReconciling();
                 return null;
             });
@@ -1307,7 +1307,7 @@ public class testAutonomySetupInTheApp
     private static void stationSettingsOpen() throws Exception
     {
         AutonomySession session = ui.getAutonomySession();
-        TileKey tile = Components.onTheEventThread(() -> support.AskingWindows.stationNamed(session, "BottomMainC"));
+        TileKey tile = Components.onTheEventThread(() -> support.StandingTrain.squareNamed(session, "BottomMainC"));
         assertNotNull(Components.onTheEventThread(() -> ui.stationSettingsItem(tile)), "precondition: the diagram offers it");
         AutonomyEditorPanel menus = Reflect.liveSetupPanel(ui);
         Components.onTheEventThread(() -> menus.openStationSettings(tile));

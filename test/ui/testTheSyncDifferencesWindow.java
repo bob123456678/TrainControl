@@ -1,5 +1,6 @@
 package ui;
 
+import support.Questions;
 import support.Reflect;
 import support.ProgramConstants;
 import java.awt.Component;
@@ -42,13 +43,12 @@ import org.traincontrol.gui.widgets.ChoiceTable;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
 import support.Answering;
-import support.AskingWindows;
 import support.Components;
 import support.SettingsWindow;
 import support.StandInStation;
 import support.StationRig;
 import support.SyncTable;
-import static ui.testTheSyncSaysWhenPartOfTheDataWasNotRead.syncEnded;
+import static support.Settle.syncEnded;
 
 /**
  * The manual Sync's table (FR-249): one row per locomotive the Central Station differs on, answered before anything
@@ -337,7 +337,7 @@ public class testTheSyncDifferencesWindow
                 assertTrue(syncEnded(ui), "a sync never ended");
                 assertTrue(Components.waitFor(() -> answering.asked().contains(I18n.t("ui.infoSyncAlreadyRunning")),
                     30000), "the second Sync was not turned away: " + answering.asked());
-                AskingWindows.awaitAnswered();
+                Questions.awaitAnswered();
                 Components.settle();
 
                 assertEquals(table.shown().size(), 1, "a second table opened");
@@ -406,7 +406,7 @@ public class testTheSyncDifferencesWindow
                 assertTrue(Components.waitFor(() -> answering.asked().stream().anyMatch(m -> m.matches("(?s)" + retry)),
                     60000), "no Retry was offered: " + answering.asked());
                 assertTrue(syncEnded(ui), "a sync never ended");
-                AskingWindows.awaitAnswered();
+                Questions.awaitAnswered();
                 assertEquals(table.shown().size(), 1, "precondition: the table did not open");
             }
             finally
@@ -683,7 +683,7 @@ public class testTheSyncDifferencesWindow
                 SwingUtilities.invokeLater(() -> ui.syncLocomotiveFrom(rig.model.getLocByName("SW Ign"), ui,
                     done::countDown));
                 assertTrue(done.await(60, java.util.concurrent.TimeUnit.SECONDS), "its own Sync never ended");
-                AskingWindows.awaitAnswered();
+                Questions.awaitAnswered();
                 assertEquals(own.shown().size(), 1, "its own Sync's tables");
                 assertEquals(own.shown().get(0).startsOn.toString(), "{SW Ign=IGNORE}", "its own Sync's row");
             }
@@ -733,7 +733,7 @@ public class testTheSyncDifferencesWindow
                 assertTrue(Components.waitFor(() -> !table.shown().isEmpty(), 60000),
                     "the Locomotive Selector's Sync opened no table");
                 assertTrue(syncEnded(ui), "the pressed sync never ended");
-                AskingWindows.awaitAnswered();
+                Questions.awaitAnswered();
                 assertEquals(table.shown().get(0).rows, Arrays.asList("SW Auto", "SW Far"), "the selector's table");
             }
         });
@@ -1383,7 +1383,7 @@ public class testTheSyncDifferencesWindow
             assertTrue(Components.waitFor(() -> rig.station.requests("/app/api/locos") > syncs, 60000),
                 "the Sync never read the station");
             assertTrue(syncEnded(ui), "a sync never ended");
-            AskingWindows.awaitAnswered();
+            Questions.awaitAnswered();
             Components.settle();
             if (said != null) said.addAll(answering.asked());
             List<SyncTable.Shown> shown = t.shown();

@@ -49,7 +49,7 @@ public class testChangeDirectionIsOneClick
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        support.AskingWindows.Railway opened = support.AskingWindows.openRailway("live-snapshot", null);
+        support.Railway opened = support.Railway.open("live-snapshot");
 
         sandbox = opened.sandbox;
         model = opened.model;

@@ -612,16 +612,16 @@ public class testPagesFollowTheFileOrder extends support.PageWindowTest
 
     private static List<LayoutEditor> editors()
     {
-        return support.EditorsOpen.editors();
+        return support.EditorWindow.editors();
     }
 
     private static List<String> titles()
     {
-        return support.EditorsOpen.titles();
+        return support.EditorWindow.titles();
     }
 
     private static LayoutEditor editorOn(String page)
     {
-        return support.EditorsOpen.editorOn(page);
+        return support.EditorWindow.editorOn(page);
     }
 }

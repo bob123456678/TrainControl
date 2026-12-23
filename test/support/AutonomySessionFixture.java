@@ -1,4 +1,4 @@
-package core;
+package support;
 
 import java.io.File;
 import java.io.IOException;
@@ -18,9 +18,6 @@ import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.automationui.TileGraph.Direction;
 import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
-import support.Diagrams;
-import support.OwnClipboard;
-import support.Reflect;
 
 /**
  * The fixtures the autonomy session topic classes share (FR-136): a temporary layout folder and a fresh
@@ -29,10 +26,10 @@ import support.Reflect;
  *
  * @author Adam
  */
-abstract class AutonomySessionFixture
+public abstract class AutonomySessionFixture
 {
-    File layout;
-    AutonomySession session;
+    protected File layout;
+    protected AutonomySession session;
 
     @BeforeMethod
     public void setUp() throws Exception
@@ -58,13 +55,13 @@ abstract class AutonomySessionFixture
     }
 
     /** The pages the last `twoPagesWithATimetable` made. */
-    LayoutDiagram[] twoPagesMade;
+    protected LayoutDiagram[] twoPagesMade;
 
     /**
      * Two pages of three stations each, in a configuration of this name, and a timetable of one entry on each: its
      * legs.
      */
-    String[][] twoPagesWithATimetable(String configuration) throws Exception
+    protected String[][] twoPagesWithATimetable(String configuration) throws Exception
     {
         LayoutDiagram main = new LayoutDiagram("main", 7, 3, null, null);
         LayoutDiagram second = new LayoutDiagram("second", 7, 3, null, null);
@@ -112,13 +109,13 @@ abstract class AutonomySessionFixture
      * What a load of this session's setup builds, as the running layout then writes it: its configuration, and every
      * entry of the stored timetable, one the railway cannot build kept as it was written.
      */
-    static org.json.JSONObject loadedFrom(AutonomySession of)
+    protected static org.json.JSONObject loadedFrom(AutonomySession of)
     {
         return new org.json.JSONObject(of.buildConfiguration());
     }
 
     /** What a load of the setup reads as its timetable: the stored one, after the build a load makes. */
-    static org.json.JSONArray timetableAfterALoad(AutonomySession of)
+    protected static org.json.JSONArray timetableAfterALoad(AutonomySession of)
     {
         of.buildConfiguration();
 
@@ -126,7 +123,7 @@ abstract class AutonomySessionFixture
     }
 
     /** The first leg of each entry of the configuration's timetable, as "start -> end". */
-    static List<String> legsOfTheTimetable(AutonomySession of)
+    protected static List<String> legsOfTheTimetable(AutonomySession of)
     {
         List<String> out = new ArrayList<>();
 
@@ -143,13 +140,13 @@ abstract class AutonomySessionFixture
     }
 
     /** How many entries the configuration in use keeps in its timetable. */
-    static int entriesKept(AutonomySession of)
+    protected static int entriesKept(AutonomySession of)
     {
         return legsOfTheTimetable(of).size();
     }
 
     /** Stations at 1,1, 3,1 and 5,1 of one line, both ways, in a configuration of this name: its page. */
-    LayoutDiagram threeStationsInARow(String configuration) throws Exception
+    protected LayoutDiagram threeStationsInARow(String configuration) throws Exception
     {
         LayoutDiagram page = new LayoutDiagram("main", 7, 3, null, null);
 
@@ -164,17 +161,8 @@ abstract class AutonomySessionFixture
         return page;
     }
 
-    /** One of the editor panel's own controls, by its field. */
-    static java.awt.Component panelPart(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel, String field)
-        throws Exception
-    {
-        java.lang.reflect.Field f = Reflect.field(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, field);
-
-        return (java.awt.Component) f.get(panel);
-    }
-
     /** The track either side of the middle station made one-way away from it, so nothing arrives there. */
-    void oneWayAwayFromTheMiddle()
+    protected void oneWayAwayFromTheMiddle()
     {
         session.directions().setDirection(new TileKey("main", 2, 1), new RouteId(0, 0), Direction.TOWARD_B);
         session.directions().setDirection(new TileKey("main", 4, 1), new RouteId(0, 0), Direction.TOWARD_A);
@@ -182,7 +170,7 @@ abstract class AutonomySessionFixture
     }
 
     /** The first built edge from a Point of this base name to one of that. */
-    static String[] anEdgeBetween(org.json.JSONObject built, String from, String to)
+    protected static String[] anEdgeBetween(org.json.JSONObject built, String from, String to)
     {
         for (Object o : built.getJSONArray("edges"))
         {
@@ -198,7 +186,7 @@ abstract class AutonomySessionFixture
     }
 
     /** A captured timetable of one entry per leg, each one leg long, as the capture stores it. */
-    static org.json.JSONArray aTimetableOf(String[]... legs)
+    protected static org.json.JSONArray aTimetableOf(String[]... legs)
     {
         org.json.JSONArray table = new org.json.JSONArray();
 
@@ -211,54 +199,7 @@ abstract class AutonomySessionFixture
         return table;
     }
 
-    /**
-     * A straight run of track with a sensor at each end and one in the middle: the shape that needs catching is a
-     * station with track on both sides whose onward track goes nowhere, which needs somewhere for it to end.
-     */
-    LayoutDiagram deadEndRun() throws IOException
-    {
-        LayoutDiagram page = new LayoutDiagram("main", 10, 4, null, null);
-
-        Diagrams.feedback(page, 1, 1, 5, 11);
-        Diagrams.straight(page, 2, 1);
-        Diagrams.straight(page, 3, 1);
-        Diagrams.feedback(page, 4, 1, 6, 12);
-        Diagrams.straight(page, 5, 1);
-        Diagrams.straight(page, 6, 1);
-        Diagrams.feedback(page, 7, 1, 7, 13);
-
-        page.setPageId("1");
-
-        return page;
-    }
-
-    LayoutDiagram runOfTrack() throws IOException
-    {
-        LayoutDiagram page = new LayoutDiagram("main", 8, 4, null, null);
-
-        Diagrams.feedback(page, 1, 1, 5, 11);
-        Diagrams.straight(page, 2, 1);
-        Diagrams.straight(page, 3, 1);
-        Diagrams.feedback(page, 4, 1, 6, 12);
-
-        page.setPageId("1");
-
-        return page;
-    }
-
-    LayoutDiagram secondPage() throws IOException
-    {
-        LayoutDiagram page = new LayoutDiagram("second", 6, 4, null, null);
-
-        Diagrams.feedback(page, 1, 1, 10, 21);
-        Diagrams.straight(page, 2, 1);
-
-        page.setPageId("2");
-
-        return page;
-    }
-
-    void delete(File file)
+    protected void delete(File file)
     {
         File[] children = file.listFiles();
 
@@ -274,7 +215,7 @@ abstract class AutonomySessionFixture
     }
 
     /** The squares a given check named, so a test can tell which one it fired about. */
-    java.util.List<String> subjectsOf(String messageKey)
+    protected java.util.List<String> subjectsOf(String messageKey)
     {
         java.util.List<String> subjects = new java.util.ArrayList<>();
 
@@ -286,7 +227,7 @@ abstract class AutonomySessionFixture
         return subjects;
     }
 
-    boolean hasFinding(String messageKey)
+    protected boolean hasFinding(String messageKey)
     {
         for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
         {
@@ -297,10 +238,10 @@ abstract class AutonomySessionFixture
     }
 
     /** A page whose file really exists, so that "this was not written" is a claim that can be checked. */
-    File pageFile;
+    protected File pageFile;
 
     /** An empty `config/gleisbilder/main.cs2` written in the layout folder as `pageFile`: its file URL. */
-    String pageFileUrl() throws IOException
+    protected String pageFileUrl() throws IOException
     {
         File pages = new File(layout, "config/gleisbilder");
 
@@ -314,43 +255,10 @@ abstract class AutonomySessionFixture
         return "file:///" + pageFile.getAbsolutePath().replace('\\', '/');
     }
 
-    /**
-     * A page whose middle sensor has track on BOTH sides, so a train can arrive at it either way: `pageOnDisk` has only
-     * one way in, which leaves nothing to restrict.
-     */
-    LayoutDiagram pageWithATwoEndedStation() throws IOException
-    {
-        LayoutDiagram page = new LayoutDiagram("main", 8, 4, pageFileUrl(), null);
-
-        Diagrams.feedback(page, 1, 1, 5, 11);
-        Diagrams.straight(page, 2, 1);
-        Diagrams.feedback(page, 3, 1, 6, 12);
-        Diagrams.straight(page, 4, 1);
-        Diagrams.feedback(page, 5, 1, 7, 13);
-
-        page.setPageId("1");
-
-        return page;
-    }
-
-    LayoutDiagram pageOnDisk() throws IOException
-    {
-        LayoutDiagram page = new LayoutDiagram("main", 8, 4, pageFileUrl(), null);
-
-        Diagrams.feedback(page, 1, 1, 5, 11);
-        Diagrams.straight(page, 2, 1);
-        Diagrams.straight(page, 3, 1);
-        Diagrams.feedback(page, 4, 1, 6, 12);
-
-        page.setPageId("1");
-
-        return page;
-    }
-
     /** `pageOnDisk`, opened in the session. */
-    LayoutDiagram openedPageOnDisk() throws IOException
+    protected LayoutDiagram openedPageOnDisk() throws IOException
     {
-        LayoutDiagram page = pageOnDisk();
+        LayoutDiagram page = SetupPages.run(pageFileUrl());
 
         session.open(Arrays.asList(page));
 
@@ -358,34 +266,34 @@ abstract class AutonomySessionFixture
     }
 
     /** A configuration of this name, made and made the active one. */
-    void activeConfiguration(String name) throws IOException
+    protected void activeConfiguration(String name) throws IOException
     {
         session.getStore().configurationFiles().createConfiguration(name, null);
         session.getStore().setActiveConfiguration(name);
     }
 
     /** A station through the store's door, and its name. */
-    void namedStation(TileKey square, String name)
+    protected void namedStation(TileKey square, String name)
     {
         session.getStore().setStation(square, true);
         session.stations().setPointName(square, name);
     }
 
     /** A station through the session's door, and its name. */
-    void namedStationInSession(TileKey square, String name)
+    protected void namedStationInSession(TileKey square, String name)
     {
         session.stations().setStation(square, true);
         session.stations().setPointName(square, name);
     }
 
     /** A square of the page `main`. */
-    static TileKey onMain(int x, int y)
+    protected static TileKey onMain(int x, int y)
     {
         return new TileKey("main", x, y);
     }
 
     /** How many findings of this key the setup gives about this square. */
-    int findingsAbout(String messageKey, TileKey square)
+    protected int findingsAbout(String messageKey, TileKey square)
     {
         int seen = 0;
 
@@ -401,7 +309,7 @@ abstract class AutonomySessionFixture
      * `platformBehindASwitch`, and track on past the platform to a second sensor: an approach from each side, one
      * barred.
      */
-    LayoutDiagram platformWithTwoApproaches() throws IOException
+    protected LayoutDiagram platformWithTwoApproaches() throws IOException
     {
         LayoutDiagram page = platformBehindASwitch();
 
@@ -411,7 +319,7 @@ abstract class AutonomySessionFixture
         return page;
     }
 
-    org.traincontrol.automationui.AutonomyChecks.Finding findingFor(String messageKey)
+    protected org.traincontrol.automationui.AutonomyChecks.Finding findingFor(String messageKey)
     {
         for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
         {
@@ -426,7 +334,7 @@ abstract class AutonomySessionFixture
      * station of length 4 may have two segments of tracks on either side of a switch, of length 2."  The switch needs
      * an address wired onto it or autonomy will not route over it, and its branch needs somewhere to go to be a fork.
      */
-    LayoutDiagram platformBehindASwitch() throws IOException
+    protected LayoutDiagram platformBehindASwitch() throws IOException
     {
         LayoutDiagram page = new LayoutDiagram("main", 9, 4, null, null);
 
@@ -449,7 +357,7 @@ abstract class AutonomySessionFixture
     }
 
     /** The finding among these that is about this station, or null. */
-    static org.traincontrol.automationui.AutonomyChecks.Finding findingFor(
+    protected static org.traincontrol.automationui.AutonomyChecks.Finding findingFor(
         List<org.traincontrol.automationui.AutonomyChecks.Finding> findings, TileKey station)
     {
         for (org.traincontrol.automationui.AutonomyChecks.Finding finding : findings)
@@ -460,17 +368,11 @@ abstract class AutonomySessionFixture
         return null;
     }
 
-    /** A line with a feedback in the MIDDLE, so that square has two ways in and can be split. */
-    LayoutDiagram throughStationPage() throws IOException
-    {
-        return pageWithATwoEndedStation();
-    }
-
     /**
      * Answers the station menu over a square as the operator does (Yes, or No - Trains Can Only Pass Through) through
      * the editor's own `setUsage`, on the event thread.
      */
-    static void answerTheStationMenu(final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel, final TileKey square,
+    protected static void answerTheStationMenu(final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel, final TileKey square,
         final boolean station) throws Exception
     {
         final java.lang.reflect.Method usage =
@@ -490,7 +392,7 @@ abstract class AutonomySessionFixture
         });
     }
 
-    void wire(LayoutDiagram page, int x, int y, int address)
+    protected void wire(LayoutDiagram page, int x, int y, int address)
     {
         page.getComponent(x, y).setAccessory(new org.traincontrol.marklin.MarklinAccessory(
             null, address, org.traincontrol.base.Accessory.accessoryType.SIGNAL,
@@ -498,7 +400,7 @@ abstract class AutonomySessionFixture
     }
 
     /** Selects the guard notice in the editor's list, as a click on it does. */
-    static void clickTheGuardNotice(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel) throws Exception
+    protected static void clickTheGuardNotice(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel) throws Exception
     {
         java.lang.reflect.Field field =
             Reflect.field(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, "findings");
@@ -526,7 +428,7 @@ abstract class AutonomySessionFixture
      * The guard line's pages opened as a railway: a station at each end of the two-signal line, and trains free to turn
      * at both, so it has routes (a station whose only approach is a sensor nothing reaches has none).
      */
-    void openTheGuardedLine(LayoutDiagram... pages) throws IOException
+    protected void openTheGuardedLine(LayoutDiagram... pages) throws IOException
     {
         session.open(Arrays.asList(pages));
 
@@ -545,7 +447,7 @@ abstract class AutonomySessionFixture
     }
 
     /** The two-signal line, and a second line beside it carrying a signal of its own. */
-    LayoutDiagram pageWithAGuardOffTheLine() throws IOException
+    protected LayoutDiagram pageWithAGuardOffTheLine() throws IOException
     {
         LayoutDiagram page = pageWithTwoSignals();
 
@@ -558,7 +460,7 @@ abstract class AutonomySessionFixture
         return page;
     }
 
-    LayoutDiagram pageWithTwoSignals() throws IOException
+    protected LayoutDiagram pageWithTwoSignals() throws IOException
     {
         LayoutDiagram page = new LayoutDiagram("main", 8, 4, pageFileUrl(), null);
 
@@ -575,26 +477,5 @@ abstract class AutonomySessionFixture
         page.setPageId("1");
 
         return page;
-    }
-
-    /** A left click on a square with no tool armed, as the autonomy editor takes it (`EditorClicks.cycle`). */
-    static void leftClick(final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel, final TileKey square)
-        throws Exception
-    {
-        final java.lang.reflect.Method cycle =
-            Reflect.method(Class.forName("org.traincontrol.gui.autonomyeditor.EditorClicks"), "cycle", TileKey.class);
-        final Object clicks = Reflect.get(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, panel, "clicks");
-
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                cycle.invoke(clicks, square);
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
-        });
     }
 }

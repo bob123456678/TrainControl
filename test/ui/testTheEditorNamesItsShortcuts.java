@@ -23,8 +23,8 @@ import org.traincontrol.util.I18n;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Components;
 import support.Display;
+import support.EditorWindow;
 import support.Reflect;
-import support.RestingPointer;
 import support.Teardown;
 
 /**
@@ -1771,7 +1771,7 @@ public class testTheEditorNamesItsShortcuts
 
             // TWO SQUARES PICKED, AND THE POINTER OVER A THIRD
             twoPickedAndAHoverBelow(track, gridField, x, y);
-            RestingPointer.away(track);
+            EditorWindow.pointAway(track);
 
             final javax.swing.JLabel over = squareAt(gridField, track, x, y + 1);
             final javax.swing.JLabel next = squareAt(gridField, track, x + 1, y + 1);

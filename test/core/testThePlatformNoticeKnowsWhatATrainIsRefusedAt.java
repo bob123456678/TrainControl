@@ -13,8 +13,10 @@ import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
+import support.AutonomySessionFixture;
 import support.Diagrams;
 import support.Reflect;
+import support.SetupPages;
 
 /**
  * The editor measures a platform against the track behind it, and says the figure a train is refused above.
@@ -32,7 +34,7 @@ public class testThePlatformNoticeKnowsWhatATrainIsRefusedAt extends AutonomySes
     @Test
     public void testAReversalWhoseStretchIsAnsweredZeroIsNotAsked() throws IOException
     {
-        session.open(Arrays.asList(runOfTrack()));
+        session.open(Arrays.asList(SetupPages.run(null)));
         session.initialize("Lengths");
 
         TileKey turns = onMain(1, 1);
@@ -63,7 +65,7 @@ public class testThePlatformNoticeKnowsWhatATrainIsRefusedAt extends AutonomySes
     @Test
     public void testTheEditorAsksForLengthsWhereTrainsReverse() throws IOException
     {
-        session.open(Arrays.asList(runOfTrack()));
+        session.open(Arrays.asList(SetupPages.run(null)));
         session.initialize("Lengths");
 
         TileKey turns = onMain(1, 1);
@@ -200,7 +202,7 @@ public class testThePlatformNoticeKnowsWhatATrainIsRefusedAt extends AutonomySes
             + "asks for a number where one is needed");
 
         // THE OTHER BRANCH: no switch between the two squares, and the train turns around at the far end.
-        session.open(Arrays.asList(runOfTrack()));
+        session.open(Arrays.asList(SetupPages.run(null)));
         session.initialize("ShortTurn");
 
         TileKey turns = onMain(1, 1);
@@ -937,7 +939,7 @@ public class testThePlatformNoticeKnowsWhatATrainIsRefusedAt extends AutonomySes
     @Test
     public void testTheStationCapacityNoticeWaitsForALayoutThatMeasures() throws IOException
     {
-        session.open(Arrays.asList(runOfTrack()));
+        session.open(Arrays.asList(SetupPages.run(null)));
         session.initialize("Capacity");
 
         TileKey station = onMain(1, 1);
@@ -973,7 +975,7 @@ public class testThePlatformNoticeKnowsWhatATrainIsRefusedAt extends AutonomySes
     @Test
     public void testTheStationCapacityNoticeDoesNotNeedAMeasuredTile() throws Exception
     {
-        session.open(Arrays.asList(runOfTrack()));
+        session.open(Arrays.asList(SetupPages.run(null)));
         session.initialize("Capacity");
 
         TileKey withMaximum = onMain(1, 1);

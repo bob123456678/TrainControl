@@ -21,19 +21,18 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
-import org.traincontrol.base.Accessory;
-import org.traincontrol.base.RouteCommand;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
-import static regression.testTheImportDoorReadsAnOldFile.itemCalled;
-import static regression.testTheImportDoorReadsAnOldFile.logged;
-import static regression.testTheImportDoorReadsAnOldFile.openTheWindow;
-import static regression.testTheImportDoorReadsAnOldFile.putTheFolderBack;
+import support.MainWindow;
+import support.Menus;
+import support.RunningRoute;
+import static support.SandboxedWindow.putTheFolderBack;
 import support.Components;
 import support.Reflect;
 import org.traincontrol.gui.autonomy.AutonomyMenu;
+import support.SandboxedWindow;
 
 /**
  * No setup edit is made while a route runs with autonomy idle, at any door that refuses one while autonomy is busy
@@ -45,8 +44,6 @@ import org.traincontrol.gui.autonomy.AutonomyMenu;
  */
 public class testNoSetupEditWhileARouteRuns
 {
-    static final String PROBE = "setup edit probe route";
-
     /** The sentence a door that named only autonomy now shows while something else runs. */
     private static final String ANY_RUN = "ui.main.tooltip.placeAtHomesWhileRunning";
 
@@ -110,7 +107,7 @@ public class testNoSetupEditWhileARouteRuns
 
             final String before = ui.getAutonomySession().edits().snapshotSetup().toString();
 
-            aRouteRuns(ui, true);
+            RunningRoute.aRouteRuns(ui, true);
 
             try
             {
@@ -119,7 +116,7 @@ public class testNoSetupEditWhileARouteRuns
                 running = texts(menu);
 
                 // Is Active pauses the train alone while a route runs, as its Auto tab card does (FR-187)
-                JMenuItem tick = itemCalled(menu, I18n.f("autolayout.ui.menuLocomotiveActive", train));
+                JMenuItem tick = Menus.find(menu, I18n.f("autolayout.ui.menuLocomotiveActive", train));
 
                 assertNotNull(tick, "no Is Active while a route runs: " + running);
 
@@ -129,7 +126,7 @@ public class testNoSetupEditWhileARouteRuns
             }
             finally
             {
-                aRouteRuns(ui, false);
+                RunningRoute.aRouteRuns(ui, false);
             }
 
             try
@@ -192,8 +189,8 @@ public class testNoSetupEditWhileARouteRuns
             final TrainControlUI window = ui;
             final javax.swing.JPopupMenu[] deep = new javax.swing.JPopupMenu[1];
 
-            final JMenuItem place = itemCalled(diagram, I18n.f("layout.ui.menuPlaceLocomotive", active));
-            final JMenuItem remove = itemCalled(diagram, I18n.f("layout.ui.menuRemoveLocomotive", train));
+            final JMenuItem place = Menus.find(diagram, I18n.f("layout.ui.menuPlaceLocomotive", active));
+            final JMenuItem remove = Menus.find(diagram, I18n.f("layout.ui.menuRemoveLocomotive", train));
 
             assertTrue(place != null && remove != null, "precondition: the menu on " + square + " lacks Place or Remove");
 
@@ -239,7 +236,7 @@ public class testNoSetupEditWhileARouteRuns
 
             answering.start();
 
-            aRouteRuns(ui, true);
+            RunningRoute.aRouteRuns(ui, true);
 
             try
             {
@@ -283,7 +280,7 @@ public class testNoSetupEditWhileARouteRuns
             }
             finally
             {
-                aRouteRuns(ui, false);
+                RunningRoute.aRouteRuns(ui, false);
             }
 
             // AT REST, the control does what it says
@@ -329,7 +326,7 @@ public class testNoSetupEditWhileARouteRuns
 
             answering.start();
 
-            aRouteRuns(ui, true);
+            RunningRoute.aRouteRuns(ui, true);
 
             try
             {
@@ -340,7 +337,7 @@ public class testNoSetupEditWhileARouteRuns
                 {
                     int from = answering.count();
 
-                    assertEquals(support.WindowRailway.keyOver(ui, square, (Integer) key[1], (Boolean) key[2]),
+                    assertEquals(support.MainWindow.keyOver(ui, square, (Integer) key[1], (Boolean) key[2]),
                         Boolean.TRUE, "precondition: " + key[0] + " over " + square + " was not taken");
 
                     Components.drain(6);
@@ -354,7 +351,7 @@ public class testNoSetupEditWhileARouteRuns
             }
             finally
             {
-                aRouteRuns(ui, false);
+                RunningRoute.aRouteRuns(ui, false);
             }
 
             pressOver(ui, square, java.awt.event.KeyEvent.VK_DELETE);
@@ -400,7 +397,7 @@ public class testNoSetupEditWhileARouteRuns
 
             answering.start();
 
-            aRouteRuns(ui, true);
+            RunningRoute.aRouteRuns(ui, true);
 
             try
             {
@@ -455,7 +452,7 @@ public class testNoSetupEditWhileARouteRuns
             }
             finally
             {
-                aRouteRuns(ui, false);
+                RunningRoute.aRouteRuns(ui, false);
             }
         }, ui ->
         {
@@ -503,7 +500,7 @@ public class testNoSetupEditWhileARouteRuns
                 assertTrue((Boolean) layoutAtRest.get(name)[0], "precondition: " + name + " is greyed at rest");
             }
 
-            aRouteRuns(ui, true);
+            RunningRoute.aRouteRuns(ui, true);
 
             try
             {
@@ -529,7 +526,7 @@ public class testNoSetupEditWhileARouteRuns
             }
             finally
             {
-                aRouteRuns(ui, false);
+                RunningRoute.aRouteRuns(ui, false);
             }
 
             Map<String, JMenuItem> autonomyAfter = autonomyMenuItems(ui);
@@ -584,7 +581,7 @@ public class testNoSetupEditWhileARouteRuns
 
             sandbox.simulated();
 
-            ui = openTheWindow();
+            ui = SandboxedWindow.openSettled();
 
             // THE POWER ON, so Execute Timetable's press reaches its own refusal
             MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
@@ -629,7 +626,7 @@ public class testNoSetupEditWhileARouteRuns
                 }
                 else
                 {
-                    aRouteRuns(ui, true);
+                    RunningRoute.aRouteRuns(ui, true);
                 }
 
                 try
@@ -717,7 +714,7 @@ public class testNoSetupEditWhileARouteRuns
                             "turnOffFunctionsOnArrival", "turnOnFunctionsOnDeparture", "toggleSpecifiedRoutes",
                             "autoRouteList", "algorithmType", "timetableCapture", "executeTimetable"})
                         {
-                            javax.swing.JComponent control = testNoSetupEditDuringARun.control(window, name);
+                            javax.swing.JComponent control = MainWindow.control(window, name);
 
                             assertFalse(control.isEnabled(), "the Auto tab's " + name + " is live with " + state);
 
@@ -760,7 +757,7 @@ public class testNoSetupEditWhileARouteRuns
                     }
                     else
                     {
-                        aRouteRuns(ui, false);
+                        RunningRoute.aRouteRuns(ui, false);
                     }
                 }
             }
@@ -862,7 +859,7 @@ public class testNoSetupEditWhileARouteRuns
             // a user has; the editor's own page items are claimed in ui.testTheLayoutEditorManagesPages.
             for (String item : LAYOUT_ITEMS)
             {
-                final JMenuItem door = itemCalled(layouts, I18n.t(item));
+                final JMenuItem door = Menus.find(layouts, I18n.t(item));
 
                 assertNotNull(door, "precondition: the Layouts menu has no " + I18n.t(item));
 
@@ -893,7 +890,7 @@ public class testNoSetupEditWhileARouteRuns
 
             answering.start();
 
-            aRouteRuns(ui, true);
+            RunningRoute.aRouteRuns(ui, true);
 
             try
             {
@@ -921,7 +918,7 @@ public class testNoSetupEditWhileARouteRuns
             }
             finally
             {
-                aRouteRuns(ui, false);
+                RunningRoute.aRouteRuns(ui, false);
             }
 
             // AT REST, the doors that only ask first ask - answered No or Cancel by the answering thread
@@ -1004,7 +1001,7 @@ public class testNoSetupEditWhileARouteRuns
 
             answering.start();
 
-            aRouteRuns(ui, true);
+            RunningRoute.aRouteRuns(ui, true);
 
             try
             {
@@ -1081,7 +1078,7 @@ public class testNoSetupEditWhileARouteRuns
             {
                 answering.pickFirstOption(false);
 
-                aRouteRuns(ui, false);
+                RunningRoute.aRouteRuns(ui, false);
             }
 
             // AT REST the arrow click writes, so its refusal above hides something
@@ -1312,7 +1309,7 @@ public class testNoSetupEditWhileARouteRuns
             for (String run : new String[] {"autonomy", "a route"})
             {
                 if (run.equals("autonomy")) staging.setBoolean(ui, true);
-                else aRouteRuns(ui, true);
+                else RunningRoute.aRouteRuns(ui, true);
 
                 try
                 {
@@ -1348,7 +1345,7 @@ public class testNoSetupEditWhileARouteRuns
                 finally
                 {
                     if (run.equals("autonomy")) staging.setBoolean(ui, false);
-                    else aRouteRuns(ui, false);
+                    else RunningRoute.aRouteRuns(ui, false);
                 }
             }
 
@@ -1431,7 +1428,7 @@ public class testNoSetupEditWhileARouteRuns
 
             answering.start();
 
-            aRouteRuns(ui, true);
+            RunningRoute.aRouteRuns(ui, true);
 
             try
             {
@@ -1500,7 +1497,7 @@ public class testNoSetupEditWhileARouteRuns
             }
             finally
             {
-                aRouteRuns(ui, false);
+                RunningRoute.aRouteRuns(ui, false);
             }
 
             for (javax.swing.JMenuItem item : timetableMenuItems(window))
@@ -1577,7 +1574,7 @@ public class testNoSetupEditWhileARouteRuns
 
             assertNotNull(railway, "precondition: no railway is loaded");
 
-            aRouteRuns(ui, true);
+            RunningRoute.aRouteRuns(ui, true);
 
             try
             {
@@ -1596,12 +1593,12 @@ public class testNoSetupEditWhileARouteRuns
                     assertTrue(model.getAutoLayoutIfLoaded() == railway, door.getKey() + " replaced the railway while a"
                         + " route runs");
 
-                    assertTrue(model.getRoute(PROBE).isExecuting(), door.getKey() + " stopped the route");
+                    assertTrue(model.getRoute(RunningRoute.PROBE).isExecuting(), door.getKey() + " stopped the route");
                 }
             }
             finally
             {
-                aRouteRuns(ui, false);
+                RunningRoute.aRouteRuns(ui, false);
             }
 
             // WHILE AUTONOMY ITSELF IS BUSY the loads keep their offer to stop the trains (declined here, so nothing is
@@ -1635,7 +1632,7 @@ public class testNoSetupEditWhileARouteRuns
                 // go ahead under the route, so it is refused after the answer, with the railway as it was
                 answering.pickFirstOption(true);
 
-                aRouteRuns(ui, true);
+                RunningRoute.aRouteRuns(ui, true);
 
                 try
                 {
@@ -1658,12 +1655,12 @@ public class testNoSetupEditWhileARouteRuns
                         assertTrue(ui.isAutonomyLoaded() && model.getAutoLayoutIfLoaded() == railway, door + " replaced the"
                             + " railway under a running route");
 
-                        assertTrue(model.getRoute(PROBE).isExecuting(), door + " stopped the route");
+                        assertTrue(model.getRoute(RunningRoute.PROBE).isExecuting(), door + " stopped the route");
                     }
                 }
                 finally
                 {
-                    aRouteRuns(ui, false);
+                    RunningRoute.aRouteRuns(ui, false);
 
                     answering.pickFirstOption(false);
                 }
@@ -1686,7 +1683,7 @@ public class testNoSetupEditWhileARouteRuns
             // stop while autonomy is busy, and the railway stays either way (done at rest below, before the banner's)
             final Runnable unload = () -> window.autonomyLifecycle().unloadAutonomy();
 
-            aRouteRuns(ui, true);
+            RunningRoute.aRouteRuns(ui, true);
 
             try
             {
@@ -1704,7 +1701,7 @@ public class testNoSetupEditWhileARouteRuns
             }
             finally
             {
-                aRouteRuns(ui, false);
+                RunningRoute.aRouteRuns(ui, false);
             }
 
             staging.setBoolean(ui, true);
@@ -1764,7 +1761,7 @@ public class testNoSetupEditWhileARouteRuns
             assertTrue(banner.isShowing() || banner.getParent() != null, "precondition: the banner has no button");
             assertFalse(ui.isAutonomyLoaded(), "precondition: autonomy is still loaded");
 
-            aRouteRuns(ui, true);
+            RunningRoute.aRouteRuns(ui, true);
 
             try
             {
@@ -1778,11 +1775,11 @@ public class testNoSetupEditWhileARouteRuns
                     + " configuration did not refuse, before asking anything, while a route runs");
 
                 assertFalse(ui.isAutonomyLoaded(), "the banner loaded a configuration while a route runs");
-                assertTrue(model.getRoute(PROBE).isExecuting(), "the banner stopped the route");
+                assertTrue(model.getRoute(RunningRoute.PROBE).isExecuting(), "the banner stopped the route");
             }
             finally
             {
-                aRouteRuns(ui, false);
+                RunningRoute.aRouteRuns(ui, false);
             }
 
             int from = answering.count();
@@ -1838,13 +1835,13 @@ public class testNoSetupEditWhileARouteRuns
                     aStandingTrain(window).getCurrentLocomotive());
             });
 
-            assertFalse(String.valueOf(why.invoke(window, true)).contains(PROBE),
+            assertFalse(String.valueOf(why.invoke(window, true)).contains(RunningRoute.PROBE),
                 "precondition: the gate names a route at rest (Start)");
-            assertFalse(String.valueOf(why.invoke(window, false)).contains(PROBE), "precondition: the gate names a route at rest");
+            assertFalse(String.valueOf(why.invoke(window, false)).contains(RunningRoute.PROBE), "precondition: the gate names a route at rest");
 
             answering.start();
 
-            aRouteRuns(ui, true);
+            RunningRoute.aRouteRuns(ui, true);
 
             try
             {
@@ -1868,7 +1865,7 @@ public class testNoSetupEditWhileARouteRuns
             }
             finally
             {
-                aRouteRuns(ui, false);
+                RunningRoute.aRouteRuns(ui, false);
             }
         }, ui ->
         {
@@ -1906,7 +1903,7 @@ public class testNoSetupEditWhileARouteRuns
                 "BottomInner (northbound)", "1 - Main 12,7", "Tunnel (southbound)", "BottomMainBCPre (eastbound)",
                 "BottomMainB (eastbound)");
 
-            ui = openTheWindow();
+            ui = SandboxedWindow.openSettled();
 
             final TrainControlUI window = ui;
             final java.lang.reflect.Method lastMoment =
@@ -1932,7 +1929,7 @@ public class testNoSetupEditWhileARouteRuns
 
             assertFalse(refused[0], "precondition: the last-moment question refuses at rest");
 
-            aRouteRuns(ui, true);
+            RunningRoute.aRouteRuns(ui, true);
 
             try
             {
@@ -1947,7 +1944,7 @@ public class testNoSetupEditWhileARouteRuns
             }
             finally
             {
-                aRouteRuns(ui, false);
+                RunningRoute.aRouteRuns(ui, false);
             }
 
             final javax.swing.JButton execute = (javax.swing.JButton) fieldOf("executeTimetable", ui);
@@ -1959,7 +1956,7 @@ public class testNoSetupEditWhileARouteRuns
                 callUi(window, "executeTimetableActionPerformed", new Class<?>[] {java.awt.event.ActionEvent.class},
                     (Object) null);
 
-                aRouteRuns(window, true);
+                RunningRoute.aRouteRuns(window, true);
             });
 
             try
@@ -1973,7 +1970,7 @@ public class testNoSetupEditWhileARouteRuns
             }
             finally
             {
-                aRouteRuns(ui, false);
+                RunningRoute.aRouteRuns(ui, false);
             }
         }
         finally
@@ -1991,7 +1988,7 @@ public class testNoSetupEditWhileARouteRuns
     {
         assertEquals(said.size(), 1, door + " did not refuse while a route runs, saying so once: " + said);
 
-        assertTrue(said.get(0).contains(PROBE), door + " refused under a running route without naming it.  Adam, MT-760:"
+        assertTrue(said.get(0).contains(RunningRoute.PROBE), door + " refused under a running route without naming it.  Adam, MT-760:"
             + " \"name the route(s) in the popup window.\"  It said: " + said.get(0));
 
         assertTrue(said.get(0).startsWith("<html") && said.get(0).contains("width"), door + " did not wrap its sentence"
@@ -2108,41 +2105,9 @@ public class testNoSetupEditWhileARouteRuns
         return out;
     }
 
-    /**
-     * Marks the probe route running, as `MarklinRoute.execRoute` marks it, or stops it - making it first.
-     *
-     * @param ui the window
-     * @param runs whether it runs
-     */
-    public static void aRouteRuns(TrainControlUI ui, boolean runs)
-    {
-        MarklinControlStation model = (MarklinControlStation) ui.getModel();
-
-        if (model.getRoute(PROBE) == null)
-        {
-            List<RouteCommand> commands = new ArrayList<>();
-
-            commands.add(RouteCommand.RouteCommandAccessory(39, Accessory.accessoryDecoderType.MM2, true));
-
-            assertTrue(model.newRoute(PROBE, commands, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null),
-                "precondition: the probe route could not be made");
-        }
-
-        if (runs)
-        {
-            assertTrue(model.getRoute(PROBE).setExecuting(), "precondition: the probe route would not run");
-        }
-        else
-        {
-            model.getRoute(PROBE).stopExecuting();
-        }
-
-        assertFalse(model.isAutonomyRunning(), "precondition: autonomy is running, so this is not a route alone");
-    }
-
     /** A claim on the window over a sandboxed copy of the scenario; its cleanup, then `closeDown`, whatever it does. */
-    private static void onTheWindow(String scenario, testTheImportDoorReadsAnOldFile.OnTheWindow claim,
-        testTheImportDoorReadsAnOldFile.OnTheWindow cleanup) throws Exception
+    private static void onTheWindow(String scenario, SandboxedWindow.OnTheWindow claim,
+        SandboxedWindow.OnTheWindow cleanup) throws Exception
     {
         support.LayoutSandbox sandbox = null;
 
@@ -2154,7 +2119,7 @@ public class testNoSetupEditWhileARouteRuns
         {
             sandbox = support.LayoutSandbox.open(support.Scenario.folderFor(scenario));
 
-            ui = openTheWindow();
+            ui = SandboxedWindow.openSettled();
 
             claim.run(ui);
         }
@@ -2171,7 +2136,7 @@ public class testNoSetupEditWhileARouteRuns
         }
     }
 
-    private static void onTheWindow(String scenario, testTheImportDoorReadsAnOldFile.OnTheWindow claim) throws Exception
+    private static void onTheWindow(String scenario, SandboxedWindow.OnTheWindow claim) throws Exception
     {
         onTheWindow(scenario, claim, ui -> { });
     }
@@ -2182,11 +2147,11 @@ public class testNoSetupEditWhileARouteRuns
         {
             putTheFolderBack(folderWas);
 
-            if (ui != null && ui.getModel().getRoute(PROBE) != null)
+            if (ui != null && ui.getModel().getRoute(RunningRoute.PROBE) != null)
             {
-                ui.getModel().getRoute(PROBE).stopExecuting();
+                ui.getModel().getRoute(RunningRoute.PROBE).stopExecuting();
 
-                ui.getModel().deleteRoute(PROBE);
+                ui.getModel().deleteRoute(RunningRoute.PROBE);
             }
 
             if (ui != null)

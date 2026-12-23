@@ -27,6 +27,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
 import support.Reflect;
+import support.SandboxedWindow;
 
 /**
  * Locomotives > Import from CSV (FR-049), driven as the operator drives it: the menu item pressed, the file chosen in the
@@ -334,7 +335,7 @@ public class testLocomotiveCsvImportDoor
         {
             sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"))).simulated();
 
-            TrainControlUI window = sandboxed.hold(testTheImportDoorReadsAnOldFile.openTheWindow());
+            TrainControlUI window = sandboxed.hold(SandboxedWindow.openSettled());
 
             claim.check(window, (MarklinControlStation) window.getModel());
         }

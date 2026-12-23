@@ -16,7 +16,9 @@ import org.traincontrol.automationui.SessionImport;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
+import support.AutonomySessionFixture;
 import support.Diagrams;
+import support.SetupPages;
 import support.SourceOf;
 
 /**
@@ -563,7 +565,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
     @Test
     public void testAPageRepeatingASensorIsLeftOut() throws Exception
     {
-        LayoutDiagram first = pageOnDisk();
+        LayoutDiagram first = SetupPages.run(pageFileUrl());
 
         LayoutDiagram repeat = new LayoutDiagram("repeat", 6, 4, null, null);
 
@@ -593,7 +595,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
     @Test
     public void testPagesWithDistinctSensorsAreAllKept() throws Exception
     {
-        session.open(Arrays.asList(pageOnDisk(), secondPage()));
+        session.open(Arrays.asList(SetupPages.run(pageFileUrl()), SetupPages.secondPage()));
 
         assertTrue(session.imports().excludeRepeatedSensorPages().isEmpty(),
             "nothing repeats between these pages, so nothing should have been shut");
@@ -609,7 +611,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
     @Test
     public void testRunningAgainOverASettledSetupChangesNothing() throws Exception
     {
-        LayoutDiagram first = pageOnDisk();
+        LayoutDiagram first = SetupPages.run(pageFileUrl());
 
         LayoutDiagram repeat = new LayoutDiagram("repeat", 6, 4, null, null);
         Diagrams.feedback(repeat, 1, 1, 5, 11);
@@ -689,7 +691,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
     @Test
     public void testALegacyImportDoesNotReExcludeAPageTheOperatorTurnedBackOn() throws Exception
     {
-        LayoutDiagram first = pageOnDisk();
+        LayoutDiagram first = SetupPages.run(pageFileUrl());
 
         LayoutDiagram repeat = new LayoutDiagram("repeat", 6, 4, null, null);
         Diagrams.feedback(repeat, 1, 1, 5, 11);
@@ -724,7 +726,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
     @Test
     public void testImportingABundleReDerivesImmediately() throws Exception
     {
-        LayoutDiagram page = pageOnDisk();
+        LayoutDiagram page = SetupPages.run(pageFileUrl());
 
         // A setup that already has a configuration: an import onto an empty setup happened to work since it loaded
         // afterwards.
@@ -1052,7 +1054,7 @@ public class testALegacyImportBringsWhatItCanAndSaysWhatItLeaves extends Autonom
     @Test
     public void testAnImportKeepsARecordedFacingOnlyWhereTrainsMayArrive() throws Exception
     {
-        session.open(Arrays.asList(pageWithATwoEndedStation()));
+        session.open(Arrays.asList(SetupPages.twoEndedStation(pageFileUrl())));
 
         activeConfiguration("Barred");
 

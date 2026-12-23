@@ -243,6 +243,6 @@ public class testTheEditorPageStrip extends support.PageWindowTest
 
     private static List<LayoutEditor> editors()
     {
-        return support.EditorsOpen.editors();
+        return support.EditorWindow.editors();
     }
 }

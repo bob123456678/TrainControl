@@ -26,10 +26,11 @@ import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.marklin.MarklinControlStation;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Display;
+import support.Menus;
 import support.Reflect;
+import support.RunningRoute;
 import support.Settle;
 import support.SourceOf;
-import static support.Components.itemNamed;
 import org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu;
 
 /**
@@ -1753,7 +1754,7 @@ public class testTheTailIsPickedOnTheDiagram
     {
         javax.swing.JPopupMenu menu = rightClickMenu(square);
 
-        final javax.swing.JMenuItem item = itemNamed(menu, org.traincontrol.util.I18n.t("autosetup.ui.menuStationSettings"));
+        final javax.swing.JMenuItem item = Menus.find(menu, org.traincontrol.util.I18n.t("autosetup.ui.menuStationSettings"));
 
         assertNotNull(item, "the diagram's right-click on " + square + " has no Station Settings item");
 
@@ -1774,7 +1775,7 @@ public class testTheTailIsPickedOnTheDiagram
     {
         javax.swing.JPopupMenu menu = rightClickMenu(square);
 
-        final javax.swing.JMenuItem item = itemNamed(menu, org.traincontrol.util.I18n.f("layout.ui.menuRemoveLocomotive",
+        final javax.swing.JMenuItem item = Menus.find(menu, org.traincontrol.util.I18n.f("layout.ui.menuRemoveLocomotive",
             train.getName()));
 
         assertNotNull(item, "the diagram's right-click on Tunnel has no Remove " + train.getName());
@@ -2237,7 +2238,7 @@ public class testTheTailIsPickedOnTheDiagram
     /** The diagram's Station Settings on this square, as its right-click opens it. */
     private static org.traincontrol.gui.autonomyeditor.StationSettingsWindow stationSettings(TileKey square) throws Exception
     {
-        final javax.swing.JMenuItem item = itemNamed(rightClickMenu(square), org.traincontrol.util.I18n.t("autosetup.ui.menuStationSettings"));
+        final javax.swing.JMenuItem item = Menus.find(rightClickMenu(square), org.traincontrol.util.I18n.t("autosetup.ui.menuStationSettings"));
 
         javax.swing.SwingUtilities.invokeAndWait(item::doClick);
 
@@ -2939,13 +2940,13 @@ public class testTheTailIsPickedOnTheDiagram
     {
         try
         {
-            assertRecordedAfter("a route running", true, (tunnel, train) -> testNoSetupEditWhileARouteRuns.aRouteRuns(ui, true));
+            assertRecordedAfter("a route running", true, (tunnel, train) -> RunningRoute.aRouteRuns(ui, true));
         }
         finally
         {
-            testNoSetupEditWhileARouteRuns.aRouteRuns(ui, false);
+            RunningRoute.aRouteRuns(ui, false);
 
-            model.deleteRoute(testNoSetupEditWhileARouteRuns.PROBE);
+            model.deleteRoute(RunningRoute.PROBE);
         }
     }
 }

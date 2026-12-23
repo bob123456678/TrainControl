@@ -83,13 +83,11 @@ public class testTheTrainIsShownAsALine
         // THE FROZEN COPY, NOT THE RAILWAY HE IS OPERATING (OB-111): `cs2_sample_layout` moves as Adam runs trains on
         // it, and a class that skips everything reads as a green one.  `live-snapshot` is the same railway with the
         // clock stopped, and `LayoutSandbox` copies what it names before anything reads it.
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+        final support.Railway railway = support.Railway.open("live-snapshot");
 
-        model = support.WindowRailway.open();
-
-        ui = (TrainControlUI) model.getGUI();
-
-        assertNotNull(ui, "there is no window");
+        sandbox = railway.sandbox;
+        model = railway.model;
+        ui = railway.ui;
 
         session = ui.getAutonomySession();
 

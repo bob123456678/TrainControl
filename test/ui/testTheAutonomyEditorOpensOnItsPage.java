@@ -19,11 +19,12 @@ import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.util.Preference;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
-import support.AskingWindows;
 import support.Components;
+import support.EditorWindow;
+import support.MainWindow;
+import support.Railway;
 import support.Reflect;
 import support.Settle;
-import support.WindowField;
 
 /**
  * The autonomy editor opened on a page (FR-334): on the page the main window shows, the main window's diagram is left
@@ -41,7 +42,7 @@ public class testTheAutonomyEditorOpensOnItsPage
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        AskingWindows.Railway opened = AskingWindows.openRailway("live-snapshot", null);
+        Railway opened = Railway.open("live-snapshot");
 
         sandbox = opened.sandbox;
         ui = opened.ui;
@@ -66,7 +67,7 @@ public class testTheAutonomyEditorOpensOnItsPage
     @AfterMethod(alwaysRun = true)
     public void closeTheEditor() throws Exception
     {
-        AskingWindows.cancelTheEditor(editorOpen());
+        EditorWindow.cancel(editorOpen());
 
         Components.waitFor(() -> !Components.onTheEventThread(ui.editorWindows()::isLayoutEditorOpen), 30000);
         Settle.theDiagram(ui);
@@ -84,7 +85,7 @@ public class testTheAutonomyEditorOpensOnItsPage
     {
         showInTheMainWindow(PAGE);
 
-        final JPanel diagram = (JPanel) WindowField.of(ui, "InnerLayoutPanel");
+        final JPanel diagram = (JPanel) MainWindow.part(ui, "InnerLayoutPanel");
         final AtomicInteger changes = new AtomicInteger();
         final ContainerListener counting = new ContainerAdapter()
         {
@@ -213,13 +214,13 @@ public class testTheAutonomyEditorOpensOnItsPage
 
     private static JComboBox<?> pages()
     {
-        return (JComboBox<?>) WindowField.of(ui, "LayoutList");
+        return (JComboBox<?>) MainWindow.part(ui, "LayoutList");
     }
 
     /** The main window's editor while it is open, or null. */
     private static LayoutEditor editorOpen()
     {
-        LayoutEditor open = (LayoutEditor) WindowField.of(ui, "openEditor");
+        LayoutEditor open = (LayoutEditor) MainWindow.part(ui, "openEditor");
 
         return open != null && Components.onTheEventThread(open::isDisplayable) ? open : null;
     }

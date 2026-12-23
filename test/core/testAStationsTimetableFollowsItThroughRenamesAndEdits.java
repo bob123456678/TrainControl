@@ -14,6 +14,7 @@ import org.traincontrol.automationui.SessionEdits;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import support.AutonomySessionFixture;
 import support.Diagrams;
 import support.Reflect;
 

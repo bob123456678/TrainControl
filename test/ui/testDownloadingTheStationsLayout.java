@@ -27,6 +27,7 @@ import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
 import support.Reflect;
+import support.Settle;
 import support.StandInStation;
 import support.StationRig;
 import support.Trees;
@@ -133,7 +134,7 @@ public class testDownloadingTheStationsLayout
     {
         try
         {
-            support.EditorsOpen.closeAll();
+            support.EditorWindow.closeAll();
 
             if (ui != null)
             {
@@ -551,7 +552,7 @@ public class testDownloadingTheStationsLayout
     {
         final String wontOpen = I18n.t("layout.ui.errorInvalidPathOrCorruptData");
 
-        support.AskingWindows.openThePage(ui);
+        support.PageWindow.open(ui);
 
         for (String index : testRecentLayouts.NO_PAGE_INDEXES)
         {
@@ -615,7 +616,7 @@ public class testDownloadingTheStationsLayout
 
         openTheFolder(changing);
         SwingUtilities.invokeAndWait(() -> toTheStation.getActionListeners()[0].actionPerformed(null));
-        assertTrue(testTheSyncSaysWhenPartOfTheDataWasNotRead.syncEnded(ui) && ui.isRemoteLayout()
+        assertTrue(Settle.syncEnded(ui) && ui.isRemoteLayout()
             && rig.model.getLayoutList().contains("Startpackung"), "precondition: not back on the station's layout");
 
         for (boolean fromLocal : new boolean[] {false, true})
@@ -731,7 +732,7 @@ public class testDownloadingTheStationsLayout
 
         Trees.copyForTheRun(new File("test/test_layout"), local);
         openTheFolder(local);
-        support.AskingWindows.openThePage(ui);
+        support.PageWindow.open(ui);
         Components.settle();
 
         final String folder = TrainControlUI.getPrefs().get(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, "");
@@ -784,7 +785,7 @@ public class testDownloadingTheStationsLayout
     @Test(timeOut = 240000)
     public void testASyncOnTheStationsLayoutReadsItsPagesAgainAndThePageWindowFollows() throws Exception
     {
-        final org.traincontrol.gui.layout.LayoutPopupWindow window = support.AskingWindows.openThePage(ui);
+        final org.traincontrol.gui.layout.LayoutPopupWindow window = support.PageWindow.open(ui);
         Components.settle();
         final String name = window.getLayoutTitle();
         final Object page = rig.model.getLayout(name);
@@ -833,7 +834,7 @@ public class testDownloadingTheStationsLayout
     public void testAnOwedSyncOnTheStationsLayoutIsFollowedWhicheverLocomotiveDoorOwedIt() throws Exception
     {
         showThePage("Main Layout");
-        final org.traincontrol.gui.layout.LayoutPopupWindow window = support.AskingWindows.openThePage(ui);
+        final org.traincontrol.gui.layout.LayoutPopupWindow window = support.PageWindow.open(ui);
         final org.traincontrol.base.Locomotive loc = rig.model.getLocomotives().get(0);
 
         try
@@ -1030,7 +1031,7 @@ public class testDownloadingTheStationsLayout
             items.put(routes.getJSONObject(i).getInt("id"), routes.getJSONObject(i).getJSONArray("items"));
 
         final org.traincontrol.gui.layout.LayoutLabel square = Components.onTheEventThread(() -> Components.find(
-            (java.awt.Container) support.WindowField.of(ui, "InnerLayoutPanel"),
+            (java.awt.Container) support.MainWindow.part(ui, "InnerLayoutPanel"),
             org.traincontrol.gui.layout.LayoutLabel.class, l -> l.getComponent() != null && l.getComponent().isRoute()
             && l.getComponent().getRoute() instanceof org.traincontrol.marklin.MarklinRoute
             && ((org.traincontrol.marklin.MarklinRoute) l.getComponent().getRoute()).isLocked()
@@ -1085,7 +1086,7 @@ public class testDownloadingTheStationsLayout
     /** Shows a page in the Track Diagram tab and waits for it to be drawn. */
     private void showThePage(String name) throws Exception
     {
-        Components.select((javax.swing.JComboBox<?>) support.WindowField.of(ui, "LayoutList"), name);
+        Components.select((javax.swing.JComboBox<?>) support.MainWindow.part(ui, "LayoutList"), name);
         support.Settle.theDiagram(ui);
     }
 
@@ -1093,7 +1094,7 @@ public class testDownloadingTheStationsLayout
     private String shownTab()
     {
         return Components.onTheEventThread(() -> String.valueOf(((javax.swing.JComboBox<?>)
-            support.WindowField.of(ui, "LayoutList")).getSelectedItem()));
+            support.MainWindow.part(ui, "LayoutList")).getSelectedItem()));
     }
 
     /** How many squares drawn in `in` (null: the main diagram) are not on the model's page of that name, "n of all". */
@@ -1104,11 +1105,11 @@ public class testDownloadingTheStationsLayout
             java.awt.Container drawn = in;
             String page = in instanceof org.traincontrol.gui.layout.LayoutPopupWindow
                 ? ((org.traincontrol.gui.layout.LayoutPopupWindow) in).getLayoutTitle()
-                : String.valueOf(((javax.swing.JComboBox<?>) support.WindowField.of(ui, "LayoutList")).getSelectedItem());
+                : String.valueOf(((javax.swing.JComboBox<?>) support.MainWindow.part(ui, "LayoutList")).getSelectedItem());
 
             if (drawn == null)
             {
-                javax.swing.JPanel inner = (javax.swing.JPanel) support.WindowField.of(ui, "InnerLayoutPanel");
+                javax.swing.JPanel inner = (javax.swing.JPanel) support.MainWindow.part(ui, "InnerLayoutPanel");
                 drawn = inner.getComponentCount() == 0 ? inner : (java.awt.Container) inner.getComponent(0);
             }
 

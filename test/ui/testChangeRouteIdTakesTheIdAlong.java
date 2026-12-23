@@ -17,8 +17,8 @@ import org.traincontrol.gui.route.RouteEditorWindow;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
-import support.AskingWindows;
 import support.Components;
+import support.Railway;
 import support.Reflect;
 import support.RouteEditing;
 import support.RouteListDoors;
@@ -32,7 +32,7 @@ public class testChangeRouteIdTakesTheIdAlong extends support.ChangeRouteIdWindo
     @BeforeMethod
     public void openTheWindow() throws Exception
     {
-        opened(AskingWindows.openRailway("live-snapshot", null));
+        use(Railway.open("live-snapshot").withPages(5));
     }
 
     /**

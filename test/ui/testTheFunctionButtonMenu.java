@@ -32,6 +32,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
 import support.Components;
+import support.MainWindow;
 import support.Mouse;
 import support.Reflect;
 import support.SettingsWindow;
@@ -218,7 +219,7 @@ public class testTheFunctionButtonMenu
     {
         boolean powerWas = model.getPowerState(), f3Was = loc.getF(F);
 
-        SettingsWindow.power(ui, model, false);
+        MainWindow.power(ui, model, false);
 
         java.awt.Component wrench = (java.awt.Component) Reflect.get(TrainControlUI.class, ui, "iconWrench");
 
@@ -280,7 +281,7 @@ public class testTheFunctionButtonMenu
 
             assertTrue(Components.waitFor(() -> loc.getF(F) != f3Was, WAIT), "a left click on F" + F + " did not toggle it");
 
-            JPopupMenu keyMenu = SettingsWindow.rightClickKey(SettingsWindow.key(ui, java.awt.event.KeyEvent.VK_A));
+            JPopupMenu keyMenu = SettingsWindow.rightClickKey(MainWindow.key(ui, java.awt.event.KeyEvent.VK_A));
 
             assertNotNull(keyMenu, "the key opened no menu");
             assertEquals(itemsOf(keyMenu).subList(0, 3), menu.subList(0, 3), "the key menu's top is not the locomotive menu's");
@@ -295,7 +296,7 @@ public class testTheFunctionButtonMenu
             });
 
             // The power and F3 as they were, for the claims after this one
-            SettingsWindow.power(ui, model, powerWas);
+            MainWindow.power(ui, model, powerWas);
             loc.setF(F, f3Was);
         }
     }
@@ -322,7 +323,7 @@ public class testTheFunctionButtonMenu
 
         try
         {
-            SettingsWindow.power(ui, model, false);
+            MainWindow.power(ui, model, false);
 
             boolean[] both = {false, true};
 
@@ -367,7 +368,7 @@ public class testTheFunctionButtonMenu
             Mouse.closeMenus();
 
             // WITH THE POWER ON the picture's menu does not show it (MT-591)
-            SettingsWindow.power(ui, model, true);
+            MainWindow.power(ui, model, true);
             pointerOnThePicture(pointer, true);
 
             assertNotNull(Mouse.rightClick(picture, WAIT), "with the power on the picture opened no menu");
@@ -386,7 +387,7 @@ public class testTheFunctionButtonMenu
                 return null;
             });
 
-            SettingsWindow.power(ui, model, powerWas);
+            MainWindow.power(ui, model, powerWas);
         }
     }
 
@@ -417,7 +418,7 @@ public class testTheFunctionButtonMenu
         {
             TrainControlUI.getPrefs().putBoolean(Preference.CROP_ICON.key, false);
 
-            SettingsWindow.power(ui, model, true);
+            MainWindow.power(ui, model, true);
 
             JMenuItem on = changeIcon();
 
@@ -426,7 +427,7 @@ public class testTheFunctionButtonMenu
 
             Mouse.closeMenus();
 
-            SettingsWindow.power(ui, model, false);
+            MainWindow.power(ui, model, false);
 
             JMenuItem off = changeIcon();
 
@@ -445,7 +446,7 @@ public class testTheFunctionButtonMenu
 
             assertTrue(stale.isEnabled(), "precondition: Change Icon... is grayed with the power off");
 
-            SettingsWindow.power(ui, model, true);
+            MainWindow.power(ui, model, true);
 
             try (Answering answering = Answering.start(message -> null).choosing(unreadable))
             {
@@ -464,7 +465,7 @@ public class testTheFunctionButtonMenu
         {
             TrainControlUI.getPrefs().putBoolean(Preference.CROP_ICON.key, cropWas);
 
-            SettingsWindow.power(ui, model, powerWas);
+            MainWindow.power(ui, model, powerWas);
 
             unreadable.delete();
         }
@@ -484,7 +485,7 @@ public class testTheFunctionButtonMenu
     public void testTheEmptyRowShowsTheHandAndOpensTheChooser() throws Exception
     {
         javax.swing.JLabel name = (javax.swing.JLabel) name();
-        JButton empty = SettingsWindow.key(ui, java.awt.event.KeyEvent.VK_B);
+        JButton empty = MainWindow.key(ui, java.awt.event.KeyEvent.VK_B);
 
         assertNull(ui.getButtonLocomotive(empty), "precondition: key B holds a locomotive");
         assertEquals(Components.onTheEventThread(name::getCursor), org.traincontrol.gui.util.HandPointer.cursor(),
@@ -701,7 +702,7 @@ public class testTheFunctionButtonMenu
     @Test
     public void testAFailureInASensorTaskReachesTheLogWindow() throws Exception
     {
-        org.traincontrol.gui.app.LogPanel area = support.WindowField.of(ui, "logView");
+        org.traincontrol.gui.app.LogPanel area = support.MainWindow.part(ui, "logView");
 
         // A sensor frame with no payload: the task reads the sensor number from it and fails on the message thread.
         model.receiveMessage(new org.traincontrol.marklin.udp.CS2Message(
@@ -720,7 +721,7 @@ public class testTheFunctionButtonMenu
     @Test
     public void testAnErrorInAPictureTaskReachesTheLogWindow() throws Exception
     {
-        org.traincontrol.gui.app.LogPanel area = support.WindowField.of(ui, "logView");
+        org.traincontrol.gui.app.LogPanel area = support.MainWindow.part(ui, "logView");
 
         ui.getImageLoader().execute(() -> { throw new IllegalStateException("picture task boom"); });
 
@@ -737,7 +738,7 @@ public class testTheFunctionButtonMenu
     @Test
     public void testAPictureThatCannotBeLoadedIsSaidInTheLogWindow() throws Exception
     {
-        org.traincontrol.gui.app.LogPanel area = support.WindowField.of(ui, "logView");
+        org.traincontrol.gui.app.LogPanel area = support.MainWindow.part(ui, "logView");
 
         String missing = new File(folder, "no such picture.png").toURI().toString();
 
@@ -769,7 +770,7 @@ public class testTheFunctionButtonMenu
     @Test
     public void testATrainDeselectedWhileItsPictureLoadsLeavesNoError() throws Exception
     {
-        org.traincontrol.gui.app.LogPanel area = support.WindowField.of(ui, "logView");
+        org.traincontrol.gui.app.LogPanel area = support.MainWindow.part(ui, "logView");
         final String missing = new File(folder, "deselected meanwhile.png").toURI().toString();
         final java.util.concurrent.atomic.AtomicBoolean deselected = new java.util.concurrent.atomic.AtomicBoolean();
         final Object shownWas = Reflect.get(TrainControlUI.class, ui, "activeLoc");
@@ -844,7 +845,7 @@ public class testTheFunctionButtonMenu
     @Test
     public void testAPictureThatWillNotDecodeShowsThePlaceholder() throws Exception
     {
-        final javax.swing.JLabel shown = support.WindowField.of(ui, "locIcon");
+        final javax.swing.JLabel shown = support.MainWindow.part(ui, "locIcon");
         File text = new File(folder, "not a picture.png");
 
         java.nio.file.Files.write(text.toPath(), "not a picture".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
@@ -879,7 +880,7 @@ public class testTheFunctionButtonMenu
     {
         loc.setPreferredSpeed(0);
 
-        JPopupMenu menu = SettingsWindow.rightClickKey(SettingsWindow.key(ui, java.awt.event.KeyEvent.VK_A));
+        JPopupMenu menu = SettingsWindow.rightClickKey(MainWindow.key(ui, java.awt.event.KeyEvent.VK_A));
 
         assertNotNull(menu, "a right click on the key opened no menu");
 
@@ -900,7 +901,7 @@ public class testTheFunctionButtonMenu
     @Test
     public void testAKeyMenuClosedAsItOpensOpensAgain() throws Exception
     {
-        javax.swing.JButton key = SettingsWindow.key(ui, java.awt.event.KeyEvent.VK_A);
+        javax.swing.JButton key = MainWindow.key(ui, java.awt.event.KeyEvent.VK_A);
 
         assertNotNull(Mouse.closingTheFirstMenus(1, true, () -> SettingsWindow.rightClickKey(key)),
             "a key menu closed as it opened did not open again");
@@ -1051,7 +1052,7 @@ public class testTheFunctionButtonMenu
     /** Makes the train the one on show, as choosing it on the keyboard does. */
     private static void showTheTrain() throws Exception
     {
-        SettingsWindow.showOnKeyA(ui, loc);
+        MainWindow.showOnKeyA(ui, loc);
 
         Components.onTheEventThread(() ->
         {
@@ -1102,7 +1103,7 @@ public class testTheFunctionButtonMenu
     /** Opens the key's menu and chooses an item of it. */
     private static void choose(String item) throws Exception
     {
-        JPopupMenu menu = SettingsWindow.rightClickKey(SettingsWindow.key(ui, java.awt.event.KeyEvent.VK_A));
+        JPopupMenu menu = SettingsWindow.rightClickKey(MainWindow.key(ui, java.awt.event.KeyEvent.VK_A));
 
         assertNotNull(menu, "a right click on the key opened no menu");
 

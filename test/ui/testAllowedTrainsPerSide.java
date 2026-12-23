@@ -52,7 +52,7 @@ public class testAllowedTrainsPerSide
     {
         frozen = support.FrozenEditor.window("single-switch");
         session = frozen.sessionOrFail("single-switch has no autonomy setup");
-        approach = support.AskingWindows.stationNamed(session, "Approach");
+        approach = support.StandingTrain.squareNamed(session, "Approach");
 
         if (frozen.model.getLocByName(Q) == null) frozen.model.newMFXLocomotive(Q, 3131);
         if (frozen.model.getLocByName(MX) == null) frozen.model.newMFXLocomotive(MX, 3132);
@@ -87,7 +87,7 @@ public class testAllowedTrainsPerSide
     {
         try
         {
-            support.AskingWindows.closeEveryDialog();
+            support.Questions.closeAll();
         }
         finally
         {
@@ -164,7 +164,7 @@ public class testAllowedTrainsPerSide
         });
 
         StationSettingsWindow other = StationDoors.open(Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor)),
-            support.AskingWindows.stationNamed(session, "MainPlatform"));
+            support.StandingTrain.squareNamed(session, "MainPlatform"));
 
         assertFalse(StationDoors.on(other, "station.whichPerSide"), "ticked for Approach, the next station opened ticked");
 

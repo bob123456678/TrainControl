@@ -6,6 +6,7 @@ import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.util.HashMap;
 import java.util.Map;
+import java.util.function.Consumer;
 import java.util.function.IntPredicate;
 import javax.swing.SwingUtilities;
 
@@ -128,5 +129,41 @@ public final class Pixels
         g.dispose();
 
         return image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth());
+    }
+
+    /** A picture painted on this background, or on none at all (null). */
+    public static BufferedImage on(Color background, int width, int height, Consumer<Graphics2D> painting)
+    {
+        BufferedImage image = new BufferedImage(width, height,
+            background == null ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB);
+        Graphics2D g = image.createGraphics();
+
+        try
+        {
+            if (background != null)
+            {
+                g.setColor(background);
+                g.fillRect(0, 0, width, height);
+            }
+
+            painting.accept(g);
+        }
+        finally
+        {
+            g.dispose();
+        }
+
+        return image;
+    }
+
+    /** A component painted so at this size, on the event thread, as {@link Rendered#onWhite} paints it on white. */
+    public static BufferedImage on(Color background, Component what, int width, int height)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            what.setSize(width, height);
+
+            return on(background, width, height, what::paint);
+        });
     }
 }

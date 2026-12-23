@@ -25,6 +25,7 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
+import support.MainWindow;
 import support.SettingsWindow;
 
 /**
@@ -360,7 +361,7 @@ public class testTheLocomotiveSettingsAutonomyTab
             openTheTab();
             setTheTab(5, false, -1, -1, null);
 
-            assertEquals(support.AskingWindows.whatTheStartDoorsSay(ui, SettingsWindow.showing()),
+            assertEquals(support.MainWindow.whatTheStartDoorsSay(ui, SettingsWindow.showing()),
                 java.util.Arrays.asList(saveFirst, saveFirst, saveFirst, saveFirst), "a start door did not say why");
             assertEquals(expectThrows(IllegalStateException.class, () -> model.getAutonomySetup().setDefaultLocSpeed(41))
                 .getMessage(), saveFirst, "a program's write went past the unsaved typing");
@@ -419,7 +420,7 @@ public class testTheLocomotiveSettingsAutonomyTab
 
         try
         {
-            SettingsWindow.power(ui, model, true);
+            MainWindow.power(ui, model, true);
             train.setSpeed(40);
 
             openTheTab();
@@ -430,7 +431,7 @@ public class testTheLocomotiveSettingsAutonomyTab
         finally
         {
             train.setSpeed(0);
-            SettingsWindow.power(ui, model, false);
+            MainWindow.power(ui, model, false);
         }
 
         try
@@ -475,7 +476,7 @@ public class testTheLocomotiveSettingsAutonomyTab
 
         try
         {
-            regression.testNoSetupEditWhileARouteRuns.aRouteRuns(ui, true);
+            support.RunningRoute.aRouteRuns(ui, true);
 
             openTheTab();
             setTheTab(8, true, -1, -1, null);
@@ -494,7 +495,7 @@ public class testTheLocomotiveSettingsAutonomyTab
         }
         finally
         {
-            regression.testNoSetupEditWhileARouteRuns.aRouteRuns(ui, false);
+            support.RunningRoute.aRouteRuns(ui, false);
             fixture.quiet();
         }
     }
@@ -765,7 +766,7 @@ public class testTheLocomotiveSettingsAutonomyTab
                 {
                     SwingUtilities.invokeLater(() -> ui.locomotiveActions().deleteLoc(doomed, (java.awt.event.MouseEvent) null));
                     assertTrue(answering.awaitAsked(2, 15000), "not asked, then refused: " + answering.asked());
-                    support.AskingWindows.awaitAnswered();
+                    support.Questions.awaitAnswered();
                     Components.settle();
                     assertEquals(answering.asked().get(1), line, "the refusal does not name the configuration");
                 }
@@ -910,7 +911,7 @@ public class testTheLocomotiveSettingsAutonomyTab
                             throw new IllegalStateException(e);
                         }
                     });
-                    support.AskingWindows.awaitAnswered();
+                    support.Questions.awaitAnswered();
 
                     assertEquals(answering.asked(), door == 0 ? java.util.Arrays.asList(line)
                         : java.util.Collections.emptyList(), "not said once, naming the configuration, at door " + door);
@@ -1057,7 +1058,7 @@ public class testTheLocomotiveSettingsAutonomyTab
                     }
                 });
                 assertTrue(answering.awaitAsked(1, 15000), "the deletion and rename were not said");
-                support.AskingWindows.awaitAnswered();
+                support.Questions.awaitAnswered();
                 Components.settle();
                 assertEquals(answering.asked(), java.util.Arrays.asList(line), "not said once, naming the rename");
             }
@@ -1684,7 +1685,7 @@ public class testTheLocomotiveSettingsAutonomyTab
             {
                 SwingUtilities.invokeLater(() -> ui.locomotiveActions().deleteLoc(was, (java.awt.event.MouseEvent) null));
                 assertTrue(answering.awaitAsked(2, 15000), "not asked, then refused: " + answering.asked());
-                support.AskingWindows.awaitAnswered();
+                support.Questions.awaitAnswered();
                 assertTrue(answering.asked().get(1).endsWith(why), "the deletion's refusal does not name the file: "
                     + answering.asked());
             }
@@ -2166,7 +2167,7 @@ public class testTheLocomotiveSettingsAutonomyTab
                 throw new IllegalStateException(e);
             }
         });
-        support.AskingWindows.awaitAnswered();
+        support.Questions.awaitAnswered();
     }
 
     /**
@@ -2247,7 +2248,7 @@ public class testTheLocomotiveSettingsAutonomyTab
                     throw new IllegalStateException(e);
                 }
             });
-            support.AskingWindows.awaitAnswered();
+            support.Questions.awaitAnswered();
 
             return answering.questions();
         }
@@ -2258,7 +2259,7 @@ public class testTheLocomotiveSettingsAutonomyTab
     {
         typedAtSave(loc, name);
         assertTrue(answering.awaitAsked(1, 15000), "the refusal was not said: " + answering.asked());
-        support.AskingWindows.awaitAnswered();
+        support.Questions.awaitAnswered();
         Components.settle();
     }
 
@@ -2354,7 +2355,7 @@ public class testTheLocomotiveSettingsAutonomyTab
             });
             assertTrue(answering.awaitAsked(held == null ? 1 : 2, 15000), "the renames were not said: "
                 + answering.asked());
-            support.AskingWindows.awaitAnswered();
+            support.Questions.awaitAnswered();
             Components.settle();
 
             return answering.asked();

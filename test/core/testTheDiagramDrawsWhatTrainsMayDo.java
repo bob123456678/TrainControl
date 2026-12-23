@@ -28,8 +28,11 @@ import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Route;
 import org.traincontrol.automationui.TilePorts.Side;
+import support.AutonomyPanel;
+import support.AutonomySessionFixture;
 import support.Diagrams;
 import support.Reflect;
+import support.SetupPages;
 
 /**
  * The track diagram and the autonomy editor draw the arrows trains may follow, and take the clicks that set them: the
@@ -65,7 +68,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
 
         for (String part : new String[] {"testButton", "whyButton"})
         {
-            assertFalse(panelPart(panel[0], part).isEnabled(), part + " is live on a page left out of autonomy (FR-105)");
+            assertFalse(AutonomyPanel.<java.awt.Component>part(panel[0], part).isEnabled(), part + " is live on a page left out of autonomy (FR-105)");
         }
 
         session.setPageExcluded("main", false);
@@ -74,7 +77,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
 
         for (String part : new String[] {"testButton", "whyButton"})
         {
-            assertTrue(panelPart(panel[0], part).isEnabled(), part + " stayed greyed with the page back in (FR-105)");
+            assertTrue(AutonomyPanel.<java.awt.Component>part(panel[0], part).isEnabled(), part + " stayed greyed with the page back in (FR-105)");
         }
 
         for (java.lang.reflect.Field field : org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class.getDeclaredFields())
@@ -955,7 +958,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
     @Test
     public void testAShutPlainSquareDrawsItsCrossOnTheRunningDiagram() throws Exception
     {
-        LayoutDiagram page = deadEndRun();
+        LayoutDiagram page = SetupPages.deadEndRun(null);
 
         session.open(Arrays.asList(page));
 
@@ -1001,7 +1004,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
     @Test
     public void testAShutPlainSquareReachesTheRunningGraph() throws Exception
     {
-        LayoutDiagram page = deadEndRun();
+        LayoutDiagram page = SetupPages.deadEndRun(null);
 
         session.open(Arrays.asList(page));
 
@@ -1848,7 +1851,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
     @Test
     public void testARestrictedStraightGetsAnArrowOnTheDiagram() throws Exception
     {
-        LayoutDiagram page = pageWithATwoEndedStation();
+        LayoutDiagram page = SetupPages.twoEndedStation(pageFileUrl());
 
         session.open(Arrays.asList(page));
 
@@ -1930,7 +1933,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
     @Test
     public void testTheIngressArrowsFollowTheSettingInTheViewer() throws Exception
     {
-        LayoutDiagram page = pageWithATwoEndedStation();
+        LayoutDiagram page = SetupPages.twoEndedStation(pageFileUrl());
 
         session.open(Arrays.asList(page));
 
@@ -2008,7 +2011,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
     @Test
     public void testALinkIsNotOfferedADirection() throws Exception
     {
-        LayoutDiagram page = throughStationPage();
+        LayoutDiagram page = SetupPages.twoEndedStation(pageFileUrl());
 
         Diagrams.put(page, componentType.LINK, 6, 1, 0, 0, 0);
 
@@ -2183,7 +2186,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
     /** The editor over `pageWithATwoEndedStation`, its three sensors plain points. */
     private org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel anEditorOverATwoEndedStation() throws Exception
     {
-        session.open(Arrays.asList(pageWithATwoEndedStation()));
+        session.open(Arrays.asList(SetupPages.twoEndedStation(pageFileUrl())));
         session.initialize("Default");
 
         final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel[] panel = new org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel[1];
@@ -2422,7 +2425,7 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
     @Test
     public void testAnOpenStationDrawsItsGreenOnTheDiagram() throws Exception
     {
-        session.open(Arrays.asList(pageWithATwoEndedStation()));
+        session.open(Arrays.asList(SetupPages.twoEndedStation(pageFileUrl())));
         session.initialize("Default");
 
         TileKey station = onMain(3, 1);

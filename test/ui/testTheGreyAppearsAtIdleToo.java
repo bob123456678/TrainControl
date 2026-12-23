@@ -158,13 +158,11 @@ public class testTheGreyAppearsAtIdleToo
 
         // THE FROZEN COPY, NOT THE RAILWAY HE IS OPERATING (OB-111): `Scenario.folderFor` cannot spell its way out to
         // the operator's own railway, and `LayoutSandbox` copies what it names before anything reads it.
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+        final support.Railway railway = support.Railway.open("live-snapshot");
 
-        model = support.WindowRailway.open();
-
-        ui = (TrainControlUI) model.getGUI();
-
-        assertNotNull(ui, "there is no window");
+        sandbox = railway.sandbox;
+        model = railway.model;
+        ui = railway.ui;
 
         session = ui.getAutonomySession();
 
@@ -656,7 +654,7 @@ public class testTheGreyAppearsAtIdleToo
             return;
         }
 
-        final Object handled = support.WindowRailway.keyOver(ui, square, KeyEvent.VK_DELETE, false);
+        final Object handled = support.MainWindow.keyOver(ui, square, KeyEvent.VK_DELETE, false);
 
         assertEquals(handled, Boolean.TRUE,
             "the diagram's Delete door declined the square the train is standing on (" + square

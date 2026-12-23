@@ -8,9 +8,10 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.util.I18n;
 import support.Answering;
-import support.AskingWindows;
 import support.Components;
+import support.Menus;
 import support.Mouse;
+import support.Railway;
 import support.Reflect;
 import support.RouteEditing;
 import support.RouteListDoors;
@@ -19,12 +20,12 @@ import support.RouteListDoors;
  * A route square's right-click menu on the main window's track diagram: its Edit Route opens the square's route in the
  * route editor, with or without an autonomy setup and Autonomy Controls (FR-336).
  */
-public class testTheRouteSquaresMenu extends support.LiveSnapshotWindow
+public class testTheRouteSquaresMenu extends support.WindowPerClaimTest
 {
     @BeforeMethod
     public void openTheWindow() throws Exception
     {
-        opened(AskingWindows.openRailway("live-snapshot", null));
+        use(Railway.open("live-snapshot").withPages(5));
     }
 
     /**
@@ -115,7 +116,7 @@ public class testTheRouteSquaresMenu extends support.LiveSnapshotWindow
         JPopupMenu menu = Mouse.rightClick(aPlainSquare(), PATIENCE_MS);
 
         assertNotNull(menu, "a plain square's menu did not open with Autonomy Controls unticked");
-        AskingWindows.itemOf(menu, I18n.t("autosetup.ui.menuAutonomySetup"));
+        Menus.item(menu, I18n.t("autosetup.ui.menuAutonomySetup"));
         Mouse.closeMenus();
     }
 
@@ -134,7 +135,7 @@ public class testTheRouteSquaresMenu extends support.LiveSnapshotWindow
 
         try (Answering answering = Answering.start(message -> null))
         {
-            Mouse.choose(AskingWindows.itemOf(menu, I18n.t("route.ui.menuEditRoute")));
+            Mouse.choose(Menus.item(menu, I18n.t("route.ui.menuEditRoute")));
             assertTrue(Components.waitFor(() -> RouteListDoors.editorsTitled(title) == 1, PATIENCE_MS),
                 "Edit Route opened no editor on " + name + " " + when);
             assertEquals(answering.asked().toString(), "[]", "Edit Route on the route square asked something");
@@ -189,7 +190,7 @@ public class testTheRouteSquaresMenu extends support.LiveSnapshotWindow
 
         assertNotNull(menu, "the route square's menu did not open");
 
-        return AskingWindows.itemOf(menu, I18n.t("route.ui.menuEditRoute"));
+        return Menus.item(menu, I18n.t("route.ui.menuEditRoute"));
     }
 
     /** The first route square the main window shows, its ID given a route, or taken from it, as asked. */

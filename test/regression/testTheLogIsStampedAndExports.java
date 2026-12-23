@@ -20,6 +20,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.util.I18n;
 import support.Reflect;
+import support.SandboxedWindow;
 
 /**
  * The main window's log starts each entry with the time it was logged at, and File > Export Log saves the log as it
@@ -29,39 +30,23 @@ public class testTheLogIsStampedAndExports
 {
     private static final DateTimeFormatter HMS = DateTimeFormatter.ofPattern("HH:mm:ss");
 
-    interface Claim
-    {
-        void check(TrainControlUI ui) throws Exception;
-    }
-
-    static void inAWindow(Claim claim) throws Exception
-    {
-        inAWindow(testTheImportDoorReadsAnOldFile::openTheWindow, claim);
-    }
-
-    /** The same, in the window `open` builds. */
-    private static void inAWindow(java.util.concurrent.Callable<TrainControlUI> open, Claim claim) throws Exception
+    /** A claim in a simulated window in debug mode. */
+    private static void inADebugWindow(SandboxedWindow.OnTheWindow claim) throws Exception
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        support.SandboxedWindow sandboxed = new support.SandboxedWindow();
+        SandboxedWindow sandboxed = new SandboxedWindow();
 
         try
         {
             sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"))).simulated();
 
-            claim.check(sandboxed.hold(open.call()));
+            claim.run(sandboxed.hold((TrainControlUI) support.TestStation.simulatedWithWindowInDebug().getGUI()));
         }
         finally
         {
             sandboxed.close();
         }
-    }
-
-    /** The same, in a simulated window in debug mode. */
-    private static void inADebugWindow(Claim claim) throws Exception
-    {
-        inAWindow(() -> (TrainControlUI) support.TestStation.simulatedWithWindowInDebug().getGUI(), claim);
     }
 
     /** A part of the Log tab, by its field name in `LogPanel`. */
@@ -109,7 +94,7 @@ public class testTheLogIsStampedAndExports
     @Test(timeOut = 180000)
     public void testALoggedLineStartsWithTheTimeItWasLoggedAt() throws Exception
     {
-        inAWindow(ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             String before = HMS.format(LocalTime.now());
 
@@ -132,7 +117,7 @@ public class testTheLogIsStampedAndExports
     @Test(timeOut = 180000)
     public void testTheStampIsWhenItWasLoggedNotWhenItWasShown() throws Exception
     {
-        inAWindow(ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             final java.util.concurrent.CountDownLatch busy = new java.util.concurrent.CountDownLatch(1);
             final java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
@@ -182,7 +167,7 @@ public class testTheLogIsStampedAndExports
     @Test(timeOut = 180000)
     public void testAnEntryOfSeveralLinesHasOneStampOnItsFirstLine() throws Exception
     {
-        inAWindow(ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             ui.log("FR051 first\nFR051 second\nFR051 third");
 
@@ -214,7 +199,7 @@ public class testTheLogIsStampedAndExports
     public void testWarningsAndErrorsShowTheirTriangles() throws Exception
     {
         // The window its station logs to, as the application builds it
-        inAWindow(() -> (TrainControlUI) support.TestStation.simulatedWithWindowInDebug().getGUI(), ui ->
+        inADebugWindow(ui ->
         {
             IllegalStateException failure = new IllegalStateException("FR190 uncaught");
             String[] entries = {"FR190 notice", "FR190 model notice", I18n.f("layout.warnPowerNotConfirmed", "FR190"),
@@ -274,7 +259,7 @@ public class testTheLogIsStampedAndExports
     @Test(timeOut = 180000)
     public void testASimulatedStartShowsNoTriangleOnItsOwnLines() throws Exception
     {
-        inAWindow(() -> (TrainControlUI) support.TestStation.simulatedWithWindowInDebug().getGUI(), ui ->
+        inADebugWindow(ui ->
         {
             String shown = logOf(ui);
             java.util.List<String> entries = new java.util.ArrayList<>();
@@ -396,7 +381,7 @@ public class testTheLogIsStampedAndExports
     @Test(timeOut = 180000)
     public void testExportLogWritesExactlyTheShownTextToTheChosenFile() throws Exception
     {
-        inAWindow(ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             ui.log("FR051 export one");
             ui.log("FR051 export two\nFR051 export tail");
@@ -477,7 +462,7 @@ public class testTheLogIsStampedAndExports
     @Test(timeOut = 180000)
     public void testAMissingFolderIsSaidPlainly() throws Exception
     {
-        inAWindow(ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             File missing = new File(new File(temporaryFolder(), "no-such-folder"), "log.txt");
 
@@ -493,7 +478,7 @@ public class testTheLogIsStampedAndExports
     @Test(timeOut = 180000)
     public void testAFileThatMayNotBeWrittenIsSaidPlainly() throws Exception
     {
-        inAWindow(ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             File locked = new File(temporaryFolder(), "locked-log.txt");
 
@@ -521,7 +506,7 @@ public class testTheLogIsStampedAndExports
     @Test(timeOut = 180000)
     public void testExportLogIsInTheFileMenuWithNoTooltip() throws Exception
     {
-        inAWindow(ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             JMenuItem item = item(ui);
 
@@ -543,7 +528,7 @@ public class testTheLogIsStampedAndExports
     @Test(timeOut = 180000)
     public void testTheFileMenuReadsInFourGroups() throws Exception
     {
-        inAWindow(ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             java.awt.Component[] parts = ((javax.swing.JPopupMenu) item(ui).getParent()).getComponents();
 

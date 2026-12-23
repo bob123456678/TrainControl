@@ -13,8 +13,9 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
-import support.AskingWindows;
 import support.Components;
+import support.Questions;
+import support.Railway;
 import support.Reflect;
 
 /**
@@ -26,7 +27,7 @@ public class testChangeRouteIdPaysWhatItCouldNotWrite extends support.ChangeRout
     @BeforeMethod
     public void openTheWindow() throws Exception
     {
-        opened(AskingWindows.openRailway("live-snapshot", null));
+        use(Railway.open("live-snapshot").withPages(5));
     }
 
     /**
@@ -713,7 +714,7 @@ public class testChangeRouteIdPaysWhatItCouldNotWrite extends support.ChangeRout
                     throw new IllegalStateException(e);
                 }
             });
-            AskingWindows.awaitAnswered();
+            Questions.awaitAnswered();
             Components.settle();
 
             return answering.questions();

@@ -338,7 +338,7 @@ public class testTheLengthBoxAndTheKeyboard
         }
         finally
         {
-            support.AskingWindows.closeEveryDialog();
+            support.Questions.closeAll();
             support.FrozenEditor.dispose((LayoutEditor) support.Reflect.get(TrainControlUI.class, ui, "openEditor"));
             if (window != null) StationDoors.close(window);
             window = null;

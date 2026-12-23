@@ -23,9 +23,10 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.base.RouteCommand;
 import org.traincontrol.util.I18n;
-import support.AskingWindows;
 import support.Answering;
 import support.Components;
+import support.Questions;
+import support.Railway;
 import support.Reflect;
 import support.StandInStation;
 import support.TestStationAddress;
@@ -66,7 +67,7 @@ public class testASyncOwedWaitsForTheEditor
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        AskingWindows.Railway opened = AskingWindows.openRailway("live-snapshot", null);
+        Railway opened = Railway.open("live-snapshot");
 
         sandbox = opened.sandbox;
         model = opened.model;
@@ -133,7 +134,7 @@ public class testASyncOwedWaitsForTheEditor
 
         editor = null;
 
-        AskingWindows.closeEveryDialog();
+        Questions.closeAll();
 
         // A sync owed by a red run would otherwise reach the next claim
         Components.waitFor(() -> false, QUIET_MS);
@@ -204,7 +205,7 @@ public class testASyncOwedWaitsForTheEditor
     {
         final LayoutEditor closing = editor;
 
-        try (Answering answering = Answering.start(message -> Answering.press(AskingWindows.YES)))
+        try (Answering answering = Answering.start(message -> Answering.press(Questions.YES)))
         {
             SwingUtilities.invokeLater(() ->
             {

@@ -143,7 +143,7 @@ public class testRecentLayouts
         {
             record(b);
 
-            LayoutPopupWindow window = support.AskingWindows.openThePage(ui);
+            LayoutPopupWindow window = support.PageWindow.open(ui);
 
             // Remembered as the application's exit remembers it
             SwingUtilities.invokeAndWait(() -> invoke("saveLayoutTitles"));
@@ -551,7 +551,7 @@ public class testRecentLayouts
 
         try
         {
-            support.AskingWindows.openThePage(ui);
+            support.PageWindow.open(ui);
 
             for (String index : NO_PAGE_INDEXES)
             {
@@ -853,7 +853,7 @@ public class testRecentLayouts
 
         try
         {
-            support.AskingWindows.openThePage(ui);
+            support.PageWindow.open(ui);
 
             String was = everythingAbout(ui);
             String filesWere = filesIn(sandbox.getFolder());

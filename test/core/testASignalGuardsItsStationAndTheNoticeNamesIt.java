@@ -15,9 +15,12 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import support.AutonomyPanel;
+import support.AutonomySessionFixture;
 import support.Diagrams;
 import support.Narrowed;
 import support.Reflect;
+import support.SetupPages;
 
 /**
  * A station's signals and entry guards are kept, built and checked, and clicking a notice or a finding shows where it
@@ -49,7 +52,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         session.save();
 
         AutonomySession reopened = new AutonomySession(layout);
-        reopened.open(Arrays.asList(pageOnDisk()));
+        reopened.open(Arrays.asList(SetupPages.run(pageFileUrl())));
 
         assertEquals(reopened.guards().getProtectingSignal(station), signal,
             "the pairing did not survive the file");
@@ -80,7 +83,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         session.save();
 
         AutonomySession reopened = new AutonomySession(layout);
-        reopened.open(Arrays.asList(pageOnDisk()));
+        reopened.open(Arrays.asList(SetupPages.run(pageFileUrl())));
 
         assertEquals(reopened.guards().getProtectingSignals(station), Arrays.asList(north, south),
             "the second signal did not survive the file");
@@ -131,7 +134,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
 
         elsewhere.setPageId("2");
 
-        session.open(Arrays.asList(pageOnDisk(), elsewhere));
+        session.open(Arrays.asList(SetupPages.run(pageFileUrl()), elsewhere));
 
         TileKey station = onMain(1, 1);
         TileKey signal = new TileKey("second", 1, 1);
@@ -251,7 +254,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
         session.save();
 
         AutonomySession reopened = new AutonomySession(layout);
-        reopened.open(Arrays.asList(pageOnDisk()));
+        reopened.open(Arrays.asList(SetupPages.run(pageFileUrl())));
 
         assertEquals(reopened.guards().getEntrySignals(station), Arrays.asList(north, south), "the entry guard did not survive the file");
 
@@ -771,7 +774,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
     private static void clickTheFinding(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel, String says, TileKey at)
         throws Exception
     {
-        final javax.swing.JList<?> list = (javax.swing.JList<?>) panelPart(panel, "findings");
+        final javax.swing.JList<?> list = (javax.swing.JList<?>) AutonomyPanel.part(panel, "findings");
 
         java.lang.reflect.Field field =
             Reflect.field(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, "findingTiles");
@@ -905,7 +908,7 @@ public class testASignalGuardsItsStationAndTheNoticeNamesIt extends AutonomySess
     @Test
     public void testADccGuardStaysDcc() throws Exception
     {
-        LayoutDiagram page = pageOnDisk();
+        LayoutDiagram page = SetupPages.run(pageFileUrl());
 
         page.addComponent(componentType.SIGNAL, 2, 1, 0, 0, 88, 0, accessoryDecoderType.MM2, null);
         page.addComponent(componentType.SIGNAL, 3, 1, 0, 0, 88, 0, accessoryDecoderType.DCC, null);

@@ -20,8 +20,10 @@ import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Route;
 import org.traincontrol.automationui.TilePorts.Side;
+import support.AutonomySessionFixture;
 import support.Diagrams;
 import support.Reflect;
+import support.SetupPages;
 import support.SourceOf;
 
 /**
@@ -300,7 +302,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
     @Test
     public void testALocomotivesDirectionSurvivesASaveAndReopen() throws IOException
     {
-        session.open(Arrays.asList(runOfTrack()));
+        session.open(Arrays.asList(SetupPages.run(null)));
         session.initialize("Default");
 
         TileKey sensor = onMain(1, 1);
@@ -324,7 +326,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
         session.save();
 
         AutonomySession reopened = new AutonomySession(layout);
-        reopened.open(Arrays.asList(runOfTrack()));
+        reopened.open(Arrays.asList(SetupPages.run(null)));
 
         assertEquals(reopened.trains().getFacing(sensor), chosen,
             "the locomotive is pointing a different way after a reload. A facing that does not survive"
@@ -344,7 +346,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
     @Test
     public void testAHomeRemembersTheWayItsTrainWasFacing() throws Exception
     {
-        session.open(Arrays.asList(throughStationPage()));
+        session.open(Arrays.asList(SetupPages.twoEndedStation(pageFileUrl())));
         session.initialize("Default");
 
         TileKey sensor = onMain(3, 1);
@@ -439,7 +441,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
     @Test
     public void testAHomeForATrainElsewhereTakesTheFacingAskedAndNoImpossibleOne() throws Exception
     {
-        session.open(Arrays.asList(throughStationPage()));
+        session.open(Arrays.asList(SetupPages.twoEndedStation(pageFileUrl())));
         session.initialize("Default");
 
         TileKey sensor = onMain(3, 1);
@@ -480,7 +482,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
     @Test
     public void testADirectionSurvivesABuildAndACapture() throws Exception
     {
-        session.open(Arrays.asList(runOfTrack()));
+        session.open(Arrays.asList(SetupPages.run(null)));
         session.initialize("Default");
 
         TileKey sensor = onMain(1, 1);
@@ -521,7 +523,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
     @Test
     public void testAnArrivalSideDoesNotOutliveItsTrain() throws IOException
     {
-        session.open(Arrays.asList(runOfTrack()));
+        session.open(Arrays.asList(SetupPages.run(null)));
         session.initialize("Default");
 
         TileKey sensor = onMain(1, 1);
@@ -566,7 +568,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
     @Test
     public void testANewOccupantDoesNotInheritTheOldOnesTail() throws IOException
     {
-        session.open(Arrays.asList(runOfTrack()));
+        session.open(Arrays.asList(SetupPages.run(null)));
         session.initialize("Default");
 
         TileKey sensor = onMain(1, 1);
@@ -599,7 +601,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
     @Test
     public void testTheArrivalSideReachesTheRailwayAndSurvivesASave() throws IOException
     {
-        session.open(Arrays.asList(runOfTrack()));
+        session.open(Arrays.asList(SetupPages.run(null)));
         session.initialize("Default");
 
         TileKey sensor = onMain(1, 1);
@@ -625,7 +627,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
         session.save();
 
         AutonomySession reopened = new AutonomySession(layout);
-        reopened.open(Arrays.asList(runOfTrack()));
+        reopened.open(Arrays.asList(SetupPages.run(null)));
 
         assertEquals(reopened.getArrivedFrom(sensor), "W",
             "the arrival side did not survive a save and reload, so the track a train is lying across"
@@ -643,7 +645,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
     {
         // The fixture of testTheFlipMovesTheLocomotiveOnTheLayoutToo: flipFacing declines any square that does not
         // offer exactly two facings, and runOfTrack offers none.
-        session.open(Arrays.asList(deadEndRun()));
+        session.open(Arrays.asList(SetupPages.deadEndRun(null)));
 
         activeConfiguration("Facing");
 
@@ -863,7 +865,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
     @Test
     public void testAHomeOnASplitSquareIsEmittedOnce() throws Exception
     {
-        LayoutDiagram page = throughStationPage();
+        LayoutDiagram page = SetupPages.twoEndedStation(pageFileUrl());
 
         session.open(Arrays.asList(page));
         activeConfiguration("Homes");
@@ -913,7 +915,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
     @Test
     public void testAPlainCopyIsTakenBeforeItsTurningTwin() throws Exception
     {
-        session.open(Arrays.asList(throughStationPage()));
+        session.open(Arrays.asList(SetupPages.twoEndedStation(pageFileUrl())));
         activeConfiguration("Twins");
 
         TileKey station = onMain(3, 1);
@@ -1069,7 +1071,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
             "an unrestricted station draws marks on the running diagram, which is the clutter this "
             + "setting exists to avoid");
 
-        session.open(Arrays.asList(pageWithATwoEndedStation()));
+        session.open(Arrays.asList(SetupPages.twoEndedStation(pageFileUrl())));
 
         TileKey restricted = onMain(3, 1);
 
@@ -1099,7 +1101,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
     @Test
     public void testBarringAnArrivalSideOnlyStopsTrainsStoppingThere() throws Exception
     {
-        LayoutDiagram page = pageWithATwoEndedStation();
+        LayoutDiagram page = SetupPages.twoEndedStation(pageFileUrl());
 
         session.open(Arrays.asList(page));
 
@@ -1150,7 +1152,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
     @Test
     public void testBarringASideOfATurnAroundStationStillLoads() throws Exception
     {
-        LayoutDiagram page = pageWithATwoEndedStation();
+        LayoutDiagram page = SetupPages.twoEndedStation(pageFileUrl());
 
         session.open(Arrays.asList(page));
 
@@ -1188,7 +1190,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
     @Test
     public void testLiftingAnArrivalRestrictionStoresNothing() throws Exception
     {
-        LayoutDiagram page = pageWithATwoEndedStation();
+        LayoutDiagram page = SetupPages.twoEndedStation(pageFileUrl());
 
         session.open(Arrays.asList(page));
 
@@ -1213,7 +1215,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
     @Test
     public void testARestrictionOnASideTheSquareNoLongerHasIsIgnored() throws Exception
     {
-        session.open(Arrays.asList(pageWithATwoEndedStation()));
+        session.open(Arrays.asList(SetupPages.twoEndedStation(pageFileUrl())));
 
         TileKey station = onMain(3, 1);
 
@@ -1234,7 +1236,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
 
         session.save();
 
-        LayoutDiagram shortened = pageWithATwoEndedStation();
+        LayoutDiagram shortened = SetupPages.twoEndedStation(pageFileUrl());
 
         shortened.addComponent(null, 2, 1);
         shortened.addComponent(null, 1, 1);
@@ -1265,7 +1267,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
     @Test
     public void testExcludingAPageKeepsItsArrivalRestrictions() throws Exception
     {
-        session.open(Arrays.asList(pageWithATwoEndedStation()));
+        session.open(Arrays.asList(SetupPages.twoEndedStation(pageFileUrl())));
 
         TileKey station = onMain(3, 1);
 
@@ -1381,7 +1383,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
      */
     private LayoutDiagram pageWithAGuardedTwoEndedStation() throws IOException
     {
-        LayoutDiagram page = pageWithATwoEndedStation();
+        LayoutDiagram page = SetupPages.twoEndedStation(pageFileUrl());
 
         Diagrams.put(page, componentType.SIGNAL, 2, 1, 0, 21, 0);
         Diagrams.put(page, componentType.SIGNAL, 4, 1, 0, 22, 0);
@@ -1703,7 +1705,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
     @Test
     public void testTheHomeWalksAgree() throws Exception
     {
-        session.open(Arrays.asList(deadEndRun()));
+        session.open(Arrays.asList(SetupPages.deadEndRun(null)));
 
         activeConfiguration("Homes");
 
@@ -1745,7 +1747,7 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
     @Test
     public void testTheFlipMovesTheLocomotiveOnTheLayoutToo() throws Exception
     {
-        session.open(Arrays.asList(deadEndRun()));
+        session.open(Arrays.asList(SetupPages.deadEndRun(null)));
 
         activeConfiguration("Facing");
 

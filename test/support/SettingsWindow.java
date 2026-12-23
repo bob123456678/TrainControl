@@ -161,82 +161,6 @@ public final class SettingsWindow
         });
     }
 
-    private static Object field(TrainControlUI ui, String name) throws Exception
-    {
-        java.lang.reflect.Field f = TrainControlUI.class.getDeclaredField(name);
-
-        f.setAccessible(true);
-
-        return f.get(ui);
-    }
-
-    /** The button of a letter key on the keyboard page. */
-    @SuppressWarnings("unchecked")
-    public static javax.swing.JButton key(TrainControlUI ui, int keyCode) throws Exception
-    {
-        return ((java.util.Map<Integer, javax.swing.JButton>) field(ui, "buttonMapping")).get(keyCode);
-    }
-
-    /**
-     * Puts a locomotive on key A and makes it the one on show, as the keyboard does, and answers the key's button.
-     */
-    public static javax.swing.JButton showOnKeyA(TrainControlUI ui, Locomotive loc) throws Exception
-    {
-        javax.swing.JButton button = key(ui, java.awt.event.KeyEvent.VK_A);
-
-        Keys.press((Component) field(ui, "KeyboardTab"), java.awt.event.KeyEvent.VK_A);
-
-        if (!Components.waitFor(() -> field0(ui, "currentButton") == button, 5000)) throw new AssertionError("key A was not chosen");
-
-        Components.onTheEventThread(() ->
-        {
-            if (ui.getButtonLocomotive(button) != loc) ui.mapLocToCurrentButton(loc.getName());
-
-            return null;
-        });
-
-        if (!Components.waitFor(() -> ui.getActiveLoc() == loc, 5000)) throw new AssertionError("the locomotive is not on show");
-
-        ui.repaintLoc(true, null);
-
-        Components.settle();
-
-        return button;
-    }
-
-    private static Object field0(TrainControlUI ui, String name)
-    {
-        try
-        {
-            return field(ui, name);
-        }
-        catch (Exception e)
-        {
-            throw new IllegalStateException(e);
-        }
-    }
-
-    /** The function button F-number of the locomotive panel. */
-    public static javax.swing.JToggleButton functionButton(TrainControlUI ui, int function) throws Exception
-    {
-        return (javax.swing.JToggleButton) field(ui, "F" + function);
-    }
-
-    /** Sets whether the power is on, as the station would say it. */
-    public static void power(TrainControlUI ui, org.traincontrol.marklin.MarklinControlStation model, boolean on)
-        throws Exception
-    {
-        java.lang.reflect.Field power = org.traincontrol.marklin.MarklinControlStation.class.getDeclaredField("powerState");
-
-        power.setAccessible(true);
-        power.set(model, on);
-
-        java.lang.reflect.Field heard = TrainControlUI.class.getDeclaredField("powerHeard");
-
-        heard.setAccessible(true);
-        heard.set(ui, true);
-    }
-
     /** Types into a text field of the window. */
     public static void type(String name, String value)
     {
@@ -467,5 +391,37 @@ public final class SettingsWindow
         return Components.onTheEventThread(() -> javax.swing.SwingUtilities.convertRectangle(hint.getParent(),
             hint.getBounds(), pane).x + hint.getWidth() - javax.swing.SwingUtilities.convertRectangle(decoder.getParent(),
             decoder.getBounds(), pane).x - decoder.getWidth());
+    }
+
+    /** Renames a locomotive as the Locomotive Settings window's Save does, answering nothing it asks. */
+    public static void renameInSettings(TrainControlUI ui, Locomotive train, String name)
+        throws Exception
+    {
+        final Object actions = ui.locomotiveActions();
+
+        final java.lang.reflect.Method write = Reflect.method(actions.getClass(), "writeNameAndAddress",
+            Component.class, Locomotive.class, String.class, String.class,
+            Locomotive.decoderType.class);
+
+        try (Answering answering = Answering.start(message -> null))
+        {
+            final Object[] done = new Object[1];
+
+            javax.swing.SwingUtilities.invokeAndWait(() ->
+            {
+                try
+                {
+                    done[0] = write.invoke(actions, ui, train, name, "", train.getDecoderType());
+                }
+                catch (ReflectiveOperationException e)
+                {
+                    throw new IllegalStateException(e);
+                }
+            });
+
+            org.testng.Assert.assertEquals(done[0], Boolean.TRUE, "the rename to " + name + " was refused: " + answering.asked());
+        }
+
+        Components.drain(2);
     }
 }

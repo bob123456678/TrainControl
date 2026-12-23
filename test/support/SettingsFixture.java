@@ -71,8 +71,8 @@ public final class SettingsFixture
 
         org.traincontrol.marklin.MarklinLocomotive loc = model.newDCCLocomotive(name, address);
 
-        SettingsWindow.power(ui, model, false);
-        SettingsWindow.showOnKeyA(ui, loc);
+        MainWindow.power(ui, model, false);
+        MainWindow.showOnKeyA(ui, loc);
 
         return (org.traincontrol.marklin.MarklinLocomotive) show(loc, tab);
     }

@@ -38,14 +38,14 @@ import org.traincontrol.gui.layout.StationCaption;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import support.Answering;
 import support.Components;
+import support.EditorWindow;
 import support.Keys;
 import support.Reflect;
-import support.RestingPointer;
 
 /**
  * The autonomy editor's and the track diagram editor's keys act on the square really under a resting pointer once the page
  * is redrawn or scrolled under it (OB-626, OB-628), and never on one the pointer has left.  On the frozen railway, the
- * pointer a `support.RestingPointer`.
+ * pointer put there by `support.EditorWindow.pointAt`.
  *
  * @author Adam
  */
@@ -217,7 +217,7 @@ public class testTheEditorsKeysFollowARestingPointer
             return null;
         });
 
-        Components.onTheEventThread(() -> { RestingPointer.away(editor); return null; });
+        Components.onTheEventThread(() -> { EditorWindow.pointAway(editor); return null; });
         redraw();
 
         assertEquals(settingsOpenedBy(KeyEvent.VK_O), other, "precondition: Control+O off the squares");
@@ -307,7 +307,7 @@ public class testTheEditorsKeysFollowARestingPointer
 
         restOn(square);
 
-        Components.onTheEventThread(() -> { RestingPointer.away(editor); return null; });
+        Components.onTheEventThread(() -> { EditorWindow.pointAway(editor); return null; });
 
         scroll();
         press(KeyEvent.VK_DELETE, false);
@@ -357,7 +357,7 @@ public class testTheEditorsKeysFollowARestingPointer
 
         restOn(square);
 
-        Components.onTheEventThread(() -> { RestingPointer.away(editor); return null; });
+        Components.onTheEventThread(() -> { EditorWindow.pointAway(editor); return null; });
 
         redraw();
 
@@ -723,7 +723,7 @@ public class testTheEditorsKeysFollowARestingPointer
 
             LayoutLabel left = Components.onTheEventThread(() -> grid().getValueAt(square.getX(), square.getY()));
 
-            Components.onTheEventThread(() -> { RestingPointer.away(editor); return null; });
+            Components.onTheEventThread(() -> { EditorWindow.pointAway(editor); return null; });
 
             if ("a redraw".equals(how)) redraw();
             else if ("a scroll".equals(how)) scroll();
@@ -792,7 +792,7 @@ public class testTheEditorsKeysFollowARestingPointer
         {
             Point place = new Point(seen.x + i % (seen.width / 5) * 5, seen.y + i / (seen.width / 5) * 5);
 
-            RestingPointer.at(editor, javax.swing.SwingUtilities.convertPoint(grid().getContainer(), place, editor));
+            EditorWindow.pointAt(editor, javax.swing.SwingUtilities.convertPoint(grid().getContainer(), place, editor));
 
             TileKey moved = hovered();
 
@@ -996,7 +996,7 @@ public class testTheEditorsKeysFollowARestingPointer
     private void restAt(Point place)
     {
         resting = place;
-        Components.onTheEventThread(() -> { RestingPointer.at(editor, place); return null; });
+        Components.onTheEventThread(() -> { EditorWindow.pointAt(editor, place); return null; });
         Components.settle();
     }
 
@@ -1019,7 +1019,7 @@ public class testTheEditorsKeysFollowARestingPointer
                     if (other == null) continue;
 
                     resting = javax.swing.SwingUtilities.convertPoint(grid().getContainer(), place, editor);
-                    RestingPointer.at(editor, resting);
+                    EditorWindow.pointAt(editor, resting);
 
                     if (hovered() != null && !hovered().equals(keyOf(other))) return hovered();
                 }

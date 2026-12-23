@@ -177,7 +177,7 @@ public class testTheAutonomyTabSavesWhatTheDialogDid
     {
         Components.onTheEventThread(() -> session.save());
 
-        return support.StandingTrain.setupFiles(fixture.sandbox.getFolder());
+        return support.DiskState.setup(fixture.sandbox.getFolder());
     }
 
     /** The train's length, reversible flag, functions and speed after a load of the setup that does not fold. */

@@ -14,7 +14,9 @@ import org.traincontrol.automationui.TileGraph.Direction;
 import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
+import support.AutonomySessionFixture;
 import support.Diagrams;
+import support.SetupPages;
 import support.SourceOf;
 
 /**
@@ -37,7 +39,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     public void testAPageThatWouldNotReadIsNotJudged() throws IOException
     {
         // A setup written while both pages are genuinely there.
-        session.open(Arrays.asList(runOfTrack(), secondPage()));
+        session.open(Arrays.asList(SetupPages.run(null), SetupPages.secondPage()));
         session.initialize("Evening");
 
         TileKey onTheSecondPage = new TileKey("second", 1, 1);
@@ -54,7 +56,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
 
         AutonomySession withAStandIn = new AutonomySession(layout);
 
-        withAStandIn.open(Arrays.asList(runOfTrack(), standIn));
+        withAStandIn.open(Arrays.asList(SetupPages.run(null), standIn));
 
         assertFalse(withAStandIn.pagesSafeToJudge(),
             "a blank stand-in for a page whose file would not read was accepted as a loaded page.  "
@@ -66,7 +68,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
 
         AutonomySession reopened = new AutonomySession(layout);
 
-        reopened.open(Arrays.asList(runOfTrack(), secondPage()));
+        reopened.open(Arrays.asList(SetupPages.run(null), SetupPages.secondPage()));
 
         assertEquals(reopened.getStore().getPointName(onTheSecondPage), "Second Platform",
             "the name on a page that could not be read was reconciled away by a save that should have "
@@ -82,7 +84,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     {
         AutonomySession whole = new AutonomySession(layout);
 
-        whole.open(Arrays.asList(runOfTrack(), secondPage()));
+        whole.open(Arrays.asList(SetupPages.run(null), SetupPages.secondPage()));
 
         assertTrue(whole.pagesSafeToJudge(),
             "control: a layout with every page genuinely loaded is not safe to judge either, so the "
@@ -100,7 +102,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testACaptureDoesNotJudgeAPageThatWouldNotRead() throws IOException
     {
-        session.open(Arrays.asList(runOfTrack(), secondPage()));
+        session.open(Arrays.asList(SetupPages.run(null), SetupPages.secondPage()));
         session.initialize("Evening");
 
         TileKey onTheSecondPage = new TileKey("second", 1, 1);
@@ -118,7 +120,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
 
         AutonomySession withAStandIn = new AutonomySession(layout);
 
-        withAStandIn.open(Arrays.asList(runOfTrack(), standIn));
+        withAStandIn.open(Arrays.asList(SetupPages.run(null), standIn));
 
         assertEquals(String.valueOf(withAStandIn.stations().getPointProperty(onTheSecondPage, "priority")), "7",
             "precondition: the priority on the second page did not reach the reopened setup");
@@ -145,7 +147,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testAnAllowOnlyModeGoesIntoTheRailwayAndComesBack() throws Exception
     {
-        session.open(Arrays.asList(runOfTrack()));
+        session.open(Arrays.asList(SetupPages.run(null)));
         session.initialize("Evening");
 
         TileKey station = onMain(1, 1);
@@ -188,7 +190,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testMovingATrainInTheSetupTakesItsTailOffTheSquareItLeft() throws IOException
     {
-        session.open(Arrays.asList(runOfTrack()));
+        session.open(Arrays.asList(SetupPages.run(null)));
         session.initialize("Evening");
 
         TileKey from = onMain(1, 1);
@@ -269,7 +271,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testAnEditChangesTheGraphAtOnce() throws IOException
     {
-        session.open(Arrays.asList(runOfTrack()));
+        session.open(Arrays.asList(SetupPages.run(null)));
 
         assertEquals(edgesBetween(11, 12), 1, "the run should connect");
         assertEquals(edgesBetween(12, 11), 1, "and back");
@@ -293,7 +295,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testSettingATileBackToItsDefaultStoresNothing() throws IOException
     {
-        session.open(Arrays.asList(runOfTrack()));
+        session.open(Arrays.asList(SetupPages.run(null)));
 
         TileKey middle = onMain(2, 1);
         RouteId route = session.directions().getRoutes(middle).keySet().iterator().next();
@@ -319,7 +321,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testBulkEditingAppliesToEveryTileSelected() throws IOException
     {
-        session.open(Arrays.asList(runOfTrack()));
+        session.open(Arrays.asList(SetupPages.run(null)));
 
         Set<TileKey> selection = new LinkedHashSet<>(Arrays.asList(
             new TileKey("main", 2, 1), new TileKey("main", 3, 1)));
@@ -343,7 +345,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testInitialisingAgainAddsAnotherConfiguration() throws IOException
     {
-        session.open(Arrays.asList(runOfTrack()));
+        session.open(Arrays.asList(SetupPages.run(null)));
 
         session.initialize("Morning");
         session.initialize("Evening");
@@ -359,7 +361,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testInitialisingOntoAnExistingNameIsRefused() throws IOException
     {
-        session.open(Arrays.asList(runOfTrack()));
+        session.open(Arrays.asList(SetupPages.run(null)));
 
         session.initialize("Morning");
 
@@ -383,7 +385,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testTheRoutingRuleTravelsWithTheConfiguration() throws Exception
     {
-        session.open(Arrays.asList(runOfTrack()));
+        session.open(Arrays.asList(SetupPages.run(null)));
         session.initialize("Default");
 
         org.json.JSONObject running = new org.json.JSONObject();
@@ -418,7 +420,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testAPageThatIsOffCannotRefuseTheRailway() throws Exception
     {
-        LayoutDiagram first = runOfTrack();
+        LayoutDiagram first = SetupPages.run(null);
 
         LayoutDiagram other = new LayoutDiagram("other", 6, 4, null, null);
 
@@ -488,7 +490,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testASetupSurvivesBeingReopened() throws IOException
     {
-        session.open(Arrays.asList(runOfTrack()));
+        session.open(Arrays.asList(SetupPages.run(null)));
         session.initialize("Evening");
 
         TileKey sensor = onMain(1, 1);
@@ -499,7 +501,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
         session.save();
 
         AutonomySession reopened = new AutonomySession(layout);
-        reopened.open(Arrays.asList(runOfTrack()));
+        reopened.open(Arrays.asList(SetupPages.run(null)));
 
         assertEquals(reopened.getStore().getPointName(sensor), "Platform 1");
         assertTrue(reopened.getReducer().getPoints().get(sensor).isStation());
@@ -513,7 +515,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testTheGeneratedConfigurationIsTheOrdinaryFormat() throws IOException
     {
-        session.open(Arrays.asList(runOfTrack()));
+        session.open(Arrays.asList(SetupPages.run(null)));
         session.initialize("Default");
 
         org.json.JSONObject built = new org.json.JSONObject(session.buildConfiguration());
@@ -537,7 +539,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testConfigurationPointDataRidesIntoTheGeneratedFile() throws IOException
     {
-        session.open(Arrays.asList(runOfTrack()));
+        session.open(Arrays.asList(SetupPages.run(null)));
         session.initialize("Default");
 
         TileKey first = onMain(1, 1);
@@ -588,7 +590,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testCaptureLiftsTheRunningLayoutIntoTheConfiguration() throws IOException
     {
-        session.open(Arrays.asList(runOfTrack()));
+        session.open(Arrays.asList(SetupPages.run(null)));
         session.initialize("Default");
 
         // what a running Layout would serialize: the generated names, plus operational state
@@ -679,7 +681,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testEditingMarksTheSetupUnsavedUntilItIsSaved() throws IOException
     {
-        session.open(Arrays.asList(runOfTrack()));
+        session.open(Arrays.asList(SetupPages.run(null)));
         session.initialize("Default");
 
         assertFalse(session.isDirty(), "freshly written, so nothing is owed");
@@ -697,7 +699,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testExcludingAPageTakesItOutOfTheGraph() throws IOException
     {
-        session.open(Arrays.asList(runOfTrack(), secondPage()));
+        session.open(Arrays.asList(SetupPages.run(null), SetupPages.secondPage()));
 
         assertEquals(session.getReducer().getPoints().size(), 3);
 
@@ -719,14 +721,14 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testOnlyADrawnSwitchWarnsAsAGuard() throws IOException
     {
-        LayoutDiagram second = secondPage();
+        LayoutDiagram second = SetupPages.secondPage();
 
         Diagrams.put(second, org.traincontrol.base.LayoutDiagramComponent.componentType.SWITCH_LEFT, 3, 1, 0, 77, 77);
         Diagrams.put(second, org.traincontrol.base.LayoutDiagramComponent.componentType.UNCOUPLER, 4, 1, 0, 80, 80);
         Diagrams.put(second, org.traincontrol.base.LayoutDiagramComponent.componentType.SWITCH_THREE, 5, 1, 0, 90, 180);
         Diagrams.wireAccessories(Arrays.asList(second));
         Diagrams.put(second, org.traincontrol.base.LayoutDiagramComponent.componentType.SWITCH_THREE, 5, 2, 0, 0, 0);
-        session.open(Arrays.asList(runOfTrack(), second));
+        session.open(Arrays.asList(SetupPages.run(null), second));
 
         java.util.function.IntPredicate warns = address -> session.guards().isSwitchAddress(new org.traincontrol.automationui
             .AutonomyCompanionStore.GuardSignal(address, org.traincontrol.base.Accessory.accessoryDecoderType.MM2, null));
@@ -788,7 +790,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testAPathBackToWhereItStartedIsDroppedEvenForUnknownPoints() throws Exception
     {
-        session.open(Arrays.asList(pageWithATwoEndedStation()));
+        session.open(Arrays.asList(SetupPages.twoEndedStation(pageFileUrl())));
 
         org.traincontrol.automationui.StationIndex index = session.getStationIndex();
 
@@ -823,7 +825,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testDistinctDestinationsKeepsOnlyOneCopyOfAStation() throws Exception
     {
-        session.open(Arrays.asList(pageWithATwoEndedStation()));
+        session.open(Arrays.asList(SetupPages.twoEndedStation(pageFileUrl())));
 
         TileKey station = onMain(3, 1);
 
@@ -869,7 +871,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testArrivalRestrictionsSurviveASaveAndLoad() throws Exception
     {
-        LayoutDiagram page = pageWithATwoEndedStation();
+        LayoutDiagram page = SetupPages.twoEndedStation(pageFileUrl());
 
         session.open(Arrays.asList(page));
 
@@ -883,7 +885,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
         session.save();
 
         AutonomySession reopened = new AutonomySession(layout);
-        reopened.open(Arrays.asList(pageWithATwoEndedStation()));
+        reopened.open(Arrays.asList(SetupPages.twoEndedStation(pageFileUrl())));
 
         assertEquals(reopened.stations().getBarredArrivals(station),
             new java.util.LinkedHashSet<>(Arrays.asList(shut)),
@@ -898,7 +900,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     public void testTheIndexRoundTripsSquaresAndPoints() throws Exception
     {
         // A square that actually SPLITS: on a one-Point station the closing check reduces to sameSquare(x, x).
-        LayoutDiagram page = pageWithATwoEndedStation();
+        LayoutDiagram page = SetupPages.twoEndedStation(pageFileUrl());
 
         session.open(Arrays.asList(page));
 
@@ -956,7 +958,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testASaveThatDeclinesToTidySaysWhichPagesStoppedIt() throws IOException
     {
-        session.open(Arrays.asList(runOfTrack(), secondPage()));
+        session.open(Arrays.asList(SetupPages.run(null), SetupPages.secondPage()));
 
         activeConfiguration("Only");
 
@@ -966,7 +968,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
         // Everything is here, so nothing stops it and nothing is said.
         AutonomySession whole = new AutonomySession(layout);
 
-        whole.open(Arrays.asList(runOfTrack(), secondPage()));
+        whole.open(Arrays.asList(SetupPages.run(null), SetupPages.secondPage()));
 
         assertTrue(whole.pagesSafeToJudge(),
             "with every page loaded the setup should be safe to judge, or the assertion below is "
@@ -979,7 +981,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
         // and now with the second page missing
         AutonomySession partial = new AutonomySession(layout);
 
-        partial.open(Arrays.asList(runOfTrack()));
+        partial.open(Arrays.asList(SetupPages.run(null)));
 
         assertFalse(partial.pagesSafeToJudge(),
             "the session cannot tell that a page it knows about is missing, so nothing below is "
@@ -1004,7 +1006,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testAPageThatDidNotLoadKeepsItsSetup() throws IOException
     {
-        session.open(Arrays.asList(runOfTrack(), secondPage()));
+        session.open(Arrays.asList(SetupPages.run(null), SetupPages.secondPage()));
 
         activeConfiguration("Only");
 
@@ -1022,7 +1024,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
         // the second page fails to load this time
         AutonomySession partial = new AutonomySession(layout);
 
-        partial.open(Arrays.asList(runOfTrack()));
+        partial.open(Arrays.asList(SetupPages.run(null)));
 
         // Its entries are in memory under RAW ID keys, since pageOf has no name to resolve id 2 to; that is why they
         // look like squares that do not exist, and exactly the state in which they must not be deleted.
@@ -1036,7 +1038,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
         // and the page that never loaded still has everything
         AutonomySession reopened = new AutonomySession(layout);
 
-        reopened.open(Arrays.asList(runOfTrack(), secondPage()));
+        reopened.open(Arrays.asList(SetupPages.run(null), SetupPages.secondPage()));
 
         assertEquals(reopened.getStore().getPointName(onSecond), "Second Platform",
             "a page that merely failed to load had its station name pruned as deleted track. Nothing "
@@ -1121,7 +1123,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
     @Test
     public void testEveryStationKeySurvivesBuildCaptureSaveAndReopen() throws Exception
     {
-        session.open(Arrays.asList(runOfTrack(), secondPage()));
+        session.open(Arrays.asList(SetupPages.run(null), SetupPages.secondPage()));
         session.initialize("Evening");
 
         TileKey station = onMain(1, 1);
@@ -1138,7 +1140,7 @@ public class testASetupIsBuiltSavedAndReopenedWhole extends AutonomySessionFixtu
 
         AutonomySession reopened = new AutonomySession(layout);
 
-        reopened.open(Arrays.asList(runOfTrack(), secondPage()));
+        reopened.open(Arrays.asList(SetupPages.run(null), SetupPages.secondPage()));
 
         for (String key : regression.testAutonomyStoreSettingsMatrix.stationKeys())
         {

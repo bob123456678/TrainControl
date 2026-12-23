@@ -222,7 +222,7 @@ public class testEveryWindowWearsTheApplicationsLook
             // Calling init is the application's own door and installs it; so is asking directly.
             if (code.contains("installLookAndFeel") || code.contains("MarklinControlStation.init(")
                 || code.contains("= init(") || code.contains("TestStation.simulated")
-                || code.contains("WindowRailway.open(")) continue;
+                || code.contains("Railway.open(")) continue;
 
             bare.add(source.getName());
         }

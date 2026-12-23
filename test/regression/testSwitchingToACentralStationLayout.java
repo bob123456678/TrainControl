@@ -633,8 +633,8 @@ public class testSwitchingToACentralStationLayout
             // one test that calls it (core.testTheApiExamplesRun) opens its sandbox first (FR-138).
             if (f.getName().equals("SimulatedStation.java")) continue;
 
-            // The station's own helpers: their callers are counted, each against its own sandbox.
-            if (f.getName().equals("TestStation.java") || f.getName().equals("WindowRailway.java")) continue;
+            // The station's own helper: its callers are counted, each against its own sandbox.
+            if (f.getName().equals("TestStation.java")) continue;
 
             String raw = new String(java.nio.file.Files.readAllBytes(f.toPath()),
                 java.nio.charset.StandardCharsets.UTF_8);
@@ -642,8 +642,7 @@ public class testSwitchingToACentralStationLayout
             // ONE SCAN FOR BOTH INDICES: they are compared with each other, so they must come from the same string.
             String code = withoutStringsAndComments(raw);
 
-            int builds = earliest(code, "MarklinControlStation.init(", "= init(null", "TestStation.simulated",
-                "WindowRailway.open(");
+            int builds = earliest(code, "MarklinControlStation.init(", "= init(null", "TestStation.simulated");
 
             if (builds < 0) continue;
 
@@ -711,15 +710,17 @@ public class testSwitchingToACentralStationLayout
 
     /** Calls to the support helpers that build a window behind their own sandbox. */
     private static final java.util.regex.Pattern WINDOW_HELPER_CALLED = java.util.regex.Pattern.compile(
-        "FrozenEditor\\s*\\.\\s*(?:window|open)\\s*\\(|SandboxedWindow\\s*\\.\\s*build\\s*\\(|"
-        + "AskingWindows\\s*\\.\\s*openRailway\\s*\\(");
+        "FrozenEditor\\s*\\.\\s*(?:window|open)\\s*\\(|SandboxedWindow\\s*\\.\\s*(?:build|with|onAPoweredWindow)\\s*\\(|"
+        + "\\bRailway\\s*\\.\\s*open\\s*\\(");
 
     /** Each helper: its file, its declaration, and the call in it that builds the window. */
     private static final String[][] WINDOW_HELPERS =
     {
         {"FrozenEditor.java", "public static FrozenEditor window(", "new TrainControlUI("},
         {"SandboxedWindow.java", "public static TrainControlUI build(", "new TrainControlUI("},
-        {"AskingWindows.java", "public static Railway openRailway(", "TestStation.simulatedWithWindowInDebug("}
+        {"SandboxedWindow.java", "public static void with(String scenario, OnTheWindow claim, OnTheWindow cleanup)", "openSettled("},
+        {"Railway.java", "public static Railway open(String scenario, Consumer<File> inTheSandbox)",
+            "TestStation.simulatedWithWindowInDebug("}
     };
 
     /** Where a sandbox is opened, with or without arguments (LayoutSandbox.open(folder) is an overload). */

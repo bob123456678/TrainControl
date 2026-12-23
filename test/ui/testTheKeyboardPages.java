@@ -51,6 +51,7 @@ import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
 import support.Keys;
+import support.MainWindow;
 import support.Mouse;
 import support.OwnClipboard;
 import support.Reflect;
@@ -162,7 +163,7 @@ public class testTheKeyboardPages
         {
             for (Map<JButton, Locomotive> page : pages()) page.clear();
 
-            ((Map<?, ?>) field("pageNames")).clear();
+            ((Map<?, ?>) MainWindow.part(ui, "pageNames")).clear();
 
             return null;
         });
@@ -173,11 +174,11 @@ public class testTheKeyboardPages
         {
             for (Map<JButton, Locomotive> page : pages()) page.clear();
 
-            ((Map<?, ?>) field("pageNames")).clear();
+            ((Map<?, ?>) MainWindow.part(ui, "pageNames")).clear();
 
             // A window just opened has searched for nothing yet
             setField("lastSearch", "");
-            ((Set<?>) field("lastResults")).clear();
+            ((Set<?>) MainWindow.part(ui, "lastResults")).clear();
 
             call("retitlePages");
 
@@ -423,7 +424,7 @@ public class testTheKeyboardPages
         assertTrue(Components.waitFor(() -> ui.getLocMappingNumber() == PAGES - 1, WAIT),
             "the window is not on the page that is last now");
         assertEquals((int) Components.onTheEventThread(tabs()::getSelectedIndex), PAGES - 2, "the tab shown is not the last");
-        assertFalse(Components.onTheEventThread(((JButton) field("NextLocMapping"))::isEnabled),
+        assertFalse(Components.onTheEventThread(((JButton) MainWindow.part(ui, "NextLocMapping"))::isEnabled),
             "Next is still lit on the last page");
 
         assertSame(onKey(1, KeyEvent.VK_E), more, "the train on page 1 is not where it was");
@@ -936,7 +937,7 @@ public class testTheKeyboardPages
 
         assertNull(ui.getButtonLocomotive(key(KeyEvent.VK_A)), "the key still holds the locomotive being dragged");
 
-        rest(field("NextLocMapping"), held, 2);
+        rest(MainWindow.<Object>part(ui, "NextLocMapping"), held, 2);
 
         Drop drop = dropOn(key(KeyEvent.VK_S), held);
 
@@ -964,9 +965,9 @@ public class testTheKeyboardPages
 
         Transferable held = pickUp(key(KeyEvent.VK_A));
 
-        rest(field("NextLocMapping"), held, 4);
-        rest(field("PrevLocMapping"), held, 3);
-        rest(field("PrevLocMapping"), held, 2);
+        rest(MainWindow.<Object>part(ui, "NextLocMapping"), held, 4);
+        rest(MainWindow.<Object>part(ui, "PrevLocMapping"), held, 3);
+        rest(MainWindow.<Object>part(ui, "PrevLocMapping"), held, 2);
 
         endDrag(key(KeyEvent.VK_A), held, DnDConstants.ACTION_NONE);
     }
@@ -986,7 +987,7 @@ public class testTheKeyboardPages
 
         Transferable held = pickUp(key(KeyEvent.VK_A));
 
-        JComponent next = (JComponent) field("NextLocMapping");
+        JComponent next = (JComponent) MainWindow.part(ui, "NextLocMapping");
 
         Peer peer = new Peer(held);
 
@@ -1026,7 +1027,7 @@ public class testTheKeyboardPages
 
         Transferable held = pickUp(key(KeyEvent.VK_A));
 
-        JComponent next = (JComponent) field("NextLocMapping");
+        JComponent next = (JComponent) MainWindow.part(ui, "NextLocMapping");
 
         Drop drop = dropOn(next, held);
 
@@ -1054,8 +1055,8 @@ public class testTheKeyboardPages
 
         assertNull(ui.getButtonLocomotive(key(KeyEvent.VK_A)), "precondition: the key still holds what is picked up");
 
-        rest(field("NextLocMapping"), held, 2);
-        rest(field("NextLocMapping"), held, 3);
+        rest(MainWindow.<Object>part(ui, "NextLocMapping"), held, 2);
+        rest(MainWindow.<Object>part(ui, "NextLocMapping"), held, 3);
 
         endDrag(key(KeyEvent.VK_A), held, DnDConstants.ACTION_NONE);
 
@@ -1085,7 +1086,7 @@ public class testTheKeyboardPages
         assertTrue(onItself.rejected && !onItself.accepted, "the key it came from took the drop");
         assertTrue(ui.hasCopyTarget(), "a refused drop used up the locomotive");
 
-        rest(field("NextLocMapping"), held, 2);
+        rest(MainWindow.<Object>part(ui, "NextLocMapping"), held, 2);
 
         Drop elsewhere = dropOn(key(KeyEvent.VK_A), held);
 
@@ -1280,7 +1281,7 @@ public class testTheKeyboardPages
      */
     private static JPopupMenu pageMenu() throws Exception
     {
-        Component label = (Component) field("LocMappingNumberLabel");
+        Component label = (Component) MainWindow.part(ui, "LocMappingNumberLabel");
 
         JTabbedPane tabs = tabs();
 
@@ -1556,7 +1557,7 @@ public class testTheKeyboardPages
 
     private static Component keyboard() throws Exception
     {
-        return (Component) field("KeyboardTab");
+        return (Component) MainWindow.part(ui, "KeyboardTab");
     }
 
     private static javax.swing.JMenuBar menuBar()
@@ -1581,11 +1582,6 @@ public class testTheKeyboardPages
         }
     }
 
-    private static Object field(String name) throws Exception
-    {
-        return Reflect.get(TrainControlUI.class, ui, name);
-    }
-
     private static void setField(String name, Object value) throws Exception
     {
         Reflect.set(TrainControlUI.class, ui, name, value);
@@ -1595,7 +1591,7 @@ public class testTheKeyboardPages
     {
         try
         {
-            return field(name);
+            return MainWindow.<Object>part(ui, name);
         }
         catch (Exception e)
         {

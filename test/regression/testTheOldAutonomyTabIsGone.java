@@ -23,6 +23,7 @@ import org.traincontrol.util.Util;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Components;
 import support.Display;
+import support.MainWindow;
 import support.Reflect;
 import support.SourceOf;
 import support.Teardown;
@@ -82,9 +83,9 @@ public class testTheOldAutonomyTabIsGone
             {
                 // AS A WINDOW THAT STARTED THERE HAS IT: the form's placeholder in the Autonomy slot, and no menu built.
                 // Started on the sandbox, the real menu replaced the placeholder; this puts it back.
-                JMenuBar bar = (JMenuBar) field("mainMenuBar");
-                JMenu built = (JMenu) field("autonomyMenu");
-                JMenu placeholder = (JMenu) field("autonomyTopMenu");
+                JMenuBar bar = (JMenuBar) MainWindow.part(ui, "mainMenuBar");
+                JMenu built = (JMenu) MainWindow.part(ui, "autonomyMenu");
+                JMenu placeholder = (JMenu) MainWindow.part(ui, "autonomyTopMenu");
 
                 if (built != null)
                 {
@@ -107,11 +108,6 @@ public class testTheOldAutonomyTabIsGone
         });
 
         Components.drain(8);
-    }
-
-    private static Object field(String name) throws ReflectiveOperationException
-    {
-        return Reflect.get(TrainControlUI.class, ui, name);
     }
 
     @AfterClass(alwaysRun = true)
@@ -137,7 +133,7 @@ public class testTheOldAutonomyTabIsGone
     {
         assertTrue(ui.isRemoteLayout(), "precondition: the layout is not read as a Central Station one");
 
-        JTabbedPane tabs = (JTabbedPane) field("locCommandPanels");
+        JTabbedPane tabs = (JTabbedPane) MainWindow.part(ui, "locCommandPanels");
 
         List<String> titles = new ArrayList<>();
 
@@ -156,7 +152,7 @@ public class testTheOldAutonomyTabIsGone
     @Test
     public void testTheTabStripIsNotNamedAfterTheOldTab() throws Exception
     {
-        JTabbedPane tabs = (JTabbedPane) field("locCommandPanels");
+        JTabbedPane tabs = (JTabbedPane) MainWindow.part(ui, "locCommandPanels");
 
         assertNotEquals(tabs.getAccessibleContext().getAccessibleName(), OLD_TAB, "the tab strip is still announced"
             + " as the deleted Load Autonomy Configuration tab - its accessibleName in the form");
@@ -494,7 +490,7 @@ public class testTheOldAutonomyTabIsGone
      */
     private static JMenu theAutonomySlot() throws Exception
     {
-        JMenuBar bar = (JMenuBar) field("mainMenuBar");
+        JMenuBar bar = (JMenuBar) MainWindow.part(ui, "mainMenuBar");
 
         String heading = I18n.t("autosetup.ui.menuAutonomy");
 

@@ -24,12 +24,16 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.util.I18n;
-import support.AskingWindows;
 import support.Components;
-import support.EditorsOpen;
+import support.EditorWindow;
+import support.MainWindow;
+import support.Menus;
 import support.Mouse;
 import support.OwnClipboard;
+import support.PageWindow;
+import support.Railway;
 import support.Reflect;
+import support.StandingTrain;
 
 /**
  * Preferences > Hide Hover Tooltips (FR-168, FR-199): off, menus keep their tooltips and keys; on, every item of any
@@ -44,7 +48,7 @@ public class testRightClickMenuTipsCanBeHidden
 
     private static final Pattern HOTKEY = Pattern.compile("(?:(?:Control|Alt)[+-]\\w+|Delete)");
 
-    private static AskingWindows.Railway railway;
+    private static Railway railway;
     private static TrainControlUI ui;
     private static LayoutPopupWindow page;
     private static TileKey mainB;
@@ -55,17 +59,17 @@ public class testRightClickMenuTipsCanBeHidden
     {
         OwnClipboard.take();
 
-        railway = AskingWindows.openRailway("live-snapshot", null);
+        railway = Railway.open("live-snapshot");
 
         ui = railway.ui;
 
         Components.settle();
 
-        mainB = AskingWindows.stationNamed(ui.getAutonomySession(), "BottomMainB");
+        mainB = StandingTrain.squareNamed(ui.getAutonomySession(), "BottomMainB");
 
-        AskingWindows.showThePageOf(ui, mainB);
+        MainWindow.showThePageOf(ui, mainB);
 
-        page = AskingWindows.openThePage(ui);
+        page = PageWindow.open(ui);
 
         wasStored = TrainControlUI.getPrefs().get(HoverTooltips.PREF, null);
     }
@@ -77,9 +81,9 @@ public class testRightClickMenuTipsCanBeHidden
         {
             putBack();
 
-            EditorsOpen.closeAll();
+            EditorWindow.closeAll();
 
-            AskingWindows.closeThePage(page);
+            PageWindow.close(page);
 
             if (ui != null) SwingUtilities.invokeAndWait(ui::dispose);
 
@@ -127,19 +131,19 @@ public class testRightClickMenuTipsCanBeHidden
         switch (door)
         {
             case LOC_BUTTON:
-                target = support.SettingsWindow.key(ui, java.awt.event.KeyEvent.VK_A);
+                target = support.MainWindow.key(ui, java.awt.event.KeyEvent.VK_A);
 
                 Components.select(target);
                 break;
 
             case MAIN_DIAGRAM:
-                Components.select((Component) field("LayoutList"));
+                Components.select((Component) MainWindow.part(ui, "LayoutList"));
 
-                target = AskingWindows.awaitTileIn(ui, ui, mainB);
+                target = MainWindow.awaitTileIn(ui, ui, mainB);
                 break;
 
             case PAGE_DIAGRAM:
-                target = AskingWindows.awaitTileIn(ui, page, mainB);
+                target = MainWindow.awaitTileIn(ui, page, mainB);
                 break;
 
             default:
@@ -188,17 +192,17 @@ public class testRightClickMenuTipsCanBeHidden
 
     private static Component anEditorTile() throws Exception
     {
-        if (EditorsOpen.editors().isEmpty())
+        if (EditorWindow.editors().isEmpty())
         {
             Components.press(Components.withText(ui, I18n.t("ui.main.toolbar.managePages")));
 
-            assertTrue(Components.waitFor(() -> !EditorsOpen.editors().isEmpty(), PATIENCE_MS),
+            assertTrue(Components.waitFor(() -> !EditorWindow.editors().isEmpty(), PATIENCE_MS),
                 "precondition: Manage Pages opened no editor");
 
             Components.settle();
         }
 
-        LayoutEditor editor = EditorsOpen.editors().get(0);
+        LayoutEditor editor = EditorWindow.editors().get(0);
 
         assertTrue(Components.waitFor(() -> Components.find(editor, LayoutLabel.class, Component::isShowing) != null,
             PATIENCE_MS), "precondition: the editor draws no squares");
@@ -370,7 +374,7 @@ public class testRightClickMenuTipsCanBeHidden
     {
         AbstractButton tick = Components.withText(ui, I18n.t("ui.main.toolbar.hideRightClickTips"));
 
-        JMenu locomotives = (JMenu) field("locomotiveMenu");
+        JMenu locomotives = (JMenu) MainWindow.part(ui, "locomotiveMenu");
 
         Map<String, String> rows = new LinkedHashMap<>();
 
@@ -413,7 +417,7 @@ public class testRightClickMenuTipsCanBeHidden
 
             for (Map.Entry<String, String> row : rows.entrySet())
             {
-                JMenuItem item = (JMenuItem) field(row.getKey());
+                JMenuItem item = (JMenuItem) MainWindow.part(ui, row.getKey());
 
                 assertEquals(Components.onTheEventThread(item::getAccelerator),
                     shown ? TrainControlUI.KeyShortcuts.named(row.getValue()).stroke() : null,
@@ -505,17 +509,17 @@ public class testRightClickMenuTipsCanBeHidden
     @Test
     public void testAKeyActsWhileItsHintIsHidden() throws Exception
     {
-        Component keyboard = (Component) field("KeyboardTab");
+        Component keyboard = (Component) MainWindow.part(ui, "KeyboardTab");
 
-        javax.swing.JButton s = support.SettingsWindow.key(ui, java.awt.event.KeyEvent.VK_S);
+        javax.swing.JButton s = support.MainWindow.key(ui, java.awt.event.KeyEvent.VK_S);
 
-        javax.swing.JButton a = support.SettingsWindow.key(ui, java.awt.event.KeyEvent.VK_A);
+        javax.swing.JButton a = support.MainWindow.key(ui, java.awt.event.KeyEvent.VK_A);
 
         // S copied first, so that a copy of A is seen to happen
         support.Keys.press(keyboard, java.awt.event.KeyEvent.VK_S);
         support.Keys.press(keyboard, java.awt.event.KeyEvent.VK_C, java.awt.event.InputEvent.CTRL_DOWN_MASK);
 
-        assertSame(field("copyTargetButton"), s, "precondition: Control+C did not copy S");
+        assertSame(MainWindow.<Object>part(ui, "copyTargetButton"), s, "precondition: Control+C did not copy S");
 
         hide(true);
 
@@ -535,7 +539,7 @@ public class testRightClickMenuTipsCanBeHidden
 
         support.Keys.press(keyboard, java.awt.event.KeyEvent.VK_C, java.awt.event.InputEvent.CTRL_DOWN_MASK);
 
-        assertSame(field("copyTargetButton"), a, "Control+C did not copy A while its menu hid the key");
+        assertSame(MainWindow.<Object>part(ui, "copyTargetButton"), a, "Control+C did not copy A while its menu hid the key");
     }
 
     /**
@@ -577,7 +581,7 @@ public class testRightClickMenuTipsCanBeHidden
     {
         hide(false);
 
-        AbstractButton button = (AbstractButton) field("OnButton");
+        AbstractButton button = (AbstractButton) MainWindow.part(ui, "OnButton");
 
         String buttonTip = button.getToolTipText();
 
@@ -590,7 +594,7 @@ public class testRightClickMenuTipsCanBeHidden
         tipsOn(Door.MAIN_DIAGRAM);
 
         // The Preferences menu, opened as a click on it does.
-        JMenu preferences = (JMenu) field("interfaceMenu");
+        JMenu preferences = (JMenu) MainWindow.part(ui, "interfaceMenu");
 
         SwingUtilities.invokeAndWait(preferences::doClick);
 
@@ -615,7 +619,7 @@ public class testRightClickMenuTipsCanBeHidden
     {
         AbstractButton tick = Components.withText(ui, I18n.t("ui.main.toolbar.hideRightClickTips"));
 
-        JMenu preferences = (JMenu) field("interfaceMenu");
+        JMenu preferences = (JMenu) MainWindow.part(ui, "interfaceMenu");
 
         ToolTipManager tips = ToolTipManager.sharedInstance();
 
@@ -629,9 +633,9 @@ public class testRightClickMenuTipsCanBeHidden
 
             tips.setInitialDelay(0);
 
-            Components.select((Component) field("LayoutList"));
+            Components.select((Component) MainWindow.part(ui, "LayoutList"));
 
-            Component station = AskingWindows.awaitTileIn(ui, ui, aStationWithATrain());
+            Component station = MainWindow.awaitTileIn(ui, ui, aStationWithATrain());
 
             Map<String, String> diagram = hovered(station);
 
@@ -679,7 +683,7 @@ public class testRightClickMenuTipsCanBeHidden
             for (org.traincontrol.automation.Point point : layout.getPoints())
             {
                 if (name.equals(point.getName()) && point.getCurrentLocomotive() != null
-                    && AskingWindows.tileIn(ui, ui, key) != null) return key;
+                    && MainWindow.tileIn(ui, ui, key) != null) return key;
             }
         }
 
@@ -781,7 +785,7 @@ public class testRightClickMenuTipsCanBeHidden
 
             assertNull(tipsOf(menu).get("Sentence"), "precondition: the open menu kept its sentence");
 
-            JMenuItem accelerated = AskingWindows.itemOf(menu, "Accelerated");
+            JMenuItem accelerated = Menus.item(menu, "Accelerated");
 
             assertNull(accelerated.getAccelerator(), "precondition: the open menu kept its key");
 
@@ -943,7 +947,7 @@ public class testRightClickMenuTipsCanBeHidden
 
             assertNull(tipsOf(menu).get("Accelerated"), "the item kept its tip");
 
-            assertNull(AskingWindows.itemOf(menu, "Accelerated").getAccelerator(), "the item still shows its shortcut");
+            assertNull(Menus.item(menu, "Accelerated").getAccelerator(), "the item still shows its shortcut");
         }
         finally
         {
@@ -997,15 +1001,15 @@ public class testRightClickMenuTipsCanBeHidden
     /** Closes every editor by its close box, as the user does: disposed, the main window would still count it open. */
     private static void closeEditors()
     {
-        for (LayoutEditor editor : EditorsOpen.editors())
+        for (LayoutEditor editor : EditorWindow.editors())
         {
             SwingUtilities.invokeLater(() ->
                 editor.dispatchEvent(new java.awt.event.WindowEvent(editor, java.awt.event.WindowEvent.WINDOW_CLOSING)));
         }
 
         // Until the main window would open one again: its menus gray what an editor holds, and give it back late.
-        assertTrue(Components.waitFor(() -> EditorsOpen.editors().isEmpty() && ui.editorWindows().whyAutonomyEditorCannotOpen() == null,
-            PATIENCE_MS), "an editor did not close: " + EditorsOpen.titles() + " " + ui.editorWindows().whyAutonomyEditorCannotOpen());
+        assertTrue(Components.waitFor(() -> EditorWindow.editors().isEmpty() && ui.editorWindows().whyAutonomyEditorCannotOpen() == null,
+            PATIENCE_MS), "an editor did not close: " + EditorWindow.titles() + " " + ui.editorWindows().whyAutonomyEditorCannotOpen());
 
         Components.settle();
     }
@@ -1026,15 +1030,15 @@ public class testRightClickMenuTipsCanBeHidden
 
         assertTrue(Components.waitFor(() ->
         {
-            LayoutEditor editor = EditorsOpen.editorOn(page);
+            LayoutEditor editor = EditorWindow.editorOn(page);
 
             return editor != null && editor.getJMenuBar() != null && editor.isAutonomyMode() == autonomy
                 && Components.find(editor, LayoutLabel.class, Component::isShowing) != null;
-        }, PATIENCE_MS), "precondition: no editor opened on " + page + ": " + EditorsOpen.titles());
+        }, PATIENCE_MS), "precondition: no editor opened on " + page + ": " + EditorWindow.titles());
 
         Components.settle();
 
-        return EditorsOpen.editorOn(page);
+        return EditorWindow.editorOn(page);
     }
 
     /**
@@ -1076,7 +1080,7 @@ public class testRightClickMenuTipsCanBeHidden
     @Test
     public void testTheSettingSitsUnderRememberWindowLocations() throws Exception
     {
-        JMenu preferences = (JMenu) field("interfaceMenu");
+        JMenu preferences = (JMenu) MainWindow.part(ui, "interfaceMenu");
 
         List<Component> items = Components.onTheEventThread(() ->
             java.util.Arrays.asList(preferences.getMenuComponents()));
@@ -1313,10 +1317,5 @@ public class testRightClickMenuTipsCanBeHidden
         });
 
         Components.settle();
-    }
-
-    private static Object field(String name) throws Exception
-    {
-        return Reflect.get(TrainControlUI.class, ui, name);
     }
 }

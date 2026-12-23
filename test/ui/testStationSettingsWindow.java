@@ -122,7 +122,7 @@ public class testStationSettingsWindow
 
         editor = null;
 
-        support.AskingWindows.closeEveryDialog();
+        support.Questions.closeAll();
     }
 
     // -------------------------------------------------------------------------------------------- looking changes nothing
@@ -259,7 +259,7 @@ public class testStationSettingsWindow
 
         try (Answering answering = Answering.start(message -> null))
         {
-            regression.testNoSetupEditWhileARouteRuns.aRouteRuns(ui, true);
+            support.RunningRoute.aRouteRuns(ui, true);
 
             assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> !stepped.isDisplayable()), 5000),
                 "precondition: the run did not build May depart again");
@@ -271,7 +271,7 @@ public class testStationSettingsWindow
         }
         finally
         {
-            regression.testNoSetupEditWhileARouteRuns.aRouteRuns(ui, false);
+            support.RunningRoute.aRouteRuns(ui, false);
         }
 
         assertEquals(setup(), before, "a run starting with May depart stepped wrote the choice");
@@ -418,7 +418,7 @@ public class testStationSettingsWindow
             }
             finally
             {
-                support.AskingWindows.closeEveryDialog();
+                support.Questions.closeAll();
                 support.FrozenEditor.dispose((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
                 StationDoors.close(window);
             }
@@ -450,7 +450,7 @@ public class testStationSettingsWindow
         }
         finally
         {
-            support.AskingWindows.closeEveryDialog();
+            support.Questions.closeAll();
             support.FrozenEditor.dispose((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
             StationDoors.close(window);
         }
@@ -502,7 +502,7 @@ public class testStationSettingsWindow
         finally
         {
             Components.onTheEventThread(() -> { staging.set(ui, false); return null; });
-            support.AskingWindows.closeEveryDialog();
+            support.Questions.closeAll();
             support.FrozenEditor.dispose((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
             if (window != null) StationDoors.close(window);
         }
@@ -596,7 +596,7 @@ public class testStationSettingsWindow
         }
         finally
         {
-            support.AskingWindows.closeEveryDialog();
+            support.Questions.closeAll();
             support.FrozenEditor.dispose((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
             StationDoors.close(window);
             frozen.putBack();
@@ -613,14 +613,14 @@ public class testStationSettingsWindow
     public void testATrackDiagramUnavailableWhilePickShowsTheEditorFirst() throws Exception
     {
         StationSettingsWindow window = fromTheDiagramWithNoEditor();
-        final javax.swing.JPanel diagram = (javax.swing.JPanel) support.WindowField.of(ui, "InnerLayoutPanel");
+        final javax.swing.JPanel diagram = (javax.swing.JPanel) support.MainWindow.part(ui, "InnerLayoutPanel");
         final java.util.concurrent.atomic.AtomicReference<Boolean> editorFirst = new java.util.concurrent.atomic.AtomicReference<>();
         final java.awt.event.ContainerListener redrawn = new java.awt.event.ContainerAdapter()
         {
             @Override
             public void componentAdded(java.awt.event.ContainerEvent e)
             {
-                LayoutEditor shown = (LayoutEditor) support.WindowField.of(ui, "openEditor");
+                LayoutEditor shown = (LayoutEditor) support.MainWindow.part(ui, "openEditor");
                 editorFirst.compareAndSet(null, shown != null && shown.isShowing());
             }
         };
@@ -663,7 +663,7 @@ public class testStationSettingsWindow
         {
             assertNotNull(pickedFromTheTrackDiagram(window, Components.onTheEventThread(() -> session.stations().describeTile(other))),
                 "Pick on the Diagram left no pick waiting in an editor");
-            support.AskingWindows.cancelTheEditor((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
+            support.EditorWindow.cancel((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
             assertTrue(Components.onTheEventThread(() -> session.getStore().getBlockingPoints(square).contains(other)),
                 "the editor's Cancel dropped a tick given before it opened");
         }
@@ -727,7 +727,7 @@ public class testStationSettingsWindow
         }
         finally
         {
-            support.AskingWindows.closeEveryDialog();
+            support.Questions.closeAll();
             support.FrozenEditor.dispose((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
             StationDoors.close(window);
         }
@@ -1079,7 +1079,7 @@ public class testStationSettingsWindow
         }
         finally
         {
-            support.AskingWindows.closeEveryDialog();
+            support.Questions.closeAll();
             support.FrozenEditor.dispose((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
             StationDoors.close(window);
             frozen.putBack();
@@ -1138,7 +1138,7 @@ public class testStationSettingsWindow
         finally
         {
             aRunHolds(false);
-            support.AskingWindows.closeEveryDialog();
+            support.Questions.closeAll();
             support.FrozenEditor.dispose((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
             StationDoors.close(window);
             frozen.putBack();
@@ -2554,7 +2554,7 @@ public class testStationSettingsWindow
     {
         TileKey square = aStation();
         boolean wasOn = model.getPowerState();
-        support.SettingsWindow.power(ui, model, false);
+        support.MainWindow.power(ui, model, false);
         try
         {
             javax.swing.JDialog finding = anotherForHome(square);
@@ -2570,7 +2570,7 @@ public class testStationSettingsWindow
         }
         finally
         {
-            support.SettingsWindow.power(ui, model, wasOn);
+            support.MainWindow.power(ui, model, wasOn);
             noHomeAndClosed(square);
         }
     }
@@ -3000,7 +3000,7 @@ public class testStationSettingsWindow
             return null;
         });
 
-        support.AskingWindows.withOnlyTheseLocomotives(model, java.util.Collections.<String>emptyList(), () ->
+        support.Railway.withOnlyTheseLocomotives(model, java.util.Collections.<String>emptyList(), () ->
         {
             try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
             {
@@ -3051,7 +3051,7 @@ public class testStationSettingsWindow
         return Components.onTheEventThread(() ->
         {
             org.traincontrol.gui.layout.LayoutLabel label = squareOn(square);
-            support.RestingPointer.on(editor, label);
+            support.EditorWindow.pointAt(editor, label);
             return label;
         });
     }
@@ -4761,7 +4761,7 @@ public class testStationSettingsWindow
     @Test(timeOut = 120000)
     public void testATerminusStillSendsItsTrainsAway() throws Exception
     {
-        StationSettingsWindow window = StationDoors.open(panel, support.AskingWindows.stationNamed(session, "BottomMainB"));
+        StationSettingsWindow window = StationDoors.open(panel, support.StandingTrain.squareNamed(session, "BottomMainB"));
 
         StationDoors.press(window, "station.preset.TERMINUS");
         StationDoors.current(window);
@@ -5351,7 +5351,7 @@ public class testStationSettingsWindow
     @Test(timeOut = 120000)
     public void testAMayDepartPickThatStrandsTrainsIsSaid() throws Exception
     {
-        TileKey square = Components.onTheEventThread(() -> support.AskingWindows.stationNamed(session, "TopMainR2Inter"));
+        TileKey square = Components.onTheEventThread(() -> support.StandingTrain.squareNamed(session, "TopMainR2Inter"));
 
         assertFalse(Components.onTheEventThread(() -> strands(square)), "precondition: TopMainR2Inter already strands trains");
 
@@ -5411,7 +5411,7 @@ public class testStationSettingsWindow
     @Test(timeOut = 120000)
     public void testACantLeaveNoticeKeepsTheWindowsHeight() throws Exception
     {
-        TileKey square = Components.onTheEventThread(() -> support.AskingWindows.stationNamed(session, "TopMainR2Inter"));
+        TileKey square = Components.onTheEventThread(() -> support.StandingTrain.squareNamed(session, "TopMainR2Inter"));
 
         StationSettingsWindow window = StationDoors.open(panel, square);
 
@@ -6644,7 +6644,7 @@ public class testStationSettingsWindow
     @Test(timeOut = 120000)
     public void testAOneWayStationShowsOnlyTheWayTrainsGo() throws Exception
     {
-        TileKey square = Components.onTheEventThread(() -> support.AskingWindows.stationNamed(session, "TopMainR1"));
+        TileKey square = Components.onTheEventThread(() -> support.StandingTrain.squareNamed(session, "TopMainR1"));
 
         StationSettingsWindow window = StationDoors.open(panel, square);
 
@@ -6687,7 +6687,7 @@ public class testStationSettingsWindow
         String restricted = prefs.get(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, null);
         String allowed = prefs.get(org.traincontrol.util.Preference.ALLOWED_DIRECTIONS.key, null);
 
-        restrictAsAFileWould(Components.onTheEventThread(() -> support.AskingWindows.stationNamed(session, "TopMainR1")),
+        restrictAsAFileWould(Components.onTheEventThread(() -> support.StandingTrain.squareNamed(session, "TopMainR1")),
             Direction.TOWARD_A);
 
         try
@@ -6699,7 +6699,7 @@ public class testStationSettingsWindow
 
                 for (String name : new String[] {"TopMainR1", "TopR1ParkLong", "BottomSecondary"})
                 {
-                    TileKey station = Components.onTheEventThread(() -> support.AskingWindows.stationNamed(session, name));
+                    TileKey station = Components.onTheEventThread(() -> support.StandingTrain.squareNamed(session, name));
 
                     StationSettingsWindow window = StationDoors.open(panel, station);
 
@@ -6808,7 +6808,7 @@ public class testStationSettingsWindow
         String restricted = prefs.get(org.traincontrol.util.Preference.RESTRICTION_ARROWS.key, null);
         String allowed = prefs.get(org.traincontrol.util.Preference.ALLOWED_DIRECTIONS.key, null);
 
-        TileKey station = Components.onTheEventThread(() -> support.AskingWindows.stationNamed(session, "TopMainR1"));
+        TileKey station = Components.onTheEventThread(() -> support.StandingTrain.squareNamed(session, "TopMainR1"));
 
         restrictAsAFileWould(station, Direction.TOWARD_A);
 
@@ -7011,7 +7011,7 @@ public class testStationSettingsWindow
 
         for (String name : new String[] {"TopMainR1Inter", "TopMainR2Inter"})
         {
-            TileKey square = Components.onTheEventThread(() -> support.AskingWindows.stationNamed(session, name));
+            TileKey square = Components.onTheEventThread(() -> support.StandingTrain.squareNamed(session, name));
 
             List<TileAnnotation.Mark> roads = new java.util.ArrayList<>();
             List<TilePorts.Side> sides = Components.onTheEventThread(() ->
@@ -7222,7 +7222,7 @@ public class testStationSettingsWindow
     @Test(timeOut = 120000)
     public void testADeadEndSideShowsNoWay() throws Exception
     {
-        TileKey square = Components.onTheEventThread(() -> support.AskingWindows.stationNamed(session, "TopR1ParkLong"));
+        TileKey square = Components.onTheEventThread(() -> support.StandingTrain.squareNamed(session, "TopR1ParkLong"));
 
         assertTrue(Components.onTheEventThread(() ->
         {
@@ -7344,7 +7344,7 @@ public class testStationSettingsWindow
     @Test(timeOut = 120000)
     public void testNoRunThroughMarkIsDrawn() throws Exception
     {
-        TileKey square = Components.onTheEventThread(() -> support.AskingWindows.stationNamed(session, "BottomMainA"));
+        TileKey square = Components.onTheEventThread(() -> support.StandingTrain.squareNamed(session, "BottomMainA"));
 
         StationSettingsWindow window = StationDoors.open(panel, square);
 
@@ -7376,7 +7376,7 @@ public class testStationSettingsWindow
     @Test(timeOut = 120000)
     public void testTheNextSquaresAreDrawnInTheirOwnColors() throws Exception
     {
-        TileKey square = Components.onTheEventThread(() -> support.AskingWindows.stationNamed(session, "BottomMainA"));
+        TileKey square = Components.onTheEventThread(() -> support.StandingTrain.squareNamed(session, "BottomMainA"));
 
         StationSettingsWindow window = StationDoors.open(panel, square);
 
@@ -7445,7 +7445,7 @@ public class testStationSettingsWindow
     @Test(timeOut = 120000)
     public void testANeighborsSignalIsDrawnInGrayNotFaded() throws Exception
     {
-        TileKey square = Components.onTheEventThread(() -> support.AskingWindows.stationNamed(session, "BottomMainA"));
+        TileKey square = Components.onTheEventThread(() -> support.StandingTrain.squareNamed(session, "BottomMainA"));
 
         assertTrue(Components.onTheEventThread(() -> session.getGraph().getTiles()
             .get(square.beside(org.traincontrol.automationui.TilePorts.Side.E)).isSignal()),
@@ -7548,7 +7548,7 @@ public class testStationSettingsWindow
     @Test(timeOut = 180000)
     public void testANeighborsSignalIsDrawnAtRestWhateverItShows() throws Exception
     {
-        TileKey square = Components.onTheEventThread(() -> support.AskingWindows.stationNamed(session, "BottomMainA"));
+        TileKey square = Components.onTheEventThread(() -> support.StandingTrain.squareNamed(session, "BottomMainA"));
 
         org.traincontrol.base.Accessory signal = Components.onTheEventThread(() -> session.getGraph().getTiles()
             .get(square.beside(org.traincontrol.automationui.TilePorts.Side.E)).getAccessory());
@@ -7680,7 +7680,7 @@ public class testStationSettingsWindow
         final org.traincontrol.automationui.TilePorts.Side east = org.traincontrol.automationui.TilePorts.Side.E;
         final org.traincontrol.automationui.TilePorts.Side westSide = org.traincontrol.automationui.TilePorts.Side.W;
 
-        TileKey square = Components.onTheEventThread(() -> support.AskingWindows.stationNamed(session, "BottomMainA"));
+        TileKey square = Components.onTheEventThread(() -> support.StandingTrain.squareNamed(session, "BottomMainA"));
         TileKey west = square.beside(westSide);
 
         StationSettingsWindow window = StationDoors.open(panel, square);
@@ -8301,7 +8301,7 @@ public class testStationSettingsWindow
     @Test(timeOut = 180000)
     public void testAStationAllowingEverySideWearsNoWaysIn() throws Exception
     {
-        TileKey square = Components.onTheEventThread(() -> support.AskingWindows.stationNamed(session, "BottomMainA"));
+        TileKey square = Components.onTheEventThread(() -> support.StandingTrain.squareNamed(session, "BottomMainA"));
 
         StationSettingsWindow window = StationDoors.open(panel, square);
 
@@ -9454,7 +9454,7 @@ public class testStationSettingsWindow
     {
         try
         {
-            regression.testNoSetupEditWhileARouteRuns.aRouteRuns(ui, true);
+            support.RunningRoute.aRouteRuns(ui, true);
 
             assertTrue(Components.waitFor(() -> !StationDoors.live(window, "station.whichPerSide"), 8000),
                 "precondition: the window did not go read-only for the run");
@@ -9467,7 +9467,7 @@ public class testStationSettingsWindow
         }
         finally
         {
-            regression.testNoSetupEditWhileARouteRuns.aRouteRuns(ui, false);
+            support.RunningRoute.aRouteRuns(ui, false);
         }
 
         assertTrue(Components.waitFor(() -> StationDoors.live(window, xs.get(0)), 8000), xs.get(0) + " stays gray after the run");
@@ -9548,7 +9548,7 @@ public class testStationSettingsWindow
             {
                 if (!message.replace("\n", " ").trim().equals(question.replace("\n", " ").trim())) return null;
 
-                regression.testNoSetupEditWhileARouteRuns.aRouteRuns(ui, true);
+                support.RunningRoute.aRouteRuns(ui, true);
                 return Answering.press(I18n.t("ui.yes"));
             });
 
@@ -9556,7 +9556,7 @@ public class testStationSettingsWindow
         }
         finally
         {
-            regression.testNoSetupEditWhileARouteRuns.aRouteRuns(ui, false);
+            support.RunningRoute.aRouteRuns(ui, false);
         }
 
         StationDoors.close(window);
@@ -10065,7 +10065,7 @@ public class testStationSettingsWindow
         finally
         {
             aRunHolds(false);
-            support.AskingWindows.closeEveryDialog();
+            support.Questions.closeAll();
             frozen.putBack();
         }
     }
@@ -10128,7 +10128,7 @@ public class testStationSettingsWindow
         }
         finally
         {
-            support.AskingWindows.closeEveryDialog();
+            support.Questions.closeAll();
             frozen.putBack();
         }
     }
@@ -10308,7 +10308,7 @@ public class testStationSettingsWindow
 
         try
         {
-            assertEquals(support.AskingWindows.whatTheStartDoorsSay(ui, window), Arrays.asList(close, close, close, close),
+            assertEquals(support.MainWindow.whatTheStartDoorsSay(ui, window), Arrays.asList(close, close, close, close),
                 "a start door did not say why");
             assertFalse(Components.onTheEventThread(() -> model.getAutoLayout().isRunning()), "a run began");
         }
@@ -10334,7 +10334,7 @@ public class testStationSettingsWindow
     /** Closes what a hand-over from the track diagram may have left open: dialogs, the editor and this window. */
     private static void putAwayAHandOver(StationSettingsWindow window) throws Exception
     {
-        support.AskingWindows.closeEveryDialog();
+        support.Questions.closeAll();
         support.FrozenEditor.dispose((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
         StationDoors.close(window);
     }

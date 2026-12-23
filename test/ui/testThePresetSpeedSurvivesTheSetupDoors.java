@@ -27,10 +27,10 @@ import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
 import support.Keys;
+import support.MainWindow;
 import support.Mouse;
 import support.Reflect;
 import support.SettingsWindow;
-import support.WindowField;
 
 /**
  * The preset speed saved in the Locomotive Settings window (FR-048) is the speed autonomy runs the train at, and the
@@ -280,7 +280,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
         });
 
         final Map<String, String> before = setupFiles();
-        final javax.swing.JButton key = SettingsWindow.showOnKeyA(ui, train);
+        final javax.swing.JButton key = MainWindow.showOnKeyA(ui, train);
 
         int speed = 50;
 
@@ -300,7 +300,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
     private static void aKeySaveSurvivesEveryReload(boolean duringARun, boolean fromTheMenu) throws Exception
     {
         final String configuration = ui.getActiveDiagramConfiguration();
-        final javax.swing.JButton key = SettingsWindow.showOnKeyA(ui, train);
+        final javax.swing.JButton key = MainWindow.showOnKeyA(ui, train);
         final String how = how(duringARun, fromTheMenu);
 
         int speed = 30;
@@ -358,7 +358,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
             }
             else
             {
-                Keys.press(WindowField.of(ui, "KeyboardTab"), java.awt.event.KeyEvent.VK_U,
+                Keys.press(MainWindow.part(ui, "KeyboardTab"), java.awt.event.KeyEvent.VK_U,
                     java.awt.event.InputEvent.ALT_DOWN_MASK);
             }
 
@@ -431,7 +431,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
     /** Everything the setup keeps on disk, by file. */
     private static java.util.Map<String, String> setupFiles() throws Exception
     {
-        return support.StandingTrain.setupFiles(fixture.sandbox.getFolder());
+        return support.DiskState.setup(fixture.sandbox.getFolder());
     }
 
     /** The old-format setup the claims start from: the train stands with a speed of 20 on its square. */
@@ -587,7 +587,7 @@ public class testThePresetSpeedSurvivesTheSetupDoors
     @org.testng.annotations.AfterMethod(alwaysRun = true)
     public void closeTheEditors() throws Exception
     {
-        support.EditorsOpen.closeAll();
+        support.EditorWindow.closeAll();
 
         session = ui.getAutonomySession();
     }
@@ -854,14 +854,14 @@ public class testThePresetSpeedSurvivesTheSetupDoors
 
         assertTrue(Components.waitFor(() ->
         {
-            LayoutEditor shown = support.EditorsOpen.editorOn(page);
+            LayoutEditor shown = support.EditorWindow.editorOn(page);
 
             return shown != null && shown.isAutonomyMode() == autonomy;
         }, 20000), "the editor did not open");
 
         Components.settle();
 
-        return support.EditorsOpen.editorOn(page);
+        return support.EditorWindow.editorOn(page);
     }
 
     /** Presses the editor's Cancel, answering yes to any question, and says what was asked. */

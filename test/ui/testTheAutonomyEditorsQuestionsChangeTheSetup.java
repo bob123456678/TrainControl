@@ -1383,7 +1383,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
 
         if (open != null) support.StationDoors.close(open);
 
-        support.AskingWindows.closeEveryDialog();
+        support.Questions.closeAll();
     }
 
     private org.traincontrol.gui.layout.LayoutLabel labelAt(TileKey square) throws Exception

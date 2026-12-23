@@ -17,10 +17,10 @@ import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.util.I18n;
-import support.AskingWindows;
 import support.Components;
 import support.FrozenEditor;
 import support.LanguageFit;
+import support.MainWindow;
 import support.Reflect;
 import support.SettingsWindow;
 import support.StationDoors;
@@ -400,7 +400,7 @@ public class testEveryLanguageFitsTheSettingsWindows
 
         for (int f = 0; f < 6; f++) train.setFunctionType(f, f + 1, 0);
 
-        SettingsWindow.power(railway.ui, railway.model, false);
+        MainWindow.power(railway.ui, railway.model, false);
 
         assertTrue(SettingsWindow.open(railway.ui, train, LocomotiveSettingsWindow.Tab.MULTI_UNIT, null), "the window did not open");
         assertNotNull(SettingsWindow.awaited(), "the window is not on screen");

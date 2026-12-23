@@ -28,9 +28,12 @@ import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
-import support.AskingWindows;
 import support.Components;
+import support.MainWindow;
+import support.Menus;
 import support.Mouse;
+import support.Questions;
+import support.Railway;
 import support.Reflect;
 import support.StationDoors;
 
@@ -55,7 +58,7 @@ public class testTheTrainWindow
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        AskingWindows.Railway opened = AskingWindows.openRailway("live-snapshot", null);
+        Railway opened = Railway.open("live-snapshot");
 
         sandbox = opened.sandbox;
         model = opened.model;
@@ -89,7 +92,7 @@ public class testTheTrainWindow
 
         editor = null;
 
-        AskingWindows.closeEveryDialog();
+        Questions.closeAll();
     }
 
     private AutonomyEditorPanel theEditorsPanel() throws Exception
@@ -540,8 +543,8 @@ public class testTheTrainWindow
     {
         TileKey square = anEmptyStation();
 
-        AskingWindows.showThePageOf(ui, square);
-        Mouse.choose(AskingWindows.itemOf(AskingWindows.menuOn(ui, ui, square), placeHere()));
+        MainWindow.showThePageOf(ui, square);
+        Mouse.choose(Menus.item(MainWindow.menuOn(ui, ui, square), placeHere()));
         Components.settle();
 
         StationSettingsWindow window = StationDoors.showing(StationSettingsWindow.class);
@@ -705,8 +708,8 @@ public class testTheTrainWindow
         TileKey square = anEmptyStation();
         String left = aTrainNotPlaced();
 
-        AskingWindows.showThePageOf(ui, square);
-        Mouse.choose(AskingWindows.itemOf(AskingWindows.menuOn(ui, ui, square), placeHere()));
+        MainWindow.showThePageOf(ui, square);
+        Mouse.choose(Menus.item(MainWindow.menuOn(ui, ui, square), placeHere()));
         Components.settle();
 
         StationSettingsWindow window = StationDoors.showing(StationSettingsWindow.class);
@@ -756,7 +759,7 @@ public class testTheTrainWindow
         TileKey square = anEmptyStation();
         java.util.List<String> placed = new java.util.ArrayList<>(session.trains().placementsAutonomyWillWrite().values());
 
-        AskingWindows.withOnlyTheseLocomotives(model, placed, () ->
+        Railway.withOnlyTheseLocomotives(model, placed, () ->
         {
             StationSettingsWindow window = StationDoors.openTrain(theEditorsPanel(), square);
             javax.swing.JComboBox<?> list = StationDoors.part(window, "train.train", javax.swing.JComboBox.class);
@@ -986,7 +989,7 @@ public class testTheTrainWindow
 
             assertEquals(session.trains().getLocomotiveNameAt(square), setupTrain, "precondition: the setup no longer has its train here");
 
-            Mouse.choose(AskingWindows.itemOf(AskingWindows.menuOn(ui, ui, square),
+            Mouse.choose(Menus.item(MainWindow.menuOn(ui, ui, square),
                 I18n.f("autosetup.ui.menuChangeTrainAt", session.stations().describeTile(square))));
 
             Components.settle();
@@ -1237,7 +1240,7 @@ public class testTheTrainWindow
         {
             Components.settle();
 
-            Object[] dispatched = regression.testTheImportDoorReadsAnOldFile.dispatchATrain(ui, null);
+            Object[] dispatched = support.StandingTrain.dispatchATrain(ui, null);
 
             driving = (Thread) dispatched[3];
 
@@ -1254,7 +1257,7 @@ public class testTheTrainWindow
 
             final TileKey standing = square;
 
-            Mouse.choose(AskingWindows.itemOf(AskingWindows.menuOn(ui, ui, standing),
+            Mouse.choose(Menus.item(MainWindow.menuOn(ui, ui, standing),
                 I18n.f("autosetup.ui.menuChangeTrainAt", session.stations().describeTile(standing))));
 
             Components.settle();
@@ -1287,9 +1290,9 @@ public class testTheTrainWindow
             }
 
             // And FR-059: the running menu ticks the train it stands on, as its card does
-            JPopupMenu menu = AskingWindows.menuOn(ui, ui, standing);
+            JPopupMenu menu = MainWindow.menuOn(ui, ui, standing);
 
-            JMenuItem tick = AskingWindows.itemOf(menu, I18n.f("autolayout.ui.menuLocomotiveActive", train.getName()));
+            JMenuItem tick = Menus.item(menu, I18n.f("autolayout.ui.menuLocomotiveActive", train.getName()));
 
             assertTrue(tick.isSelected(), "the running menu reads paused for a train that is going");
 
@@ -1301,7 +1304,7 @@ public class testTheTrainWindow
 
             train.setAutonomyPaused(false);
 
-            assertTrue(AskingWindows.hasItem(AskingWindows.menuOn(ui, ui, standing), I18n.t("autosetup.ui.menuStationSettings")),
+            assertTrue(Menus.has(MainWindow.menuOn(ui, ui, standing), I18n.t("autosetup.ui.menuStationSettings")),
                 "the running menu has no Station Settings");
 
             Mouse.closeMenus();
@@ -1327,7 +1330,7 @@ public class testTheTrainWindow
     /** The route stopped, the train going again and its window closed. */
     private static void endTheRun(Locomotive train, StationSettingsWindow window) throws Exception
     {
-        regression.testNoSetupEditWhileARouteRuns.aRouteRuns(ui, false);
+        support.RunningRoute.aRouteRuns(ui, false);
 
         train.setAutonomyPaused(false);
 
@@ -1337,7 +1340,7 @@ public class testTheTrainWindow
     /** The train window on this square, opened from the track diagram's menu. */
     private static StationSettingsWindow theDiagramsTrainWindow(TileKey square) throws Exception
     {
-        Mouse.choose(AskingWindows.itemOf(AskingWindows.menuOn(ui, ui, square),
+        Mouse.choose(Menus.item(MainWindow.menuOn(ui, ui, square),
             I18n.f("autosetup.ui.menuChangeTrainAt", session.stations().describeTile(square))));
 
         Components.settle();
@@ -1366,7 +1369,7 @@ public class testTheTrainWindow
 
         assertTrue(StationDoors.on(window, "train.active"), "precondition: Active is not ticked");
 
-        regression.testNoSetupEditWhileARouteRuns.aRouteRuns(ui, true);
+        support.RunningRoute.aRouteRuns(ui, true);
 
         try
         {
@@ -1398,7 +1401,7 @@ public class testTheTrainWindow
 
         StationSettingsWindow window = theDiagramsTrainWindow(square);
 
-        regression.testNoSetupEditWhileARouteRuns.aRouteRuns(ui, true);
+        support.RunningRoute.aRouteRuns(ui, true);
 
         try
         {
@@ -1444,7 +1447,7 @@ public class testTheTrainWindow
         {
             for (boolean runs : new boolean[] {false, true})
             {
-                regression.testNoSetupEditWhileARouteRuns.aRouteRuns(ui, runs);
+                support.RunningRoute.aRouteRuns(ui, runs);
 
                 assertTrue(Components.waitFor(() -> Components.onTheEventThread(window::isReadOnly) == runs, 5000),
                     "the window's read-only state does not follow the route");
@@ -1457,7 +1460,7 @@ public class testTheTrainWindow
                     {
                         if (door.equals("diagram"))
                         {
-                            Mouse.choose(AskingWindows.itemOf(AskingWindows.menuOn(ui, ui, square), tick));
+                            Mouse.choose(Menus.item(MainWindow.menuOn(ui, ui, square), tick));
                         }
                         else StationDoors.press(window, "train.active");
 
@@ -1483,7 +1486,7 @@ public class testTheTrainWindow
         }
         finally
         {
-            regression.testNoSetupEditWhileARouteRuns.aRouteRuns(ui, false);
+            support.RunningRoute.aRouteRuns(ui, false);
 
             train.setAutonomyPaused(false);
 
@@ -1591,7 +1594,7 @@ public class testTheTrainWindow
 
         assertTrue(StationDoors.live(window, "train.active"), "precondition: Active is gray at rest");
 
-        regression.testNoSetupEditWhileARouteRuns.aRouteRuns(ui, true);
+        support.RunningRoute.aRouteRuns(ui, true);
 
         try
         {
@@ -1602,7 +1605,7 @@ public class testTheTrainWindow
         }
         finally
         {
-            regression.testNoSetupEditWhileARouteRuns.aRouteRuns(ui, false);
+            support.RunningRoute.aRouteRuns(ui, false);
 
             StationDoors.close(window);
         }
@@ -1615,7 +1618,7 @@ public class testTheTrainWindow
     private static org.traincontrol.gui.autonomyeditor.StationSettingsWindow theDiagramsStationSettingsUnwatched()
         throws Exception
     {
-        Mouse.choose(AskingWindows.itemOf(AskingWindows.menuOn(ui, ui, aSquareWithATrain()),
+        Mouse.choose(Menus.item(MainWindow.menuOn(ui, ui, aSquareWithATrain()),
             I18n.t("autosetup.ui.menuStationSettings")));
 
         Components.settle();
@@ -1721,7 +1724,7 @@ public class testTheTrainWindow
     @Test(timeOut = 180000)
     public void testADiagramWindowIsHeldOnceAnEditorOpens() throws Exception
     {
-        Mouse.choose(AskingWindows.itemOf(AskingWindows.menuOn(ui, ui, aSquareWithATrain()),
+        Mouse.choose(Menus.item(MainWindow.menuOn(ui, ui, aSquareWithATrain()),
             I18n.t("autosetup.ui.menuStationSettings")));
         Components.settle();
 
@@ -2094,25 +2097,25 @@ public class testTheTrainWindow
 
         makeActive(active);
 
-        AskingWindows.showThePageOf(ui, full);
+        MainWindow.showThePageOf(ui, full);
 
-        JPopupMenu onTheTrain = AskingWindows.menuOn(ui, ui, full);
+        JPopupMenu onTheTrain = MainWindow.menuOn(ui, ui, full);
 
         for (String item : new String[] {I18n.f("layout.ui.menuRemoveLocomotive", train),
             I18n.f("layout.ui.menuPlaceLocomotive", active), I18n.t("autosetup.ui.menuStationSettings"),
             I18n.f("autosetup.ui.menuChangeTrainAt", session.stations().describeTile(full))})
         {
-            assertTrue(AskingWindows.hasItem(onTheTrain, item), "the diagram's menu over a train has no \"" + item + "\"");
+            assertTrue(Menus.has(onTheTrain, item), "the diagram's menu over a train has no \"" + item + "\"");
         }
 
         Mouse.closeMenus();
 
-        JPopupMenu onTheEmpty = AskingWindows.menuOn(ui, ui, empty);
+        JPopupMenu onTheEmpty = MainWindow.menuOn(ui, ui, empty);
 
         for (String item : new String[] {I18n.f("layout.ui.menuPlaceLocomotive", active), placeHere(),
             I18n.t("autosetup.ui.menuStationSettings")})
         {
-            assertTrue(AskingWindows.hasItem(onTheEmpty, item), "the diagram's menu over an empty station has no \"" + item + "\"");
+            assertTrue(Menus.has(onTheEmpty, item), "the diagram's menu over an empty station has no \"" + item + "\"");
         }
 
         Mouse.closeMenus();
@@ -2145,9 +2148,9 @@ public class testTheTrainWindow
 
         makeActive(active);
 
-        AskingWindows.showThePageOf(ui, full);
+        MainWindow.showThePageOf(ui, full);
 
-        JPopupMenu menu = AskingWindows.menuOn(ui, ui, full);
+        JPopupMenu menu = MainWindow.menuOn(ui, ui, full);
 
         java.util.List<java.util.List<String>> groups = groups(menu);
 
@@ -2205,7 +2208,7 @@ public class testTheTrainWindow
 
         makeActive(active);
 
-        AskingWindows.showThePageOf(ui, full);
+        MainWindow.showThePageOf(ui, full);
 
         java.util.List<String> setup = java.util.Collections.singletonList(I18n.t("autosetup.ui.menuAutonomySetup"));
         java.util.List<String> atRest = java.util.Arrays.asList(I18n.t("autolayout.ui.menuSimulateAutonomy"),
@@ -2229,9 +2232,9 @@ public class testTheTrainWindow
         for (Map.Entry<String, TileKey> each : new java.util.LinkedHashMap<String, TileKey>()
             {{ put("empty station", empty); put("sensor", sensor); put("plain track", track); }}.entrySet())
         {
-            AskingWindows.showThePageOf(ui, each.getValue());
+            MainWindow.showThePageOf(ui, each.getValue());
 
-            JPopupMenu menu = AskingWindows.menuOn(ui, ui, each.getValue());
+            JPopupMenu menu = MainWindow.menuOn(ui, ui, each.getValue());
 
             found.put(each.getKey(), groups(menu));
 
@@ -2242,7 +2245,7 @@ public class testTheTrainWindow
 
         found.put("blank", groups(diagramMenuOn(null)));
 
-        AskingWindows.showThePageOf(ui, full);
+        MainWindow.showThePageOf(ui, full);
 
         found.put("running, over a train", groups(runningMenuOn(full)));
 
@@ -2264,9 +2267,9 @@ public class testTheTrainWindow
 
         for (TileKey square : new TileKey[] {aSquareWithATrain(), anEmptyStation(), aPlainSensor(), aPlainTrackSquare()})
         {
-            AskingWindows.showThePageOf(ui, square);
+            MainWindow.showThePageOf(ui, square);
 
-            menus.add(AskingWindows.menuOn(ui, ui, square));
+            menus.add(MainWindow.menuOn(ui, ui, square));
 
             Mouse.closeMenus();
         }
@@ -2277,7 +2280,7 @@ public class testTheTrainWindow
 
         theEditorsPanel();
 
-        menus.add(AskingWindows.menuOn(ui, ui, aSquareWithATrain()));
+        menus.add(MainWindow.menuOn(ui, ui, aSquareWithATrain()));
 
         Mouse.closeMenus();
 
@@ -2302,9 +2305,9 @@ public class testTheTrainWindow
     {
         TileKey track = aPlainTrackSquare();
 
-        AskingWindows.showThePageOf(ui, track);
+        MainWindow.showThePageOf(ui, track);
 
-        JPopupMenu menu = AskingWindows.menuOn(ui, ui, track);
+        JPopupMenu menu = MainWindow.menuOn(ui, ui, track);
 
         java.util.List<String> shape = shape(menu);
         java.util.List<String> setup = shape(setupMenuOf(menu));
@@ -2335,9 +2338,9 @@ public class testTheTrainWindow
 
         for (TileKey square : new TileKey[] {aSquareWithATrain(), anEmptyStation(), aPlainSensor(), aPlainTrackSquare()})
         {
-            AskingWindows.showThePageOf(ui, square);
+            MainWindow.showThePageOf(ui, square);
 
-            JPopupMenu menu = AskingWindows.menuOn(ui, ui, square);
+            JPopupMenu menu = MainWindow.menuOn(ui, ui, square);
 
             java.util.List<String> top = shape(menu);
             JPopupMenu setup = setupMenuOf(menu);
@@ -2367,13 +2370,13 @@ public class testTheTrainWindow
 
         int was = session.getStore().getTileLength(sensor);
 
-        java.util.List<support.Answering.Question> asked = AskingWindows.choose((JMenuItem) Components.withText(
-            setupMenuOf(AskingWindows.menuOn(ui, ui, sensor)), length), message -> support.Answering.pressAt(2), 1);
+        java.util.List<support.Answering.Question> asked = Menus.choose((JMenuItem) Components.withText(
+            setupMenuOf(MainWindow.menuOn(ui, ui, sensor)), length), message -> support.Answering.pressAt(2), 1);
 
         assertEquals(asked.get(0).title, length, "Segment Length... under Autonomy Setup did not ask for the length");
         assertEquals(session.getStore().getTileLength(sensor), was, "precondition: Cancel wrote the length");
 
-        Mouse.choose((JMenuItem) Components.withText(setupMenuOf(AskingWindows.menuOn(ui, ui, sensor)), full));
+        Mouse.choose((JMenuItem) Components.withText(setupMenuOf(MainWindow.menuOn(ui, ui, sensor)), full));
 
         try
         {
@@ -2382,7 +2385,7 @@ public class testTheTrainWindow
         }
         finally
         {
-            support.EditorsOpen.closeAll();
+            support.EditorWindow.closeAll();
         }
     }
 
@@ -2400,9 +2403,9 @@ public class testTheTrainWindow
 
         for (TileKey square : squaresWithTheirTrains())
         {
-            AskingWindows.showThePageOf(ui, square);
+            MainWindow.showThePageOf(ui, square);
 
-            JPopupMenu menu = AskingWindows.menuOn(ui, ui, square);
+            JPopupMenu menu = MainWindow.menuOn(ui, ui, square);
 
             java.util.List<java.util.List<String>> lists = new java.util.ArrayList<>();
 
@@ -2448,9 +2451,9 @@ public class testTheTrainWindow
         {
             if (!PAGE.equals(each.getKey().getPage()) || !session.getStore().isStation(each.getKey())) continue;
 
-            AskingWindows.showThePageOf(ui, each.getKey());
+            MainWindow.showThePageOf(ui, each.getKey());
 
-            onTheDiagram.put(each.getKey(), shape(AskingWindows.menuOn(ui, ui, each.getKey())));
+            onTheDiagram.put(each.getKey(), shape(MainWindow.menuOn(ui, ui, each.getKey())));
 
             Mouse.closeMenus();
         }
@@ -2510,13 +2513,13 @@ public class testTheTrainWindow
 
         makeActive(active);
 
-        AskingWindows.showThePageOf(ui, empty);
+        MainWindow.showThePageOf(ui, empty);
 
-        java.util.List<String> selected = shape(AskingWindows.menuOn(ui, ui, empty));
+        java.util.List<String> selected = shape(MainWindow.menuOn(ui, ui, empty));
 
         Mouse.closeMenus();
 
-        java.util.List<String> overATrain = shape(AskingWindows.menuOn(ui, ui, full));
+        java.util.List<String> overATrain = shape(MainWindow.menuOn(ui, ui, full));
 
         Mouse.closeMenus();
 
@@ -2527,7 +2530,7 @@ public class testTheTrainWindow
         assertTrue(overATrain.contains(said("layout.ui.menuPlaceLocomotive", active)), "over a standing train, the"
             + " selected locomotive is not placed Here: " + overATrain);
 
-        Mouse.choose(AskingWindows.itemOf(AskingWindows.menuOn(ui, ui, empty), I18n.t("autosetup.ui.menuPlaceAnotherHere")));
+        Mouse.choose(Menus.item(MainWindow.menuOn(ui, ui, empty), I18n.t("autosetup.ui.menuPlaceAnotherHere")));
 
         Components.settle();
 
@@ -2540,7 +2543,7 @@ public class testTheTrainWindow
 
         nothingIsSelected();
 
-        java.util.List<String> none = shape(AskingWindows.menuOn(ui, ui, empty));
+        java.util.List<String> none = shape(MainWindow.menuOn(ui, ui, empty));
 
         Mouse.closeMenus();
 
@@ -2562,9 +2565,9 @@ public class testTheTrainWindow
 
         theEditorsPanel();
 
-        AskingWindows.showThePageOf(ui, full);
+        MainWindow.showThePageOf(ui, full);
 
-        JPopupMenu menu = AskingWindows.menuOn(ui, ui, full);
+        JPopupMenu menu = MainWindow.menuOn(ui, ui, full);
 
         java.util.List<String> shape = shape(menu);
 
@@ -2574,7 +2577,7 @@ public class testTheTrainWindow
 
         Components.onTheEventThread(() -> { editor.setVisible(false); return null; });
 
-        Mouse.choose(AskingWindows.itemOf(menu, I18n.t("autosetup.ui.menuGoToOpenEditor")));
+        Mouse.choose(Menus.item(menu, I18n.t("autosetup.ui.menuGoToOpenEditor")));
 
         assertTrue(Components.waitFor(() -> editor.isVisible(), 10000), "Go to the Opened Editor did not bring the editor"
             + " back");
@@ -2713,9 +2716,9 @@ public class testTheTrainWindow
         // A train with somewhere to go: under either heading, the new or the bare name
         for (TileKey square : squaresWithTheirTrains())
         {
-            AskingWindows.showThePageOf(ui, square);
+            MainWindow.showThePageOf(ui, square);
 
-            java.util.List<String> menu = shape(AskingWindows.menuOn(ui, ui, square));
+            java.util.List<String> menu = shape(MainWindow.menuOn(ui, ui, square));
 
             Mouse.closeMenus();
 
@@ -2758,9 +2761,9 @@ public class testTheTrainWindow
 
         makeActive(active);
 
-        AskingWindows.showThePageOf(ui, empty);
+        MainWindow.showThePageOf(ui, empty);
 
-        java.util.List<java.util.List<String>> diagram = groups(AskingWindows.menuOn(ui, ui, empty));
+        java.util.List<java.util.List<String>> diagram = groups(MainWindow.menuOn(ui, ui, empty));
 
         Mouse.closeMenus();
 
@@ -2911,9 +2914,9 @@ public class testTheTrainWindow
 
         Components.settle();
 
-        AskingWindows.showThePageOf(ui, sensor);
+        MainWindow.showThePageOf(ui, sensor);
 
-        java.util.List<java.util.List<String>> groups = groups(AskingWindows.menuOn(ui, ui, sensor));
+        java.util.List<java.util.List<String>> groups = groups(MainWindow.menuOn(ui, ui, sensor));
 
         Mouse.closeMenus();
 
@@ -3048,18 +3051,18 @@ public class testTheTrainWindow
 
         makeActive(aTrainNotPlaced());
 
-        AskingWindows.showThePageOf(ui, full);
+        MainWindow.showThePageOf(ui, full);
 
-        JPopupMenu menu = AskingWindows.menuOn(ui, ui, full);
+        JPopupMenu menu = MainWindow.menuOn(ui, ui, full);
 
         for (String item : new String[] {I18n.f("autolayout.ui.menuEditLocomotive", train),
             I18n.f("layout.ui.menuPlaceLocomotive", ui.getActiveLoc().getName()),
             I18n.f("autosetup.ui.menuChangeTrainAt", session.stations().describeTile(full))})
         {
-            assertTrue(AskingWindows.hasItem(menu, item), "the diagram's menu over a train has no \"" + item + "\"");
+            assertTrue(Menus.has(menu, item), "the diagram's menu over a train has no \"" + item + "\"");
         }
 
-        Mouse.choose(AskingWindows.itemOf(menu, I18n.f("autolayout.ui.menuEditLocomotive", train)));
+        Mouse.choose(Menus.item(menu, I18n.f("autolayout.ui.menuEditLocomotive", train)));
 
         Components.settle();
 
@@ -3092,11 +3095,11 @@ public class testTheTrainWindow
 
         String train = session.trains().getLocomotiveNameAt(full);
 
-        AskingWindows.showThePageOf(ui, full);
+        MainWindow.showThePageOf(ui, full);
 
         JPopupMenu running = runningMenuOn(full);
 
-        assertTrue(AskingWindows.hasItem(running, I18n.f("autolayout.ui.menuEditLocomotive", train)),
+        assertTrue(Menus.has(running, I18n.f("autolayout.ui.menuEditLocomotive", train)),
             "the running menu over a train has no Edit Locomotive...");
 
         Mouse.closeMenus();
@@ -3107,9 +3110,9 @@ public class testTheTrainWindow
         {
             assertTrue(ui.aRunHoldsTheSetup(), "precondition: no run holds the setup");
 
-            JPopupMenu held = AskingWindows.menuOn(ui, ui, full);
+            JPopupMenu held = MainWindow.menuOn(ui, ui, full);
 
-            Mouse.choose(AskingWindows.itemOf(held, I18n.f("autolayout.ui.menuEditLocomotive", train)));
+            Mouse.choose(Menus.item(held, I18n.f("autolayout.ui.menuEditLocomotive", train)));
 
             Components.settle();
 
@@ -3138,9 +3141,9 @@ public class testTheTrainWindow
         {
             Components.onTheEventThread(() -> { staging.set(ui, true); return null; });
 
-            JPopupMenu running = AskingWindows.menuOn(ui, ui, square);
+            JPopupMenu running = MainWindow.menuOn(ui, ui, square);
 
-            assertTrue(AskingWindows.hasItem(running, I18n.t("autolayout.ui.menuStopAutonomyGracefully")),
+            assertTrue(Menus.has(running, I18n.t("autolayout.ui.menuStopAutonomyGracefully")),
                 "precondition: this is not the running menu");
 
             return running;
@@ -3164,7 +3167,7 @@ public class testTheTrainWindow
 
         String train = session.trains().getLocomotiveNameAt(full);
 
-        AskingWindows.showThePageOf(ui, full);
+        MainWindow.showThePageOf(ui, full);
 
         java.util.List<java.util.List<String>> groups = groups(runningMenuOn(full));
 
@@ -3194,9 +3197,9 @@ public class testTheTrainWindow
 
         String train = session.trains().getLocomotiveNameAt(full);
 
-        AskingWindows.showThePageOf(ui, full);
+        MainWindow.showThePageOf(ui, full);
 
-        java.util.List<java.util.List<String>> atRest = groups(AskingWindows.menuOn(ui, ui, full));
+        java.util.List<java.util.List<String>> atRest = groups(MainWindow.menuOn(ui, ui, full));
 
         Mouse.closeMenus();
 
@@ -3244,19 +3247,19 @@ public class testTheTrainWindow
     {
         TileKey empty = anEmptyStation();
 
-        AskingWindows.showThePageOf(ui, empty);
+        MainWindow.showThePageOf(ui, empty);
 
         JPopupMenu running = runningMenuOn(empty);
 
         Mouse.closeMenus();
 
-        assertFalse(AskingWindows.hasItem(running, I18n.t("autosetup.ui.menuPlaceHere"))
-            || AskingWindows.hasItem(running, I18n.t("autosetup.ui.menuPlaceAnotherHere")),
+        assertFalse(Menus.has(running, I18n.t("autosetup.ui.menuPlaceHere"))
+            || Menus.has(running, I18n.t("autosetup.ui.menuPlaceAnotherHere")),
             "the running menu over an empty station offers Place a Locomotive Here...");
 
         if (ui.getActiveLoc() != null)
         {
-            assertFalse(AskingWindows.hasItem(running, I18n.f("layout.ui.menuPlaceLocomotive", ui.getActiveLoc().getName())),
+            assertFalse(Menus.has(running, I18n.f("layout.ui.menuPlaceLocomotive", ui.getActiveLoc().getName())),
                 "the running menu over an empty station offers to place the active locomotive");
         }
     }
@@ -3279,9 +3282,9 @@ public class testTheTrainWindow
         {
             if (full != null || !PAGE.equals(each.getKey().getPage()) || !session.getStore().isStation(each.getKey())) continue;
 
-            AskingWindows.showThePageOf(ui, each.getKey());
+            MainWindow.showThePageOf(ui, each.getKey());
 
-            if (offers(AskingWindows.menuOn(ui, ui, each.getKey()), turn)) full = each.getKey();
+            if (offers(MainWindow.menuOn(ui, ui, each.getKey()), turn)) full = each.getKey();
 
             Mouse.closeMenus();
         }
@@ -3305,7 +3308,7 @@ public class testTheTrainWindow
             for (org.traincontrol.automation.Point p : lifted) p.setLocomotive(null);
 
             assertEquals(session.trains().getLocomotiveNameAt(full), train, "precondition: the setup no longer records " + train);
-            assertFalse(offers(AskingWindows.menuOn(ui, ui, full), turn),
+            assertFalse(offers(MainWindow.menuOn(ui, ui, full), turn),
                 "Change Direction is offered over a station the railway has no train on");
 
         }
@@ -3361,15 +3364,15 @@ public class testTheTrainWindow
 
         makeActive(train);
 
-        AskingWindows.showThePageOf(ui, full);
+        MainWindow.showThePageOf(ui, full);
 
-        JPopupMenu menu = AskingWindows.menuOn(ui, ui, full);
+        JPopupMenu menu = MainWindow.menuOn(ui, ui, full);
 
-        assertFalse(AskingWindows.hasItem(menu, I18n.f("layout.ui.menuPlaceLocomotive", train)),
+        assertFalse(Menus.has(menu, I18n.f("layout.ui.menuPlaceLocomotive", train)),
             "the diagram's menu offers to place the train already standing there");
-        assertTrue(AskingWindows.hasItem(menu, I18n.f("autolayout.ui.menuEditLocomotive", train)),
+        assertTrue(Menus.has(menu, I18n.f("autolayout.ui.menuEditLocomotive", train)),
             "the diagram's menu lost Edit Locomotive... with its own train selected");
-        assertTrue(AskingWindows.hasItem(menu, I18n.f("autosetup.ui.menuChangeTrainAt", session.stations().describeTile(full))),
+        assertTrue(Menus.has(menu, I18n.f("autosetup.ui.menuChangeTrainAt", session.stations().describeTile(full))),
             "the diagram's menu lost the train window with its own train selected");
 
         Mouse.closeMenus();
@@ -3388,15 +3391,15 @@ public class testTheTrainWindow
 
         makeActive(aTrainNotPlaced());
 
-        AskingWindows.showThePageOf(ui, empty);
+        MainWindow.showThePageOf(ui, empty);
 
-        JPopupMenu menu = AskingWindows.menuOn(ui, ui, empty);
+        JPopupMenu menu = MainWindow.menuOn(ui, ui, empty);
 
         assertFalse(offersEdit(menu),
             "the diagram's menu offers Edit Locomotive... where no train stands");
-        assertTrue(AskingWindows.hasItem(menu, I18n.f("layout.ui.menuPlaceLocomotive", ui.getActiveLoc().getName())),
+        assertTrue(Menus.has(menu, I18n.f("layout.ui.menuPlaceLocomotive", ui.getActiveLoc().getName())),
             "the diagram's menu over an empty station cannot place the selected locomotive");
-        assertTrue(AskingWindows.hasItem(menu, placeHere()),
+        assertTrue(Menus.has(menu, placeHere()),
             "the diagram's menu over an empty station has no Place Another Locomotive Here...");
 
         Mouse.closeMenus();
@@ -4421,7 +4424,7 @@ public class testTheTrainWindow
         final java.lang.reflect.Method method = Reflect.method(Class.forName("org.traincontrol.gui.autonomyeditor.EditorBulkTools"), door);
         final Object bulk = Reflect.get(AutonomyEditorPanel.class, panel, "bulk");
 
-        try (support.Answering answering = support.Answering.start(message -> support.Answering.press(AskingWindows.YES)))
+        try (support.Answering answering = support.Answering.start(message -> support.Answering.press(Questions.YES)))
         {
             SwingUtilities.invokeLater(() -> Components.onTheEventThread(() -> method.invoke(bulk)));
 
@@ -4544,7 +4547,7 @@ public class testTheTrainWindow
 
         String asked;
 
-        try (support.Answering answering = support.Answering.start(message -> support.Answering.press(AskingWindows.YES)))
+        try (support.Answering answering = support.Answering.start(message -> support.Answering.press(Questions.YES)))
         {
             SwingUtilities.invokeLater(() ->
             {
@@ -4823,7 +4826,7 @@ public class testTheTrainWindow
 
         assertNotNull(atRest, "precondition: the editor's menu has no Place " + name + " at rest");
 
-        regression.testNoSetupEditWhileARouteRuns.aRouteRuns(ui, true);
+        support.RunningRoute.aRouteRuns(ui, true);
 
         try
         {
@@ -4835,7 +4838,7 @@ public class testTheTrainWindow
         }
         finally
         {
-            regression.testNoSetupEditWhileARouteRuns.aRouteRuns(ui, false);
+            support.RunningRoute.aRouteRuns(ui, false);
         }
 
         JMenuItem after = placeItemOn(panel, empty, name);

@@ -1,5 +1,6 @@
 package ui;
 
+import support.MainWindow;
 import support.ProgramConstants;
 import java.awt.Dimension;
 import javax.swing.JButton;
@@ -17,7 +18,6 @@ import support.Components;
 import support.Display;
 import support.Reflect;
 import support.TcpStation;
-import support.WindowField;
 
 /**
  * The main window shows the state of the connection to the Central Station: the keyboard tab's line names the station
@@ -48,7 +48,7 @@ public class testTheWindowShowsTheConnection
         ui = (TrainControlUI) model.getGUI();
         proxy = (NetworkProxy) Reflect.get(MarklinControlStation.class, model, "NetworkInterface");
 
-        JLabel triangle = WindowField.of(ui, "connectionMark");
+        JLabel triangle = MainWindow.part(ui, "connectionMark");
 
         Components.onTheEventThread(() ->
         {
@@ -56,7 +56,7 @@ public class testTheWindowShowsTheConnection
             simulatedTip = triangle.getToolTipText();
             simulatedText = triangle.getText();
             simulatedShown = triangle.isVisible();
-            simulatedLine = ((JLabel) WindowField.of(ui, "latencyLabel")).getText();
+            simulatedLine = ((JLabel) MainWindow.part(ui, "latencyLabel")).getText();
             return null;
         });
 
@@ -101,7 +101,7 @@ public class testTheWindowShowsTheConnection
     /** The corner's triangle as it is drawn now, by `triangleColor`. */
     private static String triangleColor()
     {
-        JLabel mark = WindowField.of(ui, "connectionMark");
+        JLabel mark = MainWindow.part(ui, "connectionMark");
 
         return Components.onTheEventThread(() -> triangleColor(drawnIcon(mark)));
     }
@@ -132,7 +132,7 @@ public class testTheWindowShowsTheConnection
     /** The corner's icon: "Dot", "TurningArc" (the spinner) or "triangle" (`RowIcons.warning`). */
     private static String iconKind()
     {
-        JLabel mark = WindowField.of(ui, "connectionMark");
+        JLabel mark = MainWindow.part(ui, "connectionMark");
         String name = Components.onTheEventThread(() -> mark.getIcon().getClass().getSimpleName());
 
         return name.isEmpty() ? "triangle" : name;
@@ -235,7 +235,7 @@ public class testTheWindowShowsTheConnection
     /** The words beside the corner's triangle, or null while it shows the latency's dot (or nothing). */
     private static String words()
     {
-        JLabel mark = WindowField.of(ui, "connectionMark");
+        JLabel mark = MainWindow.part(ui, "connectionMark");
 
         return Components.onTheEventThread(() -> mark.isVisible() && mark.getIcon() != null
             && !mark.getIcon().getClass().getSimpleName().equals("Dot") ? mark.getText() : null);
@@ -256,7 +256,7 @@ public class testTheWindowShowsTheConnection
 
     private static String latency() throws Exception
     {
-        JLabel label = WindowField.of(ui, "latencyLabel");
+        JLabel label = MainWindow.part(ui, "latencyLabel");
 
         answered();
 
@@ -323,7 +323,7 @@ public class testTheWindowShowsTheConnection
     /** The corner mark laid out: {text (null when hidden), tooltip, width, color at its icon's middle, preferred width}. */
     private static Object[] mark()
     {
-        JLabel mark = WindowField.of(ui, "connectionMark");
+        JLabel mark = MainWindow.part(ui, "connectionMark");
 
         return Components.onTheEventThread(() ->
         {
@@ -382,7 +382,7 @@ public class testTheWindowShowsTheConnection
     @Test
     public void testTheDotShowsTheLatencyInItsBandsColor() throws Exception
     {
-        JLabel mark = WindowField.of(ui, "connectionMark");
+        JLabel mark = MainWindow.part(ui, "connectionMark");
         model.setNetworkCommState(true);
 
         try
@@ -501,7 +501,7 @@ public class testTheWindowShowsTheConnection
     @Test
     public void testTheDotKeepsItsWidthAndNamesTheStation() throws Exception
     {
-        JLabel mark = WindowField.of(ui, "connectionMark");
+        JLabel mark = MainWindow.part(ui, "connectionMark");
 
         model.setNetworkCommState(true);
 
@@ -545,8 +545,8 @@ public class testTheWindowShowsTheConnection
     @Test
     public void testTheMarkFitsBesideTheTabsAtTheNarrowestWindowInEveryLanguage() throws Exception
     {
-        JLabel mark = WindowField.of(ui, "connectionMark");
-        javax.swing.JTabbedPane tabs = WindowField.of(ui, "FunctionTabs");
+        JLabel mark = MainWindow.part(ui, "connectionMark");
+        javax.swing.JTabbedPane tabs = MainWindow.part(ui, "FunctionTabs");
         org.traincontrol.marklin.MarklinLocomotive two = model.newMFXLocomotive("PillTwo", 4003);
         Dimension was = Components.onTheEventThread(ui::getSize);
 
@@ -833,7 +833,7 @@ public class testTheWindowShowsTheConnection
     @Test
     public void testStopWearsTheTriangleWhileTheStationIsNotAnswering() throws Exception
     {
-        JButton stop = WindowField.of(ui, "PowerOff");
+        JButton stop = MainWindow.part(ui, "PowerOff");
         String text = Components.onTheEventThread(stop::getText);
         Dimension size = Components.onTheEventThread(stop::getSize);
 
@@ -911,8 +911,8 @@ public class testTheWindowShowsTheConnection
     @Test
     public void testTheTrianglesMarkIsCenteredAndSitsOnTheTextLine() throws Exception
     {
-        JButton stop = WindowField.of(ui, "PowerOff");
-        JLabel shown = WindowField.of(ui, "connectionMark");
+        JButton stop = MainWindow.part(ui, "PowerOff");
+        JLabel shown = MainWindow.part(ui, "connectionMark");
 
         Reflect.set(MarklinControlStation.class, model, "simulation", true);
         notAnswering(false);
@@ -990,7 +990,7 @@ public class testTheWindowShowsTheConnection
     /** The window's locomotive panel, which holds Power OFF and the function tabs. */
     private static java.awt.Container panel()
     {
-        return WindowField.of(ui, "LocFunctionsPanel");
+        return MainWindow.part(ui, "LocFunctionsPanel");
     }
 
     /** Where every part of the panel but the triangle is, as one text, in the panel's coordinates. */
@@ -1004,7 +1004,7 @@ public class testTheWindowShowsTheConnection
             for (String name : new String[] {"PowerOff", "OnButton", "CurrentKeyLabel", "ActiveLocLabel", "Backward",
                 "Forward", "SpeedSlider", "locIcon", "FunctionTabs"})
             {
-                java.awt.Component c = WindowField.of(ui, name);
+                java.awt.Component c = MainWindow.part(ui, name);
 
                 if (name.equals("FunctionTabs") && !withTabs) continue;
 
@@ -1023,7 +1023,7 @@ public class testTheWindowShowsTheConnection
 
         for (String name : new String[] {"PowerOff", "OnButton", "CurrentKeyLabel", "ActiveLocLabel"})
         {
-            java.awt.Component c = WindowField.of(ui, name);
+            java.awt.Component c = MainWindow.part(ui, name);
 
             out.append(name).append(' ').append(SwingUtilities.convertRectangle(c.getParent(), c.getBounds(), panel()))
                 .append(';');
@@ -1057,8 +1057,8 @@ public class testTheWindowShowsTheConnection
     @Test
     public void testTheTriangleStandsInTheLowerRightPastTheFunctionTabs() throws Exception
     {
-        JLabel triangle = WindowField.of(ui, "connectionMark");
-        javax.swing.JTabbedPane tabs = WindowField.of(ui, "FunctionTabs");
+        JLabel triangle = MainWindow.part(ui, "connectionMark");
+        javax.swing.JTabbedPane tabs = MainWindow.part(ui, "FunctionTabs");
         org.traincontrol.marklin.MarklinLocomotive one = model.newMM2Locomotive("TriangleOne", 4001);
         org.traincontrol.marklin.MarklinLocomotive two = model.newMFXLocomotive("TriangleTwo", 4002);
 
@@ -1118,7 +1118,7 @@ public class testTheWindowShowsTheConnection
                     assertTrue(at.x > panel.getWidth() / 2, what + ": the triangle is not on the right: " + at);
                     if (first[0] == null) first[0] = at;
 
-                    JLabel icon = WindowField.of(ui, "locIcon");
+                    JLabel icon = MainWindow.part(ui, "locIcon");
 
                     // The picture's label is empty with no locomotive: it draws nothing, and its tools need a locomotive
                     assertTrue(loc != null || (icon.getIcon() == null && icon.getText().isEmpty() && !icon.isOpaque()),

@@ -69,7 +69,7 @@ public class testEveryWayBackFromALayoutSwitch
     {
         try
         {
-            support.EditorsOpen.closeAll();
+            support.EditorWindow.closeAll();
 
             if (ui != null)
             {
@@ -377,7 +377,7 @@ public class testEveryWayBackFromALayoutSwitch
     /** S then M on the page shown, as the user opens two page windows. */
     private void twoPageWindows() throws Exception
     {
-        support.AskingWindows.openThePage(ui);
+        support.PageWindow.open(ui);
 
         Components.press((AbstractButton) Reflect.get(TrainControlUI.class, ui, "mediumButton"));
 

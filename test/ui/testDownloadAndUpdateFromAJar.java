@@ -49,7 +49,9 @@ import org.traincontrol.util.SelfUpdate;
 import org.traincontrol.util.Util;
 import support.Answering;
 import support.Components;
+import support.DiskState;
 import support.Reflect;
+import support.StandingTrain;
 
 /**
  * Help > Download Update > Download & Update, from a jar it can replace: each way it stops short of the exit says why
@@ -529,7 +531,7 @@ public class testDownloadAndUpdateFromAJar
     {
         final String train = "Update run train";
 
-        final String[] where = testRestoreFromBackup.leaveATrainWhereARunWould(model, ui, train);
+        final String[] where = StandingTrain.leaveATrainWhereARunWould(model, ui, train);
 
         final int before = requests.get();
 
@@ -570,7 +572,7 @@ public class testDownloadAndUpdateFromAJar
         {
             SwingUtilities.invokeLater(open::dispose);
 
-            testRestoreFromBackup.takeTheTrainAway(model, train);
+            StandingTrain.takeTheTrainAway(model, train);
         }
 
         Set<String> made = archives();
@@ -583,9 +585,9 @@ public class testDownloadAndUpdateFromAJar
 
         File archive = new File(backupFolder(), made.iterator().next());
 
-        Map<String, byte[]> held = testRestoreFromBackup.entriesOf(archive);
+        Map<String, byte[]> held = DiskState.entriesOf(archive);
 
-        assertEquals(testRestoreFromBackup.trainOn(held, sandbox.getFolder().getName(), where), train, "the update's"
+        assertEquals(DiskState.trainOn(held, sandbox.getFolder().getName(), where), train, "the update's"
             + " backup does not have " + train + " on " + where[1] + ", where the run left it");
     }
 
@@ -600,7 +602,7 @@ public class testDownloadAndUpdateFromAJar
     {
         final String train = "Update fold train";
 
-        final String[] where = testRestoreFromBackup.leaveATrainWhereARunWould(model, ui, train);
+        final String[] where = StandingTrain.leaveATrainWhereARunWould(model, ui, train);
 
         // Read-only, so the fold's write fails while the backup can still read it
         final File setup = new File(sandbox.getFolder(), "config/autonomy/configuration-" + where[0] + ".json");
@@ -635,7 +637,7 @@ public class testDownloadAndUpdateFromAJar
         {
             setup.setWritable(true);
 
-            testRestoreFromBackup.takeTheTrainAway(model, train);
+            StandingTrain.takeTheTrainAway(model, train);
         }
 
         assertTrue(said.get(1).contains(setup.getName()) && !said.get(1).equals(I18n.t("ui.update.refusedWhileRunning")),
@@ -659,7 +661,7 @@ public class testDownloadAndUpdateFromAJar
     {
         final String train = "Update edit train";
 
-        final String[] where = testRestoreFromBackup.leaveATrainWhereARunWould(model, ui, train);
+        final String[] where = StandingTrain.leaveATrainWhereARunWould(model, ui, train);
 
         final org.traincontrol.automationui.TileGraph.TileKey[] square = new org.traincontrol.automationui.TileGraph.TileKey[1];
 
@@ -802,7 +804,7 @@ public class testDownloadAndUpdateFromAJar
                 }
             }
 
-            testRestoreFromBackup.takeTheTrainAway(model, train);
+            StandingTrain.takeTheTrainAway(model, train);
         }
 
         Set<String> made = archives();
@@ -813,9 +815,9 @@ public class testDownloadAndUpdateFromAJar
 
         assertEquals(made.size(), 1, "the update did not write one backup: " + made);
 
-        Map<String, byte[]> held = testRestoreFromBackup.entriesOf(new File(backupFolder(), made.iterator().next()));
+        Map<String, byte[]> held = DiskState.entriesOf(new File(backupFolder(), made.iterator().next()));
 
-        assertEquals(testRestoreFromBackup.trainOn(held, sandbox.getFolder().getName(), where), null, "the update's"
+        assertEquals(DiskState.trainOn(held, sandbox.getFolder().getName(), where), null, "the update's"
             + " backup has " + train + " back on " + where[1] + ", which the editor's Save took off");
 
         Map<String, byte[]> onDisk = new java.util.TreeMap<>();
@@ -825,7 +827,7 @@ public class testDownloadAndUpdateFromAJar
         onDisk.put(name, Files.readAllBytes(new File(sandbox.getFolder(), "config/autonomy/configuration-" + where[0]
             + ".json").toPath()));
 
-        assertEquals(testRestoreFromBackup.trainOn(onDisk, sandbox.getFolder().getName(), where), null, "the setup has "
+        assertEquals(DiskState.trainOn(onDisk, sandbox.getFolder().getName(), where), null, "the setup has "
             + train + " back on " + where[1] + ", which the editor's Save took off");
     }
 

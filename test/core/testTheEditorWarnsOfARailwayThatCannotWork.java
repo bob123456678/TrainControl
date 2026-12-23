@@ -17,8 +17,10 @@ import org.traincontrol.automationui.TileGraph.Direction;
 import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
+import support.AutonomySessionFixture;
 import support.Diagrams;
 import support.Reflect;
+import support.SetupPages;
 import support.SourceOf;
 
 /**
@@ -41,7 +43,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
     @Test
     public void testASensorAddressOnTwoSquaresIsSaidOnce() throws Exception
     {
-        session.open(Arrays.asList(runOfTrack(), twoSensorPage("second", "2", 40)));
+        session.open(Arrays.asList(SetupPages.run(null), twoSensorPage("second", "2", 40)));
         session.initialize("FR139 shared");
 
         org.traincontrol.automationui.AutonomyChecks.Finding shared = sharedAddressFinding();
@@ -65,7 +67,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
     @Test
     public void testASharedAddressThatOB150ReportsIsNotSaidAgain() throws Exception
     {
-        session.open(Arrays.asList(runOfTrack(), sensorPage("second", "2", 11)));
+        session.open(Arrays.asList(SetupPages.run(null), sensorPage("second", "2", 11)));
         session.initialize("FR139 OB150");
 
         boolean repeated = false;
@@ -90,7 +92,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
     @Test
     public void testAnExcludedPageDoesNotShareItsSensorAddress() throws Exception
     {
-        session.open(Arrays.asList(runOfTrack(), twoSensorPage("second", "2", 40)));
+        session.open(Arrays.asList(SetupPages.run(null), twoSensorPage("second", "2", 40)));
         session.initialize("FR139 excluded");
 
         assertNotNull(sharedAddressFinding(), "precondition: the page's two squares are not reported before it is left out");
@@ -115,7 +117,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
         Diagrams.feedback(unaddressed, 3, 1, -1, -1);
         unaddressed.setPageId("2");
 
-        session.open(Arrays.asList(runOfTrack(), unaddressed));
+        session.open(Arrays.asList(SetupPages.run(null), unaddressed));
         session.initialize("FR139 none");
 
         assertNull(sharedAddressFinding(), "two sensors with no address are said to share one");
@@ -159,7 +161,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
     @Test
     public void testAnArrowOnAnS88SquareIsNoError() throws Exception
     {
-        session.open(Arrays.asList(runOfTrack()));
+        session.open(Arrays.asList(SetupPages.run(null)));
         session.initialize("OB472 arrow");
 
         TileKey sensor = onMain(1, 1);
@@ -739,7 +741,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
     @Test
     public void testTheEditorWarnsAboutACopyWithNoWayOutOrIn() throws Exception
     {
-        LayoutDiagram page = deadEndRun();
+        LayoutDiagram page = SetupPages.deadEndRun(null);
 
         session.open(Arrays.asList(page));
 
@@ -883,7 +885,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
     @Test
     public void testTheEditorWarnsAboutACopyThatReachesNoOtherStation() throws Exception
     {
-        LayoutDiagram page = deadEndRun();
+        LayoutDiagram page = SetupPages.deadEndRun(null);
 
         session.open(Arrays.asList(page));
 
@@ -950,7 +952,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
     @Test
     public void testAReversingPointThatLeadsNowhereIsReported() throws Exception
     {
-        LayoutDiagram page = pageOnDisk();
+        LayoutDiagram page = SetupPages.run(pageFileUrl());
 
         // A second run of track, not joined to the first.  The station is over on the original one.
         Diagrams.feedback(page, 1, 3, 7, 13);
@@ -1021,7 +1023,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
     @Test
     public void testAPocketWhoseOnlyStationIsAParkingBerthStillLeadsNowhere() throws Exception
     {
-        LayoutDiagram page = pageOnDisk();
+        LayoutDiagram page = SetupPages.run(pageFileUrl());
 
         Diagrams.feedback(page, 1, 3, 7, 13);
         Diagrams.straight(page, 2, 3);
@@ -1121,7 +1123,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
     @Test
     public void testMayTurnIsJudgedByWhereATrainCanGo() throws Exception
     {
-        LayoutDiagram page = pageWithATwoEndedStation();
+        LayoutDiagram page = SetupPages.twoEndedStation(pageFileUrl());
 
         session.open(Arrays.asList(page));
 
@@ -1180,7 +1182,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
     @Test
     public void testTwoWaysInAndOneOutIsStillAChoice() throws Exception
     {
-        LayoutDiagram page = pageWithATwoEndedStation();
+        LayoutDiagram page = SetupPages.twoEndedStation(pageFileUrl());
 
         session.open(Arrays.asList(page));
 
@@ -1223,7 +1225,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
     @Test
     public void testTheFindingsObeyTheRedArrows() throws Exception
     {
-        LayoutDiagram page = pageWithATwoEndedStation();
+        LayoutDiagram page = SetupPages.twoEndedStation(pageFileUrl());
 
         session.open(Arrays.asList(page));
 
@@ -1278,7 +1280,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
     @Test
     public void testAStrandedCompulsoryTurnIsNamedAsATerminus() throws Exception
     {
-        LayoutDiagram page = pageWithATwoEndedStation();
+        LayoutDiagram page = SetupPages.twoEndedStation(pageFileUrl());
 
         session.open(Arrays.asList(page));
 
@@ -1343,7 +1345,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
     @Test
     public void testAStationWhoseOnlyCopyCannotLeaveThatWayReachesNothing() throws Exception
     {
-        session.open(Arrays.asList(pageWithATwoEndedStation()));
+        session.open(Arrays.asList(SetupPages.twoEndedStation(pageFileUrl())));
         session.initialize("OneCopy");
 
         TileKey west = onMain(1, 1);
@@ -1380,7 +1382,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
     @Test
     public void testABarredCopyDoesNotHideAStrandedStation() throws Exception
     {
-        session.open(Arrays.asList(pageWithATwoEndedStation()));
+        session.open(Arrays.asList(SetupPages.twoEndedStation(pageFileUrl())));
         session.initialize("Barred");
 
         TileKey west = onMain(1, 1);
@@ -1527,7 +1529,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
     @Test
     public void testATerminusWithTwoWaysInIsAnError() throws Exception
     {
-        session.open(Arrays.asList(pageWithATwoEndedStation()));
+        session.open(Arrays.asList(SetupPages.twoEndedStation(pageFileUrl())));
         session.initialize("Termini");
 
         TileKey middle = onMain(3, 1);
@@ -1618,7 +1620,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
     @Test
     public void testAStationWithEveryWayInBarredIsReported() throws Exception
     {
-        LayoutDiagram page = pageWithATwoEndedStation();
+        LayoutDiagram page = SetupPages.twoEndedStation(pageFileUrl());
 
         session.open(Arrays.asList(page));
 
@@ -1661,7 +1663,7 @@ public class testTheEditorWarnsOfARailwayThatCannotWork extends AutonomySessionF
     @Test
     public void testClosingASquareCutsOffWhatIsBeyondIt() throws Exception
     {
-        session.open(Arrays.asList(deadEndRun()));
+        session.open(Arrays.asList(SetupPages.deadEndRun(null)));
 
         activeConfiguration("CutOff");
 

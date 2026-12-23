@@ -1,5 +1,6 @@
 package ui;
 
+import support.MainWindow;
 import support.ProgramConstants;
 import org.traincontrol.util.Preference;
 import java.nio.charset.StandardCharsets;
@@ -204,7 +205,7 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
                 String held = I18n.f("autosetup.ui.tooltipFolderHeld", folder);
                 assertTrue(autonomyTipIs(ui, held), "the Autonomy menu, the folder held, does not say the folder could"
                     + " not be read: " + ui.whyAutonomyIsUnavailable());
-                assertEquals(autonomyBody(ui), java.util.Collections.singletonList(I18n.t("autosetup.ui.menuFolderHeld")
+                assertEquals(MainWindow.autonomyBody(ui), java.util.Collections.singletonList(I18n.t("autosetup.ui.menuFolderHeld")
                     + " (gray)"), "the Autonomy menu, the folder held, offers a second copy of the layout or a tooltip"
                     + " the bar's already gives (OB-558)");
                 assertEquals(Components.onTheEventThread(ui::whyAutonomyStartIsRefused), held, "Start, held");
@@ -225,7 +226,7 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
                 SwingUtilities.invokeAndWait(door::doClick);
                 assertTrue(Settle.until(() -> prefs.get(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, "").isEmpty(), 30000),
                     "the switch kept the folder");
-                assertTrue(syncEnded(ui), "the switch's sync did not end; log " + logTail(rig));
+                assertTrue(Settle.syncEnded(ui), "the switch's sync did not end; log " + logTail(rig));
                 assertTrue(Settle.until(() -> rig.model.getLayoutList().contains("Startpackung"), 30000),
                     "the station's layout is not shown: " + rig.model.getLayoutList());
                 assertNull(rig.model.getLayoutFolderHeld(), "the folder is still held, so the next start says so again");
@@ -233,7 +234,7 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
                 assertTrue(autonomyTipIs(ui, I18n.t("autosetup.ui.tooltipNeedsLocalLayout")), "the Autonomy menu, on"
                     + " the station's layout with nothing held, does not ask for a local copy: "
                     + ui.whyAutonomyIsUnavailable());
-                assertEquals(autonomyBody(ui).get(0), I18n.t("autosetup.ui.menuNoSetupPossible"), "the Autonomy menu,"
+                assertEquals(MainWindow.autonomyBody(ui).get(0), I18n.t("autosetup.ui.menuNoSetupPossible"), "the Autonomy menu,"
                     + " the folder let go, does not offer a layout again");
                 assertEquals(Components.onTheEventThread(ui::whyAutonomyStartIsRefused),
                     I18n.t("autosetup.ui.menuNoSetupPossible"), "Start, the folder let go");
@@ -340,8 +341,8 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
                     SwingUtilities.invokeLater(() -> ui.doSync(ui));
                     assertTrue(Components.waitFor(() -> answering.questions().stream().anyMatch(q ->
                         title.equals(q.title)), 60000), "the sync did not fail: " + answering.asked());
-                    support.AskingWindows.awaitAnswered();
-                    assertTrue(syncEnded(ui), "a sync never ended");
+                    support.Questions.awaitAnswered();
+                    assertTrue(Settle.syncEnded(ui), "a sync never ended");
                     assertTrue(answering.questions().stream().filter(q -> title.equals(q.title)).findFirst().get()
                         .alwaysOnTop, "Sync failed is not on top over a window on top");
                 }
@@ -365,26 +366,9 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
      */
     private static void startUpSyncDone(TrainControlUI ui) throws Exception
     {
-        assertTrue(syncEnded(ui), "precondition: the window's start-up sync never ended");
+        assertTrue(Settle.syncEnded(ui), "precondition: the window's start-up sync never ended");
         assertTrue(Settle.until(() -> !support.Components.onTheEventThread(ui::isAlwaysOnTop), 3000),
             "precondition: the start-up raise kept the window on top");
-    }
-
-    /** True once the sync a press posted has ended; a wait of fixed length would let a slow sync outlive its claim. */
-    static boolean syncEnded(TrainControlUI ui) throws Exception
-    {
-        // A posted sync takes the flag before this runs, in the spinner's own event loop
-        SwingUtilities.invokeAndWait(() -> { });
-
-        AtomicBoolean inFlight = (AtomicBoolean) Reflect.field(TrainControlUI.class, "syncInFlight").get(ui);
-
-        if (!Settle.until(() -> !inFlight.get(), 60000)) return false;
-
-        // The flag clears inside the event that ran the sync: the rest of that event, then what it posted (the start-up's
-        // diagram refresh, which says "no track diagram" if a claim's sync has the layouts cleared when it runs)
-        Components.drain(2);
-
-        return true;
     }
 
     /** The last lines the model logged, for a failure's message. */
@@ -399,14 +383,8 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
 
     private static final AtomicBoolean everyFileDropping = new AtomicBoolean();
 
-    /** What a claim does with the window, once its start-up sync has ended. */
-    interface OnTheWindow
-    {
-        void run(StationRig rig, TrainControlUI ui) throws Exception;
-    }
-
     /** Runs `claim` on the window of a stand-in CS3 that drops its route list while `dropping` is set. */
-    private static void withAWindowWhoseRoutesDrop(AtomicBoolean dropping, OnTheWindow claim) throws Exception
+    private static void withAWindowWhoseRoutesDrop(AtomicBoolean dropping, StationRig.OnTheWindow claim) throws Exception
     {
         BiFunction<String, Integer, byte[]> base = StandInStation.cs3("260", INFO);
 
@@ -432,7 +410,7 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
             finally
             {
                 // A sync still running when the window goes would show its popup to the next claim
-                syncEnded(ui);
+                Settle.syncEnded(ui);
                 SwingUtilities.invokeAndWait(ui::dispose);
             }
         }
@@ -493,7 +471,7 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
 
                 int routesAsked = rig.station.requests("/app/api/automatics");
 
-                assertTrue(syncEnded(ui), "the sync did not end; log " + logTail(rig));
+                assertTrue(Settle.syncEnded(ui), "the sync did not end; log " + logTail(rig));
                 assertFalse(answering.awaitAsked(4, 3000), "Close asked again: " + answering.asked());
                 assertEquals(rig.station.requests("/app/api/automatics"), routesAsked, "Close synced again");
             }
@@ -552,7 +530,7 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
     }
 
     /** Runs `claim` on the window of a stand-in CS3 whose answers are the ones in `replaced`, once its start-up sync ended. */
-    private static void withAReplaceableStation(Map<String, byte[]> replaced, OnTheWindow claim) throws Exception
+    private static void withAReplaceableStation(Map<String, byte[]> replaced, StationRig.OnTheWindow claim) throws Exception
     {
         BiFunction<String, Integer, byte[]> base = StandInStation.cs3("260", INFO);
 
@@ -569,7 +547,7 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
             finally
             {
                 // A sync still running when the window goes would show its popup to the next claim
-                syncEnded(ui);
+                Settle.syncEnded(ui);
                 SwingUtilities.invokeAndWait(ui::dispose);
             }
         }
@@ -715,24 +693,6 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
             : Reflect.field(TrainControlUI.class, "autonomyTopMenu").get(ui));
     }
 
-    /** The Autonomy menu's items as it opens: each one's text, " (gray)" when grayed, and ": " and its tooltip. */
-    static java.util.List<String> autonomyBody(TrainControlUI ui) throws Exception
-    {
-        javax.swing.JMenu menu = autonomySlot(ui);
-        return Components.onTheEventThread(() ->
-        {
-            for (javax.swing.event.MenuListener listener : menu.getMenuListeners()) listener.menuSelected(null);
-            java.util.List<String> body = new java.util.ArrayList<>();
-            for (int i = 0; i < menu.getItemCount(); i++)
-            {
-                javax.swing.JMenuItem item = menu.getItem(i);
-                if (item != null) body.add(item.getText() + (item.isEnabled() ? "" : " (gray)")
-                    + (item.getToolTipText() == null ? "" : ": " + item.getToolTipText()));
-            }
-            return body;
-        });
-    }
-
     /** The page box's item count, on the event thread. */
     private static int pagesListed(TrainControlUI ui) throws Exception
     {
@@ -777,7 +737,7 @@ public class testTheSyncSaysWhenPartOfTheDataWasNotRead
                     catch (Exception e) { return false; } }, 20000);
                 assertEquals(pagesListed(ui), rig.model.getLayoutList().size(), "the page box lists other pages; said "
                     + answering.asked());
-                assertTrue(syncEnded(ui), "Retry's sync did not end; log " + logTail(rig));
+                assertTrue(Settle.syncEnded(ui), "Retry's sync did not end; log " + logTail(rig));
                 assertFalse(answering.awaitAsked(2, 3000), "more than the failure was said: " + answering.asked());
             }
             finally

@@ -14,7 +14,9 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import support.AutonomySessionFixture;
 import support.Diagrams;
+import support.SetupPages;
 
 /**
  * A station whose name is drawn in two places is one finding, and an import or a move never captions it twice (OB-341).
@@ -304,7 +306,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
     @Test
     public void testStaleCaptionsAreNotCounted() throws Exception
     {
-        session.open(Arrays.asList(runOfTrack()));
+        session.open(Arrays.asList(SetupPages.run(null)));
 
         TileKey station = onMain(1, 1);
 
@@ -335,12 +337,12 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
     @Test
     public void testAStationThatIsNoPointIsReportedWhenItsNameIsDrawnTwice() throws Exception
     {
-        LayoutDiagram page = runOfTrack();
+        LayoutDiagram page = SetupPages.run(null);
 
         // A sensor on its own, with no track to it: marked a station, it is not a Point
         Diagrams.feedback(page, 6, 3, 7, 13);
 
-        session.open(Arrays.asList(page, secondPage()));
+        session.open(Arrays.asList(page, SetupPages.secondPage()));
 
         TileKey alone = onMain(6, 3);
         TileKey left = new TileKey("second", 1, 1);
@@ -431,7 +433,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
     @Test
     public void testTheFindingIsFiledOnThePageThatDrawsTheNameTwice() throws Exception
     {
-        session.open(Arrays.asList(runOfTrack(), secondPage()));
+        session.open(Arrays.asList(SetupPages.run(null), SetupPages.secondPage()));
 
         TileKey station = onMain(1, 1);
         TileKey thereOne = new TileKey("second", 3, 2);
@@ -467,7 +469,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
     @Test
     public void testAStationOnAPageLeftOutOfAutonomyIsNotReported() throws Exception
     {
-        session.open(Arrays.asList(runOfTrack(), secondPage()));
+        session.open(Arrays.asList(SetupPages.run(null), SetupPages.secondPage()));
 
         TileKey station = new TileKey("second", 1, 1);
 
@@ -493,7 +495,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
     @Test
     public void testAStationNamedOnItsOwnSquareAndOnAnotherPageIsDrawnOnBoth() throws Exception
     {
-        session.open(Arrays.asList(runOfTrack(), secondPage()));
+        session.open(Arrays.asList(SetupPages.run(null), SetupPages.secondPage()));
 
         TileKey station = onMain(1, 1);
         TileKey elsewhere = new TileKey("second", 3, 2);
@@ -542,7 +544,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
     @Test
     public void testOnlyAPageThatDrawsTheNameTwiceIsAnErrorAndTheFindingNamesItsSquares() throws Exception
     {
-        session.open(Arrays.asList(runOfTrack(), secondPage()));
+        session.open(Arrays.asList(SetupPages.run(null), SetupPages.secondPage()));
 
         TileKey station = onMain(1, 1);
         TileKey hereOne = onMain(1, 2);
@@ -672,7 +674,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
             // The file's setup: both stations captioned beside themselves
             AutonomySession from = new AutonomySession(exporting);
 
-            from.open(Arrays.asList(runOfTrack()));
+            from.open(Arrays.asList(SetupPages.run(null)));
             from.initialize("Evening");
             from.stations().setStation(shown, true);
             from.stations().setStation(notShown, true);
@@ -684,7 +686,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
             org.json.JSONObject bundle = from.getStore().bundles().exportBundle("Evening");
 
             // This setup: one of them captioned on its own square, as the old-file import leaves it, the other not at all
-            session.open(Arrays.asList(runOfTrack()));
+            session.open(Arrays.asList(SetupPages.run(null)));
             session.initialize("Morning");
             session.stations().setStation(shown, true);
             session.stations().setStation(notShown, true);
@@ -726,7 +728,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
         {
             AutonomySession from = new AutonomySession(exporting);
 
-            from.open(Arrays.asList(runOfTrack()));
+            from.open(Arrays.asList(SetupPages.run(null)));
             from.initialize("Evening");
             from.stations().setStation(shown, true);
             from.stations().setPointName(shown, "Hauptbahnhof");
@@ -742,7 +744,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
                 captions.put(more, "1:1,1");
             }
 
-            session.open(Arrays.asList(runOfTrack()));
+            session.open(Arrays.asList(SetupPages.run(null)));
             session.initialize("Morning");
             namedStationInSession(shown, "Hauptbahnhof");
 
@@ -774,7 +776,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
             // The file: the station beside itself on its own page, and on the other page
             AutonomySession from = new AutonomySession(exporting);
 
-            from.open(Arrays.asList(runOfTrack(), secondPage()));
+            from.open(Arrays.asList(SetupPages.run(null), SetupPages.secondPage()));
             from.initialize("Evening");
             from.stations().setStation(shown, true);
             from.stations().setPointName(shown, "Hauptbahnhof");
@@ -784,7 +786,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
             org.json.JSONObject bundle = from.getStore().bundles().exportBundle("Evening");
 
             // This setup: the station beside itself on its own page already
-            session.open(Arrays.asList(runOfTrack(), secondPage()));
+            session.open(Arrays.asList(SetupPages.run(null), SetupPages.secondPage()));
             session.initialize("Morning");
             namedStationInSession(shown, "Hauptbahnhof");
             session.captions().setCaption(new TileKey("main", 1, 3), shown);
@@ -812,7 +814,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
     @Test
     public void testShowingAStationNameOnAnotherPageAddsAndOnTheSamePageMoves() throws Exception
     {
-        session.open(Arrays.asList(runOfTrack(), secondPage()));
+        session.open(Arrays.asList(SetupPages.run(null), SetupPages.secondPage()));
 
         TileKey station = onMain(1, 1);
         TileKey beside = onMain(1, 2);
@@ -889,7 +891,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
     @Test
     public void testALegacyLabelOnAnotherPageStillCaptionsAStationShownOnItsOwnPage() throws Exception
     {
-        LayoutDiagram main = pageOnDisk();
+        LayoutDiagram main = SetupPages.run(pageFileUrl());
 
         File secondFile = new File(new File(layout, "config/gleisbilder"), "second.cs2");
 
@@ -937,9 +939,9 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
     @Test
     public void testTheOldFileImportCaptionsAStationOnlyWhereItHasNoneOnItsPage() throws Exception
     {
-        LayoutDiagram page = pageOnDisk();
+        LayoutDiagram page = SetupPages.run(pageFileUrl());
 
-        session.open(Arrays.asList(page, secondPage()));
+        session.open(Arrays.asList(page, SetupPages.secondPage()));
 
         TileKey other = onMain(1, 1);
         TileKey same = onMain(4, 1);

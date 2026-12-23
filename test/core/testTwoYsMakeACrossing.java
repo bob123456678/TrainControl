@@ -27,6 +27,7 @@ import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.Accessory.accessoryDecoderType;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
+import support.AutonomyPanel;
 import support.Diagrams;
 import support.Reflect;
 
@@ -948,7 +949,7 @@ public class testTwoYsMakeACrossing
     private static void clickOn(final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel, final TileKey square)
         throws Exception
     {
-        AutonomySessionFixture.leftClick(panel, square);
+        AutonomyPanel.click(panel, square);
     }
 
     /** Asserts that none of the squares is half of a crossing. */

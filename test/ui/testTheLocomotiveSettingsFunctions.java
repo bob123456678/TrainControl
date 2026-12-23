@@ -42,6 +42,7 @@ import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
+import support.MainWindow;
 import support.Mouse;
 import support.OwnClipboard;
 import support.SettingsWindow;
@@ -103,14 +104,14 @@ public class testTheLocomotiveSettingsFunctions
     {
         fixture.quiet();
 
-        SettingsWindow.power(ui, model, false);
+        MainWindow.power(ui, model, false);
 
         fixture.forget(NAME, FROM);
 
         loc = model.newDCCLocomotive(NAME, 3601);
         source = model.newDCCLocomotive(FROM, 3602);
 
-        SettingsWindow.showOnKeyA(ui, loc);
+        MainWindow.showOnKeyA(ui, loc);
 
         // Nothing is on the clipboard unless a claim puts it there
         Components.onTheEventThread(() ->
@@ -1288,10 +1289,10 @@ public class testTheLocomotiveSettingsFunctions
 
         SettingsWindow.closeIfOpen();
 
-        JButton keyA = SettingsWindow.key(ui, java.awt.event.KeyEvent.VK_A);
+        JButton keyA = MainWindow.key(ui, java.awt.event.KeyEvent.VK_A);
 
         // The copy target is the key's locomotive: make it the source
-        SettingsWindow.showOnKeyA(ui, source);
+        MainWindow.showOnKeyA(ui, source);
 
         Components.onTheEventThread(() ->
         {
@@ -1300,7 +1301,7 @@ public class testTheLocomotiveSettingsFunctions
             return null;
         });
 
-        SettingsWindow.showOnKeyA(ui, loc);
+        MainWindow.showOnKeyA(ui, loc);
 
         open();
 
@@ -1497,9 +1498,9 @@ public class testTheLocomotiveSettingsFunctions
 
         assertFalse(Components.onTheEventThread(copy::isEnabled), "Copy Icons is lit with nothing copied");
 
-        JButton keyA = SettingsWindow.key(ui, java.awt.event.KeyEvent.VK_A);
+        JButton keyA = MainWindow.key(ui, java.awt.event.KeyEvent.VK_A);
 
-        SettingsWindow.showOnKeyA(ui, source);
+        MainWindow.showOnKeyA(ui, source);
 
         Components.onTheEventThread(() ->
         {

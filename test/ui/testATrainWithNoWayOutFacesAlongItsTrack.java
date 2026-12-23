@@ -23,8 +23,8 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
 import support.Components;
+import support.Menus;
 import support.Reflect;
-import static support.Components.itemNamed;
 
 /**
  * The locomotive on a square no track leads out of faces a way its track runs, not east (OB-348).  Run at
@@ -745,7 +745,7 @@ public class testATrainWithNoWayOutFacesAlongItsTrack extends support.FrozenWind
 
         final String label = I18n.f("layout.ui.menuPlaceLocomotive", OUR_TRAIN);
 
-        final javax.swing.JMenuItem[] place = {support.Components.onTheEventThread(() -> itemNamed(menu, label))};
+        final javax.swing.JMenuItem[] place = {support.Components.onTheEventThread(() -> Menus.find(menu, label))};
 
         assertNotNull(place[0], "the right-click menu on TunnelLeftPark has no " + label + " item");
 

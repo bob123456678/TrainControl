@@ -11,12 +11,12 @@ import static org.testng.Assert.assertTrue;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.util.I18n;
-import static regression.testNoSetupEditDuringARun.aTrainAwayFromHome;
-import static regression.testNoSetupEditDuringARun.answeringAll;
-import static regression.testNoSetupEditDuringARun.control;
-import static regression.testNoSetupEditDuringARun.noThreadIn;
-import static regression.testNoSetupEditDuringARun.onAPoweredWindow;
-import static regression.testNoSetupEditDuringARun.press;
+import static support.StandingTrain.aTrainAwayFromHome;
+import static support.Answering.answeringAll;
+import static support.MainWindow.control;
+import static support.Settle.noThreadIn;
+import static support.SandboxedWindow.onAPoweredWindow;
+import static support.MainWindow.press;
 import support.Reflect;
 import support.Settle;
 
@@ -306,16 +306,9 @@ public class testTheRunDoorsShareOneStart
 
         SwingUtilities.invokeAndWait(() ->
         {
-            try
+            for (String name : new String[] {"startAutonomy", "gracefulStop", "executeTimetable", "timetableCapture"})
             {
-                for (String name : new String[] {"startAutonomy", "gracefulStop", "executeTimetable", "timetableCapture"})
-                {
-                    now.add(control(ui, name).isEnabled());
-                }
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
+                now.add(control(ui, name).isEnabled());
             }
         });
 

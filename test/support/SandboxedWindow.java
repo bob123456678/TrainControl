@@ -1,6 +1,11 @@
 package support;
 
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
 import javax.swing.SwingUtilities;
+import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertTrue;
+import org.testng.SkipException;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 
@@ -32,6 +37,98 @@ public final class SandboxedWindow
     private LayoutSandbox sandbox;
 
     private TrainControlUI ui;
+
+    /** What a claim does with its window: the window, or null in a cleanup when it was never built. */
+    public interface OnTheWindow
+    {
+        void run(TrainControlUI ui) throws Exception;
+    }
+
+    /** A claim on its own window over a sandboxed copy of the scenario. */
+    public static void with(String scenario, OnTheWindow claim) throws Exception
+    {
+        with(scenario, claim, ui -> { });
+    }
+
+    /** The same, with the claim's own cleanup, run before the window and the sandbox are closed whatever it does. */
+    public static void with(String scenario, OnTheWindow claim, OnTheWindow cleanup) throws Exception
+    {
+        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
+
+        final SandboxedWindow sandboxed = new SandboxedWindow();
+
+        TrainControlUI ui = null;
+
+        try
+        {
+            sandboxed.hold(LayoutSandbox.open(Scenario.folderFor(scenario))).simulated();
+
+            ui = sandboxed.hold(openSettled());
+
+            claim.run(ui);
+        }
+        finally
+        {
+            try
+            {
+                cleanup.run(ui);
+            }
+            finally
+            {
+                sandboxed.close();
+            }
+        }
+    }
+
+    /** Runs `claim` on a window of live-snapshot with the power on, a simulation's echo answering; then stops any run. */
+    public static void onAPoweredWindow(OnTheWindow claim) throws Exception
+    {
+        final boolean echoWas = MarklinControlStation.DEBUG_SIMULATE_PACKETS;
+
+        try
+        {
+            MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
+            with("live-snapshot", ui ->
+            {
+                ui.getModel().go();
+                assertTrue(Settle.until(() -> ui.getModel().getPowerState(), 5000), "precondition: the power is not on");
+                claim.run(ui);
+            }, ui ->
+            {
+                if (ui != null && ui.getModel().hasAutoLayout()) ui.getModel().getAutoLayout().stopLocomotives();
+            });
+        }
+        finally
+        {
+            MarklinControlStation.DEBUG_SIMULATE_PACKETS = echoWas;
+        }
+    }
+
+    /** The main window over the sandbox opened before this, its tiles drawn; {@link LogTap#logged} has its log from here on. */
+    public static TrainControlUI openSettled() throws Exception
+    {
+        LogTap.listen();
+
+        MarklinControlStation model = TestStation.simulatedInDebug();
+
+        final TrainControlUI[] made = new TrainControlUI[1];
+
+        SwingUtilities.invokeAndWait(() -> made[0] = new TrainControlUI());
+
+        wire(made[0], model);
+
+        final CountDownLatch settled = new CountDownLatch(1);
+
+        made[0].whenTilesSettled(() -> settled.countDown());
+
+        settled.await(30, TimeUnit.SECONDS);
+
+        for (int turn = 0; turn < 4; turn++) SwingUtilities.invokeAndWait(() -> { });
+
+        assertNotNull(made[0].getAutonomyViewerPanel(), "precondition: the window has no autonomy panel to import from");
+
+        return made[0];
+    }
 
     /** Holds the sandbox for {@link #close}, and returns it. */
     public LayoutSandbox hold(LayoutSandbox opened)

@@ -39,13 +39,13 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.file.CS2File;
 import org.traincontrol.util.I18n;
 import support.Answering;
-import support.AskingWindows;
 import support.Components;
 import support.Display;
+import support.EditorWindow;
 import support.Mouse;
 import support.Narrowed;
+import support.PageWindow;
 import support.Reflect;
-import support.RestingPointer;
 import support.Settle;
 import support.Teardown;
 
@@ -119,7 +119,7 @@ public class testTheTrackEditorByHand
             return null;
         });
 
-        AskingWindows.cancelTheEditor(editorOpen());
+        EditorWindow.cancel(editorOpen());
 
         Components.waitFor(this::editButtonIsBack, 30000);
     }
@@ -167,7 +167,7 @@ public class testTheTrackEditorByHand
 
         int was = saved().getComponent(SWITCH_X, SWITCH_Y).getOrientation();
 
-        final LayoutPopupWindow window = AskingWindows.openThePage(ui);
+        final LayoutPopupWindow window = PageWindow.open(ui);
         LayoutPopupWindow fresh = null;
 
         try
@@ -195,7 +195,7 @@ public class testTheTrackEditorByHand
             Components.drain(10);
 
             // A new window of the page, as a restart would draw it
-            fresh = AskingWindows.openThePage(ui);
+            fresh = PageWindow.open(ui);
             Components.settle();
 
             for (int[] at : new int[][] {{SWITCH_X, SWITCH_Y}, {addX, addY}})
@@ -210,8 +210,8 @@ public class testTheTrackEditorByHand
         }
         finally
         {
-            AskingWindows.closeThePage(fresh);
-            AskingWindows.closeThePage(window);
+            PageWindow.close(fresh);
+            PageWindow.close(window);
         }
     }
 
@@ -799,7 +799,7 @@ public class testTheTrackEditorByHand
         LayoutEditor editor = open();
         int was = editor.getMarklinLayout().getComponent(SWITCH_X, SWITCH_Y).getLogicalAddress();
 
-        Components.onTheEventThread(() -> { RestingPointer.on(editor, square(editor, SWITCH_X, SWITCH_Y)); return null; });
+        Components.onTheEventThread(() -> { EditorWindow.pointAt(editor, square(editor, SWITCH_X, SWITCH_Y)); return null; });
         key(editor, KeyEvent.VK_A, true);
         given("77", field -> field.dispatchEvent(new KeyEvent(field, KeyEvent.KEY_PRESSED, System.currentTimeMillis(), 0,
             KeyEvent.VK_ESCAPE, KeyEvent.CHAR_UNDEFINED)));

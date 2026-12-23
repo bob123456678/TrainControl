@@ -36,9 +36,9 @@ import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
 import support.Answering;
-import support.AskingWindows;
 import support.Components;
 import support.OwnClipboard;
+import support.Questions;
 import support.Reflect;
 import support.Scenario;
 import support.SettingsWindow;
@@ -46,8 +46,8 @@ import support.Settle;
 import support.SyncTable;
 import support.StandInStation;
 import support.StationRig;
-import static ui.testTheSyncSaysWhenPartOfTheDataWasNotRead.autonomyBody;
-import static ui.testTheSyncSaysWhenPartOfTheDataWasNotRead.syncEnded;
+import static support.MainWindow.autonomyBody;
+import static support.Settle.syncEnded;
 
 /**
  * A pressed Sync asks about locomotives the Central Station holds under another name at the same address, once, as
@@ -788,7 +788,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
                         SwingUtilities.invokeLater(sync ? () -> ui.doSync(ui) : () -> ui.locomotiveActions().deleteLoc(old, (java.awt.event.MouseEvent) null));
                         assertTrue(Components.waitFor(() -> rig.model.getLocByName(old) == null || said.size() > 1,
                             60000), "nothing was made: " + answering.asked());
-                        AskingWindows.awaitAnswered();
+                        Questions.awaitAnswered();
                         assertTrue(syncEnded(ui), "a sync never ended");
                     }
 
@@ -989,7 +989,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
                 SwingUtilities.invokeLater(() -> ui.doSync(ui));
                 assertTrue(Components.waitFor(() -> saidDone(answering), 60000), "the sync did not end: "
                     + answering.asked());
-                AskingWindows.awaitAnswered();
+                Questions.awaitAnswered();
                 assertTrue(syncEnded(ui), "a sync never ended");
                 assertNull(rig.model.getLayoutFolderHeld(), "precondition: the sync did not read the folder");
                 assertTheFoldersPageWindowsAreBack(ui, stations, "");
@@ -1126,10 +1126,10 @@ public class testTheSyncAsksAboutRenamedLocomotives
 
                 assertTrue(answering.awaitAsked(1, 30000), "precondition: the delete question was not asked");
 
-                AskingWindows.awaitAnswered();
+                Questions.awaitAnswered();
             }
 
-            support.SettingsWindow.power(ui, rig.model, true);
+            support.MainWindow.power(ui, rig.model, true);
             holder.setSpeed(40);
             rig.takeLog();
 
@@ -1772,7 +1772,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
 
                 assertTrue(synced.await(90, TimeUnit.SECONDS), "the sync never ended");
                 assertTrue(Components.waitFor(() -> saidDone(answering), 60000), "the sync did not say it was done");
-                AskingWindows.awaitAnswered();
+                Questions.awaitAnswered();
 
                 assertEquals(table.shown().size(), 1, "not asked in one table");
                 assertEquals(table.shown().get(0).rows, Collections.singletonList(STATION_NAME));
@@ -1813,7 +1813,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
             if (table != null) assertEquals(shown.get(0).rows, Collections.singletonList(name), "not its own row alone");
             assertTrue(Components.waitFor(() -> saidDone(answering), 60000), "the sync did not say it was done: "
                 + answering.asked());
-            AskingWindows.awaitAnswered();
+            Questions.awaitAnswered();
             closing = answering.asked().stream().filter(m -> m.startsWith(I18n.t("ui.infoSyncComplete"))).findFirst()
                 .orElse(null);
 
@@ -2132,7 +2132,7 @@ public class testTheSyncAsksAboutRenamedLocomotives
             assertTrue(Components.waitFor(() -> seen.test(answering), 60000), "the sync did not ask about the rename: "
                 + answering.asked());
 
-            AskingWindows.awaitAnswered();
+            Questions.awaitAnswered();
 
             assertTrue(syncEnded(ui), "a sync never ended");
 

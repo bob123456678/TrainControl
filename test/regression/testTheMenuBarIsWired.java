@@ -29,10 +29,11 @@ import org.traincontrol.gui.app.AboutPanel;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
-import support.AskingWindows;
 import support.Components;
 import support.Display;
+import support.Questions;
 import support.Reflect;
+import support.SandboxedWindow;
 
 /**
  * The main window's menu bar as the owner's answers to the menu review arrange it (
@@ -78,7 +79,7 @@ public class testTheMenuBarIsWired
 
         sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"))).simulated();
 
-        ui = sandboxed.hold(testTheImportDoorReadsAnOldFile.openTheWindow());
+        ui = sandboxed.hold(SandboxedWindow.openSettled());
     }
 
     @AfterClass(alwaysRun = true)
@@ -89,7 +90,7 @@ public class testTheMenuBarIsWired
 
         try
         {
-            AskingWindows.closeEveryDialog();
+            Questions.closeAll();
 
             if (sandboxed != null) sandboxed.close();
         }
@@ -309,7 +310,7 @@ public class testTheMenuBarIsWired
             {
                 if (!message.equals(I18n.t("ui.main.promptCentralStationAddress"))) return null;
 
-                AskingWindows.inTheQuestion(JTextField.class, field -> true, field -> shown[0] = field.getText());
+                Questions.inTheQuestion(JTextField.class, field -> true, field -> shown[0] = field.getText());
 
                 return Answering.type("192.168.1.60");
             }, 2);

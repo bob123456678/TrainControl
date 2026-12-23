@@ -84,7 +84,7 @@ public class testSeveralStationsAtOnce
 
         editor = null;
 
-        support.AskingWindows.closeEveryDialog();
+        support.Questions.closeAll();
     }
 
     @AfterClass(alwaysRun = true)
@@ -934,7 +934,7 @@ public class testSeveralStationsAtOnce
             I18n.f("autosetup.ui.stationWhichKeptSides", on(() -> session.stations().describeTile(gridded))),
             "the strip does not say which station kept its grid");
 
-        support.AskingWindows.cancelTheEditor(editor);
+        support.EditorWindow.cancel(editor);
 
         assertTrue(on(() -> new org.json.JSONObject(grid).similar(session.stations().getPointProperty(gridded, Point.TRAINS_BY_SIDE))),
             "Cancel did not put the grid back");

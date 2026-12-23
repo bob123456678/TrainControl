@@ -23,9 +23,11 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
 import support.Answering;
-import support.AskingWindows;
 import support.Components;
+import support.Menus;
 import support.Mouse;
+import support.Questions;
+import support.Railway;
 import support.Reflect;
 import support.RouteEditing;
 import support.RouteListDoors;
@@ -44,7 +46,7 @@ public class testTheEditorsDoorsAskOverThem extends support.ChangeRouteIdWindow
     @BeforeMethod
     public void openTheWindow() throws Exception
     {
-        opened(AskingWindows.openRailway("live-snapshot", null));
+        use(Railway.open("live-snapshot").withPages(5));
     }
 
     @Override
@@ -95,7 +97,7 @@ public class testTheEditorsDoorsAskOverThem extends support.ChangeRouteIdWindow
                 JPopupMenu menu = Mouse.rightClick(tile, PATIENCE_MS);
 
                 assertNotNull(menu, "the square's menu did not open");
-                Mouse.choose(AskingWindows.itemOf(menu, I18n.t("layout.ui.openInRouteEditor")));
+                Mouse.choose(Menus.item(menu, I18n.t("layout.ui.openInRouteEditor")));
                 assertTrue(Components.waitFor(() -> RouteListDoors.editorsTitled(I18n.f("route.ui.dialogEditRouteWithId",
                     called, model.getRouteId(called))) == 1, PATIENCE_MS), "Open in Route Editor opened no editor on " + called);
                 assertEquals(answering.asked().toString(), "[]", "Open in Route Editor said something over the track editor");
@@ -594,7 +596,7 @@ public class testTheEditorsDoorsAskOverThem extends support.ChangeRouteIdWindow
 
         IOException why = LayoutDiagram.getUnreadableIndex();
 
-        AskingWindows.assertSaid(said, over, said.message.equals(notLocal) ? notLocal
+        Questions.assertSaid(said, over, said.message.equals(notLocal) ? notLocal
             : I18n.f("layout.ui.errorSavingLayoutWithMessage", why.getMessage()));
     }
 

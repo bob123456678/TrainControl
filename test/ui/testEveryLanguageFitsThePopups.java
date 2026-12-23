@@ -27,11 +27,12 @@ import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
 import support.Answering;
-import support.AskingWindows;
 import support.Components;
 import support.FrozenEditor;
 import support.LanguageFit;
+import support.MainWindow;
 import support.Mouse;
+import support.Questions;
 import support.Reflect;
 import support.SettingsWindow;
 import support.StationDoors;
@@ -70,7 +71,7 @@ public class testEveryLanguageFitsThePopups
     {
         try
         {
-            AskingWindows.closeEveryDialog();
+            Questions.closeAll();
 
             if (files != null)
             {
@@ -318,12 +319,12 @@ public class testEveryLanguageFitsThePopups
                     later(() -> railway.ui.refuseWhileEditorOpen(railway.ui)), null));
                 found.addAll(popup("popup-no-link-while-editing", language, m -> null, null,
                     later(() -> linkRefused.invoke(null, railway.ui, railway.ui)), null));
-                found.addAll(popup("popup-clear-all", language, m -> Answering.press(AskingWindows.YES), null,
+                found.addAll(popup("popup-clear-all", language, m -> Answering.press(Questions.YES), null,
                     later(() -> clearAll.invoke(Reflect.get(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, panel, "bulk"))), null));
 
                 Components.settle();
 
-                found.addAll(popup("popup-discard", language, m -> Answering.press(AskingWindows.YES), null,
+                found.addAll(popup("popup-discard", language, m -> Answering.press(Questions.YES), null,
                     later(() -> cancel.invoke(editor)), asked));
 
                 assertTrue(Components.waitFor(() -> !editor.isDisplayable(), 20000), "Cancel did not close the editor");
@@ -681,7 +682,7 @@ public class testEveryLanguageFitsThePopups
         TileKey train = squareWhere(true);
         TileKey empty = squareWhere(false);
         org.traincontrol.base.Locomotive loc = railway.model.getLocByName(railway.session.lengths().trainsWhereTheyStand().get(train));
-        javax.swing.JButton key = SettingsWindow.showOnKeyA(railway.ui, loc);
+        javax.swing.JButton key = MainWindow.showOnKeyA(railway.ui, loc);
         int ceiling = Components.onTheEventThread(() -> LanguageFit.menuCeiling(railway.ui));
 
         LanguageFit.assertNothingClipped("right-click-menus", LanguageFit.everyLanguage(language ->

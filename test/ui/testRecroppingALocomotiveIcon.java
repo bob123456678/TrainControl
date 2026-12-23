@@ -36,6 +36,7 @@ import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Util;
 import support.Components;
+import support.MainWindow;
 import support.Mouse;
 import support.Reflect;
 
@@ -615,7 +616,7 @@ public class testRecroppingALocomotiveIcon
         {
             try
             {
-                JLabel picture = (JLabel) field("locIcon");
+                JLabel picture = (JLabel) MainWindow.part(ui, "locIcon");
 
                 return picture.getIcon() instanceof ImageIcon && ((ImageIcon) picture.getIcon()).getImage()
                     == Reflect.<java.awt.Image>call(TrainControlUI.class, ui, "getLocImageMaxHeight", url, LocomotiveIconActions.LOC_ICON_WIDTH, LocomotiveIconActions.LOC_ICON_HEIGHT);
@@ -625,11 +626,6 @@ public class testRecroppingALocomotiveIcon
                 throw new IllegalStateException(e);
             }
         });
-    }
-
-    private static Object field(String name) throws Exception
-    {
-        return Reflect.get(TrainControlUI.class, ui, name);
     }
 
     private static boolean isColor(int argb, Color color)

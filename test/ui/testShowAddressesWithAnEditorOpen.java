@@ -24,12 +24,14 @@ import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
-import support.AskingWindows;
 import support.Components;
+import support.EditorWindow;
+import support.MainWindow;
 import support.Mouse;
+import support.PageWindow;
+import support.Railway;
 import support.Reflect;
 import support.Settle;
-import support.WindowField;
 
 /**
  * Show Addresses (D200) with an editor open: the main window's redraws leave the page the editor edits to the editor's
@@ -51,7 +53,7 @@ public class testShowAddressesWithAnEditorOpen
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        AskingWindows.Railway opened = AskingWindows.openRailway("live-snapshot", null);
+        Railway opened = Railway.open("live-snapshot");
 
         sandbox = opened.sandbox;
         model = opened.model;
@@ -88,7 +90,7 @@ public class testShowAddressesWithAnEditorOpen
     @AfterMethod(alwaysRun = true)
     public void putItBack() throws Exception
     {
-        AskingWindows.cancelTheEditor(editorOpen());
+        EditorWindow.cancel(editorOpen());
 
         Components.waitFor(() -> editButton().isEnabled(), 30000);
         Components.onTheEventThread(() ->
@@ -158,7 +160,7 @@ public class testShowAddressesWithAnEditorOpen
     @Test(timeOut = 200000)
     public void testTheMenuReachesTheWindowOfThePageBeingEdited() throws Exception
     {
-        final LayoutPopupWindow window = AskingWindows.openThePage(ui);
+        final LayoutPopupWindow window = PageWindow.open(ui);
 
         Components.settle();
         assertEquals(addresses(window), 0, "precondition: the page window shows addresses with the menu off");
@@ -191,7 +193,7 @@ public class testShowAddressesWithAnEditorOpen
         Settle.theDiagram(ui);
         Components.settle();
 
-        final LayoutPopupWindow window = AskingWindows.openThePage(ui);
+        final LayoutPopupWindow window = PageWindow.open(ui);
 
         Components.settle();
 
@@ -231,7 +233,7 @@ public class testShowAddressesWithAnEditorOpen
         Components.select(pages(), PAGE);
         Settle.theDiagram(ui);
 
-        final LayoutPopupWindow fresh = AskingWindows.openThePage(ui);
+        final LayoutPopupWindow fresh = PageWindow.open(ui);
 
         Components.settle();
         assertEquals(addresses(fresh), shown, "a page window opened after the autonomy editor closed shows no"
@@ -266,7 +268,7 @@ public class testShowAddressesWithAnEditorOpen
     @Test(timeOut = 200000)
     public void testALinkShowsNoAddress() throws Exception
     {
-        final LayoutPopupWindow window = AskingWindows.openThePage(ui);
+        final LayoutPopupWindow window = PageWindow.open(ui);
 
         Components.settle();
         Components.press(menu());
@@ -301,12 +303,12 @@ public class testShowAddressesWithAnEditorOpen
 
     private static JComboBox<?> pages()
     {
-        return (JComboBox<?>) WindowField.of(ui, "LayoutList");
+        return (JComboBox<?>) MainWindow.part(ui, "LayoutList");
     }
 
     private static AbstractButton menu()
     {
-        return (AbstractButton) WindowField.of(ui, "menuItemShowLayoutAddresses");
+        return (AbstractButton) MainWindow.part(ui, "menuItemShowLayoutAddresses");
     }
 
     private static AbstractButton editButton()

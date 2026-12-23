@@ -16,6 +16,7 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.gui.widgets.RowIcons;
 import support.Components;
+import support.MainWindow;
 import support.SettingsWindow;
 import support.WireRecorder;
 
@@ -152,7 +153,7 @@ public class testTheFunctionsTabSwitchesFunctionsNow extends support.SettingsCla
 
         int mark = wire.mark();
 
-        Components.press(SettingsWindow.functionButton(ui, F));
+        Components.press(MainWindow.functionButton(ui, F));
 
         assertTrue(Components.waitFor(() -> wire.functionCommandsSince(mark, loc.getIntUID()).size() >= 2, WAIT),
             "the main window's button sent " + sent(mark));
@@ -296,7 +297,7 @@ public class testTheFunctionsTabSwitchesFunctionsNow extends support.SettingsCla
     @Test
     public void testALockedWindowCannotSwitchAFunction() throws Exception
     {
-        SettingsWindow.power(ui, fixture.model, true);
+        MainWindow.power(ui, fixture.model, true);
         loc.setSpeed(40);
 
         assertTrue(Components.waitFor(() -> state(F) == RowIcons.PlayState.DISABLED, WAIT),
@@ -325,7 +326,7 @@ public class testTheFunctionsTabSwitchesFunctionsNow extends support.SettingsCla
     @Test
     public void testATrainThatJustStartedCannotFireAFunction() throws Exception
     {
-        SettingsWindow.power(ui, fixture.model, true);
+        MainWindow.power(ui, fixture.model, true);
         loc.setSpeed(40);
 
         assertTrue(state(F) != RowIcons.PlayState.DISABLED, "the lock had already refreshed, so this proves nothing");

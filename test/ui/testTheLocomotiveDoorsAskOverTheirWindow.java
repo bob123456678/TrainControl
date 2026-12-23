@@ -37,9 +37,14 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
 import support.Answering;
-import support.AskingWindows;
 import support.Components;
+import support.Keys;
+import support.MainWindow;
+import support.Menus;
 import support.Mouse;
+import support.PageWindow;
+import support.Questions;
+import support.Railway;
 import support.Reflect;
 import support.SettingsWindow;
 
@@ -68,7 +73,7 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        AskingWindows.Railway opened = AskingWindows.openRailway("single-switch", null);
+        Railway opened = Railway.open("single-switch");
 
         ui = opened.ui;
 
@@ -94,7 +99,7 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
 
         assertTrue(Components.waitFor(() -> ui.getActiveLoc() == one, PATIENCE_MS), "precondition: " + ONE + " is not active");
 
-        page = AskingWindows.openThePage(ui);
+        page = PageWindow.open(ui);
     }
 
     @AfterClass(alwaysRun = true)
@@ -102,7 +107,7 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
     {
         try
         {
-            AskingWindows.closeThePage(page);
+            PageWindow.close(page);
 
             if (model != null) model.clearAutoLayout();
         }
@@ -135,8 +140,8 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
     public void putThingsBack() throws Exception
     {
         SettingsWindow.closeIfOpen();
-        AskingWindows.closeEveryDialog();
-        AskingWindows.minimize(ui, false);
+        Questions.closeAll();
+        PageWindow.minimize(ui, false);
 
         model.getAutoLayout().setStagingInProgress(false);
 
@@ -177,7 +182,7 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
     /** Presses a shortcut in this window, posted so that a question it asks cannot hold this thread. */
     private static void pressKey(Window window, int key) throws Exception
     {
-        AskingWindows.pressKey(whereKeysGo(window), key, CTRL);
+        Keys.hear(whereKeysGo(window), key, CTRL);
     }
 
     /**
@@ -195,7 +200,7 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
 
             assertNotNull(menu, "no menu opened");
 
-            Mouse.choose(AskingWindows.itemOf(menu, I18n.t("loc.ui.menuLocomotiveSettings")));
+            Mouse.choose(Menus.item(menu, I18n.t("loc.ui.menuLocomotiveSettings")));
 
             Components.waitFor(() -> SettingsWindow.showing() != null, 2000);
 
@@ -222,7 +227,7 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
 
         Locomotive loco = model.getLocByName(name);
 
-        return AskingWindows.itemOf(menu, I18n.t(loco.hasLinkedLocomotives()
+        return Menus.item(menu, I18n.t(loco.hasLinkedLocomotives()
             ? "loc.ui.menuEditMultiUnitLocomotives" : "loc.ui.menuSetAsMultiUnit"));
     }
 
@@ -233,9 +238,9 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
         {
             door.run();
 
-            Answering.Question question = AskingWindows.onlyQuestion(answering, notAsked);
+            Answering.Question question = Questions.onlyQuestion(answering, notAsked);
 
-            AskingWindows.awaitAnswered();
+            Questions.awaitAnswered();
 
             return question;
         }
@@ -274,7 +279,7 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
     /** What a door says, in a plain message, over this window. */
     private static void assertSaidBy(Runnable door, Window over, String said)
     {
-        AskingWindows.assertSaid(asked(message -> null, door, "nothing was said"), over, said);
+        Questions.assertSaid(asked(message -> null, door, "nothing was said"), over, said);
     }
 
     private static Answering.Answer cancel()
@@ -370,7 +375,7 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
 
         assertNotNull(menu, "no menu opened");
 
-        JMenuItem settings = AskingWindows.itemOf(menu, I18n.t("loc.ui.menuLocomotiveSettings"));
+        JMenuItem settings = Menus.item(menu, I18n.t("loc.ui.menuLocomotiveSettings"));
 
         boolean onTop = openedWhileRaised(database, () -> Mouse.choose(settings));
 
@@ -534,9 +539,9 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
         {
             Components.press(SettingsWindow.save());
 
-            AskingWindows.assertSaid(AskingWindows.onlyQuestion(answering, "Save said nothing"), window, said);
+            Questions.assertSaid(Questions.onlyQuestion(answering, "Save said nothing"), window, said);
 
-            AskingWindows.awaitAnswered();
+            Questions.awaitAnswered();
         }
     }
 
@@ -606,7 +611,7 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
     @Test
     public void testNeedingTwoIsSaidOverTheWindowThatAsked() throws Exception
     {
-        AskingWindows.withOnlyTheseLocomotives(model, Collections.singletonList(ONE), () ->
+        Railway.withOnlyTheseLocomotives(model, Collections.singletonList(ONE), () ->
         {
             chooseMultiUnit(ui, ONE);
 
@@ -635,7 +640,7 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
     @Test
     public void testWithTheMainWindowMinimizedMultiUnitShowsOverTheDatabase() throws Exception
     {
-        AskingWindows.minimize(ui, true);
+        PageWindow.minimize(ui, true);
 
         chooseMultiUnit(database, ONE);
 
@@ -683,7 +688,7 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
     @Test
     public void testAMovingLocomotiveOpensLockedFromEveryKey() throws Exception
     {
-        SettingsWindow.power(ui, model, true);
+        MainWindow.power(ui, model, true);
         one.setSpeed(100);
 
         try
@@ -693,7 +698,7 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
         finally
         {
             one.setSpeed(0);
-            SettingsWindow.power(ui, model, false);
+            MainWindow.power(ui, model, false);
         }
     }
 
@@ -709,7 +714,7 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
     {
         for (Window window : new Window[] {page, database, ui})
         {
-            AskingWindows.assertAsked(asked(message -> cancel(), key(window, KeyEvent.VK_F), "Control+F asked nothing"),
+            Questions.assertAsked(asked(message -> cancel(), key(window, KeyEvent.VK_F), "Control+F asked nothing"),
                 window, UIManager.getString("OptionPane.inputDialogTitle"), I18n.t("loc.ui.promptEnterLocomotiveNameToJumpTo"),
                 JOptionPane.QUESTION_MESSAGE, null, UIManager.getString("OptionPane.okButtonText"),
                 UIManager.getString("OptionPane.cancelButtonText"));
@@ -718,7 +723,7 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
         assertSame(ui.getActiveLoc(), one, "Cancel moved the active locomotive");
 
         // A jump goes to a button holding the locomotive: the other one on another button, and that one showing
-        AskingWindows.pressKey(keyboard(), KeyEvent.VK_W, 0);
+        Keys.hear(keyboard(), KeyEvent.VK_W, 0);
 
         Components.onTheEventThread(() ->
         {
@@ -754,10 +759,10 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
         Component list = inTheDatabase("MainLocList");
         Component filter = inTheDatabase("LocFilterBox");
 
-        assertSame(asked(message -> cancel(), () -> AskingWindows.pressKey(list, KeyEvent.VK_F, CTRL),
+        assertSame(asked(message -> cancel(), () -> Keys.hear(list, KeyEvent.VK_F, CTRL),
             "Control+F in the list asked nothing").owner, database, "the list's question is not the database's");
 
-        assertSame(asked(message -> cancel(), () -> AskingWindows.releaseKey(filter, KeyEvent.VK_F, CTRL),
+        assertSame(asked(message -> cancel(), () -> Keys.hearRelease(filter, KeyEvent.VK_F, CTRL),
             "Control+F in the filter box asked nothing").owner, database, "the filter box's question is not the database's");
     }
 
@@ -769,7 +774,7 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
     @Test
     public void testWithTheMainWindowMinimizedQuickFindShowsOverThePage() throws Exception
     {
-        AskingWindows.minimize(ui, true);
+        PageWindow.minimize(ui, true);
 
         assertSame(asked(message -> cancel(), key(page, KeyEvent.VK_F), "Control+F asked nothing").owner, page,
             "the question is not the page's");
@@ -852,7 +857,7 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
 
         for (Window window : new Window[] {page, database, ui})
         {
-            AskingWindows.assertAsked(asked(message -> Answering.press(no), key(window, KeyEvent.VK_DELETE),
+            Questions.assertAsked(asked(message -> Answering.press(no), key(window, KeyEvent.VK_DELETE),
                 "Control+Delete asked nothing"), window, I18n.t("layout.ui.dialogPleaseConfirm"),
                 I18n.f("ui.confirmDeleteFromDatabase", ONE), JOptionPane.PLAIN_MESSAGE, no, yes, no);
         }
@@ -900,7 +905,7 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
     @Test
     public void testAnEmptyDatabaseIsSaidOverTheWindowThatAsked() throws Exception
     {
-        AskingWindows.withOnlyTheseLocomotives(model, Collections.emptyList(), () ->
+        Railway.withOnlyTheseLocomotives(model, Collections.emptyList(), () ->
         {
             String said = I18n.t("error.noLocs");
 

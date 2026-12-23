@@ -12,16 +12,15 @@ import static org.testng.Assert.assertTrue;
 import org.testng.SkipException;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
-import static regression.testNoSetupEditDuringARun.WAITING_FOR_THE_TRAINS;
-import static regression.testNoSetupEditDuringARun.closingEveryQuestion;
-import static regression.testNoSetupEditDuringARun.showsSomethingRuns;
-import static regression.testTheImportDoorReadsAnOldFile.closeTheEditor;
+import static support.MainWindow.WAITING_FOR_THE_TRAINS;
+import static support.Answering.closingEveryQuestion;
+import static support.MainWindow.showsSomethingRuns;
+import static support.AutonomyPanel.closeTheEditor;
 import org.traincontrol.util.I18n;
-import static regression.testNoSetupEditDuringARun.control;
-import static regression.testTheImportDoorReadsAnOldFile.answeringYes;
-import static regression.testTheImportDoorReadsAnOldFile.onItsOwnWindow;
-import static regression.testTheImportDoorReadsAnOldFile.openTheWindow;
+import static support.MainWindow.control;
+import static support.Answering.answeringYes;
 import support.Reflect;
+import support.SandboxedWindow;
 
 /**
  * The Auto tab waits for the trains at both ends of a run it did not see coming: a Start that starts nothing gives it
@@ -52,7 +51,7 @@ public class testTheAutoTabWaitsForTheTrains
 
         final java.util.concurrent.atomic.AtomicBoolean going = new java.util.concurrent.atomic.AtomicBoolean(true);
 
-        onItsOwnWindow("live-snapshot", ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             // THE POWER ON, which the gate asks
             org.traincontrol.marklin.MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
@@ -185,7 +184,7 @@ public class testTheAutoTabWaitsForTheTrains
 
         final support.FastSimulation[] unpaced = new support.FastSimulation[1];
 
-        onItsOwnWindow("live-snapshot", ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             // THE POWER ON, which the gate asks
             org.traincontrol.marklin.MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
@@ -239,23 +238,16 @@ public class testTheAutoTabWaitsForTheTrains
 
             answeringYes(() ->
             {
-                try
-                {
-                    ui.sendATrainByHand(railway, chosen, sent);
+                ui.sendATrainByHand(railway, chosen, sent);
 
-                    // STRAIGHT AFTER THE CLICK, in the same event: before the route is set or the train sets off
-                    for (String name : WAITING_FOR_THE_TRAINS)
-                    {
-                        if (control(ui, name).isEnabled()) offeredAtTheClick.add(name);
-                    }
-
-                    // and Start turning, as it does whenever anything runs (OB-309)
-                    if (!showsSomethingRuns(ui)) offeredAtTheClick.add("no turning mark on Start (OB-309)");
-                }
-                catch (ReflectiveOperationException e)
+                // STRAIGHT AFTER THE CLICK, in the same event: before the route is set or the train sets off
+                for (String name : WAITING_FOR_THE_TRAINS)
                 {
-                    throw new IllegalStateException(e);
+                    if (control(ui, name).isEnabled()) offeredAtTheClick.add(name);
                 }
+
+                // and Start turning, as it does whenever anything runs (OB-309)
+                if (!showsSomethingRuns(ui)) offeredAtTheClick.add("no turning mark on Start (OB-309)");
             });
 
             until = System.currentTimeMillis() + 5000;
@@ -311,7 +303,7 @@ public class testTheAutoTabWaitsForTheTrains
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        onItsOwnWindow("live-snapshot", ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             // THE TRACK EDITOR, USED LAST
             answeringYes(() -> openEditor(ui, Boolean.FALSE));
@@ -366,7 +358,7 @@ public class testTheAutoTabWaitsForTheTrains
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        onItsOwnWindow("live-snapshot", ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             // EITHER BUTTON OFFERED WHILE AN EDITOR WINDOW IS THERE
             final List<String> offered = Collections.synchronizedList(new ArrayList<String>());
@@ -538,7 +530,7 @@ public class testTheAutoTabWaitsForTheTrains
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        onItsOwnWindow("live-snapshot", ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             answeringYes(() -> openEditor(ui, Boolean.TRUE));
 
@@ -622,7 +614,7 @@ public class testTheAutoTabWaitsForTheTrains
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        onItsOwnWindow("live-snapshot", ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             // A PAGE THE MODEL DOES NOT HAVE, chosen with the list's listeners off
             openTheEditorOnAPageChosenWithTheListenersOff(ui, "No such page (RSA29-C1)");
@@ -661,7 +653,7 @@ public class testTheAutoTabWaitsForTheTrains
         {
             sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"))).simulated();
 
-            ui[0] = sandboxed.hold(openTheWindow());
+            ui[0] = sandboxed.hold(SandboxedWindow.openSettled());
 
             // A PAGE WHOSE FIRST USE RAISES AN ERROR
             java.lang.reflect.Field db =
@@ -735,7 +727,7 @@ public class testTheAutoTabWaitsForTheTrains
 
             sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"))).simulated();
 
-            ui[0] = sandboxed.hold(openTheWindow());
+            ui[0] = sandboxed.hold(SandboxedWindow.openSettled());
 
             pages = thePages(ui[0]);
 
@@ -794,7 +786,7 @@ public class testTheAutoTabWaitsForTheTrains
         {
             sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"))).simulated();
 
-            ui[0] = sandboxed.hold(openTheWindow());
+            ui[0] = sandboxed.hold(SandboxedWindow.openSettled());
 
             answeringYes(() -> openEditor(ui[0], Boolean.FALSE));
 
@@ -890,7 +882,7 @@ public class testTheAutoTabWaitsForTheTrains
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        onItsOwnWindow("live-snapshot", ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             answeringYes(() -> openEditor(ui, Boolean.FALSE));
 
@@ -1083,7 +1075,7 @@ public class testTheAutoTabWaitsForTheTrains
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        onItsOwnWindow("live-snapshot", ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             final org.traincontrol.gui.autonomy.AutonomyOverlayToggle strip =
                 (org.traincontrol.gui.autonomy.AutonomyOverlayToggle) control(ui, "autonomyOverlayToggle");
@@ -1350,7 +1342,7 @@ public class testTheAutoTabWaitsForTheTrains
     {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
-        onItsOwnWindow("live-snapshot", ui ->
+        SandboxedWindow.with("live-snapshot", ui ->
         {
             answeringYes(() -> openEditor(ui, Boolean.TRUE));
 

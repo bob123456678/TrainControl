@@ -40,6 +40,7 @@ import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
 import support.Keys;
+import support.MainWindow;
 import support.Mouse;
 import support.OwnClipboard;
 import support.Reflect;
@@ -227,8 +228,8 @@ public class testMappingPagesAndLocomotiveDoors
     @Test
     public void testNextAndPrevTurnThePage() throws Exception
     {
-        JButton next = (JButton) field("NextLocMapping");
-        JButton prev = (JButton) field("PrevLocMapping");
+        JButton next = (JButton) MainWindow.part(ui, "NextLocMapping");
+        JButton prev = (JButton) MainWindow.part(ui, "PrevLocMapping");
 
         assertTrue(next.isEnabled(), "precondition: Next is greyed on a page that has one after it");
 
@@ -310,7 +311,7 @@ public class testMappingPagesAndLocomotiveDoors
     {
         setKey(KeyEvent.VK_D, plain);
 
-        Component container = (Component) field("LocContainer");
+        Component container = (Component) MainWindow.part(ui, "LocContainer");
 
         int tabWas = Components.onTheEventThread(() -> ((JTabbedPane) keyboard()).getSelectedIndex());
 
@@ -321,9 +322,9 @@ public class testMappingPagesAndLocomotiveDoors
             "precondition: the keys are not on screen");
 
         @SuppressWarnings("unchecked")
-        Set<Component> names = new HashSet<>(((Map<JButton, Component>) field("labelMapping")).values());
+        Set<Component> names = new HashSet<>(((Map<JButton, Component>) MainWindow.part(ui, "labelMapping")).values());
         java.util.concurrent.ThreadPoolExecutor mapping =
-            (java.util.concurrent.ThreadPoolExecutor) field("MappingRenderer");
+            (java.util.concurrent.ThreadPoolExecutor) MainWindow.part(ui, "MappingRenderer");
         List<Long> passes = new java.util.ArrayList<>();
 
         // Each paint pass: 1 when the keys' container asked for it, else how many names did
@@ -517,7 +518,7 @@ public class testMappingPagesAndLocomotiveDoors
         assertTrue(name.length() > cut, "precondition: the name is not longer than the cut");
 
         @SuppressWarnings("unchecked")
-        Map<Integer, String> names = (Map<Integer, String>) field("pageNames");
+        Map<Integer, String> names = (Map<Integer, String>) MainWindow.part(ui, "pageNames");
 
         names.put(pageP, name);
 
@@ -550,7 +551,7 @@ public class testMappingPagesAndLocomotiveDoors
     public void testRenamePageNamesThePageAndRefusesATakenName() throws Exception
     {
         @SuppressWarnings("unchecked")
-        Map<Integer, String> names = (Map<Integer, String>) field("pageNames");
+        Map<Integer, String> names = (Map<Integer, String>) MainWindow.part(ui, "pageNames");
         String prompt = I18n.f("page.ui.promptEnterPageName", pageQ);
 
         names.put(pageP, "P6 taken");
@@ -559,7 +560,7 @@ public class testMappingPagesAndLocomotiveDoors
         try
         {
             assertEquals(renamePage("  P6 yard ", 1), Arrays.asList(prompt), "Rename Page asked");
-            assertEquals(Arrays.asList(names.get(pageQ), ((JLabel) field("LocMappingNumberLabel")).getText()),
+            assertEquals(Arrays.asList(names.get(pageQ), ((JLabel) MainWindow.part(ui, "LocMappingNumberLabel")).getText()),
                 Arrays.asList("P6 yard", "P6 yard"), "the name, then the label");
 
             assertEquals(renamePage("P6 yard", 1), Arrays.asList(prompt), "its own name");
@@ -1184,7 +1185,7 @@ public class testMappingPagesAndLocomotiveDoors
     {
         // The page label, or the tab of the page showing where the preference shows page tabs instead: both carry the page
         // menu.  On the tab, not beside it: a right-click on another tab turns to that page first
-        Component label = (Component) field("LocMappingNumberLabel");
+        Component label = (Component) MainWindow.part(ui, "LocMappingNumberLabel");
 
         Components.select(label);
 
@@ -1308,24 +1309,19 @@ public class testMappingPagesAndLocomotiveDoors
 
     private static Component keyboard() throws Exception
     {
-        return (Component) field("KeyboardTab");
+        return (Component) MainWindow.part(ui, "KeyboardTab");
     }
 
     private static JTabbedPane tabs() throws Exception
     {
-        return (JTabbedPane) field("locKeyTabs");
-    }
-
-    private static Object field(String name) throws Exception
-    {
-        return Reflect.get(TrainControlUI.class, ui, name);
+        return (JTabbedPane) MainWindow.part(ui, "locKeyTabs");
     }
 
     private static Object field0(String name)
     {
         try
         {
-            return field(name);
+            return MainWindow.<Object>part(ui, name);
         }
         catch (Exception e)
         {

@@ -30,6 +30,7 @@ import support.Components;
 import support.Display;
 import support.Keys;
 import support.Reflect;
+import support.Settle;
 import support.StandInStation;
 import support.StationRig;
 
@@ -137,7 +138,7 @@ public class testCancelingASync
         try
         {
             // The window's own start-up work (its demo layout's sync) ends first, so no sync of the claim races it
-            if (window) assertTrue(testTheSyncSaysWhenPartOfTheDataWasNotRead.syncEnded((TrainControlUI)
+            if (window) assertTrue(Settle.syncEnded((TrainControlUI)
                 rig.model.getGUI()), "precondition: the window's start-up sync never ended");
             assertTrue(rig.model.syncWithCS2() >= 0, "the first sync failed: " + rig.model.getLastSyncError());
             assertFalse(rig.model.getLocList().isEmpty() || rig.model.getRouteList().isEmpty()
@@ -307,7 +308,7 @@ public class testCancelingASync
 
             try
             {
-                assertTrue(testTheSyncSaysWhenPartOfTheDataWasNotRead.syncEnded(ui), "precondition: no sync running");
+                assertTrue(Settle.syncEnded(ui), "precondition: no sync running");
                 String before = state(rig.model);
 
                 hang(LOCOS);
@@ -326,7 +327,7 @@ public class testCancelingASync
             finally
             {
                 stopHanging();
-                testTheSyncSaysWhenPartOfTheDataWasNotRead.syncEnded(ui);
+                Settle.syncEnded(ui);
                 SwingUtilities.invokeAndWait(ui::dispose);
             }
         }
@@ -347,7 +348,7 @@ public class testCancelingASync
 
             try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
             {
-                assertTrue(testTheSyncSaysWhenPartOfTheDataWasNotRead.syncEnded(ui), "precondition: no sync running");
+                assertTrue(Settle.syncEnded(ui), "precondition: no sync running");
 
                 // Connected, so Sync reads the locomotives for its rename check first, behind its own window
                 rig.model.setNetworkCommState(true);
@@ -367,7 +368,7 @@ public class testCancelingASync
                 rig.station.heldAfterHeaders = null;
                 rig.station.held.countDown();
                 rig.model.setNetworkCommState(false);
-                testTheSyncSaysWhenPartOfTheDataWasNotRead.syncEnded(ui);
+                Settle.syncEnded(ui);
                 SwingUtilities.invokeAndWait(ui::dispose);
             }
         }
@@ -410,7 +411,7 @@ public class testCancelingASync
 
             try
             {
-                assertTrue(testTheSyncSaysWhenPartOfTheDataWasNotRead.syncEnded(ui), "precondition: no sync running");
+                assertTrue(Settle.syncEnded(ui), "precondition: no sync running");
 
                 // Connected, so Sync reads the locomotives for its rename check first, behind its own window.  First,
                 // while the last sync completed: after a canceled one, the check asks the firmware before the list
@@ -426,7 +427,7 @@ public class testCancelingASync
             {
                 rig.model.setNetworkCommState(false);
                 stopHanging();
-                testTheSyncSaysWhenPartOfTheDataWasNotRead.syncEnded(ui);
+                Settle.syncEnded(ui);
                 SwingUtilities.invokeAndWait(ui::dispose);
             }
         }
@@ -815,11 +816,11 @@ public class testCancelingASync
                 support.Settle.theDiagram(ui);
                 assertTrue(inUse(rig, ui).startsWith("on 1 "), "the tab shown: " + inUse(rig, ui));
 
-                support.AskingWindows.openThePage(ui);
+                support.PageWindow.open(ui);
                 Components.settle();
                 pressTheSwitch(ui, null);
                 assertTrue(Components.waitFor(ui::isRemoteLayout, 10000), "precondition: the second switch did not run");
-                assertTrue(testTheSyncSaysWhenPartOfTheDataWasNotRead.syncEnded(ui), "the second switch never ended");
+                assertTrue(Settle.syncEnded(ui), "the second switch never ended");
                 Components.drain(3);
                 Components.settle();
 
@@ -1072,7 +1073,7 @@ public class testCancelingASync
     }
 
     /** Runs `claim` on `onARailwayWithTrains`. */
-    private static void withTrains(testTheSyncSaysWhenPartOfTheDataWasNotRead.OnTheWindow claim) throws Exception
+    private static void withTrains(StationRig.OnTheWindow claim) throws Exception
     {
         try (StationRig rig = onARailwayWithTrains())
         {
@@ -1129,7 +1130,7 @@ public class testCancelingASync
         assertTrue(Components.waitFor(() -> ui.isRemoteLayout() && !rig.model.getLayoutList().isEmpty()
             && inUse(rig, ui).endsWith(" listed " + rig.model.getLayoutList() + " windows [] tab true"), 60000),
             "the station's pages did not show: " + inUse(rig, ui) + ", popups " + popups());
-        assertTrue(testTheSyncSaysWhenPartOfTheDataWasNotRead.syncEnded(ui), "the switch's sync never ended");
+        assertTrue(Settle.syncEnded(ui), "the switch's sync never ended");
         support.Settle.theDiagram(ui);
 
         assertTrue(inUse(rig, ui).startsWith("on 1  " + rig.model.getLayoutList()), "not on the station's diagram: "
@@ -1152,11 +1153,11 @@ public class testCancelingASync
             // On the wire as a connected user is, which the Switch item asks
             Reflect.set(MarklinControlStation.class, rig.model, "simulation", false);
             rig.model.setNetworkCommState(true);
-            assertTrue(testTheSyncSaysWhenPartOfTheDataWasNotRead.syncEnded(ui), "precondition: no sync running");
+            assertTrue(Settle.syncEnded(ui), "precondition: no sync running");
             assertTrue(Components.waitFor(() -> Components.onTheEventThread(ui::getActiveDiagramConfiguration) != null
                 && !trains(rig).isEmpty(), 30000), "precondition: the frozen railway's setup is loaded, trains standing");
-            support.AskingWindows.openThePage(ui);
-            javax.swing.JTabbedPane tabs = support.WindowField.of(ui, "KeyboardTab");
+            support.PageWindow.open(ui);
+            javax.swing.JTabbedPane tabs = support.MainWindow.part(ui, "KeyboardTab");
             SwingUtilities.invokeAndWait(() -> tabs.setSelectedIndex(1));
             ui.repaintPathLabel();
             Components.settle();
@@ -1268,11 +1269,11 @@ public class testCancelingASync
         try
         {
             TrainControlUI ui = (TrainControlUI) rig.model.getGUI();
-            assertTrue(testTheSyncSaysWhenPartOfTheDataWasNotRead.syncEnded(ui), "precondition: no sync running");
+            assertTrue(Settle.syncEnded(ui), "precondition: no sync running");
             assertTrue(rig.model.syncWithCS2() >= 0, "precondition: the folder's sync failed");
             SwingUtilities.invokeAndWait(() -> Reflect.call(TrainControlUI.class, ui, "initializeTrackDiagram", false));
             Components.drain(3);
-            support.AskingWindows.openThePage(ui);
+            support.PageWindow.open(ui);
             Components.settle();
             assertFalse(rig.model.getLayoutList().isEmpty(), "precondition: the folder's pages were read");
 
@@ -1288,7 +1289,7 @@ public class testCancelingASync
     private static void closeTheWindows(TrainControlUI ui) throws Exception
     {
         stopHanging();
-        testTheSyncSaysWhenPartOfTheDataWasNotRead.syncEnded(ui);
+        Settle.syncEnded(ui);
         SwingUtilities.invokeAndWait(() ->
         {
             for (Window w : Window.getWindows()) if (w instanceof org.traincontrol.gui.layout.LayoutPopupWindow) w.dispose();
@@ -1349,7 +1350,7 @@ public class testCancelingASync
 
         SwingUtilities.invokeLater(() -> ui.doSync(ui));
         assertTrue(Components.waitFor(() -> answering.asked().size() > said, 30000), "the Sync said nothing");
-        assertTrue(testTheSyncSaysWhenPartOfTheDataWasNotRead.syncEnded(ui), "the Sync never ended");
+        assertTrue(Settle.syncEnded(ui), "the Sync never ended");
         Components.settle();
     }
 

@@ -30,11 +30,11 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
-import static regression.testTheImportDoorReadsAnOldFile.closeTheEditor;
-import static regression.testTheImportDoorReadsAnOldFile.logged;
-import static regression.testTheImportDoorReadsAnOldFile.openTheEditorFor;
-import static regression.testTheImportDoorReadsAnOldFile.openTheWindow;
+import static support.AutonomyPanel.closeTheEditor;
+import static support.LogTap.logged;
+import static support.AutonomyPanel.openTheEditorFor;
 import support.Reflect;
+import support.SandboxedWindow;
 
 /**
  * Right-clicking Return Home offers to put the trains at their homes without moving them (FR-129), after a
@@ -130,7 +130,7 @@ public class testReturnHomeRightClickPlacesTheTrainsAtHome
         {
             sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
 
-            ui = sandboxed.hold(openTheWindow());
+            ui = sandboxed.hold(SandboxedWindow.openSettled());
 
             int homes = ui.getAutonomySession().trains().homesToPlace().size();
 
@@ -207,7 +207,7 @@ public class testReturnHomeRightClickPlacesTheTrainsAtHome
         {
             sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
 
-            ui = sandboxed.hold(openTheWindow());
+            ui = sandboxed.hold(SandboxedWindow.openSettled());
 
             final MarklinControlStation model = (MarklinControlStation) ui.getModel();
             final AutonomySession session = ui.getAutonomySession();
@@ -350,7 +350,7 @@ public class testReturnHomeRightClickPlacesTheTrainsAtHome
         {
             sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
 
-            ui = sandboxed.hold(openTheWindow());
+            ui = sandboxed.hold(SandboxedWindow.openSettled());
 
             final javax.swing.JButton button = returnHomeButton(ui);
 
@@ -450,7 +450,7 @@ public class testReturnHomeRightClickPlacesTheTrainsAtHome
         {
             sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
 
-            ui = sandboxed.hold(openTheWindow());
+            ui = sandboxed.hold(SandboxedWindow.openSettled());
 
             final AutonomySession session = ui.getAutonomySession();
 
@@ -501,7 +501,7 @@ public class testReturnHomeRightClickPlacesTheTrainsAtHome
         {
             sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
 
-            ui = sandboxed.hold(openTheWindow());
+            ui = sandboxed.hold(SandboxedWindow.openSettled());
 
             final AutonomySession session = ui.getAutonomySession();
 
@@ -565,7 +565,7 @@ public class testReturnHomeRightClickPlacesTheTrainsAtHome
         {
             sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
 
-            ui = sandboxed.hold(openTheWindow());
+            ui = sandboxed.hold(SandboxedWindow.openSettled());
 
             final TrainControlUI window = ui;
             final AutonomySession session = ui.getAutonomySession();
@@ -686,7 +686,7 @@ public class testReturnHomeRightClickPlacesTheTrainsAtHome
         {
             sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
 
-            ui = sandboxed.hold(openTheWindow());
+            ui = sandboxed.hold(SandboxedWindow.openSettled());
 
             final AutonomySession session = ui.getAutonomySession();
 
@@ -770,7 +770,7 @@ public class testReturnHomeRightClickPlacesTheTrainsAtHome
         {
             sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
 
-            ui = sandboxed.hold(openTheWindow());
+            ui = sandboxed.hold(SandboxedWindow.openSettled());
 
             final TrainControlUI window = ui;
             final AutonomySession session = ui.getAutonomySession();

@@ -32,9 +32,10 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomy.JsonExportPanel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.util.I18n;
-import static regression.testTheImportDoorReadsAnOldFile.openTheWindow;
 import support.Components;
+import support.Menus;
 import support.Reflect;
+import support.SandboxedWindow;
 import support.SourceOf;
 
 /**
@@ -73,7 +74,7 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
         {
             sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
 
-            TrainControlUI ui = sandboxed.hold(openTheWindow());
+            TrainControlUI ui = sandboxed.hold(SandboxedWindow.openSettled());
 
             assertNotNull(ui.getAutonomySession(), "precondition: the window has no autonomy session");
 
@@ -95,7 +96,7 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
         {
             support.Mouse.closeMenus();
 
-            support.EditorsOpen.closeAll();
+            support.EditorWindow.closeAll();
 
             sandboxed.close();
         }
@@ -420,7 +421,7 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
 
             openTheEditor(ui);
 
-            final LayoutEditor editor = support.EditorsOpen.editorOn(PAGE);
+            final LayoutEditor editor = support.EditorWindow.editorOn(PAGE);
 
             String why = t("autosetup.ui.tooltipCloseTheEditor");
 
@@ -654,7 +655,7 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
     {
         SwingUtilities.invokeAndWait(() -> ui.openLayoutEditor(PAGE, false, null));
 
-        assertTrue(Components.waitFor(() -> support.EditorsOpen.editorOn(PAGE) != null, 20000),
+        assertTrue(Components.waitFor(() -> support.EditorWindow.editorOn(PAGE) != null, 20000),
             "precondition: the editor did not open on " + PAGE);
     }
 
@@ -704,7 +705,7 @@ public class testTheAutonomyAndRoutesMenusKeepTheirWiring
 
     private static JMenuItem itemCalled(JMenu menu, String text)
     {
-        return testTheImportDoorReadsAnOldFile.itemCalled(menu, text);
+        return Menus.find(menu, text);
     }
 
     private static JMenu menuCalled(TrainControlUI ui, String key) throws Exception

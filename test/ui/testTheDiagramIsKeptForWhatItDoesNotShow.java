@@ -37,14 +37,17 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
 import support.Answering;
-import support.AskingWindows;
 import support.Components;
+import support.MainWindow;
 import support.Narrowed;
+import support.PageWindow;
+import support.Questions;
+import support.Railway;
 import support.Reflect;
+import support.SettingsWindow;
 import support.Settle;
 import support.StandInStation;
 import support.TestStationAddress;
-import support.WindowField;
 
 /**
  * The doors that change what the track diagram does not draw keep the diagram and every cached page: following a link,
@@ -69,7 +72,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        AskingWindows.Railway opened = AskingWindows.openRailway("live-snapshot", null);
+        Railway opened = Railway.open("live-snapshot");
 
         sandbox = opened.sandbox;
         model = opened.model;
@@ -103,7 +106,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     @BeforeMethod
     public void showTheMainPage() throws Exception
     {
-        Components.select((JComboBox<?>) WindowField.of(ui, "LayoutList"), PAGE);
+        Components.select((JComboBox<?>) MainWindow.part(ui, "LayoutList"), PAGE);
 
         Settle.theDiagram(ui);
     }
@@ -134,9 +137,9 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         final String target = link.getLinkPageName();
 
         // Both pages drawn once, so both are cached
-        Components.select((JComboBox<?>) WindowField.of(ui, "LayoutList"), target);
+        Components.select((JComboBox<?>) MainWindow.part(ui, "LayoutList"), target);
         Settle.theDiagram(ui);
-        Components.select((JComboBox<?>) WindowField.of(ui, "LayoutList"), PAGE);
+        Components.select((JComboBox<?>) MainWindow.part(ui, "LayoutList"), PAGE);
         Settle.theDiagram(ui);
 
         final Component left = Components.onTheEventThread(() -> shownPage());
@@ -148,7 +151,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
 
         Settle.theDiagram(ui);
 
-        assertEquals(Components.onTheEventThread(() -> String.valueOf(((JComboBox<?>) WindowField.of(ui, "LayoutList"))
+        assertEquals(Components.onTheEventThread(() -> String.valueOf(((JComboBox<?>) MainWindow.part(ui, "LayoutList"))
             .getSelectedItem())), target, "the link did not go to " + target);
 
         assertSame(Components.onTheEventThread(() -> shownPage()), cachedTarget,
@@ -327,7 +330,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         final MarklinRoute route = (MarklinRoute) square.getRoute();
         final LayoutLabel label = labelOf(square);
 
-        Components.select((JComboBox<?>) WindowField.of(ui, "LayoutList"), "2 - Bottom");
+        Components.select((JComboBox<?>) MainWindow.part(ui, "LayoutList"), "2 - Bottom");
         Settle.theDiagram(ui);
 
         assertFalse(Components.onTheEventThread(label::isDisplayable), "precondition: " + PAGE + " is still on screen");
@@ -335,7 +338,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         // What a run does as it starts and as it ends
         route.updateTiles();
 
-        Components.select((JComboBox<?>) WindowField.of(ui, "LayoutList"), PAGE);
+        Components.select((JComboBox<?>) MainWindow.part(ui, "LayoutList"), PAGE);
         Settle.theDiagram(ui);
 
         assertSame(labelOf(square), label, "precondition: " + PAGE + " was not shown from the cache");
@@ -365,7 +368,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         {
             final Kept kept = keptNow();
 
-            try (Answering answering = Answering.start(message -> Answering.press(AskingWindows.YES)))
+            try (Answering answering = Answering.start(message -> Answering.press(Questions.YES)))
             {
                 SwingUtilities.invokeAndWait(() -> Narrowed.deleteRoute(ui.routeListPanel(), name));
             }
@@ -408,7 +411,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         final String name = train.getName();
         final String renamed = "Zq" + name.substring(2);
 
-        final LayoutPopupWindow window = AskingWindows.openThePage(ui);
+        final LayoutPopupWindow window = PageWindow.open(ui);
 
         try
         {
@@ -418,7 +421,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
             assertTrue(captionIn(window, at).contains(name.substring(0, 3)), "precondition: the page window's caption"
                 + " at " + at + " says " + captionIn(window, at));
 
-            AskingWindows.renameInSettings(ui, train, renamed);
+            SettingsWindow.renameInSettings(ui, train, renamed);
 
             assertTrue(captionIn(ui, at).contains("Zq"), "the caption at " + at + " says " + captionIn(ui, at)
                 + " after " + name + " was renamed " + renamed);
@@ -439,7 +442,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         }
         finally
         {
-            AskingWindows.renameInSettings(ui, train, name);
+            SettingsWindow.renameInSettings(ui, train, name);
 
             SwingUtilities.invokeAndWait(window::dispose);
         }
@@ -473,7 +476,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     @Test(timeOut = 180000)
     public void testAPageWindowIsRedrawnAfterASync() throws Exception
     {
-        final LayoutPopupWindow window = AskingWindows.openThePage(ui);
+        final LayoutPopupWindow window = PageWindow.open(ui);
 
         try
         {
@@ -584,10 +587,10 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
 
             assertTrue(text.contains(entry), "precondition: the index has no entry for " + RENAMED_FROM);
 
-            Components.select((JComboBox<?>) WindowField.of(ui, "LayoutList"), RENAMED_FROM);
+            Components.select((JComboBox<?>) MainWindow.part(ui, "LayoutList"), RENAMED_FROM);
             Settle.theDiagram(ui);
 
-            window = AskingWindows.openThePage(ui);
+            window = PageWindow.open(ui);
 
             assertEquals(window.getLayoutTitle(), RENAMED_FROM, "precondition: the page window does not show "
                 + RENAMED_FROM);
@@ -643,7 +646,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
 
             SwingUtilities.invokeAndWait(() -> Reflect.call(TrainControlUI.class, ui, "restoreLayoutTitles"));
 
-            window = AskingWindows.theNewPageWindow(before, "precondition: no page window was restored for "
+            window = PageWindow.opened(before, "precondition: no page window was restored for "
                 + RENAMED_FROM);
 
             assertEquals(window.getLayoutTitle(), RENAMED_FROM, "precondition: the restored window shows another page");
@@ -678,10 +681,10 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     @Test(timeOut = 180000)
     public void testAPageEditKeepsTheSizeOfAPageWindow() throws Exception
     {
-        Components.select((JComboBox<?>) WindowField.of(ui, "LayoutList"), RENAMED_FROM);
+        Components.select((JComboBox<?>) MainWindow.part(ui, "LayoutList"), RENAMED_FROM);
         Settle.theDiagram(ui);
 
-        final LayoutPopupWindow window = AskingWindows.openThePage(ui);
+        final LayoutPopupWindow window = PageWindow.open(ui);
 
         try
         {
@@ -789,7 +792,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     public void testABusyHandOverKeepsTheTrainsOnTheDiagram() throws Exception
     {
         final List<LayoutPopupWindow> windows = popUpAll();
-        final javax.swing.JButton edit = WindowField.of(ui, "editLayoutButton");
+        final javax.swing.JButton edit = MainWindow.part(ui, "editLayoutButton");
         final AtomicBoolean held = new AtomicBoolean();
         // Held where the hand-over lights Edit Layout again, after the setup's reload, until a tick has looked
         final java.beans.PropertyChangeListener busy = event ->
@@ -917,7 +920,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     @Test(timeOut = 180000)
     public void testShowAddressesDrawsEveryPageWindowAgain() throws Exception
     {
-        final javax.swing.JCheckBoxMenuItem tick = WindowField.of(ui, "menuItemShowLayoutAddresses");
+        final javax.swing.JCheckBoxMenuItem tick = MainWindow.part(ui, "menuItemShowLayoutAddresses");
         final boolean was = tick.isSelected();
         final List<LayoutPopupWindow> windows = popUpAll();
 
@@ -954,7 +957,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     @Test(timeOut = 180000)
     public void testARedrawnPageWindowLaysOutItsSquares() throws Exception
     {
-        final javax.swing.JCheckBoxMenuItem tick = WindowField.of(ui, "menuItemShowLayoutAddresses");
+        final javax.swing.JCheckBoxMenuItem tick = MainWindow.part(ui, "menuItemShowLayoutAddresses");
         final boolean was = tick.isSelected();
         final List<LayoutPopupWindow> windows = popUpAll();
 
@@ -1193,7 +1196,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
 
             model.changeRouteId(name, id);
 
-            try (Answering answering = Answering.start(message -> Answering.press(AskingWindows.YES)))
+            try (Answering answering = Answering.start(message -> Answering.press(Questions.YES)))
             {
                 SwingUtilities.invokeAndWait(() -> Narrowed.deleteRoute(ui.routeListPanel(), name));
             }
@@ -1458,7 +1461,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     @Test(timeOut = 180000)
     public void testAnArrowMeetingAPageJustRemovedLeavesTheWindowAlone() throws Exception
     {
-        final LayoutPopupWindow window = AskingWindows.openThePage(ui);
+        final LayoutPopupWindow window = PageWindow.open(ui);
         final Object store = Reflect.get(MarklinControlStation.class, model, "layoutDB");
         final AtomicBoolean gone = new AtomicBoolean();
         final List<String> logged = java.util.Collections.synchronizedList(new ArrayList<>());
@@ -1518,7 +1521,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     @Test(timeOut = 180000)
     public void testATurnedSquareDrawsItsWindowAgain() throws Exception
     {
-        final LayoutPopupWindow window = AskingWindows.openThePage(ui);
+        final LayoutPopupWindow window = PageWindow.open(ui);
 
         try
         {
@@ -1567,7 +1570,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
 
         final TileKey renamed = station;
         final String name = now.getStore().getPointName(renamed);
-        final LayoutPopupWindow window = AskingWindows.openThePage(ui);
+        final LayoutPopupWindow window = PageWindow.open(ui);
 
         try
         {
@@ -1606,14 +1609,14 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     @Test(timeOut = 180000)
     public void testAPageWindowKeepsItsAddressesThroughAReadAgain() throws Exception
     {
-        final javax.swing.JCheckBoxMenuItem tick = WindowField.of(ui, "menuItemShowLayoutAddresses");
+        final javax.swing.JCheckBoxMenuItem tick = MainWindow.part(ui, "menuItemShowLayoutAddresses");
         final boolean was = tick.isSelected();
         final Locomotive train = model.getLocByName(model.getLocList().get(0));
 
-        Components.select((JComboBox<?>) WindowField.of(ui, "LayoutList"), "2 - Bottom");
+        Components.select((JComboBox<?>) MainWindow.part(ui, "LayoutList"), "2 - Bottom");
         Settle.theDiagram(ui);
 
-        final LayoutPopupWindow window = AskingWindows.openThePage(ui);
+        final LayoutPopupWindow window = PageWindow.open(ui);
 
         showTheMainPage();
 
@@ -1654,7 +1657,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     /** Renames a page through Layouts &gt; Rename's own door, past its prompt, and waits for the pages read again. */
     private static void renamePage(String from, String to) throws Exception
     {
-        Components.select((JComboBox<?>) WindowField.of(ui, "LayoutList"), from);
+        Components.select((JComboBox<?>) MainWindow.part(ui, "LayoutList"), from);
         Settle.theDiagram(ui);
 
         final Object actions = Reflect.get(TrainControlUI.class, ui, "layoutFileActions");
@@ -1753,7 +1756,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     /** Moves a page through Move Page's own door and waits for the pages read again. */
     private static void movePage(String page, int by) throws Exception
     {
-        Components.select((JComboBox<?>) WindowField.of(ui, "LayoutList"), page);
+        Components.select((JComboBox<?>) MainWindow.part(ui, "LayoutList"), page);
         Settle.theDiagram(ui);
 
         final Object actions = Reflect.get(TrainControlUI.class, ui, "layoutFileActions");
@@ -1805,7 +1808,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     /** The page shown in its own window, kept through the track editor's hand-over (its Save or Cancel). */
     private static LayoutPopupWindow aKeptWindow() throws Exception
     {
-        final LayoutPopupWindow window = AskingWindows.openThePage(ui);
+        final LayoutPopupWindow window = PageWindow.open(ui);
         final Object grid = gridOf(window);
 
         editingComplete();
@@ -1897,7 +1900,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     @Test(timeOut = 180000)
     public void testARouteDoorWhoseSyncReadThePagesAgainDrawsTheDiagramOnce() throws Exception
     {
-        final JPanel inner = (JPanel) WindowField.of(ui, "InnerLayoutPanel");
+        final JPanel inner = (JPanel) MainWindow.part(ui, "InnerLayoutPanel");
         final AtomicInteger drawn = new AtomicInteger();
         final java.awt.event.ContainerListener counting = new java.awt.event.ContainerAdapter()
         {
@@ -2154,9 +2157,9 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     /** The diagram shown and every page cached, after another page has been drawn so there is one to keep. */
     private static Kept keptNow() throws Exception
     {
-        Components.select((JComboBox<?>) WindowField.of(ui, "LayoutList"), "2 - Bottom");
+        Components.select((JComboBox<?>) MainWindow.part(ui, "LayoutList"), "2 - Bottom");
         Settle.theDiagram(ui);
-        Components.select((JComboBox<?>) WindowField.of(ui, "LayoutList"), PAGE);
+        Components.select((JComboBox<?>) MainWindow.part(ui, "LayoutList"), PAGE);
         Settle.theDiagram(ui);
 
         Map<String, JPanel> cached = Components.onTheEventThread(() -> new HashMap<>(((Map<String, JPanel>) Reflect.get(TrainControlUI.class, ui, "layoutCache"))));
@@ -2623,12 +2626,12 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
 
     private static String cacheKey(String page) throws Exception
     {
-        return page + " " + ((JComboBox<?>) WindowField.of(ui, "SizeList")).getSelectedItem();
+        return page + " " + ((JComboBox<?>) MainWindow.part(ui, "SizeList")).getSelectedItem();
     }
 
     private static Container shownPage() throws Exception
     {
-        JPanel inner = (JPanel) WindowField.of(ui, "InnerLayoutPanel");
+        JPanel inner = (JPanel) MainWindow.part(ui, "InnerLayoutPanel");
 
         return inner.getComponentCount() == 0 ? null : (Container) inner.getComponent(0);
     }

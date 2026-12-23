@@ -1,5 +1,6 @@
 package ui;
 
+import support.MainWindow;
 import support.ProgramConstants;
 import java.awt.image.BufferedImage;
 import javax.swing.Icon;
@@ -784,7 +785,7 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
                     {
                         if (moving)
                         {
-                            SettingsWindow.power(ui, fixture.model, true);
+                            MainWindow.power(ui, fixture.model, true);
                             train.setSpeed(40);
                         }
                         else
@@ -805,7 +806,7 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
                     finally
                     {
                         train.setSpeed(0);
-                        SettingsWindow.power(ui, fixture.model, false);
+                        MainWindow.power(ui, fixture.model, false);
                         fixture.model.getAutoLayout().setStagingInProgress(false);
                     }
                 }
@@ -860,7 +861,7 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
 
                 try
                 {
-                    SettingsWindow.power(ui, fixture.model, true);
+                    MainWindow.power(ui, fixture.model, true);
                     train.setSpeed(40);
                     fixture.show(train, LocomotiveSettingsWindow.Tab.LOCOMOTIVE);
 
@@ -874,7 +875,7 @@ public class testTheLocomotiveSettingsLooks extends support.SettingsClass
                 finally
                 {
                     train.setSpeed(0);
-                    SettingsWindow.power(ui, fixture.model, false);
+                    MainWindow.power(ui, fixture.model, false);
                 }
             }
         }

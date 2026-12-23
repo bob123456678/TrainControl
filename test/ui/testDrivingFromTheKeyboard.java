@@ -1,5 +1,6 @@
 package ui;
 
+import support.MainWindow;
 import support.ProgramConstants;
 import java.awt.Component;
 import java.awt.event.InputEvent;
@@ -181,8 +182,8 @@ public class testDrivingFromTheKeyboard
     @Test
     public void testReverseAndForwardTurnTheTrain() throws Exception
     {
-        JToggleButton reverse = (JToggleButton) field("Backward");
-        JToggleButton forward = (JToggleButton) field("Forward");
+        JToggleButton reverse = (JToggleButton) MainWindow.part(ui, "Backward");
+        JToggleButton forward = (JToggleButton) MainWindow.part(ui, "Forward");
 
         int mark = wire.mark();
 
@@ -248,7 +249,7 @@ public class testDrivingFromTheKeyboard
     @Test
     public void testAFunctionButtonSwitchesItsFunction() throws Exception
     {
-        JToggleButton f1 = (JToggleButton) field("F1");
+        JToggleButton f1 = (JToggleButton) MainWindow.part(ui, "F1");
 
         assertTrue(f1.isEnabled(), "precondition: F1 is greyed for an MFX locomotive");
         assertFalse(f1.isSelected(), "precondition: F1 is shown on with every function off");
@@ -344,7 +345,7 @@ public class testDrivingFromTheKeyboard
 
         for (int digit = 0; digit <= 9; digit++)
         {
-            JButton button = (JButton) field(buttons[digit]);
+            JButton button = (JButton) MainWindow.part(ui, buttons[digit]);
 
             assertEquals(button.getText(), String.valueOf(digit), "precondition: the digit buttons are not where this expects");
 
@@ -494,7 +495,7 @@ public class testDrivingFromTheKeyboard
     @Test
     public void testTheEmergencyStopButtonStopsEveryTrain() throws Exception
     {
-        JButton stop = (JButton) field("AltEmergencyStop");
+        JButton stop = (JButton) MainWindow.part(ui, "AltEmergencyStop");
 
         assertEquals(stop.getText(), I18n.t("ui.main.enterButton"), "precondition: this is not the emergency stop");
 
@@ -530,8 +531,8 @@ public class testDrivingFromTheKeyboard
     @Test
     public void testPowerOffAndOnReachTheRailway() throws Exception
     {
-        JButton off = (JButton) field("PowerOff");
-        JButton on = (JButton) field("OnButton");
+        JButton off = (JButton) MainWindow.part(ui, "PowerOff");
+        JButton on = (JButton) MainWindow.part(ui, "OnButton");
 
         assertTrue(waitFor(off::isEnabled), "precondition: Power OFF is greyed with the power on");
 
@@ -600,7 +601,7 @@ public class testDrivingFromTheKeyboard
     @Test
     public void testTheMainSliderSetsTheSpeedWhereItIsLetGo() throws Exception
     {
-        JSlider slider = (JSlider) field("SpeedSlider");
+        JSlider slider = (JSlider) MainWindow.part(ui, "SpeedSlider");
 
         int mark = wire.mark();
 
@@ -624,7 +625,7 @@ public class testDrivingFromTheKeyboard
     @Test
     public void testADoubleRightClickOnTheMainSliderTurnsTheTrain() throws Exception
     {
-        JSlider slider = (JSlider) field("SpeedSlider");
+        JSlider slider = (JSlider) MainWindow.part(ui, "SpeedSlider");
 
         showing(slider);
 
@@ -1352,7 +1353,7 @@ public class testDrivingFromTheKeyboard
 
         assertTrue(waitFor(() -> keys.getPage() == 16), "page 32 did not land on the last tab");
         assertEquals(Components.onTheEventThread(() -> keys.numberOf(128)), "2048", "the last tab does not end at 2048");
-        assertEquals((int) (Integer) field("keyboardNumber"), 16, "the window's page is not the last tab");
+        assertEquals((int) (Integer) MainWindow.part(ui, "keyboardNumber"), 16, "the window's page is not the last tab");
 
         goToPage(1);
     }
@@ -1618,9 +1619,9 @@ public class testDrivingFromTheKeyboard
     public void testExportCountsEndsTheProtocolRowUnderTheLastKey() throws Exception
     {
         AccessoryKeyboard keys = keys();
-        JButton export = (JButton) field("exportActuationsButton");
-        JRadioButton mm2 = (JRadioButton) field("MM2");
-        java.awt.Container panel = (java.awt.Container) field("KeyboardPanel");
+        JButton export = (JButton) MainWindow.part(ui, "exportActuationsButton");
+        JRadioButton mm2 = (JRadioButton) MainWindow.part(ui, "MM2");
+        java.awt.Container panel = (java.awt.Container) MainWindow.part(ui, "KeyboardPanel");
 
         int[] at = Components.onTheEventThread(() ->
         {
@@ -1665,7 +1666,7 @@ public class testDrivingFromTheKeyboard
 
         try (Answering answering = Answering.start(message -> null).choosing(chosen))
         {
-            JButton export = (JButton) field("exportActuationsButton");
+            JButton export = (JButton) MainWindow.part(ui, "exportActuationsButton");
 
             SwingUtilities.invokeLater(export::doClick);
 
@@ -1758,7 +1759,7 @@ public class testDrivingFromTheKeyboard
         chooseProtocol(false);
 
         int address = 13;
-        javax.swing.JCheckBox box = (javax.swing.JCheckBox) field("showCountsBox");
+        javax.swing.JCheckBox box = (javax.swing.JCheckBox) MainWindow.part(ui, "showCountsBox");
         AccessoryKeyboard keys = keys();
 
         assertFalse(box.isSelected(), "Show Counts is ticked before anyone ticked it");
@@ -1867,8 +1868,8 @@ public class testDrivingFromTheKeyboard
         chooseProtocol(false);
 
         int address = 15;
-        javax.swing.JCheckBox box = (javax.swing.JCheckBox) field("showCountsBox");
-        JButton reset = (JButton) field("resetActuationsButton");
+        javax.swing.JCheckBox box = (javax.swing.JCheckBox) MainWindow.part(ui, "showCountsBox");
+        JButton reset = (JButton) MainWindow.part(ui, "resetActuationsButton");
         AccessoryKeyboard keys = keys();
 
         MarklinAccessory acc = clickedAndCounted(address);
@@ -1934,8 +1935,8 @@ public class testDrivingFromTheKeyboard
     public void testTheCountButtonsAreAsTallAsTheAppsButtons() throws Exception
     {
         int standard = (Integer) Reflect.get(org.traincontrol.gui.autonomy.AutonomyOverlayToggle.class, null, "BUTTON_HEIGHT");
-        JButton export = (JButton) field("exportActuationsButton");
-        JButton reset = (JButton) field("resetActuationsButton");
+        JButton export = (JButton) MainWindow.part(ui, "exportActuationsButton");
+        JButton reset = (JButton) MainWindow.part(ui, "resetActuationsButton");
 
         showing(export);
 
@@ -2241,13 +2242,13 @@ public class testDrivingFromTheKeyboard
 
     private static void chooseProtocol(boolean dcc) throws Exception
     {
-        Components.press((AbstractButton) field(dcc ? "DCC" : "MM2"));
+        Components.press((AbstractButton) MainWindow.part(ui, dcc ? "DCC" : "MM2"));
         Components.settle();
     }
 
     private static AccessoryKeyboard keys() throws Exception
     {
-        return (AccessoryKeyboard) field("keyboardKeys");
+        return (AccessoryKeyboard) MainWindow.part(ui, "keyboardKeys");
     }
 
     private static AccessoryKeyboard keys0()
@@ -2360,21 +2361,21 @@ public class testDrivingFromTheKeyboard
     @SuppressWarnings("unchecked")
     public void testEveryLetterAndFunctionKeepsItsOwnButtonsSliderAndLabel() throws Exception
     {
-        Map<JToggleButton, Integer> functions = (Map<JToggleButton, Integer>) field("functionMapping");
-        Map<Integer, JToggleButton> numbers = (Map<Integer, JToggleButton>) field("rFunctionMapping");
+        Map<JToggleButton, Integer> functions = (Map<JToggleButton, Integer>) MainWindow.part(ui, "functionMapping");
+        Map<Integer, JToggleButton> numbers = (Map<Integer, JToggleButton>) MainWindow.part(ui, "rFunctionMapping");
 
         assertEquals(functions.size(), 32, "the function buttons");
         assertEquals(numbers.size(), 32, "the function numbers");
 
         for (int i = 0; i < 32; i++)
         {
-            assertEquals(functions.get(field("F" + i)), Integer.valueOf(i), "F" + i + "'s number");
-            assertTrue(numbers.get(i) == field("F" + i), "function " + i + "'s button");
+            assertEquals(functions.get(MainWindow.<Object>part(ui, "F" + i)), Integer.valueOf(i), "F" + i + "'s number");
+            assertTrue(numbers.get(i) == MainWindow.part(ui, "F" + i), "function " + i + "'s button");
         }
 
-        Map<JButton, JSlider> sliders = (Map<JButton, JSlider>) field("sliderMapping");
-        Map<JSlider, JButton> keysOf = (Map<JSlider, JButton>) field("rSliderMapping");
-        Map<JButton, ?> labels = (Map<JButton, ?>) field("labelMapping");
+        Map<JButton, JSlider> sliders = (Map<JButton, JSlider>) MainWindow.part(ui, "sliderMapping");
+        Map<JSlider, JButton> keysOf = (Map<JSlider, JButton>) MainWindow.part(ui, "rSliderMapping");
+        Map<JButton, ?> labels = (Map<JButton, ?>) MainWindow.part(ui, "labelMapping");
 
         assertEquals(letters().size(), 26, "the key codes");
         assertEquals(sliders.size(), 26, "the sliders");
@@ -2383,12 +2384,12 @@ public class testDrivingFromTheKeyboard
 
         for (char c = 'A'; c <= 'Z'; c++)
         {
-            Object button = field(c + "Button");
+            Object button = MainWindow.part(ui, c + "Button");
 
             assertTrue(letters().get(KeyEvent.VK_A + c - 'A') == button, c + "'s key code");
-            assertTrue(sliders.get(button) == field(c + "Slider"), c + "'s slider");
-            assertTrue(keysOf.get(field(c + "Slider")) == button, c + "'s slider's key");
-            assertTrue(labels.get(button) == field(c + "Label"), c + "'s label");
+            assertTrue(sliders.get(button) == MainWindow.part(ui, c + "Slider"), c + "'s slider");
+            assertTrue(keysOf.get(MainWindow.<Object>part(ui, c + "Slider")) == button, c + "'s slider's key");
+            assertTrue(labels.get(button) == MainWindow.part(ui, c + "Label"), c + "'s label");
         }
 
         StringBuilder order = new StringBuilder();
@@ -2403,7 +2404,7 @@ public class testDrivingFromTheKeyboard
     {
         for (char c = 'A'; c <= 'Z'; c++)
         {
-            if (field(c + "Button") == key) return c - 'A';
+            if (MainWindow.<Object>part(ui, c + "Button") == key) return c - 'A';
         }
 
         return -1;
@@ -2415,21 +2416,16 @@ public class testDrivingFromTheKeyboard
         return (Component) field0("KeyboardTab");
     }
 
-    private static Object field(String name) throws Exception
-    {
-        return Reflect.get(TrainControlUI.class, ui, name);
-    }
-
     @SuppressWarnings("unchecked")
     private static Map<Integer, JButton> letters() throws Exception
     {
-        return (Map<Integer, JButton>) field("buttonMapping");
+        return (Map<Integer, JButton>) MainWindow.part(ui, "buttonMapping");
     }
 
     @SuppressWarnings("unchecked")
     private static JSlider sliderOf(int key) throws Exception
     {
-        return ((Map<JButton, JSlider>) field("sliderMapping")).get(letters().get(key));
+        return ((Map<JButton, JSlider>) MainWindow.part(ui, "sliderMapping")).get(letters().get(key));
     }
 
     /** Puts a locomotive on a letter of the page showing, as the selector does once the letter is chosen. */
@@ -2465,7 +2461,7 @@ public class testDrivingFromTheKeyboard
     {
         try
         {
-            return field(name);
+            return MainWindow.<Object>part(ui, name);
         }
         catch (Exception e)
         {

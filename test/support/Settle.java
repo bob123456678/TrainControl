@@ -1,8 +1,12 @@
 package support;
 
+import java.util.Arrays;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.function.BooleanSupplier;
+import javax.swing.SwingUtilities;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.base.Locomotive;
+import org.traincontrol.gui.TrainControlUI;
 
 /**
  * A simulated run waited out by the railway's own state, never by a sleep of a guessed length.
@@ -121,5 +125,29 @@ public final class Settle
     public static boolean until(BooleanSupplier condition, long atMostMs)
     {
         return Components.waitFor(condition, atMostMs) || condition.getAsBoolean();
+    }
+
+    /** True once the sync a press posted has ended; a wait of fixed length would let a slow sync outlive its claim. */
+    public static boolean syncEnded(TrainControlUI ui) throws Exception
+    {
+        // A posted sync takes the flag before this runs, in the spinner's own event loop
+        SwingUtilities.invokeAndWait(() -> { });
+
+        AtomicBoolean inFlight = MainWindow.part(ui, "syncInFlight");
+
+        if (!until(() -> !inFlight.get(), 60000)) return false;
+
+        // The flag clears inside the event that ran the sync: the rest of that event, then what it posted (the start-up's
+        // diagram refresh, which says "no track diagram" if a claim's sync has the layouts cleared when it runs)
+        Components.drain(2);
+
+        return true;
+    }
+
+    /** Whether no thread is inside `method`. */
+    public static boolean noThreadIn(String method)
+    {
+        return Thread.getAllStackTraces().values().stream().noneMatch(trace -> Arrays.stream(trace)
+            .anyMatch(f -> f.getMethodName().contains(method)));
     }
 }

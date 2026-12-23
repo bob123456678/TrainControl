@@ -16,7 +16,6 @@ import java.util.TreeMap;
 import java.util.logging.Handler;
 import java.util.logging.Logger;
 import java.util.zip.ZipEntry;
-import java.util.zip.ZipFile;
 import java.util.zip.ZipOutputStream;
 import javax.swing.AbstractButton;
 import javax.swing.SwingUtilities;
@@ -31,7 +30,6 @@ import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
-import org.traincontrol.automation.Point;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.RouteCommand;
 import org.traincontrol.gui.TrainControlUI;
@@ -44,7 +42,9 @@ import org.traincontrol.util.I18n;
 import org.traincontrol.util.Util;
 import support.Answering;
 import support.Components;
+import support.DiskState;
 import support.Reflect;
+import support.StandingTrain;
 
 /**
  * File &gt; Restore from Backup puts back what Backup TrainControl Data wrote, keeps a backup of the data it replaces,
@@ -182,7 +182,7 @@ public class testRestoreFromBackup
     {
         File archive = backUp();
 
-        Map<String, byte[]> held = entriesOf(archive);
+        Map<String, byte[]> held = DiskState.entriesOf(archive);
 
         File pages = new File(sandbox.getFolder(), "config/gleisbilder");
         File added = new File(pages, "FR-124 added since.cs2");
@@ -208,7 +208,7 @@ public class testRestoreFromBackup
 
         assertRestored(held);
 
-        Map<String, byte[]> before = entriesOf(shadow);
+        Map<String, byte[]> before = DiskState.entriesOf(shadow);
 
         String layout = sandbox.getFolder().getName();
 
@@ -313,7 +313,7 @@ public class testRestoreFromBackup
         made.add(taken);
         backupsBefore.add(taken.getName());
 
-        Map<String, byte[]> held = entriesOf(taken);
+        Map<String, byte[]> held = DiskState.entriesOf(taken);
 
         Map<String, byte[]> elsewhere = new TreeMap<>();
 
@@ -476,93 +476,16 @@ public class testRestoreFromBackup
     {
         File archive = backUp();
 
-        String[] where = leaveATrainWhereARunWould(model, ui, RUN_TRAIN);
+        String[] where = StandingTrain.leaveATrainWhereARunWould(model, ui, RUN_TRAIN);
 
         restore(archive, I18n.t("ui.restoreButton"), 2, 1000);
 
         assertTrue(closed(() -> guard.exits().contains(0)), "TrainControl did not close after the"
             + " restore");
 
-        assertEquals(trainOn(entriesOf(newBeforeRestore()), sandbox.getFolder().getName(), where), RUN_TRAIN, "the"
+        assertEquals(DiskState.trainOn(DiskState.entriesOf(newBeforeRestore()), sandbox.getFolder().getName(), where), RUN_TRAIN, "the"
             + " backup taken before the restore does not have " + RUN_TRAIN + " on " + where[1] + ", where the run left"
             + " it");
-    }
-
-    /**
-     * Leaves a new train where a stopped run would, on a free station the setup does not name it on; answers {the
-     * configuration, the square}.
-     */
-    static String[] leaveATrainWhereARunWould(MarklinControlStation model, TrainControlUI ui, String train)
-        throws Exception
-    {
-        final String active = ui.getAutonomySession() == null ? null
-            : ui.getAutonomySession().getStore().getActiveConfiguration();
-
-        assertNotNull(active, "precondition: the test layout's setup has no active configuration");
-
-        SwingUtilities.invokeAndWait(() -> ui.getAutonomyViewerPanel().load(active, false));
-
-        assertTrue(Components.waitFor(() -> Components.onTheEventThread(ui::getActiveDiagramConfiguration) != null,
-            30000), "precondition: the configuration " + active + " did not load");
-
-        Components.settle();
-
-        model.newMM2Locomotive(train, 78);
-
-        final String[] square = new String[1];
-
-        SwingUtilities.invokeAndWait(() ->
-        {
-            Layout running = model.getAutoLayout();
-
-            for (Point point : running.getPoints())
-            {
-                if (point.isDestination() && !point.isOccupied())
-                {
-                    point.setLocomotive(model.getLocByName(train));
-
-                    square[0] = String.valueOf(ui.getAutonomySession().stations().tileForPointName(point.getName()));
-
-                    break;
-                }
-            }
-        });
-
-        assertNotNull(square[0], "precondition: the running layout has no free station to leave a train on");
-
-        assertFalse(model.getAutoLayout().isRunning(), "precondition: the railway is not at rest");
-
-        return new String[] {active, square[0]};
-    }
-
-    /** Takes a train `leaveATrainWhereARunWould` left off the railway and out of the database. */
-    static void takeTheTrainAway(MarklinControlStation model, String train) throws Exception
-    {
-        SwingUtilities.invokeAndWait(() ->
-        {
-            for (Point point : model.getAutoLayout().getPoints())
-            {
-                if (point.isOccupied() && train.equals(point.getCurrentLocomotive().getName())) point.setLocomotive(null);
-            }
-        });
-
-        model.deleteLoc(train);
-    }
-
-    /** The train an archive's setup names on the square `leaveATrainWhereARunWould` answered, or null. */
-    static String trainOn(Map<String, byte[]> archive, String layout, String[] where)
-    {
-        String setup = layout + "/config/autonomy/configuration-" + where[0] + ".json";
-
-        assertNotNull(archive.get(setup), "the archive has no " + setup + ": " + archive.keySet());
-
-        org.json.JSONObject points = new org.json.JSONObject(new String(archive.get(setup), StandardCharsets.UTF_8))
-            .getJSONObject("points");
-
-        org.json.JSONObject loc = points.optJSONObject(where[1]) == null ? null
-            : points.getJSONObject(where[1]).optJSONObject("loc");
-
-        return loc == null ? null : loc.optString("name");
     }
 
     /**
@@ -738,7 +661,7 @@ public class testRestoreFromBackup
         File archive = backUp();
 
         // Read now: a backup taken in the same second, as the restore's own can be, is written under its name
-        Map<String, byte[]> held = entriesOf(archive);
+        Map<String, byte[]> held = DiskState.entriesOf(archive);
 
         String page = sandbox.getFolder().getName() + "/config/gleisbild.cs2";
 
@@ -782,7 +705,7 @@ public class testRestoreFromBackup
     {
         Map<String, byte[]> elsewhere = new TreeMap<>();
 
-        for (Map.Entry<String, byte[]> entry : entriesOf(backUp()).entrySet())
+        for (Map.Entry<String, byte[]> entry : DiskState.entriesOf(backUp()).entrySet())
         {
             elsewhere.put(entry.getKey().replace(layout + "/config/", OTHER_LAYOUT + "/config/"), entry.getValue());
         }
@@ -928,7 +851,7 @@ public class testRestoreFromBackup
         Process made = new ProcessBuilder("cmd", "/c", "mklink", "/J", link.toString(), target.toString())
             .redirectErrorStream(true).start();
 
-        String said = new String(toBytes(made.getInputStream()), StandardCharsets.UTF_8);
+        String said = new String(DiskState.toBytes(made.getInputStream()), StandardCharsets.UTF_8);
 
         return made.waitFor() == 0 ? null : said;
     }
@@ -1076,7 +999,7 @@ public class testRestoreFromBackup
         assertTrue(asked.get(1).contains(I18n.t("ui.main.toolbar.headingCentralStationLayout") + ": "), "the backup does"
             + " not say the Central Station's layout is not in it: " + asked);
 
-        assertFalse(entriesOf(theNewArchive()).keySet().stream().anyMatch(name -> name.startsWith("central-station-layout")),
+        assertFalse(DiskState.entriesOf(theNewArchive()).keySet().stream().anyMatch(name -> name.startsWith("central-station-layout")),
             "the archive holds a Central Station layout that was never fetched");
     }
 
@@ -1140,7 +1063,7 @@ public class testRestoreFromBackup
 
         try
         {
-            Map<String, byte[]> entries = entriesOf(backUp());
+            Map<String, byte[]> entries = DiskState.entriesOf(backUp());
 
             entries.put(Util.LOC_ICON_FOLDER + "/sub/crop.png", new byte[] {1});
 
@@ -1284,7 +1207,7 @@ public class testRestoreFromBackup
             + " is not in it: " + said);
         assertFalse(said.contains(lastSavedLead()) || said.contains("Exception") || said.contains(":" + File.separator),
             "the backup says the file is in it as last saved, or names a path or an exception: " + said);
-        assertFalse(entriesOf(theNewArchive()).containsKey(MarklinControlStation.DATA_FILE_NAME), "precondition: the"
+        assertFalse(DiskState.entriesOf(theNewArchive()).containsKey(MarklinControlStation.DATA_FILE_NAME), "precondition: the"
             + " archive has the locked file after all");
     }
 
@@ -1378,7 +1301,7 @@ public class testRestoreFromBackup
         assertTrue(said.contains(lastSavedLead()) && !said.contains(I18n.f("ui.backupNotSavedOrCopied",
             MarklinControlStation.DATA_FILE_NAME, I18n.t("ui.reasonInUse"))), "the backup does not say it has "
             + MarklinControlStation.DATA_FILE_NAME + " as last saved: " + said);
-        assertTrue(entriesOf(theNewArchive()).containsKey(MarklinControlStation.DATA_FILE_NAME), "the archive lacks the"
+        assertTrue(DiskState.entriesOf(theNewArchive()).containsKey(MarklinControlStation.DATA_FILE_NAME), "the archive lacks the"
             + " held file it could read");
     }
 
@@ -1676,7 +1599,7 @@ public class testRestoreFromBackup
 
                 // These come from the working directory, where a restore would write them back: a checkout that holds
                 // them (the main one can) skips rather than risk them
-                for (String entry : entriesOf(archive).keySet())
+                for (String entry : DiskState.entriesOf(archive).keySet())
                 {
                     if (entry.startsWith(Util.LOC_ICON_FOLDER + "/") || entry.equals(BackupAction.AUTONOMY_FILE_NAME))
                     {
@@ -1763,35 +1686,6 @@ public class testRestoreFromBackup
     {
         if (value == null) TrainControlUI.getPrefs().remove(key);
         else TrainControlUI.getPrefs().put(key, value);
-    }
-
-    static Map<String, byte[]> entriesOf(File archive) throws Exception
-    {
-        Map<String, byte[]> held = new TreeMap<>();
-
-        try (ZipFile zip = new ZipFile(archive))
-        {
-            for (ZipEntry entry : Collections.list(zip.entries()))
-            {
-                if (!entry.isDirectory()) held.put(entry.getName(), toBytes(zip.getInputStream(entry)));
-            }
-        }
-
-        return held;
-    }
-
-    private static byte[] toBytes(java.io.InputStream in) throws Exception
-    {
-        try (java.io.InputStream from = in)
-        {
-            java.io.ByteArrayOutputStream out = new java.io.ByteArrayOutputStream();
-
-            byte[] buffer = new byte[8192];
-
-            for (int n; (n = from.read(buffer)) > 0; ) out.write(buffer, 0, n);
-
-            return out.toByteArray();
-        }
     }
 
     private static void writeZip(File zip, Map<String, byte[]> entries) throws Exception

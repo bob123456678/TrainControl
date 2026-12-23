@@ -25,9 +25,12 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
 import support.Answering;
-import support.AskingWindows;
 import support.Components;
+import support.MainWindow;
 import support.Mouse;
+import support.PageWindow;
+import support.Questions;
+import support.Railway;
 
 /**
  * A left click on a turnout or signal asks its questions over the window it was clicked in (OB-324): real clicks on a
@@ -72,7 +75,7 @@ public class testAPageWindowsSquaresAskOverIt
     public static void setUpClass() throws Exception
     {
         // A signal past the branch's buffer stop and a route tile, in the sandbox's copy only: the scenario has neither
-        AskingWindows.Railway railway = AskingWindows.openRailway("single-switch", folder ->
+        Railway railway = Railway.open("single-switch", folder ->
         {
             try
             {
@@ -96,7 +99,7 @@ public class testAPageWindowsSquaresAskOverIt
 
         MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
 
-        assertTrue(Components.waitFor(() -> AskingWindows.tileIn(ui, ui, TURNOUT) != null, PATIENCE_MS),
+        assertTrue(Components.waitFor(() -> MainWindow.tileIn(ui, ui, TURNOUT) != null, PATIENCE_MS),
             "the main window's diagram does not show the turnout");
     }
 
@@ -120,19 +123,19 @@ public class testAPageWindowsSquaresAskOverIt
     @BeforeMethod
     public void openThePage() throws Exception
     {
-        page = AskingWindows.openThePage(ui);
+        page = PageWindow.open(ui);
 
-        AskingWindows.awaitTileIn(ui, page, TURNOUT);
-        AskingWindows.awaitTileIn(ui, page, SIGNAL);
+        MainWindow.awaitTileIn(ui, page, TURNOUT);
+        MainWindow.awaitTileIn(ui, page, SIGNAL);
     }
 
     /** Power on, autonomy stopped, no train at the platform, nothing left open, the main window back up. */
     @AfterMethod(alwaysRun = true)
     public void putTheRailwayBack() throws Exception
     {
-        AskingWindows.closeEveryDialog();
-        AskingWindows.minimize(ui, false);
-        AskingWindows.closeThePage(page);
+        Questions.closeAll();
+        PageWindow.minimize(ui, false);
+        PageWindow.close(page);
 
         Layout layout = model.getAutoLayoutIfLoaded();
 
@@ -161,7 +164,7 @@ public class testAPageWindowsSquaresAskOverIt
     {
         String first = I18n.t("layout.ui.optionTurnPowerOnAndProceed");
 
-        AskingWindows.assertAsked(question, over, I18n.t("layout.ui.dialogPleaseConfirm"),
+        Questions.assertAsked(question, over, I18n.t("layout.ui.dialogPleaseConfirm"),
             I18n.t("layout.ui.confirmAccessorySwitchPowerOff"), JOptionPane.QUESTION_MESSAGE, first, first,
             I18n.t("layout.ui.optionProceed"), I18n.t("ui.cancel"));
     }
@@ -170,7 +173,7 @@ public class testAPageWindowsSquaresAskOverIt
     {
         powerOff();
 
-        return AskingWindows.tileIn(ui, page, TURNOUT).getComponent().getAccessory();
+        return MainWindow.tileIn(ui, page, TURNOUT).getComponent().getAccessory();
     }
 
     /** Clicks the square, answers with this button, and reads the question against the power question's shape. */
@@ -180,7 +183,7 @@ public class testAPageWindowsSquaresAskOverIt
         {
             Mouse.click(square);
 
-            assertIsThePowerQuestion(AskingWindows.onlyQuestion(answering, "a click with the power off asked nothing"), over);
+            assertIsThePowerQuestion(Questions.onlyQuestion(answering, "a click with the power off asked nothing"), over);
         }
 
         Components.settle();
@@ -197,7 +200,7 @@ public class testAPageWindowsSquaresAskOverIt
     {
         boolean was = turnoutWithThePowerOff().isSwitched();
 
-        assertThePowerQuestion(AskingWindows.tileIn(ui, page, TURNOUT), page, I18n.t("ui.cancel"));
+        assertThePowerQuestion(MainWindow.tileIn(ui, page, TURNOUT), page, I18n.t("ui.cancel"));
 
         switchingHasFinished();
 
@@ -218,7 +221,7 @@ public class testAPageWindowsSquaresAskOverIt
 
         boolean was = turnout.isSwitched();
 
-        assertThePowerQuestion(AskingWindows.tileIn(ui, page, TURNOUT), page, I18n.t("layout.ui.optionProceed"));
+        assertThePowerQuestion(MainWindow.tileIn(ui, page, TURNOUT), page, I18n.t("layout.ui.optionProceed"));
 
         assertTrue(Components.waitFor(() -> turnout.isSwitched() != was, PATIENCE_MS), "Proceed did not throw it");
 
@@ -236,7 +239,7 @@ public class testAPageWindowsSquaresAskOverIt
     {
         powerOff();
 
-        assertThePowerQuestion(AskingWindows.awaitTileIn(ui, ui, TURNOUT), ui, I18n.t("ui.cancel"));
+        assertThePowerQuestion(MainWindow.awaitTileIn(ui, ui, TURNOUT), ui, I18n.t("ui.cancel"));
     }
 
     /**
@@ -250,9 +253,9 @@ public class testAPageWindowsSquaresAskOverIt
     {
         powerOff();
 
-        AskingWindows.minimize(ui, true);
+        PageWindow.minimize(ui, true);
 
-        assertThePowerQuestion(AskingWindows.tileIn(ui, page, TURNOUT), page, I18n.t("ui.cancel"));
+        assertThePowerQuestion(MainWindow.tileIn(ui, page, TURNOUT), page, I18n.t("ui.cancel"));
     }
 
     /**
@@ -279,9 +282,9 @@ public class testAPageWindowsSquaresAskOverIt
 
             try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.cancel"))))
             {
-                Mouse.click(AskingWindows.tileIn(ui, page, TURNOUT));
+                Mouse.click(MainWindow.tileIn(ui, page, TURNOUT));
 
-                Answering.Question question = AskingWindows.onlyQuestion(answering, "nothing was asked");
+                Answering.Question question = Questions.onlyQuestion(answering, "nothing was asked");
 
                 assertSame(question.owner, page, "the question is not the page's");
                 assertTrue(question.alwaysOnTop, "the question is under an always-on-top page");
@@ -310,7 +313,7 @@ public class testAPageWindowsSquaresAskOverIt
     {
         powerOff();
 
-        Accessory turnout = AskingWindows.tileIn(ui, page, TURNOUT).getComponent().getAccessory();
+        Accessory turnout = MainWindow.tileIn(ui, page, TURNOUT).getComponent().getAccessory();
 
         boolean was = turnout.isSwitched();
 
@@ -322,9 +325,9 @@ public class testAPageWindowsSquaresAskOverIt
 
         try
         {
-            Mouse.click(AskingWindows.tileIn(ui, page, TURNOUT));
+            Mouse.click(MainWindow.tileIn(ui, page, TURNOUT));
 
-            AskingWindows.assertClosingTakesTheQuestion(page);
+            Questions.assertClosingTakesTheQuestion(page);
 
             switchingHasFinished();
         }
@@ -348,7 +351,7 @@ public class testAPageWindowsSquaresAskOverIt
     {
         powerOff();
 
-        final LayoutLabel square = AskingWindows.tileIn(ui, page, TURNOUT);
+        final LayoutLabel square = MainWindow.tileIn(ui, page, TURNOUT);
 
         try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.cancel"))))
         {
@@ -363,7 +366,7 @@ public class testAPageWindowsSquaresAskOverIt
                 page.setVisible(false);
             });
 
-            assertIsThePowerQuestion(AskingWindows.onlyQuestion(answering, "nothing was asked"), ui);
+            assertIsThePowerQuestion(Questions.onlyQuestion(answering, "nothing was asked"), ui);
         }
     }
 
@@ -377,13 +380,13 @@ public class testAPageWindowsSquaresAskOverIt
     {
         powerOff();
 
-        final LayoutLabel square = AskingWindows.tileIn(ui, page, TURNOUT);
+        final LayoutLabel square = MainWindow.tileIn(ui, page, TURNOUT);
 
         try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.cancel"))))
         {
             clickThen(square, () -> page.setExtendedState(page.getExtendedState() | java.awt.Frame.ICONIFIED));
 
-            Answering.Question question = AskingWindows.onlyQuestion(answering, "nothing was asked");
+            Answering.Question question = Questions.onlyQuestion(answering, "nothing was asked");
 
             assertSame(question.owner, ui, "the question hangs off a minimized page, which hides it");
         }
@@ -392,7 +395,7 @@ public class testAPageWindowsSquaresAskOverIt
     /** A signal protecting a platform a train stands at, with autonomy running and nobody to run. */
     private static Accessory protectingTheOccupiedPlatform() throws Exception
     {
-        Accessory signal = AskingWindows.tileIn(ui, page, SIGNAL).getComponent().getAccessory();
+        Accessory signal = MainWindow.tileIn(ui, page, SIGNAL).getComponent().getAccessory();
 
         assertNotNull(signal, "the added signal has no accessory");
 
@@ -420,9 +423,9 @@ public class testAPageWindowsSquaresAskOverIt
     {
         try (Answering answering = Answering.start(message -> Answering.press(answer)))
         {
-            Mouse.click(AskingWindows.tileIn(ui, over, SIGNAL));
+            Mouse.click(MainWindow.tileIn(ui, over, SIGNAL));
 
-            AskingWindows.assertAsked(AskingWindows.onlyQuestion(answering, "nothing was asked before clearing it"), over,
+            Questions.assertAsked(Questions.onlyQuestion(answering, "nothing was asked before clearing it"), over,
                 I18n.t("layout.ui.dialogPleaseConfirm"), I18n.t("layout.ui.confirmAccessoryProtecting"),
                 JOptionPane.QUESTION_MESSAGE, I18n.t("ui.ok"), I18n.t("ui.ok"), I18n.t("ui.cancel"));
         }
@@ -537,7 +540,7 @@ public class testAPageWindowsSquaresAskOverIt
      */
     private static Accessory aRouteMeetsTheProtectionOnItsWay(java.awt.Window over, String answer) throws Exception
     {
-        Accessory signal = AskingWindows.tileIn(ui, page, SIGNAL).getComponent().getAccessory();
+        Accessory signal = MainWindow.tileIn(ui, page, SIGNAL).getComponent().getAccessory();
 
         Layout layout = model.getAutoLayout();
 
@@ -551,7 +554,7 @@ public class testAPageWindowsSquaresAskOverIt
 
         assertTrue(model.isAutonomyRunning(), "precondition: autonomy is running");
 
-        RouteCommand first = commandFor(AskingWindows.tileIn(ui, page, TURNOUT).getComponent().getAccessory());
+        RouteCommand first = commandFor(MainWindow.tileIn(ui, page, TURNOUT).getComponent().getAccessory());
 
         first.setDelay(3000);
 
@@ -559,13 +562,13 @@ public class testAPageWindowsSquaresAskOverIt
 
         try (Answering answering = Answering.start(message -> Answering.press(answer)))
         {
-            Mouse.click(AskingWindows.awaitTileIn(ui, over, ROUTE_TILE));
+            Mouse.click(MainWindow.awaitTileIn(ui, over, ROUTE_TILE));
 
             assertTrue(Components.waitFor(() -> model.getRoute(ROUTE).isExecuting(), PATIENCE_MS), "the route did not start");
 
             platform.setLocomotive(model.getLocByName(model.getLocList().get(0)));
 
-            AskingWindows.assertAsked(AskingWindows.onlyQuestion(answering, "nothing was asked on the route's way"), over,
+            Questions.assertAsked(Questions.onlyQuestion(answering, "nothing was asked on the route's way"), over,
                 I18n.t("layout.ui.dialogPleaseConfirm"),
                 I18n.f("layout.ui.confirmRouteProtectingSignal", ROUTE, signal.getName()),
                 JOptionPane.QUESTION_MESSAGE, I18n.t("ui.cancel"), I18n.t("ui.ok"), I18n.t("ui.cancel"));
@@ -614,7 +617,7 @@ public class testAPageWindowsSquaresAskOverIt
     @Test
     public void testWithTheMainWindowMinimizedARoutesQuestionShowsOverThePage() throws Exception
     {
-        AskingWindows.minimize(ui, true);
+        PageWindow.minimize(ui, true);
 
         aRouteMeetsTheProtectionOnItsWay(page, I18n.t("ui.cancel"));
     }
@@ -642,7 +645,7 @@ public class testAPageWindowsSquaresAskOverIt
     {
         aRouteOverTheProtection();
 
-        final LayoutLabel tile = AskingWindows.awaitTileIn(ui, page, ROUTE_TILE);
+        final LayoutLabel tile = MainWindow.awaitTileIn(ui, page, ROUTE_TILE);
 
         try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.cancel"))))
         {
@@ -655,7 +658,7 @@ public class testAPageWindowsSquaresAskOverIt
                 page.setVisible(false);
             }));
 
-            assertSame(AskingWindows.onlyQuestion(answering, "nothing was asked").owner, ui,
+            assertSame(Questions.onlyQuestion(answering, "nothing was asked").owner, ui,
                 "the question hangs off a window that has gone");
         }
     }
@@ -690,9 +693,9 @@ public class testAPageWindowsSquaresAskOverIt
     {
         try (Answering answering = Answering.start(message -> Answering.press(answer)))
         {
-            Mouse.click(AskingWindows.awaitTileIn(ui, over, ROUTE_TILE));
+            Mouse.click(MainWindow.awaitTileIn(ui, over, ROUTE_TILE));
 
-            AskingWindows.assertAsked(AskingWindows.onlyQuestion(answering, "nothing was asked before running it"), over,
+            Questions.assertAsked(Questions.onlyQuestion(answering, "nothing was asked before running it"), over,
                 I18n.t("layout.ui.dialogPleaseConfirm"),
                 I18n.f("layout.ui.confirmRouteProtectingSignal", ROUTE, signal.getName()),
                 JOptionPane.QUESTION_MESSAGE, I18n.t("ui.cancel"), I18n.t("ui.ok"), I18n.t("ui.cancel"));

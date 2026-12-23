@@ -20,7 +20,7 @@ import org.traincontrol.util.I18n;
  * The main window over the live snapshot, with the doors and readings the Change Route ID claims share: renumbering
  * through the route list, a route square's id, and the setups' activation lists on disk.
  */
-public abstract class ChangeRouteIdWindow extends LiveSnapshotWindow
+public abstract class ChangeRouteIdWindow extends WindowPerClaimTest
 {
     protected static final String PAGE = "1 - Main";
 

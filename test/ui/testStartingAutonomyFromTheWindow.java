@@ -30,6 +30,7 @@ import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
 import support.Keys;
+import support.MainWindow;
 import support.Reflect;
 import support.Settle;
 import support.Teardown;
@@ -548,7 +549,7 @@ public class testStartingAutonomyFromTheWindow
         {
             forceEndThroughThePowerOffButton(() -> executeATimetable(), () ->
             {
-                Components.press(field("OnButton"));
+                Components.press(MainWindow.part(ui, "OnButton"));
 
                 assertTrue(Settle.until(() -> model.getPowerState(), 10000), "ON did not turn the power back on");
 
@@ -759,7 +760,7 @@ public class testStartingAutonomyFromTheWindow
         {
             run.call();
 
-            Components.press(field("PowerOff"));
+            Components.press(MainWindow.part(ui, "PowerOff"));
 
             assertTrue(Settle.until(() -> !model.getPowerState(), 10000), "Power OFF did not turn the power off");
 
@@ -831,7 +832,7 @@ public class testStartingAutonomyFromTheWindow
     private static List<String> executeTimetable() throws Exception
     {
         String routes = I18n.t("route.ui.confirmConditionalRoutesActiveProceed");
-        List<String> asked = press(field("executeTimetable"), message -> message.equals(routes)
+        List<String> asked = press(MainWindow.part(ui, "executeTimetable"), message -> message.equals(routes)
             ? Answering.press(I18n.t("ui.yes")) : Answering.pressAt(0));
 
         asked.remove(routes);
@@ -1286,7 +1287,7 @@ public class testStartingAutonomyFromTheWindow
 
         try
         {
-            final org.traincontrol.gui.layout.LayoutPopupWindow opened = page = support.AskingWindows.openThePage(ui);
+            final org.traincontrol.gui.layout.LayoutPopupWindow opened = page = support.PageWindow.open(ui);
 
             startTheRun(() -> press(start(), message -> null));
 
@@ -1297,7 +1298,7 @@ public class testStartingAutonomyFromTheWindow
         }
         finally
         {
-            support.AskingWindows.closeThePage(page);
+            support.PageWindow.close(page);
 
             if (ui.getActiveDiagramConfiguration() == null) loadAgain();
 
@@ -1573,7 +1574,7 @@ public class testStartingAutonomyFromTheWindow
     {
         final Layout layout = model.getAutoLayout();
         final Object claims = Reflect.get(Layout.class, layout, "claims");
-        final java.awt.Component keys = field("KeyboardTab");
+        final java.awt.Component keys = MainWindow.part(ui, "KeyboardTab");
 
         try (Answering answering = Answering.start(message -> null))
         {
@@ -1600,7 +1601,7 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testControlGWithThePowerOffSaysWhyOnScreen() throws Exception
     {
-        support.SettingsWindow.power(ui, model, false);
+        support.MainWindow.power(ui, model, false);
 
         try
         {
@@ -1611,7 +1612,7 @@ public class testStartingAutonomyFromTheWindow
         }
         finally
         {
-            support.SettingsWindow.power(ui, model, true);
+            support.MainWindow.power(ui, model, true);
         }
     }
 
@@ -1664,13 +1665,13 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testControlGHeldSaysWhyOnce() throws Exception
     {
-        support.SettingsWindow.power(ui, model, false);
+        support.MainWindow.power(ui, model, false);
 
         try
         {
             offerReturnHome();
 
-            final java.awt.Component keyboard = field("KeyboardTab");
+            final java.awt.Component keyboard = MainWindow.part(ui, "KeyboardTab");
 
             final java.util.concurrent.atomic.AtomicBoolean repeated = new java.util.concurrent.atomic.AtomicBoolean();
 
@@ -1686,7 +1687,7 @@ public class testStartingAutonomyFromTheWindow
         }
         finally
         {
-            support.SettingsWindow.power(ui, model, true);
+            support.MainWindow.power(ui, model, true);
         }
     }
 
@@ -1699,15 +1700,15 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testControlGOnAPageWindowSaysWhyOverItOnce() throws Exception
     {
-        support.SettingsWindow.power(ui, model, false);
+        support.MainWindow.power(ui, model, false);
 
         org.traincontrol.gui.layout.LayoutPopupWindow page = null;
 
         try
         {
-            final org.traincontrol.gui.layout.LayoutPopupWindow opened = page = support.AskingWindows.openThePage(ui);
+            final org.traincontrol.gui.layout.LayoutPopupWindow opened = page = support.PageWindow.open(ui);
 
-            final java.awt.Component keyboard = field("KeyboardTab");
+            final java.awt.Component keyboard = MainWindow.part(ui, "KeyboardTab");
 
             final java.util.concurrent.atomic.AtomicBoolean repeated = new java.util.concurrent.atomic.AtomicBoolean();
 
@@ -1731,14 +1732,14 @@ public class testStartingAutonomyFromTheWindow
                 assertEquals(answering.asked(), java.util.Collections.singletonList(I18n.t("autolayout.ui.powerOnToStart")),
                     "Control+G on a page window did not say why once");
 
-                support.AskingWindows.assertSaid(answering.questions().get(0), opened, I18n.t("autolayout.ui.powerOnToStart"));
+                support.Questions.assertSaid(answering.questions().get(0), opened, I18n.t("autolayout.ui.powerOnToStart"));
             }
         }
         finally
         {
-            support.AskingWindows.closeThePage(page);
+            support.PageWindow.close(page);
 
-            support.SettingsWindow.power(ui, model, true);
+            support.MainWindow.power(ui, model, true);
         }
     }
 
@@ -1751,7 +1752,7 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testControlHWithThePowerOffSaysWhyOnScreen() throws Exception
     {
-        support.SettingsWindow.power(ui, model, false);
+        support.MainWindow.power(ui, model, false);
 
         try
         {
@@ -1764,7 +1765,7 @@ public class testStartingAutonomyFromTheWindow
         }
         finally
         {
-            support.SettingsWindow.power(ui, model, true);
+            support.MainWindow.power(ui, model, true);
         }
     }
 
@@ -1839,7 +1840,7 @@ public class testStartingAutonomyFromTheWindow
             return null;
         });
 
-        final JButton button = field("returnHomeButton");
+        final JButton button = MainWindow.part(ui, "returnHomeButton");
 
         assertFalse(button.isEnabled(), "Return Home refused left the button offered");
 
@@ -1900,7 +1901,7 @@ public class testStartingAutonomyFromTheWindow
     {
         offerReturnHome();
 
-        final java.awt.Component keyboard = field("KeyboardTab");
+        final java.awt.Component keyboard = MainWindow.part(ui, "KeyboardTab");
 
         final java.util.concurrent.atomic.AtomicBoolean repeated = new java.util.concurrent.atomic.AtomicBoolean();
 
@@ -1946,7 +1947,7 @@ public class testStartingAutonomyFromTheWindow
     public void testTheRunButtonsTooltipsNameTheirKeys() throws Exception
     {
         assertTrue(Components.onTheEventThread(start()::getToolTipText).endsWith("(Ctrl+G)."), "Start's tooltip has no key");
-        assertTrue(Components.onTheEventThread(((JButton) field("gracefulStop"))::getToolTipText).endsWith("(Ctrl+Q)."),
+        assertTrue(Components.onTheEventThread(((JButton) MainWindow.part(ui, "gracefulStop"))::getToolTipText).endsWith("(Ctrl+Q)."),
             "Graceful Stop's tooltip has no key");
     }
 
@@ -2000,7 +2001,7 @@ public class testStartingAutonomyFromTheWindow
     {
         onScreen(() ->
         {
-            Keys.press(field("KeyboardTab"), key, InputEvent.CTRL_DOWN_MASK);
+            Keys.press(MainWindow.part(ui, "KeyboardTab"), key, InputEvent.CTRL_DOWN_MASK);
 
             return null;
         });
@@ -2070,7 +2071,7 @@ public class testStartingAutonomyFromTheWindow
         assertTrue((Boolean) Reflect.method(TrainControlUI.class, "awaitReturnHomeTriage", long.class).invoke(ui, 30000L),
             "precondition: the Return Home triage did not settle");
 
-        final JButton button = field("returnHomeButton");
+        final JButton button = MainWindow.part(ui, "returnHomeButton");
 
         final List<Boolean> grayed = java.util.Collections.synchronizedList(new ArrayList<>());
 
@@ -2122,7 +2123,7 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testStartEndsAtTheDiagramsRightEdge() throws Exception
     {
-        java.awt.Component diagram = field("LayoutArea");
+        java.awt.Component diagram = MainWindow.part(ui, "LayoutArea");
         java.awt.Dimension was = Components.onTheEventThread(ui::getSize);
 
         onScreen(() ->
@@ -2143,7 +2144,7 @@ public class testStartingAutonomyFromTheWindow
                         ui.setSize(ui.getMinimumSize());
                         ui.validate();
 
-                        javax.swing.JPanel strip = field("autonomyOverlayToggle");
+                        javax.swing.JPanel strip = MainWindow.part(ui, "autonomyOverlayToggle");
                         java.awt.Component box = strip.getComponent(0);
                         java.awt.Rectangle button = javax.swing.SwingUtilities.convertRectangle(copy.getParent(), copy.getBounds(), strip);
                         List<String> out = new ArrayList<>();
@@ -2189,8 +2190,8 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testTheSimulateBoxIsGrayedAndFollowsTheSimulation() throws Exception
     {
-        javax.swing.JCheckBox box = field("simulate");
-        Object tab = field("autonomySettingsTab");
+        javax.swing.JCheckBox box = MainWindow.part(ui, "simulate");
+        Object tab = MainWindow.part(ui, "autonomySettingsTab");
         java.lang.reflect.Method load = Reflect.method(tab.getClass(), "loadAutoLayoutSettings");
         java.util.concurrent.Callable<String> shown = () -> Components.onTheEventThread(() ->
         {
@@ -2231,10 +2232,10 @@ public class testStartingAutonomyFromTheWindow
     public void testStartSaysSimulateInASimulation() throws Exception
     {
         TileKey square = aStationWithATrain();
-        JButton start = field("startAutonomy");
+        JButton start = MainWindow.part(ui, "startAutonomy");
 
         assertEquals(Components.onTheEventThread(start::getText), I18n.t("ui.main.simulateAutonomy"), "Start in a simulation");
-        assertNotNull(Components.withText(field("autonomyOverlayToggle"), I18n.t("ui.main.simulateAutonomy")),
+        assertNotNull(Components.withText(MainWindow.part(ui, "autonomyOverlayToggle"), I18n.t("ui.main.simulateAutonomy")),
             "the strip's Start in a simulation");
         assertNotNull(diagramItem(square, I18n.t("autolayout.ui.menuSimulateAutonomy")));
 
@@ -2263,7 +2264,7 @@ public class testStartingAutonomyFromTheWindow
     @Test
     public void testTheOverlayBoxStartsAtTheDiagramsLeftEdge() throws Exception
     {
-        java.awt.Component diagram = field("LayoutArea");
+        java.awt.Component diagram = MainWindow.part(ui, "LayoutArea");
 
         onScreen(() ->
         {
@@ -2307,9 +2308,9 @@ public class testStartingAutonomyFromTheWindow
     {
         AbstractButton button = Components.onTheEventThread(() ->
         {
-            ((javax.swing.JTabbedPane) field("KeyboardTab")).setSelectedComponent(field("layoutPanel"));
+            ((javax.swing.JTabbedPane) MainWindow.part(ui, "KeyboardTab")).setSelectedComponent(MainWindow.part(ui, "layoutPanel"));
 
-            return Components.withText(field("autonomyOverlayToggle"), I18n.t(key));
+            return Components.withText(MainWindow.part(ui, "autonomyOverlayToggle"), I18n.t(key));
         });
 
         assertNotNull(button, "precondition: the strip above the diagram has no " + I18n.t(key));
@@ -2628,7 +2629,7 @@ public class testStartingAutonomyFromTheWindow
     private static void power(boolean on) throws Exception
     {
         Reflect.method(MarklinControlStation.class, "setPowerState", boolean.class).invoke(model, on);
-        support.SettingsWindow.power(ui, model, on);
+        support.MainWindow.power(ui, model, on);
     }
 
     /** Ends whatever a held run left waiting, and turns the power and the echoes back as they were. */
@@ -2656,26 +2657,12 @@ public class testStartingAutonomyFromTheWindow
 
     private static JButton start()
     {
-        return field("startAutonomy");
+        return MainWindow.part(ui, "startAutonomy");
     }
 
     private static JButton gracefulStop()
     {
-        return field("gracefulStop");
-    }
-
-    /** The window's component of this field name, as the type the caller asks for. */
-    @SuppressWarnings("unchecked")
-    private static <T> T field(String name)
-    {
-        try
-        {
-            return (T) Reflect.get(TrainControlUI.class, ui, name);
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new AssertionError("the window has no " + name, e);
-        }
+        return MainWindow.part(ui, "gracefulStop");
     }
 
     /** A square with a train standing on it, on any page. */

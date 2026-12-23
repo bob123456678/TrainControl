@@ -23,9 +23,9 @@ import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.util.I18n;
-import static regression.testTheImportDoorReadsAnOldFile.itemCalled;
-import static regression.testTheImportDoorReadsAnOldFile.openTheWindow;
+import support.Menus;
 import support.Reflect;
+import support.SandboxedWindow;
 
 /**
  * Autonomy > Manage > Delete asks which configuration, and is offered while none is loaded (OB-319).  Here nothing is
@@ -62,7 +62,7 @@ public class testDeleteAsksWhichConfiguration
         {
             sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
 
-            ui[0] = sandboxed.hold(openTheWindow());
+            ui[0] = sandboxed.hold(SandboxedWindow.openSettled());
 
             // NOTHING LOADED, as after a configuration whose setup would not load
             final boolean[] unloaded = new boolean[1];
@@ -92,7 +92,7 @@ public class testDeleteAsksWhichConfiguration
                 for (MenuListener listener : menu.getMenuListeners()) listener.menuSelected(null);
             });
 
-            final JMenuItem delete = itemCalled(menu, I18n.t("autosetup.ui.menuDeleteConfiguration"));
+            final JMenuItem delete = Menus.find(menu, I18n.t("autosetup.ui.menuDeleteConfiguration"));
 
             assertNotNull(delete, "the Autonomy menu has no Delete");
 
@@ -244,7 +244,7 @@ public class testDeleteAsksWhichConfiguration
         {
             sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot")));
 
-            ui[0] = sandboxed.hold(openTheWindow());
+            ui[0] = sandboxed.hold(SandboxedWindow.openSettled());
 
             final AutonomySession session = ui[0].getAutonomySession();
             final String running = ui[0].getActiveDiagramConfiguration();

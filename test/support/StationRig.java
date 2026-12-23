@@ -189,4 +189,10 @@ public final class StationRig implements AutoCloseable
             System.setProperty(Util.DATA_DIR_PROPERTY, this.dataDir);
         }
     }
+
+    /** What a claim does with a window on this station. */
+    public interface OnTheWindow
+    {
+        void run(StationRig rig, TrainControlUI ui) throws Exception;
+    }
 }

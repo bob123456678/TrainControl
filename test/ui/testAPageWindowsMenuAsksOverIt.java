@@ -35,11 +35,17 @@ import org.traincontrol.gui.layout.LayoutPopupWindow;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
-import support.AskingWindows;
 import support.Components;
+import support.Keys;
+import support.MainWindow;
+import support.Menus;
 import support.Mouse;
+import support.PageWindow;
+import support.Questions;
+import support.Railway;
 import support.Reflect;
 import org.traincontrol.automation.TrainFit;
+import support.StandingTrain;
 
 /**
  * The track diagram's right-click menu and paste key, in a page's own window, ask over that window (OB-324): the run
@@ -55,8 +61,8 @@ public class testAPageWindowsMenuAsksOverIt
 
     private static final String ROUTE = "OB-324 route";
 
-    private static final String YES = AskingWindows.YES;
-    private static final String NO = AskingWindows.NO;
+    private static final String YES = Questions.YES;
+    private static final String NO = Questions.NO;
 
     private static support.LayoutSandbox sandbox;
     private static MarklinControlStation model;
@@ -76,7 +82,7 @@ public class testAPageWindowsMenuAsksOverIt
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        AskingWindows.Railway opened = AskingWindows.openRailway("live-snapshot", null);
+        Railway opened = Railway.open("live-snapshot");
 
         sandbox = opened.sandbox;
         model = opened.model;
@@ -99,9 +105,9 @@ public class testAPageWindowsMenuAsksOverIt
         mainA = named("BottomMainA");
         mainB = named("BottomMainB");
 
-        AskingWindows.showThePageOf(ui, mainB);
+        MainWindow.showThePageOf(ui, mainB);
 
-        page = AskingWindows.openThePage(ui);
+        page = PageWindow.open(ui);
 
         Reflect.call(TrainControlUI.class, null, "setUnattended", false);
     }
@@ -113,7 +119,7 @@ public class testAPageWindowsMenuAsksOverIt
         {
             MarklinControlStation.DEBUG_SIMULATE_PACKETS = echoWas;
 
-            AskingWindows.closeThePage(page);
+            PageWindow.close(page);
         }
         finally
         {
@@ -155,8 +161,8 @@ public class testAPageWindowsMenuAsksOverIt
     @AfterMethod(alwaysRun = true)
     public void putThingsBack() throws Exception
     {
-        AskingWindows.closeEveryDialog();
-        AskingWindows.minimize(ui, false);
+        Questions.closeAll();
+        PageWindow.minimize(ui, false);
 
         takenUp(false);
         stopAsked(false);
@@ -257,7 +263,7 @@ public class testAPageWindowsMenuAsksOverIt
 
     private static TileKey named(String name)
     {
-        return AskingWindows.stationNamed(session, name);
+        return StandingTrain.squareNamed(session, name);
     }
 
     private static AbstractButton button(String field)
@@ -282,7 +288,7 @@ public class testAPageWindowsMenuAsksOverIt
 
     private static JPopupMenu menuOn(Window window, TileKey square)
     {
-        return AskingWindows.menuOn(ui, window, square);
+        return MainWindow.menuOn(ui, window, square);
     }
 
     /** His train standing on this square, on the railway and not in the setup. */
@@ -304,13 +310,13 @@ public class testAPageWindowsMenuAsksOverIt
     /** Chooses the item on a menu already open; the questions it asks. */
     private static List<Answering.Question> choose(JMenuItem item, Function<String, Answering.Answer> rule, int questions)
     {
-        return AskingWindows.choose(item, rule, questions);
+        return Menus.choose(item, rule, questions);
     }
 
     /** Start on the menu in this window, answered No; the question. */
     private static Answering.Question startAnsweredNo(Window window)
     {
-        return choose(AskingWindows.itemOf(menuOn(window, mainB), I18n.t("autolayout.ui.menuSimulateAutonomy")),
+        return choose(Menus.item(menuOn(window, mainB), I18n.t("autolayout.ui.menuSimulateAutonomy")),
             message -> Answering.press(NO), 1).get(0);
     }
 
@@ -334,7 +340,7 @@ public class testAPageWindowsMenuAsksOverIt
 
         for (Window window : bothWindows())
         {
-            JMenuItem start = AskingWindows.itemOf(menuOn(window, mainB), I18n.t("autolayout.ui.menuSimulateAutonomy"));
+            JMenuItem start = Menus.item(menuOn(window, mainB), I18n.t("autolayout.ui.menuSimulateAutonomy"));
 
             Components.onTheEventThread(() ->
             {
@@ -343,7 +349,7 @@ public class testAPageWindowsMenuAsksOverIt
                 return null;
             });
 
-            AskingWindows.assertSaid(choose(start, message -> null, 1).get(0), window, Reflect.<String>call(TrainControlUI.class, ui, "whyAutonomyWillNotStart"));
+            Questions.assertSaid(choose(start, message -> null, 1).get(0), window, Reflect.<String>call(TrainControlUI.class, ui, "whyAutonomyWillNotStart"));
 
             Components.onTheEventThread(() ->
             {
@@ -375,7 +381,7 @@ public class testAPageWindowsMenuAsksOverIt
 
         for (Window window : bothWindows())
         {
-            AskingWindows.assertSaid(choose(AskingWindows.itemOf(menuOn(window, mainB),
+            Questions.assertSaid(choose(Menus.item(menuOn(window, mainB),
                 I18n.t("autolayout.ui.menuStopAutonomyGracefully")), message -> null, 1).get(0), window,
                 I18n.t("autolayout.errorStopRequestAlreadyIssuedWaitForTrains"));
         }
@@ -405,7 +411,7 @@ public class testAPageWindowsMenuAsksOverIt
         {
             for (Window window : bothWindows())
             {
-                AskingWindows.assertSaid(choose(AskingWindows.itemOf(menuOn(window, mainB),
+                Questions.assertSaid(choose(Menus.item(menuOn(window, mainB),
                     I18n.t("autolayout.ui.menuStopAutonomyGracefully")), message -> null, 1).get(0), window, none);
             }
 
@@ -569,13 +575,13 @@ public class testAPageWindowsMenuAsksOverIt
 
             assertTrue(model.waitForPowerState(true, PATIENCE_MS), "precondition: the power did not come on");
 
-            JMenuItem start = AskingWindows.itemOf(menuOn(window, mainB), I18n.t("autolayout.ui.menuSimulateAutonomy"));
+            JMenuItem start = Menus.item(menuOn(window, mainB), I18n.t("autolayout.ui.menuSimulateAutonomy"));
 
             model.stop();
 
             assertTrue(model.waitForPowerState(false, PATIENCE_MS), "precondition: the power did not go off");
 
-            AskingWindows.assertSaid(choose(start, message -> null, 1).get(0), window, I18n.t("autolayout.ui.powerOnToStart"));
+            Questions.assertSaid(choose(start, message -> null, 1).get(0), window, I18n.t("autolayout.ui.powerOnToStart"));
 
             assertFalse(railway().isAutoRunning(), "a refused Start started");
         }
@@ -600,7 +606,7 @@ public class testAPageWindowsMenuAsksOverIt
 
             for (Window window : bothWindows())
             {
-                AskingWindows.assertSaid(choose(AskingWindows.itemOf(menuOn(window, mainB),
+                Questions.assertSaid(choose(Menus.item(menuOn(window, mainB),
                     I18n.t("autolayout.ui.menuSimulateAutonomy")), message -> null, 1).get(0), window,
                     I18n.t("autolayout.ui.infoPleaseAddLocomotivesToGraph"));
 
@@ -629,13 +635,13 @@ public class testAPageWindowsMenuAsksOverIt
 
         List<Locomotive> toRun = new ArrayList<>(railway().getLocomotivesToRun());
 
-        LayoutPopupWindow going = AskingWindows.openThePage(ui);
+        LayoutPopupWindow going = PageWindow.open(ui);
 
         try
         {
             railway().getLocomotivesToRun().clear();
 
-            JMenuItem start = AskingWindows.itemOf(menuOn(going, mainB), I18n.t("autolayout.ui.menuSimulateAutonomy"));
+            JMenuItem start = Menus.item(menuOn(going, mainB), I18n.t("autolayout.ui.menuSimulateAutonomy"));
 
             try (Answering answering = Answering.start(message -> null))
             {
@@ -646,7 +652,7 @@ public class testAPageWindowsMenuAsksOverIt
                     going.setVisible(false);
                 });
 
-                AskingWindows.assertSaid(AskingWindows.onlyQuestion(answering, "nothing was said"), ui,
+                Questions.assertSaid(Questions.onlyQuestion(answering, "nothing was said"), ui,
                     I18n.t("autolayout.ui.infoPleaseAddLocomotivesToGraph"));
             }
         }
@@ -654,7 +660,7 @@ public class testAPageWindowsMenuAsksOverIt
         {
             railway().getLocomotivesToRun().addAll(toRun);
 
-            AskingWindows.closeThePage(going);
+            PageWindow.close(going);
         }
     }
 
@@ -675,7 +681,7 @@ public class testAPageWindowsMenuAsksOverIt
 
         for (Window window : bothWindows())
         {
-            AskingWindows.assertAsked(startAnsweredNo(window), window, I18n.t("ui.dialogConfirm"),
+            Questions.assertAsked(startAnsweredNo(window), window, I18n.t("ui.dialogConfirm"),
                 I18n.t("route.ui.confirmConditionalRoutesActiveProceed"), JOptionPane.PLAIN_MESSAGE, YES, YES, NO);
 
             assertTrue(Components.waitFor(() -> button("startAutonomy").isEnabled(), PATIENCE_MS),
@@ -702,7 +708,7 @@ public class testAPageWindowsMenuAsksOverIt
         {
             offerReturnHome();
 
-            JMenuItem home = AskingWindows.itemOf(menuOn(window, mainB), I18n.t("autolayout.ui.menuReturnToHome"));
+            JMenuItem home = Menus.item(menuOn(window, mainB), I18n.t("autolayout.ui.menuReturnToHome"));
 
             takenUp(true);
 
@@ -710,7 +716,7 @@ public class testAPageWindowsMenuAsksOverIt
 
             takenUp(false);
 
-            AskingWindows.assertSaid(question, window, said);
+            Questions.assertSaid(question, window, said);
         }
     }
 
@@ -730,7 +736,7 @@ public class testAPageWindowsMenuAsksOverIt
         {
             offerReturnHome();
 
-            JMenuItem home = AskingWindows.itemOf(menuOn(window, mainB), I18n.t("autolayout.ui.menuReturnToHome"));
+            JMenuItem home = Menus.item(menuOn(window, mainB), I18n.t("autolayout.ui.menuReturnToHome"));
 
             Components.onTheEventThread(() ->
             {
@@ -744,7 +750,7 @@ public class testAPageWindowsMenuAsksOverIt
 
             Answering.Question question = choose(home, message -> null, 1).get(0);
 
-            AskingWindows.assertSaid(question, window, said);
+            Questions.assertSaid(question, window, said);
 
             assertTrue(Components.waitFor(() -> !busy() && button("startAutonomy").isEnabled(), PATIENCE_MS),
                 "the refused Return to Home did not give the buttons back");
@@ -787,7 +793,7 @@ public class testAPageWindowsMenuAsksOverIt
         String sentence = null;
 
         offerReturnHome();
-        JMenuItem home = AskingWindows.itemOf(menuOn(ui, mainB), I18n.t("autolayout.ui.menuReturnToHome"));
+        JMenuItem home = Menus.item(menuOn(ui, mainB), I18n.t("autolayout.ui.menuReturnToHome"));
 
         try
         {
@@ -824,7 +830,7 @@ public class testAPageWindowsMenuAsksOverIt
             {
                 Mouse.choose(home);
                 assertTrue(answering.awaitAsked(1, PATIENCE_MS), "Return to Home said nothing");
-                AskingWindows.awaitAnswered();
+                Questions.awaitAnswered();
                 asked.addAll(answering.asked());
             }
         }
@@ -870,7 +876,7 @@ public class testAPageWindowsMenuAsksOverIt
 
             String text = "-> " + session.getStationIndex().describe(end);
 
-            if (wanted.test(end) && AskingWindows.hasItem(menu, text)) return AskingWindows.itemOf(menu, text);
+            if (wanted.test(end) && Menus.has(menu, text)) return Menus.item(menu, text);
         }
 
         throw new AssertionError("precondition: his train is offered no such destination");
@@ -916,7 +922,7 @@ public class testAPageWindowsMenuAsksOverIt
 
             Answering.Question question = choose(destination, message -> null, 1).get(0);
 
-            AskingWindows.assertSaid(question, window, said);
+            Questions.assertSaid(question, window, said);
 
             assertTrue(railway().getActiveLocomotives().isEmpty(), "the refused train was sent");
         }
@@ -952,7 +958,7 @@ public class testAPageWindowsMenuAsksOverIt
             assertTrue(Components.onTheEventThread(() -> railway().moveLocomotive(other.getName(), end[0].getName(), false, true)),
                 "precondition: nothing could stand on the destination");
 
-            AskingWindows.assertSaid(choose(destination, message -> null, 1).get(0), window,
+            Questions.assertSaid(choose(destination, message -> null, 1).get(0), window,
                 I18n.t("autolayout.ui.autoFailedCheckLog"));
 
             Components.onTheEventThread(() -> railway().moveLocomotive(null, end[0].getName(), true));
@@ -962,7 +968,7 @@ public class testAPageWindowsMenuAsksOverIt
     /** The reversal question's shape over a window. */
     private static void assertTheReversal(Answering.Question question, Window over, String end)
     {
-        AskingWindows.assertAsked(question, over, I18n.t("autolayout.ui.confirmManualReversalTitle"),
+        Questions.assertAsked(question, over, I18n.t("autolayout.ui.confirmManualReversalTitle"),
             I18n.f("autolayout.ui.confirmManualReversal", HIS_TRAIN, end), JOptionPane.QUESTION_MESSAGE, YES, YES, NO);
     }
 
@@ -1014,7 +1020,7 @@ public class testAPageWindowsMenuAsksOverIt
 
             assertTheReversal(asked.get(0), window, end[0].getName());
 
-            AskingWindows.assertSaid(asked.get(1), window, refreshing);
+            Questions.assertSaid(asked.get(1), window, refreshing);
 
             assertTrue(railway().getActiveLocomotives().isEmpty(), "a refused send was sent");
 
@@ -1040,7 +1046,7 @@ public class testAPageWindowsMenuAsksOverIt
 
             onItsWay.setBoolean(ui, false);
 
-            AskingWindows.assertSaid(asked.get(1), window, editor);
+            Questions.assertSaid(asked.get(1), window, editor);
 
             String routeRuns = TrainControlUI.routeRunningRefusal(java.util.Collections.singletonList(ROUTE));
 
@@ -1060,7 +1066,7 @@ public class testAPageWindowsMenuAsksOverIt
 
             model.deleteRoute(ROUTE);
 
-            AskingWindows.assertSaid(asked.get(1), window, routeRuns);
+            Questions.assertSaid(asked.get(1), window, routeRuns);
         }
     }
 
@@ -1155,11 +1161,11 @@ public class testAPageWindowsMenuAsksOverIt
         {
             try (Answering answering = Answering.start(message -> Answering.press(sides.get(0))))
             {
-                Mouse.choose(AskingWindows.itemOf(menuOn(window, square), I18n.f("layout.ui.menuPlaceLocomotive", HIS_TRAIN)));
+                Mouse.choose(Menus.item(menuOn(window, square), I18n.f("layout.ui.menuPlaceLocomotive", HIS_TRAIN)));
 
                 assertTrue(answering.awaitAsked(1, PATIENCE_MS), "Place asked nothing");
 
-                AskingWindows.assertAsked(answering.questions().get(0), window, I18n.t("autolayout.ui.askArrivalSideTitle"),
+                Questions.assertAsked(answering.questions().get(0), window, I18n.t("autolayout.ui.askArrivalSideTitle"),
                     question, JOptionPane.QUESTION_MESSAGE, sides.get(0), asArray(sides));
             }
 
@@ -1173,11 +1179,11 @@ public class testAPageWindowsMenuAsksOverIt
     /** Points the pointer at the square in this window, and presses Control+V there. */
     private static void paste(Window window, TileKey square) throws Exception
     {
-        Mouse.enter(AskingWindows.awaitTileIn(ui, window, square));
+        Mouse.enter(MainWindow.awaitTileIn(ui, window, square));
 
         final java.awt.Component on = window == ui ? fieldOfTheWindow("KeyboardTab") : window;
 
-        AskingWindows.pressKey(on, KeyEvent.VK_V, InputEvent.CTRL_DOWN_MASK);
+        Keys.hear(on, KeyEvent.VK_V, InputEvent.CTRL_DOWN_MASK);
     }
 
     /**
@@ -1209,7 +1215,7 @@ public class testAPageWindowsMenuAsksOverIt
             {
                 paste(window, track);
 
-                AskingWindows.assertSaid(AskingWindows.onlyQuestion(answering, "Control+V said nothing"), window,
+                Questions.assertSaid(Questions.onlyQuestion(answering, "Control+V said nothing"), window,
                     I18n.t("autolayout.ui.errorTrainOnlyAtStation"));
             }
 
@@ -1249,7 +1255,7 @@ public class testAPageWindowsMenuAsksOverIt
                 Answering.Question side = answering.questions().get(0);
                 Answering.Question facing = answering.questions().get(1);
 
-                AskingWindows.assertAsked(side, window, I18n.t("autolayout.ui.askArrivalSideTitle"), side.message,
+                Questions.assertAsked(side, window, I18n.t("autolayout.ui.askArrivalSideTitle"), side.message,
                     JOptionPane.QUESTION_MESSAGE, sides.get(0), asArray(sides));
 
                 assertSame(facing.owner, window, "the facing question hangs off the wrong window");
@@ -1296,7 +1302,7 @@ public class testAPageWindowsMenuAsksOverIt
     {
         train.setTrainLength(5);
 
-        JMenuItem place = AskingWindows.itemOf(menuOn(window, tunnel), I18n.f("layout.ui.menuPlaceLocomotive", HIS_TRAIN));
+        JMenuItem place = Menus.item(menuOn(window, tunnel), I18n.f("layout.ui.menuPlaceLocomotive", HIS_TRAIN));
 
         try (Answering answering = Answering.start(message -> Answering.press(ArrivalSidePrompt.labelFor("S"))))
         {
@@ -1317,9 +1323,9 @@ public class testAPageWindowsMenuAsksOverIt
     {
         TileKey tunnel = named("BottomMainPost");
 
-        AskingWindows.showThePageOf(ui, tunnel);
+        MainWindow.showThePageOf(ui, tunnel);
 
-        LayoutPopupWindow there = AskingWindows.openThePage(ui);
+        LayoutPopupWindow there = PageWindow.open(ui);
 
         try
         {
@@ -1327,9 +1333,9 @@ public class testAPageWindowsMenuAsksOverIt
         }
         finally
         {
-            AskingWindows.closeEveryDialog();
-            AskingWindows.closeThePage(there);
-            AskingWindows.showThePageOf(ui, mainB);
+            Questions.closeAll();
+            PageWindow.close(there);
+            MainWindow.showThePageOf(ui, mainB);
         }
     }
 
@@ -1399,10 +1405,10 @@ public class testAPageWindowsMenuAsksOverIt
 
             for (Window window : new Window[] {ui, there})
             {
-                Answering.Question list = choose(AskingWindows.itemOf(menuOn(window, tunnel),
+                Answering.Question list = choose(Menus.item(menuOn(window, tunnel),
                     I18n.f("layout.ui.menuPlaceLocomotive", HIS_TRAIN)), message -> Answering.pressAt(1), 1).get(0);
 
-                AskingWindows.assertAsked(list, window, I18n.t("autolayout.ui.askArrivalSideTitle"), AskingWindows.ANY_MESSAGE,
+                Questions.assertAsked(list, window, I18n.t("autolayout.ui.askArrivalSideTitle"), Questions.ANY_MESSAGE,
                     JOptionPane.QUESTION_MESSAGE, I18n.t("ui.ok"), I18n.t("ui.ok"), I18n.t("ui.cancel"));
 
                 assertNotNull(railway().getLocomotiveLocation(train), "Cancel took the train off");
@@ -1475,7 +1481,7 @@ public class testAPageWindowsMenuAsksOverIt
 
             assertNotNull(pre, "precondition: no sensor is offered");
 
-            Mouse.click(AskingWindows.awaitTileIn(ui, there, session.getStationIndex().squareOf(pre.getFarthest())));
+            Mouse.click(MainWindow.awaitTileIn(ui, there, session.getStationIndex().squareOf(pre.getFarthest())));
 
             waitUntilGone(pick, "the click did not answer the tail question");
 
@@ -1494,7 +1500,7 @@ public class testAPageWindowsMenuAsksOverIt
     {
         onTunnelsPage((tunnel, there) ->
         {
-            AskingWindows.minimize(ui, true);
+            PageWindow.minimize(ui, true);
 
             JDialog pick = placeOnTunnel(there, tunnel);
 
@@ -1559,9 +1565,9 @@ public class testAPageWindowsMenuAsksOverIt
 
             try (Answering answering = Answering.start(message -> null))
             {
-                Mouse.choose(AskingWindows.itemOf(menuOn(ui, tunnel), I18n.t("autolayout.ui.menuStopAutonomyGracefully")));
+                Mouse.choose(Menus.item(menuOn(ui, tunnel), I18n.t("autolayout.ui.menuStopAutonomyGracefully")));
 
-                AskingWindows.assertSaid(AskingWindows.onlyQuestion(answering, "the stop said nothing"), ui,
+                Questions.assertSaid(Questions.onlyQuestion(answering, "the stop said nothing"), ui,
                     I18n.t("autolayout.errorStopRequestAlreadyIssuedWaitForTrains"));
             }
 
@@ -1587,7 +1593,7 @@ public class testAPageWindowsMenuAsksOverIt
 
             try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
             {
-                Mouse.choose(AskingWindows.itemOf(menuOn(window, mainA), I18n.f("layout.ui.menuPlaceLocomotive", HIS_TRAIN)));
+                Mouse.choose(Menus.item(menuOn(window, mainA), I18n.f("layout.ui.menuPlaceLocomotive", HIS_TRAIN)));
 
                 assertTheTidyingIsReportedOver(answering, window);
             }

@@ -38,6 +38,7 @@ import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
+import support.MainWindow;
 import support.Mouse;
 import support.OwnClipboard;
 import support.Reflect;
@@ -102,7 +103,7 @@ public class testTheLocomotiveSettingsWindow
 
         fixture.forget(NAME, OTHER, THIRD, "LS renamed", "LS elsewhere");
 
-        SettingsWindow.power(ui, model, false);
+        MainWindow.power(ui, model, false);
 
         loc = model.newMFXLocomotive(NAME, 3401);
         other = model.newMFXLocomotive(OTHER, 3402);
@@ -111,7 +112,7 @@ public class testTheLocomotiveSettingsWindow
         loc.setStructuredNotes(1950, 1970, "LS Railway", "first notes");
         loc.setPreferredSpeed(30);
 
-        key = SettingsWindow.showOnKeyA(ui, loc);
+        key = MainWindow.showOnKeyA(ui, loc);
     }
 
     @AfterMethod(alwaysRun = true)
@@ -184,7 +185,7 @@ public class testTheLocomotiveSettingsWindow
     @Test
     public void testARightClickOnTheNameOpensTheMenuAndALeftClickTheDatabase() throws Exception
     {
-        Component name = (Component) field("ActiveLocLabel");
+        Component name = (Component) MainWindow.part(ui, "ActiveLocLabel");
 
         Mouse.click(name);
         Components.settle();
@@ -261,7 +262,7 @@ public class testTheLocomotiveSettingsWindow
     @Test
     public void testAFunctionButtonOpensTheFunctionsTabOnThatFunction() throws Exception
     {
-        javax.swing.JToggleButton f3 = SettingsWindow.functionButton(ui, 3);
+        javax.swing.JToggleButton f3 = MainWindow.functionButton(ui, 3);
 
         assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> f3.isEnabled() && f3.isShowing()), WAIT),
             "precondition: the function buttons did not come up");
@@ -276,7 +277,7 @@ public class testTheLocomotiveSettingsWindow
 
         SettingsWindow.type("settings.name", "typed and kept");
 
-        SettingsWindow.fromTheLocomotiveMenu(SettingsWindow.functionButton(ui, 5), I18n.t("loc.ui.menuEditFunctions"));
+        SettingsWindow.fromTheLocomotiveMenu(MainWindow.functionButton(ui, 5), I18n.t("loc.ui.menuEditFunctions"));
         Components.settle();
 
         assertSame(SettingsWindow.showing(), first, "a second Edit Functions... opened another window");
@@ -1129,7 +1130,7 @@ public class testTheLocomotiveSettingsWindow
 
         LocomotiveSettingsWindow window = SettingsWindow.showing();
 
-        support.AskingWindows.minimize(window, true);
+        support.PageWindow.minimize(window, true);
 
         assertTrue(SettingsWindow.open(ui, other, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null), "precondition: it did not open");
         assertTrue(Components.waitFor(() -> (Components.onTheEventThread(window::getExtendedState) & java.awt.Frame.ICONIFIED) == 0,
@@ -1137,7 +1138,7 @@ public class testTheLocomotiveSettingsWindow
 
         SettingsWindow.type("settings.name", "LS renamed");
 
-        support.AskingWindows.minimize(window, true);
+        support.PageWindow.minimize(window, true);
 
         try (support.Answering answering = support.Answering.start(message -> support.Answering.press(I18n.t("ui.cancel"))))
         {
@@ -1194,7 +1195,7 @@ public class testTheLocomotiveSettingsWindow
             {
                 parent[0] = Components.onTheEventThread(ui::dialogParent);
 
-                support.AskingWindows.minimize(window, true);
+                support.PageWindow.minimize(window, true);
 
                 Components.onTheEventThread(() -> ui.openLocomotiveSettings(third, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null));
 
@@ -1216,7 +1217,7 @@ public class testTheLocomotiveSettingsWindow
         }
         finally
         {
-            support.AskingWindows.minimize(window, false);
+            support.PageWindow.minimize(window, false);
             SwingUtilities.invokeAndWait(elsewhere::dispose);
         }
 
@@ -1644,7 +1645,7 @@ public class testTheLocomotiveSettingsWindow
             {
                 open(0);
 
-                SettingsWindow.power(ui, model, true);
+                MainWindow.power(ui, model, true);
                 loc.setSpeed(40);
 
                 assertTrue(Components.waitFor(() -> Components.onTheEventThread(
@@ -1660,7 +1661,7 @@ public class testTheLocomotiveSettingsWindow
                 }
 
                 loc.setSpeed(0);
-                SettingsWindow.power(ui, model, false);
+                MainWindow.power(ui, model, false);
             }
 
             open(0);
@@ -1676,7 +1677,7 @@ public class testTheLocomotiveSettingsWindow
         {
             model.getAutoLayout().setStagingInProgress(false);
             loc.setSpeed(0);
-            SettingsWindow.power(ui, model, false);
+            MainWindow.power(ui, model, false);
         }
     }
 
@@ -1694,7 +1695,7 @@ public class testTheLocomotiveSettingsWindow
 
         try
         {
-            SettingsWindow.power(ui, model, true);
+            MainWindow.power(ui, model, true);
             loc.setSpeed(40);
 
             assertTrue(Components.waitFor(() -> Components.onTheEventThread(
@@ -1712,7 +1713,7 @@ public class testTheLocomotiveSettingsWindow
         finally
         {
             loc.setSpeed(0);
-            SettingsWindow.power(ui, model, false);
+            MainWindow.power(ui, model, false);
         }
     }
 
@@ -1986,9 +1987,9 @@ public class testTheLocomotiveSettingsWindow
 
         other.setFunctionType(30, 21, Locomotive.FUNCTION_PULSE);
 
-        key = SettingsWindow.showOnKeyA(ui, other);
+        key = MainWindow.showOnKeyA(ui, other);
 
-        JButton keyA = SettingsWindow.key(ui, java.awt.event.KeyEvent.VK_A);
+        JButton keyA = MainWindow.key(ui, java.awt.event.KeyEvent.VK_A);
 
         Components.onTheEventThread(() ->
         {
@@ -1997,7 +1998,7 @@ public class testTheLocomotiveSettingsWindow
             return null;
         });
 
-        key = SettingsWindow.showOnKeyA(ui, loc);
+        key = MainWindow.showOnKeyA(ui, loc);
 
         open(1);
 
@@ -2673,11 +2674,6 @@ public class testTheLocomotiveSettingsWindow
         }
     }
 
-    private static Object field(String name) throws Exception
-    {
-        return Reflect.get(TrainControlUI.class, ui, name);
-    }
-
     /** Opens the window on a tab of the first train. */
     private static void open(int tab) throws Exception
     {
@@ -2804,7 +2800,7 @@ public class testTheLocomotiveSettingsWindow
 
         try (Answering answering = Answering.start(message -> Answering.pressAt(0)).choosing(file))
         {
-            JMenuItem door = (JMenuItem) field("importLocsFromCSVMenuItem");
+            JMenuItem door = (JMenuItem) MainWindow.part(ui, "importLocsFromCSVMenuItem");
 
             javax.swing.SwingUtilities.invokeLater(door::doClick);
 

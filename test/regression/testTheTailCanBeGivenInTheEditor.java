@@ -673,7 +673,7 @@ public class testTheTailCanBeGivenInTheEditor extends support.FrozenWindowTest
         Fixture f) throws Exception
     {
         staging.set(ui, false);
-        support.AskingWindows.closeEveryDialog();
+        support.Questions.closeAll();
         support.FrozenEditor.dispose((LayoutEditor) Reflect.get(TrainControlUI.class, ui, "openEditor"));
         if (window != null) support.StationDoors.close(window);
         f.close();

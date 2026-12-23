@@ -29,6 +29,7 @@ import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.util.I18n;
 import support.Components;
+import support.Menus;
 import support.StationDoors;
 
 /**
@@ -65,7 +66,7 @@ public class testTheAutonomyEditorsTriageNotes
     @AfterMethod(alwaysRun = true)
     public void closeTheEditor() throws Exception
     {
-        support.AskingWindows.closeEveryDialog();
+        support.Questions.closeAll();
 
         support.FrozenEditor.dispose(editor);
 
@@ -713,7 +714,7 @@ public class testTheAutonomyEditorsTriageNotes
             assertNull(StationDoors.guardWindow(), route + ": the guard window came back after Station Settings closed");
             assertEquals(session.guards().getProtectingSignals(station).size(), before, route + ": the click paired a signal");
 
-            support.AskingWindows.closeEveryDialog();
+            support.Questions.closeAll();
         }
     }
 
@@ -839,7 +840,7 @@ public class testTheAutonomyEditorsTriageNotes
         }
         finally
         {
-            support.AskingWindows.closeEveryDialog();
+            support.Questions.closeAll();
             Components.onTheEventThread(() -> { session.getStore().setBlockingPoints(station, held); return null; });
         }
     }
@@ -1234,7 +1235,7 @@ public class testTheAutonomyEditorsTriageNotes
                 try
                 {
                     if (route.startsWith("Escape")) support.Keys.press(editor, java.awt.event.KeyEvent.VK_ESCAPE);
-                    else if (route.startsWith("right")) assertNull(support.Mouse.rightClick(support.AskingWindows.awaitTileIn(frozen.ui, editor, other), 1500),
+                    else if (route.startsWith("right")) assertNull(support.Mouse.rightClick(support.MainWindow.awaitTileIn(frozen.ui, editor, other), 1500),
                         at + ": the right-click that ended the pick opened a menu");
                     else StationDoors.open(panel, other);
 
@@ -1250,7 +1251,7 @@ public class testTheAutonomyEditorsTriageNotes
                 }
                 finally
                 {
-                    support.AskingWindows.closeEveryDialog();
+                    support.Questions.closeAll();
                 }
 
                 assertFalse(Components.onTheEventThread(panel::isFocusedOnSignals), at + ": the click is still awaited");
@@ -1299,7 +1300,7 @@ public class testTheAutonomyEditorsTriageNotes
                     });
                     else
                     {
-                        Component square = support.AskingWindows.awaitTileIn(frozen.ui, editor, track);
+                        Component square = support.MainWindow.awaitTileIn(frozen.ui, editor, track);
 
                         // The right-click waits 300 ms for a menu that never opens, so the click comes after that
                         support.Mouse.rightClick(square, 300);
@@ -1312,7 +1313,7 @@ public class testTheAutonomyEditorsTriageNotes
                 }
                 finally
                 {
-                    support.AskingWindows.closeEveryDialog();
+                    support.Questions.closeAll();
                     Components.settle();
                 }
 
@@ -1385,7 +1386,7 @@ public class testTheAutonomyEditorsTriageNotes
                 }
                 finally
                 {
-                    support.AskingWindows.closeEveryDialog();
+                    support.Questions.closeAll();
                 }
 
                 if (editor == null) continue;
@@ -1643,7 +1644,7 @@ public class testTheAutonomyEditorsTriageNotes
                 if (then.equals("Escape")) support.Keys.press(editor, java.awt.event.KeyEvent.VK_ESCAPE);
                 else
                 {
-                    javax.swing.JPopupMenu menu = support.Mouse.rightClick(support.AskingWindows.awaitTileIn(frozen.ui, editor, stations().get(1)), 5000);
+                    javax.swing.JPopupMenu menu = support.Mouse.rightClick(support.MainWindow.awaitTileIn(frozen.ui, editor, stations().get(1)), 5000);
 
                     assertNotNull(menu, "the right-click after Station Settings closed opened no menu");
                     Components.onTheEventThread(() -> { menu.setVisible(false); return null; });
@@ -1655,7 +1656,7 @@ public class testTheAutonomyEditorsTriageNotes
             }
             finally
             {
-                support.AskingWindows.closeEveryDialog();
+                support.Questions.closeAll();
             }
         }
     }
@@ -1671,7 +1672,7 @@ public class testTheAutonomyEditorsTriageNotes
     {
         for (String door : new String[] {"right-click menu", "Train tab"})
         {
-            support.AskingWindows.closeEveryDialog();
+            support.Questions.closeAll();
 
             TileKey station = stations().get(door.startsWith("right") ? 0 : 1);
             List<java.awt.Rectangle> seen = java.util.Collections.synchronizedList(new ArrayList<>());
@@ -1691,10 +1692,10 @@ public class testTheAutonomyEditorsTriageNotes
             {
                 if (door.startsWith("right"))
                 {
-                    javax.swing.JPopupMenu menu = support.Mouse.rightClick(support.AskingWindows.awaitTileIn(frozen.ui, editor, station), 5000);
+                    javax.swing.JPopupMenu menu = support.Mouse.rightClick(support.MainWindow.awaitTileIn(frozen.ui, editor, station), 5000);
 
                     assertNotNull(menu, "precondition: the right-click opened no menu");
-                    support.Mouse.choose(Components.itemNamed(menu, I18n.t("autosetup.ui.menuStationSettings")));
+                    support.Mouse.choose(Menus.find(menu, I18n.t("autosetup.ui.menuStationSettings")));
                 }
                 else StationDoors.openTrain(panel, station);
 
@@ -1998,7 +1999,7 @@ public class testTheAutonomyEditorsTriageNotes
     /** Station Settings' bounds as it first opens over an editor with these bounds. */
     private java.awt.Rectangle boundsOfAFreshWindow(java.awt.Rectangle bounds) throws Exception
     {
-        support.AskingWindows.closeEveryDialog();
+        support.Questions.closeAll();
 
         Components.onTheEventThread(() -> { editor.setBounds(bounds); editor.validate(); return null; });
 

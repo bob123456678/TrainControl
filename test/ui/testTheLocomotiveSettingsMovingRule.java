@@ -31,6 +31,7 @@ import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
+import support.MainWindow;
 import support.Mouse;
 import support.Reflect;
 import support.SettingsWindow;
@@ -84,7 +85,7 @@ public class testTheLocomotiveSettingsMovingRule
 
             if (fixture != null)
             {
-                SettingsWindow.power(ui, model, false);
+                MainWindow.power(ui, model, false);
                 fixture.forget(NAME, UNIT, THIRD);
             }
 
@@ -103,7 +104,7 @@ public class testTheLocomotiveSettingsMovingRule
     {
         fixture.quiet();
 
-        SettingsWindow.power(ui, model, false);
+        MainWindow.power(ui, model, false);
 
         fixture.forget(NAME, UNIT, THIRD);
 
@@ -111,7 +112,7 @@ public class testTheLocomotiveSettingsMovingRule
         unit = model.newMFXLocomotive(UNIT, 3502);
         third = model.newMFXLocomotive(THIRD, 3503);
 
-        key = SettingsWindow.showOnKeyA(ui, loc);
+        key = MainWindow.showOnKeyA(ui, loc);
     }
 
     @AfterMethod(alwaysRun = true)
@@ -122,7 +123,7 @@ public class testTheLocomotiveSettingsMovingRule
         loc.setSpeed(0);
         unit.setSpeed(0);
 
-        SettingsWindow.power(ui, model, false);
+        MainWindow.power(ui, model, false);
     }
 
     private static String stop(String name)
@@ -138,7 +139,7 @@ public class testTheLocomotiveSettingsMovingRule
     /** Power on and the train running, as the station would report it. */
     private static void run(MarklinLocomotive who) throws Exception
     {
-        SettingsWindow.power(ui, model, true);
+        MainWindow.power(ui, model, true);
 
         who.setSpeed(40);
 
@@ -193,13 +194,13 @@ public class testTheLocomotiveSettingsMovingRule
             assertOpenedLocked("the key menu's \"" + entries[i] + "\"", tabs[i], strip);
         }
 
-        Component name = (Component) field("ActiveLocLabel");
+        Component name = (Component) MainWindow.part(ui, "ActiveLocLabel");
 
         SettingsWindow.fromTheLocomotiveMenu(name, I18n.t("loc.ui.menuEditLocomotive"));
 
         assertOpenedLocked("the name", LocomotiveSettingsWindow.Tab.LOCOMOTIVE.ordinal(), strip);
 
-        javax.swing.JToggleButton f3 = SettingsWindow.functionButton(ui, 3);
+        javax.swing.JToggleButton f3 = MainWindow.functionButton(ui, 3);
 
         assertTrue(Components.waitFor(() -> Components.onTheEventThread(() -> f3.isEnabled() && f3.isShowing()), WAIT));
 
@@ -272,14 +273,14 @@ public class testTheLocomotiveSettingsMovingRule
     @Test
     public void testPowerOffOrAtRestOpens() throws Exception
     {
-        SettingsWindow.power(ui, model, false);
+        MainWindow.power(ui, model, false);
         loc.setSpeed(40);
 
         assertTrue(SettingsWindow.open(ui, loc, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null), "the power is off and it did not open");
         assertOpenedFree("the power is off");
 
         loc.setSpeed(0);
-        SettingsWindow.power(ui, model, true);
+        MainWindow.power(ui, model, true);
 
         assertTrue(SettingsWindow.open(ui, loc, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null), "the train is at rest and it did not open");
         assertOpenedFree("the train is at rest");
@@ -401,7 +402,7 @@ public class testTheLocomotiveSettingsMovingRule
             });
         }, stop(NAME), 51);
 
-        SettingsWindow.power(ui, model, false);
+        MainWindow.power(ui, model, false);
 
         lockedThenFree(() -> autonomy(true), () -> autonomy(false), I18n.t(AUTONOMY), 52);
     }
@@ -484,7 +485,7 @@ public class testTheLocomotiveSettingsMovingRule
         SettingsWindow.type("settings.name", "MR renamed");
 
         // The train starts and the window is never told
-        SettingsWindow.power(ui, model, true);
+        MainWindow.power(ui, model, true);
         loc.setSpeed(40);
 
         assertTrue(Components.onTheEventThread(SettingsWindow.save()::isEnabled), "precondition: Save was grayed by something else");
@@ -519,7 +520,7 @@ public class testTheLocomotiveSettingsMovingRule
         SettingsWindow.awaited();
 
         // Not told: the click itself is where the rule is asked
-        SettingsWindow.power(ui, model, true);
+        MainWindow.power(ui, model, true);
         loc.setSpeed(40);
 
         Component revert = SettingsWindow.part("settings.revert", Component.class);
@@ -530,7 +531,7 @@ public class testTheLocomotiveSettingsMovingRule
         assertEquals(loc.getLocalImageURL(), "file:/mr-nothing.png", "a moving train's picture was cleared");
 
         loc.setSpeed(0);
-        SettingsWindow.power(ui, model, false);
+        MainWindow.power(ui, model, false);
 
         Mouse.click(revert);
 
@@ -861,7 +862,7 @@ public class testTheLocomotiveSettingsMovingRule
 
                 loc.setSpeed(++speed);
 
-                support.Keys.press((Component) field("KeyboardTab"), java.awt.event.KeyEvent.VK_U,
+                support.Keys.press((Component) MainWindow.part(ui, "KeyboardTab"), java.awt.event.KeyEvent.VK_U,
                     java.awt.event.InputEvent.ALT_DOWN_MASK);
 
                 final int altU = speed;
@@ -882,7 +883,7 @@ public class testTheLocomotiveSettingsMovingRule
 
     private static Map<String, String> setupFiles() throws Exception
     {
-        return support.StandingTrain.setupFiles(fixture.sandbox.getFolder());
+        return support.DiskState.setup(fixture.sandbox.getFolder());
     }
 
     /**
@@ -1024,11 +1025,6 @@ public class testTheLocomotiveSettingsMovingRule
         assertTrue(Components.onTheEventThread(item::isEnabled), "\"" + text + "\" is gray");
 
         return item;
-    }
-
-    private static Object field(String name) throws Exception
-    {
-        return Reflect.get(TrainControlUI.class, ui, name);
     }
 
 

@@ -106,4 +106,23 @@ public final class Trips
             throw new AssertionError(e);
         }
     }
+
+    /** The operator's one fixed answer about turning, asked about this point alone; null: wherever the railway asks. */
+    public static Layout.ReversalPolicy answering(boolean turn, Point askedAbout)
+    {
+        return new Layout.ReversalPolicy()
+        {
+            @Override
+            public boolean shouldReverse(Locomotive train, Point at)
+            {
+                return turn;
+            }
+
+            @Override
+            public boolean asksAbout(Point at)
+            {
+                return askedAbout == null ? Layout.ReversalPolicy.super.asksAbout(at) : at == askedAbout;
+            }
+        };
+    }
 }

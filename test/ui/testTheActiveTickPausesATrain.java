@@ -1,5 +1,6 @@
 package ui;
 
+import support.Menus;
 import support.ProgramConstants;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
@@ -24,7 +25,6 @@ import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Components;
 import support.Display;
 import support.Reflect;
-import static support.Components.itemNamed;
 import static support.StandingTrain.squareNamed;
 
 /**
@@ -55,19 +55,17 @@ public class testTheActiveTickPausesATrain
         Display.needed("the diagram's menus belong to a window, and a window needs a display");
 
         // THE FROZEN COPY, NOT THE RAILWAY HE IS OPERATING (OB-111).
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
-
         // THE DATABASE FILE AS IT IS BEFORE ANYTHING HERE TOUCHES THE MODEL, for the check at the end that this class
         // wrote none of it
         databaseFile = new java.io.File(org.traincontrol.util.Util.dataPath(MarklinControlStation.DATA_FILE_NAME));
         databaseModified = databaseFile.lastModified();
         databaseLength = databaseFile.length();
 
-        model = support.WindowRailway.open();
+        final support.Railway railway = support.Railway.open("live-snapshot");
 
-        ui = (TrainControlUI) model.getGUI();
-
-        assertNotNull(ui, "there is no window");
+        sandbox = railway.sandbox;
+        model = railway.model;
+        ui = railway.ui;
 
         session = ui.getAutonomySession();
 
@@ -334,7 +332,7 @@ public class testTheActiveTickPausesATrain
 
     private static javax.swing.JMenuItem diagramMenuItem(TileKey square, String text) throws Exception
     {
-        return itemNamed(support.StationDoors.diagramMenu(ui, square), text);
+        return Menus.find(support.StationDoors.diagramMenu(ui, square), text);
     }
 
     private static List<String> diagramMenuTexts(TileKey square) throws Exception
@@ -365,7 +363,7 @@ public class testTheActiveTickPausesATrain
 
     private static void closeTheEditor(java.awt.Window editor) throws Exception
     {
-        leavingAsked += support.WindowRailway.closeEditor(ui, editor);
+        leavingAsked += support.EditorWindow.closeAnsweringYes(ui, editor);
     }
 
     /** How many times `closeTheEditor` has answered the question about leaving without saving. */
@@ -2004,7 +2002,7 @@ public class testTheActiveTickPausesATrain
 
             texts(menu, offered);
 
-            tick[0] = itemNamed(menu, label);
+            tick[0] = Menus.find(menu, label);
         });
 
         return tick[0];

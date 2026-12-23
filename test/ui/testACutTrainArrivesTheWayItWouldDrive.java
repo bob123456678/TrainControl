@@ -58,13 +58,11 @@ public class testACutTrainArrivesTheWayItWouldDrive
         Display.needed("the paste door belongs to a window, and a window needs a display");
 
         // THE FROZEN COPY, NOT THE RAILWAY HE IS OPERATING (OB-111).
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+        final support.Railway railway = support.Railway.open("live-snapshot");
 
-        model = support.WindowRailway.open();
-
-        ui = (TrainControlUI) model.getGUI();
-
-        assertNotNull(ui, "there is no window");
+        sandbox = railway.sandbox;
+        model = railway.model;
+        ui = railway.ui;
 
         session = ui.getAutonomySession();
 
@@ -197,7 +195,7 @@ public class testACutTrainArrivesTheWayItWouldDrive
     /** Presses a key over a square, through the diagram's own gesture door. */
     private static Object gesture(TileKey over, int key) throws Exception
     {
-        Object handled = support.WindowRailway.keyOver(ui, over, key, true);
+        Object handled = support.MainWindow.keyOver(ui, over, key, true);
 
         Components.drain(1);
 
