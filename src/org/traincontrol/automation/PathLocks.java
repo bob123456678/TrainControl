@@ -333,11 +333,14 @@ public final class PathLocks
                         {
                             guard.setState(Accessory.accessorySetting.GREEN);
                         }
+
+                        loc.delay(Layout.CONFIGURE_SLEEP);
                     }
                 }
-
-                loc.delay(Layout.CONFIGURE_SLEEP);
             }
+
+            // Nothing confirms the last switch, so it gets twice the time
+            if (!Layout.PATH_INTEGRITY_VALIDATION) loc.delay(Layout.CONFIGURE_SLEEP);
             }
             catch (RuntimeException | Error e)
             {

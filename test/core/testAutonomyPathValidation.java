@@ -94,6 +94,76 @@ public class testAutonomyPathValidation
     }
 
     /**
+     * A route waits between its commands and nowhere else: a section that sets nothing takes no time.  With the
+     * validation off, the last command still gets twice the wait before the train may go.
+     *
+     * MUTATION: in `PathLocks.configureAndLockPath`, wait after every edge.  Or: after no exit guard.  Or: take out the
+     * wait at the end.
+     */
+    @Test
+    public void testARouteWaitsOnlyBetweenItsCommands() throws Exception
+    {
+        for (boolean validated : new boolean[] {true, false})
+        {
+            int base = validated ? 210 : 220;
+            Layout layout = new Layout(model);
+
+            layout.setSimulate(false);
+            for (int i = 0; i <= 10; i++) layout.createPoint("W" + base + "_" + i, false, null);
+
+            Edge[] path = new Edge[10];
+
+            for (int i = 0; i < 10; i++) path[i] = layout.createEdge("W" + base + "_" + i, "W" + base + "_" + (i + 1));
+
+            // Two exit guards and two switches on the first section, one switch on the last, eight empty ones between
+            layout.getPoint("W" + base + "_0").setProtectingSignals(Arrays.asList(
+                model.newSwitch(base, MM2, false).getName(), model.newSwitch(base + 1, MM2, false).getName()));
+            path[0].addConfigCommand(model.newSwitch(base + 2, MM2, false).getName(), accessorySetting.TURN);
+            path[0].addConfigCommand(model.newSwitch(base + 3, MM2, false).getName(), accessorySetting.TURN);
+            path[9].addConfigCommand(model.newSwitch(base + 4, MM2, false).getName(), accessorySetting.TURN);
+
+            java.util.Map<Integer, Long> sent = java.util.Collections.synchronizedMap(new java.util.LinkedHashMap<>());
+            Layout.PATH_INTEGRITY_VALIDATION = validated;
+            model.setSentMessageObserver(m ->
+            {
+                if (m.getCommand() == org.traincontrol.marklin.udp.CS2Message.CMD_ACC_SWITCH)
+                {
+                    sent.putIfAbsent(java.util.Arrays.hashCode(java.util.Arrays.copyOf(m.getData(), 4)), System.nanoTime());
+                }
+            });
+
+            long done;
+
+            try
+            {
+                assertTrue(layout.configureAndLockPath(Arrays.asList(path), dummyLoc()), "the route was not set");
+                done = System.nanoTime();
+            }
+            finally
+            {
+                model.setSentMessageObserver(null);
+                Layout.PATH_INTEGRITY_VALIDATION = true;
+            }
+
+            List<Long> at = new java.util.ArrayList<>(sent.values());
+            String what = "validated " + validated + ", sent at " + at + ", done at " + done;
+
+            assertEquals(at.size(), 5, "precondition: the accessories commanded, " + what);
+
+            for (int i = 1; i < 5; i++)
+            {
+                assertTrue(at.get(i) - at.get(i - 1) >= Layout.CONFIGURE_SLEEP * 1000000L,
+                    "command " + i + " came too soon after the one before, " + what);
+            }
+
+            assertTrue(at.get(4) - at.get(3) < 4 * Layout.CONFIGURE_SLEEP * 1000000L,
+                "the eight sections that set nothing took time, " + what);
+            assertTrue(done - at.get(4) >= (validated ? 1 : 2) * Layout.CONFIGURE_SLEEP * 1000000L,
+                "the last switch had too little time, " + what);
+        }
+    }
+
+    /**
      * Same fixture, against a caller-supplied ViewListener rather than the model directly - for
      * testUiAlertFiresAtMostOncePerLayout, which needs to count calls to showAutonomyAlert rather than
      * just read the latch afterwards.
@@ -738,7 +808,7 @@ public class testAutonomyPathValidation
     }
 
     /**
-     * A power cut while the switches are still being set (CONFIGURE_SLEEP an edge) is a power cut too: the switches
+     * A power cut while the switches are still being set (CONFIGURE_SLEEP a switch) is a power cut too: the switches
      * never confirm, and the train goes back unrun without counting against the accessories.
      * MUTATION: in `Layout.configureAndLockPath`, read `stops` and `power` after the lock loop instead of beside
      * `replacements`; the wait runs to its deadline and the failure is counted.
@@ -752,7 +822,7 @@ public class testAutonomyPathValidation
         TestPath tp = buildThreePointPath(180, "_cutWhileSet");
         MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;
 
-        // Within the first edge's CONFIGURE_SLEEP, as the path has two
+        // Within the first switch's CONFIGURE_SLEEP, as the path has two
         java.util.concurrent.ScheduledExecutorService station =
             java.util.concurrent.Executors.newSingleThreadScheduledExecutor();
         station.schedule(() -> model.receiveMessage(support.Packets.powerStop()), 50,
