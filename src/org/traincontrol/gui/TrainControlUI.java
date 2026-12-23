@@ -5549,7 +5549,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // Make sure this button is selected
         if (button != null)
         {
-            button.doClick();
+            // Not doClick, which opens the list itself for an empty key (OB-674); the selected key stays as it is
+            if (button.isEnabled()) displayCurrentButtonLoc(button);
             showLocSelector(true);
         }
     }
@@ -14046,6 +14047,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                     for (int i = 0; i < names.size(); i++)
                     {
                         busy.say(I18n.f("ui.busyReadingFunctions", i + 1, names.size()));
+        if (this.locomotiveActions.refuseWithNoLocomotives(this)) return;
+
                         this.model.syncLocomotive(names.get(i));
                     }
                 }
@@ -15746,14 +15749,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }//GEN-LAST:event_changeIPMenuItemActionPerformed
 
     private void quickFindMenuItemActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_quickFindMenuItemActionPerformed
-        if (!this.model.getLocomotives().isEmpty())
-        {
-            this.locomotiveActions.quickLocSearch(); 
-        }
-        else
-        {
-            JOptionPane.showMessageDialog(this, I18n.t("error.noLocsShort"));
-        }
+        this.locomotiveActions.quickLocSearch();
     }//GEN-LAST:event_quickFindMenuItemActionPerformed
 
     private void viewReleasesMenuItemActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_viewReleasesMenuItemActionPerformed
