@@ -1367,8 +1367,9 @@ public class testTheTrackEditorByHand
      * last step puts down; MainPlatform's sensor 12 stands at 7,3, with a buffer beside it at 8,3 and another above it at
      * 7,2.  "Built over" is an edit that lands on the squares a cut emptied, undone before the paste.
      *
-     * MUTATION: `LayoutEditorSelection.follow` does nothing, and every case but those built over fails; `moved` keeps no
-     * place for a square built over, or one place for each square, and those fail.
+     * MUTATION: `LayoutEditorSelection.follow` does nothing, and every case fails but the groups' that undo last; `moved`
+     * keeps no place for a square built over, and those built over fail; one place per square, and the one built over
+     * twice does.
      */
     @Test(dataProvider = "putDownAfterTheTrackMoved")
     public void testAPieceHeldWhileTheTrackMovesIsTheOneThatMoves(String held, int x, int y, String steps)
@@ -1458,7 +1459,8 @@ public class testTheTrackEditorByHand
             for (String[] steps : new String[][] {{"pick 7,3, shiftDown 0,1", ""}, {"pick 7,3, undo", ""},
                 {"pick 7,3, redo", ""}, {"undo, pick 7,3, shiftDown 0,8", "[7,3]"}, {"undo", "[7,3]"},
                 {"escape, rotate 8,3, pick 7,3, undo", "[7,3]"}, {"redo", "[7,3]"},
-                {"escape, pick 7,3, pick 8,3, cut, paste 12,9", "[12,9, 13,9]"}, {"undo", ""}})
+                {"escape, pick 7,3, pick 8,3, cut, paste 12,9", "[12,9, 13,9]"}, {"undo", ""},
+                {"undo, escape, shiftDown 0,3, pick 7,3, undo", ""}})
             {
                 play(editor, steps[0].split(", "));
                 assertEquals(picked(editor), steps[1].isEmpty() ? "[]" : steps[1], "picked after " + steps[0]);
