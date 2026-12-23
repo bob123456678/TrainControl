@@ -137,6 +137,9 @@ public class testARenameReachesTheTimetableOnScreen
             // (showing.equals(lastTimetableState)) return;`), where the mutation lives and nothing above reached.  A
             // guard keyed on anything a rename cannot move leaves `lastTimetableState` unchanged, which IS the redraw
             // being discarded.
+            // Without the start-up load, which would put the sandbox's own configuration in place of this railway
+            ((javax.swing.JCheckBoxMenuItem) Reflect.get(TrainControlUI.class, ui[0], "AutoLoadAutonomyMenuItem")).setSelected(false);
+
             support.SandboxedWindow.wire(ui[0], model);
 
             java.lang.reflect.Method repaint = Reflect.method(org.traincontrol.gui.autonomy.TimetableTab.class, "repaintTimetable");
