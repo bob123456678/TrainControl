@@ -510,6 +510,8 @@ Tab icons provided by Freepik.
             - Fixed a bug where a route square ran its route as it was before you changed it, or the track diagram stayed empty, when you had used `Clear Local Locomotive Icon` or reset a locomotive's functions in `Locomotive Settings`.
             - Fixed a bug where autonomy stopped working when you duplicated a page in the `Layouts` menu or the track diagram editor.  The new page is now left out of autonomy, and a message says so.
             - Fixed a bug where another piece was deleted, or names and lengths were lost, when you pasted in the track diagram editor.
+            - Fixed a bug where pieces or station labels were lost when you made a page smaller, or undid that, in the track diagram editor.
+            - Fixed a bug where an edit, or a station's settings, could be lost without a question when you left the track diagram editor after more than 100 edits that you then undid.
             - Fixed a bug where the first route was shown and saved when you edited a square whose route had been deleted in the track diagram editor.
             - Fixed a bug where the track diagram jumped to another page when you synced after adding or removing one.
             - Fixed a bug where you were asked again about changes you had discarded when you closed the track diagram editor while another page was opening.
