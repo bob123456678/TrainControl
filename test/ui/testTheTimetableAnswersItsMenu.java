@@ -445,7 +445,8 @@ public class testTheTimetableAnswersItsMenu
 
     /**
      * Execute Timetable runs the timetable to its end on the simulated railway: the train arrives where its entry ends,
-     * and every switch and signal on its way reads as its path set it.
+     * and every switch and signal on its way reads as its path set it, but for one that guards a platform with a train
+     * at it: that is red again once the trip is over (D531).
      *
      * MUTATION: in `Layout`, where an edge's accessories are configured, `commanded = acc.setState(state);` to
      * `commanded = true;`.
@@ -462,8 +463,11 @@ public class testTheTimetableAnswersItsMenu
 
         for (Map.Entry<String, Accessory.accessorySetting> c : settingsAlong(way).entrySet())
         {
-            assertEquals(model.getAccessoryByName(c.getKey()).isSwitched(), Accessory.isThrow(c.getValue()), c.getKey()
-                + " was not set " + c.getValue() + " by the timetable's run along " + railway().pathToString(way));
+            final Accessory set = model.getAccessoryByName(c.getKey());
+
+            assertEquals(set.isSwitched(), Accessory.isThrow(c.getValue())
+                || railway().locks().protectsAnOccupiedSquare(set), c.getKey() + " was not set "
+                + c.getValue() + " by the timetable's run along " + railway().pathToString(way));
         }
     }
 
