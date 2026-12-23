@@ -231,26 +231,23 @@ final class LayoutEditorReshape
     }
 
     /**
-     * Drops any caption sitting on the row and column a shrink is about to remove.
+     * Drops any caption sitting outside the size a shrink is about to give the page.
      *
      * Called before trimEdges, while those squares still exist to be named.
      */
-    private void forgetCaptionsOnTrimmedEdge()
+    private void forgetCaptionsOnTrimmedEdge(int columns, int rows)
     {
         this.editor.undoOps.tellTheSetup(autonomy ->
         {
             boolean changed = false;
 
-            for (int y = 0; y < this.editor.layout.getSy(); y++)
-            {
-                changed |= autonomy.captions().forgetCaptionsAt(new TileGraph.TileKey(
-                    this.editor.layout.getName(), this.editor.layout.getSx() - 1, y));
-            }
-
             for (int x = 0; x < this.editor.layout.getSx(); x++)
             {
-                changed |= autonomy.captions().forgetCaptionsAt(new TileGraph.TileKey(
-                    this.editor.layout.getName(), x, this.editor.layout.getSy() - 1));
+                for (int y = x < columns ? rows : 0; y < this.editor.layout.getSy(); y++)
+                {
+                    changed |= autonomy.captions().forgetCaptionsAt(new TileGraph.TileKey(
+                        this.editor.layout.getName(), x, y));
+                }
             }
 
             return changed;
@@ -271,6 +268,12 @@ final class LayoutEditorReshape
             return;
         }
 
+        // `LayoutEditor.drawGrid` grows a page below the smallest size back to it (OB-671)
+        int columns = Math.max(this.editor.layout.getSx() - 1, LayoutEditor.DEFAULT_NEW_SIZE_COLS);
+        int rows = Math.max(this.editor.layout.getSy() - 1, LayoutEditor.DEFAULT_NEW_SIZE_ROWS);
+
+        if (columns >= this.editor.layout.getSx() && rows >= this.editor.layout.getSy()) return;
+
         this.editor.snapshotLayout();
 
         try
@@ -278,7 +281,7 @@ final class LayoutEditorReshape
             // The edge may hold a caption even when it holds no track: edgesAreEmpty looks at the grid.  Forgotten
             // rather than refused: the caption is where a name is DRAWN, not the name, so the station keeps its name
             // and the user is offered the caption again.
-            forgetCaptionsOnTrimmedEdge();
+            forgetCaptionsOnTrimmedEdge(columns, rows);
 
             this.editor.layout.trimEdges();
 

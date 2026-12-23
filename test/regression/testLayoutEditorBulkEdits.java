@@ -287,27 +287,56 @@ public class testLayoutEditorBulkEdits
     {
         withEditor("tc-shrink-undo", (editor, session, page) ->
         {
-            // On the last row, which is what the shrink takes away.
-            session.captions().setCaption(at(page, 3, 15), at(page, 5, 3));
+            // On the last row, which is what the shrink takes away: at the smallest size it takes none (OB-671)
+            editor.addRowsAndColumns(1, 0);
+            session.captions().setCaption(at(page, 3, 16), at(page, 5, 3));
 
             // THE CAPTION IS THERE BEFORE THE SHRINK, or the absence below means nothing
-            assertEquals(session.captions().captionsOnPage(page).get(at(page, 3, 15)), at(page, 5, 3),
+            assertEquals(session.captions().captionsOnPage(page).get(at(page, 3, 16)), at(page, 5, 3),
                 "precondition: the caption was not set on the last row, so its absence after the undo shows nothing");
 
             editor.shrinkEdges();
 
-            assertFalse(session.captions().captionsOnPage(page).containsKey(at(page, 3, 15)),
+            assertFalse(session.captions().captionsOnPage(page).containsKey(at(page, 3, 16)),
                 "the shrink left the station name on a square the page no longer has (LE-B1)");
 
             editor.undo();
 
-            assertEquals(editor.getMarklinLayout().getSy(), 16, "undo did not give the page its last row back, so the name"
+            assertEquals(editor.getMarklinLayout().getSy(), 17, "undo did not give the page its last row back, so the name"
                 + " put back would stand off the page (RC-B1)");
         }, (session, page) ->
         {
-            assertEquals(session.captions().captionsOnPage(page).get(at(page, 3, 15)), at(page, 5, 3),
+            assertEquals(session.captions().captionsOnPage(page).get(at(page, 3, 16)), at(page, 5, 3),
                 "undo did not put the station name back with its row");
         });
+    }
+
+    /**
+     * "-" takes a station's name away only with its square: at the smallest size it does nothing, and on a page only wider
+     * than that it takes the last column's name and leaves the last row's (OB-671).
+     *
+     * MUTATION: in `shrinkEdges`, make `rows` one less whatever the size, or leave out the early `return`.
+     */
+    @Test
+    public void testAShrinkTakesNoCaptionWhoseSquareStays() throws Exception
+    {
+        withEditor("tc-shrink-smallest", (editor, session, page) ->
+        {
+            session.getStore().setCaption(at(page, 3, 15), at(page, 5, 3));
+            session.getStore().setCaption(at(page, 20, 3), at(page, 5, 3));
+
+            editor.shrinkEdges();
+
+            assertEquals(session.captions().captionsOnPage(page).size(), 2, "names left at the smallest size");
+            assertFalse(editor.canUndo(), "an undo step for a page that got no smaller");
+
+            editor.addRowsAndColumns(0, 1);
+            session.getStore().setCaption(at(page, 21, 3), at(page, 5, 3));
+            editor.shrinkEdges();
+
+            assertEquals(editor.getMarklinLayout().getSx(), 21, "precondition: the page got no narrower");
+        }, (session, page) -> assertEquals(session.captions().captionsOnPage(page).keySet(),
+            new java.util.HashSet<>(Arrays.asList(at(page, 3, 15), at(page, 20, 3))), "names left after the last column went"));
     }
 
     /**
@@ -423,7 +452,7 @@ public class testLayoutEditorBulkEdits
      * tile, since a square that was always empty answers "empty now" whether or not the cut was undone.  One assertion,
      * not two: a second (the station did not travel to `9,3`) no implementation can make false.
      *
-     * MUTATION: dropping the `clipboardCutHadTiles` check from `emptyCutOrigins` fails this.
+     * MUTATION: `LayoutEditorSelection.keepsItsOwn` always false fails this.
      */
     @Test
     public void testAnUndoneCutIsNotStillOutstandingOnItsEmptySquares() throws Exception
