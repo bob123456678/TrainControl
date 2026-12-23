@@ -410,12 +410,14 @@ final class EditorSignals
             {
                 if (Integer.parseInt(piece) <= 0) throw new NumberFormatException();
                 addresses.add(Integer.parseInt(piece));
-                protocols.add(null);
             }
             catch (NumberFormatException e)
             {
                 if (!piece.isEmpty()) notNumbers.add(piece);
+                // Keeps its place, or its protocol would go to the address before it
+                addresses.add(null);
             }
+            protocols.add(null);
         }
 
         // Said once, however many went wrong, and after the good ones have been taken: a dialog per bad address would be
@@ -426,6 +428,7 @@ final class EditorSignals
         boolean any = false;
         for (int i = 0; i < addresses.size(); i++)
         {
+            if (addresses.get(i) == null) continue;
             GuardSignal signal = editor.session.guards().typedGuard(addresses.get(i), protocols.get(i));
             // One on the diagram brings its own protocol; without one or the other an address is MM2 (OB-650)
             if (signal.square == null && !Accessory.isValidLogicalAddress(signal.address, protocols.get(i)))

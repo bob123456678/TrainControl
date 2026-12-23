@@ -1018,6 +1018,24 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     }
 
     /**
+     * A protocol typed after a refused number is that number's, not the address's before it (OB-650).
+     *
+     * MUTATION: in `EditorSignals.pairSignalsByAddress`, add nothing to `addresses` and `protocols` for a refused piece.
+     */
+    @Test
+    public void testAProtocolAfterARefusedNumberIsNotTheAddressBeforeIts() throws Exception
+    {
+        TileKey station = aStationWithNoSignal();
+
+        List<String> asked = pairBy(station, "317, 0 DCC, 318, 99999999999 DCC", 2, 2);
+
+        assertEquals(saveAndReadBack().guards().protectingSignalNames().get(station),
+            java.util.Arrays.asList("Signal 317", "Signal 318"), "the guards kept");
+        assertEquals(asked, java.util.Arrays.asList(I18n.t("autosetup.ui.promptSignalAddress"),
+            I18n.f("autosetup.ui.errorSignalAddressNotANumber", "0, 99999999999")), "what was said");
+    }
+
+    /**
      * A bare address on the diagram as DCC only is that signal's, so one over 320 is taken (OB-650).
      *
      * MUTATION: in `EditorSignals.pairSignalsByAddress`, check the address without asking whether `signal.square` is set.
