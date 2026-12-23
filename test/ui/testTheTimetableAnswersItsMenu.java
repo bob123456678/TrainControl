@@ -275,7 +275,7 @@ public class testTheTimetableAnswersItsMenu
      * A journey captured after Restart Timetable is recorded with no delay, as the tab shows once the timetable is
      * restarted again: the entry before it has not run (OB-638).
      *
-     * MUTATION: drop the `isExecuted()` in `TimetableRun.addTimetableEntry`.
+     * MUTATION: take the gap after every entry in `TimetableRun.addTimetableEntry`.
      */
     @Test
     public void testAJourneyCapturedAfterRestartTimetableHasNoDelay() throws Exception

@@ -128,7 +128,7 @@ public class testLayoutTimetable
         Locomotive loc = dummyLoc();
         List<Edge> path = path(layout);
 
-        long start = 1000000L;
+        long start = System.currentTimeMillis();
 
         assertTrue(capture(layout, loc, path, start));
         assertTrue(capture(layout, loc, path, start + 10000));
