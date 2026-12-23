@@ -9,6 +9,8 @@ import org.traincontrol.util.I18n;
 /** The timetable's run: recording its entries and sending them, each train on its own thread. */
 public final class TimetableRun
 {
+    private static final long PROGRAM_START = java.lang.management.ManagementFactory.getRuntimeMXBean().getStartTime();
+
     private final Layout owner;
 
     TimetableRun(Layout owner)
@@ -43,8 +45,8 @@ public final class TimetableRun
                     TimetablePath first = owner.timetable.get(owner.timetable.size() - 2);
 
                     // Stored on the later entry: the field is the delay BEFORE that entry runs.  None after an entry
-                    // that has not run, whose time is 0 (OB-638).
-                    if (first.isExecuted()) second.setSecondsToNext(second.getExecutionTime() - first.getExecutionTime());
+                    // that has not run, whose time is 0 (OB-638), or that ran in an earlier session (OB-676).
+                    if (first.getExecutionTime() >= PROGRAM_START) second.setSecondsToNext(second.getExecutionTime() - first.getExecutionTime());
                 }
 
                 return true;

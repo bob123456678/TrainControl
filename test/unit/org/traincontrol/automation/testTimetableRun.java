@@ -56,9 +56,9 @@ public class testTimetableRun
 
     /**
      * An entry's delay is the time since the entry before it set off, and none where that one has not run since Restart
-     * Timetable or a Graceful Stop: its time is 0, and the gap would be counted from 1970 (OB-638).
+     * Timetable or a Graceful Stop, as its time is 0 (OB-638), or ran before TrainControl was started (OB-676).
      *
-     * MUTATION: drop the `isExecuted()` in TimetableRun.addTimetableEntry, and this fails.
+     * MUTATION: in TimetableRun.addTimetableEntry, take the gap after every entry.  Or: after every one that has run.
      */
     @Test
     public void testNoDelayIsRecordedAfterAnEntryThatHasNotRun() throws Exception
@@ -67,17 +67,22 @@ public class testTimetableRun
         List<Edge> path = Collections.singletonList(railway.getEdge("A", "B"));
 
         railway.timetable().addTimetableEntry(train("Ten"), path);
-        railway.getTimetable().get(0).setExecutionTime(System.currentTimeMillis() - 7000);
+        railway.getTimetable().get(0).setExecutionTime(System.currentTimeMillis() - 300);
         railway.timetable().addTimetableEntry(train("Eleven"), path);
 
         long gap = railway.getTimetable().get(1).getSecondsToNext();
 
-        assertTrue(gap >= 7000 && gap < 60000, "the time since the entry before it was not recorded: " + gap);
+        assertTrue(gap >= 300 && gap < 60000, "the time since the entry before it was not recorded: " + gap);
+
+        railway.getTimetable().get(1).setExecutionTime(System.currentTimeMillis() - 100 * 24 * 3600 * 1000L);
+        railway.timetable().addTimetableEntry(train("Eleven"), path);
+
+        assertEquals(railway.getTimetable().get(2).getSecondsToNext(), 0, "a delay counted from an earlier session's run");
 
         railway.resetTimetable();
         railway.timetable().addTimetableEntry(train("Twelve"), path);
 
-        assertEquals(railway.getTimetable().get(2).getSecondsToNext(), 0, "a delay counted from an entry that has not run");
+        assertEquals(railway.getTimetable().get(3).getSecondsToNext(), 0, "a delay counted from an entry that has not run");
     }
 
     /**
