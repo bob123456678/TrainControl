@@ -6,20 +6,13 @@ import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
-import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
-import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
-import static org.traincontrol.marklin.MarklinControlStation.init;
-import support.Display;
 import support.Reflect;
-import support.Teardown;
 
 /**
  * OB-194: Bulk Tools says what it is about to clear, and what Cancel will do about it.  Since OB-223 Cancel in the
@@ -36,14 +29,8 @@ import support.Teardown;
  *
  * @author Adam
  */
-public class testTheBulkClearSaysWhatCancelDoes
+public class testTheBulkClearSaysWhatCancelDoes extends support.FrozenWindowTest
 {
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
-    private static TrainControlUI ui;
-    private static AutonomySession session;
-    private static LayoutEditor editor;
-
     private static final String PAGE = "1 - Main";
 
     /** The warning the editor produced, read once on the event thread */
@@ -52,19 +39,10 @@ public class testTheBulkClearSaysWhatCancelDoes
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        Display.needed("the autonomy editor and its menus need a display");
+        use(support.FrozenEditor.window("live-snapshot"),
+            "no autonomy configuration, so there is no bulk tool to open");
 
-        support.FrozenEditor frozen = support.FrozenEditor.window("live-snapshot");
-
-        sandbox = frozen.sandbox;
-        model = frozen.model;
-        ui = frozen.ui;
-
-        session = frozen.sessionOrFail("no autonomy configuration, so there is no bulk tool to open");
-
-        final LayoutDiagram page = frozen.pageOrFail(PAGE);
-
-        editor = buildTheEditor(page);
+        editor = frozen.render(frozen.pageOrFail(PAGE), true);
 
         final String[] said = new String[1];
 
@@ -72,27 +50,6 @@ public class testTheBulkClearSaysWhatCancelDoes
             () -> said[0] = AutonomyEditorPanel.of(editor).clearLocomotivesWarning());
 
         warning = said[0];
-    }
-
-    /** The autonomy editor on a page, built as the main window builds it. */
-    private static LayoutEditor buildTheEditor(final LayoutDiagram page) throws Exception
-    {
-        final LayoutEditor[] built = new LayoutEditor[1];
-
-        SwingUtilities.invokeAndWait(() ->
-        {
-            built[0] = new LayoutEditor(page, 30, ui, 0);
-            built[0].render();
-            built[0].setAutonomyMode(session);
-        });
-
-        return built[0];
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        Teardown.close(sandbox, model, editor, ui);
     }
 
     /** The warning names every locomotive the clear is about to lift: a count is a number nobody can check. */
@@ -389,7 +346,7 @@ public class testTheBulkClearSaysWhatCancelDoes
                 throw new RuntimeException(failed);
             }
         });
-        editor = buildTheEditor(model.getLayout(PAGE));
+        editor = frozen.render(model.getLayout(PAGE), true);
         assertNotNull(menu[0], "precondition: the track diagram offered no menu on " + at);
         assertNotNull(said[0], "precondition: the diagram's menu panel was not built");
         assertFalse(said[0].contains(I18n.t("ui.cancel")),

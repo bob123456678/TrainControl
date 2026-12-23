@@ -128,18 +128,27 @@ public final class FrozenEditor implements AutoCloseable
         return page;
     }
 
-    /** An editor on this page, rendered on the event thread, in autonomy mode when asked. */
+    /** An editor on this page, rendered on the event thread, in autonomy mode when asked; closed if that throws. */
     public LayoutEditor render(LayoutDiagram page, boolean autonomy) throws Exception
     {
         final LayoutEditor[] built = new LayoutEditor[1];
 
-        SwingUtilities.invokeAndWait(() ->
+        try
         {
-            built[0] = new LayoutEditor(page, 30, ui, 0);
-            built[0].render();
+            SwingUtilities.invokeAndWait(() ->
+            {
+                built[0] = new LayoutEditor(page, 30, ui, 0);
+                built[0].render();
 
-            if (autonomy) built[0].setAutonomyMode(session);
-        });
+                if (autonomy) built[0].setAutonomyMode(session);
+            });
+        }
+        catch (Exception | Error failed)
+        {
+            dispose(built[0]);
+
+            throw failed;
+        }
 
         return built[0];
     }

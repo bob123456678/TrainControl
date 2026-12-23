@@ -10,7 +10,6 @@ import javax.swing.AbstractButton;
 import javax.swing.JDialog;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
@@ -22,11 +21,8 @@ import org.traincontrol.gui.autonomy.AutonomyLifecycle;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Components;
-import support.Display;
 import support.Reflect;
-import support.Teardown;
 
 /**
  * Cancel in the autonomy editor undoes the setup edits made in it (MT-406).  Every setup gesture rebuilds the running
@@ -36,12 +32,8 @@ import support.Teardown;
  *
  * @author Adam
  */
-public class testCancelUndoesAutonomyEdits
+public class testCancelUndoesAutonomyEdits extends support.FrozenWindowTest
 {
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
-    private static TrainControlUI ui;
-    private static AutonomySession session;
     private static LayoutDiagram page;
 
     private static final String PAGE = "1 - Main";
@@ -49,41 +41,14 @@ public class testCancelUndoesAutonomyEdits
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        Display.needed("the editor and its Cancel button need a display");
-
-        support.FrozenEditor frozen = support.FrozenEditor.window("live-snapshot");
-
-        sandbox = frozen.sandbox;
-        model = frozen.model;
-        ui = frozen.ui;
-
-        session = frozen.sessionOrFail("no autonomy configuration, so there is no autonomy mode to open");
+        use(support.FrozenEditor.window("live-snapshot"),
+            "no autonomy configuration, so there is no autonomy mode to open");
 
         page = frozen.pageOrFail(PAGE);
 
         // A CONFIGURATION LOADED, as on Adam's railway: the rebuild each gesture asks for, and the save inside it, run
         // only then.
-        if (ui.getActiveDiagramConfiguration() == null)
-        {
-            final String active = session.getStore().getActiveConfiguration();
-
-            assertNotNull(ui.getAutonomyViewerPanel(), "there is no autonomy panel to load a configuration through");
-
-            SwingUtilities.invokeAndWait(() -> ui.getAutonomyViewerPanel().load(active, false));
-        }
-
-        // The refresh a load posts, the window's own at its start too, before the first claim
-        Components.drain(8);
-
-        assertNotNull(ui.getActiveDiagramConfiguration(),
-            "precondition: no configuration is loaded, so the per-gesture rebuild never runs and this class"
-            + " would test an editor Adam does not use");
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        Teardown.close(sandbox, model, ui);
+        loadTheConfiguration();
     }
 
     /** An arrow changed in the autonomy editor is put back by Cancel, in the session and in the file. */
@@ -131,7 +96,7 @@ public class testCancelUndoesAutonomyEdits
         {
             if (answerer != null) answerer.stop();
 
-            dispose(editor);
+            support.FrozenEditor.dispose(editor);
 
             putBack(asFound);
         }
@@ -169,7 +134,7 @@ public class testCancelUndoesAutonomyEdits
         {
             if (answerer != null) answerer.stop();
 
-            dispose(editor);
+            support.FrozenEditor.dispose(editor);
 
             putBack(asFound);
         }
@@ -220,7 +185,7 @@ public class testCancelUndoesAutonomyEdits
         {
             if (answerer != null) answerer.stop();
 
-            dispose(editor);
+            support.FrozenEditor.dispose(editor);
 
             putBack(asFound);
         }
@@ -262,7 +227,7 @@ public class testCancelUndoesAutonomyEdits
         {
             if (answerer != null) answerer.stop();
 
-            dispose(editor);
+            support.FrozenEditor.dispose(editor);
 
             putBack(asFound);
         }
@@ -340,7 +305,7 @@ public class testCancelUndoesAutonomyEdits
         {
             if (answerer != null) answerer.stop();
 
-            dispose(editor);
+            support.FrozenEditor.dispose(editor);
 
             putBack(asFound);
         }
@@ -403,7 +368,7 @@ public class testCancelUndoesAutonomyEdits
         {
             if (answerer != null) answerer.stop();
 
-            dispose(editor);
+            support.FrozenEditor.dispose(editor);
 
             putBack(asFound);
         }
@@ -455,7 +420,7 @@ public class testCancelUndoesAutonomyEdits
         finally
         {
             if (answerer != null) answerer.stop();
-            dispose(editor);
+            support.FrozenEditor.dispose(editor);
             putBack(asFound);
         }
     }
@@ -553,7 +518,7 @@ public class testCancelUndoesAutonomyEdits
         finally
         {
             if (answerer != null) answerer.stop();
-            dispose(editor);
+            support.FrozenEditor.dispose(editor);
             putBack(asFound);
         }
     }
@@ -596,7 +561,7 @@ public class testCancelUndoesAutonomyEdits
         finally
         {
             if (answerer != null) answerer.stop();
-            dispose(editor);
+            support.FrozenEditor.dispose(editor);
             putBack(asFound);
         }
     }
@@ -864,7 +829,7 @@ public class testCancelUndoesAutonomyEdits
         {
             logger.removeHandler(tap);
 
-            dispose(editor);
+            support.FrozenEditor.dispose(editor);
 
             putBack(asFound);
 
@@ -1084,21 +1049,15 @@ public class testCancelUndoesAutonomyEdits
      * MUTATION: take the undo point where the autonomy mode is built instead of in `LayoutEditor`'s constructor, or
      * skip `restoreSetup` in `EditorUndoPoint.undoAutonomyEdits`, and this fails.
      */
-    // Last: the track editor's exit re-reads the pages, and the page and session the other claims hold go stale.
-    @Test(priority = 1)
+    @Test
     public void testCancelInTheTrackEditorPutsTheSetupBackAsOpened() throws Exception
     {
-        org.json.JSONObject asFound = session.edits().snapshotSetup();
         final TileKey square = aSquareWithOneRoute();
         final int asOpened = session.getStore().getTileLength(square);
         final LayoutEditor[] built = new LayoutEditor[1];
         try
         {
-            SwingUtilities.invokeAndWait(() ->
-            {
-                built[0] = new LayoutEditor(page, 30, ui, 0);
-                built[0].render();
-            });
+            built[0] = frozen.render(page, false);
             Components.drain(8);
             assertFalse(built[0].isAutonomyMode(), "precondition: the editor opened in autonomy mode");
 
@@ -1110,8 +1069,12 @@ public class testCancelUndoesAutonomyEdits
         }
         finally
         {
-            if (built[0] != null) dispose(built[0]);
-            putBack(asFound);
+            if (built[0] != null) support.FrozenEditor.dispose(built[0]);
+
+            // The track editor's exit re-reads the pages and the page and session here go stale: a new window for the
+            // other claims
+            closeTheWindow();
+            setUpClass();
         }
     }
 
@@ -1120,22 +1083,13 @@ public class testCancelUndoesAutonomyEdits
     /** A fresh autonomy editor on the frozen railway's first page. */
     private static LayoutEditor opened() throws Exception
     {
-        final LayoutEditor[] built = new LayoutEditor[1];
-
-        SwingUtilities.invokeAndWait(() ->
-        {
-            built[0] = new LayoutEditor(page, 30, ui, 0);
-
-            built[0].render();
-
-            built[0].setAutonomyMode(session);
-        });
+        LayoutEditor built = frozen.render(page, true);
 
         Components.drain(8);
 
-        assertTrue(built[0].isAutonomyMode(), "the editor did not open in autonomy mode");
+        assertTrue(built.isAutonomyMode(), "the editor did not open in autonomy mode");
 
-        return built[0];
+        return built;
     }
 
     /** A plain track square on the page: one route, able to carry a direction, not a link. */
@@ -1258,14 +1212,6 @@ public class testCancelUndoesAutonomyEdits
                 throw new RuntimeException(failed);
             }
         });
-
-        Components.drain(8);
-    }
-
-    /** @param editor a window that may already have closed itself */
-    private static void dispose(final LayoutEditor editor) throws Exception
-    {
-        SwingUtilities.invokeAndWait(() -> editor.dispose());
 
         Components.drain(8);
     }
@@ -1445,7 +1391,7 @@ public class testCancelUndoesAutonomyEdits
         }
         finally
         {
-            dispose(editor);
+            support.FrozenEditor.dispose(editor);
             putBack(asFound);
         }
     }

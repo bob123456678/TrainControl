@@ -8,17 +8,13 @@ import javax.swing.JMenuItem;
 import javax.swing.SwingUtilities;
 import javax.swing.event.MenuListener;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import static org.traincontrol.marklin.MarklinControlStation.init;
-import support.Display;
 import support.Reflect;
-import support.Teardown;
 
 /**
  * The Autonomy menu has no guide item: Help has it (OB-468), and an open editor grays everything else on the menu.
@@ -28,31 +24,15 @@ import support.Teardown;
  *
  * @author Adam
  */
-public class testTheAutonomyMenuLinksItsDocumentation
+public class testTheAutonomyMenuLinksItsDocumentation extends support.FrozenWindowTest
 {
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
-    private static TrainControlUI ui;
-
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        Display.needed("the menu is part of the window, and the window needs a display");
-
         // BEFORE init, which opens whatever the layout preference names (OB-111).
-        support.FrozenEditor frozen = support.FrozenEditor.window("single-switch");
+        use(support.FrozenEditor.window("single-switch"));
 
-        sandbox = frozen.sandbox;
-        model = frozen.model;
-        ui = frozen.ui;
-
-        for (int pass = 0; pass < 8; pass++) SwingUtilities.invokeAndWait(() -> { });
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        Teardown.close(sandbox, model, ui);
+        support.Components.drain(8);
     }
 
     /** Opened, the Autonomy menu offers items but not the guide, which Help holds (OB-468). */

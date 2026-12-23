@@ -3,7 +3,6 @@ package regression;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Accessory.accessoryDecoderType;
@@ -13,13 +12,9 @@ import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.layout.LayoutGrid;
 import org.traincontrol.gui.layout.LayoutLabel;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.automationui.TilePorts.Side;
-import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Diagrams;
-import support.Display;
 import support.Reflect;
 
 /**
@@ -32,7 +27,7 @@ import support.Reflect;
  *
  * @author Adam
  */
-public class testANewStraightJoinsTheTrackBesideIt
+public class testANewStraightJoinsTheTrackBesideIt extends support.FrozenWindowTest
 {
     /** STRAIGHT's two ways round, as the diagrams in the tests draw them: 0 runs east-west, 1 north-south. */
     private static final int EAST_WEST = 0;
@@ -43,26 +38,10 @@ public class testANewStraightJoinsTheTrackBesideIt
     private static final int COPY = 1;
     private static final int MOVE = 2;
 
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
-    private static TrainControlUI ui;
-
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        Display.needed("placing a tile needs the editor, which needs a display");
-
-        support.FrozenEditor frozen = support.FrozenEditor.window("live-snapshot");
-
-        sandbox = frozen.sandbox;
-        model = frozen.model;
-        ui = frozen.ui;
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
-    {
-        if (sandbox != null) sandbox.close();
+        use(support.FrozenEditor.window("live-snapshot"));
     }
 
     /**
@@ -437,23 +416,11 @@ public class testANewStraightJoinsTheTrackBesideIt
     /** An editor on the page, once the grid it draws on a later turn of the event queue has settled. */
     private static LayoutEditor aRenderedEditor(final LayoutDiagram page) throws Exception
     {
-        final LayoutEditor[] editor = new LayoutEditor[1];
+        LayoutEditor drawn = frozen.render(page, false);
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            editor[0] = new LayoutEditor(page, 30, ui, 0);
-            editor[0].render();
-        });
+        settleTheTiles();
 
-        final java.util.concurrent.CountDownLatch settled = new java.util.concurrent.CountDownLatch(1);
-
-        ui.whenTilesSettled(() -> settled.countDown());
-
-        settled.await(30, java.util.concurrent.TimeUnit.SECONDS);
-
-        for (int turn = 0; turn < 4; turn++) javax.swing.SwingUtilities.invokeAndWait(() -> { });
-
-        return editor[0];
+        return drawn;
     }
 
     /**

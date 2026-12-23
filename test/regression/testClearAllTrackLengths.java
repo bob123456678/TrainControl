@@ -11,16 +11,8 @@ import static org.testng.Assert.assertTrue;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
-import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
-import org.traincontrol.base.LayoutDiagram;
-import org.traincontrol.gui.layouteditor.LayoutEditor;
-import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
-import static org.traincontrol.marklin.MarklinControlStation.init;
-import support.Display;
-import support.Teardown;
 
 /**
  * FR-069: Clear All Track Lengths, on the Bulk Tools menu: it clears the segment lengths across all pages, after the
@@ -40,45 +32,23 @@ import support.Teardown;
  *
  * @author Adam
  */
-public class testClearAllTrackLengths
+public class testClearAllTrackLengths extends support.FrozenWindowTest
 {
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
-    private static TrainControlUI ui;
-    private static AutonomySession session;
-    private static LayoutEditor editor;
-
     private static final String PAGE = "1 - Main";
 
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        Display.needed("the autonomy editor and its menus need a display");
+        use(support.FrozenEditor.window("live-snapshot"),
+            "no autonomy configuration, so there is no bulk tool to open");
 
-        support.FrozenEditor frozen = support.FrozenEditor.window("live-snapshot");
-
-        sandbox = frozen.sandbox;
-        model = frozen.model;
-        ui = frozen.ui;
-
-        session = frozen.sessionOrFail("no autonomy configuration, so there is no bulk tool to open");
-
-        final LayoutDiagram page = frozen.pageOrFail(PAGE);
-
-        editor = frozen.render(page, true);
+        editor = frozen.render(frozen.pageOrFail(PAGE), true);
     }
 
     @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
+    public void forgetTheLengths()
     {
-        try
-        {
-            if (session != null) session.lengths().clearEveryTileLength();
-        }
-        finally
-        {
-            Teardown.close(sandbox, model, editor, ui);
-        }
+        if (session != null) session.lengths().clearEveryTileLength();
     }
 
     /**

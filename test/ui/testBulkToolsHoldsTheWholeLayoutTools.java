@@ -6,20 +6,12 @@ import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
-import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
-import org.traincontrol.gui.layouteditor.LayoutEditor;
-import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
-import static org.traincontrol.marklin.MarklinControlStation.init;
-import support.Display;
 import support.Reflect;
-import support.Teardown;
 
 /**
  * One-Way Run and Name Everything are on the autonomy editor's Bulk Tools menu, not in its column (OB-217): "move 'one
@@ -39,38 +31,17 @@ import support.Teardown;
  *
  * @author Adam
  */
-public class testBulkToolsHoldsTheWholeLayoutTools
+public class testBulkToolsHoldsTheWholeLayoutTools extends support.FrozenWindowTest
 {
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
-    private static TrainControlUI ui;
-    private static AutonomySession session;
-    private static LayoutEditor editor;
-
     private static final String PAGE = "1 - Main";
 
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        Display.needed("the autonomy editor and its menus need a display");
+        use(support.FrozenEditor.window("live-snapshot"),
+            "no autonomy configuration, so there is no bulk tool to open");
 
-        support.FrozenEditor frozen = support.FrozenEditor.window("live-snapshot");
-
-        sandbox = frozen.sandbox;
-        model = frozen.model;
-        ui = frozen.ui;
-
-        session = frozen.sessionOrFail("no autonomy configuration, so there is no bulk tool to open");
-
-        final LayoutDiagram page = frozen.pageOrFail(PAGE);
-
-        editor = frozen.render(page, true);
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        Teardown.close(sandbox, model, editor, ui);
+        editor = frozen.render(frozen.pageOrFail(PAGE), true);
     }
 
     /** The autonomy editor's Bulk Tools menu offers One-Way Run and Name Everything. */

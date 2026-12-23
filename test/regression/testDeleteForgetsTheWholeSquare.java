@@ -1,24 +1,16 @@
 package regression;
 
-
-
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
-import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
-import support.Display;
 import support.Reflect;
-import support.Teardown;
 
 /**
  * Deleting a square from the diagram forgets everything the setup wrote about it, the captions too: a repair that
@@ -30,13 +22,8 @@ import support.Teardown;
  *
  * @author Adam
  */
-public class testDeleteForgetsTheWholeSquare
+public class testDeleteForgetsTheWholeSquare extends support.FrozenWindowTest
 {
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
-    private static TrainControlUI ui;
-    private static AutonomySession session;
-    private static LayoutEditor editor;
     private static LayoutDiagram page;
 
     private static final String PAGE = "1 - Main";
@@ -44,25 +31,11 @@ public class testDeleteForgetsTheWholeSquare
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        Display.needed("the layout editor needs a display");
-
-        support.FrozenEditor frozen = support.FrozenEditor.window("live-snapshot");
-
-        sandbox = frozen.sandbox;
-        model = frozen.model;
-        ui = frozen.ui;
-
-        session = frozen.sessionOrFail("no autonomy configuration, so there is no setup to forget");
+        use(support.FrozenEditor.window("live-snapshot"), "no autonomy configuration, so there is no setup to forget");
 
         page = frozen.pageOrFail(PAGE);
 
         editor = frozen.render(page, true);
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        Teardown.close(sandbox, null, editor, ui);
     }
 
     /**
@@ -201,6 +174,5 @@ public class testDeleteForgetsTheWholeSquare
         assertEquals(session.getStore().getTileLength(written), 0,
             "and it did not actually forget the length");
     }
-
 
 }

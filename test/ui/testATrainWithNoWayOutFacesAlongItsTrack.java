@@ -1,6 +1,5 @@
 package ui;
 
-import java.util.Arrays;
 import java.util.List;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
@@ -23,9 +22,7 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Components;
-import support.Display;
 import support.Reflect;
 import static support.Components.itemNamed;
 
@@ -42,7 +39,7 @@ import static support.Components.itemNamed;
  *
  * @author Adam
  */
-public class testATrainWithNoWayOutFacesAlongItsTrack
+public class testATrainWithNoWayOutFacesAlongItsTrack extends support.FrozenWindowTest
 {
     private static final String PAGE = "1 - Main";
 
@@ -52,35 +49,14 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
 
     private static final String OUR_TRAIN = "OB-348 icon probe";
 
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
-    private static TrainControlUI ui;
-    private static AutonomySession session;
     private static MarklinLocomotive train;
 
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        Display.needed("the diagram monitor belongs to a window, and a window needs a display");
+        use(support.FrozenEditor.window("live-snapshot"), "no autonomy configuration on the snapshot");
 
-        support.FrozenEditor frozen = support.FrozenEditor.window("live-snapshot");
-
-        sandbox = frozen.sandbox;
-        model = frozen.model;
-        ui = frozen.ui;
-
-        session = frozen.sessionOrFail("no autonomy configuration on the snapshot");
-
-        if (ui.getActiveDiagramConfiguration() == null)
-        {
-            final String active = session.getStore().getActiveConfiguration();
-
-            SwingUtilities.invokeAndWait(() -> ui.getAutonomyViewerPanel().load(active, false));
-
-            Components.drain(8);
-        }
-
-        assertNotNull(ui.getActiveDiagramConfiguration(), "precondition: no configuration is loaded");
+        loadTheConfiguration();
 
         train = model.newMM2Locomotive(OUR_TRAIN, 2398);
 
@@ -88,28 +64,9 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
     }
 
     @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
+    public void forgetTheTrain()
     {
-        try
-        {
-            if (ui != null)
-            {
-                final TrainControlUI closing = ui;
-
-                SwingUtilities.invokeAndWait(() -> closing.dispose());
-            }
-
-            if (model != null)
-            {
-                model.deleteLoc(OUR_TRAIN);
-
-                model.stop();
-            }
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
-        }
+        if (model != null) model.deleteLoc(OUR_TRAIN);
     }
 
     /** With the setup's facing south, as Adam's is, the locomotive faces south. */
@@ -227,7 +184,7 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
         }
         finally
         {
-            closeTheEditor(editor);
+            support.FrozenEditor.dispose(editor[0]);
 
             putBack(asFound, copy);
         }
@@ -293,7 +250,7 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
         }
         finally
         {
-            closeTheEditor(editor);
+            support.FrozenEditor.dispose(editor[0]);
 
             putBack(asFound, null);
         }
@@ -384,7 +341,7 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
         }
         finally
         {
-            closeTheEditor(editor);
+            support.FrozenEditor.dispose(editor[0]);
 
             putBack(asFound, copy);
         }
@@ -478,7 +435,7 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
         }
         finally
         {
-            closeTheEditor(editor);
+            support.FrozenEditor.dispose(editor[0]);
 
             putBack(asFound, null);
         }
@@ -1013,25 +970,9 @@ public class testATrainWithNoWayOutFacesAlongItsTrack
     /** Builds an editor over the page in autonomy mode on the event thread, into `editor[0]`, and lets the window settle. */
     private static void openTheEditor(LayoutEditor[] editor, org.traincontrol.base.LayoutDiagram page) throws Exception
     {
-        SwingUtilities.invokeAndWait(() ->
-        {
-            editor[0] = new LayoutEditor(page, 30, ui, 0);
-            editor[0].render();
-            editor[0].setAutonomyMode(session);
-        });
+        editor[0] = frozen.render(page, true);
 
         Components.drain(8);
-    }
-
-    /** Disposes the editor `openTheEditor` made, if it got that far. */
-    private static void closeTheEditor(LayoutEditor[] editor) throws Exception
-    {
-        if (editor[0] != null)
-        {
-            final LayoutEditor closing = editor[0];
-
-            SwingUtilities.invokeAndWait(() -> closing.dispose());
-        }
     }
 
     /** Takes the train off and puts the setup back as it was found. */

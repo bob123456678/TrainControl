@@ -5,8 +5,8 @@
 
 Compares <base> with <head> (the working tree, untracked files included, when no head is given).  Run from the project
 root.  A test class is listed when it
-  - names a changed source class (its name as a word anywhere in the test), which covers imports, mentions and tests that
-    read that file's source by path;
+  - names a changed source class (its name as a word anywhere in the test or a support class it extends), which covers
+    imports, mentions and tests that read that file's source by path;
   - reads source through support.SourceOf and looks for a method that a changed source file declares;
   - names a message key whose line changed in a bundle, or a changed doc, resource or scenario folder by file name;
   - is itself changed, or names a changed test support class;
@@ -78,6 +78,18 @@ def without_comments(src):
             out.append(src[i])
             i += 1
     return "".join(out)
+
+
+EXTENDS = re.compile(r"\bclass\s+\w+\s+extends\s+(?:\w+\.)*(\w+)")
+
+
+def with_superclasses(text, support):
+    """The text and that of the support classes it extends: what a superclass names, the test uses."""
+    found = EXTENDS.search(text)
+    if not found or found.group(1) not in support:
+        return text
+    rest = dict(support)
+    return text + with_superclasses(rest.pop(found.group(1)), rest)
 
 
 def qualified(path):
@@ -201,10 +213,12 @@ def main(argv):
         for m in set(DECLARATION.findall(text)):
             called.setdefault(m, set()).add(os.path.basename(path)[:-5])
 
+    bare = {q.rsplit(".", 1)[1]: without_comments(text) for q, text in support.items()}
     for q, full in tests.items():
         text = without_comments(full)
+        named = with_superclasses(text, bare)
         for n, rx in words:
-            if rx.search(text):
+            if rx.search(named):
                 add(q, "names %s" % n)
         if "SourceOf" in text:
             for lit in re.findall(r'"([^"\n]*\()', text):

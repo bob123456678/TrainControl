@@ -1,6 +1,5 @@
 package ui;
 
-import java.util.function.BooleanSupplier;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.AfterClass;
@@ -9,11 +8,8 @@ import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
-import support.Display;
 import support.Reflect;
 import support.Settle;
-import support.Teardown;
 import static support.Settle.until;
 
 /**
@@ -28,47 +24,26 @@ import static support.Settle.until;
  *
  * @author Adam
  */
-public class testReturnHomeShowsItIsWorking
+public class testReturnHomeShowsItIsWorking extends support.FrozenWindowTest
 {
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
-    private static TrainControlUI ui;
-
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        Display.needed("the main window needs a display");
-
-        support.FrozenEditor frozen = support.FrozenEditor.window("live-snapshot");
-
-        sandbox = frozen.sandbox;
-        model = frozen.model;
-        ui = frozen.ui;
+        use(support.FrozenEditor.window("live-snapshot"));
 
         // And the startup load of his configuration, which this test is about, waited for as openTheWindow does in the
         // import-door claims.
-        final java.util.concurrent.CountDownLatch settled = new java.util.concurrent.CountDownLatch(1);
-
-        ui.whenTilesSettled(() -> settled.countDown());
-
-        settled.await(30, java.util.concurrent.TimeUnit.SECONDS);
+        settleTheTiles();
 
         Settle.until(() -> model.hasAutoLayout(), 30000);
 
-        for (int turn = 0; turn < 4; turn++) SwingUtilities.invokeAndWait(() -> { });
+        support.Components.drain(4);
     }
 
     @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
+    public void closeWhatIsAsked() throws Exception
     {
-        try
-        {
-            closeDialogs();
-        }
-        finally
-        {
-            Teardown.close(sandbox, model, ui);
-        }
+        closeDialogs();
     }
 
     /** The mark is on the button while the plan is held up, and gone once the plan has an answer. */
