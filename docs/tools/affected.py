@@ -6,7 +6,8 @@
 Compares <base> with <head> (the working tree, untracked files included, when no head is given).  Run from the project
 root.  A test class is listed when it
   - names a changed source class (its name as a word anywhere in the test or a support class it extends), which covers
-    imports, mentions and tests that read that file's source by path;
+    imports, mentions and tests that read that file's source by path; a test that uses a window's driver in test/support
+    (DRIVERS below) names that window;
   - reads source through support.SourceOf and looks for a method that a changed source file declares;
   - names a message key whose line changed in a bundle, or a changed doc, resource or scenario folder by file name;
   - is itself changed, or names a changed test support class;
@@ -40,6 +41,15 @@ PAIRINGS = [
     ("LayoutEditor.java", ["testTheEditorNamesItsShortcuts", "testTheTrackEditorByHand"]),
     ("gui/autonomyeditor/", ["testTheVisibleElementsHeadingIsSpacedLikeTheOthers"]),
 ]
+
+# The drivers of test/support: a test that presses a window through one names the driver and not the window.
+DRIVERS = {
+    "MainWindow": "TrainControlUI", "Railway": "TrainControlUI", "SandboxedWindow": "TrainControlUI",
+    "FrozenEditor": "TrainControlUI LayoutEditor", "EditorWindow": "LayoutEditor", "AutonomyPanel": "AutonomyEditorPanel LayoutEditor",
+    "StationDoors": "StationSettingsWindow AutonomyEditorPanel", "SettingsWindow": "LocomotiveSettingsWindow",
+    "RouteEditing": "RouteEditorWindow", "RouteListDoors": "RouteListPanel", "PageWindow": "LayoutPopupWindow",
+}
+DRIVER = re.compile(r"\b(%s)\b" % "|".join(DRIVERS))
 
 WINDOW = re.compile(r"new\s+(?:org\.traincontrol\.gui\.)?TrainControlUI\s*\(")
 
@@ -217,6 +227,7 @@ def main(argv):
     for q, full in tests.items():
         text = without_comments(full)
         named = with_superclasses(text, bare)
+        named += "\n" + " ".join(DRIVERS[d] for d in sorted(set(DRIVER.findall(named))))
         for n, rx in words:
             if rx.search(named):
                 add(q, "names %s" % n)
