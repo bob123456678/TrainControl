@@ -1716,8 +1716,8 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
      * page renamed, it is pasted bare: no name and no train is ever in two places, and the setup names no square off the
      * page, even where it is newer than the railway, and none of the page's old name (OB-665).
      *
-     * MUTATION: in `LayoutEditorSelection.emptyCutOrigins`, take every square off the page, or leave `waiting` out of
-     * `LayoutEditorUndo.snapshots` (fails the first row); in `LayoutEditor.leaveFor`, keep what is waiting (the others but
+     * MUTATION: in `LayoutEditorSelection.emptyCutOrigins`, take every square off the page, in `pasteSelection`, clear the
+     * group's `cut` at every paste, or leave `waiting` out of `LayoutEditorUndo.snapshots` (fails the first row); in `LayoutEditor.leaveFor`, keep what is waiting (the others but
      * the newer setup's; for the rename, where `pageAction` is set); in `RunningLayoutSync.recordTheTrainsNotPutBack`,
      * record a train off the page too (the newer setup's).
      */
@@ -1830,7 +1830,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
      * As many edits as Undo holds can all be undone after a Redo too: the first edit's station is back, and closing the
      * editor asks nothing (OB-664).
      *
-     * MUTATION: in `LayoutEditorUndo.redo`, let the oldest step go at `MAX_UNDO_HISTORY`, or set `stepLetGo`.
+     * MUTATION: in `LayoutEditorUndo.step`, let the oldest step go at `MAX_UNDO_HISTORY`, or set `stepLetGo`.
      */
     @Test(timeOut = 200000)
     public void testARedoLosesNoStepToUndo() throws Exception

@@ -1532,7 +1532,7 @@ public class testTheTrackEditorByHand
      * and so does one shifted onto it when that square, blank but for the name, was cut and the cut undone.
      *
      * MUTATION: in `LayoutEditorUndo.moveTiles`, put every square built over off the page in the setup too (first part);
-     * in `LayoutEditorUndo.show`, leave `clipboardWasCut` as it is (second).
+     * in `LayoutEditorUndo.show`, leave the group's `cut` as it is (second).
      */
     @Test
     public void testAStationDraggedOntoItsLabelKeepsIt() throws Exception
@@ -1663,9 +1663,11 @@ public class testTheTrackEditorByHand
      * A square that is given the piece it already holds keeps its name and length: a copy pasted on itself, a group on
      * itself or twice in one place, and Fill over the copied square.  A square given another piece loses them (OB-643).
      * So does a blank square with its caption; cut alone, it moves with its first paste, and the second is a copy (OB-642).
+     * Cut with a piece, it moves with a later paste too once a shift took the pasted piece away.
      *
      * MUTATION: `LayoutEditorSelection.keepsItsOwn` always false, and each first part fails; true wherever the square is
-     * the copy's own, and the last part fails; `wasCut` alone for an empty square, or the cut not spent, and a caption goes.
+     * the copy's own, and the last part fails; `wasCut` alone for an empty square, or the cut not spent, and a caption goes;
+     * the cut spent by any paste, and one stays.
      */
     @Test
     public void testASquareGivenItsOwnPieceKeepsItsSetup() throws Exception
@@ -1681,7 +1683,8 @@ public class testTheTrackEditorByHand
             // The steps, and where the caption is after them
             for (String step : new String[] {"pick 7,3, pick 7,5, copy, paste 7,3: 7,5",
                 "escape, pick 7,5, copy, paste 7,5: 7,5", "escape, pick 7,5, cut, paste 9,6: 9,6", "paste 10,8: 9,6",
-                "undo, undo, undo, undo, undo, escape: 7,5"})
+                "undo, undo, undo, undo, undo, escape: 7,5",
+                "pick 8,3, pick 7,5, cut, paste 10,8, shiftUp 0,8, paste 1,8: 1,10", "undo, undo, undo, undo, escape: 7,5"})
             {
                 play(editor, step.split(": ")[0].split(", "));
                 assertEquals(theCaptionOf(at), step.split(": ")[1], "the caption after " + step);

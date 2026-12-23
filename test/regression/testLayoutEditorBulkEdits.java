@@ -239,7 +239,7 @@ public class testLayoutEditorBulkEdits
 
     /**
      * A paste that overlaps the squares it was cut from still carries all of them: pasteSelection places its tiles
-     * first, so an origin that is also a LANDING was refilled before cutMoves looked, and its setup was forgotten as
+     * first, so an origin that is also a LANDING was refilled before the paste looked, and its setup was forgotten as
      * built-over.  Two stations one square apart cover both the landing case and the ordinary one.
      */
     @Test
@@ -269,7 +269,7 @@ public class testLayoutEditorBulkEdits
 
             assertTrue(session.getStore().isStation(at(page, 5, 5)),
                 "the LOWER station did not arrive.  Its origin square (5,4) is also where the upper "
-                + "one landed, so the paste had already refilled it by the time cutMoves asked "
+                + "one landed, so the paste had already refilled it by the time it asked "
                 + "whether it was empty - and a refilled origin is a landing, so its setup was then "
                 + "forgotten as built over rather than carried (RC-A6)");
 
@@ -340,7 +340,7 @@ public class testLayoutEditorBulkEdits
     }
 
     /**
-     * A cut still carries its setup when the paste is not the very next thing the user does: `clipboardWasCut` is the
+     * A cut still carries its setup when the paste is not the very next thing the user does: the held group's `cut` is the
      * only thing that carries a group cut's setup, and an edit between the halves must not turn the move into a
      * delete-and-lose.  A source scan cannot see this, since what is wrong is the order.
      */
@@ -401,11 +401,12 @@ public class testLayoutEditorBulkEdits
     }
 
     /**
-     * A paste that carried nothing does not use up the cut: `cutMoves` returns an empty map after an undo or on another
-     * page, and clearing `clipboardWasCut` then destroyed the setup the next paste should carry.  One square, not a
+     * A paste that carried nothing does not use up the cut: nothing moves after an undo or on another page, and clearing
+     * the group's `cut` then destroyed the setup the next paste should carry.  One square, not a
      * column, because `emptyCutOrigins` counts a column's never-occupied squares as vacated.
      *
-     * MUTATION: clearing `clipboardWasCut` unconditionally fails this.
+     * MUTATION: `LayoutEditorSelection.keepsItsOwn` always false fails this.  Clearing the group's `cut` at every paste
+     * fails `ui.testLeavingWithUnsavedWork.testACutStationBuiltOverWaitsForItsOwnPage`, which pastes on another page first.
      */
     @Test
     public void testAPasteThatCarriedNothingDoesNotUseUpTheCut() throws Exception
@@ -442,7 +443,7 @@ public class testLayoutEditorBulkEdits
             assertTrue(session.getStore().isStation(at(page, 5, 3)),
                 "pasting the square back where it came from destroyed its setup.  The paste before "
                 + "it carried nothing - undo had put the track back on the origin - but it spent "
-                + "clipboardWasCut all the same, so this paste took the else branch and called "
+                + "the cut all the same, so this paste took the else branch and called "
                 + "forgetBuiltOver on the square the block came from (SVN-B11)");
         });
     }

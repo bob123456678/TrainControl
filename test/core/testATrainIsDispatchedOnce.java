@@ -3433,7 +3433,7 @@ public class testATrainIsDispatchedOnce
     /**
      * X claims PXA -> PXM and is held at the first statement of its hand-over; Y stands at PYA, whose road ends at PYP,
      * a second place on PXM's sensor.  The question is asked on this thread, and where a method is named the hand-over
-     * is let run the moment that method has read the journeys.
+     * is let run the moment that method has read the claims or the journeys.
      *
      * @return the answer
      */
@@ -3472,18 +3472,7 @@ public class testATrainIsDispatchedOnce
 
             held.awaitTheHandOver(sent);
 
-            held.checker = Thread.currentThread();
-
-            Object answer;
-
-            try
-            {
-                answer = question.ask(rail, x, y);
-            }
-            finally
-            {
-                held.checker = null;
-            }
+            Object answer = held.asked(() -> question.ask(rail, x, y));
 
             held.finish();
 
@@ -3501,8 +3490,8 @@ public class testATrainIsDispatchedOnce
 
     /**
      * A railway's journeys, whose monitor is held so that one train's hand-over from claim to journey waits at its first
-     * statement.  The first read of them inside the method named answers as before the hand-over, which finishes before
-     * the reader goes on: one that asks for the claim only then finds the train in neither.
+     * statement.  The first read inside the method named, of them or of the claims, answers as before the hand-over, which
+     * finishes before the reader goes on: one that asks for the claim only then finds the train in neither.
      */
     private static final class HandOver extends java.util.concurrent.ConcurrentHashMap<Locomotive, List<Edge>>
     {
@@ -3532,6 +3521,26 @@ public class testATrainIsDispatchedOnce
             this.rail = railway;
 
             swap(railway, "activeLocomotives", this);
+            swap(railway, "trips", new java.util.concurrent.ConcurrentHashMap<Locomotive, Object>(support.Trips.all(railway))
+            {
+                private static final long serialVersionUID = 1L;
+
+                @Override
+                public Object get(Object key)
+                {
+                    Object trip = super.get(key);
+                    wasRead();
+
+                    return trip;
+                }
+
+                @Override
+                public void forEach(java.util.function.BiConsumer<? super Locomotive, ? super Object> action)
+                {
+                    super.forEach(action);
+                    wasRead();
+                }
+            });
             holdingTheMonitor(this, held, letGo, 30, "hand-over-held");
 
             assertTrue(held.await(5, TimeUnit.SECONDS), "precondition: the journeys' monitor was not taken");
@@ -3542,6 +3551,25 @@ public class testATrainIsDispatchedOnce
             assertTrue(until(() -> sent.getState() == Thread.State.BLOCKED && support.Trips.isClaimed(rail, holding)
                 && "executePathInternal".equals(sent.getStackTrace()[0].getMethodName()), 10000), "precondition: the train"
                 + " never reached its hand-over from claim to journey");
+        }
+
+        /** The question's answer, asked on this thread; fails when the method named read neither claims nor journeys. */
+        <T> T asked(java.util.concurrent.Callable<T> question) throws Exception
+        {
+            checker = Thread.currentThread();
+
+            try
+            {
+                T answer = question.call();
+                assertTrue(inside == null || fired, "precondition: " + inside + " read neither claims nor journeys, so no race"
+                    + " was run");
+
+                return answer;
+            }
+            finally
+            {
+                checker = null;
+            }
         }
 
         /** Lets the hand-over finish, which must have written the journey while the claim still stood, its milestones first. */
@@ -3568,19 +3596,24 @@ public class testATrainIsDispatchedOnce
             return super.put(key, value);
         }
 
-        /** The journeys as they are now, the hand-over then let finish if this is the read it waits for. */
-        private java.util.concurrent.ConcurrentHashMap<Locomotive, List<Edge>> asRead()
+        /** Lets the hand-over finish if the read just made is the one it waits for. */
+        private void wasRead()
         {
-            java.util.concurrent.ConcurrentHashMap<Locomotive, List<Edge>> read = new java.util.concurrent.ConcurrentHashMap<>();
-
-            super.forEach(read::put);
-
             if (inside != null && !fired && Thread.currentThread() == checker && calledFrom(inside))
             {
                 fired = true;
 
                 finish();
             }
+        }
+
+        /** The journeys as they are now. */
+        private java.util.concurrent.ConcurrentHashMap<Locomotive, List<Edge>> asRead()
+        {
+            java.util.concurrent.ConcurrentHashMap<Locomotive, List<Edge>> read = new java.util.concurrent.ConcurrentHashMap<>();
+
+            super.forEach(read::put);
+            wasRead();
 
             return read;
         }
@@ -4108,18 +4141,7 @@ public class testATrainIsDispatchedOnce
 
             held.awaitTheHandOver(sent);
 
-            held.checker = Thread.currentThread();
-
-            java.util.Set<org.traincontrol.base.Accessory> active;
-
-            try
-            {
-                active = rail.getActiveAccs();
-            }
-            finally
-            {
-                held.checker = null;
-            }
+            java.util.Set<org.traincontrol.base.Accessory> active = held.asked(rail::getActiveAccs);
 
             assertTrue(active.contains(onThePath), "the switch on a route handing over from claim to journey is missing"
                 + " from the route guard's list, so a route set by a sensor may throw it (RSA4-C3): " + active);
@@ -4181,7 +4203,7 @@ public class testATrainIsDispatchedOnce
     /**
      * PV - PW - start - PXM - PXN in a line, every rail 100 long; X, 150 long, stands at the start come in from the
      * west, its tail over PW -> start and PV -> PW; Y stands at PU.  X is sent start -> PXM -> PXN and held at its
-     * hand-over; the hand-over runs on when the named method has read the journeys.  The start is not the first of X's
+     * hand-over; the hand-over runs on when the named method has read either.  The start is not the first of X's
      * reserved Points in the map.
      */
     private static Object acrossATailedHandOver(int firstSensor, String inside, AskedAcrossATail question) throws Exception
@@ -4263,16 +4285,9 @@ public class testATrainIsDispatchedOnce
 
             held.awaitTheHandOver(sent);
 
-            held.checker = Thread.currentThread();
+            final String from = start;
 
-            try
-            {
-                return question.ask(rail, x, y, start);
-            }
-            finally
-            {
-                held.checker = null;
-            }
+            return held.asked(() -> question.ask(rail, x, y, from));
         }
         finally
         {

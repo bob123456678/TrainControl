@@ -5537,7 +5537,7 @@ public class testStationSettingsWindow
     /**
      * And the editor's redo brings the edit back: the page's setup as it was before the undo, not as the undo left it.
      *
-     * MUTATION: swap the arguments of redo's `swapCaptions` in LayoutEditorUndo, and this fails.
+     * MUTATION: swap the two stacks redo hands to `LayoutEditorUndo.step`, and this fails.
      */
     @Test(timeOut = 120000)
     public void testRedoBringsMayDepartBack() throws Exception

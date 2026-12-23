@@ -19,9 +19,8 @@ import org.traincontrol.automationui.TileGraph;
  * The track editor's undo and redo: taking a snapshot of the page and of its station captions before an edit, and
  * stepping back and forward through them (FR-136 Phase 4).
  *
- * The four stacks stay on the editor (`previousLayoutComponents`, `previousLayoutComponentsRedo`, `previousCaptions`,
- * `previousCaptionsRedo`), because a test reflects on them and `autonomyLocomotiveRenamed` repairs the snapshots on
- * them.  `snapshotLayout`, `undo` and `redo` are `synchronized` on the editor and stay so there; their bodies here run
+ * The two stacks stay on the editor (`previousLayoutComponents`, `previousLayoutComponentsRedo`), because a test reflects
+ * on them.  `snapshotLayout`, `undo` and `redo` are `synchronized` on the editor and stay so there; their bodies here run
  * under that monitor and take no lock of their own, and nothing else here is `synchronized`.
  */
 final class LayoutEditorUndo
@@ -36,22 +35,19 @@ final class LayoutEditorUndo
     /**
      * What the setup currently says about this page's captions.
      *
-     * @return caption square to station square, or an empty map when there is no setup to ask
+     * @return caption square to station square, or null when there is no setup to ask
      */
     private Map<String, Object> captionSnapshot()
     {
         AutonomySession autonomy = this.editor.parent.getAutonomySession();
 
-        return autonomy == null
-            ? new java.util.LinkedHashMap<String, Object>()
-            : autonomy.edits().snapshotPage(this.editor.layout.getName());
+        return autonomy == null ? null : autonomy.edits().snapshotPage(this.editor.layout.getName());
     }
 
     /**
      * Puts this page's captions back as a snapshot found them.
      *
-     * @param captions a snapshot, or null to do nothing - a null means the stacks disagreed, and
-     *        leaving the captions alone is a better answer than clearing them
+     * @param captions a snapshot, or null, taken with no setup, to do nothing
      */
     private void restoreCaptions(Map<String, Object> captions)
     {
@@ -89,12 +85,14 @@ final class LayoutEditorUndo
     static final class Step
     {
         final List<LayoutDiagramComponent> page = new ArrayList<>();
+        /** What the setup held of this page, captions with it: the names on the squares travel with the squares. */
+        private Map<String, Object> captions;
         private int columns, rows;
         private Map<TileGraph.TileKey, TileGraph.TileKey> moved = Collections.emptyMap();
         private Set<TileGraph.TileKey> emptied;
+        /** The group held then, if it was cut, and what waited with it: undoing the cut makes it a copy. */
+        private LayoutEditor.HeldGroup cut;
         private Map<String, Object> waiting;
-        /** The group held then, if it was cut: undoing the cut makes it a copy, and redoing it a cut again. */
-        private Object cut;
     }
 
     /** No page's name, for the squares off the page (`LayoutEditorSelection.square`). */
@@ -103,10 +101,7 @@ final class LayoutEditorUndo
     /** Counts down, so each square built over has a place of its own off the page. */
     private int away = 0;
 
-    /** What the setup held of a cut group's squares built over since, as a snapshot of the page `AWAY` (OB-665). */
-    Map<String, Object> waiting;
-
-    /** The page that group was cut on; a setup is not carried to another. */
+    /** The page the squares built over were on; a setup is not carried to another. */
     String waitingFor;
 
     /**
@@ -142,16 +137,17 @@ final class LayoutEditorUndo
         if (autonomy == null) return false;
 
         AutonomyCompanionStore store = autonomy.getStore();
+        LayoutEditor.HeldGroup held = this.editor.groupClipboard;
         boolean changed;
         // What is waiting is in the setup for the change alone, to follow it: nothing off the page is ever written
-        store.restorePage(AWAY, this.waiting);
+        if (held != null) store.restorePage(AWAY, held.waiting);
         try
         {
             changed = change.test(autonomy);
         }
         finally
         {
-            this.waiting = store.snapshotPage(AWAY);
+            if (held != null) held.waiting = store.snapshotPage(AWAY);
             store.deletePage(AWAY);
         }
 
@@ -162,13 +158,16 @@ final class LayoutEditorUndo
     /** Every snapshot of the setup held here, for a repair of what they name. */
     List<Map<String, Object>> snapshots()
     {
-        List<Map<String, Object>> held = new ArrayList<>(this.editor.previousCaptions);
+        List<Map<String, Object>> held = new ArrayList<>();
         List<Step> steps = new ArrayList<>(this.editor.previousLayoutComponents);
 
-        held.addAll(this.editor.previousCaptionsRedo);
         steps.addAll(this.editor.previousLayoutComponentsRedo);
-        for (Step step : steps) held.add(step.waiting);
-        held.add(this.waiting);
+        for (Step step : steps)
+        {
+            held.add(step.captions);
+            held.add(step.waiting);
+        }
+        if (this.editor.groupClipboard != null) held.add(this.editor.groupClipboard.waiting);
 
         return held;
     }
@@ -178,11 +177,16 @@ final class LayoutEditorUndo
     {
         Step history = new Step();
         history.moved = moved;
+        history.captions = captionSnapshot();
         history.columns = this.editor.layout.getSx();
         history.rows = this.editor.layout.getSy();
         history.emptied = this.editor.selectionOps.emptyCutOrigins();
-        history.waiting = this.waiting;
-        if (this.editor.clipboardWasCut) history.cut = this.editor.groupClipboard;
+        LayoutEditor.HeldGroup held = this.editor.groupClipboard;
+        if (held != null && held.cut)
+        {
+            history.cut = held;
+            history.waiting = held.waiting;
+        }
         for (LayoutDiagramComponent lc : this.editor.layout.getAll())
         {
             try
@@ -201,10 +205,6 @@ final class LayoutEditorUndo
     /** Saves the page before an edit; any caller but `LayoutEditor.snapshotLayout` takes the editor's monitor first. */
     void snapshotLayout()
     {
-        // A pending cut is not stood down here.  clipboardWasCut says the squares the clipboard came from are EMPTY, a
-        // claim about EACH square, and cutMoves asks it per origin square at the moment it matters (cut a set-up yard,
-        // press "+" to make room, paste: the move must still be a move).
-        
         // Enforce size limit
         if (this.editor.previousLayoutComponents.size() >= LayoutEditor.MAX_UNDO_HISTORY)
         {
@@ -213,58 +213,34 @@ final class LayoutEditorUndo
         }
                 
         this.editor.previousLayoutComponents.push(deepCopyLayout(Collections.emptyMap()));
-        this.editor.previousCaptions.push(captionSnapshot());
-
-        while (this.editor.previousCaptions.size() > this.editor.previousLayoutComponents.size())
-        {
-            this.editor.previousCaptions.removeLast();
-        }
-
         this.editor.previousLayoutComponentsRedo.clear();
-        this.editor.previousCaptionsRedo.clear();
     }
 
     /** Steps back one entry; a caller other than `LayoutEditor.undo` takes the editor's monitor first. */
     void undo()
     {
-        try
-        {     
-            if (!this.editor.previousLayoutComponents.isEmpty())
-            {         
-                Step history = this.editor.previousLayoutComponents.pop();
-                this.editor.previousLayoutComponentsRedo.push(deepCopyLayout(history.moved));
-
-                Map<TileGraph.TileKey, TileGraph.TileKey> back = new HashMap<>();
-                history.moved.forEach((from, to) -> back.put(to, from));
-
-                // The names on the squares travel with the squares.  A caption belongs to the SETUP rather than the tile
-                // (so a rename does not rewrite every page) and does not ride the component snapshot, but this editor moves
-                // and deletes captions as it moves and deletes tiles, so Ctrl+Z must restore them too.
-                show(history, swapCaptions(this.editor.previousCaptions, this.editor.previousCaptionsRedo), back);
-            }
-        }
-        catch (IOException ex)
-        {
-            this.editor.parent.getModel().log(ex);
-        }
+        step(this.editor.previousLayoutComponents, this.editor.previousLayoutComponentsRedo, true);
     }
 
     /** Steps forward one entry; a caller other than `LayoutEditor.redo` takes the editor's monitor first. */
     void redo()
     {
+        step(this.editor.previousLayoutComponentsRedo, this.editor.previousLayoutComponents, false);
+    }
+
+    /** Puts `from`'s last page back, and the page as it is now on `to`, of the same edit. */
+    private void step(Deque<Step> from, Deque<Step> to, boolean back)
+    {
+        if (from.isEmpty()) return;
+
         try
-        {     
-            if (!this.editor.previousLayoutComponentsRedo.isEmpty())
-            {         
-                Step history = this.editor.previousLayoutComponentsRedo.pop();
-                this.editor.previousLayoutComponents.push(deepCopyLayout(history.moved));
+        {
+            Step history = from.pop();
+            to.push(deepCopyLayout(history.moved));
 
-                // The captions go forward with it
-                Map<String, Object> captions =
-                    swapCaptions(this.editor.previousCaptionsRedo, this.editor.previousCaptions);
-
-                show(history, captions, history.moved);
-            }
+            Map<TileGraph.TileKey, TileGraph.TileKey> moves = new HashMap<>();
+            history.moved.forEach((was, is) -> moves.put(back ? is : was, back ? was : is));
+            show(history, moves);
         }
         catch (IOException ex)
         {
@@ -272,21 +248,8 @@ final class LayoutEditorUndo
         }
     }
 
-    /** The captions now go onto `to`, and `from`'s last comes off to be restored (null when the stacks disagree). */
-    private Map<String, Object> swapCaptions(Deque<Map<String, Object>> from, Deque<Map<String, Object>> to)
-    {
-        Map<String, Object> captionsBefore = captionSnapshot();
-
-        Map<String, Object> captionsToRestore = from.isEmpty() ? null : from.pop();
-
-        to.push(captionsBefore);
-
-        return captionsToRestore;
-    }
-
     /** Puts a page from history on screen, then its captions, as restoreCaptions rebuilds the graph from the pages. */
-    private void show(Step history, Map<String, Object> captions, Map<TileGraph.TileKey, TileGraph.TileKey> moves)
-        throws IOException
+    private void show(Step history, Map<TileGraph.TileKey, TileGraph.TileKey> moves) throws IOException
     {
         for (LayoutDiagramComponent lc : this.editor.layout.getAll())
         {
@@ -299,9 +262,13 @@ final class LayoutEditorUndo
 
         this.editor.selectionOps.follow(moves);
 
-        this.waiting = history.waiting;
-        this.editor.clipboardWasCut = history.cut != null && history.cut == this.editor.groupClipboard;
-        restoreCaptions(captions);
+        LayoutEditor.HeldGroup held = this.editor.groupClipboard;
+        if (held != null)
+        {
+            held.cut = held == history.cut;
+            held.waiting = held.cut ? history.waiting : null;
+        }
+        restoreCaptions(history.captions);
 
         if (this.editor.autonomyMode() != null) this.editor.autonomyMode().setupPutBack();
         this.editor.refreshGrid();
