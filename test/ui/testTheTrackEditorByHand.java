@@ -1394,6 +1394,54 @@ public class testTheTrackEditorByHand
         }
     }
 
+    /**
+     * A square that is given the piece it already holds keeps its name and length: a copy pasted on itself, a group on
+     * itself or twice in one place, and Fill over the copied square.  A square given another piece loses them (OB-643).
+     *
+     * MUTATION: `LayoutEditorSelection.keepsItsOwn` always false, and each first part fails; true wherever the square is
+     * the copy's own, and the last part fails.
+     */
+    @Test
+    public void testASquareGivenItsOwnPieceKeepsItsSetup() throws Exception
+    {
+        final TileKey at = new TileKey(PAGE, 7, 3), moved = new TileKey(PAGE, 12, 9);
+        LayoutEditor editor = open();
+
+        try
+        {
+            setLength(at, 77);
+
+            for (String steps : new String[] {"copy 7,3, paste 7,3", "pick 7,3, pick 8,3, copy, paste 7,3, escape",
+                "shiftDown 0,1, copy 7,4, undo, paste 7,3"})
+            {
+                play(editor, steps.split(", "));
+                assertEquals(theSquareNamed("MainPlatform"), at, "the name after " + steps);
+                assertEquals(ui.getAutonomySession().getStore().getTileLength(at), 77, "the length after " + steps);
+            }
+
+            play(editor, "copy 7,3", "pick 7,3", "pick 6,2");
+            chooseIn(editor, 7, 3, selectionMenu(editor), I18n.t("layout.ui.menuFillSelection"));
+            assertEquals(theSquareNamed("MainPlatform"), at, "the name after Fill over the copied square");
+            assertEquals(theSquareNamed("BranchPlatform"), null, "a square filled with another piece kept its name");
+
+            play(editor, "undo", "escape", "pick 7,3", "pick 8,3", "copy", "paste 6,3");
+            assertEquals(theSquareNamed("MainPlatform"), null, "a square a group overlapped with another piece");
+
+            play(editor, "undo", "escape", "pick 7,3", "pick 8,3", "cut", "paste 12,9", "paste 12,9");
+            assertEquals(theSquareNamed("MainPlatform"), moved, "the name after a cut pasted twice in one place");
+
+            play(editor, "paste 7,3");
+            assertEquals(theSquareNamed("MainPlatform"), moved, "the name after a third paste, which is a copy");
+
+            play(editor, "undo", "undo", "undo", "undo", "escape", "drag 3,3 7,3", "copy 7,3", "undo", "paste 7,3");
+            assertEquals(theSquareNamed("MainPlatform"), null, "a copy pasted where another piece is back kept its name");
+        }
+        finally
+        {
+            discard(editor);
+        }
+    }
+
     /** Every piece on the page as its type and address, sorted. */
     private static List<String> pieces(LayoutEditor editor)
     {

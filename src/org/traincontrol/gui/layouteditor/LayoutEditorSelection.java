@@ -79,6 +79,9 @@ final class LayoutEditorSelection
             }
 
             if (newComponent.isText() && this.editor.layout.getEditHideText()) this.editor.toggleText();
+
+            TileGraph.TileKey landing = square(this.editor.getX(destLabel), this.editor.getY(destLabel));
+            boolean itsOwn = keepsItsOwn(square(this.editor.lastX, this.editor.lastY), landing, newComponent, false);
    
             if (move) this.editor.layout.addComponent(null, this.editor.lastX, this.editor.lastY);
             
@@ -89,22 +92,7 @@ final class LayoutEditorSelection
             // square with no sensor and drops it.  Only on a MOVE: two squares cannot both be one station.  A copy
             // still has to clear the square it lands ON, which a move does through moveTile: reconcile cannot find a
             // stale station there because the square is not empty.
-            if (!move)
-            {
-                AutonomySession landing = this.editor.parent.getAutonomySession();
-
-                if (landing != null)
-                {
-                    // Only if it changed anything: this is reached on every single-tile paste and palette drop, and an
-                    // unconditional write puts every file of the setup on disk (the layout folder is under OneDrive).
-                    if (landing.forgetTiles(Collections.singletonList(
-                        new TileGraph.TileKey(
-                            this.editor.layout.getName(), this.editor.getX(destLabel), this.editor.getY(destLabel)))))
-                    {
-                        this.editor.rememberAutonomy(landing);
-                    }
-                }
-            }
+            if (!move && !itsOwn) forgetBuiltOver(Collections.singleton(landing));
 
             if (move && this.editor.lastX >= 0 && this.editor.lastY >= 0)
             {
@@ -181,6 +169,15 @@ final class LayoutEditorSelection
     {
         return squares == null ? null : squares.stream().map(now).filter(Objects::nonNull)
             .collect(Collectors.toCollection(LinkedHashSet::new));
+    }
+
+    /** Whether a square gets back the piece it holds, or was cut from it; asked before the piece is placed (OB-643). */
+    private boolean keepsItsOwn(TileGraph.TileKey origin, TileGraph.TileKey landing, LayoutDiagramComponent placing,
+        boolean wasCut)
+    {
+        LayoutDiagramComponent there = this.editor.layout.getComponent(landing.getX(), landing.getY());
+
+        return landing.equals(origin) && (there == null ? wasCut : samePiece(placing, there));
     }
 
     /** Whether two squares' contents are the same piece, however it is turned; an empty square is like another. */
@@ -431,8 +428,10 @@ final class LayoutEditorSelection
         {
             AutonomySession autonomy = this.editor.parent.getAutonomySession();
 
-            for (LayoutEditor.CarriedTile tile : this.editor.groupClipboard)
+            for (int at = 0; at < this.editor.groupClipboard.size(); at++)
             {
+                LayoutEditor.CarriedTile tile = this.editor.groupClipboard.get(at);
+
                 int x = atX + tile.dx;
                 int y = atY + tile.dy;
 
@@ -445,49 +444,21 @@ final class LayoutEditorSelection
                     placing.setY(y);
                 }
 
-                this.editor.layout.addComponent(placing, x, y);
+                // Collected, not announced (see forgetBuiltOver).  Per index: the origins are the bounding BOX, and only
+                // the picked squares moved.
+                if (!keepsItsOwn(this.editor.clipboardOrigins.get(at), square(x, y), placing, wasCut))
+                {
+                    builtOver.add(square(x, y));
+                }
 
-                // Collected, not announced (see forgetBuiltOver).
-                builtOver.add(new TileGraph.TileKey(this.editor.layout.getName(), x, y));
+                this.editor.layout.addComponent(placing, x, y);
             }
 
             // When the track was cut rather than copied, the setup follows it.  moveTiles is given what was built over as
             // well and does both jobs in one write, so calling forgetBuiltOver too would clear the setup just delivered.
-            Map<TileGraph.TileKey, TileGraph.TileKey> moves = wasCut ? cutMoves(atX, atY, wasCut, vacated) : null;
+            Map<TileGraph.TileKey, TileGraph.TileKey> moves = cutMoves(atX, atY, wasCut, vacated);
 
-            if (moves != null)
-            {
-                // A landing square is spared only if it got its own tile back: builtOver is every landing square, and
-                // forgetting one whose setup is being carried onto it destroys what the move delivers.  Per square and
-                // per index, not by subtracting the origins wholesale: the origins are the bounding BOX and only the
-                // picked squares moved, so a never-cut square inside the box would escape being forgotten.
-                Set<TileGraph.TileKey> overwritten = new LinkedHashSet<>(builtOver);
-
-                for (int at = 0; at < this.editor.groupClipboard.size(); at++)
-                {
-                    TileGraph.TileKey landing =
-                        new TileGraph.TileKey(this.editor.layout.getName(),
-                            atX + this.editor.groupClipboard.get(at).dx,
-                            atY + this.editor.groupClipboard.get(at).dy);
-
-                    if (this.editor.clipboardOrigins != null && at < this.editor.clipboardOrigins.size()
-                        && landing.equals(this.editor.clipboardOrigins.get(at)))
-                    {
-                        overwritten.remove(landing);
-                    }
-                }
-
-                if (autonomy != null && (!moves.isEmpty() || !overwritten.isEmpty())
-                    && autonomy.moveTiles(moves, overwritten))
-                {
-                    this.editor.rememberAutonomy(autonomy);
-                }
-
-            }
-            else
-            {
-                forgetBuiltOver(builtOver);
-            }
+            if (autonomy != null && autonomy.moveTiles(moves, builtOver)) this.editor.rememberAutonomy(autonomy);
 
             this.editor.undoOps.moved(moves == null ? Collections.emptyMap() : moves);
 
@@ -741,10 +712,15 @@ final class LayoutEditorSelection
                 placing.setX(at.getX());
                 placing.setY(at.getY());
 
-                this.editor.layout.addComponent(placing, at.getX(), at.getY());
+                TileGraph.TileKey landing = square(at.getX(), at.getY());
 
                 // Collected, not announced - see pasteSelection
-                builtOver.add(new TileGraph.TileKey(this.editor.layout.getName(), at.getX(), at.getY()));
+                if (!keepsItsOwn(square(this.editor.lastX, this.editor.lastY), landing, placing, false))
+                {
+                    builtOver.add(landing);
+                }
+
+                this.editor.layout.addComponent(placing, at.getX(), at.getY());
             }
 
             forgetBuiltOver(builtOver);
