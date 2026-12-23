@@ -3,11 +3,15 @@ package org.traincontrol.gui.layouteditor;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
+import java.util.function.UnaryOperator;
+import java.util.stream.Collectors;
 import javax.swing.JOptionPane;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph;
@@ -140,6 +144,49 @@ final class LayoutEditorSelection
         this.editor.clearBordersFromChildren(this.editor.grid.getContainer());
         
         this.editor.refreshGrid();
+    }
+
+    /** Moves the piece, group and squares held where an edit took them; lets go of one built over or gone (OB-642). */
+    void follow(Map<TileGraph.TileKey, TileGraph.TileKey> moves)
+    {
+        Set<TileGraph.TileKey> landings = new HashSet<>(moves.values());
+        UnaryOperator<TileGraph.TileKey> now = at -> moves.getOrDefault(at, landings.contains(at) ? null : at);
+
+        // Not -1,-1 for a copy whose original was built over: that is a tile of the palette
+        TileGraph.TileKey held = now.apply(square(this.editor.lastX, this.editor.lastY));
+        this.editor.lastX = held == null ? -2 : held.getX();
+        this.editor.lastY = held == null ? -2 : held.getY();
+
+        if (this.editor.toolFlag == LayoutEditor.tool.MOVE && !samePiece(this.editor.lastComponent,
+            this.editor.layout.getComponent(this.editor.lastX, this.editor.lastY))) this.editor.toolFlag = null;
+
+        List<TileSelection.At> picked = this.editor.selection.all();
+        this.editor.selection.clear();
+        picked.stream().map(at -> now.apply(square(at.getX(), at.getY()))).filter(Objects::nonNull)
+            .forEach(to -> this.editor.selection.add(to.getX(), to.getY()));
+
+        if (this.editor.clipboardOrigins != null) this.editor.clipboardOrigins.replaceAll(now);
+        this.editor.clipboardCutSquares = followed(this.editor.clipboardCutSquares, now);
+        this.editor.clipboardCutHadTiles = followed(this.editor.clipboardCutHadTiles, now);
+    }
+
+    /** A square of the page being edited. */
+    private TileGraph.TileKey square(int x, int y)
+    {
+        return new TileGraph.TileKey(this.editor.layout.getName(), x, y);
+    }
+
+    /** These squares where they are now, without those built over; null for null. */
+    private static Set<TileGraph.TileKey> followed(Set<TileGraph.TileKey> squares, UnaryOperator<TileGraph.TileKey> now)
+    {
+        return squares == null ? null : squares.stream().map(now).filter(Objects::nonNull)
+            .collect(Collectors.toCollection(LinkedHashSet::new));
+    }
+
+    /** Whether two squares' contents are the same piece, however it is turned; an empty square is like another. */
+    private static boolean samePiece(LayoutDiagramComponent a, LayoutDiagramComponent b)
+    {
+        return a == null || b == null ? a == b : a.getType() == b.getType() && a.getRawAddress() == b.getRawAddress();
     }
 
     /** Resets the contents of the clipboard. */
@@ -436,15 +483,13 @@ final class LayoutEditorSelection
                     this.editor.rememberAutonomy(autonomy);
                 }
 
-                // Used up by a paste that actually moved something ("cut then paste twice is a move and then a copy").
-                // cutMoves returns an EMPTY map when nothing moved, and spending the cut on that would send the next
-                // paste to forgetBuiltOver on the origins.
-                if (!moves.isEmpty()) this.editor.clipboardWasCut = false;
             }
             else
             {
                 forgetBuiltOver(builtOver);
             }
+
+            this.editor.undoOps.moved(moves == null ? Collections.emptyMap() : moves);
 
             // What was just pasted becomes the selection, so it can be nudged into place
             this.editor.selection.clear();
@@ -549,6 +594,8 @@ final class LayoutEditorSelection
 
                 this.editor.layout.addComponent(carrying, toX, toY);
             }
+
+            this.editor.undoOps.moved(moving);
 
             // The setup follows the track, and only once the track has moved: moveTiles rebuilds the graph from the pages,
             // which until then hold every tile at its old square while the store already says the new one.  Written out

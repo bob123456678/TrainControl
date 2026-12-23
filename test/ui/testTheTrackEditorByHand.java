@@ -1255,6 +1255,207 @@ public class testTheTrackEditorByHand
         assertEquals(saved().getAll().size(), squares, "a discarded Clear reached the page file");
     }
 
+    // ---------------------------------------------------------------- a piece held while the track moves
+
+    /**
+     * A piece or a group picked up, then a row or column shifted or an edit undone or redone, then put down: the piece
+     * picked up is the one that moves, once, with its name and length, and no other piece goes (OB-642).  The last step
+     * puts down; MainPlatform's sensor 12 stands at 7,3, with a buffer beside it at 8,3 and another above it at 7,2.
+     *
+     * MUTATION: `LayoutEditorSelection.follow` does nothing, and every case fails.
+     */
+    @Test(dataProvider = "putDownAfterTheTrackMoved")
+    public void testAPieceHeldWhileTheTrackMovesIsTheOneThatMoves(String held, int x, int y, String steps)
+        throws Exception
+    {
+        LayoutEditor editor = open();
+
+        try
+        {
+            TileKey stands = theSquareNamed("MainPlatform");
+            assertEquals(stands, new TileKey(PAGE, 7, 3), "precondition: where MainPlatform is");
+            setLength(stands, 77);
+
+            List<String> all = pieces(editor);
+            String[] each = steps.split(", ");
+
+            play(editor, Arrays.copyOf(each, each.length - 1));
+
+            // A shift up or left takes away what stood on the line it was asked on
+            if (steps.startsWith("cut 7,3, shiftLeft")) all = pieces(editor);
+
+            play(editor, each[each.length - 1]);
+
+            assertEquals(pieces(editor), all, "a piece was lost or doubled: " + held);
+            assertNotNull(editor.getMarklinLayout().getComponent(x, y), "nothing was put down: " + held);
+            assertEquals(editor.getMarklinLayout().getComponent(x, y).getRawAddress(), 12, "what stands there: " + held);
+            assertEquals(theSquareNamed("MainPlatform"), new TileKey(PAGE, x, y), "where the name went: " + held);
+            assertEquals(ui.getAutonomySession().getStore().getTileLength(new TileKey(PAGE, x, y)), 77,
+                "the length did not go with it: " + held);
+        }
+        finally
+        {
+            discard(editor);
+        }
+    }
+
+    @DataProvider(name = "putDownAfterTheTrackMoved")
+    public static Object[][] putDownAfterTheTrackMoved()
+    {
+        return new Object[][]
+        {
+            {"Shift Down", 12, 9, "cut 7,3, shiftDown 0,1, paste 12,9"},
+            {"Shift Right", 12, 9, "cut 7,3, shiftRight 1,6, paste 12,9"},
+            {"Shift Up", 12, 9, "cut 7,3, shiftUp 0,1, paste 12,9"},
+            {"Shift Left", 12, 9, "cut 7,3, shiftLeft 0,6, paste 12,9"},
+            {"clicked", 12, 9, "click 7,3, shiftDown 0,1, click 12,9"},
+            {"the shift undone", 12, 9, "shiftDown 0,1, cut 7,4, undo, paste 12,9"},
+            {"the shift redone", 12, 9, "shiftDown 0,1, undo, cut 7,3, redo, paste 12,9"},
+            {"its own move undone: let go", 7, 3, "cut 7,3, paste 12,9, cut 12,9, undo, paste 13,10"},
+            {"dragged with its group", 13, 10, "cut 7,3, pick 7,3, pick 8,3, drag 7,3 7,5, paste 13,10"},
+            {"a group", 12, 9, "pick 7,3, pick 8,3, cut, shiftDown 0,1, paste 12,9"},
+            {"a group, Shift Right", 12, 9, "pick 7,3, pick 8,3, cut, shiftRight 1,6, paste 12,9"},
+            {"a group, the shift undone", 12, 9, "pick 7,3, pick 8,3, cut, shiftDown 0,1, undo, paste 12,9"},
+            {"a group, the shift redone", 12, 9, "pick 7,3, pick 8,3, cut, shiftDown 0,1, undo, redo, paste 12,9"},
+            {"a group, its paste undone", 12, 9, "pick 7,3, pick 8,3, cut, paste 10,9, undo, paste 12,9"},
+        };
+    }
+
+    /**
+     * Squares picked before a shift, or before its undo, are the same pieces after it, so Delete takes those and not
+     * what moved in (OB-642).
+     *
+     * MUTATION: `follow` leaves the selection alone, and the piece that moved in is deleted.
+     */
+    @Test
+    public void testPickedSquaresGoWithAShift() throws Exception
+    {
+        LayoutEditor editor = open();
+
+        try
+        {
+            List<String> all = pieces(editor);
+            List<String> without = new java.util.ArrayList<>(all);
+            assertTrue(without.remove("FEEDBACK 12"), "precondition: sensor 12 is not on the page: " + all);
+
+            play(editor, "pick 7,3", "shiftDown 0,1", "delete");
+            assertEquals(pieces(editor), without, "Delete after Shift Down");
+
+            play(editor, "undo", "pick 7,4", "undo", "delete");
+            assertEquals(pieces(editor), without, "Delete after Shift Down was undone");
+        }
+        finally
+        {
+            discard(editor);
+        }
+    }
+
+    /**
+     * A copy held over a shift still pastes, leaving the original its place and name, also when the shift took the
+     * original's row away; a piece cut from that row is let go of, so putting it down takes nothing (OB-642).
+     *
+     * MUTATION: `follow` calls a copy whose row went -1,-1, the palette's place, and the last buffer is turned to join.
+     */
+    @Test
+    public void testACopyHeldOverAShiftStillPastes() throws Exception
+    {
+        LayoutEditor editor = open();
+
+        try
+        {
+            LayoutDiagram page = editor.getMarklinLayout();
+            List<String> twice = new java.util.ArrayList<>(pieces(editor));
+            twice.add("FEEDBACK 12");
+            java.util.Collections.sort(twice);
+
+            play(editor, "copy 7,3", "shiftDown 0,1", "paste 12,9");
+            assertEquals(pieces(editor), twice, "a copy pasted after Shift Down");
+            assertEquals(theSquareNamed("MainPlatform"), new TileKey(PAGE, 7, 4), "the original's name");
+
+            play(editor, "undo", "undo", "pick 7,3", "pick 8,3", "copy", "shiftDown 0,1", "paste 12,9");
+            assertEquals(page.getComponent(12, 9).getRawAddress(), 12, "a group's copy pasted after Shift Down");
+            assertEquals(theSquareNamed("MainPlatform"), new TileKey(PAGE, 7, 4), "the original's name");
+
+            key(editor, KeyEvent.VK_ESCAPE, false);
+            play(editor, "undo", "undo", "rotate 8,3");
+            int turned = page.getComponent(8, 3).getOrientation();
+
+            play(editor, "copy 8,3", "shiftUp 0,3", "paste 7,2");
+            assertEquals(page.getComponent(7, 2).getOrientation(), turned, "a copy whose row went");
+
+            play(editor, "undo", "undo", "cut 7,3", "shiftUp 0,3");
+            List<String> left = pieces(editor);
+            play(editor, "paste 12,9");
+            assertEquals(pieces(editor), left, "a piece whose row went was put down, or took another with it");
+        }
+        finally
+        {
+            discard(editor);
+        }
+    }
+
+    /** Every piece on the page as its type and address, sorted. */
+    private static List<String> pieces(LayoutEditor editor)
+    {
+        return Components.onTheEventThread(() -> editor.getMarklinLayout().getAll().stream()
+            .map(c -> c.getType() + " " + c.getRawAddress()).sorted().collect(java.util.stream.Collectors.toList()));
+    }
+
+    /** The square the setup gives this name, or null. */
+    private static TileKey theSquareNamed(String name)
+    {
+        return Components.onTheEventThread(() -> ui.getAutonomySession().getStore().getNamedTiles().stream()
+            .filter(k -> name.equals(ui.getAutonomySession().getStore().getPointName(k))).findFirst().orElse(null));
+    }
+
+    private static void setLength(TileKey at, int length)
+    {
+        Components.onTheEventThread(() ->
+        {
+            ui.getAutonomySession().getStore().setTileLength(at, length);
+
+            return null;
+        });
+    }
+
+    /**
+     * Does each step as the user does: a key (cut, copy, paste, rotate, over a square where one is given; undo, redo,
+     * delete, escape), a click, a shift-click (pick), a drag, or one of the four shifts from a square's menu.
+     */
+    private static void play(LayoutEditor editor, String... steps) throws Exception
+    {
+        for (String step : steps)
+        {
+            String[] words = step.split(" ");
+            String[] at = words.length < 2 ? null : words[1].split(",");
+            LayoutLabel on = at == null ? null : square(editor, Integer.parseInt(at[0]), Integer.parseInt(at[1]));
+
+            if (words[0].startsWith("shift"))
+            {
+                chooseIn(editor, Integer.parseInt(at[0]), Integer.parseInt(at[1]), I18n.t("layout.ui.menuDiagram"),
+                    I18n.t("layout.ui." + words[0]));
+            }
+            else if (words[0].equals("click")) Mouse.click(on);
+            else if (words[0].equals("pick")) Mouse.click(on, MouseEvent.BUTTON1, 1, InputEvent.SHIFT_DOWN_MASK);
+            else if (words[0].equals("drag"))
+            {
+                String[] to = words[2].split(",");
+                Mouse.drag(on, square(editor, Integer.parseInt(to[0]), Integer.parseInt(to[1])));
+            }
+            else
+            {
+                if (on != null) Mouse.enter(on);
+
+                int key = Arrays.asList("cut", "copy", "paste", "rotate", "undo", "redo", "delete", "escape")
+                    .indexOf(words[0]);
+                key(editor, new int[] {KeyEvent.VK_X, KeyEvent.VK_C, KeyEvent.VK_V, KeyEvent.VK_R, KeyEvent.VK_Z,
+                    KeyEvent.VK_Y, KeyEvent.VK_DELETE, KeyEvent.VK_ESCAPE}[key], key < 6);
+            }
+
+            Components.settle();
+        }
+    }
+
     // ---------------------------------------------------------------- the mouse
 
     /**
