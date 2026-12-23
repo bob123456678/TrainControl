@@ -170,7 +170,7 @@ final class LayoutEditorSelection
     {
         LayoutDiagramComponent there = this.editor.layout.getComponent(landing.getX(), landing.getY());
 
-        return landing.equals(origin) && (there == null ? wasCut : samePiece(placing, there));
+        return landing.equals(origin) && (there == null && wasCut || samePiece(placing, there));
     }
 
     /** Whether two squares' contents are the same piece, however it is turned; an empty square is like another. */

@@ -1562,11 +1562,52 @@ public class testTheTrackEditorByHand
         }
     }
 
+    /**
+     * A blank square keeps its caption when a group copied with it is pasted back on itself (OB-643), and a caption's
+     * blank square cut alone goes along with its first paste only, the second being a copy (OB-642).
+     *
+     * MUTATION: `keepsItsOwn` answers `wasCut` for an empty square, and the first part fails; the cut is not spent, and
+     * the last fails.
+     */
+    @Test
+    public void testABlankSquareKeepsItsCaption() throws Exception
+    {
+        LayoutEditor editor = open();
+
+        try
+        {
+            setCaption(new TileKey(PAGE, 7, 5), new TileKey(PAGE, 7, 3));
+
+            for (String steps : new String[] {"pick 7,3, pick 7,5, copy, paste 7,3", "escape, pick 7,5, copy, paste 7,5"})
+            {
+                play(editor, steps.split(", "));
+                assertEquals(theCaptionOf(7, 3), new TileKey(PAGE, 7, 5), "the caption after " + steps);
+            }
+
+            play(editor, "escape", "pick 7,5", "cut", "paste 9,6");
+            assertEquals(theCaptionOf(7, 3), new TileKey(PAGE, 9, 6), "the caption cut and pasted");
+
+            play(editor, "paste 10,8");
+            assertEquals(theCaptionOf(7, 3), new TileKey(PAGE, 9, 6), "the caption after a second paste");
+        }
+        finally
+        {
+            discard(editor);
+        }
+    }
+
     /** The picked squares, as the editor holds them. */
     private static String picked(LayoutEditor editor)
     {
         return Components.onTheEventThread(() -> editor.getSelection().all().stream()
             .map(at -> at.getX() + "," + at.getY()).sorted().collect(java.util.stream.Collectors.toList()).toString());
+    }
+
+    /** The square a station's caption is on, or null. */
+    private static TileKey theCaptionOf(int x, int y)
+    {
+        return Components.onTheEventThread(() -> ui.getAutonomySession().getStore().getCaptions().entrySet().stream()
+            .filter(e -> new TileKey(PAGE, x, y).equals(e.getValue())).map(e -> e.getKey()).findFirst().orElse(null));
     }
 
     private static void setCaption(TileKey at, TileKey station)
