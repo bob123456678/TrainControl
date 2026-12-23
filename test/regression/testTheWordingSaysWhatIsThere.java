@@ -172,9 +172,12 @@ public class testTheWordingSaysWhatIsThere
                 + " prompt still says how to pair it, which is an item of its own: "
                 + p.getProperty("autosetup.ui.promptLinkName"));
 
-            assertFalse(p.getProperty("autosetup.ui.tooltipMaxTrainLength").contains("Control+"), which + ": the longest"
+            // German keyboards say Strg
+            String control = LANGS[i].equals("_de") ? "Strg+" : "Control+";
+
+            assertFalse(p.getProperty("autosetup.ui.tooltipMaxTrainLength").contains(control), which + ": the longest"
                 + " train's tooltip names its key in itself, so the diagram's menu, where the key does not work, shows it");
-            assertTrue(p.getProperty("autosetup.ui.tooltipMaxTrainLengthKey").contains("Control+B"), which
+            assertTrue(p.getProperty("autosetup.ui.tooltipMaxTrainLengthKey").contains(control + "B"), which
                 + ": the longest train's key is not said for the editor");
         }
     }

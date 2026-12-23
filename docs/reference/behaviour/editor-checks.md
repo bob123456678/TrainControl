@@ -92,8 +92,7 @@ Return Home is manual operation (§1), so he chose *"menu and
 autonomy only"*. A lap is available to the planner when it is the only way home, and
 `HomeStaging.auditAgainstRuntime` exempts such a destination as a deliberate tier difference: `isPathClear` exempts an
 intermediate copy of the train's own square as occupied by that train. A station left unreachable by it is reported with
-a reason of its own, *"The only track route there doubles back through a square this journey
-already uses."*, rather than as missing track, chosen from the route the track question found.
+a reason of its own, *"The only way there passes the same place twice."*, rather than as missing track, chosen from the route the track question found.
 `core.testARouteIsFoundPastATerminus.testNoRoutePassesAnotherCopyOfTheTrainsOwnSquare`,
 `testNoRoutePassesAnotherCopyOfItsDestination` and `testWhyNotMovingSaysTheOnlyWayThereIsALap`.
 

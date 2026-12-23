@@ -78,7 +78,7 @@ Address...** for several signals at once, separated by commas or spaces, a proto
 address takes the protocol of the signals on the diagram carrying it, MM2 where none or both do). One outside MM2's 1 to
 320 or DCC's 1 to 2048 is refused with a sentence giving both ranges (OB-650); one a setup already holds stays listed
 and can be taken off. Any other address is taken, on the diagram or not; a switch's, on any page or in the accessory
-list, with a warning that it will be switched as the station fills and empties (FR-326). Only a signal with an address can be
+list, with a warning that it will switch when a train arrives or leaves (FR-326). Only a signal with an address can be
 clicked: during the pick one without is gray, and the list's (i) says why. Each row names the guard by address ("Signal 88", "Signal 88 DCC") and its squares on the
 station's page, or else on the first page carrying that address and protocol, naming a page that is not the station's
 (D364), then counts the rest ("Signal 81, at 2,2 and 10,10, and 9 more on other pages"; D376); hovering the count lists

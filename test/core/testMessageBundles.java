@@ -1146,9 +1146,11 @@ public class testMessageBundles
                 continue;
             }
 
-            String stays = confirm.split("\n", 2)[1].split("  ", 2)[0];
+            // All but its last sentence, which says that Cancel undoes it
+            String second = confirm.split("\n", 2)[1];
+            String stays = second.substring(0, second.lastIndexOf(". ") + 1);
 
-            if (!nothing.contains(stays)) wrong.add(bundle.getName() + ": " + nothing);
+            if (stays.isEmpty() || !nothing.contains(stays)) wrong.add(bundle.getName() + ": " + nothing);
         }
 
         assertTrue(wrong.isEmpty(), "with nothing left to open, Allow Every Path does not say that track only one way can"
@@ -1203,7 +1205,7 @@ public class testMessageBundles
 
     /**
      * The lighter touch kept the reasons the reader decides by: the half-measured approach's condition, and
-     * that a save tidies nothing while the page numbering is in doubt.
+     * that a save loses nothing while the page numbering is in doubt.
      *
      * MUTATION: drop either, and this fails.
      */
@@ -1212,12 +1214,12 @@ public class testMessageBundles
     {
         java.util.Properties english = valuesOf(new File(new File("src" + BUNDLE_DIR), ENGLISH_BUNDLE));
 
-        assertTrue(english.getProperty("autosetup.ui.checkHalfMeasuredApproach").contains("while part of its approach is"
-            + " measured and part is not"), "the half-measured approach's finding no longer says when it applies, so"
+        assertTrue(english.getProperty("autosetup.ui.checkHalfMeasuredApproach").contains("have no length while others"
+            + " do"), "the half-measured approach's finding no longer says when it applies, so"
             + " clearing the lengths reads as a way to silence it (RLV13-C6)");
 
-        assertTrue(english.getProperty("autosetup.ui.warnPageRenumbered").contains("a save included"), "the renumbered"
-            + " page's notice no longer says a save tidies nothing while it stands (RLV13-C6)");
+        assertTrue(english.getProperty("autosetup.ui.warnPageRenumbered").contains("No settings are lost. Save"),
+            "the renumbered page's notice asks for a save without saying that no settings are lost (RLV13-C6)");
     }
 
     /**

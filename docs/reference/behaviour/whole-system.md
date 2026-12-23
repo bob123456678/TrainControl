@@ -86,8 +86,8 @@ the file somebody is trying to recover.
 are absent - keep their settings, or were they deleted?" question should be pointed at stand-in pages
 instead: *drop it.* Nothing is pruned automatically: a file missing right now is not a page that is gone.
 `core.testASetupIsBuiltSavedAndReopenedWhole.testAPageThatWouldNotReadIsNotJudged`: a stand-in must not let a save
-judge, and therefore prune, the settings of a page nobody can see. The message says the page is shown blank, that the
-page says so itself, and that it will not be written over until the file reads again.
+judge, and therefore prune, the settings of a page nobody can see. The message says the page is shown blank and that its
+file will not be changed until it can be read again; a note on the page says so too.
 
 ### The model
 
@@ -385,7 +385,7 @@ only for the very first.  `regression.testNoSetupEditDuringARun.testManageOffers
   railway that built stays loaded meanwhile (Adam; 6a).
 
 Into a configuration that exists, an old file fills what that configuration does not already say (MT-298), and the door
-asks exactly that, *"Add to it what the file has and {0} does not?"*, where a bundle replaces the configuration and asks
+asks exactly that, *"Fill in what {0} lacks from the file?"*, where a bundle replaces the configuration and asks
 to replace it. The question also says that a setting at its default, a home taken off or an emptied exclusion list
 counts as not set and takes the file's value (a default is stored as nothing), and that once the configuration has been
 loaded each of its stations keeps its own maximum train length, no limit included. A train the configuration already has

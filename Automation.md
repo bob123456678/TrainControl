@@ -342,7 +342,7 @@ When you put a train on a station, TrainControl may ask which side it came in by
 | `Allow Every Path` | Opens every switch, and all one-way and closed track, both ways on every page. A switch without an address stays one-way |
 | `Home All Trains Where They Stand` | Makes the station each train stands at its home |
 | `Place All Trains at Their Homes` | Records each train as standing at its home, and takes trains without a home off. No train moves |
-| `Activate All Trains`, `Deactivate All Trains` | Sets every paused train going again, or pauses every train on the layout |
+| `Activate All Trains`, `Deactivate All Trains` | Activates every paused train, or pauses every train on the layout |
 
 ---
 

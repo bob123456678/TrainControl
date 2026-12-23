@@ -74,7 +74,7 @@ public class testTranslationsKeepTheirShape
         + "autosetup.ui.stationInfoTrains = fr; autosetup.ui.stationName = de; "
         + "autosetup.ui.stationPriority = fr; autosetup.ui.stationsPicked = nl; "
         + "autosetup.ui.testVia = da fr it nl sv; "
-        + "autosetup.ui.tooltipMaxTrainLengthKey = da de es fr it nl pl sv; autosetup.ui.trainTrain = fr; "
+        + "autosetup.ui.tooltipMaxTrainLengthKey = da es fr it nl pl sv; autosetup.ui.trainTrain = fr; "
         + "autosetup.ui.whyStationOnPage = fr; error.generic = es; layout.dimensions = da de; "
         + "layout.route = nl; layout.signal = da de fr sv; layout.signalAddr = da de fr sv; "
         + "layout.tunnel = da de fr nl sv; layout.ui.errorDownloadFailedWithMessage = es; "

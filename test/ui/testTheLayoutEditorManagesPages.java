@@ -724,8 +724,8 @@ public class testTheLayoutEditorManagesPages extends support.EditedPages
             String question = answering.asked().get(1);
 
             assertFalse(question.equals(I18n.t("layout.ui.confirmSwitchWithUnsavedWork")),
-                "Rename Current Page asked the page-or-mode switch's question, which talks of the editor closing and"
-                + " reopening: " + question);
+                "Rename Current Page asked the page-or-mode switch's question, though it changes neither: "
+                + question);
 
             assertEquals(question, I18n.t("layout.ui.confirmPageActionWithUnsavedWork"),
                 "Rename Current Page asked something else about the unsaved work");

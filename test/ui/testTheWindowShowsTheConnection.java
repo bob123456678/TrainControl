@@ -177,8 +177,7 @@ public class testTheWindowShowsTheConnection
             notAnswering(true);
             assertEquals(iconKind(), "TurningArc", "no spinner while not answering");
             assertTrue(spin.isRunning(), "the spinner does not turn while not answering");
-            assertEquals(mark()[1], "Connection lost. TrainControl retries every " + ProgramConstants.integer(TrainControlUI.class, "PING_INTERVAL") / 1000
-                + " seconds; Power OFF still uses any working connection.", "the tooltip while not answering");
+            assertEquals(mark()[1], notAnsweringTip(), "the tooltip while not answering");
 
             shown(false);
             SwingUtilities.invokeAndWait(() -> { });

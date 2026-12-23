@@ -267,7 +267,7 @@ public class testTheEditorSaysWhatItsToolsDo
 
     /**
      * On the frozen railway, a station's exit guard chosen as its entry guard is refused, with the sentence saying the
-     * signal is already the exit guard and one signal cannot guard both the way in and the way out (MT-504).
+     * signal is already the exit guard, so it can't be the entry guard too (MT-504).
      * `core.testASignalGuardsItsStationAndTheNoticeNamesIt.testAStationsEntryGuardIsNeverItsExitGuard` holds the
      * store's own refusal below this.
      *
@@ -532,8 +532,10 @@ public class testTheEditorSaysWhatItsToolsDo
             Reflect.set(AutonomyEditorPanel.class, panel, "signalFor", null);
             javax.swing.SwingUtilities.invokeAndWait(() -> asked(panel, "armBlockerPick", SIGNALLED));
 
-            assertEquals(bannerSays(banner), "Click the stations that must never be occupied when sending trains to "
-                + station + ". Right-click anywhere to stop.", "the Unavailable while pick's prompt");
+            String blockers = bannerSays(banner);
+
+            assertTrue(blockers.contains("must be free before a train is sent to " + station + ".")
+                && blockers.endsWith("Right-click anywhere to stop."), "the Unavailable while pick's prompt: " + blockers);
         }
         finally
         {

@@ -110,7 +110,7 @@ which the build makes one turning copy, or a may-turn square one of whose ways i
 re-stand a kept train on; kept, it would face back out with its decoder driving it forward into the end of the line.
 So `Journeys.turnsOnArrival` turns it first of all, the hand doors do not ask (`ManualReversalPrompt.destinationAskedAbout`),
 and a train that cannot reverse is not offered such a copy by hand (MT-367's rule, asked of the copy's ways in). The
-setup check's NOTICE, *"every train turns around anyway"*, says what happens.
+setup check's NOTICE, *"every train turns around there anyway"*, says what happens.
 
 **A train the operator turned is stood at once on the copy that faces the way it came in**: the copy the window's idle
 drain chooses (`SetupTrains.copyFacing`: one trains may arrive at first, and of those one that does not turn
