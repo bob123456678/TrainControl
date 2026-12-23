@@ -12,37 +12,47 @@ Available in 🇬🇧 English · 🇩🇪 Deutsch · 🇩🇰 Dansk · 🇵🇱 
 
 <img src="assets/main23_2.png?raw=true" alt="TrainControl main window, showing locomotive control with keyboard mappings, locomotive thumbnails, and function buttons" width="792">
 
-TrainControl connects to a Central Station 2, 3, or 3 Plus over your network.  It is designed for model railways with many locomotives, where the standard Marklin UI makes common tasks (such as quickly switching between locomotives or triggering functions) overly tedious.  It is a complete replacement for the CS2/CS3 when operating your layout, with the Central Station serving solely as the track interface and MFX locomotive database.  If your existing controller is taking the fun out of running your trains, consider trying TrainControl!
+TrainControl connects to a Central Station 2, 3, or 3 Plus over your network.  It is designed for model railways with many locomotives, where the standard Marklin UI makes common tasks (such as quickly switching between locomotives or triggering functions) overly tedious.  You can operate your whole layout from TrainControl, with the Central Station serving solely as the track interface and MFX locomotive database.  If your existing controller is taking the fun out of running your trains, consider trying TrainControl!
 
 **What's new in 3.1**
 
-*Station Settings.*  Everything about a station is now in one window: right-click a station on the track diagram and choose `Station Settings...`.
+*Station Settings.*  All of a station's settings are now in one window.  Right-click a station on the track diagram and choose `Station Settings...`.
 
 <img src="assets/station_menu.png?raw=true" alt="Right-clicking the station Ashby on the track diagram, with Station Settings... right under its name in the menu" width="507" height="204"> <img src="assets/station_settings_ashby.png?raw=true" alt="The Station Settings window for Ashby, with what trains may do there on the left and a picture of the station on the right" width="313" height="204">
 
-* Tick whether trains can stop there and whether they can run through, or press a button under `Presets` to set it up in one click.
-* Choose which ways trains may leave the station under `May depart`, or click a station in the autonomy editor to open its window.
-* Under `Advanced`, `Allowed trains` keeps some trains away or lets only the ones you pick stop there, and ticking `Different per side` gives each side trains arrive from its own lists under `Trains can stop here` and `Trains can pass through`.
-* A table beside the picture tells you what trains may do at the station, whether autonomy sends them or you do.
+* Tick whether trains can stop there and whether they can run through, or press a button under `Presets`.
+* Choose which ways trains may leave under `May depart`.
+* Under `Advanced`, use `Allowed trains` to choose which trains can stop there.  Tick `Different per side` to choose them separately for each side trains arrive from.
+* The table beside the picture shows what trains may do at the station, whether autonomy sends them or you do.
 
-*Locomotive Settings.*  All of a locomotive's settings are now in one window, with tabs for `Basic Settings`, `Functions`, `Notes`, `Multi-Unit` and `Autonomy`: right-click its button and choose `Edit Locomotive...`, or press Ctrl+E.  Right-clicking the locomotive's name or picture on the main window offers `Edit Locomotive...` too.
+*Locomotive Settings.*  All of a locomotive's settings are now in one window.  Right-click its button, name or picture and choose `Edit Locomotive...`, or press Ctrl+E.
 
 <img src="assets/ui_right_click.png?raw=true" alt="Right-click menu on a locomotive key, with Change Locomotive... and Edit Locomotive... first, then copy and paste, function and speed presets, Set as Multi-Unit..., Cut and Clear Button" width="420" height="281"> <img src="assets/locomotive_settings.png?raw=true" alt="The Locomotive Settings window on its Basic Settings tab, with the name, decoder type, address, preset speed and picture of a locomotive, and a gray label saying the picture is a Local File" width="400" height="281">
 
-* `Basic Settings` has the name, address and picture, and a small gray label tells you whether the picture came from your Central Station or from a file on your computer.
-* `Functions` lists every function in one table: tick `Preset` for the ones `Apply Saved Function Preset` turns on, then press `Save`.
-* `Notes` keeps the years it ran in real life, its railway and your own notes, and `Find Similar Locomotives...` finds others like it in your collection.
-* `Autonomy` has what autonomy needs to know about it, such as how long the train is and whether it can change direction.
+* `Basic Settings` has the name, address, decoder type, preset speed and picture.
+* `Functions` lists every function in one table.  Tick `Preset` for the ones `Apply Saved Function Preset` turns on, then press `Save`.
+* `Notes` keeps the years it ran in real life, its railway and your own notes.  `Find Similar Locomotives...` finds others like it in your collection.
+* `Multi-Unit` links it to other locomotives.
+* `Autonomy` has the train's length, whether it can change direction, and its departure and arrival functions.
 
-*Autonomy on your track diagram.*  Since 3.0.0 you set up automation right on the track diagram, with no files to write: name your stations, click the track to show which way trains may run, and drag each train to the station where it stands.  See [Full Autonomy](#full-autonomy) and [the autonomy guide](Automation.md) to get started, and the [Changelog](#changelog) for everything else in 3.1.0.
+*Autonomy on your track diagram.*  Since 3.0.0 you set up automation right on the track diagram, with no files to write.  Name your stations, click the track to show which way trains may run, and drag each train to the station where it stands.  See [Full Autonomy](#full-autonomy) and [the autonomy guide](Automation.md) to get started.
 
-*3.1.2 to 3.1.7.*  `Sync Database w/ Central Station` shows in one table every locomotive the Central Station has renamed or given another address, and changes only what you choose.  Windows reopen where you left them, and the lower right of the main window shows how quickly the Central Station answers, or `Reconnecting...` while TrainControl reconnects.  Right-click the name, picture or function buttons of the locomotive you are driving for one menu with all its settings, search and filter the `Log` tab, and show on the accessory keyboard how often each accessory was switched.  `Station Settings` shows what's allowed for the locomotives you pick, and a guard signal stays when you move or delete its square on the diagram.  In an emergency, `Force End Autonomy...` ends a run with the track power off and records each moving train at the station it was heading to.  TrainControl is now also in Swedish, and `Edit Address` in the track diagram editor steps through addresses with arrows.  See the [Changelog](#changelog) for everything else.
+*Since 3.1.2.*
+
+* `Sync Database w/ Central Station` lists every locomotive the Central Station has renamed or given another address, and you choose what to take.
+* Windows reopen where you left them.
+* The lower right of the main window shows how quickly the Central Station answers.
+* You can search and filter the `Log` tab, and see on the accessory keyboard how often each accessory was switched.
+* In an emergency, `Force End Autonomy...` in the `Autonomy` menu stops every train and turns the track power off.
+* TrainControl is now also in Swedish.
+
+See the [Changelog](#changelog) for everything else.
 
 **Why TrainControl?**
 
-* Conveniently control any locomotive instantly from your keyboard
+* Control any locomotive instantly from your keyboard
 * Interactive track diagrams that you can edit in the app, in any number of windows
-* Fully hands-off, UI-built train automation based on S88 sensors and digital switches (signals optional)
+* Hands-off train automation using S88 sensors and digital switches (signals optional)
 * Multi-units, function presets, conditional routes, and usage statistics
 * Locomotive and layout data downloaded automatically from your Central Station
 * Free and open source
@@ -53,16 +63,7 @@ TrainControl connects to a Central Station 2, 3, or 3 Plus over your network.  I
 2. [Download the latest `TrainControl.jar`](https://github.com/bob123456678/TrainControl/releases/latest)
 3. Run it, and enter your Central Station's IP address when prompted ([details](#download-and-run-traincontrol))
 
-Under the hood, this program implements the Marklin CAN protocol and can therefore
-also be used to programmatically control the entire layout ([see API](AutomationAPI.md)).  Layout and locomotive information is automatically
-downloaded from the CS2/CS3 (with minor limitations on the CS3). Track diagrams can also be designed entirely in TrainControl.
-
-For easy scripting or interactive control, you can write [Python (Jython) scripts to call the TrainControl API](src/org/traincontrol/examples/traincontrol_python_example.py).
-
-TrainControl also lets you set up automation on the track diagram itself.  Paired with S88 sensors, it keeps track
-of where every train is, for *fully autonomous* operation at the push of a single button, as well as point-to-point
-operation between stations.  You can of course also set up traditional/conditional routes to automate switch and signal
-commands while operating trains manually.
+TrainControl implements the Marklin CAN protocol, so you can also control the entire layout from your own Java programs ([see API](AutomationAPI.md)) or [Python (Jython) scripts](src/org/traincontrol/examples/traincontrol_python_example.py).
 
 TrainControl uses your computer's language automatically.  To run it in another language, you can [choose one from the command line](#download-and-run-traincontrol).
 
@@ -70,15 +71,13 @@ TrainControl uses your computer's language automatically.  To run it in another 
 
 **Main UI**
 
-As shown above, you can assign locomotives to any letter on the keyboard, then quickly switch between them.  Easy keyboard shortcuts let you control locomotives.  Thumbnails are automatically downloaded from the CS2/CS3 or can be set manually.  Drag-and-drop locomotives while the power is off.
+You can assign locomotives to any letter on the keyboard, then quickly switch between them and control them with keyboard shortcuts.  Thumbnails are automatically downloaded from the CS2/CS3 or can be set manually.  With the power off, you can drag and drop locomotives between keys.
 
-Right-click a locomotive button for its quick actions, such as function and speed presets, or choose `Edit Locomotive...` to change its name, address, picture, functions, notes and multi-unit in one window.  For the locomotive you are driving, right-click its name, its picture or a function button to open its menu: `Change Locomotive...`, `Edit Locomotive...`, `Edit Functions...` (on that function, from a function button) and `Change Icon...` (with the power off).  With the power off, the wrench on its picture opens the same menu.  `Add Locomotive...` (Ctrl+D) opens the settings window too, ready for a new locomotive.  If another locomotive already uses the same address, a warning triangle shows next to `Address` on the `Basic Settings` tab; click it to see which.  A locomotive can't be edited while autonomy is running or while it is moving with the power on: the window then opens grayed out.  To copy locomotives between TrainControl installations, use `Export to CSV...` and `Import from CSV...` on the `Locomotives` menu.
+Right-click a locomotive button for its quick actions, such as function and speed presets.  For the locomotive you are driving, right-click its name, its picture or a function button to change or edit it, edit its functions, or (with the power off) change its icon.  With the power off, the wrench on its picture opens the same menu.
 
-<img src="assets/ui_right_click.png?raw=true" alt="Right-click menu on a locomotive key, with Change Locomotive... and Edit Locomotive... first, then copy and paste, function and speed presets, Set as Multi-Unit..., Cut and Clear Button" width="461">
+`Edit Locomotive...` opens the Locomotive Settings window, and `Add Locomotive...` (Ctrl+D) opens it for a new locomotive.  If another locomotive already uses the same address, click the warning triangle next to `Address` to see which.  You can't edit a locomotive while autonomy is running, or while it is moving with the power on.
 
-The Locomotive Settings window, on its `Basic Settings` tab, with the locomotive's name, address, decoder and picture.
-
-<img src="assets/locomotive_settings.png?raw=true" alt="The Locomotive Settings window on its Basic Settings tab, with the name, decoder type, address, preset speed and picture of a locomotive, and a gray label saying the picture is a Local File" width="479">
+To copy locomotives to another TrainControl, use `Export to CSV...` and `Import from CSV...` on the `Locomotives` menu.
 
 <img src="assets/locomotive_functions.png?raw=true" alt="Locomotive Settings on its Functions tab: each function's icon, behavior, preset and a test button, with the Clear Preset arrow in the Preset heading" width="479">
 
@@ -90,11 +89,11 @@ Multi-units can be configured in TrainControl, which can be simpler than using t
 
 **Layout View & Layout Editing**
 
-Track diagrams for your layout are downloaded automatically from the CS2 / CS3 (Track Boards only), or you can customize them in layout files kept on your computer.  All components (switches, signals, S88, routes) are clickable and reflect the layout state.  Multiple pages can be opened across unlimited popup windows, which reopen where you left them the next time you start TrainControl.
+Track diagrams for your layout are downloaded automatically from the CS2 / CS3 (Track Boards only), or you can keep and edit your own on your computer.  All components (switches, signals, S88, routes) are clickable and reflect the layout state.  You can open pages in any number of popup windows, which reopen where you left them.
 
 <img src="assets/layout23.png?raw=true" alt="Interactive track diagram in TrainControl, with clickable switches, signals, and S88 feedback indicators" width="792">
 
-Track diagrams can be created and edited directly within TrainControl, on any platform.
+You can create and edit track diagrams directly in TrainControl, on any platform.
 
 <img src="assets/editor.png?raw=true" alt="TrainControl's built-in track diagram editor, used to draw and edit a model railway layout" width="746">
 
@@ -103,25 +102,22 @@ Track diagrams can be created and edited directly within TrainControl, on any pl
 
 **Layouts and the CS3**
 
-This program was originally written to import and display layouts created/configured from within the CS2, but you can also customize your own layouts without a Central Station.
-
-Because the CS3 uses a different layout format than the CS2, this program does not support displaying native CS3 layouts. 
-However, from CS3 v2.5.0, the CS3 now exports its Track Board layouts using the CS2 file format.  TrainControl supports such layouts, and they are automatically imported by default.
-In some cases, you may need to use a double slip switch or a Y-switch from the "manual" menu in the CS3 to get tracks that cross over each other to render correctly.  You may also need to change certain straight tracks as the CS3 has a tendency to incorrectly connect tracks in the CS2 format.
+TrainControl uses the CS2 layout format, and does not support native CS3 layouts.  From CS3 v2.5.0, the CS3 exports its Track Board layouts in the CS2 format, and TrainControl imports them automatically.
+Where tracks cross over each other, you may need to use a double slip switch or a Y-switch from the "manual" menu in the CS3 for them to show correctly.  You may also need to change certain straight tracks, as the CS3 sometimes connects them incorrectly in the CS2 format.
 
 If you have an older CS3 or don't want to use the CS3 Track Board layouts, you can import and edit layouts in TrainControl as follows:
 
 - If you have a CS2/CS3 with a layout, import your layout:
     - From the Layouts menu in TrainControl, switch to the Central Station layout, then select "Download Central Station Layout Files...".
-    - The layout will be saved to a folder of your choosing, and TrainControl will switch to it as the local data source.  It will now be shown in the Track Diagram tab and can be edited if desired.
+    - The layout is saved to a folder of your choosing, and TrainControl switches to it.  You can then edit it from the Track Diagram tab.
     - If you already have layout files on your computer, use "Open Layout..." in the Layouts menu to select the folder containing them.
 - Otherwise, to create a new layout:
     - Start TrainControl, then from the Layouts menu, click on "Create New Layout..."
-    - If no Central Station layout is detected and no static layout is manually selected, TrainControl will automatically create an editable demo layout at startup.
+    - If there is no Central Station layout and you have not chosen one of your own, TrainControl creates an editable demo layout at startup.
 
-Complete editing support is accessible via the "Edit" button within the Track Diagram tab.  In the editor, a strip of icons under `Page` adds, duplicates, renames, deletes and moves pages, and the `Tools` menu has the rest, such as `Sort Pages by Name`.  Pages are shown in the order they have in the layout's files.  This will let you fully customize your layout.
+To edit a layout, press the "Edit" button in the Track Diagram tab.  In the editor, a strip of icons under `Page` adds, duplicates, renames, deletes and moves pages, and the `Tools` menu has the rest, such as `Sort Pages by Name`.
 
-If you change the local files, clicking on "Sync Database w/ Central Station" in the Locomotives menu will update the layouts.  This effectively lets you customize the layout even without a CS2/CS3.  Some users might find this easier than inputting data into the Central Station UI.
+If you change the layout files outside TrainControl, click on "Sync Database w/ Central Station" in the Locomotives menu to update the layout.
 
 Some sample files are included in the `cs2_sample_layout` folder.
 
@@ -131,27 +127,27 @@ Some sample files are included in the `cs2_sample_layout` folder.
 
 <a id="full-autonomy"></a>**Full Autonomy**
 
-TrainControl can run your trains on its own.  From version 3.0, you set this up on the track diagram itself, in the autonomy editor: TrainControl works out how your track connects, and you set up stations, directions and settings by clicking and right-clicking squares.  A station's settings are all in one `Station Settings` window.  The setup is checked before it runs, and each problem it finds takes you to the square it is about.
+TrainControl can run your trains on its own.  From version 3.0, you set this up on the track diagram itself, in the autonomy editor.  TrainControl works out how your track connects, and you set up stations and directions by clicking and right-clicking squares.  The setup is checked before it runs, and clicking a problem takes you to its square.
 
-You need S88 sensors (at least one per station) and digital switches; signals are optional ([what you need](Automation.md#what-you-need)).  Once you have placed your trains, TrainControl keeps track of where every train is, and saves where they stand when you exit.  You can let your trains pick destinations at random, or send a particular train to a station.  If you set up autonomy in an older version, its [JSON configuration file](AutomationAPI.md) can be imported from the Autonomy menu.
+You need S88 sensors (at least one per station) and digital switches; signals are optional ([what you need](Automation.md#what-you-need)).  Once you have placed your trains, TrainControl keeps track of where each one is, and saves this when you exit.  Trains can pick destinations at random, or you can send one to a station yourself.  If you set up autonomy in an older version, you can import its [JSON configuration file](AutomationAPI.md) from the Autonomy menu.
 
 **Full guide:** [The autonomy editor: a user guide](Automation.md)
 
 <img src="assets/autonomy_editor3.png?raw=true" alt="The autonomy editor: the track diagram with its stations named, a list of things to look at below it, and tools and settings on the right" width="800">
 
-A station's settings are all in one window, beside a picture of the station and a table of what trains may do there.
+The Station Settings window has a picture of the station and a table of what trains may do there.
 
 <img src="assets/station_settings.png?raw=true" alt="The Station Settings window for a station called Bramley, with its name, what trains may do there, which sides trains may arrive from, side by side, and a picture of the station" width="731">
 
 <img src="assets/autonomy3.png?raw=true" alt="A train running under autonomy on the track diagram: its route ahead in blue, the track it has passed and still holds in dark gray, and a second train standing at its station" width="522">
 
-The track diagram shows each running train's route, the track it is holding, and where every train is standing.  While trains are stopped, you can right-click a station to place a train there, or to open the settings of the train standing on it.  In the autonomy editor you can also drag a train from one station to another.
+The track diagram shows each running train's route, the track it is holding, and where every train is standing.  While trains are stopped, right-click a station to place a train there, or to change the settings of the train standing on it.
 
-When a train is not moving, `Why not Moving?` in the autonomy editor shows where it can go, with the route it would take to each station, and why it cannot go to the others.
+When a train is not moving, `Why not Moving?` in the autonomy editor shows where it can go, and why it can't go to the other stations.
 
 <img src="assets/automation/08-why-not-moving.png?raw=true" alt="Why not Moving? on BR 218 at Bramley: it can go to Ashby and Carlton, both marked green with the routes to them drawn in yellow, while Thornbury, where ICE 3 is standing, is marked gray" width="800">
 
-You can set home stations and have TrainControl automatically route all your trains back to where they started. You can also record timetables and play them back, with the same protections as autonomous operation.
+You can give your trains home stations and send them all back with one button.  You can also record timetables and play them back.
 
 <img src="assets/timetable3.png?raw=true" alt="The timetable in TrainControl: a captured sequence of journeys, played back in order" width="528">
 
@@ -161,74 +157,65 @@ To send a train to a station yourself, right-click it on the track diagram.
 
 **Routes**
 
-Conditional routes can be defined for semi-automatic layout operation, such as setting a switch to guide an incoming train to an unoccupied station track, or triggering an emergency stop.  Manual routes can also be defined and activated directly or from the Track Diagram tab.
+You can define conditional routes for semi-automatic operation, such as setting a switch to guide an incoming train to an unoccupied station track, or triggering an emergency stop.  You can also define manual routes, and run them from the Routes tab or the track diagram.
 
-In addition to all Central Station functionality, complex logical expressions are supported.
-
-A route can set switches, signals, locomotive speeds, functions and directions, and run other routes.  `Locomotive Stop & Reverse Direction` turns a locomotive the other way from whichever way it faces when that step runs.  This also stops the locomotive, so to keep it moving, add a `Locomotive Speed` step after it.
+A route can set switches, signals, locomotive speeds, functions and directions, and run other routes.  Its conditions can be combined with AND and OR.  `Locomotive Stop & Reverse Direction` stops a locomotive and turns it around, so to keep it moving, add a `Locomotive Speed` step after it.
 
 <img src="assets/ui_route3.png?raw=true" alt="TrainControl's route editor: each command a row of dropdowns, and its conditions in outlined groups, each with its rule written on its outline" width="752">
 
 **Keyboard**
 
-Useful for testing, the keyboard lets you control individual accessories directly by their digital address.  Each key has a red half and a green half, and clicking either sends that color, even if it is already lit.  The 2,048 addresses are on 16 tabs of 128.  Tick `Show Counts` to see on each key how many times its accessory has been switched; `Export Counts` saves the counts to a CSV file and `Reset Counts` sets them back to zero.
+The keyboard lets you control individual accessories by their digital address, which is useful for testing.  Click the red or green half of a key to send that color, even if it is already lit.  The 2,048 addresses are on 16 tabs of 128.  Tick `Show Counts` to see on each key how many times its accessory has been switched.  `Export Counts` saves the counts to a CSV file, and `Reset Counts` sets them back to zero.
 
 <img src="assets/ui_keyboard.png?raw=true" alt="Accessory keyboard in TrainControl, with Show Counts ticked so each key shows how many times it was switched, and Reset Counts and Export Counts beside it" width="792">
 
 **Statistics**
 
-Monitor the usage of different locomotives.
+See how long each locomotive has run, and how much your trains ran each day.
 
 <img src="assets/stats23.png?raw=true" alt="Locomotive usage statistics in TrainControl, showing runtime per locomotive over the past 30 days" width="792">
 
 ## Features
 
-* Easily control locomotives (MM2, MFX, DCC), multi-units, signals/switches (MM2, DCC), and routes
-* Download locomotive, layout, and route information from the CS2/CS3
-* See in one table what the Central Station changed, such as a renamed locomotive or a new address, and choose what to take
+* Control locomotives (MM2, MFX, DCC), multi-units, signals/switches (MM2, DCC), and routes
+* Download locomotive, layout, and route information from the CS2/CS3, and choose which changes to take
 * Customize locomotive icons and function icons without needing to set them in the CS2/CS3
-* Edit a locomotive's name, address, picture, functions, notes, multi-unit and autonomy settings in one window, and add locomotives there
+* Edit all of a locomotive's settings in one window
 * Export locomotives to a CSV file and import them into another TrainControl
 * Powerful keyboard interface
     * Configure up to 50 different key mappings for up to 1,300 locomotives
     * Convenient hotkeys for power off, emergency stop, and smooth deceleration
     * Simultaneous operation across multiple PCs
-    * An accessory keyboard of 2,048 addresses on 16 tabs, with a red and a green half on every key, a key number you can click to switch it, and counts of how often each accessory was switched, which you can show on the keys, export or reset
+    * An accessory keyboard for 2,048 addresses, with counts of how often each accessory was switched
 * Track diagrams
-    * View unlimited layout diagrams, with support for multiple windows that reopen where you left them
+    * View unlimited layout diagrams, in any number of windows
     * Toggle signals, switches, lights, uncouplers, and routes
-    * View S88 feedback, read from a CS3 when TrainControl connects, including sensors on a Link S88, so the diagram shows each sensor as it really is
-    * Full UI for editing track diagrams
-    * Add, duplicate, rename, delete and rearrange pages from a strip of icons
+    * View S88 feedback, read from a CS3 when TrainControl connects, including sensors on a Link S88
+    * Full UI for editing track diagrams and their pages
 * Basic automation
     * Set up automatic and conditional routes triggered by S88 feedback modules
     * Automate bulk tasks such as turning off all functions
     * Set function and speed presets for locomotives
 * Advanced automation
     * Fully autonomous train operation, set up on the track diagram itself in the autonomy editor ([user guide](Automation.md)), with every train's location tracked by S88 sensors
-    * Several named autonomy configurations per layout; an older JSON configuration can be imported
-    * Set up a station in one window, with a picture of it and a table of what trains may do there, or set several stations at once
+    * Several named autonomy configurations per layout, and import of an older JSON configuration
+    * Set up a station in one window, or several stations at once
     * Send a train to a station by right-clicking it on the track diagram
-    * Find a point by name, filter the list of things to look at, and drag a train from one station to another in the autonomy editor
-    * The setup is checked before it runs, and each problem opens the editor on the square it is about
-    * Customize autonomous operation by setting station importance, maximum train lengths, track lengths, speed multipliers, and maximum train idle time
+    * Set station importance, maximum train lengths, track lengths, speed multipliers, and maximum train idle time
     * Choose how trains pick their route, such as over the shortest track or past the fewest stations
     * Pair a station with signals that turn red while a train is standing there, and back to green when it leaves
-    * Restrict which directions a station will accept trains from, or make a station that trains must stop at and can't run through
+    * Choose which directions a station accepts trains from, and whether trains can run through it
     * Record and play back timetables, and send every train back home
     * Hide the names of stations autonomy will never send a train to
-* Back up everything in one archive (locomotives, keyboard mappings, track diagrams, routes and
-  autonomy setups) and restore it on another machine
-* Hide the tooltips and shortcut keys in menus, if you don't need them
+* Back up everything in one archive (locomotives, keyboard mappings, track diagrams, routes and autonomy setups) and restore it on another machine
+* Hide the tooltips and shortcut keys in menus
 * Search the log and filter it by info, warnings and errors
-* Programmatic layout control via Java API (uses CAN protocol; [see documentation](AutomationAPI.md)) 
+* Programmatic layout control via Java API (uses CAN protocol; [see documentation](AutomationAPI.md))
 * Monitor locomotive usage stats
 
 ## Keyboard Commands / Key Mappings
 
-TrainControl's key mappings are designed to allow you to send any command nearly instantly.
-
-The primary controls are the up and down arrows for speed, the left and right arrows for direction, the letter keys to pick a locomotive, the number keys to set its speed (functions are on F1 to F24), Spacebar for an instant stop, Enter to stop all locomotives, and Escape for power off.  The rest follow the screenshots below, and the full list is underneath.
+Press a letter key to pick a locomotive.  Set its speed with the up and down arrows or the number keys, and its direction with the left and right arrows.  F1 to F24 switch functions, Spacebar is an instant stop, Enter stops all locomotives, and Escape turns the power off.  The full list is under the pictures.
 
 <img src="assets/keyboard.png?raw=true" alt="Diagram of TrainControl's main window keyboard mappings, showing the plain, Control and Alt keys for locomotive and function control" width="800">
 
@@ -328,7 +315,7 @@ The primary controls are the up and down arrows for speed, the left and right ar
     * Trains and saving
         * Control+V (place the locomotive selected in the main window on the hovered station)
         * Delete (take the train off the hovered station)
-        * Control+Enter (save changes; it also saves in Locomotive Settings and the route editor, and is Done Editing in Station Settings)
+        * Control+Enter (save changes; also works in Locomotive Settings, the route editor and Station Settings)
     * What is shown
         * Control+G (show track lengths)
         * Control+L (step through the station caption options)
@@ -350,11 +337,11 @@ The primary controls are the up and down arrows for speed, the left and right ar
 
 ## Requirements
 
-* Install Java 8 or later on your computer.  TrainControl also runs on Java 21: on a Windows display set above 100% (for example 125% or 150%), Java 21 draws the whole window at the size Windows asks for, with sharp text, icons and track diagram, while Java 8 keeps most of the window at its usual size
+* Install Java 8 or later on your computer.  If your Windows display is set above 100% (for example 125% or 150%), Java 21 draws the whole window sharp and at the right size
 * Requires a Marklin Central Station 2 or Central Station 3 connected to your network and layout
 * The computer running TrainControl must be on the same network as your CS2/CS3 (Wi-Fi or Ethernet)
-* Ensure that your firewall allows TrainControl/Java to access the local network
-* Important: CS2/CS3 CAN bus and broadcasting needs to be enabled in the settings (TrainControl will show a warning popup after 15 seconds if this is not enabled)
+* Your firewall must allow TrainControl/Java to access the local network
+* Important: CAN broadcasting must be enabled in the CS2/CS3's settings (TrainControl shows a warning after 15 seconds if it is not)
 * For fully autonomous operation, your network connection must be reliable (Ethernet or 5 GHz Wi-Fi recommended)
 
 <details>
@@ -366,13 +353,13 @@ From the upper-left corner of the CS3 main screen, click on the **System** icon.
 
 <img src="assets/network1.png?raw=true" alt="Marklin Central Station 3 System page, where network settings are opened" width="718" height="442">
 
-Typically, you would either manually input a specific IP on this page, or have your router assign a static IP based on the CS3's MAC address.
+Either enter a specific IP on this page, or have your router assign a static IP based on the CS3's MAC address.
 
 In this example, the network mode is *auto (DHCP)* and the CS3 has been automatically assigned an *IP Address* of 192.168.50.25 on the local network. The *IP Gateway* and *DNS Server* are 192.168.50.1 with an *IP Network Template* of 255.255.255.0.
 
 <img src="assets/network3.png?raw=true" alt="Central Station 3 IP settings page showing the assigned local network IP address" width="711" height="442">
 
-Scroll down to **Settings CAN** and select *broadcast* from the dropdown.  Set the *Destination Address* to the highest allowed IP in your subnet, which usually means setting the last octet to 255.  In this case, the *Destination Address* is therefore 192.168.50.255.  You can safely ignore the warning icon shown.
+Scroll down to **Settings CAN** and select *broadcast* from the dropdown.  Set the *Destination Address* to the highest allowed IP in your subnet, which usually means setting the last octet to 255.  In this case, it is 192.168.50.255.  You can ignore the warning icon shown.
 
 <img src="assets/network2.png?raw=true" alt="Central Station 3 CAN settings page with broadcast enabled and the destination address set" width="710" height="442">
 
@@ -388,18 +375,16 @@ On the CS2, identical settings are found by going to the **Setup** tab in the up
 
 **Limitations:**
 
-* Central Station IP address must be manually entered the first time you run TrainControl (recommend configuring a static IP in your router).  Auto-detection is available, but is not guaranteed to find your Central Station.
+* You must enter the Central Station's IP address the first time you run TrainControl (we recommend a static IP in your router).  Auto-detection is available, but is not guaranteed to find your Central Station.
 * Central Station track diagrams can only be viewed with a CS2, or CS3 v2.5+ (local layouts can also be created and edited in TrainControl)
 
 ## Download and Run TrainControl
 
 **Running the application (build or release JAR):**
 
-Download the latest `TrainControl.jar` [JAR file from the releases page](https://github.com/bob123456678/TrainControl/releases).
+Download the latest `TrainControl.jar` [from the releases page](https://github.com/bob123456678/TrainControl/releases).
 
-Some operating systems allow you to simply double-click the JAR file to run it.  On others, you may wish to create a `.sh` or `.bat` file to execute the command below.
-
-To run TrainControl, open a terminal / command prompt window, and from the directory containing TrainControl.jar, execute the following command.
+On some operating systems you can double-click the JAR file to run it.  Otherwise, open a terminal / command prompt window, and from the directory containing TrainControl.jar, execute the following command.  You can save it in a `.sh` or `.bat` file.
 
 ```java -jar TrainControl.jar [CS2_IP_address [debug [simulate]]]```
 
@@ -410,7 +395,7 @@ Examples:
 * ```java -jar TrainControl.jar 192.168.50.10 debug``` (Same as above, but with debug mode: extra error logging)
 * ```java -jar TrainControl.jar 0 debug simulate``` (Same as above, but allows the program to run without any central station; [how to test autonomy this way](Automation.md#trying-it-out-without-a-central-station))
 
-TrainControl uses your computer's language automatically.  To run it in a different language, add the locale flags shown below.
+To run TrainControl in a language other than your computer's, add the locale flags shown below.
 
 * ```java -Duser.language=en -Duser.country=US -jar TrainControl.jar``` (Force English locale/language)
 * ```java -Duser.language=de -Duser.country=DE -jar TrainControl.jar``` (Force German locale/language)
@@ -424,7 +409,7 @@ TrainControl uses your computer's language automatically.  To run it in a differ
 
 **Updating TrainControl:**
 
-When a new version is available, the Help menu shows a "*" and a "Download Update" item that can download and install it for you, or you can simply replace the JAR file by hand.  Making a backup first is recommended (File > "Back Up TrainControl Data...").
+When a new version is available, the Help menu shows a "*" and a "Download Update" item that can download and install it for you.  You can also replace the JAR file by hand; make a backup first (File > "Back Up TrainControl Data...").
 
 **Backing up and restoring your data:**
 
@@ -432,7 +417,7 @@ To make a backup, select "Back Up TrainControl Data..." from the File menu.  Thi
 
 If your track diagram is on the Central Station, TrainControl offers to download it first so that it is included.  On a CS3, the backup also includes the Central Station's own locomotive, route and accessory data.
 
-To restore, select "Restore from Backup..." from the File menu and pick the zip file.  TrainControl shows what the backup contains and what it will replace, saves your current data first as a backup whose name ends in `before-restore`, puts the backup back, and closes; start it again to use the restored data.  To undo a restore, restore the `before-restore` file.
+To restore, select "Restore from Backup..." from the File menu and pick the zip file.  TrainControl shows what will be replaced, saves your current data as a backup whose name ends in `before-restore`, restores the backup, and closes.  Start it again to use the restored data.  To undo a restore, restore the `before-restore` file.
 
 You can also restore by hand: close TrainControl, unzip the archive next to the JAR file, and start TrainControl again.  `LocDB.data` and `UIState.data` go next to the JAR; the layout folder can go anywhere, and you select it with "Open Layout...".
 
