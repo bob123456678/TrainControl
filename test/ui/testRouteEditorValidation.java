@@ -1552,8 +1552,64 @@ public class testRouteEditorValidation
             }
         });
 
-        assertTrue(SourceOf.withoutComments(SourceOf.declaration("public RouteEditorWindow(Main parent, String routeName, Route route)"))
-            .contains("stayOn("), "the window opens without asking how much room the screen has");
+        final java.awt.Rectangle small = new java.awt.Rectangle(0, 0, 1366, 0);
+        final java.lang.reflect.InvocationHandler main = overAMainWindowOn(small);
+
+        support.Components.onTheEventThread(() ->
+        {
+            org.traincontrol.gui.route.RouteEditorWindow asked = new org.traincontrol.gui.route.RouteEditorWindow(null, null);
+            small.height = asked.getHeight() - 40;
+            asked.dispose();
+
+            org.traincontrol.gui.route.RouteEditorWindow built = new org.traincontrol.gui.route.RouteEditorWindow(
+                (org.traincontrol.gui.route.RouteEditorWindow.Main) java.lang.reflect.Proxy.newProxyInstance(
+                    testRouteEditorValidation.class.getClassLoader(),
+                    new Class<?>[] {org.traincontrol.gui.route.RouteEditorWindow.Main.class}, main), null, null);
+
+            try
+            {
+                assertTrue(small.contains(built.getBounds()), "the window opened off its screen: " + built.getBounds()
+                    + " on " + small);
+            }
+            finally
+            {
+                built.dispose();
+            }
+
+            return null;
+        });
+    }
+
+    /** A main window with no railway whose screen is `screen`: all the route editor asks of it as it opens. */
+    private static java.lang.reflect.InvocationHandler overAMainWindowOn(java.awt.Rectangle screen) throws Exception
+    {
+        final java.awt.GraphicsConfiguration real = java.awt.GraphicsEnvironment.getLocalGraphicsEnvironment()
+            .getDefaultScreenDevice().getDefaultConfiguration();
+
+        final java.awt.GraphicsConfiguration there = new java.awt.GraphicsConfiguration()
+        {
+            @Override
+            public java.awt.GraphicsDevice getDevice() { return real.getDevice(); }
+            @Override
+            public java.awt.image.ColorModel getColorModel() { return real.getColorModel(); }
+            @Override
+            public java.awt.image.ColorModel getColorModel(int transparency) { return real.getColorModel(transparency); }
+            @Override
+            public java.awt.geom.AffineTransform getDefaultTransform() { return real.getDefaultTransform(); }
+            @Override
+            public java.awt.geom.AffineTransform getNormalizingTransform() { return real.getNormalizingTransform(); }
+            @Override
+            public java.awt.Rectangle getBounds() { return screen; }
+        };
+
+        final java.awt.Frame frame = support.Components.onTheEventThread(() -> new java.awt.Frame()
+        {
+            @Override
+            public java.awt.GraphicsConfiguration getGraphicsConfiguration() { return there; }
+        });
+
+        return (proxy, method, args) -> "frame".equals(method.getName()) ? frame
+            : method.getReturnType() == boolean.class ? false : null;
     }
 
     /**
