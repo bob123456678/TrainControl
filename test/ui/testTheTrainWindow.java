@@ -319,6 +319,48 @@ public class testTheTrainWindow
     }
 
     /**
+     * Place a Locomotive Here... with no locomotive in the database and none placed says so and opens no window, from the
+     * editor's menu and from the track diagram's (OB-672).
+     *
+     * MUTATION: drop the `saidThereAreNoLocomotives` line from `AutonomyEditorPanel.openTrainTab`, and this fails.
+     */
+    @Test(timeOut = 120000)
+    public void testPlaceHereWithNoLocomotiveSaysSoAndOpensNothing() throws Exception
+    {
+        TileKey empty = anEmptyStation();
+
+        AskingWindows.showThePageOf(ui, empty);
+        nothingIsSelected();
+
+        Components.onTheEventThread(() ->
+        {
+            for (TileKey each : session.getReducer().getPoints().keySet()) session.trains().placeLocomotive(each, null);
+            return null;
+        });
+
+        AskingWindows.withOnlyTheseLocomotives(model, java.util.Collections.<String>emptyList(), () ->
+        {
+            try (support.Answering answering = support.Answering.start(message -> support.Answering.pressAt(0)))
+            {
+                Mouse.choose(AskingWindows.itemOf(AskingWindows.menuOn(ui, ui, empty), placeHere()));
+
+                assertTrue(answering.awaitAsked(1, 10000), "Place a Locomotive Here on the track diagram said nothing");
+                Components.settle();
+
+                fromTheEditorsMenu(theEditorsPanel(), empty, placeHere());
+
+                assertTrue(answering.awaitAsked(2, 10000), "Place a Locomotive Here in the editor said nothing");
+                Components.settle();
+
+                assertEquals(answering.asked(), java.util.Arrays.asList(I18n.t("error.noLocs"), I18n.t("error.noLocs")),
+                    "Place a Locomotive Here with no locomotive did not say so");
+            }
+
+            assertEquals(stationWindowsShowing(), 0, "Place a Locomotive Here with no locomotive opened a window");
+        });
+    }
+
+    /**
      * Station Settings' tabs wear icons as Locomotive Settings' do (Adam: "a station icon and a locomotive icon, similar
      * to the style in the locomotive editor window"): the Settings tab the drawn station, the Train tab the locomotive
      * of Locomotive Settings' first tab, each beside its title.

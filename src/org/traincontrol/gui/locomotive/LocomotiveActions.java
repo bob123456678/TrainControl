@@ -77,6 +77,16 @@ public final class LocomotiveActions
         this.ui = ui;
     }
 
+    /** With an empty database says so over `asked`, for a door that needs a locomotive (OB-675). */
+    public boolean refuseWithNoLocomotives(java.awt.Window asked)
+    {
+        if (!this.ui.getModel().getLocomotives().isEmpty()) return false;
+
+        JOptionPane.showMessageDialog(this.ui.stillShowing(asked), I18n.t("error.noLocsShort"));
+
+        return true;
+    }
+
     /** Prompts for a locomotive name, and activates that locomotive if found. */
     public void quickLocSearch()
     {
@@ -84,6 +94,8 @@ public final class LocomotiveActions
 
         javax.swing.SwingUtilities.invokeLater(() ->
         {
+            if (refuseWithNoLocomotives(asked)) return;
+
             String input = JOptionPane.showInputDialog(
                 this.ui.stillShowing(asked),
                 I18n.t("loc.ui.promptEnterLocomotiveNameToJumpTo")

@@ -910,6 +910,93 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
     }
 
     /**
+     * Change Locomotive... on an empty key's menu says once that there are no locomotives (OB-674); with some, it opens
+     * the database set to assign, from an empty key and from a mapped one.
+     *
+     * MUTATION: `button.doClick()` for the `displayCurrentButtonLoc` line in `selectLocomotiveActivated`, and it is said
+     * twice; drop the `showLocSelector(true)` after it, and the database stays shut.
+     */
+    @Test
+    public void testChangeLocomotiveOnAKeySaysItOnce() throws Exception
+    {
+        AskingWindows.withOnlyTheseLocomotives(model, Collections.emptyList(), () ->
+        {
+            try (Answering answering = Answering.start(message -> null))
+            {
+                changeLocomotiveOn(KeyEvent.VK_P);
+
+                assertTrue(answering.awaitAsked(1, PATIENCE_MS), "nothing was said");
+                Components.settle();
+                assertEquals(answering.asked(), Collections.singletonList(I18n.t("error.noLocs")), "it was not said once");
+            }
+        });
+
+        for (int key : new int[] {KeyEvent.VK_O, keyOf(ONE)})
+        {
+            Components.onTheEventThread(() -> { database.setVisible(false); return null; });
+
+            JButton button = changeLocomotiveOn(key);
+
+            assertTrue(Components.waitFor(() -> database.isShowing(), PATIENCE_MS), "the database did not open");
+            assertTrue(Components.onTheEventThread(() -> database.getClickToAssign().isSelected()), "it does not assign");
+            assertSame(Reflect.get(TrainControlUI.class, ui, "currentButton"), button, "the key was not selected");
+        }
+    }
+
+    /** Change Locomotive... from the menu of this key, which is not the active one unless it says so. */
+    private static JButton changeLocomotiveOn(int key) throws Exception
+    {
+        JButton button = ((Map<Integer, JButton>) Reflect.get(TrainControlUI.class, ui, "buttonMapping")).get(key);
+
+        Components.select(button);
+        Components.settle();
+
+        Mouse.choose(AskingWindows.itemOf(Mouse.rightClick(button, PATIENCE_MS), I18n.t("loc.ui.menuChangeLocomotive")));
+
+        return button;
+    }
+
+    /** The key on the page shown that holds this locomotive. */
+    private static int keyOf(String name) throws Exception
+    {
+        for (Map.Entry<Integer, JButton> each
+            : ((Map<Integer, JButton>) Reflect.get(TrainControlUI.class, ui, "buttonMapping")).entrySet())
+        {
+            Locomotive on = Components.onTheEventThread(() -> ((Map<JButton, Locomotive>)
+                Reflect.call(TrainControlUI.class, ui, "currentLocMapping")).get(each.getValue()));
+
+            if (on != null && name.equals(on.getName())) return each.getKey();
+        }
+
+        throw new AssertionError("precondition: no key holds " + name);
+    }
+
+    /**
+     * With an empty database Control+F and Quick Find Locomotive... say so, over the window they came from, and ask for no
+     * name; Sync Full Function State says so and asks nothing (OB-675).
+     *
+     * MUTATION: drop `refuseWithNoLocomotives` from `quickLocSearch` or from `syncFullLocStateMenuItemActionPerformed`.
+     */
+    @Test
+    public void testFindAndTheFullSyncSayThereAreNoLocomotives() throws Exception
+    {
+        AskingWindows.withOnlyTheseLocomotives(model, Collections.emptyList(), () ->
+        {
+            String said = I18n.t("error.noLocsShort");
+
+            assertSaidBy(key(page, KeyEvent.VK_F), page, said);
+            assertSaidBy(key(ui, KeyEvent.VK_F), ui, said);
+
+            for (String item : new String[] {"quickFindMenuItem", "syncFullLocStateMenuItem"})
+            {
+                JMenuItem door = (JMenuItem) Reflect.get(TrainControlUI.class, ui, item);
+
+                assertSaidBy(() -> Components.press(door), ui, said);
+            }
+        });
+    }
+
+    /**
      * The database's tiles and About's links show TrainControl's hand (FR-224), though their GUI-builder code sets
      * Java's own, jagged on Java 8: the constructors set it again.
      *

@@ -105,6 +105,8 @@ public class testTheStartUpQuestionsAreAskedOnTheEventThread
 
             assertEquals(asked.size(), 4, "start-up did not ask what it should have: " + answering.asked());
             assertEquals(asked.get(0).title, I18n.t("ui.ipAddressInputTitle"), "the address was not asked for first");
+            assertEquals(asked.get(0).message, I18n.t("ui.enterCentralStationIp") + "\n" + I18n.t("ui.hintCentralStationIp"),
+                "the question does not say where the address is found (D536)");
             assertEquals(asked.get(1).message, noResponse, "the typed address did not reach start-up's connection");
             assertEquals(asked.get(2).title, I18n.t("ui.ipAddressInputTitle"), "the address was not asked for again");
             assertEquals(asked.get(3).message, noAddress, "Cancel did not say that start-up stops");

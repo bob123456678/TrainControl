@@ -2072,7 +2072,19 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
 
         cancelPendingGesture();
 
+        if (saidThereAreNoLocomotives()) return null;
+
         return showTab(stationWindows.station(annotations.leaderOf(tile)), true);
+    }
+
+    /** No locomotive anywhere: says so, for a door whose window would have none to offer (D443 A, OB-672). */
+    private boolean saidThereAreNoLocomotives()
+    {
+        if (!allLocomotives().isEmpty() || !placedLocomotives().isEmpty()) return false;
+
+        JOptionPane.showMessageDialog(owner(), I18n.t("error.noLocs"));
+
+        return true;
     }
 
     private static StationSettingsWindow showTab(StationSettingsWindow window, boolean train)
@@ -2727,12 +2739,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
             return;
         }
 
-        // No locomotive anywhere: today's message, and no window (D443 A)
-        if (allLocomotives().isEmpty() && placedLocomotives().isEmpty())
-        {
-            JOptionPane.showMessageDialog(owner(), I18n.t("error.noLocs"));
-            return;
-        }
+        if (saidThereAreNoLocomotives()) return;
 
         StationSettingsWindow settings = openStationSettings(tile);
         if (settings != null) settings.dropHomeOpen();
