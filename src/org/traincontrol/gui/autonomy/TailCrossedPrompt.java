@@ -613,7 +613,6 @@ public class TailCrossedPrompt
     {
         Point named = running.getPoint(was.getName());
         if (named != null && Objects.equals(named.getSquare(), was.getSquare())) return was.getName();
-
         List<Point> copies = new ArrayList<>(running.getPoints());
         copies.removeIf(copy -> was.getSquare() == null || !was.getSquare().equals(copy.getSquare())
             || !Objects.equals(copy.getCopyFacing(), was.getCopyFacing()) || isATurningCopy(copy) != isATurningCopy(was));
@@ -903,7 +902,6 @@ public class TailCrossedPrompt
             {
                 finish(new Reply(false, null));
             }
-
             return !finished;
         }
 
