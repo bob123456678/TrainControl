@@ -1125,6 +1125,28 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         assertEquals(train.isAutonomyPaused(), !was, "precondition: Save did not write Is Active");
     }
 
+    /** Answers Save to the track editor on an exit that this train's Locomotive Settings, unsaved, then refuses. */
+    private void saveOnARefusedExit(org.traincontrol.base.Locomotive train) throws Exception
+    {
+        pressIsActiveInSettings(train, false);
+
+        org.traincontrol.gui.locomotive.LocomotiveSettingsWindow.unsavedAnswerForTest = 2;
+
+        try (Answering answering = Answering.start(pressing(I18n.t("layout.ui.confirmSwitchWithUnsavedWork"),
+            I18n.t("layout.ui.switchSave"))))
+        {
+            support.NoExit guard = exitingWith(() -> { closeTheMainWindow(); return null; });
+
+            assertEquals(answering.asked().size(), 1, "precondition: the editor did not ask: " + answering.asked());
+            assertEquals(guard.exits(), Collections.emptyList(), "precondition: the exit was not refused");
+        }
+        finally
+        {
+            org.traincontrol.gui.locomotive.LocomotiveSettingsWindow.unsavedAnswerForTest = null;
+            support.SettingsWindow.closeIfOpen();
+        }
+    }
+
     /**
      * Save answered in the track editor on the way out, and the exit then refused by Locomotive Settings: the crash note
      * is what was saved, and Cancel later puts back what is edited after the Save and nothing from before it (OB-654).
@@ -1142,23 +1164,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
 
         // Before the Save, so Cancel must keep it
         Components.onTheEventThread(() -> session.stations().setPointNumber(held, "priority", 77, 0));
-        pressIsActiveInSettings(model.getLocByName(train), false);
-
-        org.traincontrol.gui.locomotive.LocomotiveSettingsWindow.unsavedAnswerForTest = 2;
-
-        try (Answering answering = Answering.start(pressing(I18n.t("layout.ui.confirmSwitchWithUnsavedWork"),
-            I18n.t("layout.ui.switchSave"))))
-        {
-            support.NoExit guard = exitingWith(() -> { closeTheMainWindow(); return null; });
-
-            assertEquals(answering.asked().size(), 1, "precondition: the editor did not ask: " + answering.asked());
-            assertEquals(guard.exits(), Collections.emptyList(), "precondition: the exit was not refused");
-        }
-        finally
-        {
-            org.traincontrol.gui.locomotive.LocomotiveSettingsWindow.unsavedAnswerForTest = null;
-            support.SettingsWindow.closeIfOpen();
-        }
+        saveOnARefusedExit(model.getLocByName(train));
 
         assertFalse(Components.onTheEventThread(editor.window::canUndo), "Undo still has what was saved");
         assertTrue(session.edits().snapshotSetup().similar(session.getStore().editNote().unfinishedEdit()),
@@ -2070,8 +2076,8 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     @Override
     protected File fixtureFor(java.lang.reflect.Method test)
     {
-        return java.util.Arrays.asList("testATrackEditThrownAwayChangesNothing", "testUnknownElementsFollowUndoAndRedo")
-            .contains(test.getName()) ? support.Scenario.folderFor("live-snapshot")
+        return java.util.Arrays.asList("testATrackEditThrownAwayChangesNothing", "testUnknownElementsFollowUndoAndRedo",
+            "testCancelAfterAShiftSavedOnARefusedExitKeepsThatShift").contains(test.getName()) ? support.Scenario.folderFor("live-snapshot")
             : super.fixtureFor(test);
     }
 
@@ -2105,6 +2111,20 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
             ui.whereTheTrainsAre().forEach((train, at) -> all.put(train, java.util.Arrays.toString(at)));
             return all;
         });
+    }
+
+    /** Each value of `everything` that differs, was and is. */
+    private static List<String> whatChanged(Map<String, String> before, Map<String, String> after)
+    {
+        final List<String> changed = new ArrayList<>();
+
+        for (String part : before.keySet())
+        {
+            if (!before.get(part).equals(after.get(part))) changed.add(part + ": " + before.get(part) + " is now " + after.get(part));
+        }
+        for (String part : after.keySet()) if (!before.containsKey(part)) changed.add(part + " is new: " + after.get(part));
+
+        return changed;
     }
 
     /** Every edit of the track editor that moves, turns or takes away track, by name. */
@@ -2248,14 +2268,8 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
 
             if (before != null)
             {
-                final List<String> changed = new ArrayList<>();
+                final List<String> changed = whatChanged(before, after);
 
-                for (String part : before.keySet())
-                {
-                    if (!before.get(part).equals(after.get(part))) changed.add(part + ": " + before.get(part) + " is now "
-                        + after.get(part));
-                }
-                for (String part : after.keySet()) if (!before.containsKey(part)) changed.add(part + " is new: " + after.get(part));
                 if (!changed.isEmpty()) faults.add(edit.getKey() + " changed " + changed.size() + ": " + changed.subList(0,
                     Math.min(4, changed.size())));
             }
@@ -2265,6 +2279,36 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         }
 
         assertEquals(String.join("\n", faults), "", "after an edit thrown away by " + way);
+    }
+
+    /**
+     * A shift saved on an exit then refused, and another after it thrown away: the pages and the setup, trains with it,
+     * are as the Save left them, for Cancel puts back the page as saved (OB-678).
+     *
+     * MUTATION: in `EditorUndoPoint.takeTheUndoPoint`, take the page only where none is held yet.
+     */
+    @Test(timeOut = 200000)
+    public void testCancelAfterAShiftSavedOnARefusedExitKeepsThatShift() throws Exception
+    {
+        final Watched editor = editPage(MAIN, false);
+
+        SwingUtilities.invokeAndWait(() -> trackEdits().get("shift left at 0,11").accept(editor.window));
+        saveOnARefusedExit(model.getLocByName("EN57-947"));
+        Components.settle();
+
+        final Map<String, String> saved = everything();
+
+        SwingUtilities.invokeAndWait(() -> trackEdits().get("shift right at 0,3").accept(editor.window));
+        throwAwayBy("Cancel", editor);
+
+        final Map<String, String> after = everything();
+
+        // The railway follows the saved page only once the editor closes, so it is no part of what was saved
+        for (Map<String, String> each : java.util.Arrays.asList(saved, after))
+            each.keySet().removeIf(part -> !part.matches(".*\\.cs2|.*\\.json/.*|setup/.*"));
+
+        assertTrue(saved.containsKey(MAIN + ".cs2"), "precondition: the pages were not compared");
+        assertEquals(String.join("\n", whatChanged(saved, after)), "", "Cancel changed what was saved");
     }
 
     /**
