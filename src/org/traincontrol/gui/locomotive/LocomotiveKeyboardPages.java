@@ -21,6 +21,7 @@ import javax.swing.JOptionPane;
 import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
 import org.traincontrol.base.Locomotive;
+import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.gui.widgets.TabIcons;
 import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
@@ -58,6 +59,8 @@ public final class LocomotiveKeyboardPages
         int getLocMappingNumber();
         /** The page showing: each key's locomotive or null. */
         Map<JButton, Locomotive> currentLocMapping();
+        /** Page `number`, from 1: each key's locomotive or null. */
+        Map<JButton, Locomotive> locMapping(int number);
         /** The pages' names by number. */
         Map<Integer, String> pageNames();
         /** The locomotive the keyboard drives, or null. */
@@ -155,13 +158,13 @@ public final class LocomotiveKeyboardPages
     /** Whether the page showing could be deleted: only an EMPTY one (later pages shift up), above the minimum. */
     public boolean canDeleteCurrentPage()
     {
-        if (ui.getNumLocMappings() <= MIN_LOC_MAPPINGS) return false;
-        // Empty means no locomotive on it: clearing a page nulls the values but keeps the keys, so isEmpty() is false.
-        for (Locomotive on : ui.currentLocMapping().values())
-        {
-            if (on != null) return false;
-        }
-        return true;
+        return ui.getNumLocMappings() > MIN_LOC_MAPPINGS && isEmpty(ui.getLocMappingNumber());
+    }
+
+    /** Whether no locomotive is on page `number`: clearing a page nulls the values but keeps the keys. */
+    private boolean isEmpty(int number)
+    {
+        return ui.locMapping(number).values().stream().allMatch(java.util.Objects::isNull);
     }
 
     /**
@@ -217,6 +220,9 @@ public final class LocomotiveKeyboardPages
         names.remove(count);
 
         ui.removePage(going);
+
+        // The copied page moves up too, or is gone (OB-646)
+        if (pageCopied() && this.pageToCopy >= going) this.pageToCopy = this.pageToCopy == going ? null : this.pageToCopy - 1;
 
         controls.locKeyTabs.remove(count - 1);
 
@@ -305,6 +311,16 @@ public final class LocomotiveKeyboardPages
 
             ui.repaintMappings();
         });
+    }
+
+    /** Whether Map to Page may fill page `number`: an empty one at once, else once the user says Yes over `over`. */
+    boolean mayMapTo(int number, Component over)
+    {
+        // Default to No, as Paste Mappings: this replaces a page of mappings
+        return isEmpty(number) || Dialogs.option(over, ui.frame(),
+            I18n.f("page.ui.confirmMapToPage", getPageName(number, false)), I18n.t("page.ui.dialogMapLocomotives"),
+            JOptionPane.YES_NO_OPTION, JOptionPane.PLAIN_MESSAGE, WrappingOptionPaneUI.YES_NO_OPTS,
+            WrappingOptionPaneUI.YES_NO_OPTS[1]) == JOptionPane.YES_OPTION;
     }
 
     /** Clears page `pageNumber`, puts `locs` on its keys in keyboard order, skipping nulls; shows the Q key. */

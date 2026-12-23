@@ -449,9 +449,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     // The locomotive mapping page being displayed
     private int locMappingNumber = 1;
     
-    // The locomotive mapping that was just painted
-    private int lastLocMappingPainted = 0;
-    
     // Number of keys per page
     private static final int KEYBOARD_KEYS = AccessoryKeyboard.KEYS;
 
@@ -1050,7 +1047,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         getPrefs().putInt(LOC_MAPPING_PAGES_PREF, this.numLocMappings);
     }
 
-    /** Takes page `number` out and stores the new count. */
+    /**
+     * Takes page `number` out and stores the new count.  A copied locomotive and the chosen key follow their page
+     * (OB-646); one copied on `number` can still be pasted, and a key chosen on it is chosen on the page in its place.
+     */
     @Override
     public void removePage(int number)
     {
@@ -1059,6 +1059,18 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         this.numLocMappings--;
 
         getPrefs().putInt(LOC_MAPPING_PAGES_PREF, this.numLocMappings);
+
+        if (this.copyTargetPage == number) this.copyTargetPage = 0;
+        else if (this.copyTargetPage > number) this.copyTargetPage--;
+
+        if (this.currentButtonlocMappingNumber > Math.min(number, this.numLocMappings)) this.currentButtonlocMappingNumber--;
+
+        // Once the page in its place is shown
+        SwingUtilities.invokeLater(() ->
+        {
+            redisplayCurrentKey();
+            repaintLoc();
+        });
     }
 
     /**
@@ -2088,6 +2100,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
         // Locomotive panels are built from what is placed, so a configuration with placements must rebuild them.
         repaintAutoLocList(false);
+
+        // The timetable is the configuration's, and gone with it (OB-637)
+        this.timetableTab.repaintTimetable();
 
         // The grid is rebuilt only where its captions changed (MT-670): a rebuild redraws every square of the page, and
         // a grid cannot be told afterwards which squares carry a caption.  An arrow, a length or a direction changes
@@ -5873,7 +5888,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 {
                     // Gray out if the active page corresponds to the active loc
                     if (b.equals(this.currentButton) 
-                            && this.lastLocMappingPainted == this.locMappingNumber)
+                            && this.currentButtonlocMappingNumber == this.locMappingNumber)
                     {
                         b.setEnabled(false);
                         this.labelMapping.get(b).setForeground(Color.red);
@@ -6958,7 +6973,14 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     /** The mapping page on screen, for `LocomotiveActions.findSimilarLocs` and the pages (event thread, no lock). */
     public Map<JButton, Locomotive> currentLocMapping()
     {
-        return this.locMapping.get(this.locMappingNumber - 1);
+        return locMapping(this.locMappingNumber);
+    }
+
+    /** Page `number` of the locomotive keyboard, from 1 (event thread, no lock). */
+    @Override
+    public Map<JButton, Locomotive> locMapping(int number)
+    {
+        return this.locMapping.get(number - 1);
     }
     
     /**
@@ -7014,8 +7036,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
 
                 this.labelMapping.get(this.currentButton).setForeground(Color.red);
             }
-
-            this.lastLocMappingPainted = this.locMappingNumber;
 
             repaintLoc();  
             repaintMappings();
@@ -13116,8 +13136,11 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                     key.ui.doPaste(key.ui.currentButton, true, false);
                 }
             });
-            row("cut the button", Held.CONTROL.on(KeyEvent.VK_X),
-                key -> key.ui.setCopyTarget(key.ui.currentButton, true));
+            row("cut the button", Held.CONTROL.on(KeyEvent.VK_X), key ->
+            {
+                // An empty key, as when Control+X repeats, leaves the locomotive cut before (OB-639)
+                if (key.ui.buttonHasLocomotive(key.ui.currentButton)) key.ui.setCopyTarget(key.ui.currentButton, true);
+            });
             // Autonomy's run doors (FR-200), Control alone: AltGr, which Windows reports as Control+Alt, types @ on Q.
             // What Start says in a message is said on screen, once per press; the rest only in the log.
             row("start autonomous operation", Held.CONTROL_ONLY.on(KeyEvent.VK_G), key ->
@@ -14043,51 +14066,40 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     }//GEN-LAST:event_viewDatabaseMenuItemActionPerformed
 
     private void turnOnLightsMenuItemActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_turnOnLightsMenuItemActionPerformed
-        javax.swing.SwingUtilities.invokeLater(() ->
+        List<String> locs = new ArrayList<>();
+
+        for (Map<JButton, Locomotive> m : this.locMapping)
         {
-            setLocomotiveWorkInFlight(true);
-
-            new Thread(() ->
+            for (Locomotive l : m.values())
             {
-                List<String> locs = new ArrayList<>();
+                // A cleared key keeps its place, holding nothing (OB-641)
+                if (l != null) locs.add(l.getName());
+            }
+        }
 
-                for (Map<JButton, Locomotive> m : this.locMapping)
-                {
-                    for (Locomotive l : m.values())
-                    {
-                        locs.add(l.getName());
-                    }
-                }
-
-                this.model.lightsOn(locs);
-
-                // Back on the event thread; these keep their greyout, unlike the sibling above, because they are quick
-                // model calls and a modal window would be worse than the wait.
-                javax.swing.SwingUtilities.invokeLater(() ->
-                {
-                    setLocomotiveWorkInFlight(false);
-                });
-
-            }).start();
-        });
+        workOnLocomotives(() -> this.model.lightsOn(locs));
     }//GEN-LAST:event_turnOnLightsMenuItemActionPerformed
 
-    private void turnOffFunctionsMenuItemActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_turnOffFunctionsMenuItemActionPerformed
-        javax.swing.SwingUtilities.invokeLater(() -> 
-        {
-            setLocomotiveWorkInFlight(true);
-            
-            new Thread(() ->
-            {
-                this.model.allFunctionsOff();
+    /** Runs `work`, a quick model call, on its own thread; the items it would collide with gray until it ends or throws. */
+    private void workOnLocomotives(Runnable work)
+    {
+        setLocomotiveWorkInFlight(true);
 
-                // Back on the event thread, with the greyout kept, as above.
-                javax.swing.SwingUtilities.invokeLater(() ->
-                {
-                    setLocomotiveWorkInFlight(false);
-                });
-            }).start();
-        });
+        new Thread(() ->
+        {
+            try
+            {
+                work.run();
+            }
+            finally
+            {
+                SwingUtilities.invokeLater(() -> setLocomotiveWorkInFlight(false));
+            }
+        }).start();
+    }
+
+    private void turnOffFunctionsMenuItemActionPerformed(java.awt.event.ActionEvent evt) {//GEN-FIRST:event_turnOffFunctionsMenuItemActionPerformed
+        workOnLocomotives(this.model::allFunctionsOff);
     }//GEN-LAST:event_turnOffFunctionsMenuItemActionPerformed
 
     /**

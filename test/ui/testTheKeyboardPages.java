@@ -239,6 +239,171 @@ public class testTheKeyboardPages
     }
 
     /**
+     * A copied locomotive moves from the page it was copied on when an earlier page was deleted (OB-646): the key of
+     * the page now numbered as that one was keeps its train.  Copied on the last page, the keys' menus still open.
+     *
+     * MUTATION: in `TrainControlUI.removePage`, take out `this.copyTargetPage--`.
+     */
+    @Test
+    public void testACopiedLocomotiveMovesFromItsOwnPageAfterADeletion() throws Exception
+    {
+        put(4, KeyEvent.VK_D, one);
+        put(5, KeyEvent.VK_D, more);
+
+        copyTheKey(4, KeyEvent.VK_D);
+        turnTo(2);
+        deleteThroughTheMenu(2);
+
+        turnTo(1);
+        choose(KeyEvent.VK_W);
+        Keys.press(keyboard(), KeyEvent.VK_B, InputEvent.CTRL_DOWN_MASK);
+        Components.settle();
+
+        assertSame(onKey(1, KeyEvent.VK_W), one, "Move did not put the copied train on the key");
+        assertNull(onKey(3, KeyEvent.VK_D), "the copied train is still on the page it was moved from");
+        assertSame(onKey(4, KeyEvent.VK_D), more, "Move took the train off another page");
+
+        copyTheKey(1, KeyEvent.VK_W);
+        put(5, KeyEvent.VK_E, one);
+        copyTheKey(5, KeyEvent.VK_E);
+        turnTo(2);
+        deleteThroughTheMenu(2);
+
+        assertTrue(Mouse.rightClick(key(KeyEvent.VK_W), 3000) != null, "with a train copied on the last page, a key's menu"
+            + " does not open after a deletion");
+        Mouse.closeMenus();
+    }
+
+    /**
+     * Copied mappings are pasted from the page they were copied on when an earlier page was deleted, and the question
+     * names that page (OB-646).  The deleted page's own mappings are let go; a locomotive copied there is still pasted.
+     *
+     * MUTATION: in `LocomotiveKeyboardPages.deleteCurrentLocMappingPage`, take out the line on `pageToCopy`; in
+     * `TrainControlUI.removePage`, call `clearCopyTarget()` where the page is the copied locomotive's.
+     */
+    @Test
+    public void testCopiedMappingsFollowTheirPageAndGoWithIt() throws Exception
+    {
+        put(PAGES, KeyEvent.VK_A, one);
+
+        turnTo(PAGES);
+        chooseMenu(I18n.t("page.ui.menuCopyMappings"));
+        turnTo(3);
+        deleteThroughTheMenu(3);
+        turnTo(2);
+
+        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.yes"))))
+        {
+            chooseMenu(I18n.t("page.ui.menuPasteMappings"));
+
+            assertTrue(answering.awaitAsked(1, WAIT), "Paste Mappings asked nothing");
+            assertEquals(answering.asked().get(0), I18n.f("page.ui.confirmReplaceMappings", I18n.f("page.ui.pageNo", 2),
+                I18n.f("page.ui.pageNo", PAGES - 1)), "the question does not name the page copied");
+            Components.settle();
+        }
+
+        assertSame(onKey(2, KeyEvent.VK_A), one, "Paste Mappings did not paste the page copied");
+
+        put(3, KeyEvent.VK_D, more);
+        copyTheKey(3, KeyEvent.VK_D);
+        chooseMenu(I18n.t("page.ui.menuCopyMappings"));
+        put(3, KeyEvent.VK_D, null);
+        deleteThroughTheMenu(3);
+
+        assertFalse(ui.locMappingPages().pageCopied(), "the deleted page's mappings can still be pasted");
+
+        turnTo(1);
+        choose(KeyEvent.VK_W);
+        Keys.press(keyboard(), KeyEvent.VK_V, InputEvent.CTRL_DOWN_MASK);
+        Components.settle();
+
+        assertSame(onKey(1, KeyEvent.VK_W), more, "a locomotive copied on the deleted page is not pasted");
+    }
+
+    /**
+     * Control+X again on the key it emptied, as a held key repeats it, keeps the locomotive cut for Control+V (OB-639).
+     *
+     * MUTATION: in `TrainControlUI`'s key row "cut the button", take out the `buttonHasLocomotive` question.
+     */
+    @Test
+    public void testARepeatedCutKeepsTheLocomotiveCut() throws Exception
+    {
+        put(2, KeyEvent.VK_D, one);
+        turnTo(2);
+        choose(KeyEvent.VK_D);
+
+        for (int press = 1; press <= 2; press++)
+        {
+            Keys.press(keyboard(), KeyEvent.VK_X, InputEvent.CTRL_DOWN_MASK);
+            Components.settle();
+        }
+
+        assertNull(onKey(2, KeyEvent.VK_D), "precondition: Control+X left the locomotive on its key");
+
+        Keys.press(keyboard(), KeyEvent.VK_V, InputEvent.CTRL_DOWN_MASK);
+        Components.settle();
+
+        assertSame(onKey(2, KeyEvent.VK_D), one, "Control+V did not put the cut locomotive back");
+    }
+
+    /**
+     * The chosen key keeps its page when an earlier one is deleted: the row over the name has the page's new number, and
+     * the key is marked there (OB-646).  A key chosen on the last page, deleted, is chosen on the page shown in its place.
+     *
+     * MUTATION: in `TrainControlUI.removePage`, take out `this.currentButtonlocMappingNumber--`, and the row names a page
+     * that is not there; take out `redisplayCurrentKey()`, and the last page's key shows no train.
+     */
+    @Test
+    public void testTheChosenKeyKeepsItsPageAfterADeletion() throws Exception
+    {
+        put(PAGES, KeyEvent.VK_A, one);
+
+        turnTo(PAGES);
+        choose(KeyEvent.VK_A);
+        assertTrue(Components.waitFor(() -> pageOverTheName() == PAGES, WAIT), "precondition: the row over the name says"
+            + " page " + pageOverTheName());
+
+        turnTo(3);
+        deleteThroughTheMenu(3);
+
+        assertTrue(Components.waitFor(() -> pageOverTheName() == PAGES - 1, WAIT), "the row over the name says page "
+            + pageOverTheName() + " of " + ui.getNumLocMappings());
+        assertSame(ui.getActiveLoc(), one, "the deletion changed the locomotive driven");
+        assertTrue(Components.onTheEventThread(key(KeyEvent.VK_A)::isEnabled), "the key is marked on another page");
+
+        turnTo(PAGES - 1);
+        assertTrue(Components.waitFor(() -> !Components.onTheEventThread(key(KeyEvent.VK_A)::isEnabled), WAIT),
+            "the chosen key is not marked on its own page");
+
+        put(PAGES - 1, KeyEvent.VK_A, null);
+        put(PAGES - 2, KeyEvent.VK_A, more);
+        choose(KeyEvent.VK_A);
+        Components.settle();
+        deleteThroughTheMenu(PAGES - 1);
+
+        assertTrue(Components.waitFor(() -> pageOverTheName() == PAGES - 2 && ui.getActiveLoc() == more, WAIT), "with its"
+            + " page deleted, the row over the name says page " + pageOverTheName() + " of " + ui.getNumLocMappings()
+            + " and the locomotive driven is " + ui.getActiveLoc());
+    }
+
+    /** The page in the row over the locomotive's name. */
+    private static int pageOverTheName()
+    {
+        return Components.onTheEventThread(() -> ((org.traincontrol.gui.locomotive.CurrentKeyRow) field0("currentKeyRow"))
+            .getContent().getPage());
+    }
+
+    /** Turns to the page, chooses the key and presses Control+C. */
+    private static void copyTheKey(int page, int code) throws Exception
+    {
+        turnTo(page);
+        choose(code);
+        Components.settle();
+        Keys.press(keyboard(), KeyEvent.VK_C, InputEvent.CTRL_DOWN_MASK);
+        assertTrue(Components.waitFor(ui::hasCopyTarget, WAIT), "precondition: Control+C copied nothing");
+    }
+
+    /**
      * Deleting the last page leaves the others as they were, shows the page that is last now, and Next is grayed on it.
      *
      * MUTATION: `this.locMapping.remove(0)` in place of `remove(number - 1)` in `TrainControlUI.removePage`, and the
@@ -269,7 +434,7 @@ public class testTheKeyboardPages
      * A page with a locomotive on it cannot be deleted: its menu item is grayed, and the method itself says why and
      * changes nothing, the locomotive still on its key.
      *
-     * MUTATION: delete `if (on != null) return false;` in `canDeleteCurrentPage`, and the item is lit and the page goes.
+     * MUTATION: answer true at once in `LocomotiveKeyboardPages.isEmpty`, and the item is lit and the page goes.
      */
     @Test
     public void testAPageWithATrainCannotBeDeleted() throws Exception

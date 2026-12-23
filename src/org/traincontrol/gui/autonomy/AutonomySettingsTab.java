@@ -140,7 +140,8 @@ public final class AutonomySettingsTab
     }
 
     /**
-     * Activate Routes, let go: switches arming the picked routes on or off, unless a run holds the setup.
+     * Activate Routes, let go: arms the picked routes or not as the box now says, unless a run holds the setup.  A
+     * release that did not switch the box (the right button, a press dragged off) arms and disarms nothing (OB-640).
      */
     public void toggleSpecifiedRoutesMouseReleased(MouseEvent evt)
     {
@@ -148,13 +149,16 @@ public final class AutonomySettingsTab
 
         SwingUtilities.invokeLater(() ->
             {
-                if (!this.ui.refuseWhileARunHoldsTheSetup(this.ui.frame()))
+                Layout auto = this.ui.getModel().getAutoLayout();
+                boolean ticked = this.controls.toggleSpecifiedRoutes.isSelected();
+
+                if (!this.ui.refuseWhileARunHoldsTheSetup(this.ui.frame()) && ticked != auto.isActivateRoutes())
                 {
-                    this.ui.getModel().getAutoLayout().setActivateRoutes(!this.ui.getModel().getAutoLayout().isActivateRoutes());
+                    auto.setActivateRoutes(ticked);
                     this.ui.getModel().applyAutonomyRouteActivations();
                 }
 
-                this.controls.toggleSpecifiedRoutes.setSelected(this.ui.getModel().getAutoLayout().isActivateRoutes());
+                this.controls.toggleSpecifiedRoutes.setSelected(auto.isActivateRoutes());
 
                 this.ui.refreshActivateRoutesControls();
             });

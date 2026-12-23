@@ -1873,6 +1873,85 @@ public class testAutonomySetupInTheApp
         }
     }
 
+    /**
+     * Only a click switches Toggle specified routes (OB-640): a right-click and a press dragged off the box leave the
+     * setting and every route as they were, those switched by hand since too, with the box off and on; a click switches
+     * it and arms the picked route alone.
+     *
+     * MUTATION: in `AutonomySettingsTab.toggleSpecifiedRoutesMouseReleased`, write `!auto.isActivateRoutes()` for
+     * `ticked`, and the right-click switches it; or take out `ticked != auto.isActivateRoutes()`, and with the box on it
+     * undoes what was switched by hand.
+     */
+    @Test(timeOut = 120000)
+    public void testOnlyAClickSwitchesToggleSpecifiedRoutes() throws Exception
+    {
+        final javax.swing.JCheckBox box = (javax.swing.JCheckBox) Reflect.get(TrainControlUI.class, ui,
+            "toggleSpecifiedRoutes");
+        final String picked = "OB-640 picked", other = "OB-640 other";
+        final boolean was = model.getAutoLayout().isActivateRoutes();
+        final java.util.List<Integer> idsWere = new java.util.ArrayList<>(model.getAutoLayout().getActivateRouteIDs());
+        int sensor = 4790;
+
+        for (String name : new String[] {picked, other})
+        {
+            assertTrue(model.newRoute(name, new java.util.ArrayList<>(), sensor++,
+                org.traincontrol.base.Route.s88Triggers.CLEAR_THEN_OCCUPIED, false, null), "precondition: no " + name);
+        }
+
+        try
+        {
+            model.getAutoLayout().setActivateRoutes(false);
+            model.getAutoLayout().setActivateRouteIDs(java.util.Collections.singletonList(model.getRouteId(picked)));
+            Components.onTheEventThread(() ->
+            {
+                ui.updateAutoRouteList();
+                return null;
+            });
+            Components.select(box);
+
+            for (boolean on : new boolean[] {false, true})
+            {
+                if (on)
+                {
+                    support.Mouse.click(box);
+                    Components.settle();
+                    assertEquals(armed(picked, other), "true true false", "a click did not switch the setting and arm the"
+                        + " picked route alone (the setting, the picked route, the other)");
+                }
+
+                ((org.traincontrol.marklin.MarklinRoute) model.getRoute(picked)).disable();
+                ((org.traincontrol.marklin.MarklinRoute) model.getRoute(other)).enable();
+
+                support.Mouse.click(box, java.awt.event.MouseEvent.BUTTON3, 1, 0);
+                Components.settle();
+                assertEquals(armed(picked, other), on + " false true", "a right-click on the box, " + on + ", switched"
+                    + " something (the setting, the picked route, the other)");
+
+                support.Mouse.press(box, java.awt.event.MouseEvent.BUTTON1);
+                support.Mouse.exit(box);
+                support.Mouse.release(box, java.awt.event.MouseEvent.BUTTON1);
+                Components.settle();
+                assertEquals(armed(picked, other), on + " false true", "a press dragged off the box, " + on + ", switched"
+                    + " something (the setting, the picked route, the other)");
+                assertEquals(Components.onTheEventThread(box::isSelected), Boolean.valueOf(on), "the box changed");
+            }
+        }
+        finally
+        {
+            model.deleteRoute(picked);
+            model.deleteRoute(other);
+            model.getAutoLayout().setActivateRoutes(was);
+            model.getAutoLayout().setActivateRouteIDs(idsWere);
+        }
+    }
+
+    /** Whether the setting is on, then whether each route is armed. */
+    private static String armed(String picked, String other)
+    {
+        return model.getAutoLayout().isActivateRoutes() + " " + model.getRoute(picked).isEnabled() + " "
+            + model.getRoute(other).isEnabled();
+    }
+
     /** Moves the slider `name` to a value other than `now`, at or under the maximum delay, lets it go and answers it. */
     private static int letGo(Object tab, String name, int now) throws Exception
     {

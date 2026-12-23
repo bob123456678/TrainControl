@@ -202,6 +202,11 @@ public class testMappingPagesAndLocomotiveDoors
         }
 
         turnTo(pageQ);
+
+        // What Map to Page left on its other keys goes too
+        Components.onTheEventThread(() -> Reflect.call(LocomotiveKeyboardPages.class, ui.locMappingPages(),
+            "doClearCurrentPage"));
+
         setKey(KeyEvent.VK_A, three);
         setKey(KeyEvent.VK_S, null);
 
@@ -624,40 +629,101 @@ public class testMappingPagesAndLocomotiveDoors
 
     /**
      * Find Similar Locomotives, from the key's right-click menu, finds the trains of the same railway and years, and
-     * "Map to Page" puts them, and the train searched from, on the page chosen.
+     * "Map to Page" puts them, and the train searched from, on the page chosen; asked first, as that page holds a train.
      *
      * MUTATION: drop `matches.add(searchLoc)` in `findSimilarLocs`, and this fails.
      */
     @Test
     public void testFindSimilarMapsTheMatchesToAPage() throws Exception
     {
-        int expectedPage = ui.getLocMappingNumber() == 1 ? 2 : 1;
+        List<Answering.Question> asked = mapToPageQ(I18n.t("ui.yes"), 4);
 
-        String similar = I18n.t("search.ui.labelSimilarLocomotives");
-        String mapTo = I18n.t("page.ui.optionMapToPage");
+        assertTrue(asked.get(1).message.contains(TWO), "the results do not name the train of the same railway and years: "
+            + asked.get(1).message);
+        assertFalse(asked.get(1).message.contains(THREE), "the results name a train of other years: "
+            + asked.get(1).message);
 
-        List<String> asked;
-
-        try (Answering answering = Answering.start(message ->
-            message.contains(similar) ? Answering.press(mapTo) : Answering.pressAt(0)))
-        {
-            AbstractButton item = findSimilarOnTheNotesTab(KeyEvent.VK_A);
-
-            SwingUtilities.invokeLater(item::doClick);
-
-            assertTrue(answering.awaitAsked(3, WAIT), "Find Similar did not ask its three questions: " + answering.asked());
-
-            asked = answering.asked();
-        }
-
-        assertTrue(asked.get(1).contains(TWO), "the results do not name the train of the same railway and years: "
-            + asked.get(1));
-        assertFalse(asked.get(1).contains(THREE), "the results name a train of other years: " + asked.get(1));
-
-        assertTrue(waitFor(() -> ui.getLocMappingNumber() == expectedPage), "Map to Page did not show the page chosen");
+        assertTrue(waitFor(() -> ui.getLocMappingNumber() == pageQ), "Map to Page did not show the page chosen");
 
         assertTrue(waitFor(() -> mapped().equals(new HashSet<>(Arrays.asList(one, two)))),
             "the page chosen holds " + mapped() + ", not the train searched from and its match");
+    }
+
+    /**
+     * Map to Page asks before it empties a page that holds a locomotive, starting on No, as Paste Mappings does
+     * (OB-649).  No, and closing the question, change nothing: the page keeps its train, the page showing and the
+     * Settings window stay.  An empty page is filled without the question.
+     *
+     * MUTATION: in `LocomotiveKeyboardPages.mayMapTo`, answer true at once, and the page is emptied unasked; or drop
+     * `isEmpty(number) || `, and the empty page is asked about.
+     */
+    @Test
+    public void testMapToPageAsksBeforeItEmptiesAPage() throws Exception
+    {
+        for (String answer : new String[] {I18n.t("ui.no"), null})
+        {
+            Answering.Question question = mapToPageQ(answer, 4).get(3);
+
+            assertEquals(Arrays.asList(question.title, question.message, question.startsOn), Arrays.asList(
+                I18n.t("page.ui.dialogMapLocomotives"), I18n.f("page.ui.confirmMapToPage", I18n.f("page.ui.pageNo", pageQ)),
+                I18n.t("ui.no")), "the question's title, words and default");
+            assertSame(question.owner, support.SettingsWindow.awaited(), "the question hangs off another window");
+            assertEquals(ui.getLocMappingNumber(), pageP, "answered " + answer + ", the page showing changed");
+            assertEquals(support.SettingsWindow.tabShowing(), 2, "answered " + answer + ", the Notes tab is not showing");
+
+            support.SettingsWindow.closeIfOpen();
+            turnTo(pageQ);
+            assertEquals(mapped(), java.util.Collections.singleton(three), "answered " + answer + ", the page changed");
+            turnTo(pageP);
+        }
+
+        turnTo(pageQ);
+        setKey(KeyEvent.VK_A, null);
+        turnTo(pageP);
+
+        mapToPageQ(null, 3);
+
+        assertTrue(waitFor(() -> ui.getLocMappingNumber() == pageQ && mapped().equals(new HashSet<>(Arrays.asList(one,
+            two)))), "the empty page was not filled at once: " + mapped());
+    }
+
+    /**
+     * Find Similar for the train on A, Map to Page and page Q chosen, the last in the list; `answer` pressed on the
+     * question that follows, or that question closed for null.  What was asked, once `questions` were.
+     */
+    private static List<Answering.Question> mapToPageQ(String answer, int questions) throws Exception
+    {
+        String similar = I18n.t("search.ui.labelSimilarLocomotives");
+        String choosing = I18n.t("page.ui.labelSelectPageToMapLocomotives");
+
+        AbstractButton item = findSimilarOnTheNotesTab(KeyEvent.VK_A);
+
+        try (Answering answering = Answering.start(message ->
+            message.contains(similar) ? Answering.press(I18n.t("page.ui.optionMapToPage"))
+                : answer != null && message.startsWith(I18n.f("page.ui.confirmMapToPage", I18n.f("page.ui.pageNo", pageQ)))
+                    ? Answering.press(answer) : Answering.pressAt(0)).looking(dialog ->
+            {
+                javax.swing.JComboBox<?> pages = Components.find(dialog.getContentPane(), javax.swing.JComboBox.class,
+                    box -> true);
+
+                if (dialog.getTitle().equals(I18n.t("page.ui.dialogMapLocomotives")) && pages != null)
+                    pages.setSelectedIndex(pages.getItemCount() - 1);
+                else if (dialog.getTitle().equals(I18n.t("page.ui.dialogMapLocomotives")) && answer == null) dialog.dispose();
+            }))
+        {
+            SwingUtilities.invokeLater(item::doClick);
+
+            assertTrue(answering.awaitAsked(questions, WAIT), "Find Similar did not ask its " + questions + " questions: "
+                + answering.asked());
+
+            Components.settle();
+            Components.settle();
+
+            assertEquals(answering.asked().size(), questions, "Find Similar asked " + answering.asked());
+            assertTrue(answering.asked().get(2).contains(choosing), "the page was not asked for: " + answering.asked());
+
+            return new java.util.ArrayList<>(answering.questions());
+        }
     }
 
     /**
@@ -1289,24 +1355,9 @@ public class testMappingPagesAndLocomotiveDoors
         assertTrue(Components.waitFor(() -> Components.onTheEventThread(on::isShowing), WAIT),
             "precondition: the component to right-click is not on screen");
 
-        Components.onTheEventThread(() ->
-        {
-            long now = System.currentTimeMillis();
-
-            int x = at != null ? at.x : Math.max(1, on.getWidth() / 2);
-            int y = at != null ? at.y : Math.max(1, on.getHeight() / 2);
-
-            on.dispatchEvent(new MouseEvent(on, MouseEvent.MOUSE_PRESSED, now, InputEvent.BUTTON3_DOWN_MASK, x, y, 1,
-                false, MouseEvent.BUTTON3));
-            on.dispatchEvent(new MouseEvent(on, MouseEvent.MOUSE_RELEASED, now + 20, 0, x, y, 1, true,
-                MouseEvent.BUTTON3));
-
-            return null;
-        });
-
-        Components.settle();
-
-        JPopupMenu menu = Components.popupShowing();
+        // Clicked once more where AWT closes the menu as it opens (OB-514)
+        JPopupMenu menu = Mouse.rightClickAt(on, at != null ? at
+            : new java.awt.Point(Math.max(1, on.getWidth() / 2), Math.max(1, on.getHeight() / 2)), WAIT);
 
         assertNotNull(menu, "the right-click opened no menu");
 

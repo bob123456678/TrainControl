@@ -268,6 +268,38 @@ public class testThePlaceDoorsKeepTheHeading
     }
 
     /**
+     * Control+X again over the square it emptied, as a held key repeats it, or Delete there changes nothing: Control+V
+     * puts down the train cut, facing as it did, and not the selected locomotive (OB-639).
+     *
+     * MUTATION: in `DiagramTrainKeys.takeOff`, take out the `!byMenu && point.getCurrentLocomotive() == null` return.
+     */
+    @Test
+    public void testARepeatedCutKeepsTheTrainCut() throws Exception
+    {
+        standOn(mainA, Side.W);
+
+        String selected = anotherTrain();
+
+        makeActive(selected);
+
+        for (int press = 1; press <= 3; press++)
+        {
+            assertEquals(gesture(mainA, KeyEvent.VK_X), Boolean.TRUE, "Control+X number " + press + " was not taken");
+        }
+
+        assertEquals(support.WindowRailway.keyOver(ui, mainA, KeyEvent.VK_DELETE, false), Boolean.TRUE, "Delete was not taken");
+
+        assertNull(railway().getLocomotiveLocation(train), "precondition: Control+X left the train on the railway");
+
+        assertEquals(gesture(mainA, KeyEvent.VK_V), Boolean.TRUE, "Control+V over BottomMainA was not taken");
+
+        assertNull(railway().getLocomotiveLocation(model.getLocByName(selected)), "Control+V put down " + selected
+            + ", the selected locomotive, not the train cut");
+        assertTrue(standsOn(mainA), "Control+V did not put the cut train back");
+        assertEquals(facingShown(mainA), Side.W, "the cut train came back facing another way");
+    }
+
+    /**
      * Placed from the autonomy editor's Station Settings Train tab, the train records the side it came in by and is
      * asked where its tail lies: the list, hung off the window that asked, in front of the editor, and choosing
      * TunnelPre answers it (MT-575).  His 75 407 DB with a length of 5, on Tunnel, whose one way in is from the north.
