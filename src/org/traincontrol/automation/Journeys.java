@@ -515,6 +515,8 @@ public final class Journeys
         {
             owner.locks().refreshProtectingSignal(on.getStart(), true);
             owner.locks().refreshProtectingSignal(on.getEnd(), true);
+            // One it set may protect a station elsewhere (OB-662).
+            owner.locks().refreshSignals(on.getConfigCommands().keySet(), true);
         }
     }
 

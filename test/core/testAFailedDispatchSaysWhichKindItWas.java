@@ -1174,6 +1174,53 @@ public class testAFailedDispatchSaysWhichKindItWas
         }
     }
 
+    /**
+     * A signal a route sets green is red again at the trip's end over a train at a platform that is not on the route
+     * (OB-662), and that is the only command the end sends the route's accessories: none to a turnout, to a signal
+     * already red, or to a green one over an empty platform.
+     *
+     * MUTATION: in `Journeys.endTrip`, take out `refreshSignals`, or pass it false.  Or: in `PathLocks.refreshOneSignal`,
+     * drop `acc.isRed()` beside `onlyToRed`.
+     */
+    @Test
+    public void testASignalARouteSetsIsRedAgainOverAPlatformElsewhere() throws Exception
+    {
+        Two two = new Two("PE", 1900);
+        List<Edge> way = two.way(1903, 1);
+        Accessory green = model.newSwitch(197, Accessory.accessoryDecoderType.MM2, false),
+            red = model.newSwitch(198, Accessory.accessoryDecoderType.MM2, false),
+            empty = model.newSwitch(199, Accessory.accessoryDecoderType.MM2, false);
+        List<String> sent = Collections.synchronizedList(new ArrayList<>());
+
+        way.get(1).addConfigCommand(green.getName(), Accessory.accessorySetting.GREEN);
+        way.get(1).addConfigCommand(red.getName(), Accessory.accessorySetting.RED);
+        way.get(1).addConfigCommand(empty.getName(), Accessory.accessorySetting.GREEN);
+        two.otherEdge.getStart().setProtectingSignals(java.util.Arrays.asList(green.getName(), red.getName()));
+        two.elsewhere(1905).getStart().setProtectingSignals(Collections.singletonList(empty.getName()));
+        two.train.setCallback(Layout.CB_ROUTE_END, l ->
+        {
+            sent.add("green over the train: " + green.isGreen());
+            model.setSentMessageObserver(m ->
+            {
+                if (m.isAccessoryCommand()) sent.add(m.toString());
+            });
+        });
+
+        try
+        {
+            assertTrue(two.layout.executePath(way, two.train, 40, null), "the train did not go " + tail());
+        }
+        finally
+        {
+            model.setSentMessageObserver(null);
+        }
+
+        assertEquals(sent.get(0), "green over the train: true", "precondition: the route's signal before the end");
+        assertTrue(green.isRed(), "a train stands at a platform whose signal the route left green");
+        assertTrue(red.isRed() && empty.isGreen(), "another signal the route set was changed");
+        assertEquals(sent.size(), 2, "the commands the end of the trip sent: " + sent);
+    }
+
     /** Each end of a trip, and its first sensor. */
     @DataProvider
     public static Object[][] howATripEnds()

@@ -602,15 +602,17 @@ public final class PathLocks
     /** The same; `onlyToRed` leaves a red one, which may since be an entry guard or another route's (OB-662). */
     void refreshProtectingSignal(Point point, boolean onlyToRed)
     {
-        if (point == null || owner.control == null) return;
+        if (point != null) this.refreshSignals(point.getProtectingSignals(), onlyToRed);
+    }
+
+    /** The same by name: an accessory that protects no station, such as a turnout, gets no command if `onlyToRed`. */
+    void refreshSignals(java.util.Collection<String> accessories, boolean onlyToRed)
+    {
+        if (owner.control == null) return;
 
         // Only while trains are being run on the railway in use, so arranging it by hand throws no real signals.
         // isRunning: a hand-driven train's arrival still protects its platform.
         if (!owner.isRunning() || !owner.isCurrentLayout()) return;
-
-        List<String> accessories = point.getProtectingSignals();
-
-        if (accessories.isEmpty()) return;
 
         try
         {
@@ -660,7 +662,7 @@ public final class PathLocks
                     }
                 }
 
-                if (onlyToRed && !claimed) return;
+                if (onlyToRed && (!claimed || acc.isRed())) return;
 
                 // Only when it changes: this fires on every reservation while configureAndLockPath holds the monitor.
                 // Remembered per signal, not per copy.  Not red under a path that holds it green (OB-340).
