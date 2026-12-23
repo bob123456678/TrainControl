@@ -5437,6 +5437,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             proceed = (dialogResult == JOptionPane.YES_OPTION);
         }
 
+        // A first launch opens a layout already there
+        if (proceed && verify && this.layoutFileActions.refuseOverALayout(folderName)) proceed = false;
+
         if (proceed && refuseWhileASyncRuns()) proceed = false;
 
         if (proceed)
