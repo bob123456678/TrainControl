@@ -259,6 +259,23 @@ public class RouteEditorWindow extends JFrame
         setLocationRelativeTo(parent == null ? null : parent.frame());
     }
 
+        java.awt.GraphicsConfiguration screen =
+            (parent == null || parent.frame() == null ? this : parent.frame()).getGraphicsConfiguration();
+        stayOn(screen.getBounds(), getToolkit().getScreenInsets(screen));
+    }
+
+    /** No taller than the screen without its taskbar, the tables giving way, and nowhere off it (OB-673). */
+    private void stayOn(Rectangle screen, Insets taskbar)
+    {
+        int top = screen.y + taskbar.top;
+        int left = screen.x + taskbar.left;
+        int room = screen.height - taskbar.top - taskbar.bottom;
+
+        setMinimumSize(new Dimension(getMinimumSize().width, Math.min(getMinimumSize().height, room)));
+        setSize(getWidth(), Math.min(getHeight(), room));
+        setLocation(Math.max(left, Math.min(getX(), screen.x + screen.width - taskbar.right - getWidth())),
+            Math.max(top, Math.min(getY(), top + room - getHeight())));
+
     /** The least height at which each table's viewport shows a whole row. */
     private int tallEnoughForARowInEachTable(int width)
     {

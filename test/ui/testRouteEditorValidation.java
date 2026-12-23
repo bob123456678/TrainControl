@@ -1481,6 +1481,82 @@ public class testRouteEditorValidation
     }
 
     /**
+     * On a screen with less room than the window asks for, it stands clear of the taskbar with Save and Cancel whole and
+     * both tables still showing; where it fits, its size and place are left alone (OB-673).
+     *
+     * MUTATION: drop the `setSize` or the `setLocation` from `RouteEditorWindow.stayOn`, or its call from the constructor.
+     */
+    @Test
+    public void testTheWindowStaysClearOfTheTaskbar() throws Exception
+    {
+        editing(frame ->
+        {
+            final java.awt.Insets taskbar = new java.awt.Insets(0, 0, 48, 0);
+            final java.awt.Rectangle roomy = new java.awt.Rectangle(0, 0, 3000, 2000);
+            final java.lang.reflect.Method stayOn = Reflect.method(org.traincontrol.gui.route.RouteEditorWindow.class,
+                "stayOn", java.awt.Rectangle.class, java.awt.Insets.class);
+
+            final java.awt.Rectangle opened = support.Components.onTheEventThread(() ->
+            {
+                frame.setLocation(20, 20);
+                java.awt.Rectangle was = frame.getBounds();
+                stayOn.invoke(frame, roomy, taskbar);
+                assertEquals(frame.getBounds(), was, "a window that fits was moved or resized");
+                return was;
+            });
+
+            assertTrue(opened.height > 624, "precondition: the window is no taller than the small screen's room: " + opened);
+
+            javax.swing.SwingUtilities.invokeAndWait(() -> frame.setVisible(true));
+
+            for (int screen : new int[] {720, 672})
+            {
+                support.Components.onTheEventThread(() ->
+                {
+                    frame.setLocation(20, 200);
+                    stayOn.invoke(frame, new java.awt.Rectangle(0, 0, 1366, screen), taskbar);
+                    frame.validate();
+                    return null;
+                });
+
+                support.Components.settle();
+
+                support.Components.onTheEventThread(() ->
+                {
+                    java.awt.Rectangle now = frame.getBounds();
+
+                    assertTrue(now.y >= 0 && now.y + now.height <= screen - 48, "the window reaches behind the taskbar of a "
+                        + screen + " pixel screen: " + now);
+
+                    for (String key : new String[] {"route.ui.frameSave", "route.ui.frameCancel"})
+                    {
+                        java.awt.Component button = support.Components.withText(frame, I18n.t(key));
+                        java.awt.Rectangle at = javax.swing.SwingUtilities.convertRectangle(button.getParent(),
+                            button.getBounds(), frame);
+
+                        assertTrue(at.height >= button.getPreferredSize().height && at.y + at.height
+                            <= now.height - frame.getInsets().bottom, key + " is cut off: " + at + " in " + now);
+                    }
+
+                    for (javax.swing.JTable table : new javax.swing.JTable[] {conditionTable(frame),
+                        support.Components.find(frame, javax.swing.JTable.class,
+                            t -> "CommandTable".equals(t.getClass().getSimpleName()))})
+                    {
+                        int room = javax.swing.SwingUtilities.getAncestorOfClass(javax.swing.JViewport.class, table).getHeight();
+
+                        assertTrue(room >= table.getRowHeight(), "a table shows no whole row: " + room);
+                    }
+
+                    return null;
+                });
+            }
+        });
+
+        assertTrue(SourceOf.withoutComments(SourceOf.declaration("public RouteEditorWindow(Main parent, String routeName, Route route)"))
+            .contains("stayOn("), "the window opens without asking how much room the screen has");
+    }
+
+    /**
      * FR-152: a taller window gives its extra height to the conditions; the commands keep the height they have packed.
      *
      * MUTATION: in `build`, lay the middle panel out with a plain `new GridLayout(2, 1, 0, 8)`, and the extra is
