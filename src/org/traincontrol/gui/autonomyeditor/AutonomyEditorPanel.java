@@ -125,6 +125,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         java.awt.Frame frame();
         Locomotive getActiveLoc();
         boolean isActivePausesAlone();
+        boolean isAutonomyBusy();
         void openAutonomyEditor(TileKey station, Consumer<AutonomyEditorPanel> then);
         void openLocomotiveAutonomySettings(Locomotive l);
         void pressIsActive(AutonomySession setup, Locomotive train, boolean active);
@@ -3006,7 +3007,8 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
                 sameSquare, sideBefore, ui, menuOnly ? ui.frame() : owner(),
                 saved -> AutonomyReport.show(owner(), saved));
 
-            if (stands) placementChanged(null);
+            // Nothing was written in a run, whose declined rebuild would report an edit not applied
+            if (stands && !ui.isAutonomyBusy()) placementChanged(null);
         }));
     }
 

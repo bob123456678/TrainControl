@@ -2849,4 +2849,85 @@ public class testTheTailIsPickedOnTheDiagram
             }
         });
     }
+
+    /**
+     * The train sent off while Station Settings' question waits: the question ends by itself, and no edit is reported as
+     * not applied, since nobody made one.
+     *
+     * MUTATION: drop `isAutonomyBusy` from `AutonomyEditorPanel.askWhereTheTailIsOnceBuilt`, and this fails.
+     */
+    @Test
+    public void testARunThatEndsTheQuestionReportsNoEdit() throws Exception
+    {
+        whileItWaits(true, (tunnel, train) ->
+        {
+            final Layout railway = model.getAutoLayout();
+            final int from = logged().length();
+
+            List<org.traincontrol.automation.Edge> path = null;
+
+            for (List<org.traincontrol.automation.Edge> each : railway.getPossiblePaths(train, false))
+            {
+                if (path == null || each.size() < path.size()) path = each;
+            }
+
+            assertNotNull(path, "precondition: the train at Tunnel has nowhere to go");
+
+            final List<org.traincontrol.automation.Edge> go = path;
+
+            train.setPreferredSpeed(50);
+
+            final boolean inTheTrip;
+
+            try (support.FastSimulation fast = support.FastSimulation.unpace(railway))
+            {
+                Thread run = new Thread(() -> railway.executePath(go, train, 50, null));
+
+                run.start();
+
+                assertTrue(support.Components.waitFor(() -> armed() == null, 60000), "the question outlived the trip");
+
+                inTheTrip = ui.isAutonomyBusy();
+
+                run.join(90000);
+            }
+
+            assertTrue(inTheTrip, "precondition: the question ended after the trip, not in it");
+
+            assertFalse(logged().substring(from).contains(org.traincontrol.util.I18n.t("autosetup.log.setupEditNotApplied")),
+                "a trip that ended the tail question logged a setup edit nobody made");
+            assertFalse(ui.autonomyLifecycle().run().setupEditDeclined(), "a trip that ended the tail question left a setup"
+                + " edit marked as not applied");
+
+            javax.swing.SwingUtilities.invokeAndWait(() -> ui.captureRunningLayout(true));
+
+            final TileKey stands = ui.getAutonomySession().getStationIndex().squareOf(railway.getLocomotiveLocation(train));
+
+            assertEquals(ui.getAutonomySession().trains().getLocomotiveNameAt(stands), train.getName(), "the setup does not"
+                + " have the train where the trip left it");
+
+            // Off the railway and the setup again, for the next claim
+            removeFromTheDiagram(stands, train);
+        });
+    }
+
+    /**
+     * A route running while Station Settings' question is answered holds nothing back: the road reaches the disk.
+     *
+     * MUTATION: ask `aRunHoldsTheSetup` in `AutonomyEditorPanel.askWhereTheTailIsOnceBuilt`, and this fails.
+     */
+    @Test
+    public void testAnAnswerWhileARouteRunsIsSaved() throws Exception
+    {
+        try
+        {
+            assertRecordedAfter("a route running", true, (tunnel, train) -> testNoSetupEditWhileARouteRuns.aRouteRuns(ui, true));
+        }
+        finally
+        {
+            testNoSetupEditWhileARouteRuns.aRouteRuns(ui, false);
+
+            model.deleteRoute(testNoSetupEditWhileARouteRuns.PROBE);
+        }
+    }
 }
