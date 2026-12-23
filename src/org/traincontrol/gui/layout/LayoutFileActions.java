@@ -8,14 +8,12 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.lang.reflect.InvocationTargetException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collection;
 import java.util.Collections;
 import java.util.Comparator;
-import java.util.Enumeration;
 import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -75,6 +73,7 @@ public final class LayoutFileActions
         Collection<String> settleTheAbsentPages(List<String> layoutList, Map<String, String> renamedFromTo,
             Collection<String> deliberatelyRemoved, Component over);
         void showLayoutTab();
+        boolean unattended();
     }
 
     public LayoutFileActions(Main ui, JMenuItem initializeLocalLayoutMenuItem)
@@ -194,9 +193,30 @@ public final class LayoutFileActions
         }
     }
 
-    /** Unzips an empty layout to the current folder and returns the path. */
+    /** True, and said, when the folder itself holds a layout, which a new one never replaces. */
+    public boolean refuseOverALayout(String folderName)
+    {
+        File folder = new File(folderName).getAbsoluteFile();
+
+        if (!CS2File.holdsALayout(folder)) return false;
+
+        this.ui.getModel().logf("layout.ui.errorFolderHasADiagram", folder);
+
+        if (!this.ui.unattended())
+        {
+            Dialogs.option(null, this.ui.frame(), I18n.f("layout.ui.errorFolderHasADiagram", folder),
+                I18n.t("layout.ui.dialogCreateNewTrackDiagram"), JOptionPane.DEFAULT_OPTION,
+                JOptionPane.INFORMATION_MESSAGE, null, null);
+        }
+
+        return true;
+    }
+
+    /** Unzips an empty layout to the folder, unless it already holds a layout, and returns the path. */
     public String initializeEmptyLayout(String folderName)
     {
+        if (CS2File.holdsALayout(new File(folderName))) return new File(folderName).getAbsolutePath();
+
         try
         {
             String from = RESOURCE_PATH + DEMO_LAYOUT_ZIP;
@@ -333,7 +353,8 @@ public final class LayoutFileActions
 
     /**
      * Unzips a file (after https://howtodoinjava.com/java/io/unzip-file-with-subdirectories/), throwing at the first file
-     * it cannot write, so a half-unpacked folder is never taken for a layout.  A file already there is kept.
+     * it cannot write.  A file already there is kept, and the page index, which makes the folder a layout, comes last: a
+     * try that broke off can be made again.
      */
     private void unzipFile(Path filePathToUnzip, String folderName) throws IOException
     {
@@ -341,7 +362,8 @@ public final class LayoutFileActions
 
         try (ZipFile zip = new ZipFile(filePathToUnzip.toFile()))
         {
-            Enumeration<? extends ZipEntry> entries = zip.entries();
+            List<ZipEntry> entries = new ArrayList<>(Collections.list(zip.entries()));
+            entries.sort(Comparator.comparing(entry -> entry.getName().endsWith("/gleisbild.cs2")));
 
             //We will unzip files in this folder
             if (!targetDir.toFile().isDirectory() && !targetDir.toFile().mkdirs()) 
@@ -352,10 +374,8 @@ public final class LayoutFileActions
             }
 
             //Iterate over entries
-            while (entries.hasMoreElements())
+            for (ZipEntry entry : entries)
             {
-                ZipEntry entry = entries.nextElement();
-
                 File f = new File(targetDir.resolve(Paths.get(entry.getName())).toString());
 
                 // If directory then create a new directory in uncompressed folder
@@ -384,7 +404,12 @@ public final class LayoutFileActions
 
                     try (InputStream in = zip.getInputStream(entry))
                     {
-                        Files.copy(in, f.toPath());
+                        Util.writeAtomically(f, out ->
+                        {
+                            byte[] b = new byte[2048];
+
+                            for (int length; (length = in.read(b)) != -1;) out.write(b, 0, length);
+                        });
                     }
                 }
             }
@@ -420,6 +445,8 @@ public final class LayoutFileActions
             {
                 File f = fc.getSelectedFile();
                 String filepath = f.getPath();
+
+                if (this.refuseOverALayout(filepath)) return;
 
                 // The folder becomes the layout once it has unpacked whole: createAndApplyEmptyLayout switches to it
                 this.initializeLocalLayoutMenuItem.setEnabled(false);

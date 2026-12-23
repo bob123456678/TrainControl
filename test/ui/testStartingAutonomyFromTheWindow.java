@@ -193,6 +193,25 @@ public class testStartingAutonomyFromTheWindow
     }
 
     /**
+     * Start with no locomotive in the database at all says to add some first, as there is none to place (D536).
+     *
+     * MUTATION: always say `infoPleaseAddLocomotivesToGraph` in `startAutonomyActionPerformed`, and this fails.
+     */
+    @Test
+    public void testStartWithAnEmptyDatabaseSaysToAddLocomotives() throws Exception
+    {
+        support.AskingWindows.withOnlyTheseLocomotives(model, java.util.Collections.<String>emptyList(), () ->
+        {
+            model.getAutoLayout().getLocomotivesToRun().clear();
+
+            assertEquals(said(press(start(), message -> null, 1)), java.util.Collections.singletonList(
+                I18n.t("error.noLocs")), "Start with an empty database did not say so, or said more");
+
+            assertTrue(Settle.until(() -> start().isEnabled(), 30000), "Start is not offered again");
+        });
+    }
+
+    /**
      * Start on a railway made invalid since it was loaded says to load it again, and starts nothing.
      *
      * MUTATION: drop the sentence, and this fails.

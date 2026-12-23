@@ -287,10 +287,10 @@ public class testTheMenuBarIsWired
     }
 
     /**
-     * File > Change Central Station IP Address... asks with the stored address filled in; OK stores what was typed and
-     * says it is used from the next start; Cancel changes nothing.
+     * File > Change Central Station IP Address... asks with the stored address filled in, a gray line saying where the
+     * address is found (D536); OK stores what was typed and says it is used from the next start; Cancel changes nothing.
      *
-     * MUTATION: put back the old handler body (it erases the address without asking).
+     * MUTATION: put back the old handler body (it erases the address without asking), or drop the gray line.
      */
     @Test(timeOut = 120000)
     public void testChangeCentralStationAddressAsksAndStores() throws Exception
@@ -307,7 +307,8 @@ public class testTheMenuBarIsWired
 
             List<String> asked = choose(item, message ->
             {
-                if (!message.equals(I18n.t("ui.main.promptCentralStationAddress"))) return null;
+                if (!message.equals(I18n.t("ui.main.promptCentralStationAddress") + "\n"
+                    + I18n.t("ui.hintCentralStationIp"))) return null;
 
                 AskingWindows.inTheQuestion(JTextField.class, field -> true, field -> shown[0] = field.getText());
 

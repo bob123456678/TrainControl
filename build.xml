@@ -775,6 +775,7 @@
         <test-one-class class="testItsOwnCarsCountNoTrain"/>
         <test-one-class class="testAGestureAnnouncesOnce"/>
         <test-one-class class="testAnExportUnderANameWindowsCannotHold"/>
+        <test-one-class class="testANewLayoutNeverReplacesOne"/>
     </target>
     <target name="package-for-store" depends="jar">
         <property name="store.jar.name" value="TrainControl"/>

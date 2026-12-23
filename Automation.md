@@ -77,7 +77,7 @@ The pictures in this guide show a small demo layout: an oval with stations Ashby
 
 ## Getting started
 
-**1. Make a configuration.** Choose `Autonomy` > `Add a Configuration...` and give it a name. A configuration holds one way of running your layout, and you can have [several](#configurations).
+**1. Make a configuration.** Choose `Autonomy` > `Add a Configuration...` and give it a name. A configuration holds one way of running your layout, and you can have [several](#configurations). The sample layout TrainControl creates already has one: if `Load this configuration` is shown above the track diagram, press it, and go on with step 2.
 
 ![Step 1: the Autonomy menu, with Add a Configuration... marked](assets/automation/02-add-configuration.png)
 

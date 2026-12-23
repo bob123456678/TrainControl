@@ -646,6 +646,12 @@ final class CommandTable extends HandledTable
         fireTableDataChanged();
     }
 
+    /** Whether the row's address is the 0 a new row starts with (OB-487). */
+    static boolean hasNoAddressYet(CommandRow row)
+    {
+        return CommandRow.hasProtocol(row.getKind()) && row.getTarget() != null && "0".equals(row.getTarget().trim());
+    }
+
     /**
      * Works out which rows Save would refuse, and why (OB-246).  A row nobody has filled in yet is not marked: it
      * would be red before a character was typed; Save still refuses it, naming its number.
@@ -662,10 +668,8 @@ final class CommandTable extends HandledTable
 
             CommandRow row = entry.getRow();
 
-            // An address of 0 is how a new row starts (OB-487), so it counts as not filled in
             boolean named = !CommandRow.hasTarget(row.getKind())
-                || (row.getTarget() != null && !row.getTarget().trim().isEmpty()
-                && !(CommandRow.hasProtocol(row.getKind()) && "0".equals(row.getTarget().trim())));
+                || (row.getTarget() != null && !row.getTarget().trim().isEmpty() && !hasNoAddressYet(row));
 
             if (!named) continue;
 
