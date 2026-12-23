@@ -737,8 +737,8 @@ public class testTheTailIsPickedOnTheDiagram
                 java.io.File file = (java.io.File) fileOf.invoke(session.getStore(),
                     session.getStore().getActiveConfiguration());
 
-                assertTrue(file.isFile() && placesTrain(new org.json.JSONObject(new String(
-                    java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8)), name),
+                assertTrue(file.isFile() && placeOf(new org.json.JSONObject(new String(
+                    java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8)), name) != null,
                     "while the tail question waits, the setup on disk does not have " + name + " where the paste put"
                     + " it - a crash now would start the next session without it (OB-305): " + file);
 
@@ -752,13 +752,12 @@ public class testTheTailIsPickedOnTheDiagram
     }
 
     /**
-     * Whether a configuration as written places this train anywhere: a "loc" naming it.
+     * The place a configuration as written puts this train at, whose "loc" names it, or null.
      *
      * @param json the configuration, or any part of it
      * @param train the train's name
-     * @return true where it is placed
      */
-    private static boolean placesTrain(Object json, String train)
+    private static org.json.JSONObject placeOf(Object json, String train)
     {
         if (json instanceof org.json.JSONObject)
         {
@@ -766,22 +765,26 @@ public class testTheTailIsPickedOnTheDiagram
 
             org.json.JSONObject loc = object.optJSONObject("loc");
 
-            if (loc != null && train.equals(loc.optString("name", null))) return true;
+            if (loc != null && train.equals(loc.optString("name", null))) return object;
 
             for (String key : object.keySet())
             {
-                if (placesTrain(object.opt(key), train)) return true;
+                org.json.JSONObject place = placeOf(object.opt(key), train);
+
+                if (place != null) return place;
             }
         }
         else if (json instanceof org.json.JSONArray)
         {
             for (Object each : (org.json.JSONArray) json)
             {
-                if (placesTrain(each, train)) return true;
+                org.json.JSONObject place = placeOf(each, train);
+
+                if (place != null) return place;
             }
         }
 
-        return false;
+        return null;
     }
 
     /** The button with this text, anywhere in the container. */
@@ -2540,6 +2543,310 @@ public class testTheTailIsPickedOnTheDiagram
         {
             ui.getAutonomySession().stations().setPointName(tunnel, name);
             ui.rebuildRunningLayoutFromSetup(true, null);
+        });
+    }
+
+    /** The squares a road runs over, which a rename leaves alone. */
+    private static List<String> squaresOf(List<org.traincontrol.automation.Edge> road)
+    {
+        List<String> squares = new java.util.ArrayList<>();
+
+        for (org.traincontrol.automation.Edge rail : road) squares.add(rail.getStart().getSquare() + " > " + rail.getEnd().getSquare());
+
+        return squares;
+    }
+
+    /** The road the setup on disk has for this train, or null. */
+    private static String roadOnDisk(String train) throws Exception
+    {
+        final org.traincontrol.automationui.AutonomyCompanionStore store = ui.getAutonomySession().getStore();
+        final java.io.File file = (java.io.File) Reflect.method(store.getClass(), "configurationFile", String.class).invoke(
+            store, store.getActiveConfiguration());
+
+        org.json.JSONObject place = placeOf(new org.json.JSONObject(new String(java.nio.file.Files.readAllBytes(
+            file.toPath()), java.nio.charset.StandardCharsets.UTF_8)), train);
+
+        return place == null || place.isNull("arrivedAlong") ? null : place.get("arrivedAlong").toString();
+    }
+
+    /** Types a name into the square's Station Settings, opened from the diagram's right-click, and closes them. */
+    private static void rename(TileKey square, String name) throws Exception
+    {
+        org.traincontrol.gui.autonomyeditor.StationSettingsWindow window = stationSettings(square);
+
+        support.StationDoors.typeAndEnter(window, "station.name", name);
+        support.StationDoors.close(window);
+
+        assertEquals(ui.getAutonomySession().getStore().getPointName(square), name, "precondition: not renamed");
+    }
+
+    /**
+     * TunnelPre's click after `renamed` puts the tail where it does with nothing renamed: on the railway, on disk and in
+     * the squares the diagram marks since the click, which it returns.
+     */
+    private static java.util.Set<TileKey> assertRecordedAfter(String what, boolean inStationSettings, InTheWait renamed)
+        throws Exception
+    {
+        final java.util.Set<TileKey> marked = new java.util.HashSet<>();
+
+        whileItWaits(inStationSettings, (tunnel, train) ->
+        {
+            final TileKey pre = tunnelPreSquare(ui.getAutonomySession());
+            final List<String> clicked = squaresOf(tunnelQuestion().tunnelPre.getRoad());
+            final int from = logged().length();
+
+            try
+            {
+                renamed.run(tunnel, train);
+
+                support.CoveredMarks.settle(ui);
+
+                final java.util.Set<TileKey> waiting = new java.util.HashSet<>(ui.washedSquares());
+
+                click(onTheMainWindow(pre), 1);
+
+                assertTrue(support.Components.waitFor(() -> armed() == null, 5000), "the click did not answer the question");
+
+                support.Components.waitFor(() -> roadBehind(train) != null, 5000);
+
+                assertNotNull(roadBehind(train), what + " while the tail question waited lost its answer (OB-668): "
+                    + logged().substring(from));
+
+                assertEquals(squaresOf(roadBehind(train)), clicked, what + " recorded another road than the one clicked");
+
+                assertTrue(support.Components.waitFor(() ->
+                {
+                    try
+                    {
+                        return named(roadBehind(train)).equals(roadOnDisk(train.getName()));
+                    }
+                    catch (Exception beingWritten)
+                    {
+                        return false;
+                    }
+                }, 5000), what + " left another road on disk: " + roadOnDisk(train.getName()) + ", not " + named(roadBehind(train)));
+
+                support.CoveredMarks.settle(ui);
+
+                marked.addAll(ui.washedSquares());
+                marked.removeAll(waiting);
+
+                assertFalse(marked.isEmpty(), what + " left the diagram as it was before the click");
+            }
+            finally
+            {
+                cancelTheQuestion();
+
+                nameTunnel(tunnel, "OB-668 to put back");
+                nameTunnel(pre, "TunnelPre");
+                nameTunnel(tunnel, "Tunnel");
+            }
+        });
+
+        return marked;
+    }
+
+    /** The road behind this train on the railway running now, or null. */
+    private static List<org.traincontrol.automation.Edge> roadBehind(org.traincontrol.base.Locomotive train)
+    {
+        Point at = model.getAutoLayout().getLocomotiveLocation(train);
+
+        return at == null ? null : at.getArrivedAlong();
+    }
+
+    /**
+     * The train's own station renamed in the wait, once or twice, keeps the answer.
+     *
+     * MUTATION: ask the railway running for the old name in `whereTheAnswerGoes`, and this fails.
+     */
+    @Test
+    public void testItsStationRenamedInTheWaitKeepsTheAnswer() throws Exception
+    {
+        final java.util.Set<TileKey> marked = assertRecordedAfter("nothing", false, (tunnel, train) -> { });
+
+        assertEquals(assertRecordedAfter("renaming the train's station in its own window", true, (tunnel, train) ->
+            support.StationDoors.typeAndEnter(support.StationDoors.showing(
+                org.traincontrol.gui.autonomyeditor.StationSettingsWindow.class), "station.name", "Tunnel Two")), marked);
+
+        assertEquals(assertRecordedAfter("renaming the station twice", false, (tunnel, train) ->
+        {
+            rename(tunnel, "Tunnel Two");
+            rename(tunnel, "Tunnel Three");
+        }), marked);
+    }
+
+    /**
+     * And so does a square of the road behind it: alone, with the train's station, or exchanging names with it.
+     *
+     * MUTATION: write the answer's road by its old names in `recordTheTail`, and this fails.
+     */
+    @Test
+    public void testARoadRenamedInTheWaitKeepsTheAnswer() throws Exception
+    {
+        final java.util.Set<TileKey> marked = assertRecordedAfter("nothing", false, (tunnel, train) -> { });
+
+        assertEquals(assertRecordedAfter("renaming TunnelPre", false, (tunnel, train) ->
+            rename(tunnelPreSquare(ui.getAutonomySession()), "Before It")), marked);
+
+        assertEquals(assertRecordedAfter("renaming both", false, (tunnel, train) ->
+        {
+            rename(tunnelPreSquare(ui.getAutonomySession()), "Before It");
+            rename(tunnel, "Tunnel Two");
+        }), marked);
+
+        assertEquals(assertRecordedAfter("exchanging the two names", false, (tunnel, train) ->
+        {
+            final TileKey pre = tunnelPreSquare(ui.getAutonomySession());
+
+            rename(tunnel, "Between");
+            rename(pre, "Tunnel");
+            rename(tunnel, "TunnelPre");
+        }), marked);
+    }
+
+    /**
+     * Every copy of every square is found under its new name, turning copies too, with names exchanged; a copy whose
+     * square is gone, or has none facing its way, or two, is not.
+     *
+     * MUTATION: drop the square, the facing, the turning or the count from `nameNow`, or `roadNow` from `whereTheAnswerGoes`, and
+     * this fails.
+     */
+    @Test
+    public void testEveryCopyIsFoundUnderItsNewName() throws Exception
+    {
+        final AutonomySession session = ui.getAutonomySession();
+        final Layout before = model.getAutoLayout();
+        final TileKey rampDown = squareNamed(session, "RampDown");
+        final TileKey tunnel = squareNamed(session, "Tunnel");
+        final java.lang.reflect.Method nameNow = Reflect.method(TailCrossedPrompt.class, "nameNow", Layout.class, Point.class);
+
+        int turning = 0;
+
+        try
+        {
+            nameTunnel(tunnel, "OB-668 between");
+            nameTunnel(rampDown, "Tunnel");
+            nameTunnel(tunnel, "RampDown");
+
+            for (Point was : before.getPoints())
+            {
+                String wanted = was.getName().startsWith("RampDown") ? was.getName().replace("RampDown", "Tunnel")
+                    : was.getName().startsWith("Tunnel (") ? was.getName().replace("Tunnel", "RampDown") : was.getName();
+
+                assertEquals(nameNow.invoke(null, model.getAutoLayout(), was), wanted, was.getName());
+
+                if (!wanted.equals(was.getName()) && was.getName().contains("reverse")) turning++;
+            }
+
+            assertTrue(turning > 0, "precondition: neither RampDown nor Tunnel has a turning copy");
+
+            Point gone = before.getPoint("Tunnel (southbound)");
+
+            // A road the train had as it was asked is the same road under its new names
+            final org.traincontrol.base.Locomotive train = model.newMM2Locomotive("OB-668 train", 2322);
+            final Point now = model.getAutoLayout().getPoint("RampDown (southbound)");
+            final org.traincontrol.automation.Edge had = before.getIncomingEdges(gone).iterator().next();
+
+            gone.setLocomotive(train);
+            now.setLocomotive(train);
+            now.setArrivedAlong(java.util.Collections.singletonList(model.getAutoLayout().getEdge(
+                (String) nameNow.invoke(null, model.getAutoLayout(), had.getStart()), now.getName())));
+
+            assertEquals(TailCrossedPrompt.whereTheAnswerGoes(model.getAutoLayout(), gone, train, null,
+                java.util.Collections.singletonList(had), true), now, "the road the train had was taken for another");
+
+            model.deleteLoc(train.getName());
+            gone.setLocomotive(null);
+            now.setLocomotive(null);
+            now.setArrivedAlong(null);
+
+            final String square = gone.getSquare();
+            final String facing = gone.getCopyFacing();
+
+            try
+            {
+                gone.setCopyFacing("a way no copy faces");
+                assertNull(nameNow.invoke(null, model.getAutoLayout(), gone), "a copy facing another way was taken for it");
+
+                gone.setCopyFacing(facing);
+                gone.setSquare("a square that is gone");
+                assertNull(nameNow.invoke(null, model.getAutoLayout(), gone), "a copy of another square was taken for it");
+
+                gone.setSquare(square);
+                model.getAutoLayout().getPoint("RampDown (northbound)").setCopyFacing(facing);
+                assertNull(nameNow.invoke(null, model.getAutoLayout(), gone), "one of two copies it may be was taken for it");
+            }
+            finally
+            {
+                gone.setSquare(square);
+                gone.setCopyFacing(facing);
+            }
+        }
+        finally
+        {
+            nameTunnel(tunnel, "OB-668 between");
+            nameTunnel(rampDown, "RampDown");
+            nameTunnel(tunnel, "Tunnel");
+        }
+    }
+
+    /**
+     * What really changed in the wait still drops the answer, and says so, with the station renamed too: the train turned
+     * round, or the square the answer names no longer on the railway.
+     *
+     * MUTATION: drop the side from `placementStillStands`, or `road.contains(null)` from `recordTheTail`, and this fails.
+     */
+    @Test
+    public void testAChangeBesideTheRenameStillDropsTheAnswer() throws Exception
+    {
+        assertDroppedAfter("turning the train", (tunnel, train) ->
+            model.getAutoLayout().getLocomotiveLocation(train).setArrivedFrom("S"));
+
+        assertDroppedAfter("a rail gone", (tunnel, train) ->
+        {
+            Point at = model.getAutoLayout().getLocomotiveLocation(train);
+
+            for (org.traincontrol.automation.Edge rail : new java.util.ArrayList<>(model.getAutoLayout().getIncomingEdges(at)))
+            {
+                model.getAutoLayout().deleteEdge(rail.getStart().getName(), rail.getEnd().getName());
+            }
+        });
+    }
+
+    private static void assertDroppedAfter(String what, InTheWait change) throws Exception
+    {
+        whileItWaits(false, (tunnel, train) ->
+        {
+            final LayoutLabel label = onTheMainWindow(tunnelPreSquare(ui.getAutonomySession()));
+            final int from = logged().length();
+
+            try
+            {
+                rename(tunnel, "Tunnel Two");
+
+                change.run(tunnel, train);
+
+                click(label, 1);
+
+                final String said = org.traincontrol.util.I18n.f("autolayout.ui.logTailAnswerDropped", train.getName(), "");
+
+                assertTrue(support.Components.waitFor(() ->
+                {
+                    synchronized (LOGGED)
+                    {
+                        return LOGGED.substring(from).contains(said.substring(0, 20)) && armed() == null;
+                    }
+                }, 5000), what + " did not say the answer was not recorded: " + logged().substring(from));
+
+                assertNull(roadBehind(train), what + " recorded the answer");
+                assertNull(ui.getAutonomySession().trains().getArrivedAlong(tunnel), what + " wrote the answer into the setup");
+            }
+            finally
+            {
+                cancelTheQuestion();
+
+                nameTunnel(tunnel, "Tunnel");
+            }
         });
     }
 }

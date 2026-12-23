@@ -60,7 +60,8 @@ Part of the behavior reference: [`../behaviour.md`](../behaviour.md) is the inde
       landing before the question waits, because the window stays live meanwhile.
     - **An answer is written only where the placement still stands when it comes back**: the square's copy on the
       railway then running still holds the train with the side and road it was put down with (a railway rebuilt in the
-      wait counts, its new copy being the one asked), and the setup is still the window's. **So the answer follows the
+      wait counts, its new copy being the one asked, found by its square, facing and turning where a station was renamed,
+      OB-668), and the setup is still the window's. **So the answer follows the
       train** (Adam: *"Follow the
       train."*): another configuration loaded in the wait, whose copy holds the train as it was put, gets it; a door
       whose setup was let go saves nothing. An
