@@ -78,7 +78,13 @@ public abstract class PageWindowTest
                 SwingUtilities.invokeAndWait(closing::dispose);
             }
 
-            if (model != null) model.stop();
+            if (model != null)
+            {
+                model.stop();
+
+                // Or it keeps itself and its window until the JVM ends, as in SandboxedWindow
+                model.shutdown();
+            }
         }
         finally
         {
