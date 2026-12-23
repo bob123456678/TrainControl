@@ -96,6 +96,8 @@ Stop your trains first: the editor does not open while autonomy or a route is ru
 
 **4. Make your stations.** Right-click each sensor where trains should stop, choose `Station Settings...` and click `Station`. TrainControl asks for a name. For a station at the end of a line, click `Terminus` (see [Example 3](#example-3-a-terminus-and-trains-that-must-turn-around)). Leave the sensors that trains only pass as they are. The station's name appears next to it on the diagram. On an s88 double curve, only the curve with the sensor contact is a station. Trains pass along the other curve without stopping.
 
+**Open your switches.** On a new setup, trains can run through a switch only from its single end to its two ends. Right-click any square, choose `Bulk Tools` > `Allow Every Path`, and trains can use every switch both ways. Then close, or make one way, the track they should not use.
+
 **5. Measure your trains and your track (recommended).** Pick a unit and use it everywhere. `Bulk Tools` > `Mass Assign Train Lengths (... missing)...` asks for each train's length, and `Mass Assign Lengths...` for the track's. Without lengths, autonomy cannot tell whether a train fits a station, or how much track it covers while it stands there. [Track lengths](#track-lengths) says what to measure first.
 
 **6. Place your trains.** Right-click the station where a train is standing, choose `Place a Locomotive Here...`, and pick the train in the `Train` list. If it is not listed, choose `Another Locomotive...` at the end of the list.
@@ -216,7 +218,7 @@ While trains are running you can look at a station's settings, but the only thin
 
 ### On track, switches and signals
 
-`Trains May Depart...` sets the direction. Plain track and signals have `Both Ways`, `Closed - No Trains`, and `One Way, Toward` *a side*. On a switch, tick each side trains may leave by, or use `Every Branch of This Switch` to open or close them all. To keep trains off one branch altogether, close the track beyond it. On a crossing you set each road by itself.
+`Trains May Depart...` sets the direction. Plain track and signals have `Both Ways`, `Closed - No Trains`, and `One Way, Toward` *a side*. On a switch, tick each side trains may leave by (shown in green), or use `Every Branch of This Switch` to open or close them all. To keep trains off one branch altogether, close the track beyond it. On a crossing you set each road by itself.
 
 `Segment Length...` and `Show a Station Name Here...` work as on a station. Names cannot be shown on switches or signals.
 
@@ -337,7 +339,7 @@ When you put a train on a station, TrainControl may ask which side it came in by
 | `Mass Assign Train Lengths (... missing)...` | Asks for the length of each train that has none |
 | `Clear All Locomotives`, `Clear All Home Locomotives` | Takes every train off the layout, or removes every home |
 | `Clear All Track Lengths`, `Clear All Station Max Train Lengths` | Removes the lengths on every page |
-| `Allow Every Path` | Opens all one-way and closed track, on every page |
+| `Allow Every Path` | Opens every switch, and all one-way and closed track, both ways on every page. A switch without an address stays one-way |
 | `Home All Trains Where They Stand` | Makes the station each train stands at its home |
 | `Place All Trains at Their Homes` | Records each train as standing at its home, and takes trains without a home off. No train moves |
 | `Activate All Trains`, `Deactivate All Trains` | Sets every paused train going again, or pauses every train on the layout |
@@ -456,7 +458,7 @@ Two trains and three stations. In the pictures, A is Ashby, B is Bramley and C i
              \_______[ C ]_______/
 ```
 
-Make the three sensor squares stations with the `Station` button, and place a train at A and another at B.
+Make the three sensor squares stations with the `Station` button, choose `Bulk Tools` > `Allow Every Path` so that trains can use the switches both ways, and place a train at A and another at B.
 
 When you start, the train at A goes to C, the only free station. That leaves A free, so the next trip can be the other train's. TrainControl reserves the track of each trip before the train leaves, so two trains never need the same piece of track. With more stations than this, several trains run at once wherever their routes do not overlap.
 
@@ -518,7 +520,7 @@ Dunmore is a station on a through line. The locomotive Q should stop there when 
 | Under `Trains can stop here` | `Whitelist`, with Q on it | `Whitelist`, with nobody on it |
 | Under `Trains can pass through` | `Blacklist`, with Q on it | `All` |
 
-Q is now the only train that may stop at Dunmore, and only from the east. As it may not run through from the east, it has to turn around there. If you leave `Changing direction` at `Never`, Q is stuck at Dunmore, and the setup check warns you.
+Q is now the only train that may stop at Dunmore, and only from the east. As it may not run through from the east, it has to turn around there. If you leave `Changing direction` at `Never`, autonomy never sends Q to Dunmore, and the setup check warns you.
 
 Q turns around at Dunmore only when autonomy sends it there. Full autonomy never turns a train partway through a trip. Return Home and trips you send by hand may.
 
@@ -583,7 +585,7 @@ When a train is refused because of a loop, the message gives the longest train t
 | --- | --- |
 | Start | Press `Start Autonomous Operation` above the track diagram or on the Auto tab, or Control+G in the main window |
 | Stop | Press `Graceful Stop`, or Control+Q in the main window. Every train finishes its route and stops |
-| End a run that will not stop | Turn the track power off, then choose `Autonomy` > `Force End Autonomy...` |
+| End a run that will not stop | Choose `Autonomy` > `Force End Autonomy...`. It stops every train and turns the track power off |
 
 `Force End Autonomy...` records each moving train at the station it was heading to, which may not be where it stands. **Check your trains and correct their places on the track diagram before you start again.**
 
@@ -718,7 +720,7 @@ These are on the Auto tab's `Settings` tab (`Autonomy` > `Autonomy Settings...`)
 | Minimum and Maximum Action Delay | How long a train waits before it leaves again, in seconds. Each wait is a random time between the two |
 | Default Locomotive Speed | The speed of a locomotive that has no preferred speed |
 | Pre-arrival Speed Multiplier | How much a train slows down at the last sensor before its station |
-| Maximum Active Trains | How many trains run at once. 0 means no limit |
+| Maximum Active Trains | How many trains autonomy runs at once. 0 means no limit. Trains you send yourself do not count |
 | Prioritize Locomotives After | A train that has not run for this many minutes goes first. 0 is off |
 | Routing Logic | See [Choosing how trains pick their route](#choosing-how-trains-pick-their-route) |
 | Atomic Routes | Ticked, a train holds its whole route until it arrives. Unticked, it releases the track behind it as it goes, so more trains can run. You can untick it only when all your trains, and all the track autonomy uses, have a length |
@@ -752,7 +754,7 @@ A configuration is one way of running your layout. You can have several, for exa
 | Item | What it does |
 | --- | --- |
 | `Configuration (`*name*`)` | Lists your configurations. Pick one to load it |
-| `Manage Configurations` > `New Configuration...` | Makes a new one with the same stations, and no trains or timetable |
+| `Manage Configurations` > `New Configuration...` | Makes a new one with the same stations and settings, and no trains or timetable |
 | `Manage Configurations` > `Save As...` | Copies the one that is loaded, trains and timetable included. It can also replace another one, after asking |
 | `Manage Configurations` > `Rename...` | Renames the one that is loaded |
 | `Manage Configurations` > `Delete...` | Deletes one. If you have several, it asks which |

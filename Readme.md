@@ -467,11 +467,12 @@ Tab icons provided by Freepik.
             - Fixed a bug where a train lost its place, its home and its timetable entries when an error ended its trip during `Execute Timetable`.
             - Fixed a bug where saved autonomy changes could be lost when you opened the autonomy editor right after closing the track diagram editor.
             - Fixed a bug where shortcuts such as Ctrl+V and Delete used the wrong square when you had scrolled without moving the mouse in the autonomy editor or the track diagram editor.
-            - Fixed a bug where a page made with `Combine Linked Pages` could be put back into autonomy when you moved on before it had opened in the autonomy editor.
-            - Fixed a bug where clicks on sensors stopped working, or your answer was lost, when you did something else before saying where a train's tail is on the track diagram.
+            - Fixed a bug where a page made with `Combine Linked Pages` could be put back into autonomy when you clicked a finding or closed the window before the page had opened in the autonomy editor.
+            - Fixed a bug where clicks on sensors stopped working when you closed the question about where a train's tail is, or moved the train, on the track diagram.
+            - Fixed a bug where your answer to where a train's tail is was lost when you renamed a station while the question was open on the track diagram.
             - Fixed a bug where a train you had cut was forgotten when you pressed Ctrl+X again, or Delete, over an empty station on the track diagram.
             - Fixed a bug where the `Timetable` tab kept the old entries when you loaded another configuration or chose `Stop Using Autonomy`.
-            - Fixed a bug where a message said a configuration was imported when it could not be saved in the `Autonomy` menu.
+            - Fixed a bug where a message said a configuration was imported, although it could not be saved, when you imported it from the `Autonomy` menu.
             - Fixed a bug where items such as `Clear All Track Lengths` did nothing when another page was opening in the autonomy editor.
             - Fixed a bug where the reasons a train has nowhere to go did not show, or went away, when you rested the mouse on `No available paths.` on the Auto tab.
             - Fixed a bug where `Why not Moving?` did not mention unsaved changes when the setup had an error in the autonomy editor.
@@ -485,14 +486,14 @@ Tab icons provided by Freepik.
             - Fixed a bug where each log line was printed several times when a program closed and reopened the connection.
         - Central Station
             - Fixed a bug where autonomy could send a train into an occupied station, or start new trips too soon, when a CS3's network connection was lost during a run.
-            - Fixed a bug where your layout was gone when `Switch to Central Station Layout` failed and you pressed `Close` in the `Layouts` menu.
+            - Fixed a bug where your layout was gone when you chose `Switch to Central Station Layout` in the `Layouts` menu and pressed `Close` on the `Sync failed` message.
             - Fixed a bug where the track diagram kept old switch addresses and protocols when you used `Sync Database w/ Central Station` after `Switch to Central Station Layout`.
             - Fixed a bug where `Sync Database w/ Central Station` said everything matched when pages had been added, removed or renamed.
             - Fixed a bug where no message appeared when an automatic sync failed after you changed a route or a locomotive.
             - Fixed a bug where the search for the Central Station could not be canceled when you pressed `Auto-Detect` at start-up.
             - Fixed a bug where no message appeared when a locomotive's Central Station picture could not be read in `Locomotive Settings`.
         - Interface
-            - Fixed a bug where an export was not saved, without a message, when its file name had a character Windows does not allow, such as a colon.
+            - Fixed a bug where an export was not saved, without a message, when its file name had a character Windows does not allow, such as a colon.  TrainControl now says why, and keeps the `Save` window open.
         - Locomotive Control
             - Fixed a bug where a multi-unit lost a locomotive when a sync or an import renamed it while the multi-unit was open in `Locomotive Settings`.
             - Fixed a bug where a page's locomotives were replaced without asking when you chose `Map to Page...` in the search for similar locomotives.
@@ -506,7 +507,7 @@ Tab icons provided by Freepik.
         - Track Diagram
             - Fixed a bug where a page could go missing when you renamed or deleted it while another program was using the layout's page list.
             - Fixed a bug where a deleted station and its train did not come back when you started to close TrainControl, then pressed `Cancel` in the track diagram editor.
-            - Fixed a bug where a route square ran the old version of its route when you had cleared a local icon or reset functions in `Locomotive Settings`.
+            - Fixed a bug where a route square ran its route as it was before you changed it, or the track diagram stayed empty, when you had used `Clear Local Locomotive Icon` or reset a locomotive's functions in `Locomotive Settings`.
             - Fixed a bug where autonomy stopped working when you duplicated a page in the `Layouts` menu or the track diagram editor.  The new page is now left out of autonomy, and a message says so.
             - Fixed a bug where another piece was deleted, or names and lengths were lost, when you pasted in the track diagram editor.
             - Fixed a bug where the first route was shown and saved when you edited a square whose route had been deleted in the track diagram editor.

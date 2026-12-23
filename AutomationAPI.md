@@ -199,7 +199,7 @@ setup.save();
 *Since v3.1.7.*  These do what the editor's [`Bulk Tools`](Automation.md#bulk-tools) do, without asking first.  Each returns how many squares or stations it changed.
 
 ```java
-int opened = setup.allowEveryPath();   // every one-way or closed piece of track open both ways
+int opened = setup.allowEveryPath();   // every switch, and all one-way or closed track, open both ways (a new setup's switches are one-way)
 setup.clearEveryTrackLength();
 setup.clearEveryMaxTrainLength();
 setup.clearEveryHome();
@@ -537,6 +537,7 @@ If you have a program or an `autonomy.json` written for v2.8.2 or older:
 * A point's home locomotive (`getHomeLoc` and `setHomeLoc`) is a `Locomotive`, no longer a name.  `importRoutes` returns how many routes it imported, and `Layout.getPossibleEdges` is gone.
 * No path may pass through or end at an inactive point, including one you choose yourself.  A train standing on an inactive point can still be driven away from it.
 * A path you run yourself with `executePath` may end at a terminus with a locomotive that can't reverse.  Full autonomy still never chooses one.
+* A locomotive excluded from a station is no longer offered that station in the window, also when you send it yourself.  A program can still send it there with `executePath`.
 * With `atomicRoutes` off, an edge without a length is held until the measured track after it covers the train, or the path ends.  **If no edge on the path has a length, or the train has none, each edge is unlocked as soon as the train has passed it**, so another train can run into its cars.  Give every edge and train a length.
 * The Autonomy tab's graph window is gone.  To use an old `autonomy.json` in the autonomy editor, download your layout (`Layouts` > `Download Central Station Layout Files...`) and import the file from the `Autonomy` menu.  Point names, trains and settings are kept.  The timetable, the linked routes, and each edge's commands, lengths and lock edges are left out, and TrainControl lists what it left.
 
