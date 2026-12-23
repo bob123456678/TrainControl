@@ -535,7 +535,7 @@ public class testAFailedDispatchSaysWhichKindItWas
      * A second dispatch of a train that fails before it locks anything leaves the first one its claim, its track and
      * its speed, whether the first is locking its route or under way, and the first arrives (OB-631).
      *
-     * MUTATION: in `Journeys.executePath`, take out the early rethrow for a train out on another dispatch's route.
+     * MUTATION: in `Journeys.isOnAnotherTrip`, always no.
      */
     @Test
     public void testASecondDispatchThatFailsLeavesTheFirstItsTrack() throws Exception
@@ -652,9 +652,10 @@ public class testAFailedDispatchSaysWhichKindItWas
     }
 
     /**
-     * A failure once a trip has ended leaves the train's next trip, begun meanwhile, its claim, track and speed (OB-631).
+     * A failure once a trip has ended leaves the train's next trip, begun meanwhile, its claim, track and speed, and does
+     * not say the train was stopped (OB-631).
      *
-     * MUTATION: in `Journeys.executePath`, take out the early rethrow for a train out on another dispatch's route.
+     * MUTATION: in `Journeys.isOnAnotherTrip`, always no.  Or: in `executePath`, the sentence whatever trip the train is on.
      */
     @Test
     public void testAFailureAfterATripLeavesTheNextOneItsTrack() throws Exception
@@ -667,10 +668,11 @@ public class testAFailedDispatchSaysWhichKindItWas
         two.layout.createPoint("AT_NEXT", true, next.getName());
 
         Edge onward = two.layout.createEdge("AT_TO", "AT_NEXT");
-        Boolean[] claimed = {null};
+        Boolean[] claimed = {null}, told = {false};
 
         two.hook((said, on) ->
         {
+            if (said.equals("autolayout.errorHandDispatchFailed")) told[0] = true;
             if (!"autolayout.infoLocomotiveFinishedPath".equals(said)) return;
 
             claimed[0] = two.layout.configureAndLockPath(Collections.singletonList(onward), two.train);
@@ -692,6 +694,7 @@ public class testAFailedDispatchSaysWhichKindItWas
         assertTrue(two.layout.runs().isAlreadyUnderway(two.train), "the next trip lost its claim");
         assertTrue(onward.isLockHeld(two.train), "the next trip lost its track");
         assertEquals(two.train.getSpeed(), 30, "the next trip's train was given another speed");
+        assertFalse(told[0], "the log says the train was stopped");
     }
 
     /**
@@ -848,9 +851,10 @@ public class testAFailedDispatchSaysWhichKindItWas
 
     /**
      * A failed trip ends though giving its track back fails too, and that failure is the one its caller gets: otherwise
-     * the train would read as under way until a reload.
+     * the train would read as under way until a reload.  Nor does it wait for a sensor any more.
      *
-     * MUTATION: in `Journeys.executePath`, end the trip after the unlock without the `finally`.
+     * MUTATION: in `Journeys.executePath`, end the trip after the unlock without the `finally`.  Or: in `Journeys.endTrip`,
+     * take out `updatePendingS88`.
      */
     @Test
     public void testAFailedTripEndsThoughItsTrackCannotBeGivenBack() throws Exception
@@ -867,10 +871,14 @@ public class testAFailedDispatchSaysWhichKindItWas
                 return super.get(index);
             }
         };
+        @SuppressWarnings("unchecked")
+        java.util.Map<Locomotive, String> awaited =
+            (java.util.Map<Locomotive, String>) support.Reflect.get(Layout.class, two.layout, "locomotivePendingS88");
 
         two.train.setCallback(Layout.CB_ROUTE_START, l ->
         {
             two.train.setSpeed(30);
+            awaited.put(two.train, "1612");
             throw new IllegalStateException("deliberate");
         });
 
@@ -887,6 +895,7 @@ public class testAFailedDispatchSaysWhichKindItWas
         assertFalse(two.layout.runs().isAlreadyUnderway(two.train), "the train still counts as under way");
         assertFalse(two.layout.isRunning(), "the railway still counts as running");
         assertEquals(two.train.getSpeed(), 0, "the train was not stopped");
+        assertFalse(awaited.containsKey(two.train), "the train still waits for a sensor");
     }
 
     /**
@@ -972,8 +981,9 @@ public class testAFailedDispatchSaysWhichKindItWas
     }
 
     /**
-     * A dispatch accepted as the train's trip ends, once that trip is off the list of trains under way, keeps its own
-     * claim (FR-344): without it, the train is taken for a deleted one at its hand-over.
+     * A dispatch sent as the train's trip ends, once that trip is off the list of trains under way, keeps its own claim
+     * (FR-344): without it, the train is taken for a deleted one at its hand-over.  A failure's end accepts it there and
+     * then; an arrival's makes it wait until the end is done (OB-666).
      *
      * MUTATION: in `Journeys.endTrip`, `owner.trips.remove(loc);`.  Or: in `executePath`, end a failed trip before its
      * track is given back.
@@ -1001,7 +1011,8 @@ public class testAFailedDispatchSaysWhichKindItWas
             if (second.getState() != Thread.State.NEW) return;
 
             second.start();
-            claimed[0] = support.Settle.until(() -> support.Trips.isClaimed(two.layout, two.train), 10000);
+            claimed[0] = support.Settle.until(() -> fails ? support.Trips.isClaimed(two.layout, two.train)
+                : second.getState() == Thread.State.BLOCKED, 10000);
         };
         two.train.setCallback(Layout.CB_ROUTE_START, l ->
         {
@@ -1019,7 +1030,8 @@ public class testAFailedDispatchSaysWhichKindItWas
         }
 
         second.join(20000);
-        assertEquals(claimed[0], Boolean.TRUE, what + "precondition: whether the next dispatch claimed its route " + tail());
+        assertEquals(claimed[0], Boolean.TRUE, what + "precondition: whether the next dispatch claimed its route, or waits to "
+            + tail());
         assertEquals(went[0], Boolean.TRUE, what + "the next dispatch's answer");
         assertSame(next.get(0).getEnd().getCurrentLocomotive(), two.train, what + "the train, sent again as its trip"
             + " ended, was taken off the railway");
@@ -1073,7 +1085,7 @@ public class testAFailedDispatchSaysWhichKindItWas
      * A trip that fails while a program is deleting its train, its trip gone and the train still among those under way,
      * stops the train: no other dispatch has it.
      *
-     * MUTATION: in `Journeys.executePath`, ask `isAlreadyUnderway` for the early rethrow, not whose trip there is.
+     * MUTATION: in `Journeys.isOnAnotherTrip`, `owner.trips.get(loc) != mine`.
      */
     @Test
     public void testATripThatFailsAsItsTrainIsDeletedStopsIt() throws Exception
@@ -1414,8 +1426,8 @@ public class testAFailedDispatchSaysWhichKindItWas
      *
      * MUTATION: in `Layout.unlockPath`, drop a claimed trip whosever it is.  Or: in `Journeys.standBack`, `here` where
      * `claimedPaths()` holds the train.  Or: at the hand-over, `locDeleted` in place of what is undone there, or `others`
-     * not put back.  Or: in `executePath`, give back nothing where another trip
-     * holds the train.
+     * not put back.  Or: in `executePath`, give back nothing where another trip holds the train.  Or: in
+     * `Journeys.stop`, stop it whatever trip it is on.
      */
     @Test(dataProvider = "sentAgain")
     public void testATrainDeletedAndSentAgainKeepsItsNewTrip(String at, String then, int sensor) throws Exception
@@ -1448,7 +1460,7 @@ public class testAFailedDispatchSaysWhichKindItWas
                         support.Trips.setOff(two.layout, two.train, new ArrayList<>());
                         two.layout.getActiveLocomotives().put(two.train, again);
                     }
-                    if (at.equals(ON_ITS_WAY)) two.train.setSpeed(30);
+                    two.train.setSpeed(30);
                     if (then.equals("fails")) throw new IllegalStateException("deliberate");
                 }
 
@@ -1474,7 +1486,7 @@ public class testAFailedDispatchSaysWhichKindItWas
             assertEquals(two.on(two.train), java.util.Arrays.asList("ELSEWHERE0", "ELSEWHERE1"), what
                 + "the points the train holds");
             for (Edge e : way) assertFalse(e.isLockHeld(null), what + "its first track is still held: " + e.getName());
-            if (at.equals(ON_ITS_WAY)) assertEquals(two.train.getSpeed(), 30, what + "the new trip's train has another speed");
+            assertEquals(two.train.getSpeed(), 30, what + "the new trip's train has another speed");
         }
         finally
         {
@@ -1498,7 +1510,7 @@ public class testAFailedDispatchSaysWhichKindItWas
      * A train that is not turned on a turning copy of its destination is moved to the copy it faces, but not one a program
      * deleted on the way (OB-633).
      *
-     * MUTATION: in `Journeys.executePathInternal`, restand it whatever `here` says.
+     * MUTATION: in `Journeys.executePathInternal`, restand it whatever `wasIts` says.
      */
     @Test
     public void testATrainDeletedOnItsWayIsNotPutOnAnotherCopyOfItsDestination() throws Exception
@@ -1545,7 +1557,8 @@ public class testAFailedDispatchSaysWhichKindItWas
      * A train a program deletes on its way, puts on its destination and sends on from there keeps its new trip's points
      * when the first trip arrives, turned there or not (OB-633).
      *
-     * MUTATION: in `Journeys.executePathInternal`, on either kind of copy, restand it whatever `here` says.
+     * MUTATION: in `Journeys.executePathInternal`, on either kind of copy, restand it whatever `wasIts` says.  Or: at the
+     * arrival, `loc.setSpeed(0)`.
      */
     @Test(dataProvider = "yesAndNo")
     public void testATrainSentOnFromItsDestinationIsNotMovedByItsFirstTrip(boolean turned, int sensor) throws Exception
@@ -1562,8 +1575,9 @@ public class testAFailedDispatchSaysWhichKindItWas
 
             claimed[0] = false;
             two.layout.locDeleted(two.train);
-            two.edge.getEnd().setLocomotive(two.train);
+            two.edge.getEnd().setLocomotive(two.train).setArrivedFrom("S");
             claimed[0] = two.layout.configureAndLockPath(on, two.train);
+            two.train.setSpeed(30);
         });
 
         assertTrue(two.layout.journeys().executePath(two.path, two.train, 40, null, answering(turned)), "the train did not go "
@@ -1572,6 +1586,117 @@ public class testAFailedDispatchSaysWhichKindItWas
         assertEquals(two.train.goingForward() != forward, turned, "precondition: whether it was turned");
         assertEquals(two.on(two.train), java.util.Arrays.asList("SO_NEXT", "SO_TO"), "turned " + turned
             + ": the points its new trip holds");
+        assertEquals(two.train.getSpeed(), 30, "turned " + turned + ": the new trip's train has another speed");
+    }
+
+    /**
+     * Nothing comes between a trip's end and its train's move to the copy it faces: another thread that sends it on just
+     * then is refused, as it stands there no longer, and one that deletes it leaves it nowhere (OB-666).
+     *
+     * MUTATION: in `Journeys.executePathInternal`, take the arrival's end out of `synchronized (owner)`.  Or, for the
+     * train sent on: in `PathLocks.configureAndLockPath`, take out the question whether it is still on `stood`.
+     */
+    @Test(dataProvider = "yesAndNo")
+    public void testNothingComesBetweenATripsEndAndItsTrainsMove(boolean sentOn, int sensor) throws Exception
+    {
+        Two two = aMayTurnSquare("BT", 1900 + sensor);
+        List<Edge> on = Collections.singletonList(two.onward("BT_NEXT", 1904 + sensor));
+        Boolean[] went = {false};
+        Thread program = new Thread(() ->
+        {
+            if (sentOn) went[0] = two.layout.executePath(on, two.train, 40, null);
+            else two.layout.locDeleted(two.train);
+        }, "program");
+
+        program.setDaemon(true);
+        two.hook((said, at) ->
+        {
+            // As the end asks for its signals, the trip gone
+            if (program.getState() != Thread.State.NEW || !said.equals("getAccessoryByName") || !calledFrom("endTrip")) return;
+
+            program.start();
+            support.Settle.until(() -> program.getState() == Thread.State.BLOCKED || !program.isAlive()
+                || support.Trips.isClaimed(two.layout, two.train), 10000);
+        });
+
+        assertTrue(two.layout.journeys().executePath(two.path, two.train, 40, null, answering(false)), "the train did not go "
+            + tail());
+        program.join(20000);
+        assertEquals(program.getState(), Thread.State.TERMINATED, "precondition: whether the program was run, and is done");
+        assertEquals(two.on(two.train), sentOn ? Collections.singletonList("BT_PLAIN") : Collections.<String>emptyList(),
+            "sent on " + sentOn + ": where the train is " + tail());
+        assertFalse(went[0], "a train was sent from a copy it no longer stood on");
+        assertFalse(on.get(0).isLockHeld(null), "track is still held");
+    }
+
+    /**
+     * A train a program deletes as it is dispatched, before its route is locked, is not sent, and another that stands where
+     * it stood stays there (OB-666).
+     *
+     * MUTATION: in `PathLocks.configureAndLockPath`, take out the question whether the train is still on `stood`.
+     */
+    @Test
+    public void testATrainDeletedBeforeItsRouteIsLockedIsNotSent() throws Exception
+    {
+        Two two = new Two("BL", 1910);
+        boolean[] deleted = {false};
+
+        two.hook((said, on) ->
+        {
+            if (deleted[0] || !said.equals("isReplacingConnection")) return;
+
+            deleted[0] = true;
+            two.layout.locDeleted(two.train);
+            two.edge.getStart().setLocomotive(two.other);
+        });
+
+        assertFalse(two.layout.executePath(two.path, two.train, 40, null), "a deleted train was sent " + tail());
+        assertTrue(deleted[0], "precondition: whether the train was deleted");
+        assertEquals(two.on(two.train), Collections.emptyList(), "where the deleted train is");
+        assertEquals(two.on(two.other), Collections.singletonList("BL_FROM"), "where the other train is");
+    }
+
+    /**
+     * An arrival writes no other train's tail: the side and road by which one came that stands by then where this one set
+     * off, its tail gone with Atomic Routes off or a program having deleted it, or at its destination (OB-666).
+     *
+     * MUTATION: in `Journeys.executePathInternal`, at the arrival, write the tails whosever trip it is.  Or: clear the
+     * start's whoever stands there.
+     */
+    @Test(dataProvider = "yesAndNo")
+    public void testAnArrivalLeavesAnotherTrainsTail(boolean deleted, int sensor) throws Exception
+    {
+        Two two = new Two("OT", 1920 + sensor);
+        List<Edge> way = two.way(1923 + sensor, 2), road = Collections.singletonList(two.otherEdge);
+        List<org.traincontrol.automation.Point> taken = new ArrayList<>(Collections.singletonList(two.edge.getStart()));
+        List<Locomotive> others = java.util.Arrays.asList(two.other,
+            new MarklinLocomotive(model, 79, MarklinLocomotive.decoderType.MM2, "OT third " + sensor));
+        Boolean[] free = {null};
+
+        if (deleted) taken.add(way.get(2).getEnd());
+        two.layout.setAtomicRoutes(deleted);
+        two.hook((said, on) ->
+        {
+            if (free[0] != null || !said.equals(ON_ITS_WAY)) return;
+
+            if (deleted) two.layout.locDeleted(two.train);
+            free[0] = two.edge.getStart().getCurrentLocomotive() == null;
+
+            for (int i = 0; i < taken.size(); i++)
+            {
+                taken.get(i).setLocomotive(others.get(i)).setArrivedAlong(road);
+                taken.get(i).setArrivedFrom("W");
+            }
+        });
+
+        assertTrue(two.layout.executePath(way, two.train, 40, null), "the train did not go " + tail());
+        assertEquals(free[0], Boolean.TRUE, "precondition: whether the start was free again");
+
+        for (org.traincontrol.automation.Point at : taken)
+        {
+            assertEquals(at.getArrivedFrom(), "W", "deleted " + deleted + ": the side the train at " + at.getName() + " came in by");
+            assertEquals(at.getArrivedAlong(), road, "deleted " + deleted + ": the road the train at " + at.getName() + " came by");
+        }
     }
 
     /** Both answers, and a sensor of its own for each: 0 or 5. */

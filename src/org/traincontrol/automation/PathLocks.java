@@ -243,7 +243,8 @@ public final class PathLocks
         return result;
     }
 
-    /** configureAndLockPath for `mine`, which it claims; moves a train found on `stood` onto the start under that. */
+    /** configureAndLockPath for `mine`, which it claims, if the train is still on `stood`, whence it is moved to the start;
+     * null, from a program's own lock, asks nothing. */
     boolean configureAndLockPath(Trip mine, Locomotive loc, Point stood)
     {
         final List<Edge> path = mine.path;
@@ -274,7 +275,7 @@ public final class PathLocks
 
             // Retired since the outer check
             if (!owner.isCurrentLayout()) return false;
-            // Moved only from where this dispatch found it: another may have moved it since.
+            // Sent only from where this dispatch found it: gone or moved since, the start may be another's (OB-666).
             if (stood != null && !loc.equals(stood.getCurrentLocomotive()))
             {
                 owner.control.logf("autolayout.errorLocomotiveNotAtPathStart", loc.getName());
@@ -299,7 +300,7 @@ public final class PathLocks
             try
             {
             // Stood on the path's start by the claim's holder.
-            if (stood != null) owner.journeys().moveToCopy(stood, path.get(0).getStart(), loc);
+            if (stood != null && stood != path.get(0).getStart()) owner.journeys().moveToCopy(stood, path.get(0).getStart(), loc);
 
             for (Edge e : path)
             {
@@ -530,17 +531,12 @@ public final class PathLocks
 
         try
         {
-            loc.setSpeed(0);
+            owner.journeys().stop(loc, mine);
         }
         finally
         {
             // Release only the locks configureAndLockPath just took; the loco stays at its start (it never departed).
-            synchronized (owner)
-            {
-                owner.journeys().standBack(path, stood, loc, mine);
-                // With the track, so a failure below leaves nothing to give back twice (OB-631).
-                owner.journeys().endTrip(loc, mine);
-            }
+            owner.journeys().standBack(path, stood, loc, mine);
         }
 
         String accList = String.join(", ", misconfigured);

@@ -215,15 +215,13 @@ public final class RunControl
 
     /**
      * Gives back a route a stop has overtaken before the train moved, as handleMisconfiguredPath does: track and
-     * squares released, the train reserved where it stands, or stood back on `stood` (`standBack`), before the claim
-     * goes.  `why` is the log key naming the train, or null to say nothing.
+     * squares released, the train reserved where it stands, or stood back on `stood`, and the trip ended (`standBack`).
+     * `why` is the log key naming the train, or null to say nothing.
      */
     void giveBackUnrun(Trip mine, Locomotive loc, Point stood, String why)
     {
         forgetConfirmations(mine.path);
         owner.journeys().standBack(mine.path, stood, loc, mine);
-
-        owner.journeys().endTrip(loc, mine);
 
         // A hand send answers a false with "check log".
         if (why != null) owner.control.logf(java.util.logging.Level.WARNING, why, loc.getName());
