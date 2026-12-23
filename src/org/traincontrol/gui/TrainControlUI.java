@@ -4516,7 +4516,6 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             this.KeyboardTab.setToolTipTextAt(at, (String) tab[2]);
             this.KeyboardTab.setTitleAt(at, "");
         }
-        sayWhyTheTabsAreGray();
     }
     
     public void setViewListener(ViewListener listener, CountDownLatch latch) throws IOException

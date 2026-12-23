@@ -219,11 +219,11 @@ public class testEveryWayBackFromALayoutSwitch
 
     /**
      * The gray diagram tab, Auto tab, Edit button and Edit/Add Pages... each say in their tooltip why (D537), on the
-     * station's layout, on a folder with nothing loaded, on a station with no diagram and with an editor open; each has
-     * its own tooltip back once it can be used.
+     * station's layout, on a folder with nothing loaded, on one whose setup will not read, on a station with no diagram
+     * and with an editor open; each has its own tooltip back once it can be used.
      *
      * MUTATION: leave `sayWhyTheTabsAreGray` out of `setDiagramTabEnabled` or `setAutoTabEnabled`, drop its isEnabledAt
-     * questions, or leave the button's tooltip out of `EditorWindows.applyLayoutEditingAvailability`.
+     * or session questions, or leave the button's tooltip out of `EditorWindows.applyLayoutEditingAvailability`.
      */
     @Test(timeOut = 180000)
     public void testWhatIsGraySaysWhyThroughTheSwitches() throws Exception
@@ -268,6 +268,11 @@ public class testEveryWayBackFromALayoutSwitch
 
         landed(Door.OPEN.go(this, a), "away from the loaded one");
         says("with it unloaded", diagram, I18n.t("autosetup.ui.tooltipNeedsLoaded"), edit);
+
+        Files.write(new File(b, "config/autonomy/setup.json").toPath(), "{ broken".getBytes());
+        landed(Door.OPEN.go(this, b), "a folder whose setup will not read");
+        says("on a setup that will not read", diagram, I18n.f("autosetup.ui.errorSetupUnreadable",
+            ui.whyTheSetupCannotBeRead()), edit);
     }
 
     private javax.swing.JTabbedPane tabs() throws Exception

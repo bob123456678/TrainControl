@@ -1484,7 +1484,8 @@ public class testRouteEditorValidation
      * On a screen with less room than the window asks for, it stands clear of the taskbar with Save and Cancel whole and
      * both tables still showing; where it fits, its size and place are left alone (OB-673).
      *
-     * MUTATION: drop the `setSize` or the `setLocation` from `RouteEditorWindow.stayOn`, or its call from the constructor.
+     * MUTATION: drop the `setMinimumSize`, the `setSize` or the `setLocation` from `RouteEditorWindow.stayOn`, its
+     * `taskbar.top` or `taskbar.left`, or its call from the constructor.
      */
     @Test
     public void testTheWindowStaysClearOfTheTaskbar() throws Exception
@@ -1547,6 +1548,20 @@ public class testRouteEditorValidation
                         assertTrue(room >= table.getRowHeight(), "a table shows no whole row: " + room);
                     }
 
+                    return null;
+                });
+            }
+
+            // The taskbar at the top, at the left, and a screen lower than the least height
+            for (java.awt.Rectangle usable : new java.awt.Rectangle[] {new java.awt.Rectangle(0, 40, 1366, 680),
+                new java.awt.Rectangle(62, 0, 1304, 720), new java.awt.Rectangle(0, 0, 1366, 352)})
+            {
+                support.Components.onTheEventThread(() ->
+                {
+                    frame.setLocation(0, 0);
+                    stayOn.invoke(frame, new java.awt.Rectangle(0, 0, 1366, usable.y + usable.height),
+                        new java.awt.Insets(usable.y, usable.x, 0, 0));
+                    assertTrue(usable.contains(frame.getBounds()), frame.getBounds() + " is not inside " + usable);
                     return null;
                 });
             }
