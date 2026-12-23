@@ -1426,6 +1426,7 @@ public class testTheTrackEditorByHand
             {"a group, Shift Right", 12, 9, "pick 7,3, pick 8,3, cut, shiftRight 1,6, paste 12,9"},
             {"a group, the shift undone", 12, 9, "pick 7,3, pick 8,3, cut, shiftDown 0,1, undo, paste 12,9"},
             {"a group, the shift redone", 12, 9, "pick 7,3, pick 8,3, cut, shiftDown 0,1, undo, redo, paste 12,9"},
+            {"a group, its cut redone", 12, 9, "pick 7,3, pick 8,3, cut, undo, redo, paste 12,9"},
             {"a group, its paste undone", 12, 9, "pick 7,3, pick 8,3, cut, paste 10,9, undo, paste 12,9"},
         }));
 
@@ -1527,28 +1528,34 @@ public class testTheTrackEditorByHand
     }
 
     /**
-     * Only a cut group's setup waits for a paste: a station dragged onto the square that shows its name still shows it.
+     * Only a cut group's setup waits for a paste: a station dragged onto the square that shows its name still shows it,
+     * and so does one shifted onto it when that square, blank but for the name, was cut and the cut undone.
      *
-     * MUTATION: in `LayoutEditorUndo.moveTiles`, put every square built over off the page in the setup too.
+     * MUTATION: in `LayoutEditorUndo.moveTiles`, put every square built over off the page in the setup too (first part);
+     * in `LayoutEditorUndo.show`, leave `clipboardWasCut` as it is (second).
      */
     @Test
     public void testAStationDraggedOntoItsLabelKeepsIt() throws Exception
     {
-        final TileKey label = new TileKey(PAGE, 7, 5);
-        LayoutEditor editor = open();
-
-        try
+        for (String[] way : new String[][] {{"MainPlatform", "pick 7,3, drag 7,3 7,5"},
+            {"BranchPlatform", "pick 6,1, cut, undo, shiftUp 0,1"}})
         {
-            inTheSetup(setup -> setup.setCaption(label, new TileKey(PAGE, 7, 3)));
-            for (String step : "pick 7,3, drag 7,3 7,5".split(", ")) play(editor, step);
+            final TileKey label = way[0].startsWith("Main") ? new TileKey(PAGE, 7, 5) : new TileKey(PAGE, 6, 1);
+            LayoutEditor editor = open();
 
-            final AutonomyCompanionStore setup = ui.getAutonomySession().getStore();
-            assertEquals(setup.getPointName(label), "MainPlatform", "precondition: the station was not dragged");
-            assertEquals(setup.getCaptionTarget(label), label, "the label of the station dragged onto it");
-        }
-        finally
-        {
-            discard(editor);
+            try
+            {
+                inTheSetup(setup -> setup.setCaption(label, theSquareNamed(way[0])));
+                play(editor, way[1].split(", "));
+
+                final AutonomyCompanionStore setup = ui.getAutonomySession().getStore();
+                assertEquals(setup.getPointName(label), way[0], "precondition: the station is not on its label's square");
+                assertEquals(setup.getCaptionTarget(label), label, "the label after " + way[1]);
+            }
+            finally
+            {
+                discard(editor);
+            }
         }
     }
 

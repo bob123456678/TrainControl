@@ -1712,14 +1712,17 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
 
     /**
      * A cut station a drag has built over keeps its setup for the paste while another page is shown, and only its own page
-     * gets it.  Discarded, or with the setup opened between, where its name and train can go to another station, it is
-     * pasted bare: no name and no train is ever in two places (OB-665).
+     * gets it.  Discarded, or with the setup opened between, where its name and train can go to another station, or its
+     * page renamed, it is pasted bare: no name and no train is ever in two places, and the setup names no square off the
+     * page, even where it is newer than the railway, and none of the page's old name (OB-665).
      *
      * MUTATION: in `LayoutEditorSelection.emptyCutOrigins`, take every square off the page, or leave `waiting` out of
-     * `LayoutEditorUndo.snapshots` (fails the first row); in `LayoutEditor.leaveFor`, keep what is waiting (the others).
+     * `LayoutEditorUndo.snapshots` (fails the first row); in `LayoutEditor.leaveFor`, keep what is waiting (the others but
+     * the newer setup's; for the rename, where `pageAction` is set); in `RunningLayoutSync.recordTheTrainsNotPutBack`,
+     * record a train off the page too (the newer setup's).
      */
     @Test(dataProvider = "waysToLeaveACutStation", timeOut = 200000)
-    public void testACutStationBuiltOverWaitsForItsOwnPage(String answer, boolean setup, boolean carried) throws Exception
+    public void testACutStationBuiltOverWaitsForItsOwnPage(String answer, String way, boolean carried) throws Exception
     {
         final AutonomySession session = ui.getAutonomySession();
         final AutonomyCompanionStore store = session.getStore();
@@ -1729,12 +1732,20 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         final LayoutDiagramComponent over = model.getLayout(MAIN).getAll().stream().filter(piece -> store.getPointName(
             new TileKey(MAIN, piece.getX(), piece.getY())) == null).findFirst().get();
         final int[] blank = blankOn(MAIN), away = blankOn(anotherPage());
+        final String page = way.equals("rename") ? "Another name" : MAIN;
+
+        SwingUtilities.invokeAndWait(() -> store.setBlockingPoints(other, java.util.Arrays.asList(held,
+            new TileKey(MAIN, over.getX(), over.getY()))));
+
         final Watched editor = editPage(MAIN, false);
 
-        try (Answering answering = Answering.start(pressing(I18n.t("layout.ui.confirmSwitchWithUnsavedWork"), I18n.t(answer))))
+        try (Answering answering = Answering.start(message -> message.startsWith(I18n.t("layout.ui.confirmSwitchWithUnsavedWork"))
+            || message.equals(I18n.t("layout.ui.confirmPageActionWithUnsavedWork")) ? Answering.press(I18n.t(answer))
+            : Answering.type(page)))
         {
             SwingUtilities.invokeAndWait(() ->
             {
+                if (way.equals("newer")) ui.setupNewerThanTheRailway(true);
                 editor.window.clearSelection();
                 editor.window.getSelection().add(held.getX(), held.getY());
                 editor.window.cutSelection();
@@ -1746,7 +1757,12 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
             // A new name for the train reaches what is waiting too
             SwingUtilities.invokeAndWait(() -> model.renameLoc(train, "Renamed"));
 
-            if (setup)
+            if (way.equals("rename"))
+            {
+                SwingUtilities.invokeLater(() -> ui.renamePageFromTheEditor(editor.window));
+                assertTrue(Components.waitFor(() -> editor.shows(page), 15000), "not renamed: " + answering.asked());
+            }
+            else if (way.equals("setup"))
             {
                 SwingUtilities.invokeAndWait(() -> Reflect.call(LayoutEditor.class, editor.window, "leaveFor", MAIN, true));
                 assertTrue(Components.waitFor(editor.window::isAutonomyMode, 15000), "the setup did not open");
@@ -1760,31 +1776,43 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
             {
                 SwingUtilities.invokeAndWait(() -> leaveForAnotherPage(editor));
                 assertTrue(Components.waitFor(() -> editor.shows(anotherPage()), 15000), "the other page did not open");
+                Components.settle();
+                assertFalse(theSetupSays("\\n:-"), "a square off the page in the setup");
                 SwingUtilities.invokeAndWait(() -> editor.window.pasteSelection(away[0], away[1]));
                 assertNull(ui.getAutonomySession().getStore().getPointName(new TileKey(anotherPage(), away[0], away[1])),
                     "carried to another page");
             }
 
-            SwingUtilities.invokeAndWait(() -> Reflect.call(LayoutEditor.class, editor.window, "leaveFor", MAIN, false));
-            assertTrue(Components.waitFor(() -> editor.shows(MAIN) && !editor.window.isAutonomyMode(), 15000), "no way back");
+            if (page.equals(MAIN)) SwingUtilities.invokeAndWait(() ->
+                Reflect.call(LayoutEditor.class, editor.window, "leaveFor", MAIN, false));
+            assertTrue(Components.waitFor(() -> editor.shows(page) && !editor.window.isAutonomyMode(), 15000), "no way back");
             SwingUtilities.invokeAndWait(() -> editor.window.pasteSelection(blank[0], blank[1]));
         }
 
-        final TileKey pasted = new TileKey(MAIN, blank[0], blank[1]);
+        final TileKey pasted = new TileKey(page, blank[0], blank[1]);
         final AutonomyCompanionStore now = ui.getAutonomySession().getStore();
 
-        assertNotNull(model.getLayout(MAIN).getComponent(blank[0], blank[1]), "precondition: nothing was pasted");
+        assertNotNull(model.getLayout(page).getComponent(blank[0], blank[1]), "precondition: nothing was pasted");
         assertEquals(now.getPointName(pasted), carried ? name : null, "the name pasted");
         assertEquals(ui.getAutonomySession().trains().getLocomotiveNameAt(pasted), carried ? "Renamed" : null, "the train pasted");
-        assertEquals(now.getNamedTiles().stream().filter(tile -> name.equals(now.getPointName(tile))).count(), 1L, "named " + name);
+        assertEquals(now.getNamedTiles().stream().filter(tile -> name.equals(now.getPointName(tile))).count(), page.equals(MAIN) ? 1L : 0L,
+            "named " + name);
+        assertEquals(theSetupSays(MAIN + ":"), page.equals(MAIN), "squares of " + MAIN + " in the setup");
         support.WindowRailway.closeEditor(ui, editor.window);
+    }
+
+    /** Whether these words are anywhere in the setup in memory, as it would be written. */
+    private boolean theSetupSays(String words)
+    {
+        return Components.onTheEventThread(() -> ui.getAutonomySession().edits().snapshotSetup().toString().contains(words));
     }
 
     @DataProvider(name = "waysToLeaveACutStation")
     public static Object[][] waysToLeaveACutStation()
     {
-        return new Object[][] {{"layout.ui.switchSave", false, true}, {"layout.ui.switchDiscard", false, false},
-            {"layout.ui.switchSave", true, false}};
+        return new Object[][] {{"layout.ui.switchSave", "page", true}, {"layout.ui.switchDiscard", "page", false},
+            {"layout.ui.switchSave", "setup", false}, {"layout.ui.switchSave", "rename", false},
+            {"layout.ui.switchSave", "newer", true}};
     }
 
     /** A square of a page with nothing on it. */

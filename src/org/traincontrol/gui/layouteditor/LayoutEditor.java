@@ -431,8 +431,8 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     Set<TileGraph.TileKey> clipboardCutSquares;
 
     /**
-     * The cut squares that held a tile, so `emptyCutOrigins` tells an undone cut from an outstanding one (an empty
-     * square is empty either way).
+     * The cut squares that held a tile, so `emptyCutOrigins` tells a cut pasted or drawn over from an outstanding one
+     * (an empty square is empty either way).
      */
     Set<TileGraph.TileKey> clipboardCutHadTiles;
 
@@ -3973,8 +3973,9 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         if (this.settledByDiscarding) undoPoint.undoAutonomyEdits();
         else undoPoint.forget();
 
-        // The names, trains and homes of a cut group built over are free to give away in the setup (OB-665)
-        if (this.settledByDiscarding || autonomy) this.undoOps.waiting = null;
+        // The names, trains and homes of a cut group built over are free to give away in the setup, and a
+        // page action may rename or delete the page they are kept for (OB-665)
+        if (this.settledByDiscarding || autonomy || pageAction != null) this.undoOps.waiting = null;
 
         changingPage = true;
 

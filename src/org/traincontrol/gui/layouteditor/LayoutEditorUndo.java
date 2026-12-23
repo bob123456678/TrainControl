@@ -93,6 +93,8 @@ final class LayoutEditorUndo
         private Map<TileGraph.TileKey, TileGraph.TileKey> moved = Collections.emptyMap();
         private Set<TileGraph.TileKey> emptied;
         private Map<String, Object> waiting;
+        /** The group held then, if it was cut: undoing the cut makes it a copy, and redoing it a cut again. */
+        private Object cut;
     }
 
     /** No page's name, for the squares off the page (`LayoutEditorSelection.square`). */
@@ -180,6 +182,7 @@ final class LayoutEditorUndo
         history.rows = this.editor.layout.getSy();
         history.emptied = this.editor.selectionOps.emptyCutOrigins();
         history.waiting = this.waiting;
+        if (this.editor.clipboardWasCut) history.cut = this.editor.groupClipboard;
         for (LayoutDiagramComponent lc : this.editor.layout.getAll())
         {
             try
@@ -224,11 +227,6 @@ final class LayoutEditorUndo
     /** Steps back one entry; a caller other than `LayoutEditor.undo` takes the editor's monitor first. */
     void undo()
     {
-        // A cut that has been undone is no longer a move, and cutMoves settles that per square: stepping through history
-        // can restore the squares the clipboard came from (cut, Ctrl+Z, paste), and moving the setup off the restored
-        // originals would strip squares that still hold track.  Redo empties them again, so there is nothing to undo of
-        // an undoing.  The tiles stay on the clipboard either way; pasting them is still a good copy.
-
         try
         {     
             if (!this.editor.previousLayoutComponents.isEmpty())
@@ -254,8 +252,6 @@ final class LayoutEditorUndo
     /** Steps forward one entry; a caller other than `LayoutEditor.redo` takes the editor's monitor first. */
     void redo()
     {
-        // As in undo(): the cut flag is not stood down here, since cutMoves asks each square.
-
         try
         {     
             if (!this.editor.previousLayoutComponentsRedo.isEmpty())
@@ -304,6 +300,7 @@ final class LayoutEditorUndo
         this.editor.selectionOps.follow(moves);
 
         this.waiting = history.waiting;
+        this.editor.clipboardWasCut = history.cut != null && history.cut == this.editor.groupClipboard;
         restoreCaptions(captions);
 
         if (this.editor.autonomyMode() != null) this.editor.autonomyMode().setupPutBack();

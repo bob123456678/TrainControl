@@ -320,10 +320,9 @@ final class LayoutEditorSelection
 
         if (!this.editor.clipboardWasCut || this.editor.groupClipboard == null) return empty;
 
-        // An undone cut is outstanding nowhere.  The set above is every picked square, occupied or not, and a square
-        // that was always empty reports empty whether the cut was undone or not.  Undo is atomic: if any square the cut
-        // emptied OF A TILE is full again, the cut has been put back and there is nothing to carry.  Conservative when
-        // a user redrew one square by hand: the setup then stays where it is, which loses nothing.
+        // A pasted cut is outstanding nowhere, not on its blank squares either: if any square the cut emptied OF A TILE
+        // is full, there is nothing to carry.  Conservative when a user redrew one square by hand: the setup then stays
+        // where it is, which loses nothing.
         if (this.editor.clipboardCutHadTiles != null)
         {
             for (TileGraph.TileKey square : this.editor.clipboardCutHadTiles)
