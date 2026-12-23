@@ -304,8 +304,22 @@ public final class ReturnHomeController extends SettledQuestion
             return;
         }
 
-        // Both answered here, on the event thread, as neither costs a monitor; only the third question goes to a worker
+        // Not "no trains", which is only what follows from it (OB-680)
+        if (!layout.isValid())
+        {
+            disable(whyTheRailwayIsInvalid(layout));
+            return;
+        }
+
+        // All answered here, on the event thread, as none costs a monitor; only the last question goes to a worker
         askForReturnHomeTriage(layout);
+    }
+
+    /** What is wrong with a railway its loader refused, each reason without its own "Auto layout error: " (OB-680). */
+    public static String whyTheRailwayIsInvalid(Layout railway)
+    {
+        return I18n.f("autolayout.ui.errorLayoutStateInvalidRevalidateJson",
+            railway.getInvalidReason().replace(I18n.f("autolayout.errorGenericWithMessage", ""), ""));
     }
 
     /** Puts one worker on "is there anything to send home" unless one is on it, coalesced (`CoalescedWorker`). */

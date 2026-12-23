@@ -16653,9 +16653,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
             {
                 try
                 {
-                    if (!conditionalRoutesAccepted(asked)) return;
+                    // An invalid railway has no trains because of what is wrong with it: refused below, with that (OB-680)
+                    if (this.model.getAutoLayout().isValid() && !conditionalRoutesAccepted(asked)) return;
 
-                    if (this.model.getAutoLayout().getLocomotivesToRun().isEmpty())
+                    if (this.model.getAutoLayout().isValid() && this.model.getAutoLayout().getLocomotivesToRun().isEmpty())
                     {
                         javax.swing.SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(
                             stillShowing(asked),
@@ -16762,7 +16763,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     private void sayWhyStartIsRefused(java.awt.Window asked, Layout railway)
     {
         final String why = railway.isRunning() ? I18n.t("autolayout.ui.infoWaitForActiveLocomotivesToStop")
-            : !railway.isValid() ? I18n.t("autolayout.ui.errorLayoutStateInvalidRevalidateJson")
+            : !railway.isValid() ? ReturnHomeController.whyTheRailwayIsInvalid(railway)
             : this.returnHomeController.describeStagingOutcome(HomeStaging.Outcome.LOCOMOTIVES_RUNNING, null);
         javax.swing.SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(stillShowing(asked), why));
     }
