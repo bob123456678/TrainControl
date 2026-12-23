@@ -1381,8 +1381,8 @@ public class testTheTrackEditorByHand
         {
             TileKey stands = theSquareNamed("MainPlatform");
             assertEquals(stands, new TileKey(PAGE, 7, 3), "precondition: where MainPlatform is");
-            setLength(stands, 77);
-            setCaption(new TileKey(PAGE, 3, 6), stands);
+            inTheSetup(setup -> setup.setTileLength(stands, 77));
+            inTheSetup(setup -> setup.setCaption(new TileKey(PAGE, 3, 6), stands));
 
             List<String> all = pieces(editor);
             String[] each = steps.split(", ");
@@ -1400,8 +1400,7 @@ public class testTheTrackEditorByHand
             assertEquals(theSquareNamed("MainPlatform"), new TileKey(PAGE, x, y), "where the name went: " + held);
             assertEquals(ui.getAutonomySession().getStore().getTileLength(new TileKey(PAGE, x, y)), 77,
                 "the length did not go with it: " + held);
-            assertTrue(ui.getAutonomySession().getStore().getCaptions().containsValue(new TileKey(PAGE, x, y)),
-                "the caption did not go with it: " + held);
+            assertNotNull(theCaptionOf(new TileKey(PAGE, x, y)), "the caption did not go with it: " + held);
         }
         finally
         {
@@ -1412,7 +1411,7 @@ public class testTheTrackEditorByHand
     @DataProvider(name = "putDownAfterTheTrackMoved")
     public static Object[][] putDownAfterTheTrackMoved()
     {
-        return new Object[][]
+        List<Object[]> rows = new java.util.ArrayList<>(Arrays.asList(new Object[][]
         {
             {"Shift Down", 12, 9, "cut 7,3, shiftDown 0,1, paste 12,9"},
             {"Shift Right", 12, 9, "cut 7,3, shiftRight 1,6, paste 12,9"},
@@ -1428,18 +1427,18 @@ public class testTheTrackEditorByHand
             {"a group, the shift undone", 12, 9, "pick 7,3, pick 8,3, cut, shiftDown 0,1, undo, paste 12,9"},
             {"a group, the shift redone", 12, 9, "pick 7,3, pick 8,3, cut, shiftDown 0,1, undo, redo, paste 12,9"},
             {"a group, its paste undone", 12, 9, "pick 7,3, pick 8,3, cut, paste 10,9, undo, paste 12,9"},
-            {"built over by Shift Up", 12, 9, "pick 7,3, pick 8,3, cut, shiftUp 0,3, undo, paste 12,9"},
-            {"built over by Shift Left", 12, 9, "pick 7,3, pick 8,3, cut, shiftLeft 7,6, undo, paste 12,9"},
-            {"built over by a drag", 12, 9, "pick 7,3, pick 8,3, cut, pick 6,3, drag 6,3 7,3, undo, paste 12,9"},
-            {"built over by Shift Up, redone", 12, 9,
-                "pick 7,3, pick 8,3, cut, shiftUp 0,3, undo, redo, undo, paste 12,9"},
-            {"built over by Shift Left, redone", 12, 9,
-                "pick 7,3, pick 8,3, cut, shiftLeft 7,6, undo, redo, undo, paste 12,9"},
-            {"built over by a drag, redone", 12, 9,
-                "pick 7,3, pick 8,3, cut, pick 6,3, drag 6,3 7,3, undo, redo, undo, paste 12,9"},
-            {"built over twice", 12, 9,
-                "pick 7,3, pick 8,3, cut, pick 6,3, drag 6,3 7,3, pick 5,3, drag 5,3 7,3, undo, undo, paste 12,9"},
-        };
+        }));
+
+        String drag = "pick 6,3, drag 6,3 7,3";
+
+        for (String over : new String[] {"shiftUp 0,3, undo", "shiftLeft 7,6, undo", drag + ", undo",
+            "shiftUp 0,3, undo, redo, undo", "shiftLeft 7,6, undo, redo, undo", drag + ", undo, redo, undo",
+            drag + ", pick 5,3, drag 5,3 7,3, undo, undo"})
+        {
+            rows.add(new Object[] {"built over: " + over, 12, 9, "pick 7,3, pick 8,3, cut, " + over + ", paste 12,9"});
+        }
+
+        return rows.toArray(new Object[0][]);
     }
 
     /**
@@ -1456,14 +1455,14 @@ public class testTheTrackEditorByHand
 
         try
         {
-            for (String[] steps : new String[][] {{"pick 7,3, shiftDown 0,1", ""}, {"pick 7,3, undo", ""},
-                {"pick 7,3, redo", ""}, {"undo, pick 7,3, shiftDown 0,8", "[7,3]"}, {"undo", "[7,3]"},
-                {"escape, rotate 8,3, pick 7,3, undo", "[7,3]"}, {"redo", "[7,3]"},
-                {"escape, pick 7,3, pick 8,3, cut, paste 12,9", "[12,9, 13,9]"}, {"undo", ""},
-                {"undo, escape, shiftDown 0,3, pick 7,3, undo", ""}})
+            // The steps, and what is picked after them
+            for (String step : new String[] {"pick 7,3, shiftDown 0,1: []", "pick 7,3, undo: []", "pick 7,3, redo: []",
+                "undo, pick 7,3, shiftDown 0,8: [7,3]", "undo: [7,3]", "escape, rotate 8,3, pick 7,3, undo: [7,3]",
+                "redo: [7,3]", "escape, pick 7,3, pick 8,3, cut, paste 12,9: [12,9, 13,9]", "undo: []",
+                "undo, escape, shiftDown 0,3, pick 7,3, undo: []"})
             {
-                play(editor, steps[0].split(", "));
-                assertEquals(picked(editor), steps[1].isEmpty() ? "[]" : steps[1], "picked after " + steps[0]);
+                play(editor, step.split(": ")[0].split(", "));
+                assertEquals(picked(editor), step.split(": ")[1], "picked after " + step);
             }
         }
         finally
@@ -1519,9 +1518,10 @@ public class testTheTrackEditorByHand
     /**
      * A square that is given the piece it already holds keeps its name and length: a copy pasted on itself, a group on
      * itself or twice in one place, and Fill over the copied square.  A square given another piece loses them (OB-643).
+     * So does a blank square with its caption; cut alone, it moves with its first paste, and the second is a copy (OB-642).
      *
      * MUTATION: `LayoutEditorSelection.keepsItsOwn` always false, and each first part fails; true wherever the square is
-     * the copy's own, and the last part fails.
+     * the copy's own, and the last part fails; `wasCut` alone for an empty square, or the cut not spent, and a caption goes.
      */
     @Test
     public void testASquareGivenItsOwnPieceKeepsItsSetup() throws Exception
@@ -1531,7 +1531,17 @@ public class testTheTrackEditorByHand
 
         try
         {
-            setLength(at, 77);
+            inTheSetup(setup -> setup.setTileLength(at, 77));
+            inTheSetup(setup -> setup.setCaption(new TileKey(PAGE, 7, 5), at));
+
+            // The steps, and where the caption is after them
+            for (String step : new String[] {"pick 7,3, pick 7,5, copy, paste 7,3: 7,5",
+                "escape, pick 7,5, copy, paste 7,5: 7,5", "escape, pick 7,5, cut, paste 9,6: 9,6", "paste 10,8: 9,6",
+                "undo, undo, undo, undo, undo, escape: 7,5"})
+            {
+                play(editor, step.split(": ")[0].split(", "));
+                assertEquals(theCaptionOf(at), step.split(": ")[1], "the caption after " + step);
+            }
 
             for (String steps : new String[] {"copy 7,3, paste 7,3", "pick 7,3, pick 8,3, copy, paste 7,3, escape",
                 "shiftDown 0,1, copy 7,4, undo, paste 7,3"})
@@ -1564,40 +1574,6 @@ public class testTheTrackEditorByHand
         }
     }
 
-    /**
-     * A blank square keeps its caption when a group copied with it is pasted back on itself (OB-643), and a caption's
-     * blank square cut alone goes along with its first paste only, the second being a copy (OB-642).
-     *
-     * MUTATION: `keepsItsOwn` answers `wasCut` for an empty square, and the first part fails; the cut is not spent, and
-     * the last fails.
-     */
-    @Test
-    public void testABlankSquareKeepsItsCaption() throws Exception
-    {
-        LayoutEditor editor = open();
-
-        try
-        {
-            setCaption(new TileKey(PAGE, 7, 5), new TileKey(PAGE, 7, 3));
-
-            for (String steps : new String[] {"pick 7,3, pick 7,5, copy, paste 7,3", "escape, pick 7,5, copy, paste 7,5"})
-            {
-                play(editor, steps.split(", "));
-                assertEquals(theCaptionOf(7, 3), new TileKey(PAGE, 7, 5), "the caption after " + steps);
-            }
-
-            play(editor, "escape", "pick 7,5", "cut", "paste 9,6");
-            assertEquals(theCaptionOf(7, 3), new TileKey(PAGE, 9, 6), "the caption cut and pasted");
-
-            play(editor, "paste 10,8");
-            assertEquals(theCaptionOf(7, 3), new TileKey(PAGE, 9, 6), "the caption after a second paste");
-        }
-        finally
-        {
-            discard(editor);
-        }
-    }
-
     /** The picked squares, as the editor holds them. */
     private static String picked(LayoutEditor editor)
     {
@@ -1605,21 +1581,12 @@ public class testTheTrackEditorByHand
             .map(at -> at.getX() + "," + at.getY()).sorted().collect(java.util.stream.Collectors.toList()).toString());
     }
 
-    /** The square a station's caption is on, or null. */
-    private static TileKey theCaptionOf(int x, int y)
+    /** Where a station's caption is, or null. */
+    private static String theCaptionOf(TileKey station)
     {
         return Components.onTheEventThread(() -> ui.getAutonomySession().getStore().getCaptions().entrySet().stream()
-            .filter(e -> new TileKey(PAGE, x, y).equals(e.getValue())).map(e -> e.getKey()).findFirst().orElse(null));
-    }
-
-    private static void setCaption(TileKey at, TileKey station)
-    {
-        Components.onTheEventThread(() ->
-        {
-            ui.getAutonomySession().getStore().setCaption(at, station);
-
-            return null;
-        });
+            .filter(e -> station.equals(e.getValue())).map(e -> e.getKey().getX() + "," + e.getKey().getY()).findFirst()
+            .orElse(null));
     }
 
     /** Every piece on the page as its type and address, sorted. */
@@ -1636,11 +1603,11 @@ public class testTheTrackEditorByHand
             .filter(k -> name.equals(ui.getAutonomySession().getStore().getPointName(k))).findFirst().orElse(null));
     }
 
-    private static void setLength(TileKey at, int length)
+    private static void inTheSetup(java.util.function.Consumer<AutonomyCompanionStore> change)
     {
         Components.onTheEventThread(() ->
         {
-            ui.getAutonomySession().getStore().setTileLength(at, length);
+            change.accept(ui.getAutonomySession().getStore());
 
             return null;
         });

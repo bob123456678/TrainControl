@@ -456,8 +456,8 @@ final class LayoutEditorSelection
             this.editor.undoOps.moved(moves == null ? Collections.emptyMap() : moves);
 
             // Blank squares alone are never full, so their second paste is made a copy here
-            this.editor.clipboardWasCut &= moves == null || moves.isEmpty()
-                || !this.editor.clipboardCutHadTiles.isEmpty();
+            if (moves != null && !moves.isEmpty() && this.editor.clipboardCutHadTiles.isEmpty())
+                this.editor.clipboardWasCut = false;
 
             // What was just pasted becomes the selection, so it can be nudged into place
             this.editor.selection.clear();
