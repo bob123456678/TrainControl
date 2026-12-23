@@ -15734,7 +15734,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         // asks.
         String was = Preference.CENTRAL_STATION_IP.text();
 
-        Object typed = JOptionPane.showInputDialog(this, I18n.t("ui.main.promptCentralStationAddress"),
+        Object typed = JOptionPane.showInputDialog(this,
+            new Object[] {I18n.t("ui.main.promptCentralStationAddress"), Startup.whereTheAddressIs()},
             I18n.t("ui.main.titleChangeCentralStationAddress"), JOptionPane.QUESTION_MESSAGE, null, null, was);
 
         if (typed == null || typed.toString().trim().equals(was)) return;
@@ -16634,7 +16635,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                     {
                         javax.swing.SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(
                             stillShowing(asked),
-                            I18n.t("autolayout.ui.infoPleaseAddLocomotivesToGraph")
+                            I18n.t(this.model.getLocomotives().isEmpty() ? "error.noLocs"
+                                : "autolayout.ui.infoPleaseAddLocomotivesToGraph")
                         ));
                         return;
                     }

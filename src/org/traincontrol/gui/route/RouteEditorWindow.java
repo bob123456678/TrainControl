@@ -16,6 +16,7 @@ import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -257,7 +258,6 @@ public class RouteEditorWindow extends JFrame
         setMinimumSize(new Dimension(width, height));
         setSize(packed.width, Math.max(packed.height, height));
         setLocationRelativeTo(parent == null ? null : parent.frame());
-    }
 
         java.awt.GraphicsConfiguration screen =
             (parent == null || parent.frame() == null ? this : parent.frame()).getGraphicsConfiguration();
@@ -275,6 +275,7 @@ public class RouteEditorWindow extends JFrame
         setSize(getWidth(), Math.min(getHeight(), room));
         setLocation(Math.max(left, Math.min(getX(), screen.x + screen.width - taskbar.right - getWidth())),
             Math.max(top, Math.min(getY(), top + room - getHeight())));
+    }
 
     /** The least height at which each table's viewport shows a whole row. */
     private int tallEnoughForARowInEachTable(int width)
@@ -2369,7 +2370,8 @@ public class RouteEditorWindow extends JFrame
 
             if (!entry.isEditable()) continue;
 
-            for (String problem : problemsWith(entry.getRow()))
+            for (String problem : CommandTable.hasNoAddressYet(entry.getRow())
+                ? Collections.singletonList(I18n.t("route.ui.frameNoAddressYet")) : problemsWith(entry.getRow()))
             {
                 wrong.add(I18n.f("route.ui.frameRowNumberIsWrong", String.valueOf(at + 1), problem));
             }

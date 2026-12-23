@@ -164,7 +164,7 @@ public final class EditorWindows
 
     public String whyLayoutCannotBeEdited()
     {
-        if (!isLayoutLoaded()) return "layout.ui.errorNoLayoutLoaded";
+        if (!isLayoutLoaded()) return "layout.ui.tooltipNoDiagramYet";
 
         if (!ui.isLocalLayout()) return "layout.ui.errorEditingOnlySupportedForLocalFiles";
 
