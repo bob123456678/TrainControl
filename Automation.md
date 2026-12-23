@@ -1,6 +1,6 @@
 # The autonomy editor: a user guide
 
-> **This guide is for TrainControl v3.0.0 and newer.** In v2.8.2 and older, autonomy was a graph built in the Autonomy tab or written in JSON: see **[the guide for those versions](AutomationAPI.md)**. That guide also covers driving TrainControl from Java, which works in every version.
+> **This guide is for TrainControl v3.0.0 and newer.** In v2.8.2 and older, autonomy was a graph built in the Autonomy tab or written in JSON: see **[the guide for those versions](AutomationAPI.md#autonomy-in-v282-and-older)**. To control trains from your own Java program, see **[the Java API](AutomationAPI.md#the-java-api)**.
 
 This guide takes you from a track diagram with nothing set up on it to a layout that runs trains on its own. You do all of it in the **autonomy editor**, on the track diagram itself. There are no files to write.
 
