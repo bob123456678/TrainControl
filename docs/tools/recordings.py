@@ -61,10 +61,22 @@ VARIES = [(re.compile(a), b) for a, b in (
     (r"(?<=<tmp>\\\\)(tc-sandbox-\w*?|tmp)[\w#]+", r"\1#"),
     # a setting's key ends in a hash of the checkout's folder
     (r"(?<=[A-Za-z])(?=[0-9a-f]*\d)[0-9a-f]{10}\b", "<folder>"),
+    # a second backup in the same second
+    (r"(<time>-TrainControl)-\d+", r"\1"),
+    # a stack trace's frames outside the program: tests, helpers and their lines move
+    (r"\\n(?!org\.traincontrol\.)[\w$.<>]+\((?:\w+\.java:\d+|Native Method|Unknown Source)\)", ""),
+    (r"\.java:\d+", ".java"),
     (r"\b127\.\d+\.\d+\.\d+\b", "<local>"))]
 
 
+CUT = re.compile(r"[^.]{0,160} \.\.\.\d+ characters, [0-9a-f]{10}")
+
+
 def tidy(text, day):
+    # Of a cut text with a stack trace in it only the start is comparable: the rest is a hash over line numbers
+    if CUT.search(text) and ".java:" in text:
+        text = CUT.sub("...", text)
+
     for a, b in VARIES:
         text = a.sub(b, text)
 
