@@ -255,13 +255,13 @@ def judge(bases, new, moves=()):
             for n in old_names:
                 b.pop(n, None)
 
-        result.append((" + ".join(old_names), " + ".join(new_names)) + verdict(before, after, len(bases)))
+        result.append((" + ".join(old_names), " + ".join(new_names)) + verdict(before, after))
 
     for name in sorted(set().union(*bases)):
         olds = [b[name] for b in bases if name in b]
 
         if name in new:
-            result.append((name, name) + verdict(olds, new.pop(name), len(bases)))
+            result.append((name, name) + verdict(olds, new.pop(name)))
         elif len(olds) < len(bases):
             result.append((name, "", "varies", ["not in every baseline either"]))
         else:
@@ -273,7 +273,10 @@ def judge(bases, new, moves=()):
     return result
 
 
-def verdict(olds, now, runs):
+def verdict(olds, now):
+    # A baseline that failed by chance stops early and must excuse nothing
+    olds = [o for o in olds if o.status == "PASS"] or olds
+
     if all((o.status, o.why, o.seq, o.guards) == (olds[0].status, olds[0].why, olds[0].seq, olds[0].guards) for o in olds):
         return against(olds[0], now)
 
