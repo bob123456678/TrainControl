@@ -590,6 +590,7 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
         locomotiveTab.refreshPicture();
         functionsTab.setBlocked(blocked);
         functionsTab.refresh();
+        if (multiUnitTab.members != null) multiUnitTab.members.refreshNames();
 
         // The strip takes its room from the tabs, laid out first so the least height counts it at once: the window is
         // not resized under the operator unless it is at its least
@@ -793,7 +794,10 @@ public class LocomotiveSettingsWindow extends javax.swing.JFrame
             return false;
         }
 
-        // Nor a member the Save leaves at the typed address and decoder (the sharers): a consist on one address
+        // Nor a member the Save leaves at the typed address and decoder (the sharers, by their names now): a consist on
+        // one address
+        if (identity || members) locomotiveTab.warnAboutTheSameAddress();
+
         for (String member : (members ? multiUnitTab.chosen() : loc.getLinkedLocomotiveNames()).keySet())
         {
             if (sharers.contains(member))

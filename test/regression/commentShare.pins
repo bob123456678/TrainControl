@@ -88,7 +88,7 @@ src/org/traincontrol/gui/locomotive/LocomotiveFunctionsTab.java	-	6
 src/org/traincontrol/gui/locomotive/LocomotiveNotesPanel.java	-	6
 src/org/traincontrol/gui/locomotive/LocomotiveEditRule.java	378	0
 src/org/traincontrol/gui/locomotive/LocomotiveSettingsWindow.java	-	8
-src/org/traincontrol/gui/locomotive/MultiUnitPanel.java	-	3
+src/org/traincontrol/gui/locomotive/MultiUnitPanel.java	-	2
 src/org/traincontrol/gui/autonomy/ReturnHomeController.java	309	1
 src/org/traincontrol/gui/HoverTooltips.java	260	0
 src/org/traincontrol/gui/route/CommandTable.java	-	4

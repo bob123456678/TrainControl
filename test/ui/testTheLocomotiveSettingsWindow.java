@@ -2781,6 +2781,136 @@ public class testTheLocomotiveSettingsWindow
     }
 
     /**
+     * A member an import renames while the head's Multi-Unit tab is open: the list shows the new name, ticked and at its
+     * percent, nothing counts as unsaved, and a Save of another change keeps it in the multi-unit (OB-645).  The Sync's
+     * rename redraws through the same `refreshAfterEdit`.
+     *
+     * MUTATION: in `LocomotiveSettingsWindow.refresh`, leave out `refreshNames`, or in `MultiUnitPanel.chosen` take the
+     * names from the rows' tooltips as they opened.
+     */
+    @Test(timeOut = 120000)
+    public void testAMemberRenamedWhileTheTabIsOpenStaysInTheMultiUnit() throws Exception
+    {
+        assertEquals(loc.setLinkedLocomotives(java.util.Collections.singletonMap(OTHER, 0.5)), 1,
+            "precondition: the consist was not made");
+        open(3);
+
+        String[] lines = model.exportLocsToCSV().split("\r?\n");
+        String row = Arrays.stream(lines).filter(l -> l.contains(OTHER)).findFirst().get().replace(OTHER, "LS renamed");
+        java.io.File file = java.io.File.createTempFile("tc-member", ".csv");
+
+        java.nio.file.Files.write(file.toPath(), (lines[0] + "\n" + row + "\n")
+            .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+
+        try (Answering answering = Answering.start(message -> Answering.pressAt(0)).choosing(file))
+        {
+            JMenuItem door = (JMenuItem) field("importLocsFromCSVMenuItem");
+
+            javax.swing.SwingUtilities.invokeLater(door::doClick);
+
+            assertTrue(Components.waitFor(() -> other.getName().equals("LS renamed"), WAIT),
+                "precondition: the import did not rename the member: " + answering.asked());
+            assertTrue(answering.awaitAsked(2, WAIT), "precondition: the import did not finish: " + answering.asked());
+            Components.settle();
+        }
+        finally
+        {
+            file.delete();
+        }
+
+        List<String> shown = Components.onTheEventThread(() -> Components.all(SettingsWindow.showing().getContentPane(),
+            javax.swing.JCheckBox.class, b -> b.isShowing() && b.isSelected()).stream()
+            .map(b -> b.getText() + "/" + b.getToolTipText()).collect(java.util.stream.Collectors.toList()));
+        boolean lit = Components.onTheEventThread(SettingsWindow.save()::isEnabled);
+
+        SettingsWindow.tickMember(THIRD);
+        SettingsWindow.press(SettingsWindow.save());
+
+        assertTrue(Components.waitFor(() -> loc.getLinkedLocomotiveNames().containsKey(THIRD), WAIT),
+            "precondition: Save did not make " + THIRD + " a member");
+        assertEquals(loc.getLinkedLocomotiveNames().get("LS renamed"), 0.5, "the renamed member left the multi-unit: "
+            + loc.getLinkedLocomotiveNames());
+        assertEquals(shown, Arrays.asList("LS renamed/LS renamed"), "the ticked rows after the import");
+        assertEquals(lit, false, "Save lit up though nothing was changed in the window");
+    }
+
+    /**
+     * A member at the address typed is still refused by Save after it is renamed, with or without another tick changed:
+     * the sentence has its name now, and nothing is written (OB-645).
+     *
+     * MUTATION: in `LocomotiveSettingsWindow.write`, leave out `warnAboutTheSameAddress`.
+     */
+    @Test(timeOut = 120000)
+    public void testAMemberAtTheTypedAddressIsRefusedAfterItsRename() throws Exception
+    {
+        assertEquals(loc.setLinkedLocomotives(java.util.Collections.singletonMap(OTHER, 0.5)), 1,
+            "precondition: the consist was not made");
+        open(0);
+
+        SettingsWindow.type("settings.address", String.valueOf(other.getAddress()));
+
+        assertTrue(Components.onTheEventThread(() -> model.renameLoc(OTHER, "LS renamed")), "precondition: not renamed");
+        assertEquals(saveAndAnswer(), Arrays.asList(I18n.f("loc.errorLinkSameAddress", NAME, "LS renamed")),
+            "Save with no tick changed");
+
+        SettingsWindow.tickMember(THIRD);
+
+        assertTrue(Components.onTheEventThread(() -> model.renameLoc("LS renamed", "LS elsewhere")), "precondition: not renamed");
+        assertEquals(saveAndAnswer(), Arrays.asList(I18n.f("loc.errorLinkSameAddress", NAME, "LS elsewhere")),
+            "Save with another member ticked");
+
+        assertEquals(loc.getAddress(), 3401, "the refused Save wrote the address");
+        assertEquals(loc.getLinkedLocomotiveNames(), java.util.Collections.singletonMap("LS elsewhere", 0.5),
+            "the refused Save changed the members");
+    }
+
+    /**
+     * A member deleted while the Multi-Unit tab is open, another renamed onto its name as the Sync does: the list has
+     * the one that is left, nothing counts as unsaved, and Save writes that one's own number (OB-645).
+     *
+     * MUTATION: in `MultiUnitPanel`, leave `stillThere` out of `refreshNames`, `ticked` or `isDirty`.
+     */
+    @Test(timeOut = 120000)
+    public void testAMemberDeletedWhileTheTabIsOpenLeavesTheList() throws Exception
+    {
+        java.util.Map<String, Double> both = new java.util.HashMap<>();
+
+        both.put(OTHER, 0.5);
+        both.put(THIRD, 0.8);
+
+        assertEquals(loc.setLinkedLocomotives(both), 2, "precondition: the consist was not made");
+        open(3);
+
+        Components.onTheEventThread(() ->
+        {
+            model.deleteLoc(THIRD);
+            model.renameLoc(OTHER, THIRD);
+            SettingsWindow.showing().refresh();
+
+            return null;
+        });
+
+        List<javax.swing.JCheckBox> ticked = Components.all(SettingsWindow.showing().getContentPane(),
+            javax.swing.JCheckBox.class, b -> b.isShowing() && b.isSelected());
+
+        assertEquals(Components.onTheEventThread(() -> ticked.stream().map(AbstractButton::getText)
+            .collect(java.util.stream.Collectors.toList())), Arrays.asList(THIRD), "the ticked rows");
+        assertFalse(Components.onTheEventThread(SettingsWindow.save()::isEnabled),
+            "Save lit up though nothing was changed in the window");
+
+        Components.onTheEventThread(() ->
+        {
+            Components.find(ticked.get(0).getParent(), javax.swing.JSlider.class, s -> true).setValue(60);
+
+            return null;
+        });
+        SettingsWindow.press(SettingsWindow.save());
+
+        assertTrue(Components.waitFor(() -> SettingsWindow.showing() == null, WAIT), "Save did not go through");
+        assertEquals(loc.getLinkedLocomotiveNames(), java.util.Collections.singletonMap(THIRD, 0.6), "the members after Save");
+    }
+
+    /**
      * A station multi-unit's read-only list shows a member whose rename was answered No as ticked, at the station's
      * percent and reversed as the station has it.
      *
