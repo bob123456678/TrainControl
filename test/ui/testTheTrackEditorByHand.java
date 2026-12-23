@@ -1574,6 +1574,75 @@ public class testTheTrackEditorByHand
         }
     }
 
+    /**
+     * Cut or Copy of blank squares, under the pointer or picked, by key or menu, and then Paste on a blank square or on a
+     * piece: no error, no step to undo, and every piece where it was, also with another piece held before (OB-667).
+     * Blank squares cut among pieces still blank what they land on.
+     *
+     * MUTATION: take the check of `lastComponent` out of `LayoutEditor.executeTool`, and the rows without a pick fail;
+     * take the one of blank squares out of `copySelection`, and the others do.
+     */
+    @Test
+    public void testCuttingABlankSquareLeavesNothingToPaste() throws Exception
+    {
+        final List<String> faults = new java.util.ArrayList<>();
+        LayoutEditor editor = open();
+
+        // An error in the menu's Paste comes up in a window; one from a key fails the step itself
+        try (Answering answering = Answering.start(message -> null))
+        {
+            final java.util.Map<String, Integer> all = headings(editor.getMarklinLayout());
+
+            for (String blank : new String[] {"cut 12,9", "copy 12,9", "cut 7,3, cut 12,9", "pick 7,3, copy, pick 7,3, cut 12,9",
+                "pick 12,9, cut", "pick 12,9, copy", "pick 12,9, menu ui.cut", "pick 12,9, menu ui.copy",
+                "cut 7,3, pick 12,9, pick 13,9, cut"})
+            {
+                for (String on : new String[] {"paste 13,8", "paste 8,3", "menu ui.paste", "click 13,8"})
+                {
+                    try
+                    {
+                        for (String step : (blank + ", " + on).split(", "))
+                        {
+                            if (step.equals("menu ui.paste"))
+                            {
+                                if (enabled(editor, 8, 3, I18n.t("ui.paste"))) choose(editor, 8, 3, I18n.t("ui.paste"));
+                            }
+                            else if (step.startsWith("menu")) chooseIn(editor, 8, 3, selectionMenu(editor),
+                                I18n.t(step.substring(5)));
+                            else play(editor, step);
+                        }
+                    }
+                    catch (Exception | Error e)
+                    {
+                        faults.add(blank + ", " + on + ": " + e);
+                    }
+
+                    Components.settle();
+
+                    if (editor.canUndo()) faults.add(blank + ", " + on + ": a step to undo");
+                    if (!headings(editor.getMarklinLayout()).equals(all)) faults.add(blank + ", " + on + ": the track changed");
+
+                    while (editor.canUndo()) play(editor, "undo");
+                    Components.onTheEventThread(() ->
+                    {
+                        editor.clearSelection();
+                        return Reflect.call(LayoutEditor.class, editor, "resetClipboard");
+                    });
+                }
+            }
+
+            assertEquals(String.join("\n", faults), "", "Cut or Copy of blank squares, then Paste");
+            assertEquals(answering.asked(), java.util.Collections.emptyList(), "Paste brought up an error");
+
+            play(editor, "pick 7,3", "pick 7,4", "cut", "paste 8,2");
+            assertNull(editor.getMarklinLayout().getComponent(8, 3), "a blank square cut among pieces was not pasted");
+        }
+        finally
+        {
+            discard(editor);
+        }
+    }
+
     /** The picked squares, as the editor holds them. */
     private static String picked(LayoutEditor editor)
     {

@@ -275,6 +275,17 @@ final class LayoutEditorSelection
             return false;
         }
 
+        // Blank squares are worth taking only with a station's caption on one (OB-667)
+        if (taken.stream().allMatch(tile -> tile.component == null))
+        {
+            AutonomySession autonomy = this.editor.parent.getAutonomySession();
+            if (autonomy == null || Collections.disjoint(origins,
+                autonomy.captions().captionsOnPage(this.editor.layout.getName()).keySet()))
+            {
+                this.editor.resetClipboard();
+                return false;
+            }
+        }
         this.editor.groupClipboard = taken;
         this.editor.clipboardOrigins = origins;
         this.editor.clipboardCutSquares = null;

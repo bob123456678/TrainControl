@@ -2170,8 +2170,14 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
      */
     synchronized public void executeTool(LayoutLabel label)
     {
-        this.snapshotLayout();
+        // Control+X or Control+C over a blank square picked nothing up (OB-667)
+        if (this.lastComponent == null)
+        {
+            this.resetClipboard();
+            return;
+        }
 
+        this.snapshotLayout();
         this.selectionOps.execCopy(label, toolFlag == tool.MOVE);
         
         // Tile is on the main diagram- update borders
