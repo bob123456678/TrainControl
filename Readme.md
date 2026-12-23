@@ -526,6 +526,8 @@ Tab icons provided by Freepik.
             - Fixed a bug where the track diagram jumped to another page when you synced after adding or removing one.
             - Fixed a bug where files of the sample layout were added to an existing layout when you chose its folder for `Create New Layout...` in the `Layouts` menu.
             - Fixed a bug where you were asked again about changes you had discarded when you closed the track diagram editor while another page was opening.
+            - Fixed a bug where track directions and station settings changed, and trains were taken off the railway, when you canceled or discarded an edit that moved track in the track diagram editor.
+            - Fixed a bug where elements TrainControl does not know were saved one square off when you had undone a shift in the track diagram editor.
 * v3.1.7 [12/09/2026]
     - New Features
         - Autonomy
