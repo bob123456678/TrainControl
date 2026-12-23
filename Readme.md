@@ -508,6 +508,8 @@ Tab icons provided by Freepik.
             - Fixed a bug where the `Timetable` tab kept the previous configuration's entries when you loaded another configuration or chose `Stop Using Autonomy`.
             - Fixed a bug where a train you had cut was forgotten, and Control+V placed the selected locomotive instead, when you pressed Control+X again, or Delete, over an empty station on the track diagram.
             - Fixed a bug where `Toggle specified routes` switched when you right-clicked it, or pressed it and moved the mouse away, in the autonomy settings.
+            - Fixed a bug where clicks on the track diagram's sensors did nothing when the question about where a train's tail is was left open and its window was closed, the train was moved or autonomy was stopped.
+            - Fixed a bug where the answer to where a train's tail is was lost when you renamed a station while the question was open on the track diagram.
         - Automation API
             - Fixed a bug where `Execute Timetable`, autonomy or a train sent by hand stopped with an error when a program that uses the Java API deleted a locomotive just as its journey was starting.
             - Fixed a bug where a locomotive deleted by a program that uses the Java API was put back on its starting point, so the saved autonomy setup could not be loaded, when the trains were stopped just as its journey was starting.
