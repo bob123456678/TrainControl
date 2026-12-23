@@ -8,7 +8,6 @@ import java.io.IOException;
 import java.io.InputStream;
 import java.io.OutputStream;
 import java.lang.reflect.InvocationTargetException;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.Paths;
 import java.util.ArrayList;
@@ -204,7 +203,11 @@ public final class LayoutFileActions
         this.ui.getModel().logf("layout.ui.errorFolderHasADiagram", folder);
 
         if (!this.ui.unattended())
-            JOptionPane.showMessageDialog(this.ui.frame(), I18n.f("layout.ui.errorFolderHasADiagram", folder));
+        {
+            Dialogs.option(null, this.ui.frame(), I18n.f("layout.ui.errorFolderHasADiagram", folder),
+                I18n.t("layout.ui.dialogCreateNewTrackDiagram"), JOptionPane.DEFAULT_OPTION,
+                JOptionPane.INFORMATION_MESSAGE, null, null);
+        }
 
         return true;
     }
@@ -401,12 +404,12 @@ public final class LayoutFileActions
 
                     try (InputStream in = zip.getInputStream(entry))
                     {
-                        Files.copy(in, f.toPath());
-                    }
-                    catch (IOException partial)
-                    {
-                        f.delete();
-                        throw partial;
+                        Util.writeAtomically(f, out ->
+                        {
+                            byte[] b = new byte[2048];
+
+                            for (int length; (length = in.read(b)) != -1;) out.write(b, 0, length);
+                        });
                     }
                 }
             }
