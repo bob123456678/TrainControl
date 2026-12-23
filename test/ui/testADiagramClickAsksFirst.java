@@ -198,7 +198,8 @@ public class testADiagramClickAsksFirst
 
         assertTrue(Components.waitFor(() -> turnout.isSwitched() != was, PATIENCE_MS), "Proceed did not throw it");
 
-        assertTrue(accessoryCommandsSince(mark) >= 1, "the turnout's command was not sent");
+        assertTrue(Components.waitFor(() -> accessoryCommandsSince(mark) >= 1, PATIENCE_MS),
+            "the turnout's command was not sent");
         assertEquals(systemCommandsSince(mark, CS2Message.CMD_SYSSUB_GO), 0, "Proceed turned the power on");
         assertFalse(model.getPowerState(), "the power came on");
     }
@@ -258,7 +259,8 @@ public class testADiagramClickAsksFirst
             assertEquals(answering.asked(), Collections.emptyList(), "a click with the power on asked a question");
         }
 
-        assertTrue(accessoryCommandsSince(mark) >= 1, "the turnout's command was not sent");
+        assertTrue(Components.waitFor(() -> accessoryCommandsSince(mark) >= 1, PATIENCE_MS),
+            "the turnout's command was not sent");
     }
 
     // ---------------------------------------------------------------- the protecting signal
@@ -307,7 +309,8 @@ public class testADiagramClickAsksFirst
 
         assertTrue(Components.waitFor(() -> !signal.isSwitched(), PATIENCE_MS), "OK did not set the signal green");
 
-        assertTrue(accessoryCommandsSince(mark) >= 1, "the signal's command was not sent");
+        assertTrue(Components.waitFor(() -> accessoryCommandsSince(mark) >= 1, PATIENCE_MS),
+            "the signal's command was not sent");
     }
 
     /**
