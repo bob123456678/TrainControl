@@ -5433,11 +5433,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 WrappingOptionPaneUI.YES_NO_OPTS[unread.isEmpty() ? 0 : 1]
             );
 
-            proceed = (dialogResult == JOptionPane.YES_OPTION);
+            // Refused only to a Yes: with nobody asked, a layout already there is opened
+            proceed = dialogResult == JOptionPane.YES_OPTION && !this.layoutFileActions.refuseOverALayout(folderName);
         }
-
-        // A first launch opens a layout already there
-        if (proceed && verify && this.layoutFileActions.refuseOverALayout(folderName)) proceed = false;
 
         if (proceed && refuseWhileASyncRuns()) proceed = false;
 

@@ -263,6 +263,24 @@ public class testANewLayoutNeverReplacesOne
         isOpen(missing, SAMPLE_PAGES);
     }
 
+    /**
+     * A later start with no layout folder set and nobody to ask takes the first launch's answer: the layout found is
+     * opened, not refused.
+     *
+     * MUTATION: in `TrainControlUI.createAndApplyEmptyLayout`, ask `refuseOverALayout` whoever answered.
+     */
+    @Test(timeOut = 120000)
+    public void testAStartWithNobodyThereOpensALayoutItFinds() throws Exception
+    {
+        File found = aLayout("found with nobody there");
+        List<String> pages = new ArrayList<>(model.getLayoutList());
+
+        Preference.node().put(Preference.LAYOUT_FOLDER.key, "");
+
+        assertEquals(during(null, 0, () -> ui.createAndApplyEmptyLayout(found.getPath(), true)), new ArrayList<String>());
+        isOpen(found, pages);
+    }
+
     private List<String> firstLaunchIn(File folder) throws Exception
     {
         return during(null, 0, () -> ui.createAndApplyEmptyLayout(folder.getPath(), false));
