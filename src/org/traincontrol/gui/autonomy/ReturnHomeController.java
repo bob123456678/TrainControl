@@ -304,7 +304,14 @@ public final class ReturnHomeController extends SettledQuestion
             return;
         }
 
-        // Both answered here, on the event thread, as neither costs a monitor; only the third question goes to a worker
+        // Not "no trains", which is only what follows from it (OB-680)
+        if (!layout.isValid())
+        {
+            disable(org.traincontrol.gui.RunGates.whyTheRailwayIsInvalid(layout));
+            return;
+        }
+
+        // All answered here, on the event thread, as none costs a monitor; only the last question goes to a worker
         askForReturnHomeTriage(layout);
     }
 

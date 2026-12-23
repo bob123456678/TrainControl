@@ -203,6 +203,13 @@ public final class RunGates
         return null;
     }
 
+    /** What is wrong with a railway its loader refused, each reason without its own "Auto layout error: " (OB-680). */
+    public static String whyTheRailwayIsInvalid(org.traincontrol.automation.Layout railway)
+    {
+        return I18n.f("autolayout.ui.errorLayoutStateInvalidRevalidateJson",
+            railway.getInvalidReason().replace(I18n.f("autolayout.errorGenericWithMessage", ""), ""));
+    }
+
     /**
      * Why no run may start during a setup edit, or null: an editor, Station Settings, or unsaved Autonomy tab typing.
      */

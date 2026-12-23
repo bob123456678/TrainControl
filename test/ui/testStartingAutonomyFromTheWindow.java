@@ -16,6 +16,7 @@ import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
@@ -207,10 +208,55 @@ public class testStartingAutonomyFromTheWindow
         assertTrue(Settle.until(() -> start().isEnabled(), 30000), "Start is not offered again");
 
         assertEquals(said(asked), java.util.Collections.singletonList(
-            I18n.t("autolayout.ui.errorLayoutStateInvalidRevalidateJson")), "Start on an invalid railway did not say so,"
-            + " or said more");
+            I18n.f("autolayout.ui.errorLayoutStateInvalidRevalidateJson", I18n.t("autolayout.noReasonRecorded"))), "Start on"
+            + " an invalid railway did not say so, or said more");
 
         assertFalse(model.getAutoLayout().isAutoRunning(), "autonomy started on an invalid railway");
+    }
+
+    /** A setting the loader refuses, and the reason it gives. */
+    @DataProvider
+    public static Object[][] refusedSettings()
+    {
+        return new Object[][] {{"minDelay", 100000, "autolayout.errorMinDelayRange"},
+            {"defaultLocSpeed", 0, "autolayout.errorDefaultLocSpeedRange"},
+            {"maxLatency", "soon", "autolayout.errorMaxLatencyInvalid"}};
+    }
+
+    /**
+     * A saved setup with a value the loader refuses loads as a railway without trains: Start and Return Home say the
+     * value is why, not that trains are missing (OB-680).
+     *
+     * MUTATION: ask for trains before validity in `startAutonomyActionPerformed`; leave the reason's "Auto layout error:"
+     * in `RunGates.whyTheRailwayIsInvalid`; or drop the validity check of `ReturnHomeController.refreshReturnHomeButton`.
+     */
+    @Test(dataProvider = "refusedSettings")
+    public void testARefusedSetupSaysWhichValueIsWrong(String setting, Object value, String reason) throws Exception
+    {
+        Components.onTheEventThread(() ->
+        {
+            session.fold().setGlobal(setting, value);
+            ui.getAutonomyViewerPanel().load(ui.getActiveDiagramConfiguration(), false, false);
+
+            return null;
+        });
+        Components.settle();
+
+        assertFalse(model.getAutoLayout().isValid(), "precondition: the loader takes " + setting + " " + value);
+
+        String why = I18n.f("autolayout.ui.errorLayoutStateInvalidRevalidateJson",
+            I18n.t(reason).replace(I18n.f("autolayout.errorGenericWithMessage", ""), ""));
+
+        assertEquals(said(press(start(), message -> null, 1)), java.util.Collections.singletonList(why),
+            "Start over a refused " + setting + " did not say so, or said more");
+        assertTrue(Settle.until(() -> start().isEnabled(), 30000), "Start is not offered again");
+
+        assertTrue((Boolean) Reflect.method(TrainControlUI.class, "awaitReturnHomeTriage", long.class).invoke(ui, 30000L),
+            "precondition: the Return Home triage did not settle");
+        Components.settle();
+
+        List<String> log = logged(() -> control(KeyEvent.VK_H, message -> null));
+        assertTrue(log.contains(why), "Control+H over a refused " + setting + " did not say so: " + log);
     }
 
     /**
