@@ -2,6 +2,7 @@ package org.traincontrol.gui.widgets;
 
 import java.io.File;
 import java.io.IOException;
+import java.nio.file.InvalidPathException;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -12,8 +13,10 @@ import java.util.Set;
 import java.util.concurrent.FutureTask;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.Icon;
+import javax.swing.JOptionPane;
 import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.filechooser.FileSystemView;
+import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.util.I18n;
 
 /**
@@ -79,6 +82,25 @@ public class QuickFileChooser extends javax.swing.JFileChooser
     public void setCurrentDirectory(File dir)
     {
         super.setCurrentDirectory(theShellsFolder(dir));
+    }
+
+    /** A Save under a name Windows cannot hold says so and leaves the chooser up, whichever export opened it (OB-648). */
+    @Override
+    public void approveSelection()
+    {
+        try
+        {
+            if (getDialogType() == SAVE_DIALOG && getSelectedFile() != null) getSelectedFile().toPath();
+        }
+        catch (InvalidPathException e)
+        {
+            Dialogs.option(this, this, I18n.f("ui.errorFileNameNotAllowed", getSelectedFile().getName()),
+                getUI().getDialogTitle(this), JOptionPane.DEFAULT_OPTION, JOptionPane.INFORMATION_MESSAGE, null, null);
+
+            return;
+        }
+
+        super.approveSelection();
     }
 
     /**
