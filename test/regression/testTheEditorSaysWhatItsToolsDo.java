@@ -613,18 +613,15 @@ public class testTheEditorSaysWhatItsToolsDo
         });
     }
 
+    /** What the banner says, from its document: getText() would write an apostrophe as an entity. */
     private static String bannerSays(org.traincontrol.gui.autonomy.AutonomyBanner banner) throws Exception
     {
         return support.Components.onTheEventThread(() ->
         {
-            try
-            {
-                return plain(((javax.swing.JEditorPane) Reflect.get(banner.getClass(), banner, "message")).getText());
-            }
-            catch (ReflectiveOperationException cannot)
-            {
-                throw new AssertionError(cannot);
-            }
+            javax.swing.text.Document said = ((javax.swing.JEditorPane) Reflect.get(banner.getClass(), banner,
+                "message")).getDocument();
+
+            return plain(said.getText(0, said.getLength()));
         });
     }
 
