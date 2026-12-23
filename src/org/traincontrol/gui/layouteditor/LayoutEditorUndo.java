@@ -58,13 +58,6 @@ final class LayoutEditorUndo
 
         autonomy.edits().restorePage(this.editor.layout.getName(), captions);
 
-        // And nothing outside the page: a snapshot taken before a shrink holds captions on the row and column the shrink
-        // removed, and undo does not give those back (the page SIZE is not part of an undo entry).  Restored blind, the
-        // name would return to a square that no longer exists: present, never drawn, with nowhere to click to remove
-        // it.  A caption outside the page is never valid, so it is enforced here rather than by teaching undo about page
-        // size, which would change what an undo entry is on the path every edit goes through.
-        forgetCaptionsOutsideThePage();
-
         // Straight to disk, as the move itself is (see rememberAutonomy): an undo that only reached memory would be
         // forgotten by the reset after the next edit, and the thing it undid would come back.  The answer is read, as
         // rememberAutonomy reads it: disk is authoritative after the session rebuild, so a failed write would make the
@@ -73,38 +66,6 @@ final class LayoutEditorUndo
         {
             this.editor.parent.getModel().logf(java.util.logging.Level.SEVERE, "autosetup.log.saveFailedAfterUndo");
         }
-    }
-
-    /**
-     * Drops any caption whose square is off the page.
-     *
-     * Reuses the sweep the shrink itself does, widened from the edge to everything beyond it: after a
-     * shrink and an undo, a caption can sit anywhere outside the current bounds, not only on the row
-     * that was trimmed.
-     */
-    private void forgetCaptionsOutsideThePage()
-    {
-        AutonomySession autonomy = this.editor.parent.getAutonomySession();
-
-        if (autonomy == null) return;
-
-        List<TileGraph.TileKey> gone = new ArrayList<>();
-
-        for (TileGraph.TileKey tile
-            : autonomy.captions().captionsOnPage(this.editor.layout.getName()).keySet())
-        {
-            if (tile.getX() >= this.editor.layout.getSx() || tile.getY() >= this.editor.layout.getSy()
-                || tile.getX() < 0 || tile.getY() < 0)
-            {
-                gone.add(tile);
-            }
-        }
-
-        boolean changed = false;
-
-        for (TileGraph.TileKey tile : gone) changed |= autonomy.captions().forgetCaptionsAt(tile);
-
-        if (changed) this.editor.rememberAutonomy(autonomy);
     }
 
     boolean canUndo()
@@ -120,10 +81,11 @@ final class LayoutEditorUndo
     /** Whether an unsaved edit is past undoing: with nothing left to undo, the page is not as on disk (OB-664). */
     boolean stepLetGo = false;
 
-    /** A page before or after an edit, and the squares that edit moved, old to new. */
+    /** A page before or after an edit, with its size, and the squares that edit moved, old to new. */
     static final class Step
     {
         final List<LayoutDiagramComponent> page = new ArrayList<>();
+        private int columns, rows;
         private Map<TileGraph.TileKey, TileGraph.TileKey> moved = Collections.emptyMap();
     }
 
@@ -149,6 +111,8 @@ final class LayoutEditorUndo
     {
         Step history = new Step();
         history.moved = moved;
+        history.columns = this.editor.layout.getSx();
+        history.rows = this.editor.layout.getSy();
         for (LayoutDiagramComponent lc : this.editor.layout.getAll())
         {
             try
@@ -265,6 +229,8 @@ final class LayoutEditorUndo
         {
             this.editor.layout.addComponent(null, lc.getX(), lc.getY());
         }
+
+        this.editor.layout.resize(history.columns, history.rows);
 
         for (LayoutDiagramComponent lc : history.page) this.editor.layout.addComponent(lc, lc.getX(), lc.getY());
 

@@ -143,8 +143,10 @@ final class LayoutEditorSelection
         if (this.editor.toolFlag == LayoutEditor.tool.MOVE && !samePiece(this.editor.lastComponent,
             this.editor.layout.getComponent(this.editor.lastX, this.editor.lastY))) this.editor.toolFlag = null;
 
+        // Also where an undo made the page smaller than what is picked
         if (this.editor.selection.all().stream().map(at -> square(at.getX(), at.getY()))
-            .anyMatch(at -> moves.containsKey(at) || moves.containsValue(at))) this.editor.selection.clear();
+            .anyMatch(at -> moves.containsKey(at) || moves.containsValue(at)) || !this.editor.selection.fitsAfterMove(0, 0,
+                this.editor.layout.getSx(), this.editor.layout.getSy())) this.editor.selection.clear();
 
         if (this.editor.clipboardOrigins != null) this.editor.clipboardOrigins.replaceAll(now);
         this.editor.clipboardCutSquares = followed(this.editor.clipboardCutSquares, now);

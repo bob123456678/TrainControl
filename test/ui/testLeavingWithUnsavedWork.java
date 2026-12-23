@@ -1474,7 +1474,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
             final java.util.Set<String> parts = new java.util.TreeSet<>();
 
             shared.toMap().forEach((key, part) -> parts.add(key + "=" + (part instanceof Map ? new java.util.TreeMap<>((Map<?, ?>) part)
-                : part)));
+                : part instanceof List ? new java.util.TreeSet<>((List<?>) part) : part)));
             for (String key : points.keySet()) if (points.getJSONObject(key).length() > 0) parts.add(key + "=" + points.get(key));
             ui.whereTheTrainsAre().forEach((train, at) -> parts.add(train + " on " + (at == null ? null : at[3])));
 
@@ -1641,6 +1641,70 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     {
         return new String(java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8)
             .replace("\r", "");
+    }
+
+    /**
+     * The last row and column deleted, the page made smaller, and both undone: nothing is asked on any way out, and the
+     * page file and the whole setup are as they were on disk, with the caption that stood in that column (OB-670).
+     *
+     * MUTATION: leave `resize` out of `LayoutEditorUndo.show`.
+     */
+    @Test(timeOut = 200000)
+    public void testASmallerPageUndoneLeavesNothingBehind() throws Exception
+    {
+        final AutonomySession session = ui.getAutonomySession();
+        final TileKey held = aTrainStands(session);
+        final int right = model.getLayout(MAIN).getSx() - 1;
+        int blank = 0;
+
+        while (model.getLayout(MAIN).getComponent(right, blank) != null) blank++;
+
+        final TileKey caption = new TileKey(MAIN, right, blank);
+        SwingUtilities.invokeAndWait(() -> { session.getStore().setCaption(caption, held); session.saveQuietly(); });
+
+        final String page = textOf(pageFile(MAIN));
+        java.util.Set<String> setup = null;
+
+        // The first round edits nothing: the setup is then as any visit leaves it
+        for (String way : new String[] {"untouched switch", "switch", "Cancel", "exit"})
+        {
+            final Watched editor = editPage(MAIN, false);
+
+            if (setup != null) SwingUtilities.invokeAndWait(() ->
+            {
+                editor.window.selectRow(editor.window.getMarklinLayout().getSy() - 1);
+                editor.window.selectColumn(right);
+                editor.window.deleteSelection();
+                editor.window.shrinkEdges();
+            });
+            Components.settle();
+            if (setup != null) assertEquals(editor.window.getMarklinLayout().getSx(), right, "precondition: the page is no smaller");
+
+            while (Components.onTheEventThread(editor.window::canUndo)) SwingUtilities.invokeAndWait(editor.window::undo);
+
+            try (Answering answering = Answering.start(message -> null))
+            {
+                if (way.endsWith("switch"))
+                {
+                    SwingUtilities.invokeAndWait(() -> leaveForAnotherPage(editor));
+                    assertTrue(Components.waitFor(() -> editor.shows(anotherPage()), 15000), "the other page did not open");
+                }
+
+                if (way.equals("exit")) assertEquals(exitingWith(() -> { closeTheMainWindow(); return null; }).exits(),
+                    Collections.singletonList(0), "TrainControl did not close: " + answering.asked());
+                else support.WindowRailway.closeEditor(ui, editor.window);
+
+                assertEquals(answering.asked(), Collections.emptyList(), "asked with everything undone: " + way);
+            }
+
+            final AutonomySession disk = new AutonomySession(sandbox.getFolder());
+
+            disk.open(support.LayoutSandbox.wiredPages(model));
+            assertEquals(textOf(pageFile(MAIN)), page, "the page file after " + way);
+            assertEquals(disk.getStore().getCaptions().get(caption), held, "the caption on disk after " + way);
+            if (setup != null) assertEquals(setupAndTrains(), setup, "the setup after " + way);
+            setup = setupAndTrains();
+        }
     }
 
     /**

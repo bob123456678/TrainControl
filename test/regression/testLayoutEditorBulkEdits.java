@@ -279,11 +279,11 @@ public class testLayoutEditorBulkEdits
     }
 
     /**
-     * Undo after a shrink does not put a station's name back outside the page: the page SIZE is not part of an undo
-     * entry, so the restored caption would be present in the setup, never drawn, with no square to click to remove it.
+     * Undo after a shrink puts a station's name back with the row it stood in (OB-670), never outside the page: there it
+     * would be present in the setup, never drawn, with no square to click to remove it.
      */
     @Test
-    public void testUndoingAShrinkDoesNotRestoreACaptionOffThePage() throws Exception
+    public void testUndoingAShrinkRestoresACaptionWithItsRow() throws Exception
     {
         withEditor("tc-shrink-undo", (editor, session, page) ->
         {
@@ -296,13 +296,17 @@ public class testLayoutEditorBulkEdits
 
             editor.shrinkEdges();
 
+            assertFalse(session.captions().captionsOnPage(page).containsKey(at(page, 3, 15)),
+                "the shrink left the station name on a square the page no longer has (LE-B1)");
+
             editor.undo();
+
+            assertEquals(editor.getMarklinLayout().getSy(), 16, "undo did not give the page its last row back, so the name"
+                + " put back would stand off the page (RC-B1)");
         }, (session, page) ->
         {
-            assertFalse(session.captions().captionsOnPage(page).containsKey(at(page, 3, 15)),
-                "undo put the station name back on a square the page no longer has - present in the "
-                + "setup, never drawn, and with nowhere left to click to remove it, which is the whole "
-                + "of LE-B1 reached through undo instead of through the shrink (RC-B1)");
+            assertEquals(session.captions().captionsOnPage(page).get(at(page, 3, 15)), at(page, 5, 3),
+                "undo did not put the station name back with its row");
         });
     }
 

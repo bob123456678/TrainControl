@@ -232,8 +232,6 @@ final class LayoutEditorReshape
         {
             this.editor.layout.addRowsAndColumns(1, 1);
 
-            this.editor.showDiagramSize();
-
             // The picked squares are let go of: a selection that outlived a resize would name coordinates by number,
             // and after a SHRINK some of those are off the diagram.  Growing does the same so the two behave alike.
             this.editor.clearSelection();
@@ -299,8 +297,6 @@ final class LayoutEditorReshape
             forgetCaptionsOnTrimmedEdge();
 
             this.editor.layout.trimEdges();
-
-            this.editor.showDiagramSize();
 
             this.editor.clearSelection();
 

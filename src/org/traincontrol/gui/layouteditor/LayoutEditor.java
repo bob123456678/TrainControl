@@ -698,8 +698,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
 
             buildPalette();
 
-            showDiagramSize();
-
         // The pointer, watched wherever it arrives; removed in dispose
             Toolkit.getDefaultToolkit().addAWTEventListener(this.pointerWatch, AWTEvent.MOUSE_EVENT_MASK);
         }
@@ -3241,8 +3239,8 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         this.reshapeOps.shiftRight();
     }
 
-    /** Writes the page's size into the Diagram Size heading's tooltip, re-read after every grow and shrink. */
-    void showDiagramSize()
+    /** Writes the page's size into the Diagram Size heading's tooltip, with every drawing of the page. */
+    private void showDiagramSize()
     {
         if (this.diagramSize == null) return;
 
@@ -3531,6 +3529,8 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
                 this.ExtLayoutPanel,
                 this,
                 true, parent);
+
+            showDiagramSize();
 
             // A new panel, so it is told whether a drag picks
             this.showWhetherADragPicks();
@@ -3951,8 +3951,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         // Nobody points at the old page now (OB-198).
         autonomyHover = null;
 
-        final boolean unsaved = hasUnsavedWork();
-
         if (!settleUnsavedWork(pageAction != null
             ? "layout.ui.confirmPageActionWithUnsavedWork" : "layout.ui.confirmSwitchWithUnsavedWork")) return;
 
@@ -3984,10 +3982,9 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
             return;
         }
 
-        // Both halves of the edit, or neither, but not what Save has just written (OB-663).  Asked nothing puts back too:
-        // undoing everything does not give back a caption that a smaller page lost.
-        if (unsaved && !this.settledByDiscarding) undoPoint.forget();
-        else undoPoint.undoAutonomyEdits();
+        // Both halves of the edit, or neither, but not what Save has just written (OB-663)
+        if (this.settledByDiscarding) undoPoint.undoAutonomyEdits();
+        else undoPoint.forget();
 
         changingPage = true;
 

@@ -1675,7 +1675,7 @@ public class testTheTrackEditorByHand
 
     /**
      * Does each step as the user does: a key (cut, copy, paste, rotate, over a square where one is given; undo, redo,
-     * delete, escape), a click, a shift-click (pick), a drag, or one of the four shifts from a square's menu.
+     * delete, escape), a click, a shift-click (pick), a drag, + or -, or one of the four shifts from a square's menu.
      */
     private static void play(LayoutEditor editor, String... steps) throws Exception
     {
@@ -1690,6 +1690,7 @@ public class testTheTrackEditorByHand
                 chooseIn(editor, Integer.parseInt(at[0]), Integer.parseInt(at[1]), I18n.t("layout.ui.menuDiagram"),
                     I18n.t("layout.ui." + words[0]));
             }
+            else if (words[0].equals("+") || words[0].equals("-")) Components.press(Components.withText(editor, words[0]));
             else if (words[0].equals("click")) Mouse.click(on);
             else if (words[0].equals("pick")) Mouse.click(on, MouseEvent.BUTTON1, 1, InputEvent.SHIFT_DOWN_MASK);
             else if (words[0].equals("drag"))
@@ -2031,6 +2032,73 @@ public class testTheTrackEditorByHand
         assertEquals(page.getSy(), sy, "- did not take the row away");
 
         discard(editor);
+    }
+
+    /**
+     * Undo and redo give the page the size it had with every piece, name and caption, one step at a time: through + and -,
+     * the four shifts, and - on a last row and column that held a piece and a caption (OB-670).  A square picked outside
+     * the page an undo makes smaller is let go of.
+     *
+     * MUTATION: leave `resize` out of `LayoutEditorUndo.show`, and this fails; leave `fitsAfterMove` out of
+     * `LayoutEditorSelection.follow`, and only its last part does.
+     */
+    @Test
+    public void testUndoAndRedoGiveThePageItsSizeBack() throws Exception
+    {
+        LayoutEditor editor = open();
+
+        try
+        {
+            LayoutDiagram page = editor.getMarklinLayout();
+            List<String> were = new java.util.ArrayList<>();
+
+            play(editor, "+");
+            int right = page.getSx() - 1, bottom = page.getSy() - 1;
+            inTheSetup(setup -> setup.setCaption(new TileKey(PAGE, 1, bottom), theSquareNamed("MainPlatform")));
+            were.add(sizeAndContents(editor));
+
+            for (String step : new String[] {"copy 8,3, paste " + right + ",1", "copy 5,3, paste 0," + bottom,
+                "pick " + right + ",1, pick 0," + bottom + ", delete", "-", "shiftDown 0,1", "+", "shiftLeft 3,1", "-",
+                "shiftRight 0,1", "shiftUp 0,0"})
+            {
+                play(editor, step.split(", "));
+                were.add(sizeAndContents(editor));
+            }
+
+            for (String way : new String[] {"undo", "redo", "undo"})
+            {
+                for (int i = 1; i < were.size(); i++)
+                {
+                    play(editor, way);
+                    assertEquals(sizeAndContents(editor), were.get(way.equals("undo") ? were.size() - 1 - i : i), way + " " + i);
+                }
+            }
+
+            play(editor, "pick 2," + bottom, "undo");
+            assertEquals(picked(editor), "[]", "a square is picked outside the page");
+        }
+        finally
+        {
+            discard(editor);
+        }
+    }
+
+    /** The page's size as it is and as the heading's tooltip says it, and its pieces, names and captions by square. */
+    private static String sizeAndContents(LayoutEditor editor)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            LayoutDiagram page = editor.getMarklinLayout();
+            AutonomyCompanionStore setup = ui.getAutonomySession().getStore();
+            java.util.Set<String> parts = new java.util.TreeSet<>();
+
+            page.getAll().forEach(c -> parts.add(c.getType() + " " + c.getRawAddress() + " at " + c.getX() + "," + c.getY()));
+            setup.getNamedTiles().forEach(at -> parts.add(setup.getPointName(at) + " at " + at));
+            setup.getCaptions().forEach((at, station) -> parts.add("caption at " + at + " of " + station));
+
+            return page.getSx() + " x " + page.getSy() + " " + parts + " " + Components.find(editor,
+                javax.swing.JLabel.class, l -> I18n.t("layout.ui.sectionDiagramSize").equals(l.getText())).getToolTipText();
+        });
     }
 
     /**
