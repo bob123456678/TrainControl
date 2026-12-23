@@ -6,7 +6,6 @@ import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
@@ -14,10 +13,7 @@ import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.marklin.MarklinControlStation;
-import support.Display;
 import support.Reflect;
-import support.Teardown;
 
 /**
  * The autonomy editor's Test a Path button sits right under the window's heading, with only the form's own gap between,
@@ -27,44 +23,19 @@ import support.Teardown;
  *
  * @author Adam
  */
-public class testTheToolsSitUnderTheHeading
+public class testTheToolsSitUnderTheHeading extends support.FrozenWindowTest
 {
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
-    private static TrainControlUI ui;
-    private static AutonomySession session;
     private static LayoutDiagram page;
-    private static LayoutEditor editor;
 
     private static final String PAGE = "1 - Main";
 
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        Display.needed("the gap is measured in a shown window, and a window needs a display");
-
-        support.FrozenEditor frozen = support.FrozenEditor.window("live-snapshot");
-
-        sandbox = frozen.sandbox;
-        model = frozen.model;
-        ui = frozen.ui;
-
-        session = frozen.sessionOrFail("no autonomy configuration, so there is no autonomy editor to open");
+        use(support.FrozenEditor.window("live-snapshot"),
+            "no autonomy configuration, so there is no autonomy editor to open");
 
         page = frozen.pageOrFail(PAGE);
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        try
-        {
-            close(editor);
-        }
-        finally
-        {
-            Teardown.close(sandbox, model, ui);
-        }
     }
 
     /**
@@ -87,7 +58,7 @@ public class testTheToolsSitUnderTheHeading
             palette[1] = below(editor, firstPiece(editor));
         });
 
-        close(editor);
+        support.FrozenEditor.dispose(editor);
 
         editor = shown(session);
 
@@ -128,7 +99,7 @@ public class testTheToolsSitUnderTheHeading
         SwingUtilities.invokeAndWait(() -> assertTrue(showingLabels(editor, heading).isEmpty(),
             "Layout mode shows a Page Settings heading"));
 
-        close(editor);
+        support.FrozenEditor.dispose(editor);
 
         editor = shown(session);
 
@@ -177,7 +148,7 @@ public class testTheToolsSitUnderTheHeading
         SwingUtilities.invokeAndWait(() -> assertTrue(showingLabels(autonomyEditor, heading).isEmpty(),
             "Page Settings still shows after switching to Layout"));
 
-        close(editor);
+        support.FrozenEditor.dispose(editor);
 
         editor = null;
     }
@@ -212,7 +183,7 @@ public class testTheToolsSitUnderTheHeading
         assertTrue(autonomy[0] == track[0] && back[0] == track[0], "the page list moves between modes: top at "
             + track[0] + ", " + autonomy[0] + ", " + back[0]);
 
-        close(editor);
+        support.FrozenEditor.dispose(editor);
 
         editor = null;
     }
@@ -263,7 +234,7 @@ public class testTheToolsSitUnderTheHeading
             }
         });
 
-        close(editor);
+        support.FrozenEditor.dispose(editor);
 
         editor = null;
     }
@@ -305,7 +276,7 @@ public class testTheToolsSitUnderTheHeading
                     "a press in " + where + "'s empty rows left the page");
             });
 
-            close(editor);
+            support.FrozenEditor.dispose(editor);
 
             editor = null;
         }
@@ -354,7 +325,7 @@ public class testTheToolsSitUnderTheHeading
             }
         });
 
-        close(editor);
+        support.FrozenEditor.dispose(editor);
 
         editor = null;
     }
@@ -414,7 +385,7 @@ public class testTheToolsSitUnderTheHeading
                 + " px, below the strip's " + inside + " px");
         });
 
-        close(editor);
+        support.FrozenEditor.dispose(editor);
 
         editor = null;
     }
@@ -480,36 +451,27 @@ public class testTheToolsSitUnderTheHeading
             assertTrue(seen.isEmpty(), "Autonomy Setup, with Text Labels off, showed the page's own text on the way in: "
                 + new java.util.TreeSet<>(seen));
 
-            close(editor);
+            support.FrozenEditor.dispose(editor);
 
             editor = null;
 
             // Opened straight into the setup over a page whose text the track diagram last showed.
             page.setEditHideText(false);
 
-            final LayoutEditor[] opened = new LayoutEditor[1];
-
-            SwingUtilities.invokeAndWait(() ->
-            {
-                opened[0] = new LayoutEditor(page, 30, ui, 0);
-                opened[0].render();
-                opened[0].setAutonomyMode(session);
-            });
-
-            editor = opened[0];
+            editor = frozen.render(page, true);
 
             for (long end = System.currentTimeMillis() + 3000; System.currentTimeMillis() < end; )
             {
-                SwingUtilities.invokeAndWait(() -> seen.addAll(showingText(field(opened[0], LayoutEditor.class,
+                SwingUtilities.invokeAndWait(() -> seen.addAll(showingText(field(editor, LayoutEditor.class,
                     "ExtLayoutPanel"), own)));
             }
 
-            assertTrue(opened[0].isShowing(), "precondition: the editor opened in Autonomy Setup did not show in 3 s");
+            assertTrue(editor.isShowing(), "precondition: the editor opened in Autonomy Setup did not show in 3 s");
 
             assertTrue(seen.isEmpty(), "Autonomy Setup, opened with Text Labels off, showed the page's own text first: "
                 + new java.util.TreeSet<>(seen));
 
-            close(editor);
+            support.FrozenEditor.dispose(editor);
 
             editor = null;
         }
@@ -629,11 +591,6 @@ public class testTheToolsSitUnderTheHeading
         SwingUtilities.invokeAndWait(() -> { });
 
         return built[0];
-    }
-
-    private static void close(final LayoutEditor closing) throws Exception
-    {
-        if (closing != null) SwingUtilities.invokeAndWait(() -> closing.dispose());
     }
 
     /** The form's own gap between the heading and the column under it. */

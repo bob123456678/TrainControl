@@ -6,15 +6,12 @@ import javax.swing.JScrollPane;
 import javax.swing.JTextArea;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.marklin.MarklinControlStation;
 import support.Components;
 import support.FrozenEditor;
 import support.Reflect;
-import support.Teardown;
 
 /**
  * A wheel turned with Shift held on the Log tab moves its horizontal scroll bar and not its vertical one; a plain turn
@@ -24,21 +21,14 @@ import support.Teardown;
  * included, fail.  The Shift
  * claims pin what Java 8's own scroll pane already does; they are green without a change.
  */
-public class testTheLogTabScrollsSideways
+public class testTheLogTabScrollsSideways extends support.FrozenWindowTest
 {
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
-    private static TrainControlUI ui;
     private static JScrollPane pane;
 
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        FrozenEditor frozen = FrozenEditor.window("single-switch");
-
-        sandbox = frozen.sandbox;
-        model = frozen.model;
-        ui = frozen.ui;
+        use(support.FrozenEditor.window("single-switch"));
         Object view = Reflect.get(TrainControlUI.class, ui, "logView");
         pane = (JScrollPane) Reflect.get(view.getClass(), view, "scroll");
 
@@ -56,12 +46,6 @@ public class testTheLogTabScrollsSideways
 
             return null;
         });
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        Teardown.close(sandbox, model, ui);
     }
 
     private static void turn(int modifiers, int notches) throws Exception

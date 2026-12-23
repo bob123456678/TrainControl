@@ -4,17 +4,11 @@ import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.layout.LayoutGrid;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
-import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
-import support.Display;
-import support.Teardown;
 
 /**
  * One ceiling, asked by everything that grows the page, about the right dimension.  The one predicate takes the two
@@ -28,28 +22,12 @@ import support.Teardown;
  *
  * @author Adam
  */
-public class testTheDiagramCeiling
+public class testTheDiagramCeiling extends support.FrozenWindowTest
 {
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
-    private static TrainControlUI ui;
-
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        Display.needed("the layout editor needs a display");
-
-        support.FrozenEditor frozen = support.FrozenEditor.window("single-switch");
-
-        sandbox = frozen.sandbox;
-        model = frozen.model;
-        ui = frozen.ui;
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        Teardown.close(sandbox, null, ui);
+        use(support.FrozenEditor.window("single-switch"));
     }
 
     /**
@@ -75,7 +53,7 @@ public class testTheDiagramCeiling
         }
         finally
         {
-            dispose(tall);
+            support.FrozenEditor.dispose(tall);
         }
 
         // And the mirror, the half a single-dimension fix is most likely to leave out.
@@ -91,7 +69,7 @@ public class testTheDiagramCeiling
         }
         finally
         {
-            dispose(wide);
+            support.FrozenEditor.dispose(wide);
         }
     }
 
@@ -112,7 +90,7 @@ public class testTheDiagramCeiling
         }
         finally
         {
-            dispose(full);
+            support.FrozenEditor.dispose(full);
         }
     }
 
@@ -153,12 +131,12 @@ public class testTheDiagramCeiling
             }
             finally
             {
-                dispose(small);
+                support.FrozenEditor.dispose(small);
             }
         }
         finally
         {
-            dispose(full);
+            support.FrozenEditor.dispose(full);
         }
     }
 
@@ -224,7 +202,7 @@ public class testTheDiagramCeiling
         }
         finally
         {
-            dispose(editor);
+            support.FrozenEditor.dispose(editor);
         }
     }
 
@@ -261,7 +239,7 @@ public class testTheDiagramCeiling
         }
         finally
         {
-            dispose(editor);
+            support.FrozenEditor.dispose(editor);
         }
     }
 
@@ -292,14 +270,5 @@ public class testTheDiagramCeiling
 
         fx.set(editor, x);
         fy.set(editor, y);
-    }
-
-    private static void dispose(LayoutEditor editor) throws Exception
-    {
-        if (editor == null) return;
-
-        final LayoutEditor closing = editor;
-
-        SwingUtilities.invokeAndWait(() -> closing.dispose());
     }
 }

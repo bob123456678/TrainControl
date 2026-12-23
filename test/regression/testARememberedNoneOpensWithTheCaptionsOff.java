@@ -8,17 +8,12 @@ import static org.testng.Assert.assertTrue;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
-import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.layout.StationCaption;
 import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
-import support.Display;
 import support.Reflect;
-import support.Teardown;
 
 /**
  * A remembered **None** opens with the captions actually gone (MT-292): `AutonomyEditorPanel` restores the remembered
@@ -35,12 +30,8 @@ import support.Teardown;
  *
  * @author Adam
  */
-public class testARememberedNoneOpensWithTheCaptionsOff
+public class testARememberedNoneOpensWithTheCaptionsOff extends support.FrozenWindowTest
 {
-    private static MarklinControlStation model;
-    private static TrainControlUI ui;
-    private static support.LayoutSandbox sandbox;
-    private static AutonomySession session;
     private static LayoutDiagram page;
 
     /** The page the editor is opened on */
@@ -142,16 +133,8 @@ public class testARememberedNoneOpensWithTheCaptionsOff
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        Display.needed("reading what the editor drew needs a display");
-
         // THE FROZEN COPY, never the railway Adam is operating.
-        support.FrozenEditor frozen = support.FrozenEditor.window("live-snapshot");
-
-        sandbox = frozen.sandbox;
-        model = frozen.model;
-        ui = frozen.ui;
-
-        session = frozen.sessionOrFail("no autonomy configuration to draw captions from");
+        use(support.FrozenEditor.window("live-snapshot"), "no autonomy configuration to draw captions from");
 
         page = frozen.pageOrFail(PAGE);
 
@@ -187,19 +170,12 @@ public class testARememberedNoneOpensWithTheCaptionsOff
     }
 
     @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
+    public void putThePreferencesBack()
     {
-        try
-        {
-            prefs().putInt(PREF_CAPTION_MODE, captionModeWas);
+        prefs().putInt(PREF_CAPTION_MODE, captionModeWas);
 
-            if (textWas == null) prefs().remove(PREF_TEXT_LABELS);
-            else prefs().put(PREF_TEXT_LABELS, textWas);
-        }
-        finally
-        {
-            Teardown.close(sandbox, null, ui);
-        }
+        if (textWas == null) prefs().remove(PREF_TEXT_LABELS);
+        else prefs().put(PREF_TEXT_LABELS, textWas);
     }
 
     /** The claim: with None remembered, the editor opens with no captions on the diagram. */
@@ -429,7 +405,7 @@ public class testARememberedNoneOpensWithTheCaptionsOff
         javax.swing.SwingUtilities.invokeAndWait(() ->
             built[0] = new org.traincontrol.gui.layout.LayoutGrid(page, 30, host, new javax.swing.JPanel(), false, ui));
 
-        settle();
+        settleTheTiles();
 
         final List<String> own = new ArrayList<>();
 
@@ -450,14 +426,9 @@ public class testARememberedNoneOpensWithTheCaptionsOff
 
         final LayoutEditor[] built = new LayoutEditor[1];
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            built[0] = new LayoutEditor(page, 30, ui, 0);
-            built[0].render();
-            built[0].setAutonomyMode(session);
-        });
+        built[0] = frozen.render(page, true);
 
-        settle();
+        settleTheTiles();
 
         final List<Integer> out = new ArrayList<>();
         final List<Boolean> boxes = new ArrayList<>();
@@ -507,14 +478,9 @@ public class testARememberedNoneOpensWithTheCaptionsOff
 
         final LayoutEditor[] built = new LayoutEditor[1];
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            built[0] = new LayoutEditor(page, 30, ui, 0);
-            built[0].render();
-            built[0].setAutonomyMode(session);
-        });
+        built[0] = frozen.render(page, true);
 
-        settle();
+        settleTheTiles();
 
         final Clicked out = new Clicked();
         final AutonomyEditorPanel panel = AutonomyEditorPanel.of(built[0]);
@@ -526,7 +492,7 @@ public class testARememberedNoneOpensWithTheCaptionsOff
 
         javax.swing.SwingUtilities.invokeAndWait(() -> panel.getShowTextLabels().doClick());
 
-        settle();
+        settleTheTiles();
 
         out.modeAfter = panel.getCaptionMode();
         out.hiddenAfter = page.getEditHideText();
@@ -538,7 +504,7 @@ public class testARememberedNoneOpensWithTheCaptionsOff
         // The diagram's own switch (the plain editor's checkbox, Control+L there): off again
         javax.swing.SwingUtilities.invokeAndWait(() -> built[0].toggleText());
 
-        settle();
+        settleTheTiles();
 
         out.hiddenAfterTheDiagramSwitch = page.getEditHideText();
         out.boxAfterTheDiagramSwitch = panel.getShowTextLabels().isSelected();
@@ -572,14 +538,9 @@ public class testARememberedNoneOpensWithTheCaptionsOff
 
         final LayoutEditor[] built = new LayoutEditor[1];
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            built[0] = new LayoutEditor(page, 30, ui, 0);
-            built[0].render();
-            built[0].setAutonomyMode(session);
-        });
+        built[0] = frozen.render(page, true);
 
-        settle();
+        settleTheTiles();
 
         final List<String> drawn = new ArrayList<>();
         final List<String> own = new ArrayList<>();
@@ -652,24 +613,6 @@ public class testARememberedNoneOpensWithTheCaptionsOff
             }
 
             if (child instanceof java.awt.Container) collect((java.awt.Container) child, into, own, movable);
-        }
-    }
-
-    /**
-     * Waits for the tiles, then for the posted work the editor starts: one turn of the queue does not see the finish.
-     */
-    private static void settle() throws Exception
-    {
-        final java.util.concurrent.CountDownLatch settled =
-            new java.util.concurrent.CountDownLatch(1);
-
-        ui.whenTilesSettled(() -> settled.countDown());
-
-        settled.await(30, java.util.concurrent.TimeUnit.SECONDS);
-
-        for (int turn = 0; turn < 4; turn++)
-        {
-            javax.swing.SwingUtilities.invokeAndWait(() -> { });
         }
     }
 }

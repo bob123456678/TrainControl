@@ -5,14 +5,11 @@ import java.util.List;
 import javax.swing.JMenuItem;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
-import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automation.StandingTrains;
-import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.Locomotive;
@@ -20,14 +17,10 @@ import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.autonomy.TailCrossedPrompt;
 import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import org.traincontrol.gui.util.ControlHints;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Components;
-import support.Display;
 import support.Reflect;
-import support.Teardown;
 
 /**
  * The farthest sensor a standing train's tail has crossed can be given in the autonomy editor, from the right-click
@@ -37,50 +30,17 @@ import support.Teardown;
  *
  * @author Adam
  */
-public class testTheTailCanBeGivenInTheEditor
+public class testTheTailCanBeGivenInTheEditor extends support.FrozenWindowTest
 {
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
-    private static TrainControlUI ui;
-    private static AutonomySession session;
-
     /** Long enough that on a railway measured at one unit the tail crosses a sensor past a junction. */
     private static final int LONG = 12;
 
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        Display.needed("the editor and its menus need a display");
+        use(support.FrozenEditor.window("live-snapshot"), "no autonomy configuration on the snapshot");
 
-        support.FrozenEditor frozen = support.FrozenEditor.window("live-snapshot");
-
-        sandbox = frozen.sandbox;
-        model = frozen.model;
-        ui = frozen.ui;
-
-        session = ui.getAutonomySession();
-
-        if (session == null || session.getStore().getActiveConfiguration() == null)
-        {
-            throw new AssertionError("no autonomy configuration on the snapshot");
-        }
-
-        if (ui.getActiveDiagramConfiguration() == null)
-        {
-            final String active = session.getStore().getActiveConfiguration();
-
-            SwingUtilities.invokeAndWait(() -> ui.getAutonomyViewerPanel().load(active, false));
-
-            Components.drain(8);
-        }
-
-        assertNotNull(ui.getActiveDiagramConfiguration(), "precondition: no configuration is loaded");
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        Teardown.close(sandbox, model, ui);
+        loadTheConfiguration();
     }
 
     /** The menu lists every sensor the tail can have crossed, Not Known, and a way to pick on the diagram. */
@@ -1158,12 +1118,7 @@ public class testTheTailCanBeGivenInTheEditor
             final LayoutDiagram page = model.getLayout(at.getPage());
             final LayoutEditor[] built = new LayoutEditor[1];
 
-            SwingUtilities.invokeAndWait(() ->
-            {
-                built[0] = new LayoutEditor(page, 30, ui, 0);
-                built[0].render();
-                built[0].setAutonomyMode(session);
-            });
+            built[0] = frozen.render(page, true);
 
             Components.drain(8);
 

@@ -2,23 +2,16 @@ package regression;
 
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
-import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileAnnotation;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.autonomy.DestinationTable;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
-import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Components;
-import support.Display;
 import support.Reflect;
-import support.Teardown;
 
 /**
  * Test a path and Why not Moving? show autonomy and a hand send at once in the real autonomy editor (FR-221, OB-225):
@@ -29,33 +22,14 @@ import support.Teardown;
  *
  * @author Adam
  */
-public class testPathTypeRedrawsTheTestInTheEditor
+public class testPathTypeRedrawsTheTestInTheEditor extends support.FrozenWindowTest
 {
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
-    private static TrainControlUI ui;
-    private static AutonomySession session;
-
     private static final String PAGE = "1 - Main";
 
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        Display.needed("the editor needs a display");
-
-        support.FrozenEditor frozen = support.FrozenEditor.window("live-snapshot");
-
-        sandbox = frozen.sandbox;
-        model = frozen.model;
-        ui = frozen.ui;
-
-        session = frozen.sessionOrFail("no autonomy configuration on the snapshot");
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        Teardown.close(sandbox, model, ui);
+        use(support.FrozenEditor.window("live-snapshot"), "no autonomy configuration on the snapshot");
     }
 
     /**
@@ -86,7 +60,7 @@ public class testPathTypeRedrawsTheTestInTheEditor
         {
             session.stations().setAutoDestination(to, false);
 
-            openAnEditorOn(page, built);
+            built[0] = frozen.render(page, true);
 
             Components.drain(8);
 
@@ -133,7 +107,7 @@ public class testPathTypeRedrawsTheTestInTheEditor
         }
         finally
         {
-            closeTheEditor(built);
+            support.FrozenEditor.dispose(built[0]);
 
             session.edits().restoreSetup(asFound);
         }
@@ -164,7 +138,7 @@ public class testPathTypeRedrawsTheTestInTheEditor
 
         try
         {
-            openAnEditorOn(page, built);
+            built[0] = frozen.render(page, true);
 
             Components.drain(8);
 
@@ -209,7 +183,7 @@ public class testPathTypeRedrawsTheTestInTheEditor
         }
         finally
         {
-            closeTheEditor(built);
+            support.FrozenEditor.dispose(built[0]);
         }
     }
 
@@ -239,7 +213,7 @@ public class testPathTypeRedrawsTheTestInTheEditor
         try
         {
             // The editor first: opening it builds the railway the trains stand on, which this claim run alone has not.
-            openAnEditorOn(page, built);
+            built[0] = frozen.render(page, true);
 
             Components.drain(8);
 
@@ -360,7 +334,7 @@ public class testPathTypeRedrawsTheTestInTheEditor
         {
             if (train != null) train.setTrainLength(lengthWas == null ? 0 : lengthWas);
 
-            closeTheEditor(built);
+            support.FrozenEditor.dispose(built[0]);
         }
     }
 
@@ -386,7 +360,7 @@ public class testPathTypeRedrawsTheTestInTheEditor
 
         try
         {
-            openAnEditorOn(page, built);
+            built[0] = frozen.render(page, true);
 
             Components.drain(8);
 
@@ -632,7 +606,7 @@ public class testPathTypeRedrawsTheTestInTheEditor
         }
         finally
         {
-            closeTheEditor(built);
+            support.FrozenEditor.dispose(built[0]);
         }
     }
 
@@ -694,28 +668,6 @@ public class testPathTypeRedrawsTheTestInTheEditor
             {
                 assertFalse(sameStretch(here.get(i), here.get(j)), "one stretch is drawn twice: " + here);
             }
-        }
-    }
-
-    /** Builds an editor on the page in autonomy mode, on the event thread, and puts it in `built[0]` at once. */
-    private static void openAnEditorOn(LayoutDiagram page, LayoutEditor[] built) throws Exception
-    {
-        SwingUtilities.invokeAndWait(() ->
-        {
-            built[0] = new LayoutEditor(page, 30, ui, 0);
-            built[0].render();
-            built[0].setAutonomyMode(session);
-        });
-    }
-
-    /** Disposes of the editor in `built[0]`, if one was made. */
-    private static void closeTheEditor(LayoutEditor[] built) throws Exception
-    {
-        if (built[0] != null)
-        {
-            final LayoutEditor closing = built[0];
-
-            SwingUtilities.invokeAndWait(() -> closing.dispose());
         }
     }
 
@@ -939,7 +891,7 @@ public class testPathTypeRedrawsTheTestInTheEditor
 
         try
         {
-            openAnEditorOn(page, built);
+            built[0] = frozen.render(page, true);
 
             Components.drain(8);
 
@@ -1016,7 +968,7 @@ public class testPathTypeRedrawsTheTestInTheEditor
         {
             if (train != null) train.setTrainLength(lengthWas == null ? 0 : lengthWas);
 
-            closeTheEditor(built);
+            support.FrozenEditor.dispose(built[0]);
         }
     }
 
