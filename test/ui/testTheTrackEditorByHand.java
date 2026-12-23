@@ -1559,6 +1559,51 @@ public class testTheTrackEditorByHand
         }
     }
 
+    /**
+     * A locomotive renamed or deleted while the editor is open stays so: no undo or redo brings its old name back.
+     *
+     * MUTATION: leave the steps' `captions` out of `LayoutEditorUndo.snapshots`.
+     */
+    @Test
+    public void testUndoBringsNoOldLocomotiveNameBack() throws Exception
+    {
+        final String before = "Named Before", after = "Named After";
+        LayoutEditor editor = open();
+
+        try
+        {
+            model.newMM2Locomotive(before, 61);
+            // The station tells its window of a rename; this class's station was built without one
+            Reflect.set(MarklinControlStation.class, model, "view", ui);
+            inTheSetup(setup -> setup.getConfiguration("Main").getJSONObject("points").put(PAGE + ":7,3",
+                new org.json.JSONObject().put("home", before).put("loc", new org.json.JSONObject().put("name", before))));
+            play(editor, "rotate 8,3", "rotate 8,3", "undo");
+            assertTrue(pageAndSetup(editor).toString().contains(before), "precondition: the setup does not name it");
+
+            assertTrue(Components.onTheEventThread(() -> model.renameLoc(before, after)), "precondition: not renamed");
+            for (String step : new String[] {"undo", "redo", "redo"})
+            {
+                play(editor, step);
+                String now = pageAndSetup(editor).toString();
+                assertTrue(now.contains(after) && !now.contains(before), step + " after the rename: " + now);
+            }
+
+            play(editor, "undo");
+            assertTrue(Components.onTheEventThread(() -> model.deleteLoc(after)), "precondition: not deleted");
+            for (String step : new String[] {"undo", "redo", "redo"})
+            {
+                play(editor, step);
+                assertFalse(pageAndSetup(editor).toString().contains(after), step + " brought the deleted locomotive back");
+            }
+        }
+        finally
+        {
+            Reflect.set(MarklinControlStation.class, model, "view", null);
+            discard(editor);
+            for (String name : new String[] {before, after}) model.deleteLoc(name);
+        }
+    }
+
     /** The page's pieces and size and all the setup holds; fails when any of it is off the page, in memory or on disk. */
     private static java.util.Map<String, Object> pageAndSetup(LayoutEditor editor) throws Exception
     {
@@ -1663,11 +1708,11 @@ public class testTheTrackEditorByHand
      * A square that is given the piece it already holds keeps its name and length: a copy pasted on itself, a group on
      * itself or twice in one place, and Fill over the copied square.  A square given another piece loses them (OB-643).
      * So does a blank square with its caption; cut alone, it moves with its first paste, and the second is a copy (OB-642).
-     * Cut with a piece, it moves with a later paste too once a shift took the pasted piece away.
+     * Cut with a piece, it moves with a later paste too once a shift took the pasted piece away, and stays while that stands.
      *
      * MUTATION: `LayoutEditorSelection.keepsItsOwn` always false, and each first part fails; true wherever the square is
      * the copy's own, and the last part fails; `wasCut` alone for an empty square, or the cut not spent, and a caption goes;
-     * the cut spent by any paste, and one stays.
+     * the cut spent by any paste, and one stays; `continue` for `return` where `emptyCutOrigins` meets a piece, and one goes.
      */
     @Test
     public void testASquareGivenItsOwnPieceKeepsItsSetup() throws Exception
@@ -1684,6 +1729,7 @@ public class testTheTrackEditorByHand
             for (String step : new String[] {"pick 7,3, pick 7,5, copy, paste 7,3: 7,5",
                 "escape, pick 7,5, copy, paste 7,5: 7,5", "escape, pick 7,5, cut, paste 9,6: 9,6", "paste 10,8: 9,6",
                 "undo, undo, undo, undo, undo, escape: 7,5",
+                "pick 8,3, pick 7,5, cut, paste 10,8, paste 1,8: 10,10", "undo, undo, undo, escape: 7,5",
                 "pick 8,3, pick 7,5, cut, paste 10,8, shiftUp 0,8, paste 1,8: 1,10", "undo, undo, undo, undo, escape: 7,5"})
             {
                 play(editor, step.split(": ")[0].split(", "));
@@ -1724,10 +1770,11 @@ public class testTheTrackEditorByHand
     /**
      * Cut or Copy of the blank square under the pointer does nothing: Paste stays gray, a click still picks a piece up and
      * there is no step to undo.  What is held, a piece or a group, cut or copied or built over since, keeps its outline, and
-     * its paste, by key, menu or click, does what it does without that key, the setup's part with it (OB-667).
+     * its paste, by key, menu or click, does what it does without that key, the setup's part with it (OB-667).  A piece
+     * picked up does put a held group down: Paste is then as if there had been no group.
      *
      * MUTATION: take `if (component == null) return;` out of `LayoutEditorSelection.initCopy`, or call `resetClipboard`
-     * before it.
+     * before it; take its `groupClipboard = null` out, and the group is pasted for the piece.
      */
     @Test
     public void testCuttingABlankSquareChangesNothing() throws Exception
@@ -1761,6 +1808,12 @@ public class testTheTrackEditorByHand
             }
 
             assertEquals(String.join("\n", faults), "", "Cut or Copy of a blank square changed what came after it");
+
+            for (String piece : new String[] {"cut 5,3, paste 13,8", "copy 5,3, paste 13,8", "click 5,3, paste 13,8"})
+            {
+                assertEquals(after(editor, "pick 7,3, pick 8,3, copy, pick 7,3, pick 8,3, " + piece), after(editor, piece),
+                    "a group was held before: " + piece);
+            }
 
             play(editor, "cut 7,3", "cut 12,9", "paste 13,8");
             assertEquals(theSquareNamed("MainPlatform"), new TileKey(PAGE, 13, 8), "the name of a piece cut before a blank square");
