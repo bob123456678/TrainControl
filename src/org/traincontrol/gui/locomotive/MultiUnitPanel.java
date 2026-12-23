@@ -18,6 +18,7 @@ import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.function.Function;
+import java.util.function.Predicate;
 import javax.swing.BorderFactory;
 import javax.swing.Box;
 import javax.swing.JCheckBox;
@@ -50,6 +51,8 @@ final class MultiUnitPanel extends JPanel
     private final JTextField filterField = new JTextField();
     /** Each row and its locomotive, whose name is read when it is needed: a Sync or an import can change it (OB-645). */
     private final Map<JPanel, Locomotive> rows = new LinkedHashMap<>();
+    // False for a locomotive deleted since the list was built, whose name another may have now
+    private final Predicate<Locomotive> stillThere;
     private final JScrollPane scrollPane = new JScrollPane(scrollPanel);
     private final Runnable onChange;
     private final int reverseWidth;
@@ -64,6 +67,7 @@ final class MultiUnitPanel extends JPanel
 
         // If the multi unit is defined in the central station, enter a read-only mode
         this.readOnly = l.getDecoderType() == Locomotive.decoderType.MULTI_UNIT;
+        this.stillThere = loco -> readOnly || ui.getModel().getLocByName(loco.getName()) == loco;
 
         List<Locomotive> allLocomotives = new ArrayList<>(
             !readOnly ? ui.getModel().getLocomotives() : l.getModelMultiUnitLocomotives());
@@ -297,10 +301,14 @@ final class MultiUnitPanel extends JPanel
         checkBox.setToolTipText(name);
     }
 
-    /** Shows every locomotive under the name it has now; the ticks and numbers stay. */
+    /** Shows every locomotive under the name it has now, and none deleted since; the ticks and numbers stay. */
     void refreshNames()
     {
-        rows.forEach((rowPanel, loco) -> name((JCheckBox) rowPanel.getComponent(0), loco));
+        rows.forEach((rowPanel, loco) ->
+        {
+            name((JCheckBox) rowPanel.getComponent(0), loco);
+            rowPanel.setVisible(stillThere.test(loco));
+        });
     }
 
     private void changed()
@@ -384,7 +392,7 @@ final class MultiUnitPanel extends JPanel
             JSlider multiplierSlider = (JSlider) rowPanel.getComponent(1);
             JCheckBox reverseCheckBox = (JCheckBox) rowPanel.getComponent(2);
 
-            if (checkBox.isSelected())
+            if (checkBox.isSelected() && stillThere.test(row.getValue()))
             {
                 double multiplier = multiplierSlider.getValue() / 100.0;
 
@@ -400,9 +408,13 @@ final class MultiUnitPanel extends JPanel
         return out;
     }
 
-    /** Whether the list differs from what it showed when it was built. */
+    /** Whether the list differs from what it showed when it was built, a member deleted since aside. */
     boolean isDirty()
     {
-        return !readOnly && !ticked().equals(loaded);
+        Map<Locomotive, Double> before = new HashMap<>(loaded);
+
+        before.keySet().removeIf(stillThere.negate());
+
+        return !readOnly && !ticked().equals(before);
     }
 }
