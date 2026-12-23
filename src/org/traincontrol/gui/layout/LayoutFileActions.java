@@ -30,6 +30,7 @@ import org.traincontrol.automationui.LayoutPageEdit;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.util.Preference;
+import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.gui.widgets.BusyDialog;
 import org.traincontrol.gui.widgets.QuickFileChooser;
 import org.traincontrol.marklin.file.CS2File;
@@ -546,23 +547,8 @@ public final class LayoutFileActions
                     this.ui.getModel().getLayout(from), this.ui.localLayoutPath(), from, combined, false, true, false,
                     this.ui.autonomySession(), this.ui.getModel(), keepAbsent);
 
-                // Excluded before the pages are re-read, so no build sees it as a page to walk.  Only a setup that
-                // already exists: the lazy getter would create one (and write setup.json) on a layout without
-                // autonomy; excludeRepeatedSensorPages shuts a combined page when a setup is first created.  On the
-                // event thread, as the window's own edits of the setup are (OB-613).
-                SwingUtilities.invokeAndWait(() ->
-                {
-                    AutonomySession session = this.ui.autonomySession();
-                    if (session == null) return;
-                    session.setPageExcluded(combined, true);
-
-                    // And the answer is read here too: a failed write here means the combined page is excluded in
-                    // memory and not on disk, so the next load offers it to autonomy.
-                    if (session.exists() && !session.saveQuietly() && this.ui.getModel() != null)
-                    {
-                        this.ui.getModel().logf(java.util.logging.Level.SEVERE, "autosetup.log.saveFailedAfterCombine");
-                    }
-                });
+                // On the event thread, as the window's own edits of the setup are (OB-613)
+                SwingUtilities.invokeAndWait(() -> leaveOutOfAutonomy(combined));
 
                 // Re-read, so the new page exists as an object with its own file behind it
                 this.ui.getModel().refreshLayouts();
@@ -602,6 +588,22 @@ public final class LayoutFileActions
         // And a refresh under way from here: a run started before `layoutEditingComplete` would run the railway from
         // before and be forgotten by the reset.  Not counted where the worker could not start
         this.ui.countRefresh(1);
+    }
+
+    /** Keeps a page made of other pages' track out of autonomy; whether a setup now leaves it out, on disk too (OB-661). */
+    private boolean leaveOutOfAutonomy(String page)
+    {
+        // Only a setup that already exists: the lazy getter would create one (and write setup.json) on a layout without
+        // autonomy; excludeRepeatedSensorPages shuts such a page when a setup is first created.  Before the pages are
+        // re-read, so no build walks it.
+        AutonomySession session = this.ui.autonomySession();
+        if (session == null) return false;
+        session.setPageExcluded(page, true);
+        if (!session.exists()) return false;
+        if (session.saveQuietly()) return true;
+
+        this.ui.getModel().logf(java.util.logging.Level.SEVERE, "autosetup.log.saveFailedAfterCombine");
+        return false;
     }
 
     /**
@@ -663,7 +665,7 @@ public final class LayoutFileActions
     {
         if (refusedAsAPageEdit(from)) return;
 
-        runPageEdit(from, page, editorPage, () ->
+        runPageEdit(from, page, editorPage, () -> { }, () ->
         {
             List<String> next = order.apply(this.ui.getModel().getLayoutList());
 
@@ -718,15 +720,11 @@ public final class LayoutFileActions
 
     /**
      * Runs a page edit where the Layouts menu or the layout editor that asked (which steps aside first) runs it, then
-     * refreshes the layout and shows `show`; a failure is reported over the asker and the editor told to arrive back.
+     * refreshes the layout and shows `show`, the editor `editorShows` (null: the page it left), and then runs `shown`; a
+     * failure is reported over the asker and the editor told to arrive back.
      */
-    private void runPageEdit(final DiagramEditing from, final String show, final PageEdit edit)
-    {
-        runPageEdit(from, show, show, edit);
-    }
-
-    /** The same, with the layout editor arriving on `editorShows` (null: the page it left) and the main window on `show`. */
-    private void runPageEdit(final DiagramEditing from, final String show, final String editorShows, final PageEdit edit)
+    private void runPageEdit(final DiagramEditing from, final String show, final String editorShows,
+        final Runnable shown, final PageEdit edit)
     {
         final Component over = from == null ? this.ui.frame() : from.frame();
 
@@ -751,6 +749,8 @@ public final class LayoutFileActions
                         {
                             SwingUtilities.invokeLater(() -> this.ui.showPage(show));
                         }
+
+                        SwingUtilities.invokeLater(shown);
                     });
 
                     arriving = true;
@@ -807,7 +807,17 @@ public final class LayoutFileActions
             return;
         }
 
-        runPageEdit(from, newLayoutName, () ->
+        final boolean[] leftOut = new boolean[1];
+
+        runPageEdit(from, newLayoutName, newLayoutName, () ->
+        {
+            if (leftOut[0])
+            {
+                Dialogs.option(over, this.ui.frame(), I18n.f("layout.ui.infoPageLeftOutOfAutonomy", newLayoutName),
+                    I18n.t("ui.main.toolbar.duplicateCurrentPage"), JOptionPane.DEFAULT_OPTION,
+                    JOptionPane.INFORMATION_MESSAGE, null, null);
+            }
+        }, () ->
         {
             // The sequence lives in LayoutPageEdit, handed the session already built; what is above is about
             // whether to ask at all and puts dialogs on screen.  The ORDER of a rename is where every rename
@@ -833,6 +843,8 @@ public final class LayoutFileActions
                 this.ui.getModel().getLayoutList(), this.ui.getModel().getLayout(currentLayout),
                 this.ui.localLayoutPath(), currentLayout, newLayoutName,
                 rename, duplicate, blank, this.ui.autonomySession(), this.ui.getModel(), keepAbsent);
+
+            leftOut[0] = duplicate && !blank && leaveOutOfAutonomy(newLayoutName);
 
             return true;
         });
