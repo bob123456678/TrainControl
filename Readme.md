@@ -43,7 +43,7 @@ TrainControl connects to a Central Station 2, 3, or 3 Plus over your network.  I
 * Windows reopen where you left them.
 * The lower right of the main window shows how quickly the Central Station answers.
 * You can search and filter the `Log` tab, and see on the accessory keyboard how often each accessory was switched.
-* In an emergency, `Force End Autonomy...` in the `Autonomy` menu stops every train and turns the track power off.
+* In an emergency, `Force End Autonomy...` in the `Autonomy` menu stops every train and turns the track power off.  It records each moving train at the station it was heading to, so check where your trains are afterwards.
 * TrainControl is now also in Swedish.
 
 See the [Changelog](#changelog) for everything else.
@@ -129,7 +129,7 @@ Some sample files are included in the `cs2_sample_layout` folder.
 
 TrainControl can run your trains on its own.  From version 3.0, you set this up on the track diagram itself, in the autonomy editor.  TrainControl works out how your track connects, and you set up stations and directions by clicking and right-clicking squares.  The setup is checked before it runs, and clicking a problem takes you to its square.
 
-You need S88 sensors (at least one per station) and digital switches; signals are optional ([what you need](Automation.md#what-you-need)).  Once you have placed your trains, TrainControl keeps track of where each one is, and saves this when you exit.  Trains can pick destinations at random, or you can send one to a station yourself.  If you set up autonomy in an older version, you can import its [JSON configuration file](AutomationAPI.md) from the Autonomy menu.
+You need S88 sensors (at least one per station) and digital switches; signals are optional ([what you need](Automation.md#what-you-need)).  Once you have placed your trains, TrainControl keeps track of where each one is, and saves this when you exit.  Trains can pick destinations at random, or you can send one to a station yourself.  If you set up autonomy in an older version, you can import its [JSON configuration file](AutomationAPI.md#autonomy-in-v282-and-older) from the Autonomy menu.
 
 **Full guide:** [The autonomy editor: a user guide](Automation.md)
 
