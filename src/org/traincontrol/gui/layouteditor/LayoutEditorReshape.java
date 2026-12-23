@@ -159,6 +159,8 @@ final class LayoutEditorReshape
 
                 shift.at(hovered);
 
+                this.editor.undoOps.moved(moving);
+
                 // And applied after, so the graph is rebuilt from a diagram that has already moved.
                 AutonomySession autonomy = this.editor.parent.getAutonomySession();
 

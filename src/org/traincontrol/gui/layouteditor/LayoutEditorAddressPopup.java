@@ -157,7 +157,12 @@ public class LayoutEditorAddressPopup extends javax.swing.JPanel
         {
             if (lc.isRoute())
             {
-                this.addressSelector.setSelectedItem(addRouteId(tcui.getModel().getRoute(Integer.parseInt(addr))));
+                Route route = tcui.getModel().getRoute(Integer.parseInt(addr));
+
+                // A route that is gone shows as such, as a link's page does (OB-644)
+                if (route == null) this.addressSelector.insertItemAt(NO_PAGE, 0);
+
+                this.addressSelector.setSelectedItem(route == null ? NO_PAGE : addRouteId(route));
             }
             else if (lc.isLink())
             {
@@ -208,6 +213,9 @@ public class LayoutEditorAddressPopup extends javax.swing.JPanel
         {
             if (lc.isRoute() && this.addressSelector.getSelectedItem() != null)
             {
+                // The square as it was
+                if (NO_PAGE.equals(addressSelector.getSelectedItem())) return Integer.toString(lc.getLogicalAddress());
+
                 return extractRouteId(this.addressSelector.getSelectedItem().toString());
             }
             else if (lc.isLink())
@@ -267,8 +275,8 @@ public class LayoutEditorAddressPopup extends javax.swing.JPanel
     }
 
     /**
-     * The combo entry that means a link points at no page.  Compared BY REFERENCE where it is read, so a page cannot
-     * collide with it by being called "(none)": the combo is given this very object.
+     * The combo entry that means a link points at no page, or that a square's route is gone.  A link's is compared BY
+     * REFERENCE, so a page cannot collide with it by being called "(none)": the combo is given this very object.
      */
     private static final String NO_PAGE = I18n.t("autosetup.ui.labelNone");
 

@@ -17,6 +17,7 @@ import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.Test;
@@ -808,7 +809,8 @@ public class testTheLayoutEditorManagesPages extends support.EditedPages
 
         final String unsaved = I18n.t("layout.ui.confirmPageActionWithUnsavedWork");
 
-        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("layout.ui.switchSave"))))
+        try (Answering answering = Answering.start(message -> message.equals(unsaved)
+            ? Answering.press(I18n.t("layout.ui.switchSave")) : Answering.pressAt(0)))
         {
             click(editor, "ui.main.toolbar.duplicateCurrentPage");
 
@@ -819,8 +821,14 @@ public class testTheLayoutEditorManagesPages extends support.EditedPages
             assertTrue(Components.waitFor(() -> editor.shows(copy), 15000), "the editor does not show the copy "
                 + copy + ": " + titles());
 
-            assertEquals(answering.asked(), Collections.singletonList(unsaved), "Duplicate Current Page asked more"
-                + " than about the unsaved work");
+            assertTrue(answering.awaitAsked(2, 10000), "nothing said that the copy is left out of autonomy");
+
+            Components.settle();
+
+            assertEquals(answering.asked(), java.util.Arrays.asList(unsaved,
+                I18n.f("layout.ui.infoPageLeftOutOfAutonomy", copy)), "what Duplicate Current Page asked and said");
+
+            assertSame(answering.questions().get(1).owner, editor.window, "the message is not over the editor");
         }
 
         editor.wasNeverClosed();
@@ -1328,7 +1336,7 @@ public class testTheLayoutEditorManagesPages extends support.EditedPages
 
         onPage(page);
 
-        try (Answering answering = Answering.start(message -> null))
+        try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
         {
             SwingUtilities.invokeLater(menuItem("ui.main.toolbar.duplicateCurrentPage")::doClick);
 
@@ -1338,7 +1346,12 @@ public class testTheLayoutEditorManagesPages extends support.EditedPages
             assertTrue(Components.waitFor(() -> copy.equals(pageList().getSelectedItem()), 15000), "the copy is not"
                 + " shown in the page list: " + pageList().getSelectedItem());
 
-            assertEquals(answering.asked(), Collections.emptyList(), "Duplicate Current Page asked something");
+            assertTrue(answering.awaitAsked(1, 10000), "nothing said that the copy is left out of autonomy");
+
+            Components.settle();
+
+            assertEquals(answering.asked(), Collections.singletonList(
+                I18n.f("layout.ui.infoPageLeftOutOfAutonomy", copy)), "what Duplicate Current Page said");
         }
 
         assertTrue(pageFile(copy).isFile(), "the copy has no file of its own: " + pageFile(copy));
@@ -1350,6 +1363,110 @@ public class testTheLayoutEditorManagesPages extends support.EditedPages
         assertTrue(index().contains(".name=" + copy), "the layout's index does not list the copy");
 
         assertTrue(pageFile(page).isFile(), "the page duplicated is gone");
+    }
+
+    /**
+     * A duplicate of a page in autonomy is left out of it, from the Layouts menu and from the editor, and still after
+     * the editor's Cancel: the configuration stays loaded, and the setup has the errors it had (OB-661).
+     *
+     * MUTATION: leave `leaveOutOfAutonomy` out of `duplicateOrRenameCurrentLayout`, and the copy is in autonomy.
+     */
+    @Test
+    public void testADuplicateOfAPageInAutonomyIsLeftOut() throws Exception
+    {
+        final String page = "1 - Main", copy = page + " copy", second = copy + " " + I18n.t("layout.ui.copy");
+
+        onPage(page);
+
+        final String running = ui.getActiveDiagramConfiguration();
+        final List<String> found = findings();
+
+        assertNotNull(running, "precondition: no configuration is loaded");
+        assertFalse(excluded().contains(page), "precondition: the page is out of autonomy");
+
+        try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
+        {
+            SwingUtilities.invokeLater(menuItem("ui.main.toolbar.duplicateCurrentPage")::doClick);
+
+            assertTrue(answering.awaitAsked(1, 15000), "nothing said that the copy is left out of autonomy");
+        }
+
+        assertLeftOut(copy, running, found);
+
+        Watched editor = editPage(page, false);
+
+        try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
+        {
+            click(editor, "ui.main.toolbar.duplicateCurrentPage");
+
+            assertTrue(answering.awaitAsked(1, 15000), "nothing said that the second copy is left out of autonomy");
+            assertEquals(answering.asked(), Collections.singletonList(
+                I18n.f("layout.ui.infoPageLeftOutOfAutonomy", second)), "what Duplicate Current Page said");
+            assertTrue(Components.waitFor(() -> editor.shows(second), 15000), "the editor does not show the copy");
+        }
+
+        turnASquare(editor);
+
+        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.yes"))))
+        {
+            Components.press(Components.withText(editor.window, I18n.t("ui.cancel")));
+
+            assertTrue(Components.waitFor(() -> !editor.window.isDisplayable(), 15000), "Cancel did not close the"
+                + " editor, asked " + answering.asked());
+        }
+
+        Components.settle();
+
+        assertLeftOut(copy, running, found);
+        assertLeftOut(second, running, found);
+    }
+
+    /** The copy is made and out of autonomy in memory and on disk, with the configuration and the findings as before. */
+    private void assertLeftOut(String copy, String running, List<String> found)
+    {
+        assertTrue(model.getLayoutList().contains(copy), "no page " + copy + ": " + model.getLayoutList());
+        assertTrue(excluded().contains(copy), copy + " is in autonomy: excluded " + excluded());
+        assertTrue(excludedInTheSetup().contains(idInTheSetup(copy)), copy + " is in autonomy on disk");
+        assertEquals(ui.getActiveDiagramConfiguration(), running, "the configuration loaded after " + copy);
+        assertEquals(findings(), found, "what the checks say after " + copy);
+    }
+
+    /** What the setup's checks say, by message key. */
+    private List<String> findings()
+    {
+        return Components.onTheEventThread(() -> ui.autonomySession().checks().check().stream()
+            .map(finding -> finding.getMessageKey()).sorted().collect(java.util.stream.Collectors.toList()));
+    }
+
+    /**
+     * With no autonomy setup, Duplicate Current Page says nothing and writes no setup (OB-661).
+     *
+     * MUTATION: `leaveOutOfAutonomy` answers true whether or not a setup exists, and the message comes up.
+     */
+    @Test
+    public void testADuplicateWithoutASetupSaysNothing() throws Exception
+    {
+        final String copy = "1 - Main copy";
+
+        stopTheWindow();
+
+        for (File file : new File(sandbox.getFolder(), "config/autonomy").listFiles()) Files.delete(file.toPath());
+
+        startTheWindow(5);
+        onPage("1 - Main");
+
+        try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
+        {
+            SwingUtilities.invokeLater(menuItem("ui.main.toolbar.duplicateCurrentPage")::doClick);
+
+            assertTrue(Components.waitFor(() -> copy.equals(pageList().getSelectedItem()), 15000), "no copy was shown");
+
+            Components.settle();
+
+            assertEquals(answering.asked(), Collections.emptyList(), "Duplicate said something without a setup");
+        }
+
+        assertFalse(new File(sandbox.getFolder(), "config/autonomy/setup.json").exists(), "a setup was written");
     }
 
     /**

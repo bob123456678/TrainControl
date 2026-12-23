@@ -414,12 +414,13 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         }
     }
     
-    /** Where each carried tile came from, for moving a cut's setup; recorded by a copy too, to keep one shape. */
+    /** Where each carried tile came from or was moved since, for moving a cut's setup; off the page if built over. */
     List<TileGraph.TileKey> clipboardOrigins;
 
     /**
-     * Whether the clipboard was CUT: a cut's setup follows the track, a copy's stays.  Cleared after one paste, or a
-     * second would put one station's setup on two squares.
+     * Whether the clipboard was CUT: a cut's setup follows the track, a copy's stays.  Still true after its paste,
+     * whose landing squares are then its origins: full, so a second paste is a copy, until that paste is undone.  A
+     * cut of blank squares alone is spent by its paste.
      */
     boolean clipboardWasCut = false;
 
@@ -454,8 +455,8 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
     boolean pauseRepaint = false;
     
     // Undo history
-    Deque<List<LayoutDiagramComponent>> previousLayoutComponents = new ConcurrentLinkedDeque<>();
-    Deque<List<LayoutDiagramComponent>> previousLayoutComponentsRedo = new ConcurrentLinkedDeque<>();
+    Deque<LayoutEditorUndo.Step> previousLayoutComponents = new ConcurrentLinkedDeque<>();
+    Deque<LayoutEditorUndo.Step> previousLayoutComponentsRedo = new ConcurrentLinkedDeque<>();
 
     /**
      * The captions, one snapshot per component snapshot, pushed and popped together: a caption is the setup's, not the
@@ -487,9 +488,9 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         undoPoint.routeRenumbered(from, to);
         try
         {
-            List<List<LayoutDiagramComponent>> steps = new ArrayList<>(this.previousLayoutComponents);
+            List<LayoutEditorUndo.Step> steps = new ArrayList<>(this.previousLayoutComponents);
             steps.addAll(this.previousLayoutComponentsRedo);
-            for (List<LayoutDiagramComponent> was : steps) LayoutDiagram.renumber(was, from, to);
+            for (LayoutEditorUndo.Step was : steps) LayoutDiagram.renumber(was.page, from, to);
         }
         catch (Exception e)
         {

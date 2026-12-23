@@ -2,7 +2,9 @@ package org.traincontrol.gui.layouteditor;
 
 import java.io.IOException;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.Deque;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
 import org.traincontrol.base.LayoutDiagramComponent;
@@ -115,16 +117,42 @@ final class LayoutEditorUndo
         return !this.editor.previousLayoutComponentsRedo.isEmpty();
     }
 
-    /** A copy of the current layout. */
-    private List<LayoutDiagramComponent> deepCopyLayout()
+    /** A page before or after an edit, and the squares that edit moved, old to new. */
+    static final class Step
     {
-        List<LayoutDiagramComponent> history = new ArrayList<>();
-        
+        final List<LayoutDiagramComponent> page = new ArrayList<>();
+        private Map<TileGraph.TileKey, TileGraph.TileKey> moved = Collections.emptyMap();
+    }
+
+    /** Counts down, so each square built over has a place of its own off the page. */
+    private int away = 0;
+
+    /** Has what is held follow the edit just made, and its undo and redo too (OB-642). */
+    void moved(Map<TileGraph.TileKey, TileGraph.TileKey> moves)
+    {
+        Map<TileGraph.TileKey, TileGraph.TileKey> all = new HashMap<>(moves);
+
+        // What is held of a square built over waits off the page, for an undo to bring it back
+        for (TileGraph.TileKey to : moves.values())
+        {
+            all.putIfAbsent(to, new TileGraph.TileKey(to.getPage(), -2, --this.away));
+        }
+
+        this.editor.previousLayoutComponents.peek().moved = all;
+        this.editor.selectionOps.follow(all);
+    }
+
+    /** A copy of the current layout, of the edit that moved these squares. */
+    private Step deepCopyLayout(Map<TileGraph.TileKey, TileGraph.TileKey> moved)
+    {
+        Step history = new Step();
+        history.moved = moved;
+
         for (LayoutDiagramComponent lc : this.editor.layout.getAll())
         {
             try
             {
-                history.add(new LayoutDiagramComponent(lc));
+                history.page.add(new LayoutDiagramComponent(lc));
             }
             catch (IOException ex)
             {
@@ -148,7 +176,7 @@ final class LayoutEditorUndo
             this.editor.previousLayoutComponents.removeLast();
         }
                 
-        this.editor.previousLayoutComponents.push(deepCopyLayout());
+        this.editor.previousLayoutComponents.push(deepCopyLayout(Collections.emptyMap()));
         this.editor.previousCaptions.push(captionSnapshot());
 
         while (this.editor.previousCaptions.size() > this.editor.previousLayoutComponents.size())
@@ -172,13 +200,16 @@ final class LayoutEditorUndo
         {     
             if (!this.editor.previousLayoutComponents.isEmpty())
             {         
-                List<LayoutDiagramComponent> history = this.editor.previousLayoutComponents.pop();
-                this.editor.previousLayoutComponentsRedo.push(deepCopyLayout());
+                Step history = this.editor.previousLayoutComponents.pop();
+                this.editor.previousLayoutComponentsRedo.push(deepCopyLayout(history.moved));
+
+                Map<TileGraph.TileKey, TileGraph.TileKey> back = new HashMap<>();
+                history.moved.forEach((from, to) -> back.put(to, from));
 
                 // The names on the squares travel with the squares.  A caption belongs to the SETUP rather than the tile
                 // (so a rename does not rewrite every page) and does not ride the component snapshot, but this editor moves
                 // and deletes captions as it moves and deletes tiles, so Ctrl+Z must restore them too.
-                show(history, swapCaptions(this.editor.previousCaptions, this.editor.previousCaptionsRedo));
+                show(history, swapCaptions(this.editor.previousCaptions, this.editor.previousCaptionsRedo), back);
             }
         }
         catch (IOException ex)
@@ -196,8 +227,8 @@ final class LayoutEditorUndo
         {     
             if (!this.editor.previousLayoutComponentsRedo.isEmpty())
             {         
-                List<LayoutDiagramComponent> history = this.editor.previousLayoutComponentsRedo.pop();
-                this.editor.previousLayoutComponents.push(deepCopyLayout());
+                Step history = this.editor.previousLayoutComponentsRedo.pop();
+                this.editor.previousLayoutComponents.push(deepCopyLayout(history.moved));
 
                 // The captions go forward with it
                 Map<String, Object> captions =
@@ -213,7 +244,7 @@ final class LayoutEditorUndo
                     this.editor.previousCaptions.removeLast();
                 }
 
-                show(history, captions);
+                show(history, captions, history.moved);
             }
         }
         catch (IOException ex)
@@ -235,14 +266,17 @@ final class LayoutEditorUndo
     }
 
     /** Puts a page from history on screen, then its captions, as restoreCaptions rebuilds the graph from the pages. */
-    private void show(List<LayoutDiagramComponent> history, Map<String, Object> captions) throws IOException
+    private void show(Step history, Map<String, Object> captions, Map<TileGraph.TileKey, TileGraph.TileKey> moves)
+        throws IOException
     {
         for (LayoutDiagramComponent lc : this.editor.layout.getAll())
         {
             this.editor.layout.addComponent(null, lc.getX(), lc.getY());
         }
 
-        for (LayoutDiagramComponent lc : history) this.editor.layout.addComponent(lc, lc.getX(), lc.getY());
+        for (LayoutDiagramComponent lc : history.page) this.editor.layout.addComponent(lc, lc.getX(), lc.getY());
+
+        this.editor.selectionOps.follow(moves);
 
         restoreCaptions(captions);
 

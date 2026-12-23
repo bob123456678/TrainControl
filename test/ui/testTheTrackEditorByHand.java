@@ -1080,6 +1080,110 @@ public class testTheTrackEditorByHand
         }
     }
 
+    /**
+     * Edit Route ID on a square whose route was deleted from the Routes tab shows (none), and OK leaves the square as
+     * it was, also with no route left at all; another route picked is taken (OB-644).
+     *
+     * MUTATION: `LayoutEditorAddressPopup.setAddress` puts no (none) in, and the first route shows and is stored.
+     */
+    @Test
+    public void testASquareWhoseRouteIsGoneShowsNoneAndIsLeftAlone() throws Exception
+    {
+        final String first = "OB-644 first", gone = "OB-644 gone";
+        final String none = I18n.t("autosetup.ui.labelNone");
+
+        for (String name : new String[] {first, gone})
+        {
+            assertTrue(model.newRoute(name, name.equals(first) ? 6441 : 6442, new java.util.ArrayList<>(), 0,
+                org.traincontrol.marklin.MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null),
+                "precondition: no route " + name);
+        }
+
+        Components.onTheEventThread(() ->
+        {
+            ui.refreshRouteList();
+
+            return null;
+        });
+
+        final List<org.traincontrol.marklin.MarklinRoute> others = new java.util.ArrayList<>();
+        LayoutEditor editor = null;
+
+        try
+        {
+            deleteFromTheRoutesTab(gone);
+            editor = open();
+
+            LayoutDiagram page = editor.getMarklinLayout();
+            page.addComponent(LayoutDiagramComponent.componentType.ROUTE, 10, 10, 0, 0, 6442, 6442, null, "");
+
+            assertEquals(editRouteId(editor, 10, 10, null), none, "what a square whose route is gone shows");
+            assertEquals(page.getComponent(10, 10).getAddress(), 6442, "OK gave the square another route");
+
+            editRouteId(editor, 10, 10, "6441. " + first);
+            assertEquals(page.getComponent(10, 10).getAddress(), 6441, "the route picked was not taken");
+            assertEquals(editRouteId(editor, 10, 10, null), "6441. " + first, "what a square with its route shows");
+
+            for (String route : model.getRouteList())
+            {
+                if (!route.equals(first)) others.add(model.getRoute(route));
+
+                model.deleteRoute(route);
+            }
+
+            assertEquals(editRouteId(editor, 10, 10, null), none, "what the square shows with no route left");
+            assertEquals(page.getComponent(10, 10).getAddress(), 6441, "OK gave the square a route with none left");
+        }
+        finally
+        {
+            for (String name : new String[] {first, gone}) model.deleteRoute(name);
+            for (org.traincontrol.marklin.MarklinRoute other : others) model.newRoute(other);
+
+            if (editor != null) discard(editor);
+        }
+    }
+
+    /** What the Delete item of the route's menu on the Routes tab calls, answered Yes: the window is hidden here. */
+    private static void deleteFromTheRoutesTab(String route) throws Exception
+    {
+        final Object routes = Reflect.get(TrainControlUI.class, ui, "routeListPanel");
+
+        try (Answering answering = Answering.start(asked -> Answering.press(I18n.t("ui.yes"))))
+        {
+            SwingUtilities.invokeLater(() -> Reflect.call(routes.getClass(), routes, "deleteRoute", route));
+
+            assertTrue(Components.waitFor(() -> model.getRoute(route) == null, 10000), "the Routes tab did not delete "
+                + route + ", asked " + answering.asked());
+        }
+
+        Components.settle();
+    }
+
+    /** Control+A over a route square: `pick` chosen from the list, or OK alone for null.  What the list first showed. */
+    private static String editRouteId(LayoutEditor editor, int x, int y, String pick) throws Exception
+    {
+        final String[] showed = new String[1];
+
+        Mouse.enter(square(editor, x, y));
+
+        try (Answering answering = Answering.start(asked -> Answering.pressAt(0)).looking(dialog ->
+        {
+            javax.swing.JComboBox<?> list = Components.find(dialog, javax.swing.JComboBox.class, null);
+
+            showed[0] = String.valueOf(list.getSelectedItem());
+
+            if (pick != null) list.setSelectedItem(pick);
+        }))
+        {
+            key(editor, KeyEvent.VK_A, true);
+            assertTrue(answering.awaitAsked(1, 10000), "Control+A over the route square asked nothing");
+        }
+
+        Components.settle();
+
+        return showed[0];
+    }
+
     /** Edit Address on the square's menu, answered with this address, and a message after it, if one, with OK. */
     private static List<String> editAddress(LayoutEditor editor, int x, int y, String address, String message)
         throws Exception
@@ -1253,6 +1357,298 @@ public class testTheTrackEditorByHand
         discard(editor);
 
         assertEquals(saved().getAll().size(), squares, "a discarded Clear reached the page file");
+    }
+
+    // ---------------------------------------------------------------- a piece held while the track moves
+
+    /**
+     * A piece or a group picked up, then a row or column shifted or an edit undone or redone, then put down: the piece
+     * picked up is the one that moves, once, with its name, length and caption, and no other piece goes (OB-642).  The
+     * last step puts down; MainPlatform's sensor 12 stands at 7,3, with a buffer beside it at 8,3 and another above it at
+     * 7,2.  "Built over" is an edit that lands on the squares a cut emptied, undone before the paste.
+     *
+     * MUTATION: `LayoutEditorSelection.follow` does nothing, and every case fails but the groups' that undo last; `moved`
+     * keeps no place for a square built over, and those built over fail; one place per square, and the one built over
+     * twice does.
+     */
+    @Test(dataProvider = "putDownAfterTheTrackMoved")
+    public void testAPieceHeldWhileTheTrackMovesIsTheOneThatMoves(String held, int x, int y, String steps)
+        throws Exception
+    {
+        LayoutEditor editor = open();
+
+        try
+        {
+            TileKey stands = theSquareNamed("MainPlatform");
+            assertEquals(stands, new TileKey(PAGE, 7, 3), "precondition: where MainPlatform is");
+            inTheSetup(setup -> setup.setTileLength(stands, 77));
+            inTheSetup(setup -> setup.setCaption(new TileKey(PAGE, 3, 6), stands));
+
+            List<String> all = pieces(editor);
+            String[] each = steps.split(", ");
+
+            play(editor, Arrays.copyOf(each, each.length - 1));
+
+            // A shift up or left takes away what stood on the line it was asked on
+            if (steps.startsWith("cut 7,3, shiftLeft")) all = pieces(editor);
+
+            play(editor, each[each.length - 1]);
+
+            assertEquals(pieces(editor), all, "a piece was lost or doubled: " + held);
+            assertNotNull(editor.getMarklinLayout().getComponent(x, y), "nothing was put down: " + held);
+            assertEquals(editor.getMarklinLayout().getComponent(x, y).getRawAddress(), 12, "what stands there: " + held);
+            assertEquals(theSquareNamed("MainPlatform"), new TileKey(PAGE, x, y), "where the name went: " + held);
+            assertEquals(ui.getAutonomySession().getStore().getTileLength(new TileKey(PAGE, x, y)), 77,
+                "the length did not go with it: " + held);
+            assertNotNull(theCaptionOf(new TileKey(PAGE, x, y)), "the caption did not go with it: " + held);
+        }
+        finally
+        {
+            discard(editor);
+        }
+    }
+
+    @DataProvider(name = "putDownAfterTheTrackMoved")
+    public static Object[][] putDownAfterTheTrackMoved()
+    {
+        List<Object[]> rows = new java.util.ArrayList<>(Arrays.asList(new Object[][]
+        {
+            {"Shift Down", 12, 9, "cut 7,3, shiftDown 0,1, paste 12,9"},
+            {"Shift Right", 12, 9, "cut 7,3, shiftRight 1,6, paste 12,9"},
+            {"Shift Up", 12, 9, "cut 7,3, shiftUp 0,1, paste 12,9"},
+            {"Shift Left", 12, 9, "cut 7,3, shiftLeft 0,6, paste 12,9"},
+            {"clicked", 12, 9, "click 7,3, shiftDown 0,1, click 12,9"},
+            {"the shift undone", 12, 9, "shiftDown 0,1, cut 7,4, undo, paste 12,9"},
+            {"the shift redone", 12, 9, "shiftDown 0,1, undo, cut 7,3, redo, paste 12,9"},
+            {"its own move undone: let go", 7, 3, "cut 7,3, paste 12,9, cut 12,9, undo, paste 13,10"},
+            {"dragged with its group", 13, 10, "cut 7,3, pick 7,3, pick 8,3, drag 7,3 7,5, paste 13,10"},
+            {"a group", 12, 9, "pick 7,3, pick 8,3, cut, shiftDown 0,1, paste 12,9"},
+            {"a group, Shift Right", 12, 9, "pick 7,3, pick 8,3, cut, shiftRight 1,6, paste 12,9"},
+            {"a group, the shift undone", 12, 9, "pick 7,3, pick 8,3, cut, shiftDown 0,1, undo, paste 12,9"},
+            {"a group, the shift redone", 12, 9, "pick 7,3, pick 8,3, cut, shiftDown 0,1, undo, redo, paste 12,9"},
+            {"a group, its paste undone", 12, 9, "pick 7,3, pick 8,3, cut, paste 10,9, undo, paste 12,9"},
+        }));
+
+        String drag = "pick 6,3, drag 6,3 7,3";
+
+        for (String over : new String[] {"shiftUp 0,3, undo", "shiftLeft 7,6, undo", drag + ", undo",
+            "shiftUp 0,3, undo, redo, undo", "shiftLeft 7,6, undo, redo, undo", drag + ", undo, redo, undo",
+            drag + ", pick 5,3, drag 5,3 7,3, undo, undo"})
+        {
+            rows.add(new Object[] {"built over: " + over, 12, 9, "pick 7,3, pick 8,3, cut, " + over + ", paste 12,9"});
+        }
+
+        return rows.toArray(new Object[0][]);
+    }
+
+    /**
+     * Picked squares are let go of when a shift, or the undo or redo of an edit that moved squares, changes one of them,
+     * so Delete takes nothing that moved in.  Any other edit's undo and a shift elsewhere leave them picked, as a paste
+     * leaves its landing squares (OB-642).
+     *
+     * MUTATION: `follow` leaves the selection alone, and the first parts fail; it always clears it, and the others do.
+     */
+    @Test
+    public void testPickedSquaresAreLetGoOfWhenTheTrackUnderThemMoves() throws Exception
+    {
+        LayoutEditor editor = open();
+
+        try
+        {
+            // The steps, and what is picked after them
+            for (String step : new String[] {"pick 7,3, shiftDown 0,1: []", "pick 7,3, undo: []", "pick 7,3, redo: []",
+                "undo, pick 7,3, shiftDown 0,8: [7,3]", "undo: [7,3]", "escape, rotate 8,3, pick 7,3, undo: [7,3]",
+                "redo: [7,3]", "escape, pick 7,3, pick 8,3, cut, paste 12,9: [12,9, 13,9]", "undo: []",
+                "undo, escape, shiftDown 0,3, pick 7,3, undo: []"})
+            {
+                play(editor, step.split(": ")[0].split(", "));
+                assertEquals(picked(editor), step.split(": ")[1], "picked after " + step);
+            }
+        }
+        finally
+        {
+            discard(editor);
+        }
+    }
+
+    /**
+     * A copy held over a shift still pastes, leaving the original its place and name, also when the shift took the
+     * original's row away; a piece cut from that row is let go of, so putting it down takes nothing (OB-642).
+     *
+     * MUTATION: `follow` calls a copy whose row went -1,-1, the palette's place, and the last buffer is turned to join.
+     */
+    @Test
+    public void testACopyHeldOverAShiftStillPastes() throws Exception
+    {
+        LayoutEditor editor = open();
+
+        try
+        {
+            LayoutDiagram page = editor.getMarklinLayout();
+            List<String> twice = new java.util.ArrayList<>(pieces(editor));
+            twice.add("FEEDBACK 12");
+            java.util.Collections.sort(twice);
+
+            play(editor, "copy 7,3", "shiftDown 0,1", "paste 12,9");
+            assertEquals(pieces(editor), twice, "a copy pasted after Shift Down");
+            assertEquals(theSquareNamed("MainPlatform"), new TileKey(PAGE, 7, 4), "the original's name");
+
+            play(editor, "undo", "undo", "pick 7,3", "pick 8,3", "copy", "shiftDown 0,1", "paste 12,9");
+            assertEquals(page.getComponent(12, 9).getRawAddress(), 12, "a group's copy pasted after Shift Down");
+            assertEquals(theSquareNamed("MainPlatform"), new TileKey(PAGE, 7, 4), "the original's name");
+
+            key(editor, KeyEvent.VK_ESCAPE, false);
+            play(editor, "undo", "undo", "rotate 8,3");
+            int turned = page.getComponent(8, 3).getOrientation();
+
+            play(editor, "copy 8,3", "shiftUp 0,3", "paste 7,2");
+            assertEquals(page.getComponent(7, 2).getOrientation(), turned, "a copy whose row went");
+
+            play(editor, "undo", "undo", "cut 7,3", "shiftUp 0,3");
+            List<String> left = pieces(editor);
+            play(editor, "paste 12,9");
+            assertEquals(pieces(editor), left, "a piece whose row went was put down, or took another with it");
+        }
+        finally
+        {
+            discard(editor);
+        }
+    }
+
+    /**
+     * A square that is given the piece it already holds keeps its name and length: a copy pasted on itself, a group on
+     * itself or twice in one place, and Fill over the copied square.  A square given another piece loses them (OB-643).
+     * So does a blank square with its caption; cut alone, it moves with its first paste, and the second is a copy (OB-642).
+     *
+     * MUTATION: `LayoutEditorSelection.keepsItsOwn` always false, and each first part fails; true wherever the square is
+     * the copy's own, and the last part fails; `wasCut` alone for an empty square, or the cut not spent, and a caption goes.
+     */
+    @Test
+    public void testASquareGivenItsOwnPieceKeepsItsSetup() throws Exception
+    {
+        final TileKey at = new TileKey(PAGE, 7, 3), moved = new TileKey(PAGE, 12, 9);
+        LayoutEditor editor = open();
+
+        try
+        {
+            inTheSetup(setup -> setup.setTileLength(at, 77));
+            inTheSetup(setup -> setup.setCaption(new TileKey(PAGE, 7, 5), at));
+
+            // The steps, and where the caption is after them
+            for (String step : new String[] {"pick 7,3, pick 7,5, copy, paste 7,3: 7,5",
+                "escape, pick 7,5, copy, paste 7,5: 7,5", "escape, pick 7,5, cut, paste 9,6: 9,6", "paste 10,8: 9,6",
+                "undo, undo, undo, undo, undo, escape: 7,5"})
+            {
+                play(editor, step.split(": ")[0].split(", "));
+                assertEquals(theCaptionOf(at), step.split(": ")[1], "the caption after " + step);
+            }
+
+            for (String steps : new String[] {"copy 7,3, paste 7,3", "pick 7,3, pick 8,3, copy, paste 7,3, escape",
+                "shiftDown 0,1, copy 7,4, undo, paste 7,3"})
+            {
+                play(editor, steps.split(", "));
+                assertEquals(theSquareNamed("MainPlatform"), at, "the name after " + steps);
+                assertEquals(ui.getAutonomySession().getStore().getTileLength(at), 77, "the length after " + steps);
+            }
+
+            play(editor, "copy 7,3", "pick 7,3", "pick 6,2");
+            chooseIn(editor, 7, 3, selectionMenu(editor), I18n.t("layout.ui.menuFillSelection"));
+            assertEquals(theSquareNamed("MainPlatform"), at, "the name after Fill over the copied square");
+            assertEquals(theSquareNamed("BranchPlatform"), null, "a square filled with another piece kept its name");
+
+            play(editor, "undo", "escape", "pick 7,3", "pick 8,3", "copy", "paste 6,3");
+            assertEquals(theSquareNamed("MainPlatform"), null, "a square a group overlapped with another piece");
+
+            play(editor, "undo", "escape", "pick 7,3", "pick 8,3", "cut", "paste 12,9", "paste 12,9");
+            assertEquals(theSquareNamed("MainPlatform"), moved, "the name after a cut pasted twice in one place");
+
+            play(editor, "paste 7,3");
+            assertEquals(theSquareNamed("MainPlatform"), moved, "the name after a third paste, which is a copy");
+
+            play(editor, "undo", "undo", "undo", "undo", "escape", "drag 3,3 7,3", "copy 7,3", "undo", "paste 7,3");
+            assertEquals(theSquareNamed("MainPlatform"), null, "a copy pasted where another piece is back kept its name");
+        }
+        finally
+        {
+            discard(editor);
+        }
+    }
+
+    /** The picked squares, as the editor holds them. */
+    private static String picked(LayoutEditor editor)
+    {
+        return Components.onTheEventThread(() -> editor.getSelection().all().stream()
+            .map(at -> at.getX() + "," + at.getY()).sorted().collect(java.util.stream.Collectors.toList()).toString());
+    }
+
+    /** Where a station's caption is, or null. */
+    private static String theCaptionOf(TileKey station)
+    {
+        return Components.onTheEventThread(() -> ui.getAutonomySession().getStore().getCaptions().entrySet().stream()
+            .filter(e -> station.equals(e.getValue())).map(e -> e.getKey().getX() + "," + e.getKey().getY()).findFirst()
+            .orElse(null));
+    }
+
+    /** Every piece on the page as its type and address, sorted. */
+    private static List<String> pieces(LayoutEditor editor)
+    {
+        return Components.onTheEventThread(() -> editor.getMarklinLayout().getAll().stream()
+            .map(c -> c.getType() + " " + c.getRawAddress()).sorted().collect(java.util.stream.Collectors.toList()));
+    }
+
+    /** The square the setup gives this name, or null. */
+    private static TileKey theSquareNamed(String name)
+    {
+        return Components.onTheEventThread(() -> ui.getAutonomySession().getStore().getNamedTiles().stream()
+            .filter(k -> name.equals(ui.getAutonomySession().getStore().getPointName(k))).findFirst().orElse(null));
+    }
+
+    private static void inTheSetup(java.util.function.Consumer<AutonomyCompanionStore> change)
+    {
+        Components.onTheEventThread(() ->
+        {
+            change.accept(ui.getAutonomySession().getStore());
+
+            return null;
+        });
+    }
+
+    /**
+     * Does each step as the user does: a key (cut, copy, paste, rotate, over a square where one is given; undo, redo,
+     * delete, escape), a click, a shift-click (pick), a drag, or one of the four shifts from a square's menu.
+     */
+    private static void play(LayoutEditor editor, String... steps) throws Exception
+    {
+        for (String step : steps)
+        {
+            String[] words = step.split(" ");
+            String[] at = words.length < 2 ? null : words[1].split(",");
+            LayoutLabel on = at == null ? null : square(editor, Integer.parseInt(at[0]), Integer.parseInt(at[1]));
+
+            if (words[0].startsWith("shift"))
+            {
+                chooseIn(editor, Integer.parseInt(at[0]), Integer.parseInt(at[1]), I18n.t("layout.ui.menuDiagram"),
+                    I18n.t("layout.ui." + words[0]));
+            }
+            else if (words[0].equals("click")) Mouse.click(on);
+            else if (words[0].equals("pick")) Mouse.click(on, MouseEvent.BUTTON1, 1, InputEvent.SHIFT_DOWN_MASK);
+            else if (words[0].equals("drag"))
+            {
+                String[] to = words[2].split(",");
+                Mouse.drag(on, square(editor, Integer.parseInt(to[0]), Integer.parseInt(to[1])));
+            }
+            else
+            {
+                if (on != null) Mouse.enter(on);
+
+                int key = Arrays.asList("cut", "copy", "paste", "rotate", "undo", "redo", "delete", "escape")
+                    .indexOf(words[0]);
+                key(editor, new int[] {KeyEvent.VK_X, KeyEvent.VK_C, KeyEvent.VK_V, KeyEvent.VK_R, KeyEvent.VK_Z,
+                    KeyEvent.VK_Y, KeyEvent.VK_DELETE, KeyEvent.VK_ESCAPE}[key], key < 6);
+            }
+
+            Components.settle();
+        }
     }
 
     // ---------------------------------------------------------------- the mouse

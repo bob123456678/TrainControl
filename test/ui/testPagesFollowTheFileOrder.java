@@ -264,9 +264,14 @@ public class testPagesFollowTheFileOrder extends support.PageWindowTest
 
         Components.settle();
 
-        press(editorOn("0 - First"), "ui.main.toolbar.duplicateCurrentPage");
+        try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
+        {
+            press(editorOn("0 - First"), "ui.main.toolbar.duplicateCurrentPage");
 
-        assertTrue(Components.waitFor(() -> namesInTheIndex().size() == 7, 15000), "no copy was made");
+            assertTrue(Components.waitFor(() -> namesInTheIndex().size() == 7, 15000), "no copy was made");
+
+            assertTrue(answering.awaitAsked(1, 15000), "nothing said that the copy is left out of autonomy");
+        }
 
         assertEquals(namesInTheIndex().get(6), "0 - First copy", "the copy is not last: " + namesInTheIndex());
     }
