@@ -272,6 +272,51 @@ public class testTheTimetableAnswersItsMenu
     }
 
     /**
+     * A journey captured after Restart Timetable is recorded with no delay, as the tab shows once the timetable is
+     * restarted again: the entry before it has not run (OB-638).
+     *
+     * MUTATION: drop the `isExecuted()` in `TimetableRun.addTimetableEntry`.
+     */
+    @Test
+    public void testAJourneyCapturedAfterRestartTimetableHasNoDelay() throws Exception
+    {
+        final List<Edge> way = timetableFromThePlatform();
+
+        restartsFromTheTop(-1);
+        powerOn();
+        railway().setTimetableCapture(true);
+
+        try
+        {
+            assertTrue(railway().executePath(way, model.getLocByName(TRAIN), 30, null), "precondition: the train did not go");
+        }
+        finally
+        {
+            railway().setTimetableCapture(false);
+        }
+
+        assertTrue(Components.waitFor(() -> rows() == 3, PATIENCE_MS), "the journey was not captured: " + rows() + " rows");
+
+        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.yes"))))
+        {
+            press(onRow(2), "timetable.ui.menuRestartTimetable");
+
+            assertTrue(Components.waitFor(() -> !railway().getTimetable().get(2).isExecuted(), PATIENCE_MS),
+                "precondition: the captured entry was not marked as not yet run: " + answering.asked());
+        }
+
+        final String shown = Components.waitFor(() -> pendingOn(2).startsWith("Pending"), PATIENCE_MS) ? pendingOn(2) : null;
+
+        assertEquals(shown, "Pending Start +0s", "the delay shown for the captured journey");
+    }
+
+    /** What the tab shows for when that row's entry runs. */
+    private static String pendingOn(int row)
+    {
+        return Components.onTheEventThread(() -> String.valueOf(timetableTable().getValueAt(row, 4)));
+    }
+
+    /**
      * Clear Timetable, answered Yes, empties the timetable, the tab, and the timetable saved in the layout's setup.
      *
      * MUTATION: in `TimetableTab.clearTimetable`, `keeping.clearTheTimetable();` to `if (false)
@@ -400,7 +445,8 @@ public class testTheTimetableAnswersItsMenu
 
     /**
      * Execute Timetable runs the timetable to its end on the simulated railway: the train arrives where its entry ends,
-     * and every switch and signal on its way reads as its path set it.
+     * and every switch and signal on its way reads as its path set it, but for one that guards a platform with a train
+     * at it: that is red again once the trip is over (D531).
      *
      * MUTATION: in `Layout`, where an edge's accessories are configured, `commanded = acc.setState(state);` to
      * `commanded = true;`.
@@ -417,8 +463,11 @@ public class testTheTimetableAnswersItsMenu
 
         for (Map.Entry<String, Accessory.accessorySetting> c : settingsAlong(way).entrySet())
         {
-            assertEquals(model.getAccessoryByName(c.getKey()).isSwitched(), Accessory.isThrow(c.getValue()), c.getKey()
-                + " was not set " + c.getValue() + " by the timetable's run along " + railway().pathToString(way));
+            final Accessory set = model.getAccessoryByName(c.getKey());
+
+            assertEquals(set.isSwitched(), Accessory.isThrow(c.getValue())
+                || railway().locks().protectsAnOccupiedSquare(set), c.getKey() + " was not set "
+                + c.getValue() + " by the timetable's run along " + railway().pathToString(way));
         }
     }
 

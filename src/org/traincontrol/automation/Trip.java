@@ -21,7 +21,7 @@ final class Trip
     // Its tail passed
     final Set<Edge> cleared = ConcurrentHashMap.newKeySet();
 
-    // Of those, given back
+    // Given back
     final Set<Edge> releasedEarly = ConcurrentHashMap.newKeySet();
 
     // For a failure (OB-493)

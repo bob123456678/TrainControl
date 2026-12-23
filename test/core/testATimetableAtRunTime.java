@@ -508,7 +508,7 @@ public class testATimetableAtRunTime
      * A program deletes a train while its route is locked and a Stop overtakes the journey (OB-589): the route is given
      * back unrun, and the deleted train is not stood back on its square.  Raced, so tried ten times.
      *
-     * MUTATION: drop the `claimedPaths` check in `Journeys.standBack` and this fails: the deleted train stands at
+     * MUTATION: `here` always true in `Journeys.standBack` and this fails: the deleted train stands at
      * BranchPlatform again.
      */
     @Test(timeOut = 240000)

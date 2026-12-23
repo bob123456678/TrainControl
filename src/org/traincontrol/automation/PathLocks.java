@@ -243,7 +243,8 @@ public final class PathLocks
         return result;
     }
 
-    /** configureAndLockPath for `mine`, which it claims; moves a train found on `stood` onto the start under that. */
+    /** configureAndLockPath for `mine`, which it claims, if the train is still on `stood`, whence it is moved to the start;
+     * null, from a program's own lock, asks nothing. */
     boolean configureAndLockPath(Trip mine, Locomotive loc, Point stood)
     {
         final List<Edge> path = mine.path;
@@ -274,7 +275,7 @@ public final class PathLocks
 
             // Retired since the outer check
             if (!owner.isCurrentLayout()) return false;
-            // Moved only from where this dispatch found it: another may have moved it since.
+            // Sent only from where this dispatch found it: gone or moved since, the start may be another's (OB-666).
             if (stood != null && !loc.equals(stood.getCurrentLocomotive()))
             {
                 owner.control.logf("autolayout.errorLocomotiveNotAtPathStart", loc.getName());
@@ -299,7 +300,7 @@ public final class PathLocks
             try
             {
             // Stood on the path's start by the claim's holder.
-            if (stood != null) owner.journeys().moveToCopy(stood, path.get(0).getStart(), loc);
+            if (stood != null && stood != path.get(0).getStart()) owner.journeys().moveToCopy(stood, path.get(0).getStart(), loc);
 
             for (Edge e : path)
             {
@@ -530,29 +531,12 @@ public final class PathLocks
 
         try
         {
-            loc.setSpeed(0);
+            owner.journeys().stop(loc, mine);
         }
         finally
         {
             // Release only the locks configureAndLockPath just took; the loco stays at its start (it never departed).
-            synchronized (owner)
-            {
-                for (Edge e : path)
-                {
-                    e.setUnoccupied();
-
-                    if (loc.equals(e.getEnd().getCurrentLocomotive()))
-                    {
-                        e.getEnd().setLocomotive(null);
-                    }
-                }
-
-                // Provably at its start, even on a path looping back through it.  Re-reserved, not placed, so a train
-                // on several points is not swept down to this one.
-                owner.journeys().standBack(path.get(0).getStart(), stood, loc);
-                // With the track, so a failure below leaves nothing to give back twice (OB-631).
-                owner.journeys().endTrip(loc, mine);
-            }
+            owner.journeys().standBack(path, stood, loc, mine);
         }
 
         String accList = String.join(", ", misconfigured);
@@ -608,19 +592,27 @@ public final class PathLocks
      */
     void refreshProtectingSignal(Point point)
     {
-        if (point == null || owner.control == null) return;
+        this.refreshProtectingSignal(point, false);
+    }
+
+    /** The same; `onlyToRed` leaves a red one, which may since be an entry guard or another route's (OB-662). */
+    void refreshProtectingSignal(Point point, boolean onlyToRed)
+    {
+        if (point != null) this.refreshSignals(point.getProtectingSignals(), onlyToRed);
+    }
+
+    /** The same by name: an accessory that protects no station, such as a turnout, gets no command if `onlyToRed`. */
+    void refreshSignals(java.util.Collection<String> accessories, boolean onlyToRed)
+    {
+        if (owner.control == null) return;
 
         // Only while trains are being run on the railway in use, so arranging it by hand throws no real signals.
         // isRunning: a hand-driven train's arrival still protects its platform.
         if (!owner.isRunning() || !owner.isCurrentLayout()) return;
 
-        List<String> accessories = point.getProtectingSignals();
-
-        if (accessories.isEmpty()) return;
-
         try
         {
-            for (String accessory : accessories) refreshOneSignal(accessory);
+            for (String accessory : accessories) refreshOneSignal(accessory, onlyToRed);
         }
         catch (Exception e)
         {
@@ -638,7 +630,7 @@ public final class PathLocks
      * Throws one protecting signal to whatever the platforms behind it now say: per signal, since a signal may protect
      * several platforms and a platform have several signals.
      */
-    private void refreshOneSignal(String accessory)
+    private void refreshOneSignal(String accessory, boolean onlyToRed)
     {
         try
         {
@@ -665,6 +657,8 @@ public final class PathLocks
                         break;
                     }
                 }
+
+                if (onlyToRed && (!claimed || acc.isRed())) return;
 
                 // Only when it changes: this fires on every reservation while configureAndLockPath holds the monitor.
                 // Remembered per signal, not per copy.  Not red under a path that holds it green (OB-340).
@@ -769,6 +763,6 @@ public final class PathLocks
 
         for (Point point : owner.points.values()) seen.addAll(point.getProtectingSignals());
 
-        for (String accessory : seen) refreshOneSignal(accessory);
+        for (String accessory : seen) refreshOneSignal(accessory, false);
     }
 }

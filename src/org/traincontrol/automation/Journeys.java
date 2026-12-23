@@ -9,7 +9,6 @@ import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
 import java.util.Map.Entry;
-import java.util.Set;
 import java.util.concurrent.CopyOnWriteArrayList;
 
 /** How a train is driven along its route, and where it stands and faces once it has turned. */
@@ -479,27 +478,66 @@ public final class Journeys
         return standing == null || standing == start || setsOffFrom(standing, loc) != start ? null : standing;
     }
 
-    /** Reserves `start` for an unrun train and stands it back there from `stood` if it moved; sends nothing.  Not for
-     * a train a program deleted meanwhile: locDeleted took its claim in this monitor (OB-589). */
-    void standBack(Point start, Point stood, Locomotive loc)
+    /** Ends an unrun trip in one step: gives back its track and reserves its start for the train, moved back to `stood` if
+     * it stood there.  For a train a program deleted meanwhile, the track alone: its points went then (OB-589, OB-633). */
+    void standBack(List<Edge> path, Point stood, Locomotive loc, Trip mine)
     {
         synchronized (owner)
         {
-            if (!owner.runs().claimedPaths().containsKey(loc)) return;
-            start.reserve(loc);
-            if (stood != null && stood != start) moveToCopy(start, stood, loc);
+            final boolean here = owner.trips.get(loc) == mine;
+
+            for (Edge e : path)
+            {
+                e.setUnoccupied();
+
+                if (here && loc.equals(e.getEnd().getCurrentLocomotive())) e.getEnd().setLocomotive(null);
+            }
+
+            if (here)
+            {
+                // Reserved, not placed, so a train on several points is not swept down to this one.
+                final Point start = path.get(0).getStart();
+                start.reserve(loc);
+                if (stood != null && stood != start) moveToCopy(start, stood, loc);
+            }
+            this.endTrip(loc, mine);
         }
     }
 
-    /** Ends `mine`, whichever way it ended; another dispatch's trip of the same train is left alone (OB-631). */
-    void endTrip(Locomotive loc, Trip mine)
+    /** Whether the train is out on another trip by now, which `mine` leaves alone (OB-666). */
+    private boolean isOnAnotherTrip(Locomotive loc, Trip mine)
     {
         Trip held = owner.trips.get(loc);
-        if (held != null && held != mine) return;
+        return held != null && held != mine;
+    }
 
-        owner.activeLocomotives.remove(loc);
+    /** Stops the train, unless it is out on another trip. */
+    void stop(Locomotive loc, Trip mine)
+    {
+        if (!isOnAnotherTrip(loc, mine)) loc.setSpeed(0);
+    }
+
+    /** Ends `mine`, not another trip of the train (OB-631), and says whether it was still the train's. */
+    boolean endTrip(Locomotive loc, Trip mine)
+    {
+        if (!isOnAnotherTrip(loc, mine))
+        {
+            // A route condition waiting on this sensor would wait forever; this notifies any waiter.
+            owner.updatePendingS88(loc, null);
+            owner.activeLocomotives.remove(loc);
+        }
         // Not by train alone: once off that list, another dispatch may have claimed it.
-        owner.trips.remove(loc, mine);
+        final boolean wasIts = owner.trips.remove(loc, mine);
+
+        // Its route holds no signal green now (OB-340), and a train on it is no longer only passing (OB-315).
+        for (Edge on : mine.path)
+        {
+            owner.locks().refreshProtectingSignal(on.getStart(), true);
+            owner.locks().refreshProtectingSignal(on.getEnd(), true);
+            // One it set may protect a station elsewhere (OB-662).
+            owner.locks().refreshSignals(on.getConfigCommands().keySet(), true);
+        }
+        return wasIts;
     }
 
     /**
@@ -645,32 +683,9 @@ public final class Journeys
             }
             catch (RuntimeException | Error e)
             {
-                final Trip held = owner.trips.get(loc);
-                final boolean underWay = held == mine && !mine.claimed;
-                // Nothing held, and the train is out on another dispatch's route: its trip and speed are not touched.
-                if (mine.unrunAt == null && held != null && held != mine)
-                {
-                    owner.stopLocomotives();
-                    owner.runs().logFailure(e);
-                    throw e;
-                }
-
                 // A failure part way must not leave the locomotive in activeLocomotives.  Not a finally: the version
                 // fence returns normally and leaves its entry on purpose.  Rethrown: a false would feed
-                // executeTimetable's retry loop.  Membership, read before the removal: a deleted train's is gone.
-                final boolean hadItsPath;
-
-                // Where the train really stands (whereTheTrainIs's rule), read before its milestones go, and whether it
-                // turned there.
-                final Point reached;
-                final boolean turnedThere;
-
-                synchronized (owner.activeLocomotives)
-                {
-                    hadItsPath = underWay && owner.activeLocomotives.containsKey(loc);
-                    reached = owner.standingTrains().lastMilestone(loc);
-                    turnedThere = reached != null && mine.turnedAt == reached;
-                }
+                // executeTimetable's retry loop.
 
                 // And the run stops itself gracefully (Adam: "Autonomy gracefully stopping itself so that it can be
                 // resumed is the right approach."); `running` is read before the stop clears it.
@@ -684,7 +699,7 @@ public final class Journeys
                     owner.stopLocomotives();
 
                     // The sentence for whichever it was: a hand dispatch also fails here, with autonomy stopped.
-                    if (!ended) owner.control.logf(wasRunning
+                    if (!ended && !isOnAnotherTrip(loc, mine)) owner.control.logf(wasRunning
                         ? "autolayout.errorRunStoppedByFailure"
                         : "autolayout.errorHandDispatchFailed", loc.getName());
                 }
@@ -694,7 +709,7 @@ public final class Journeys
                 }
                 try
                 {
-                    loc.setSpeed(0);
+                    this.stop(loc, mine);
                 }
                 catch (RuntimeException | Error stopFailure)
                 {
@@ -708,8 +723,11 @@ public final class Journeys
                         if (mine.unrunAt != null) owner.runs().giveBackUnrun(mine, loc, mine.unrunAt, null);
                         // Only a path this locomotive actually got: configureAndLockPath recovers a lock-phase failure.
                         // In the railway's monitor, so no path can reserve `reached` between the unlock and the placement.
-                        if (hadItsPath) synchronized (owner)
+                        else if (!mine.claimed) synchronized (owner)
                         {
+                            // Where the train really stands (whereTheTrainIs's rule); null once a program deleted it (OB-633).
+                            final Point reached = owner.trips.get(loc) != mine ? null
+                                : owner.standingTrains().lastMilestone(loc);
                             // The side and road the running walk claims track by, read before the unlock clears the start.
                             Map.Entry<String, List<Edge>> tail = reached == null ? null
                                 : owner.standingTrains().tailOfTheRun(path, reached);
@@ -723,7 +741,7 @@ public final class Journeys
                                 reached.setArrivedFrom(tail.getKey());
 
                                 // A turn there stands it on the copy it now faces, as at a destination (MT-368).
-                                if (turnedThere && loc.getName() != null)
+                                if (mine.turnedAt == reached && loc.getName() != null)
                                 {
                                     owner.reversedOnArrival.put(loc.getName(), reached.getName());
                                     standOnTheCopyItFacesAfterTheTurn(reached, loc);
@@ -733,17 +751,8 @@ public final class Journeys
                     }
                     finally
                     {
-                        // A route condition waiting on this sensor would wait forever; this notifies any waiter.
-                        owner.updatePendingS88(loc, null);
-
                         // Last, whatever threw: until here another dispatch of the train is refused (OB-632).
                         this.endTrip(loc, mine);
-                        // Its route holds no signal green now (OB-340), and it is not only passing where it stands (OB-315)
-                        for (Edge on : path)
-                        {
-                            owner.locks().refreshProtectingSignal(on.getStart());
-                            owner.locks().refreshProtectingSignal(on.getEnd());
-                        }
                     }
                 }
 
@@ -829,9 +838,9 @@ public final class Journeys
 
         // A train that sets off turned (D222) is stood on the turning copy by the lock that claims it, and turned once
         // nothing can refuse the route: a refused one stands back where it stood, unturned.
-        final Point stood = loc.equals(start.getCurrentLocomotive()) ? null : turnsToSetOff(start, loc);
+        final Point stood = loc.equals(start.getCurrentLocomotive()) ? start : turnsToSetOff(start, loc);
 
-        if (!loc.equals(start.getCurrentLocomotive()) && stood == null)
+        if (stood == null)
         {
             owner.control.logf("autolayout.errorLocomotiveNotAtPathStart", loc.getName());
             return false;
@@ -860,7 +869,7 @@ public final class Journeys
         }
         else
         {
-            mine.unrunAt = stood != null ? stood : start;
+            mine.unrunAt = stood;
             // While its route was set, a stop was ordered, the track power went off, even briefly (by epoch), or the
             // connection was replaced: a switch frame written into the lost one is not sent again (FR-186).
             String why = owner.stopsOrdered.get() != stopsAtDispatch ? "autolayout.log.notSentAfterTheStop"
@@ -878,7 +887,7 @@ public final class Journeys
             }
 
             // The turn it sets off by, settled before it drives as a turn part-way is.
-            if (stood != null)
+            if (stood != start)
             {
                 final boolean forward = loc.goingForward();
                 try
@@ -897,15 +906,18 @@ public final class Journeys
             {                
                 // CopyOnWriteArrayList: only appended to and read by the UI, so reads iterate a snapshot with no lock.
                 mine.milestones = new CopyOnWriteArrayList<>(Collections.singletonList(start));
-                owner.activeLocomotives.put(loc, path);
+                final List<Edge> others = owner.activeLocomotives.put(loc, path);
                 // After the put, for readers (`claimedPaths`).  Then the trip is asked for, which locDeleted takes first:
                 // gone, the journey ends unrun, stamped so the next timetable entry goes (OB-581).
                 mine.claimed = false;
                 if (owner.trips.get(loc) != mine)
                 {
-                    owner.unlockPath(path, loc);
+                    // Sent again since, it is that trip's entry (OB-633).
+                    if (others != null) owner.activeLocomotives.put(loc, others);
+                    owner.unlockPath(path, loc, mine);
                     mine.unrunAt = null;
-                    owner.locDeleted(loc);
+                    if (others == null) owner.activeLocomotives.remove(loc);
+                    this.endTrip(loc, mine);
                     if (ttp != null) ttp.setExecutionTime(System.currentTimeMillis());
                     return true;
                 }
@@ -1027,9 +1039,7 @@ public final class Journeys
                 // Reached, and recorded as soon as its sensor answers, before any turn here.
                 synchronized (owner.activeLocomotives)
                 {
-                    List<Point> reached = owner.getReachedMilestones(loc);
-
-                    if (reached != null) reached.add(current);
+                    mine.milestones.add(current);
                 }
 
                 recordedAlready = true;
@@ -1063,8 +1073,7 @@ public final class Journeys
                     loc.switchDirection()
                     .delay(owner.getMinDelay(), owner.getMaxDelay()); // a more realistic appearance
 
-                    Trip turning = owner.trips.get(loc);
-                    if (turning != null) turning.turnedAt = current;
+                    mine.turnedAt = current;
                     // Its cars now lie ahead: rails under a train are the only way it can leave, so their press is true.
                     later = new LaterSensors(owner, path.get(i + 1), loc, lengthAtDispatch);
 
@@ -1133,10 +1142,7 @@ public final class Journeys
                             }
 
                             // Cleared, by the same proof unlocking uses: a signal or turnout behind the train may move.
-                            Trip trip = owner.trips.get(loc);
-                            Set<Edge> cleared = trip == null ? null : trip.cleared;
-
-                            if (cleared != null) cleared.add(path.get(waiting[0]));
+                            mine.cleared.add(path.get(waiting[0]));
 
                             if (owner.atomicRoutes)
                             {
@@ -1151,13 +1157,14 @@ public final class Journeys
                                 // Everything this edge took, lock edges included (OB-164), since setUnoccupied
                                 // releases each lock edge once and unlockPath must not do it again.
                                 path.get(waiting[0]).setUnoccupied();
-                                path.get(waiting[0]).getStart().setLocomotive(null);
+                                // Not once its train is deleted: the point may be another's (OB-633)
+                                if (owner.trips.get(loc) == mine) path.get(waiting[0]).getStart().setLocomotive(null);
                                 // the far end is not cleared: that unlocks the next edge early
 
                                 // What this run no longer holds, for unlockPath.
                                 Edge givenBack = path.get(waiting[0]);
 
-                                if (trip != null) trip.releasedEarly.add(givenBack);
+                                mine.releasedEarly.add(givenBack);
                             }
 
                             if (owner.control.isDebug())
@@ -1219,7 +1226,7 @@ public final class Journeys
                         }).start();
                     }
 
-                    loc.setSpeed(0);
+                    this.stop(loc, mine);
                     owner.control.logf(
                         "autolayout.infoLocomotiveStopping",
                         loc.getName()
@@ -1252,10 +1259,7 @@ public final class Journeys
 
             synchronized (owner.activeLocomotives)
             {
-                List<Point> milestones = owner.getReachedMilestones(loc);
-
-                // Null if the locomotive was deleted from the database while this path was running
-                if (milestones != null && !recordedAlready) milestones.add(current);
+                if (!recordedAlready) mine.milestones.add(current);
 
                 // Fire callbacks
                 for (Layout.TriFunction<List<Edge>, Locomotive, Boolean, Void> callback : owner.callbacks.values())
@@ -1292,21 +1296,21 @@ public final class Journeys
         // ask the user if the train should change direction.").
         final Point arrived = path.get(path.size() - 1).getEnd();
 
-          // And the railway remembers which way it came in (OB-182), before any turn.
-                arrived.setArrivedFrom(owner.standingTrains().entrySideOf(path.get(path.size() - 1), arrived));
-
-          // AND THE ROUTE ITSELF, so the tail can be followed past a junction (Adam, MT-335: "keep claiming along the road it
-          // actually arrived on").
-                arrived.setArrivedAlong(path);
-
         // And its entry guard goes red (FR-096), at the journey's end in every tier.  Nothing here turns it green.
         owner.locks().throwEntryGuard(arrived);
 
-        // AND THE SQUARE IT LEFT NO LONGER HAS A TAIL ON IT, or the track behind an empty platform stays blocked.
-        if (!path.isEmpty() && path.get(0).getStart() != null
-            && path.get(0).getStart() != arrived)
+        // Its own train's tail alone (OB-666).  Not under the railway's monitor: a dispatch can hold that for seconds.
+        if (owner.trips.get(loc) == mine)
         {
-            path.get(0).getStart().setArrivedFrom(null);
+            // And the railway remembers which way it came in (OB-182), before any turn.
+            arrived.setArrivedFrom(owner.standingTrains().entrySideOf(path.get(path.size() - 1), arrived));
+
+            // AND THE ROUTE ITSELF, so the tail can be followed past a junction (Adam, MT-335: "keep claiming along the road
+            // it actually arrived on").
+            arrived.setArrivedAlong(path);
+
+            // AND THE SQUARE IT LEFT NO LONGER HAS A TAIL ON IT, or the track behind an empty platform stays blocked.
+            if (loc.equals(start.getCurrentLocomotive())) path.get(0).getStart().setArrivedFrom(null);
         }
 
         // Set when the arrival declined a turn at a square that may turn; acted on after the unlock.
@@ -1356,18 +1360,21 @@ public final class Journeys
 
         synchronized (owner.activeLocomotives)
         {
-            owner.unlockPath(path, loc);
+            // One step: no dispatch or deletion comes between (OB-666).
+            synchronized (owner)
+            {
+                owner.unlockPath(path, loc, mine);
 
-            this.endTrip(loc, mine);
-            // Its route no longer holds the station's guards, so one it came in past turns RED over the train.
-            owner.locks().refreshProtectingSignal(arrived);
+                // A train a program deleted on the way is not this trip's to move (OB-633).
+                final boolean wasIts = this.endTrip(loc, mine);
 
-            // Now the train may be moved onto the copy it faces: after the unlock, inside the monitor.
-            if (restandAfterUnlocking) standOnTheCopyItDidNotTurnOn(arrived, loc, path);
+                // It may now be moved onto the copy it faces.
+                if (wasIts && restandAfterUnlocking) standOnTheCopyItDidNotTurnOn(arrived, loc, path);
 
-            // And a train that turned, onto the copy it now faces on from, here: a timetable never reaches the idle
-            // drain.
-            else if (restandAfterTheTurn) standOnTheCopyItFacesAfterTheTurn(arrived, loc);
+                // And a train that turned, onto the copy it now faces on from, here: a timetable never reaches the idle
+                // drain.
+                else if (wasIts && restandAfterTheTurn) standOnTheCopyItFacesAfterTheTurn(arrived, loc);
+            }
 
             // Fire callbacks
             for (Layout.TriFunction<List<Edge>, Locomotive, Boolean, Void> callback : owner.callbacks.values())

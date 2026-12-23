@@ -2437,7 +2437,7 @@ public class testAutoLayout
      * command is mapped to a null state on an accessory that exists, so `configureEdge(e, null)` throws inside the
      * try and `handleMisconfiguredPath` genuinely runs.  The handler must not unlock over that recovery.
      *
-     * MUTATION: removing the `hadItsPath` gate fails the second assertion.
+     * MUTATION: in `Journeys.executePath`, unlock a failed route whether or not `mine.claimed`: the second assertion.
      */
     @Test
     public void testALockPhaseFailureLeavesTheTrainWhereItStands() throws Exception
