@@ -1080,6 +1080,110 @@ public class testTheTrackEditorByHand
         }
     }
 
+    /**
+     * Edit Route ID on a square whose route was deleted from the Routes tab shows (none), and OK leaves the square as
+     * it was, also with no route left at all; another route picked is taken (OB-644).
+     *
+     * MUTATION: `LayoutEditorAddressPopup.setAddress` puts no (none) in, and the first route shows and is stored.
+     */
+    @Test
+    public void testASquareWhoseRouteIsGoneShowsNoneAndIsLeftAlone() throws Exception
+    {
+        final String first = "OB-644 first", gone = "OB-644 gone";
+        final String none = I18n.t("autosetup.ui.labelNone");
+
+        for (String name : new String[] {first, gone})
+        {
+            assertTrue(model.newRoute(name, name.equals(first) ? 6441 : 6442, new java.util.ArrayList<>(), 0,
+                org.traincontrol.marklin.MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null),
+                "precondition: no route " + name);
+        }
+
+        Components.onTheEventThread(() ->
+        {
+            ui.refreshRouteList();
+
+            return null;
+        });
+
+        final List<org.traincontrol.marklin.MarklinRoute> others = new java.util.ArrayList<>();
+        LayoutEditor editor = null;
+
+        try
+        {
+            deleteFromTheRoutesTab(gone);
+            editor = open();
+
+            LayoutDiagram page = editor.getMarklinLayout();
+            page.addComponent(LayoutDiagramComponent.componentType.ROUTE, 10, 10, 0, 0, 6442, 6442, null, "");
+
+            assertEquals(editRouteId(editor, 10, 10, null), none, "what a square whose route is gone shows");
+            assertEquals(page.getComponent(10, 10).getAddress(), 6442, "OK gave the square another route");
+
+            editRouteId(editor, 10, 10, "6441. " + first);
+            assertEquals(page.getComponent(10, 10).getAddress(), 6441, "the route picked was not taken");
+            assertEquals(editRouteId(editor, 10, 10, null), "6441. " + first, "what a square with its route shows");
+
+            for (String route : model.getRouteList())
+            {
+                if (!route.equals(first)) others.add(model.getRoute(route));
+
+                model.deleteRoute(route);
+            }
+
+            assertEquals(editRouteId(editor, 10, 10, null), none, "what the square shows with no route left");
+            assertEquals(page.getComponent(10, 10).getAddress(), 6441, "OK gave the square a route with none left");
+        }
+        finally
+        {
+            for (String name : new String[] {first, gone}) model.deleteRoute(name);
+            for (org.traincontrol.marklin.MarklinRoute other : others) model.newRoute(other);
+
+            if (editor != null) discard(editor);
+        }
+    }
+
+    /** What the Delete item of the route's menu on the Routes tab calls, answered Yes: the window is hidden here. */
+    private static void deleteFromTheRoutesTab(String route) throws Exception
+    {
+        final Object routes = Reflect.get(TrainControlUI.class, ui, "routeListPanel");
+
+        try (Answering answering = Answering.start(asked -> Answering.press(I18n.t("ui.yes"))))
+        {
+            SwingUtilities.invokeLater(() -> Reflect.call(routes.getClass(), routes, "deleteRoute", route));
+
+            assertTrue(Components.waitFor(() -> model.getRoute(route) == null, 10000), "the Routes tab did not delete "
+                + route + ", asked " + answering.asked());
+        }
+
+        Components.settle();
+    }
+
+    /** Control+A over a route square: `pick` chosen from the list, or OK alone for null.  What the list first showed. */
+    private static String editRouteId(LayoutEditor editor, int x, int y, String pick) throws Exception
+    {
+        final String[] showed = new String[1];
+
+        Mouse.enter(square(editor, x, y));
+
+        try (Answering answering = Answering.start(asked -> Answering.pressAt(0)).looking(dialog ->
+        {
+            javax.swing.JComboBox<?> list = Components.find(dialog, javax.swing.JComboBox.class, null);
+
+            showed[0] = String.valueOf(list.getSelectedItem());
+
+            if (pick != null) list.setSelectedItem(pick);
+        }))
+        {
+            key(editor, KeyEvent.VK_A, true);
+            assertTrue(answering.awaitAsked(1, 10000), "Control+A over the route square asked nothing");
+        }
+
+        Components.settle();
+
+        return showed[0];
+    }
+
     /** Edit Address on the square's menu, answered with this address, and a message after it, if one, with OK. */
     private static List<String> editAddress(LayoutEditor editor, int x, int y, String address, String message)
         throws Exception
