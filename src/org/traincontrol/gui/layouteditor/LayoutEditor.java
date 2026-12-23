@@ -2147,12 +2147,8 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
      */
     synchronized public void executeTool(LayoutLabel label)
     {
-        // Control+X or Control+C over a blank square picked nothing up (OB-667)
-        if (this.lastComponent == null)
-        {
-            this.resetClipboard();
-            return;
-        }
+        // Let go of while it was dragged, as by Delete
+        if (this.lastComponent == null) return;
 
         this.snapshotLayout();
         this.selectionOps.execCopy(label, toolFlag == tool.MOVE);

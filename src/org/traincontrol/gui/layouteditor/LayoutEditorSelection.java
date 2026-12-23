@@ -180,18 +180,17 @@ final class LayoutEditorSelection
 
     /**
      * Adds this label's location to the clipboard; `component` is the component at the label location, or one that's
-     * specified.
+     * specified.  A blank square picks nothing up, and nor does a null label (the pointer off the squares): what is held
+     * stays held (OB-667).
      */
     void initCopy(LayoutLabel label, LayoutDiagramComponent component, boolean move)
     {
-        // Guarded on "nothing at all", no narrower: Ctrl+X and Ctrl+C pass the hovered label unchecked, null while the
-        // pointer is over the palette.  Two callers legitimately pass one half: the palette (a COMPONENT with a label
-        // whose `getX` is -1; placingFromPalette is built on that state) and a column drag (a real grid LABEL and no
-        // component, since a dragged column carries its blank squares too).
-        if (label == null && component == null) return;
-
+        // -1 for a palette tile, which placingFromPalette is built on
         int x = this.editor.getX(label);
         int y = this.editor.getY(label);
+
+        if (component == null) component = this.editor.layout.getComponent(x, y);
+        if (component == null) return;
 
         // Picking up a single tile puts the group down: paste prefers the group, and resetClipboard does not run on cut or
         // copy, so a stale group would otherwise be stamped over the layout.
@@ -199,17 +198,8 @@ final class LayoutEditorSelection
 
         this.editor.lastX = x;
         this.editor.lastY = y;
+        this.editor.lastComponent = component;
         this.editor.pauseRepaint = false;
-
-        if (component != null)
-        {
-            this.editor.lastComponent = component;
-        }
-        else
-        {
-            this.editor.lastComponent = this.editor.layout.getComponent(x, y);
-        }
-
         this.editor.toolFlag = move ? LayoutEditor.tool.MOVE : LayoutEditor.tool.COPY;
         
         // For colored border highlight
@@ -549,7 +539,7 @@ final class LayoutEditorSelection
     {
         if (this.editor.selection.isEmpty()) return false;
 
-        if (!this.editor.hasToolFlag() || this.editor.lastComponent == null)
+        if (!this.editor.hasToolFlag())
         {
             JOptionPane.showMessageDialog(this.editor, I18n.t("layout.ui.errorNothingToFillWith"));
 
