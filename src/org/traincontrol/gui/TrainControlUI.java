@@ -16741,7 +16741,7 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     private void sayWhyStartIsRefused(java.awt.Window asked, Layout railway)
     {
         final String why = railway.isRunning() ? I18n.t("autolayout.ui.infoWaitForActiveLocomotivesToStop")
-            : !railway.isValid() ? RunGates.whyTheRailwayIsInvalid(railway)
+            : !railway.isValid() ? ReturnHomeController.whyTheRailwayIsInvalid(railway)
             : this.returnHomeController.describeStagingOutcome(HomeStaging.Outcome.LOCOMOTIVES_RUNNING, null);
         javax.swing.SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(stillShowing(asked), why));
     }

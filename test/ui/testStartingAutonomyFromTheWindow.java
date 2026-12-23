@@ -228,7 +228,7 @@ public class testStartingAutonomyFromTheWindow
      * value is why, not that trains are missing (OB-680).
      *
      * MUTATION: ask for trains before validity in `startAutonomyActionPerformed`; leave the reason's "Auto layout error:"
-     * in `RunGates.whyTheRailwayIsInvalid`; or drop the validity check of `ReturnHomeController.refreshReturnHomeButton`.
+     * in `ReturnHomeController.whyTheRailwayIsInvalid`; or drop the validity check of its `refreshReturnHomeButton`.
      */
     @Test(dataProvider = "refusedSettings")
     public void testARefusedSetupSaysWhichValueIsWrong(String setting, Object value, String reason) throws Exception
