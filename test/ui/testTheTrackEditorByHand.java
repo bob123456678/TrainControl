@@ -1363,10 +1363,12 @@ public class testTheTrackEditorByHand
 
     /**
      * A piece or a group picked up, then a row or column shifted or an edit undone or redone, then put down: the piece
-     * picked up is the one that moves, once, with its name and length, and no other piece goes (OB-642).  The last step
-     * puts down; MainPlatform's sensor 12 stands at 7,3, with a buffer beside it at 8,3 and another above it at 7,2.
+     * picked up is the one that moves, once, with its name, length and caption, and no other piece goes (OB-642).  The
+     * last step puts down; MainPlatform's sensor 12 stands at 7,3, with a buffer beside it at 8,3 and another above it at
+     * 7,2.  "Built over" is an edit that lands on the squares a cut emptied, undone before the paste.
      *
-     * MUTATION: `LayoutEditorSelection.follow` does nothing, and every case fails.
+     * MUTATION: `LayoutEditorSelection.follow` does nothing, and every case but those built over fails; `moved` keeps no
+     * place for a square built over, or one place for each square, and those fail.
      */
     @Test(dataProvider = "putDownAfterTheTrackMoved")
     public void testAPieceHeldWhileTheTrackMovesIsTheOneThatMoves(String held, int x, int y, String steps)
@@ -1379,6 +1381,7 @@ public class testTheTrackEditorByHand
             TileKey stands = theSquareNamed("MainPlatform");
             assertEquals(stands, new TileKey(PAGE, 7, 3), "precondition: where MainPlatform is");
             setLength(stands, 77);
+            setCaption(new TileKey(PAGE, 3, 6), stands);
 
             List<String> all = pieces(editor);
             String[] each = steps.split(", ");
@@ -1396,6 +1399,8 @@ public class testTheTrackEditorByHand
             assertEquals(theSquareNamed("MainPlatform"), new TileKey(PAGE, x, y), "where the name went: " + held);
             assertEquals(ui.getAutonomySession().getStore().getTileLength(new TileKey(PAGE, x, y)), 77,
                 "the length did not go with it: " + held);
+            assertTrue(ui.getAutonomySession().getStore().getCaptions().containsValue(new TileKey(PAGE, x, y)),
+                "the caption did not go with it: " + held);
         }
         finally
         {
@@ -1422,31 +1427,42 @@ public class testTheTrackEditorByHand
             {"a group, the shift undone", 12, 9, "pick 7,3, pick 8,3, cut, shiftDown 0,1, undo, paste 12,9"},
             {"a group, the shift redone", 12, 9, "pick 7,3, pick 8,3, cut, shiftDown 0,1, undo, redo, paste 12,9"},
             {"a group, its paste undone", 12, 9, "pick 7,3, pick 8,3, cut, paste 10,9, undo, paste 12,9"},
+            {"built over by Shift Up", 12, 9, "pick 7,3, pick 8,3, cut, shiftUp 0,3, undo, paste 12,9"},
+            {"built over by Shift Left", 12, 9, "pick 7,3, pick 8,3, cut, shiftLeft 7,6, undo, paste 12,9"},
+            {"built over by a drag", 12, 9, "pick 7,3, pick 8,3, cut, pick 6,3, drag 6,3 7,3, undo, paste 12,9"},
+            {"built over by Shift Up, redone", 12, 9,
+                "pick 7,3, pick 8,3, cut, shiftUp 0,3, undo, redo, undo, paste 12,9"},
+            {"built over by Shift Left, redone", 12, 9,
+                "pick 7,3, pick 8,3, cut, shiftLeft 7,6, undo, redo, undo, paste 12,9"},
+            {"built over by a drag, redone", 12, 9,
+                "pick 7,3, pick 8,3, cut, pick 6,3, drag 6,3 7,3, undo, redo, undo, paste 12,9"},
+            {"built over twice", 12, 9,
+                "pick 7,3, pick 8,3, cut, pick 6,3, drag 6,3 7,3, pick 5,3, drag 5,3 7,3, undo, undo, paste 12,9"},
         };
     }
 
     /**
-     * Squares picked before a shift, or before its undo, are the same pieces after it, so Delete takes those and not
-     * what moved in (OB-642).
+     * Picked squares are let go of when a shift, or the undo or redo of an edit that moved squares, changes one of them,
+     * so Delete takes nothing that moved in.  Any other edit's undo and a shift elsewhere leave them picked, as a paste
+     * leaves its landing squares (OB-642).
      *
-     * MUTATION: `follow` leaves the selection alone, and the piece that moved in is deleted.
+     * MUTATION: `follow` leaves the selection alone, and the first parts fail; it always clears it, and the others do.
      */
     @Test
-    public void testPickedSquaresGoWithAShift() throws Exception
+    public void testPickedSquaresAreLetGoOfWhenTheTrackUnderThemMoves() throws Exception
     {
         LayoutEditor editor = open();
 
         try
         {
-            List<String> all = pieces(editor);
-            List<String> without = new java.util.ArrayList<>(all);
-            assertTrue(without.remove("FEEDBACK 12"), "precondition: sensor 12 is not on the page: " + all);
-
-            play(editor, "pick 7,3", "shiftDown 0,1", "delete");
-            assertEquals(pieces(editor), without, "Delete after Shift Down");
-
-            play(editor, "undo", "pick 7,4", "undo", "delete");
-            assertEquals(pieces(editor), without, "Delete after Shift Down was undone");
+            for (String[] steps : new String[][] {{"pick 7,3, shiftDown 0,1", ""}, {"pick 7,3, undo", ""},
+                {"pick 7,3, redo", ""}, {"undo, pick 7,3, shiftDown 0,8", "[7,3]"}, {"undo", "[7,3]"},
+                {"escape, rotate 8,3, pick 7,3, undo", "[7,3]"}, {"redo", "[7,3]"},
+                {"escape, pick 7,3, pick 8,3, cut, paste 12,9", "[12,9, 13,9]"}, {"undo", ""}})
+            {
+                play(editor, steps[0].split(", "));
+                assertEquals(picked(editor), steps[1].isEmpty() ? "[]" : steps[1], "picked after " + steps[0]);
+            }
         }
         finally
         {
@@ -1544,6 +1560,23 @@ public class testTheTrackEditorByHand
         {
             discard(editor);
         }
+    }
+
+    /** The picked squares, as the editor holds them. */
+    private static String picked(LayoutEditor editor)
+    {
+        return Components.onTheEventThread(() -> editor.getSelection().all().stream()
+            .map(at -> at.getX() + "," + at.getY()).sorted().collect(java.util.stream.Collectors.toList()).toString());
+    }
+
+    private static void setCaption(TileKey at, TileKey station)
+    {
+        Components.onTheEventThread(() ->
+        {
+            ui.getAutonomySession().getStore().setCaption(at, station);
+
+            return null;
+        });
     }
 
     /** Every piece on the page as its type and address, sorted. */

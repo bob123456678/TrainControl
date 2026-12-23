@@ -414,12 +414,13 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         }
     }
     
-    /** Where each carried tile came from or was moved since, for moving a cut's setup; null where it was built over. */
+    /** Where each carried tile came from or was moved since, for moving a cut's setup; off the page if built over. */
     List<TileGraph.TileKey> clipboardOrigins;
 
     /**
      * Whether the clipboard was CUT: a cut's setup follows the track, a copy's stays.  Still true after its paste,
-     * whose landing squares are then its origins: full, so a second paste is a copy, until that paste is undone.
+     * whose landing squares are then its origins: full, so a second paste is a copy, until that paste is undone.  A
+     * cut of blank squares alone is spent by its paste.
      */
     boolean clipboardWasCut = false;
 

@@ -3,12 +3,10 @@ package org.traincontrol.gui.layouteditor;
 import java.io.IOException;
 import java.util.ArrayList;
 import java.util.Collections;
-import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.function.UnaryOperator;
 import java.util.stream.Collectors;
@@ -134,24 +132,20 @@ final class LayoutEditorSelection
         this.editor.refreshGrid();
     }
 
-    /** Moves the piece, group and squares held where an edit took them; lets go of one built over or gone (OB-642). */
+    /** Moves the piece and group held where an edit took them; lets go of a piece gone and squares changed (OB-642). */
     void follow(Map<TileGraph.TileKey, TileGraph.TileKey> moves)
     {
-        Set<TileGraph.TileKey> landings = new HashSet<>(moves.values());
-        UnaryOperator<TileGraph.TileKey> now = at -> moves.getOrDefault(at, landings.contains(at) ? null : at);
+        UnaryOperator<TileGraph.TileKey> now = at -> moves.getOrDefault(at, at);
 
-        // Not -1,-1 for a copy whose original was built over: that is a tile of the palette
         TileGraph.TileKey held = now.apply(square(this.editor.lastX, this.editor.lastY));
-        this.editor.lastX = held == null ? -2 : held.getX();
-        this.editor.lastY = held == null ? -2 : held.getY();
+        this.editor.lastX = held.getX();
+        this.editor.lastY = held.getY();
 
         if (this.editor.toolFlag == LayoutEditor.tool.MOVE && !samePiece(this.editor.lastComponent,
             this.editor.layout.getComponent(this.editor.lastX, this.editor.lastY))) this.editor.toolFlag = null;
 
-        List<TileSelection.At> picked = this.editor.selection.all();
-        this.editor.selection.clear();
-        picked.stream().map(at -> now.apply(square(at.getX(), at.getY()))).filter(Objects::nonNull)
-            .forEach(to -> this.editor.selection.add(to.getX(), to.getY()));
+        if (this.editor.selection.all().stream().map(at -> square(at.getX(), at.getY()))
+            .anyMatch(at -> moves.containsKey(at) || moves.containsValue(at))) this.editor.selection.clear();
 
         if (this.editor.clipboardOrigins != null) this.editor.clipboardOrigins.replaceAll(now);
         this.editor.clipboardCutSquares = followed(this.editor.clipboardCutSquares, now);
@@ -164,11 +158,10 @@ final class LayoutEditorSelection
         return new TileGraph.TileKey(this.editor.layout.getName(), x, y);
     }
 
-    /** These squares where they are now, without those built over; null for null. */
+    /** These squares where they are now; null for null. */
     private static Set<TileGraph.TileKey> followed(Set<TileGraph.TileKey> squares, UnaryOperator<TileGraph.TileKey> now)
     {
-        return squares == null ? null : squares.stream().map(now).filter(Objects::nonNull)
-            .collect(Collectors.toCollection(LinkedHashSet::new));
+        return squares == null ? null : squares.stream().map(now).collect(Collectors.toSet());
     }
 
     /** Whether a square gets back the piece it holds, or was cut from it; asked before the piece is placed (OB-643). */
@@ -461,6 +454,10 @@ final class LayoutEditorSelection
             if (autonomy != null && autonomy.moveTiles(moves, builtOver)) this.editor.rememberAutonomy(autonomy);
 
             this.editor.undoOps.moved(moves == null ? Collections.emptyMap() : moves);
+
+            // Blank squares alone are never full, so their second paste is made a copy here
+            this.editor.clipboardWasCut &= moves == null || moves.isEmpty()
+                || !this.editor.clipboardCutHadTiles.isEmpty();
 
             // What was just pasted becomes the selection, so it can be nudged into place
             this.editor.selection.clear();

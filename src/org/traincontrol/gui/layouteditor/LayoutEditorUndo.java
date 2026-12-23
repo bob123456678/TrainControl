@@ -124,11 +124,22 @@ final class LayoutEditorUndo
         private Map<TileGraph.TileKey, TileGraph.TileKey> moved = Collections.emptyMap();
     }
 
+    /** Counts down, so each square built over has a place of its own off the page. */
+    private int away = 0;
+
     /** Has what is held follow the edit just made, and its undo and redo too (OB-642). */
     void moved(Map<TileGraph.TileKey, TileGraph.TileKey> moves)
     {
-        this.editor.previousLayoutComponents.peek().moved = moves;
-        this.editor.selectionOps.follow(moves);
+        Map<TileGraph.TileKey, TileGraph.TileKey> all = new HashMap<>(moves);
+
+        // What is held of a square built over waits off the page, for an undo to bring it back
+        for (TileGraph.TileKey to : moves.values())
+        {
+            all.putIfAbsent(to, new TileGraph.TileKey(to.getPage(), -2, --this.away));
+        }
+
+        this.editor.previousLayoutComponents.peek().moved = all;
+        this.editor.selectionOps.follow(all);
     }
 
     /** A copy of the current layout, of the edit that moved these squares. */
