@@ -1509,8 +1509,7 @@ public class testAPageWindowsMenuAsksOverIt
      * The window that closes under the question takes it with it, as no answer: the door ends, the train stays placed,
      * and the next placement can ask.
      *
-     * MUTATION: drop the `componentHidden` listener in `DiagramPick.arm`, and the door waits for an answer that cannot
-     * come.
+     * MUTATION: drop `isShowing` from `DiagramPick.stillAsks`, and the door waits for an answer that cannot come.
      */
     @Test
     public void testAPageThatClosesEndsTheTailQuestion() throws Exception

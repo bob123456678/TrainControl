@@ -45,7 +45,7 @@ import org.traincontrol.gui.autonomy.AutonomyMenu;
  */
 public class testNoSetupEditWhileARouteRuns
 {
-    private static final String PROBE = "setup edit probe route";
+    static final String PROBE = "setup edit probe route";
 
     /** The sentence a door that named only autonomy now shows while something else runs. */
     private static final String ANY_RUN = "ui.main.tooltip.placeAtHomesWhileRunning";

@@ -737,8 +737,8 @@ public class testTheTailIsPickedOnTheDiagram
                 java.io.File file = (java.io.File) fileOf.invoke(session.getStore(),
                     session.getStore().getActiveConfiguration());
 
-                assertTrue(file.isFile() && placesTrain(new org.json.JSONObject(new String(
-                    java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8)), name),
+                assertTrue(file.isFile() && placeOf(new org.json.JSONObject(new String(
+                    java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8)), name) != null,
                     "while the tail question waits, the setup on disk does not have " + name + " where the paste put"
                     + " it - a crash now would start the next session without it (OB-305): " + file);
 
@@ -752,13 +752,12 @@ public class testTheTailIsPickedOnTheDiagram
     }
 
     /**
-     * Whether a configuration as written places this train anywhere: a "loc" naming it.
+     * The place a configuration as written puts this train at, whose "loc" names it, or null.
      *
      * @param json the configuration, or any part of it
      * @param train the train's name
-     * @return true where it is placed
      */
-    private static boolean placesTrain(Object json, String train)
+    private static org.json.JSONObject placeOf(Object json, String train)
     {
         if (json instanceof org.json.JSONObject)
         {
@@ -766,22 +765,26 @@ public class testTheTailIsPickedOnTheDiagram
 
             org.json.JSONObject loc = object.optJSONObject("loc");
 
-            if (loc != null && train.equals(loc.optString("name", null))) return true;
+            if (loc != null && train.equals(loc.optString("name", null))) return object;
 
             for (String key : object.keySet())
             {
-                if (placesTrain(object.opt(key), train)) return true;
+                org.json.JSONObject place = placeOf(object.opt(key), train);
+
+                if (place != null) return place;
             }
         }
         else if (json instanceof org.json.JSONArray)
         {
             for (Object each : (org.json.JSONArray) json)
             {
-                if (placesTrain(each, train)) return true;
+                org.json.JSONObject place = placeOf(each, train);
+
+                if (place != null) return place;
             }
         }
 
-        return false;
+        return null;
     }
 
     /** The button with this text, anywhere in the container. */
@@ -829,6 +832,9 @@ public class testTheTailIsPickedOnTheDiagram
         final TunnelQuestion q = tunnelQuestion();
 
         LateAnswer out = new LateAnswer();
+
+        final String sensor = q.tunnelPre.getFarthest().getS88();
+        final boolean occupied = model.getFeedbackState(sensor);
 
         out.tunnelPreRoad = q.tunnelPre.getRoad();
 
@@ -908,6 +914,9 @@ public class testTheTailIsPickedOnTheDiagram
         Settle.until(() -> returned.get(), 10000);
 
         assertTrue(returned.get(), "precondition: the paste door did not return after the answer");
+
+        // A click after the question ended was the sensor's own
+        model.setFeedbackState(sensor, occupied);
 
         out.tunnelNow = model.getAutoLayout().getPoint(q.tunnel.getName());
 
@@ -1097,7 +1106,7 @@ public class testTheTailIsPickedOnTheDiagram
             // CANCELED: nothing to say.
             pasteAndAnswerLate(train, () ->
             {
-                model.getAutoLayout().moveLocomotive(null, "Tunnel (southbound)", true);
+                model.getAutoLayout().getPoint("Tunnel (southbound)").setArrivedFrom("S");
 
                 return null;
             }, false);
@@ -1110,12 +1119,12 @@ public class testTheTailIsPickedOnTheDiagram
             // ANSWERED: said, naming the square as the diagram does.
             pasteAndAnswerLate(train, () ->
             {
-                model.getAutoLayout().moveLocomotive(null, "Tunnel (southbound)", true);
+                model.getAutoLayout().getPoint("Tunnel (southbound)").setArrivedFrom("S");
 
                 return null;
             }, true);
 
-            assertTrue(logged().contains(dropped), "an answer dropped because the train was taken off in the wait was not"
+            assertTrue(logged().contains(dropped), "an answer dropped because the train was turned in the wait was not"
                 + " logged, naming the train and Tunnel (TDU4-C3): " + logged().substring(0, Math.min(400,
                     logged().length())) + " - looked for: " + first);
         }
@@ -1337,8 +1346,8 @@ public class testTheTailIsPickedOnTheDiagram
      * A tail answer given after the placement changed is written where the train now stands, or not at all (MT-576),
      * driven by the gestures its steps make.  (a) While it waits, a setting on another station is changed from the
      * right-click, which rebuilds the railway, and TunnelPre is clicked: the new railway's Tunnel gets the road.
-     * (b) The train is taken off Tunnel with its right-click Remove and TunnelPre clicked: nothing is written, and the
-     * log says Tunnel changed while the question waited.
+     * (b) The train is taken off Tunnel with its right-click Remove: the question ends, and nothing is written or logged
+     * (OB-636).
      *
      * MUTATION: write the answer to the copy the paste placed the train on, or write it after the train was taken off,
      * and this fails.
@@ -1431,9 +1440,6 @@ public class testTheTailIsPickedOnTheDiagram
             // STEP 6: taken off Tunnel with its right-click Remove.
             removeFromTheDiagram(tunnel, train);
 
-            // STEP 7: TunnelPre clicked.
-            clickTunnelPre(session);
-
             awaitAnswered(again);
 
             Point after = model.getAutoLayout().getPoint("Tunnel (southbound)");
@@ -1442,13 +1448,13 @@ public class testTheTailIsPickedOnTheDiagram
 
             List<org.traincontrol.automation.Edge> road = after.getArrivedAlong();
 
-            assertTrue(road == null || road.isEmpty(), "an answer given after 75 407 DB was taken off Tunnel was written"
-                + " behind Tunnel anyway (MT-576 step 7): " + (road == null ? "none" : named(road)));
+            assertTrue(road == null || road.isEmpty(), "a road was written behind Tunnel after 75 407 DB was taken off"
+                + " while its tail question waited (MT-576): " + (road == null ? "none" : named(road)));
 
             String dropped = org.traincontrol.util.I18n.f("autolayout.ui.logTailAnswerDropped", train.getName(), "Tunnel");
 
-            assertTrue(logged().substring(from).contains(dropped), "the log does not say where the tail of 75 407 DB lies"
-                + " was not recorded because Tunnel changed while the question waited (MT-576 step 7)");
+            assertFalse(logged().substring(from).contains(dropped), "the log says an answer was not recorded, and nobody"
+                + " gave one: the question ended with its train (OB-636)");
         }
         finally
         {
@@ -2208,5 +2214,738 @@ public class testTheTailIsPickedOnTheDiagram
     private static javax.swing.JOptionPane findPane(java.awt.Container in)
     {
         return support.Components.inside(in, javax.swing.JOptionPane.class);
+    }
+
+    /** What happens while the tail question about a train at Tunnel waits. */
+    private interface InTheWait
+    {
+        void run(TileKey tunnel, org.traincontrol.base.Locomotive train) throws Exception;
+    }
+
+    private static Object armed()
+    {
+        try
+        {
+            return Reflect.field(TailCrossedPrompt.class, "armed").get(null);
+        }
+        catch (ReflectiveOperationException unreadable)
+        {
+            throw new IllegalStateException(unreadable);
+        }
+    }
+
+    /** The diagram's Station Settings on this square, as its right-click opens it. */
+    private static org.traincontrol.gui.autonomyeditor.StationSettingsWindow stationSettings(TileKey square) throws Exception
+    {
+        final javax.swing.JMenuItem item = itemNamed(rightClickMenu(square), org.traincontrol.util.I18n.t("autosetup.ui.menuStationSettings"));
+
+        javax.swing.SwingUtilities.invokeAndWait(item::doClick);
+
+        return support.StationDoors.showing(org.traincontrol.gui.autonomyeditor.StationSettingsWindow.class);
+    }
+
+    /** One name per train asked about, as a deleted one may still be in the setup. */
+    private static int trainsAskedAbout;
+
+    /**
+     * Asks about a train of 5 put at Tunnel from the north, by Control+V or in Station Settings' Train tab, and runs
+     * `inTheWait` with the question waiting.
+     */
+    private static void whileItWaits(boolean inStationSettings, InTheWait inTheWait) throws Exception
+    {
+        final org.traincontrol.base.Locomotive train = model.newMM2Locomotive("OB-636 train "
+            + ++trainsAskedAbout, 2321);
+        final TileKey tunnel = ui.getAutonomySession().getStationIndex().squareOf("Tunnel (southbound)");
+        final TileKey other = squareNamed(ui.getAutonomySession(), "BottomMainB");
+
+        try
+        {
+            train.setTrainLength(5);
+
+            standOn(train, other);
+
+            if (inStationSettings)
+            {
+                org.traincontrol.gui.autonomy.FacingPrompt.answerForTests(org.traincontrol.automationui.TilePorts.Side.S);
+                org.traincontrol.gui.autonomy.ArrivalSidePrompt.answerForTests("N");
+                TailCrossedPrompt.answerForTests(null);
+
+                support.StationDoors.pickTrain(stationSettings(tunnel), train.getName());
+
+                assertTrue(support.Components.waitFor(() -> tailQuestion() != null, 15000), "precondition: placing the"
+                    + " train in Station Settings asked no tail question on the diagram");
+            }
+            else pasteAtTunnelFromTheNorth(train, other, tunnel);
+
+            assertNotNull(armed(), "precondition: no tail question waits on the diagram");
+
+            inTheWait.run(tunnel, train);
+        }
+        finally
+        {
+            cancelTheQuestion();
+
+            org.traincontrol.gui.autonomy.FacingPrompt.answerForTests(null);
+            org.traincontrol.gui.autonomy.ArrivalSidePrompt.answerForTests(null);
+
+            takeDownDialogs();
+
+            clearTunnel(train.getName());
+        }
+    }
+
+    /** The small window of a tail question on the diagram, or null. */
+    private static java.awt.Window tailQuestion()
+    {
+        for (java.awt.Window window : java.awt.Window.getWindows())
+        {
+            if (window.isShowing() && window instanceof javax.swing.JDialog && org.traincontrol.util.I18n.t(
+                "autolayout.ui.askArrivalSideTitle").equals(((javax.swing.JDialog) window).getTitle())) return window;
+        }
+
+        return null;
+    }
+
+    /**
+     * The question ends as its Cancel does after `door`: no window, no road written, nothing logged, and the next click
+     * on TunnelPre is the sensor's.
+     */
+    private static void assertEndsIt(String door, boolean inStationSettings, InTheWait inTheWait) throws Exception
+    {
+        whileItWaits(inStationSettings, (tunnel, train) ->
+        {
+            final TileKey pre = tunnelPreSquare(ui.getAutonomySession());
+            final String sensor = tunnelQuestion().tunnelPre.getFarthest().getS88();
+            final boolean before = model.getFeedbackState(sensor);
+            final int from = logged().length();
+
+            inTheWait.run(tunnel, train);
+
+            try
+            {
+                assertTrue(support.Components.waitFor(() -> tailQuestion() == null, 5000), door + " left the tail"
+                    + " question's window up (OB-636)");
+
+                assertTrue(support.Components.waitFor(() -> armed() == null, 5000), door + " left the tail question waiting with nothing to answer it in (OB-636)");
+
+                click(onTheMainWindow(pre), 1);
+
+                assertEquals(model.getFeedbackState(sensor), !before, "after " + door + " a click on TunnelPre did not"
+                    + " reach the sensor (OB-636)");
+
+                String said = org.traincontrol.util.I18n.f("autolayout.ui.logTailAnswerDropped", train.getName(), "Tunnel");
+
+                assertFalse(logged().substring(from).contains(said), door + " logged an answer nobody gave");
+
+                Point now = model.getAutoLayoutIfLoaded() == null ? null : model.getAutoLayoutIfLoaded().getPoint(
+                    "Tunnel (southbound)");
+
+                assertTrue(now == null || now.getArrivedAlong() == null, door + " wrote a road nobody chose");
+            }
+            finally
+            {
+                model.setFeedbackState(sensor, before);
+            }
+        });
+    }
+
+    /** The square's label on the main window's diagram, not an editor's. */
+    private static LayoutLabel onTheMainWindow(TileKey square)
+    {
+        for (LayoutLabel label : ui.getDiagramTileRegistry().labelsFor(square))
+        {
+            if (javax.swing.SwingUtilities.getWindowAncestor(label) == ui) return label;
+        }
+
+        throw new AssertionError("precondition: " + square + " is not drawn on the main window's diagram");
+    }
+
+    /**
+     * The question goes with the window it hangs off: Station Settings, closed, or closed by the autonomy editor.
+     *
+     * MUTATION: drop `isShowing` from `DiagramPick.stillAsks`, and this fails.
+     */
+    @Test
+    public void testTheQuestionGoesWithItsWindow() throws Exception
+    {
+        assertEndsIt("closing Station Settings", true, (tunnel, train) -> support.StationDoors.close(
+            support.StationDoors.showing(org.traincontrol.gui.autonomyeditor.StationSettingsWindow.class)));
+
+        final java.awt.Window[] editor = new java.awt.Window[1];
+
+        try
+        {
+            assertEndsIt("opening the autonomy editor", true, (tunnel, train) ->
+            {
+                javax.swing.SwingUtilities.invokeLater(() -> ui.editorWindows().openAutonomyEditorOnPage(tunnel.getPage()));
+
+                assertTrue(support.Components.waitFor(() -> (editor[0] = ui.openLayoutEditorWindow()) != null, 60000),
+                    "precondition: the autonomy editor did not open while the question waited");
+            });
+        }
+        finally
+        {
+            final java.awt.Window closing = editor[0];
+
+            if (closing != null)
+            {
+                javax.swing.SwingUtilities.invokeLater(() -> closing.dispatchEvent(
+                    new java.awt.event.WindowEvent(closing, java.awt.event.WindowEvent.WINDOW_CLOSING)));
+
+                assertTrue(support.Components.waitFor(() -> !closing.isShowing(), 15000), "the editor did not close");
+            }
+        }
+    }
+
+    /**
+     * The question goes with its train, whichever door takes it off the square: Remove on the right-click, a program's
+     * move, or its deletion, after which the running railway may still name it.
+     *
+     * MUTATION: drop the square or `getLocByName` from `DiagramPick.stillAsks`, and this fails.
+     */
+    @Test
+    public void testTheQuestionGoesWithItsTrain() throws Exception
+    {
+        assertEndsIt("Remove on the right-click", false, (tunnel, train) -> removeFromTheDiagram(tunnel, train));
+
+        assertEndsIt("a program's move", false, (tunnel, train) -> moveToBottomMainB(train));
+
+        assertEndsIt("deleting the train", false, (tunnel, train) -> model.deleteLoc(train.getName()));
+    }
+
+    private static void moveToBottomMainB(org.traincontrol.base.Locomotive train)
+    {
+        for (String name : ui.getAutonomySession().getStationIndex().pointNamesAt(squareNamed(ui.getAutonomySession(), "BottomMainB")))
+        {
+            if (!model.getAutoLayout().getPoint(name).isDestination()) continue;
+
+            assertTrue(model.getAutoLayout().moveLocomotive(train.getName(), name, false), "precondition: not moved");
+
+            return;
+        }
+    }
+
+    /**
+     * The click and the placement right after the train goes are not the question's: neither waits for the watch.
+     *
+     * MUTATION: drop `stillAsks` from `takesTheClick` or from `DiagramPick.of`, and this fails.
+     */
+    @Test
+    public void testTheQuestionOfATrainThatWentTakesNothing() throws Exception
+    {
+        whileItWaits(false, (tunnel, train) ->
+        {
+            final LayoutLabel label = onTheMainWindow(tunnelPreSquare(ui.getAutonomySession()));
+            final boolean[] taken = new boolean[1];
+
+            javax.swing.SwingUtilities.invokeAndWait(() ->
+            {
+                moveToBottomMainB(train);
+
+                taken[0] = TailCrossedPrompt.takesTheClick(label, 1);
+            });
+
+            assertFalse(taken[0], "a click on the diagram went to the question of a train that is gone (OB-636)");
+        });
+
+        whileItWaits(false, (tunnel, train) ->
+        {
+            final TunnelQuestion q = tunnelQuestion();
+            final Object first = armed();
+
+            javax.swing.SwingUtilities.invokeAndWait(() ->
+            {
+                moveToBottomMainB(train);
+
+                javax.swing.SwingUtilities.invokeLater(() -> TailCrossedPrompt.askAfterPlacement(q.layout, q.tunnel, "N", 5,
+                    "OB-636 next train", ui, null));
+            });
+
+            assertTrue(support.Components.waitFor(() -> armed() != null && armed() != first, 5000), "the next train's question was not put on the diagram, for the"
+                + " question of a train that is gone (OB-636)");
+        });
+    }
+
+    /**
+     * The question goes with its setup: another configuration without the train loaded, the setup read again, as closing
+     * the track diagram editor does, or Stop Using Autonomy.  Another configuration that holds the train keeps it
+     * (testAnAnswerFollowsTheTrainIntoAnotherConfiguration).
+     *
+     * MUTATION: drop the session from `DiagramPick.stillAsks`, and this fails.
+     */
+    @Test
+    public void testTheQuestionGoesWithItsSetup() throws Exception
+    {
+        final String was = ui.getAutonomySession().getStore().getActiveConfiguration();
+        final String without = "OB-636 without the train";
+
+        ui.getAutonomySession().getStore().configurationFiles().createConfiguration(without, was);
+
+        try
+        {
+            assertEndsIt("loading another configuration", false, (tunnel, train) ->
+                javax.swing.SwingUtilities.invokeAndWait(() -> ui.getAutonomyViewerPanel().load(without, true)));
+
+            javax.swing.SwingUtilities.invokeAndWait(() -> ui.getAutonomyViewerPanel().load(was, false));
+
+            assertEndsIt("reading the setup again", false, (tunnel, train) -> javax.swing.SwingUtilities.invokeAndWait(() ->
+            {
+                ui.autonomyLifecycle().resetAutonomySession();
+                ui.getAutonomyViewerPanel().load(was, false);
+            }));
+
+            assertEndsIt("Stop Using Autonomy", false, (tunnel, train) -> javax.swing.SwingUtilities.invokeLater(() ->
+                ui.autonomyLifecycle().unloadAutonomy()));
+        }
+        finally
+        {
+            javax.swing.SwingUtilities.invokeAndWait(() -> ui.getAutonomyViewerPanel().load(was, false));
+
+            ui.getAutonomySession().getStore().configurationFiles().deleteConfiguration(without);
+        }
+    }
+
+    /**
+     * Renaming the train, or the station, ends nothing.
+     *
+     * MUTATION: compare the names the question was asked with in `DiagramPick.stillAsks`, and this fails.
+     */
+    @Test
+    public void testARenameKeepsTheQuestion() throws Exception
+    {
+        whileItWaits(false, (tunnel, train) ->
+        {
+            final Object asked = armed();
+
+            nameTunnel(tunnel, "Tunnel Two");
+
+            try
+            {
+                assertFalse(support.Components.waitFor(() -> armed() != asked, 1000), "renaming the station ended the"
+                    + " tail question");
+            }
+            finally
+            {
+                nameTunnel(tunnel, "Tunnel");
+            }
+
+            assertTrue(model.renameLoc(train.getName(), train.getName() + " renamed"), "precondition: the train was not"
+                + " renamed");
+
+            assertFalse(support.Components.waitFor(() -> armed() != asked, 1000), "renaming the train ended its tail"
+                + " question");
+        });
+    }
+
+    private static void nameTunnel(TileKey tunnel, String name) throws Exception
+    {
+        javax.swing.SwingUtilities.invokeAndWait(() ->
+        {
+            ui.getAutonomySession().stations().setPointName(tunnel, name);
+            ui.rebuildRunningLayoutFromSetup(true, null);
+        });
+    }
+
+    /** The squares a road runs over, which a rename leaves alone. */
+    private static List<String> squaresOf(List<org.traincontrol.automation.Edge> road)
+    {
+        List<String> squares = new java.util.ArrayList<>();
+
+        for (org.traincontrol.automation.Edge rail : road) squares.add(rail.getStart().getSquare() + " > " + rail.getEnd().getSquare());
+
+        return squares;
+    }
+
+    /** The road the setup on disk has for this train, or null. */
+    private static String roadOnDisk(String train) throws Exception
+    {
+        final org.traincontrol.automationui.AutonomyCompanionStore store = ui.getAutonomySession().getStore();
+        final java.io.File file = (java.io.File) Reflect.method(store.getClass(), "configurationFile", String.class).invoke(
+            store, store.getActiveConfiguration());
+
+        org.json.JSONObject place = placeOf(new org.json.JSONObject(new String(java.nio.file.Files.readAllBytes(
+            file.toPath()), java.nio.charset.StandardCharsets.UTF_8)), train);
+
+        return place == null || place.isNull("arrivedAlong") ? null : place.get("arrivedAlong").toString();
+    }
+
+    /** Types a name into the square's Station Settings, opened from the diagram's right-click, and closes them. */
+    private static void rename(TileKey square, String name) throws Exception
+    {
+        org.traincontrol.gui.autonomyeditor.StationSettingsWindow window = stationSettings(square);
+
+        support.StationDoors.typeAndEnter(window, "station.name", name);
+        support.StationDoors.close(window);
+
+        assertEquals(ui.getAutonomySession().getStore().getPointName(square), name, "precondition: not renamed");
+    }
+
+    /**
+     * TunnelPre's click after `renamed` puts the tail where it does with nothing renamed: on the railway, on disk and in
+     * the squares the diagram marks since the click, which it returns.
+     */
+    private static java.util.Set<TileKey> assertRecordedAfter(String what, boolean inStationSettings, InTheWait renamed)
+        throws Exception
+    {
+        final java.util.Set<TileKey> marked = new java.util.HashSet<>();
+
+        // An earlier claim's load may still say which deleted train it left out, over this claim's picker
+        takeDownDialogs();
+
+        whileItWaits(inStationSettings, (tunnel, train) ->
+        {
+            final TileKey pre = tunnelPreSquare(ui.getAutonomySession());
+            final List<String> clicked = squaresOf(tunnelQuestion().tunnelPre.getRoad());
+            final int from = logged().length();
+
+            try
+            {
+                renamed.run(tunnel, train);
+
+                support.CoveredMarks.settle(ui);
+
+                final java.util.Set<TileKey> waiting = new java.util.HashSet<>(ui.washedSquares());
+
+                click(onTheMainWindow(pre), 1);
+
+                assertTrue(support.Components.waitFor(() -> armed() == null, 5000), "the click did not answer the question");
+
+                support.Components.waitFor(() -> roadBehind(train) != null, 5000);
+
+                assertNotNull(roadBehind(train), what + " while the tail question waited lost its answer (OB-668): "
+                    + logged().substring(from));
+
+                assertEquals(squaresOf(roadBehind(train)), clicked, what + " recorded another road than the one clicked");
+
+                assertTrue(support.Components.waitFor(() ->
+                {
+                    try
+                    {
+                        return named(roadBehind(train)).equals(roadOnDisk(train.getName()));
+                    }
+                    catch (Exception beingWritten)
+                    {
+                        return false;
+                    }
+                }, 5000), what + " left another road on disk: " + roadOnDisk(train.getName()) + ", not " + named(roadBehind(train)));
+
+                support.CoveredMarks.settle(ui);
+
+                marked.addAll(ui.washedSquares());
+                marked.removeAll(waiting);
+
+                assertFalse(marked.isEmpty(), what + " left the diagram as it was before the click");
+            }
+            finally
+            {
+                cancelTheQuestion();
+
+                nameTunnel(tunnel, "OB-668 to put back");
+                nameTunnel(pre, "TunnelPre");
+                nameTunnel(tunnel, "Tunnel");
+            }
+        });
+
+        return marked;
+    }
+
+    /** The road behind this train on the railway running now, or null. */
+    private static List<org.traincontrol.automation.Edge> roadBehind(org.traincontrol.base.Locomotive train)
+    {
+        Point at = model.getAutoLayout().getLocomotiveLocation(train);
+
+        return at == null ? null : at.getArrivedAlong();
+    }
+
+    /**
+     * The train's own station renamed in the wait, once or twice, keeps the answer.
+     *
+     * MUTATION: ask the railway running for the old name in `whereTheAnswerGoes`, and this fails.
+     */
+    @Test
+    public void testItsStationRenamedInTheWaitKeepsTheAnswer() throws Exception
+    {
+        final java.util.Set<TileKey> marked = assertRecordedAfter("nothing", false, (tunnel, train) -> { });
+
+        assertEquals(assertRecordedAfter("renaming the train's station in its own window", true, (tunnel, train) ->
+            support.StationDoors.typeAndEnter(support.StationDoors.showing(
+                org.traincontrol.gui.autonomyeditor.StationSettingsWindow.class), "station.name", "Tunnel Two")), marked);
+
+        assertEquals(assertRecordedAfter("renaming the station twice", false, (tunnel, train) ->
+        {
+            rename(tunnel, "Tunnel Two");
+            rename(tunnel, "Tunnel Three");
+        }), marked);
+
+        // And the train itself, its new name told to the window as in the program
+        assertEquals(assertRecordedAfter("renaming the train", true, (tunnel, train) ->
+        {
+            Reflect.set(MarklinControlStation.class, model, "view", ui);
+
+            try
+            {
+                javax.swing.SwingUtilities.invokeAndWait(() -> model.renameLoc(train.getName(), train.getName() + " renamed"));
+            }
+            finally
+            {
+                Reflect.set(MarklinControlStation.class, model, "view", null);
+            }
+        }), marked);
+    }
+
+    /**
+     * And so does a square of the road behind it: alone, with the train's station, or exchanging names with it.
+     *
+     * MUTATION: write the answer's road by its old names in `recordTheTail`, and this fails.
+     */
+    @Test
+    public void testARoadRenamedInTheWaitKeepsTheAnswer() throws Exception
+    {
+        final java.util.Set<TileKey> marked = assertRecordedAfter("nothing", false, (tunnel, train) -> { });
+
+        assertEquals(assertRecordedAfter("renaming TunnelPre", false, (tunnel, train) ->
+            rename(tunnelPreSquare(ui.getAutonomySession()), "Before It")), marked);
+
+        assertEquals(assertRecordedAfter("renaming both", false, (tunnel, train) ->
+        {
+            rename(tunnelPreSquare(ui.getAutonomySession()), "Before It");
+            rename(tunnel, "Tunnel Two");
+        }), marked);
+
+        assertEquals(assertRecordedAfter("exchanging the two names", false, (tunnel, train) ->
+        {
+            final TileKey pre = tunnelPreSquare(ui.getAutonomySession());
+
+            rename(tunnel, "Between");
+            rename(pre, "Tunnel");
+            rename(tunnel, "TunnelPre");
+        }), marked);
+    }
+
+    /**
+     * Every copy of every square is found under its new name, turning copies too, with names exchanged; a copy whose
+     * square is gone, or has none facing its way, or two, is not.
+     *
+     * MUTATION: drop the square, the facing, the turning or the count from `nameNow`, or `roadNow` from `whereTheAnswerGoes`, and
+     * this fails.
+     */
+    @Test
+    public void testEveryCopyIsFoundUnderItsNewName() throws Exception
+    {
+        final AutonomySession session = ui.getAutonomySession();
+        final Layout before = model.getAutoLayout();
+        final TileKey rampDown = squareNamed(session, "RampDown");
+        final TileKey tunnel = squareNamed(session, "Tunnel");
+        final java.lang.reflect.Method nameNow = Reflect.method(TailCrossedPrompt.class, "nameNow", Layout.class, Point.class);
+
+        int turning = 0;
+
+        try
+        {
+            nameTunnel(tunnel, "OB-668 between");
+            nameTunnel(rampDown, "Tunnel");
+            nameTunnel(tunnel, "RampDown");
+
+            for (Point was : before.getPoints())
+            {
+                String wanted = was.getName().startsWith("RampDown") ? was.getName().replace("RampDown", "Tunnel")
+                    : was.getName().startsWith("Tunnel (") ? was.getName().replace("Tunnel", "RampDown") : was.getName();
+
+                assertEquals(nameNow.invoke(null, model.getAutoLayout(), was), wanted, was.getName());
+
+                if (!wanted.equals(was.getName()) && was.getName().contains("reverse")) turning++;
+            }
+
+            assertTrue(turning > 0, "precondition: neither RampDown nor Tunnel has a turning copy");
+
+            Point gone = before.getPoint("Tunnel (southbound)");
+
+            // A road the train had as it was asked is the same road under its new names
+            final org.traincontrol.base.Locomotive train = model.newMM2Locomotive("OB-668 train", 2322);
+            final Point now = model.getAutoLayout().getPoint("RampDown (southbound)");
+            final org.traincontrol.automation.Edge had = before.getIncomingEdges(gone).iterator().next();
+
+            gone.setLocomotive(train);
+            now.setLocomotive(train);
+            now.setArrivedAlong(java.util.Collections.singletonList(model.getAutoLayout().getEdge(
+                (String) nameNow.invoke(null, model.getAutoLayout(), had.getStart()), now.getName())));
+
+            assertEquals(TailCrossedPrompt.whereTheAnswerGoes(model.getAutoLayout(), gone, train, null,
+                java.util.Collections.singletonList(had), true), now, "the road the train had was taken for another");
+
+            model.deleteLoc(train.getName());
+            gone.setLocomotive(null);
+            now.setLocomotive(null);
+            now.setArrivedAlong(null);
+
+            final String square = gone.getSquare();
+            final String facing = gone.getCopyFacing();
+
+            try
+            {
+                gone.setCopyFacing("a way no copy faces");
+                assertNull(nameNow.invoke(null, model.getAutoLayout(), gone), "a copy facing another way was taken for it");
+
+                gone.setCopyFacing(facing);
+                gone.setSquare("a square that is gone");
+                assertNull(nameNow.invoke(null, model.getAutoLayout(), gone), "a copy of another square was taken for it");
+
+                gone.setSquare(square);
+                model.getAutoLayout().getPoint("RampDown (northbound)").setCopyFacing(facing);
+                assertNull(nameNow.invoke(null, model.getAutoLayout(), gone), "one of two copies it may be was taken for it");
+            }
+            finally
+            {
+                gone.setSquare(square);
+                gone.setCopyFacing(facing);
+            }
+        }
+        finally
+        {
+            nameTunnel(tunnel, "OB-668 between");
+            nameTunnel(rampDown, "RampDown");
+            nameTunnel(tunnel, "Tunnel");
+        }
+    }
+
+    /**
+     * What really changed in the wait still drops the answer, and says so, with the station renamed too: the train turned
+     * round, or the square the answer names no longer on the railway.
+     *
+     * MUTATION: drop the side from `placementStillStands`, or `road.contains(null)` from `recordTheTail`, and this fails.
+     */
+    @Test
+    public void testAChangeBesideTheRenameStillDropsTheAnswer() throws Exception
+    {
+        assertDroppedAfter("turning the train", (tunnel, train) ->
+            model.getAutoLayout().getLocomotiveLocation(train).setArrivedFrom("S"));
+
+        assertDroppedAfter("a rail gone", (tunnel, train) ->
+        {
+            Point at = model.getAutoLayout().getLocomotiveLocation(train);
+
+            for (org.traincontrol.automation.Edge rail : new java.util.ArrayList<>(model.getAutoLayout().getIncomingEdges(at)))
+            {
+                model.getAutoLayout().deleteEdge(rail.getStart().getName(), rail.getEnd().getName());
+            }
+        });
+    }
+
+    private static void assertDroppedAfter(String what, InTheWait change) throws Exception
+    {
+        whileItWaits(false, (tunnel, train) ->
+        {
+            final LayoutLabel label = onTheMainWindow(tunnelPreSquare(ui.getAutonomySession()));
+            final int from = logged().length();
+
+            try
+            {
+                rename(tunnel, "Tunnel Two");
+
+                change.run(tunnel, train);
+
+                click(label, 1);
+
+                final String said = org.traincontrol.util.I18n.f("autolayout.ui.logTailAnswerDropped", train.getName(), "");
+
+                assertTrue(support.Components.waitFor(() ->
+                {
+                    synchronized (LOGGED)
+                    {
+                        return LOGGED.substring(from).contains(said.substring(0, 20)) && armed() == null;
+                    }
+                }, 5000), what + " did not say the answer was not recorded: " + logged().substring(from));
+
+                assertNull(roadBehind(train), what + " recorded the answer");
+                assertNull(ui.getAutonomySession().trains().getArrivedAlong(tunnel), what + " wrote the answer into the setup");
+            }
+            finally
+            {
+                cancelTheQuestion();
+
+                nameTunnel(tunnel, "Tunnel");
+            }
+        });
+    }
+
+    /**
+     * The train sent off while Station Settings' question waits: the question ends by itself, and no edit is reported as
+     * not applied, since nobody made one.
+     *
+     * MUTATION: drop `isAutonomyBusy` from `AutonomyEditorPanel.askWhereTheTailIsOnceBuilt`, and this fails.
+     */
+    @Test
+    public void testARunThatEndsTheQuestionReportsNoEdit() throws Exception
+    {
+        whileItWaits(true, (tunnel, train) ->
+        {
+            final Layout railway = model.getAutoLayout();
+            final int from = logged().length();
+
+            List<org.traincontrol.automation.Edge> path = null;
+
+            for (List<org.traincontrol.automation.Edge> each : railway.getPossiblePaths(train, false))
+            {
+                if (path == null || each.size() < path.size()) path = each;
+            }
+
+            assertNotNull(path, "precondition: the train at Tunnel has nowhere to go");
+
+            final List<org.traincontrol.automation.Edge> go = path;
+
+            train.setPreferredSpeed(50);
+
+            final boolean inTheTrip;
+
+            try (support.FastSimulation fast = support.FastSimulation.unpace(railway))
+            {
+                Thread run = new Thread(() -> railway.executePath(go, train, 50, null));
+
+                run.start();
+
+                assertTrue(support.Components.waitFor(() -> armed() == null, 60000), "the question outlived the trip");
+
+                inTheTrip = ui.isAutonomyBusy();
+
+                run.join(90000);
+            }
+
+            assertTrue(inTheTrip, "precondition: the question ended after the trip, not in it");
+
+            assertFalse(logged().substring(from).contains(org.traincontrol.util.I18n.t("autosetup.log.setupEditNotApplied")),
+                "a trip that ended the tail question logged a setup edit nobody made");
+            assertFalse(ui.autonomyLifecycle().run().setupEditDeclined(), "a trip that ended the tail question left a setup"
+                + " edit marked as not applied");
+
+            javax.swing.SwingUtilities.invokeAndWait(() -> ui.captureRunningLayout(true));
+
+            final TileKey stands = ui.getAutonomySession().getStationIndex().squareOf(railway.getLocomotiveLocation(train));
+
+            assertEquals(ui.getAutonomySession().trains().getLocomotiveNameAt(stands), train.getName(), "the setup does not"
+                + " have the train where the trip left it");
+
+            // Off the railway and the setup again, for the next claim
+            removeFromTheDiagram(stands, train);
+        });
+    }
+
+    /**
+     * A route running while Station Settings' question is answered holds nothing back: the road reaches the disk.
+     *
+     * MUTATION: ask `aRunHoldsTheSetup` in `AutonomyEditorPanel.askWhereTheTailIsOnceBuilt`, and this fails.
+     */
+    @Test
+    public void testAnAnswerWhileARouteRunsIsSaved() throws Exception
+    {
+        try
+        {
+            assertRecordedAfter("a route running", true, (tunnel, train) -> testNoSetupEditWhileARouteRuns.aRouteRuns(ui, true));
+        }
+        finally
+        {
+            testNoSetupEditWhileARouteRuns.aRouteRuns(ui, false);
+
+            model.deleteRoute(testNoSetupEditWhileARouteRuns.PROBE);
+        }
     }
 }

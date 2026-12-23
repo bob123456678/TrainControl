@@ -49,6 +49,7 @@ public class TailCrossedPrompt
     {
         boolean anEditorIsOpenOrOnItsWay();
         java.awt.Window dialogParent();
+        AutonomySession autonomySession();
         AutonomySession getAutonomySession();
         boolean isLayoutEditorOpen();
         java.awt.Window openLayoutEditorWindow();
@@ -268,17 +269,16 @@ public class TailCrossedPrompt
 
         boolean setupStands = sameSetup(session, ui.getAutonomySession()) && !answer.anEditorOpenedInTheWait();
 
-        final Point landing = whereTheAnswerGoes(runningNow(ui.getModel()), point, placed, tail, roadAtTheQuestion,
-            setupStands);
-
         // THE ANSWER, OR THE ROAD IT HAD ON THE RAILWAY: no question, or a closed one, keeps the road the train had
         // where it is still on the same square with the same side.
+        final List<Edge> road = roadNow(runningNow(ui.getModel()),
+            answer.roadToRecord(roadBefore, sameSquareAsBefore, sideBefore, tail));
+        final Point landing = road != null && road.contains(null) ? null
+            : whereTheAnswerGoes(runningNow(ui.getModel()), point, placed, tail, roadAtTheQuestion, setupStands);
         if (landing != null)
         {
-            List<Edge> road = answer.roadToRecord(roadBefore, sameSquareAsBefore, sideBefore, tail);
-
             session.trains().setArrivedAlong(tile, StandingTrains.namesOfRoad(road));
-            writeRoad(landing, point, runningNow(ui.getModel()), road);
+            landing.setArrivedAlong(road);
         }
         else if (answer.wasAnswered())
         {
@@ -586,8 +586,8 @@ public class TailCrossedPrompt
     }
 
     /**
-     * Where a door writes the road a tail question answered, or null when nowhere.  Only the copy of that name on the
-     * railway running NOW: a rebuild in the wait (a setup change, a page left out, another configuration loaded)
+     * Where a door writes the road a tail question answered, or null when nowhere.  Only that copy on the railway
+     * running NOW (`nameNow`): a rebuild in the wait (a setup change, a page left out, another configuration loaded)
      * builds new copies and leaves the old one as it was.
      *
      * Nowhere once the door's setup is not the window's any more (`sameSetup`).  Nowhere while trains run: Start or a
@@ -603,21 +603,31 @@ public class TailCrossedPrompt
         // refusal of a setup edit asks whether autonomy is busy, which counts that
         if (running != null && (running.isRunning() || running.isStagingInProgress())) return null;
 
-        Point now = running == null ? asked : running.getPoint(asked.getName());
+        Point now = running == null ? asked : running.getPoint(nameNow(running, asked));
 
-        return placementStillStands(now, placed, side, road) ? now : null;
+        return placementStillStands(now, placed, side, roadNow(running, road)) ? now : null;
     }
 
-    /**
-     * Writes an answered road to the copy `whereTheAnswerGoes` chose - through the running railway's own edges where a
-     * rebuild made that copy a new one, since the answer's road is the old railway's.
-     */
-    public static void writeRoad(Point landing, Point asked, Layout running, List<Edge> road)
+    /** What the railway running now calls this copy, by its square, facing and turning (OB-668); null if not sure. */
+    private static String nameNow(Layout running, Point was)
     {
-        if (landing == null) return;
+        Point named = running.getPoint(was.getName());
+        if (named != null && Objects.equals(named.getSquare(), was.getSquare())) return was.getName();
 
-        landing.setArrivedAlong(landing == asked || road == null || running == null ? road
-            : running.standingTrains().roadNamed(StandingTrains.namesOfRoad(road)));
+        List<Point> copies = new ArrayList<>(running.getPoints());
+        copies.removeIf(copy -> was.getSquare() == null || !was.getSquare().equals(copy.getSquare())
+            || !Objects.equals(copy.getCopyFacing(), was.getCopyFacing()) || isATurningCopy(copy) != isATurningCopy(was));
+        return copies.size() == 1 ? copies.get(0).getName() : null;
+    }
+
+    /** The road in the edges of the railway running now, with a null for a rail it does not have. */
+    private static List<Edge> roadNow(Layout running, List<Edge> road)
+    {
+        if (running == null || road == null) return road;
+
+        List<Edge> now = new ArrayList<>();
+        for (Edge rail : road) now.add(running.getEdge(nameNow(running, rail.getStart()), nameNow(running, rail.getEnd())));
+        return now;
     }
 
     /** The railway running now, or null where autonomy has none - asked without making one, as `getAutoLayout` does. */
@@ -689,7 +699,7 @@ public class TailCrossedPrompt
     {
         DiagramPick pick = armed;
 
-        if (pick != null) return pick.clicked(label);
+        if (pick != null && pick.stillAsks()) return pick.clicked(label);
 
         // ONE DOUBLE-CLICK'S WORTH, then put down: the next click on anything ends it, so a later double-click
         // on the same sensor flips it and flips it back, as a double-click on a sensor always has.
@@ -714,6 +724,9 @@ public class TailCrossedPrompt
     private static final class DiagramPick
     {
         private final Main ui;
+        private final AutonomySession session;
+        private final Point at;
+        private final Locomotive placed;
         private final Map<TileGraph.TileKey, List<Choice>> bySquare;
         private final String train;
         private final String station;
@@ -722,10 +735,16 @@ public class TailCrossedPrompt
         private Consumer<Reply> done;
         private boolean finished;
 
-        private DiagramPick(Main ui, Map<TileGraph.TileKey, List<Choice>> bySquare,
-            String train, String station)
+        /** The one place that sees the window, the train or the setup go, whichever door took it (OB-636). */
+        private final javax.swing.Timer watch = new javax.swing.Timer(250, e -> stillAsks());
+
+        private DiagramPick(Main ui, AutonomySession session, Point at,
+            Map<TileGraph.TileKey, List<Choice>> bySquare, String train, String station)
         {
             this.ui = ui;
+            this.session = session;
+            this.at = at;
+            this.placed = at.getCurrentLocomotive();
             this.bySquare = bySquare;
             this.train = train;
             this.station = station;
@@ -737,7 +756,7 @@ public class TailCrossedPrompt
          */
         static DiagramPick of(Component parent, Point at, List<Choice> choices, String train, String station)
         {
-            if (!(parent instanceof Main) || armed != null) return null;
+            if (!(parent instanceof Main) || (armed != null && armed.stillAsks())) return null;
 
             Main ui = (Main) parent;
 
@@ -766,7 +785,7 @@ public class TailCrossedPrompt
                 return null;
             }
 
-            return new DiagramPick(ui, bySquare, train, station);
+            return new DiagramPick(ui, session, at, bySquare, train, station);
         }
 
         /** Puts the question up and waits for it. */
@@ -845,15 +864,6 @@ public class TailCrossedPrompt
             prompt = new JDialog(over, I18n.t("autolayout.ui.askArrivalSideTitle"),
                 java.awt.Dialog.ModalityType.MODELESS);
 
-            prompt.addComponentListener(new java.awt.event.ComponentAdapter()
-            {
-                @Override
-                public void componentHidden(java.awt.event.ComponentEvent e)
-                {
-                    finish(new Reply(false, null));
-                }
-            });
-
             ApplicationLook.applyWindowIcon(prompt);
 
             prompt.setDefaultCloseOperation(javax.swing.WindowConstants.DO_NOTHING_ON_CLOSE);
@@ -877,13 +887,29 @@ public class TailCrossedPrompt
             prompt.setLocation(over.getX() + Math.max(0, (over.getWidth() - prompt.getWidth()) / 2), over.getY() + 60);
 
             prompt.setVisible(true);
+            watch.start();
+        }
+
+        /** Whether its window, its setup and its train on the square are still there; where not, it ends as Cancel does. */
+        private boolean stillAsks()
+        {
+            Layout running = runningNow(ui.getModel());
+            Point now = running == null ? null : placed == null ? at : running.getLocomotiveLocation(placed);
+
+            // Another configuration that holds the train there keeps it; a deleted train may stand on the railway still
+            if (!prompt.isShowing() || ui.autonomySession() != session
+                || now == null || !Objects.equals(now.getSquare(), at.getSquare())
+                || (placed != null && ui.getModel().getLocByName(placed.getName()) != placed))
+            {
+                finish(new Reply(false, null));
+            }
+
+            return !finished;
         }
 
         /** A click on the diagram: the question's answer if it is on a lit sensor, and the question's either way. */
         boolean clicked(LayoutLabel label)
         {
-            if (finished) return false;
-
             for (Map.Entry<TileGraph.TileKey, List<Choice>> at : bySquare.entrySet())
             {
                 if (!ui.getDiagramTileRegistry().labelsFor(at.getKey()).contains(label)) continue;
@@ -924,6 +950,7 @@ public class TailCrossedPrompt
             if (finished) return;
 
             finished = true;
+            watch.stop();
 
             if (armed == this) armed = null;
 
