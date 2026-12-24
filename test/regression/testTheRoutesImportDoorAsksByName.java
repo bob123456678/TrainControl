@@ -1,6 +1,7 @@
 package regression;
 
 import java.io.File;
+import java.nio.charset.Charset;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -8,12 +9,9 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Set;
 import java.util.TreeSet;
-import java.util.concurrent.CountDownLatch;
-import java.util.concurrent.TimeUnit;
-import javax.swing.JFileChooser;
-import javax.swing.JOptionPane;
-import javax.swing.SwingUtilities;
-import org.json.JSONArray;
+import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
+import javax.swing.JMenuItem;
 import org.json.JSONObject;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
@@ -23,12 +21,18 @@ import org.testng.SkipException;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Route;
 import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Util;
+import support.Answering;
+import support.Components;
+import support.Display;
+import support.LayoutSandbox;
+import support.MainWindow;
 import support.Narrowed;
-import support.Reflect;
+import support.PopupShape;
+import support.Questions;
+import support.SandboxedWindow;
 
 /**
  * Routes > Import, driven as Adam drives it: the file chooser answered with an export of his routes, the question about
@@ -42,8 +46,14 @@ import support.Reflect;
  */
 public class testTheRoutesImportDoorAsksByName
 {
-    private static final String NO = String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[1]);
-    private static final String YES = String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[0]);
+    /** Leaves every route there is for the import to replace. */
+    private static final int EVERY_ROUTE = -1;
+
+    /** What the file chooser is answered with. */
+    private enum Picked
+    {
+        THE_FILE, NOTHING, A_MISSING_FILE, A_FILE_THAT_DOES_NOT_PARSE
+    }
 
     /**
      * Answered No: the question named the routes saved with automatic firing on and started on No, the message says
@@ -56,7 +66,7 @@ public class testTheRoutesImportDoorAsksByName
     {
         Imported run = importHisRoutes(false, null);
 
-        assertEquals(run.initial, NO, "the question does not start on No (MT-496)");
+        assertEquals(run.initial, Questions.NO, "the question does not start on No (MT-496)");
 
         // THE COUNT IN THE SENTENCE, THE NAMES IN THE DETAILS LIST UNDER IT
         assertEquals(run.questionShape.sentence, I18n.f("route.ui.confirmRearmImported", run.savedArmed.size()),
@@ -116,26 +126,12 @@ public class testTheRoutesImportDoorAsksByName
 
         Imported run = importHisRoutes(true, file ->
         {
-            // ONE MORE ROUTE SAVED ARMED, of those with no sensor.
-            JSONObject json = new JSONObject(file);
+            JSONObject route = firstRoute(file, each -> !each.has("s88") && !each.optBoolean("auto", false),
+                "every route in this data has a sensor, so none can be saved armed without one");
 
-            JSONArray routes = json.getJSONArray("routes");
+            route.put("auto", true);
 
-            for (int i = 0; i < routes.length(); i++)
-            {
-                JSONObject route = routes.getJSONObject(i);
-
-                if (!route.has("s88") && !route.optBoolean("auto", false))
-                {
-                    route.put("auto", true);
-
-                    noSensor[0] = route.getString("name");
-
-                    return json.toString();
-                }
-            }
-
-            throw new AssertionError("every route in this data has a sensor, so none can be saved armed without one");
+            noSensor[0] = route.getString("name");
         });
 
         assertNotNull(noSensor[0], "precondition: no route with no sensor was saved armed in the file");
@@ -168,7 +164,7 @@ public class testTheRoutesImportDoorAsksByName
     @Test
     public void testARouteNamedOutsideAsciiComesBackByItsName() throws Exception
     {
-        if (StandardCharsets.UTF_8.equals(java.nio.charset.Charset.defaultCharset()))
+        if (StandardCharsets.UTF_8.equals(Charset.defaultCharset()))
         {
             throw new SkipException("this JVM reads UTF-8 by default, so a file read without a character set comes back"
                 + " right and this cannot tell the two apart");
@@ -178,27 +174,14 @@ public class testTheRoutesImportDoorAsksByName
 
         Imported run = importHisRoutes(true, file ->
         {
-            // ONE ROUTE SAVED ARMED, RENAMED WITH A LETTER A CODE PAGE READS AS TWO.
-            JSONObject json = new JSONObject(file);
+            JSONObject route = firstRoute(file, each -> each.optBoolean("auto", false),
+                "precondition: no route is saved armed in the file");
 
-            JSONArray routes = json.getJSONArray("routes");
+            // A letter a code page reads as two
+            renamed[0] = route.getString("name");
+            renamed[1] = renamed[0] + " S\u00fcd";
 
-            for (int i = 0; i < routes.length(); i++)
-            {
-                JSONObject route = routes.getJSONObject(i);
-
-                if (route.optBoolean("auto", false))
-                {
-                    renamed[0] = route.getString("name");
-                    renamed[1] = renamed[0] + " S\u00fcd";
-
-                    route.put("name", renamed[1]);
-
-                    return json.toString();
-                }
-            }
-
-            throw new AssertionError("precondition: no route is saved armed in the file");
+            route.put("name", renamed[1]);
         });
 
         assertTrue(run.savedArmed.contains(renamed[1]), "precondition: the file does not hold the renamed route");
@@ -225,39 +208,24 @@ public class testTheRoutesImportDoorAsksByName
     {
         Imported run = importHisRoutes(false, file ->
         {
-            // ONE ROUTE WITH COMMANDS, COPIED WITH AN EMERGENCY STOP AMONG THEM
-            JSONObject json = new JSONObject(file);
+            // One route with commands, copied with an emergency stop among them
+            JSONObject mixed = new JSONObject(firstRoute(file, each -> each.optJSONArray("commands") != null
+                && each.optJSONArray("commands").length() > 0, "precondition: no route in the file has a command")
+                .toString());
 
-            JSONArray routes = json.getJSONArray("routes");
+            mixed.put("name", "RL5 a route that mixes a stop with its other commands");
+            mixed.put("id", 99977);
+            mixed.put("auto", false);
+            mixed.getJSONArray("commands").put(new JSONObject().put("type", "TYPE_STOP").put("state", new JSONObject()));
 
-            for (int i = 0; i < routes.length(); i++)
-            {
-                JSONObject route = routes.getJSONObject(i);
-
-                if (route.optJSONArray("commands") != null && route.getJSONArray("commands").length() > 0)
-                {
-                    JSONObject mixed = new JSONObject(route.toString());
-
-                    mixed.put("name", "RL5 a route that mixes a stop with its other commands");
-                    mixed.put("id", 99977);
-                    mixed.put("auto", false);
-                    mixed.getJSONArray("commands").put(new JSONObject().put("type", "TYPE_STOP")
-                        .put("state", new JSONObject()));
-
-                    routes.put(mixed);
-
-                    break;
-                }
-            }
-
-            return json.toString();
+            file.getJSONArray("routes").put(mixed);
         });
 
         String opening = words(I18n.t("route.ui.infoImportSplitStopRoutes"));
 
-        support.PopupShape told = null;
+        PopupShape told = null;
 
-        for (support.PopupShape shown : run.saidShapes)
+        for (PopupShape shown : run.saidShapes)
         {
             if (words(shown.sentence).contains(opening)) told = shown;
         }
@@ -270,11 +238,11 @@ public class testTheRoutesImportDoorAsksByName
 
         for (String paragraph : told.sentence.split("\n\n"))
         {
-            assertTrue(support.PopupShape.words(paragraph) <= 30, "a paragraph above the list is "
-                + support.PopupShape.words(paragraph) + " words long: " + told);
+            assertTrue(PopupShape.words(paragraph) <= 30, "a paragraph above the list is "
+                + PopupShape.words(paragraph) + " words long: " + told);
         }
 
-        assertTrue(told.width <= support.PopupShape.MAX_WIDTH, "the notice naming the routes the import split is "
+        assertTrue(told.width <= PopupShape.MAX_WIDTH, "the notice naming the routes the import split is "
             + told.width + " px wide, so the dialog is as wide as that list (RLU5-C4): " + told);
     }
 
@@ -290,17 +258,10 @@ public class testTheRoutesImportDoorAsksByName
     {
         Imported run = importHisRoutes(false, file ->
         {
-            // EVERY ROUTE WITH A SENSOR SAVED ARMED.
-            JSONObject json = new JSONObject(file);
-
-            JSONArray routes = json.getJSONArray("routes");
-
-            for (int i = 0; i < routes.length(); i++)
+            for (Object route : file.getJSONArray("routes"))
             {
-                if (routes.getJSONObject(i).has("s88")) routes.getJSONObject(i).put("auto", true);
+                if (((JSONObject) route).has("s88")) ((JSONObject) route).put("auto", true);
             }
-
-            return json.toString();
         });
 
         assertTrue(String.join(", ", run.savedArmed).length() > 200, "precondition: the routes saved armed make a list of"
@@ -313,7 +274,7 @@ public class testTheRoutesImportDoorAsksByName
         assertEquals(run.questionShape.details, run.savedArmed, "the Details list does not name the routes saved armed: "
             + run.questionShape);
 
-        assertTrue(run.questionShape.width <= support.PopupShape.MAX_WIDTH, "the question is " + run.questionShape.width
+        assertTrue(run.questionShape.width <= PopupShape.MAX_WIDTH, "the question is " + run.questionShape.width
             + " px wide, as wide as its list of routes, and can run off the screen (RLU-C3): " + run.questionShape);
     }
 
@@ -327,12 +288,12 @@ public class testTheRoutesImportDoorAsksByName
     @Test
     public void testNoToTheReplaceQuestionLeavesEveryRoute() throws Exception
     {
-        Imported run = importHisRoutes(true, null, false, -1);
+        Imported run = importHisRoutes(true, null, false, EVERY_ROUTE, Picked.THE_FILE);
 
         assertEquals(run.replaceAsked, Collections.singletonList(replacing(run.routesBefore.size())),
             "Import did not ask once whether to replace the routes, counting them (D51)");
 
-        assertEquals(run.replaceStartsOn, NO, "the question about replacing every route does not start on No");
+        assertEquals(run.replaceStartsOn, Questions.NO, "the question about replacing every route does not start on No");
 
         assertEquals(run.routesAfter, run.routesBefore, "answered No, the routes changed");
 
@@ -351,7 +312,7 @@ public class testTheRoutesImportDoorAsksByName
     @Test
     public void testBackingOutOfTheChooserChangesNothing() throws Exception
     {
-        Imported run = importHisRoutes(true, null, true, -1, CANCEL);
+        Imported run = importHisRoutes(true, null, true, EVERY_ROUTE, Picked.NOTHING);
 
         assertEquals(run.replaceAsked, Collections.emptyList(), "backed out of the chooser, Import asked about replacing");
         assertEquals(run.question, null, "backed out of the chooser, Import asked about automatic firing");
@@ -368,7 +329,7 @@ public class testTheRoutesImportDoorAsksByName
     @Test
     public void testAFileThatCannotBeReadSaysSoAndKeepsTheRoutes() throws Exception
     {
-        Imported run = importHisRoutes(true, null, true, -1, MISSING);
+        Imported run = importHisRoutes(true, null, true, EVERY_ROUTE, Picked.A_MISSING_FILE);
 
         assertEquals(run.said, Collections.singletonList(I18n.t("route.ui.errorFailedToImportRoutesCheckLog")),
             "an unreadable file was not reported as one failed import");
@@ -386,7 +347,8 @@ public class testTheRoutesImportDoorAsksByName
     @Test
     public void testAFileTheImportCannotParseSaysSoAndKeepsTheRoutes() throws Exception
     {
-        Imported run = importHisRoutes(true, null, true, -1, GARBAGE);
+        Imported run = importHisRoutes(true, null, true, EVERY_ROUTE,
+            Picked.A_FILE_THAT_DOES_NOT_PARSE);
 
         assertEquals(run.said, Collections.singletonList(I18n.t("route.ui.errorFailedToImportRoutesCheckLog")),
             "a file the import cannot parse was not reported as one failed import");
@@ -417,7 +379,7 @@ public class testTheRoutesImportDoorAsksByName
     @Test
     public void testWithNoRoutesTheReplaceQuestionIsNotAsked() throws Exception
     {
-        Imported run = importHisRoutes(true, null, true, 0);
+        Imported run = importHisRoutes(true, null, true, 0, Picked.THE_FILE);
 
         assertEquals(run.replaceAsked, Collections.emptyList(), "with no routes, Import asked whether to replace them");
 
@@ -435,7 +397,7 @@ public class testTheRoutesImportDoorAsksByName
     {
         for (int keep : new int[] {1, 3})
         {
-            Imported run = importHisRoutes(true, null, true, keep);
+            Imported run = importHisRoutes(true, null, true, keep, Picked.THE_FILE);
 
             assertEquals(run.replaceAsked, Collections.singletonList(replacing(keep)), "with " + keep + " route(s),"
                 + " Import's question does not read as it should");
@@ -458,7 +420,7 @@ public class testTheRoutesImportDoorAsksByName
     }
 
     /** A popup's text: its sentence, then each line of its Details list. */
-    private static String textOf(support.PopupShape shown)
+    private static String textOf(PopupShape shown)
     {
         return shown.details.isEmpty() ? shown.sentence : shown.sentence + "\n" + String.join("\n", shown.details);
     }
@@ -471,45 +433,81 @@ public class testTheRoutesImportDoorAsksByName
 
     // ---------------------------------------------------------------- the door
 
-    private static final String CANCEL = "cancel";
-    private static final String MISSING = "missing";
-    private static final String GARBAGE = "garbage";
-
-    /** What one import through the door did. */
+    /** What one import through the door did: the routes before and after, what it asked, and what it said. */
     private static final class Imported
     {
-        Set<String> routesBefore;
-        Set<String> armedBefore;
+        Set<String> routesBefore, routesAfter;
+        Set<String> armedBefore, armedAfter;
+
+        /** The routes the file says automatic firing was on for, as the model reads it. */
         List<String> savedArmed;
-        String question;
-        support.PopupShape questionShape;
-        String initial;
-        List<String> said;
-        List<support.PopupShape> saidShapes;
-        Set<String> routesAfter;
-        Set<String> armedAfter;
-        List<String> replaceAsked;
+
+        /** The question about replacing every route, each time it was asked. */
+        final List<String> replaceAsked = new ArrayList<>();
         String replaceStartsOn;
         String replaceTitle;
+
+        /** The question about automatic firing, or null while it was not asked. */
+        String question;
+        PopupShape questionShape;
+        String initial;
+
+        final List<String> said = new ArrayList<>();
+        final List<PopupShape> saidShapes = new ArrayList<>();
+        String saidOver;
+
         boolean menuItemEnabled;
         String lastFolder;
         String fileFolder;
-        String saidOver;
+
+        /** Files one popup under what it is. */
+        void asked(Answering.Question asked, PopupShape shape, String replaceQuestion)
+        {
+            if (asked.message.equals(replaceQuestion))
+            {
+                this.replaceAsked.add(asked.message);
+                this.replaceStartsOn = asked.startsOn;
+                this.replaceTitle = asked.title;
+            }
+            else if (asksAboutFiring(asked))
+            {
+                this.question = textOf(shape);
+                this.questionShape = shape;
+                this.initial = asked.startsOn;
+            }
+            else
+            {
+                this.said.add(textOf(shape));
+                this.saidShapes.add(shape);
+                this.saidOver = asked.owner == null ? null : asked.owner.getClass().getSimpleName();
+            }
+        }
     }
 
     /** A change made to the exported file before it is imported, as a person editing it would make it. */
     private interface Edit
     {
-        String to(String file) throws Exception;
+        void to(JSONObject file) throws Exception;
+    }
+
+    /** The first route of the file that is `which`; fails with `none` when there is none. */
+    private static JSONObject firstRoute(JSONObject file, Predicate<JSONObject> which, String none) throws Exception
+    {
+        for (Object route : file.getJSONArray("routes"))
+        {
+            if (which.test((JSONObject) route)) return (JSONObject) route;
+        }
+
+        throw new AssertionError(none);
     }
 
     /**
      * Arms a route with a sensor where none is armed (MT-496 and MT-497 step 1), exports, and imports the file through
-     * Routes > Import, answering the question.
+     * Routes > Import over every route there is, answering the question about automatic firing with `yes`.
      */
     private static Imported importHisRoutes(boolean yes, Edit edit) throws Exception
     {
-        Imported run = importHisRoutes(yes, edit, true, -1);
+        Imported run = importHisRoutes(yes, edit, true, EVERY_ROUTE, Picked.THE_FILE);
 
         assertEquals(run.replaceAsked, Collections.singletonList(replacing(run.routesBefore.size())),
             "Import did not ask once whether to replace the routes, counting them (D51)");
@@ -518,20 +516,13 @@ public class testTheRoutesImportDoorAsksByName
     }
 
     /**
-     * The same, answering the question about replacing every route with `replace`, and with `keep` at 0 or more
-     * deleting all but that many routes after the export (-1 keeps them all).
+     * The same, answering the question about replacing every route with `replace`, over the first `keep` routes alone
+     * (or `EVERY_ROUTE`), the file chooser answered with `picked`.
      */
-    private static Imported importHisRoutes(boolean yes, Edit edit, boolean replace, int keep)
+    private static Imported importHisRoutes(boolean yes, Edit edit, boolean replace, int keep, Picked picked)
         throws Exception
     {
-        return importHisRoutes(yes, edit, replace, keep, "");
-    }
-
-    /** The same, the file chooser answered as `chooser` says: "" picks the file, CANCEL backs out, MISSING picks no file, GARBAGE a file no model can parse. */
-    private static Imported importHisRoutes(boolean yes, Edit edit, boolean replace, int keep, String chooser)
-        throws Exception
-    {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
+        Display.needed("the window needs a display");
 
         if (System.getProperty(Util.DATA_DIR_PROPERTY) == null)
         {
@@ -539,129 +530,47 @@ public class testTheRoutesImportDoorAsksByName
                 + " own copy of the data (one.sh, battery.sh)");
         }
 
-        final TrainControlUI[] ui = new TrainControlUI[1];
+        final SandboxedWindow sandboxed = new SandboxedWindow();
 
-        final support.SandboxedWindow sandboxed = new support.SandboxedWindow();
-
-        File file = File.createTempFile("tc-routes-export", ".json");
-
-        final String oldFolder = TrainControlUI.getPrefs().get(TrainControlUI.LAST_USED_FOLDER, null);
-
-        Answerer answerer = null;
+        final File file = File.createTempFile("tc-routes-export", ".json");
 
         try
         {
-            sandboxed.hold(support.LayoutSandbox.open());
+            sandboxed.hold(LayoutSandbox.open());
 
-            ui[0] = sandboxed.hold(openTheWindow());
+            final TrainControlUI ui = sandboxed.hold(SandboxedWindow.openSettled());
 
-            MarklinControlStation model = (MarklinControlStation) ui[0].getModel();
+            final MarklinControlStation model = (MarklinControlStation) ui.getModel();
 
             assertFalse(model.getRouteList().isEmpty(), "precondition: this data has no routes to export");
 
             Imported run = new Imported();
 
-            if (armed(model).isEmpty())
-            {
-                String withASensor = null;
-
-                for (String name : model.getRouteList())
-                {
-                    if (model.getRoute(name).hasS88()) withASensor = name;
-                }
-
-                assertNotNull(withASensor, "precondition: no route in this data has a sensor condition to arm");
-
-                final String arming = withASensor;
-
-                SwingUtilities.invokeAndWait(() -> Narrowed.enableOrDisableRoute(ui[0].routeListPanel(), arming, true));
-
-                // THE EDIT DELETES AND RE-ADDS THE ROUTE, so for a moment it is in the list under no name at all, and
-                // getRoute answered null.
-                for (long end = System.currentTimeMillis() + 10000; (model.getRoute(arming) == null
-                    || !model.getRoute(arming).isEnabled()) && System.currentTimeMillis() < end; ) Thread.sleep(50);
-            }
+            if (armed(model).isEmpty()) armOne(ui, model);
 
             run.routesBefore = new TreeSet<>(model.getRouteList());
             run.armedBefore = armed(model);
 
             assertFalse(run.armedBefore.isEmpty(), "precondition: no route has automatic firing on to export");
 
-            String json = model.exportRoutes();
+            JSONObject exported = new JSONObject(model.exportRoutes());
 
-            if (edit != null) json = edit.to(json);
+            if (edit != null) edit.to(exported);
 
-            if (GARBAGE.equals(chooser)) json = "{\"routes\": [{\"name\": ";
+            boolean parses = picked != Picked.A_FILE_THAT_DOES_NOT_PARSE;
+
+            String json = parses ? exported.toString() : "{\"routes\": [{\"name\": ";
 
             Files.write(file.toPath(), json.getBytes(StandardCharsets.UTF_8));
 
             TrainControlUI.getPrefs().put(TrainControlUI.LAST_USED_FOLDER, System.getProperty("user.home"));
 
-            run.savedArmed = GARBAGE.equals(chooser) ? Collections.<String>emptyList() : model.routesSavedArmed(json);
+            run.savedArmed = parses ? model.routesSavedArmed(json) : Collections.<String>emptyList();
 
-            if (keep >= 0)
-            {
-                List<String> names = new ArrayList<>(model.getRouteList());
+            if (keep != EVERY_ROUTE) deleteAllBut(model, keep);
 
-                assertTrue(names.size() > keep, "precondition: this data has only " + names.size() + " routes");
+            importThroughTheDoor(ui, run, yes, replace, picked, file);
 
-                for (String name : names.subList(keep, names.size())) model.deleteRoute(name);
-
-                final int kept = keep;
-
-                support.Components.waitFor(() -> model.getRouteList().size() == kept, 30000);
-
-                assertEquals(model.getRouteList().size(), keep, "precondition: the routes could not be deleted");
-            }
-
-            answerer = new Answerer(file, yes, replacing(model.getRouteList().size()), replace, chooser);
-
-            Thread answering = new Thread(answerer, "routes import answerer");
-
-            answering.setDaemon(true);
-            answering.start();
-
-            java.lang.reflect.Field item = Reflect.field(TrainControlUI.class, "importRoutesMenuItem");
-
-            final javax.swing.JMenuItem importRoutes = (javax.swing.JMenuItem) item.get(ui[0]);
-
-            SwingUtilities.invokeLater(importRoutes::doClick);
-
-            // DONE WHEN THE DOOR HAS SAID WHAT IT DID: the message after the busy dialog, or, answered No to replacing
-            // the routes, a moment after that answer, in which anything it went on to do would have shown.
-            final Answerer asked = answerer;
-            final boolean yesToReplace = replace;
-
-            support.Components.waitFor(() -> !asked.said.isEmpty()
-                || (!yesToReplace && !asked.replaceAsked.isEmpty()) || CANCEL.equals(chooser) && asked.chose, 180000);
-
-            // Answered No or backed out: give it the moment in which a door that went on anyway would have said so
-            if (!replace || CANCEL.equals(chooser)) support.Components.waitFor(() -> !asked.said.isEmpty(), 2000);
-
-            for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
-
-            assertTrue(answerer.chose, "precondition: Routes > Import never showed the file chooser");
-
-            run.replaceAsked = new ArrayList<>(answerer.replaceAsked);
-            run.replaceStartsOn = answerer.replaceStartsOn;
-            run.replaceTitle = answerer.replaceTitle;
-
-            run.menuItemEnabled = importRoutes.isEnabled();
-            run.fileFolder = file.getParent();
-            run.saidOver = answerer.saidOver;
-            run.lastFolder = TrainControlUI.getPrefs().get(TrainControlUI.LAST_USED_FOLDER, null);
-
-            if (replace && !CANCEL.equals(chooser) && !MISSING.equals(chooser) && !GARBAGE.equals(chooser))
-            {
-                assertNotNull(answerer.question, "Routes > Import never asked about automatic firing, over a file with"
-                    + " routes saved with it on");
-            }
-
-            run.question = answerer.question;
-            run.questionShape = answerer.questionShape;
-            run.initial = answerer.initial;
-            run.said = new ArrayList<>(answerer.said);
-            run.saidShapes = new ArrayList<>(answerer.saidShapes);
             run.routesAfter = new TreeSet<>(model.getRouteList());
             run.armedAfter = armed(model);
 
@@ -669,15 +578,99 @@ public class testTheRoutesImportDoorAsksByName
         }
         finally
         {
-            if (answerer != null) answerer.running = false;
-
-            if (oldFolder == null) TrainControlUI.getPrefs().remove(TrainControlUI.LAST_USED_FOLDER);
-            else TrainControlUI.getPrefs().put(TrainControlUI.LAST_USED_FOLDER, oldFolder);
-
             sandboxed.close();
 
             if (!file.delete()) file.deleteOnExit();
         }
+    }
+
+    /** Presses Routes > Import, answers what it asks, and keeps in `run` what it asked and said. */
+    private static void importThroughTheDoor(TrainControlUI ui, Imported run, boolean yes, boolean replace, Picked picked,
+        File file) throws Exception
+    {
+        final String replaceQuestion = replacing(ui.getModel().getRouteList().size());
+        final String armQuestion = I18n.f("route.ui.confirmRearmImported", run.savedArmed.size());
+
+        final JMenuItem importRoutes = MainWindow.menuItem(ui, "ui.main.toolbar.routes",
+            "ui.main.toolbar.tooltip.import");
+
+        try (Answering answering = Answering.start(message ->
+            message.equals(replaceQuestion) ? Answering.press(replace ? Questions.YES : Questions.NO)
+                : message.startsWith(armQuestion) ? Answering.press(yes ? Questions.YES : Questions.NO) : null))
+        {
+            if (picked != Picked.NOTHING) answering.choosing(picked == Picked.A_MISSING_FILE
+                ? new File(file.getPath() + ".gone") : file);
+
+            Components.press(importRoutes);
+
+            final BooleanSupplier said = () -> answering.questions().stream().anyMatch(asked ->
+                !asked.message.equals(replaceQuestion) && !asksAboutFiring(asked));
+
+            // DONE WHEN THE DOOR HAS SAID WHAT IT DID, or has been answered No, or nothing, to go on with
+            Components.waitFor(() -> said.getAsBoolean() || !replace && !answering.asked().isEmpty()
+                || picked == Picked.NOTHING && !answering.choosers().isEmpty(), 180000);
+
+            // Answered No or backed out: give it the moment in which a door that went on anyway would have said so
+            if (!replace || picked == Picked.NOTHING) Components.waitFor(said, 2000);
+
+            Components.settle();
+
+            assertTrue(!answering.choosers().isEmpty(), "precondition: Routes > Import never showed the file chooser");
+
+            for (int i = 0; i < answering.questions().size(); i++)
+            {
+                run.asked(answering.questions().get(i), answering.shapes().get(i), replaceQuestion);
+            }
+        }
+
+        run.menuItemEnabled = importRoutes.isEnabled();
+        run.fileFolder = file.getParent();
+        run.lastFolder = TrainControlUI.getPrefs().get(TrainControlUI.LAST_USED_FOLDER, null);
+
+        if (replace && picked == Picked.THE_FILE)
+        {
+            assertNotNull(run.question, "Routes > Import never asked about automatic firing, over a file with"
+                + " routes saved with it on");
+        }
+    }
+
+    /** Whether this is Import's question about turning automatic firing back on. */
+    private static boolean asksAboutFiring(Answering.Question asked)
+    {
+        return I18n.t("route.ui.confirmRearmImportedTitle").equals(asked.title);
+    }
+
+    /** Turns automatic firing on for one route with a sensor, as its right-click menu does, and waits until it is. */
+    private static void armOne(TrainControlUI ui, MarklinControlStation model)
+    {
+        String withASensor = null;
+
+        for (String name : model.getRouteList())
+        {
+            if (model.getRoute(name).hasS88()) withASensor = name;
+        }
+
+        assertNotNull(withASensor, "precondition: no route in this data has a sensor condition to arm");
+
+        final String arming = withASensor;
+
+        Components.run(() -> Narrowed.enableOrDisableRoute(ui.routeListPanel(), arming, true));
+
+        Components.waitFor(() -> armed(model).contains(arming), 10000);
+    }
+
+    /** Deletes every route but the first `keep`. */
+    private static void deleteAllBut(MarklinControlStation model, int keep)
+    {
+        List<String> names = new ArrayList<>(model.getRouteList());
+
+        assertTrue(names.size() > keep, "precondition: this data has only " + names.size() + " routes");
+
+        for (String name : names.subList(keep, names.size())) model.deleteRoute(name);
+
+        Components.waitFor(() -> model.getRouteList().size() == keep, 30000);
+
+        assertEquals(model.getRouteList().size(), keep, "precondition: the routes could not be deleted");
     }
 
     private static Set<String> armed(MarklinControlStation model)
@@ -692,138 +685,5 @@ public class testTheRoutesImportDoorAsksByName
         }
 
         return out;
-    }
-
-    private static TrainControlUI openTheWindow() throws Exception
-    {
-        MarklinControlStation model = support.TestStation.simulatedInDebug();
-
-        final TrainControlUI[] made = new TrainControlUI[1];
-
-        SwingUtilities.invokeAndWait(() -> made[0] = new TrainControlUI());
-
-        support.SandboxedWindow.wire(made[0], model);
-
-        final CountDownLatch settled = new CountDownLatch(1);
-
-        made[0].whenTilesSettled(() -> settled.countDown());
-
-        settled.await(30, TimeUnit.SECONDS);
-
-        for (int turn = 0; turn < 4; turn++) SwingUtilities.invokeAndWait(() -> { });
-
-        return made[0];
-    }
-
-    /** Answers the door's dialogs as they appear: the file, the question, and OK to every message. */
-    private static final class Answerer implements Runnable
-    {
-        private final File file;
-        private final boolean yes;
-        private final List<String> said = Collections.synchronizedList(new ArrayList<>());
-        private final Set<Object> handled = Collections.newSetFromMap(new java.util.IdentityHashMap<>());
-        private volatile boolean running = true;
-        private volatile boolean chose = false;
-        private volatile String question;
-        private volatile support.PopupShape questionShape;
-        private final List<support.PopupShape> saidShapes = Collections.synchronizedList(new ArrayList<>());
-        private volatile String initial;
-        private volatile String saidOver;
-        private final String replaceQuestion;
-        private final boolean replace;
-        private final String chooser;
-        private final List<String> replaceAsked = Collections.synchronizedList(new ArrayList<>());
-        private volatile String replaceStartsOn;
-        private volatile String replaceTitle;
-
-        Answerer(File file, boolean yes, String replaceQuestion, boolean replace, String chooser)
-        {
-            this.chooser = chooser;
-            this.file = file;
-            this.yes = yes;
-            this.replaceQuestion = replaceQuestion;
-            this.replace = replace;
-        }
-
-        @Override
-        public void run()
-        {
-            support.DialogWatch.until(() -> running, 150, dialog ->
-            {
-                final JFileChooser chooser = support.Components.inside(dialog.getContentPane(), JFileChooser.class);
-
-                if (chooser != null)
-                {
-                    if (!handled.add(chooser)) return;
-
-                    chose = true;
-
-                    SwingUtilities.invokeLater(() ->
-                    {
-                        if (CANCEL.equals(this.chooser))
-                        {
-                            chooser.cancelSelection();
-
-                            return;
-                        }
-
-                        chooser.setSelectedFile(MISSING.equals(this.chooser) ? new File(file.getPath() + ".gone") : file);
-                        chooser.approveSelection();
-                    });
-
-                    return;
-                }
-
-                final JOptionPane pane = support.Components.inside(dialog.getContentPane(), JOptionPane.class);
-
-                if (pane == null || !handled.add(pane)) return;
-
-                if (replaceQuestion.equals(String.valueOf(pane.getMessage())))
-                {
-                    replaceAsked.add(replaceQuestion);
-                    replaceStartsOn = String.valueOf(pane.getInitialValue());
-                    replaceTitle = dialog.getTitle();
-
-                    final String answer = replace ? YES : NO;
-
-                    press(pane, answer);
-
-                    return;
-                }
-
-                if (I18n.t("route.ui.confirmRearmImportedTitle").equals(dialog.getTitle()))
-                {
-                    questionShape = support.PopupShape.of(pane);
-                    question = textOf(questionShape);
-                    initial = String.valueOf(pane.getInitialValue());
-
-                    final String answer = yes ? YES : NO;
-
-                    press(pane, answer);
-
-                    return;
-                }
-
-                support.PopupShape shown = support.PopupShape.of(pane);
-
-                saidShapes.add(shown);
-                said.add(textOf(shown));
-                saidOver = dialog.getOwner() == null ? null : dialog.getOwner().getClass().getSimpleName();
-
-                SwingUtilities.invokeLater(() -> pane.setValue(Integer.valueOf(JOptionPane.OK_OPTION)));
-            });
-        }
-    }
-
-    /** Presses the question's button of this text. */
-    private static void press(final JOptionPane pane, final String answer)
-    {
-        SwingUtilities.invokeLater(() ->
-        {
-            for (Object option : pane.getOptions())
-            {
-                if (answer.equals(String.valueOf(option))) pane.setValue(option);
-            }
-        });
     }
 }
