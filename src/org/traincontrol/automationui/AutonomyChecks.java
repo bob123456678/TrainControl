@@ -671,7 +671,6 @@ public class AutonomyChecks
         for (ReducedPoint point : reducer.getPoints().values())
         {
             if (!point.isStation()) continue;
-
             if (notAutoDestinations.contains(point.getTile())) continue;
 
             // NOT ASKED AGAIN HERE (OB-195): `notAutoDestinations` comes from `stationsAutonomyWillNotChoose`, a
@@ -817,7 +816,6 @@ public class AutonomyChecks
         for (TileKey tile : homes)
         {
             if (!mustTurn.contains(tile)) continue;
-
             if (notAutoDestinations == null || !notAutoDestinations.contains(tile)) continue;
 
             if (berthsBackedInto == null || berthsBackedInto.contains(tile)) continue;
