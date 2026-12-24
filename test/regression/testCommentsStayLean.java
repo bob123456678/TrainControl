@@ -149,12 +149,11 @@ public class testCommentsStayLean
         "test/ui/testADirectionChangeIsNotSwallowed.java (1)",
     };
 
-    private static final int TEST_LONG_BLOCKS_ALLOWED = 3;
+    private static final int TEST_LONG_BLOCKS_ALLOWED = 2;
 
     private static final String[] TEST_LONG_BLOCKS_BY_FILE = {
         "test/core/testAutonomyDiagramReducer.java (1)",
         "test/core/testNonReversibleTrains.java (1)",
-        "test/regression/testPageIdsAreDurable.java (1)",
     };
 
     /** Adam's tracker ids, which comments may cite (CLAUDE.md); every other prefix in the store is a review id. */
