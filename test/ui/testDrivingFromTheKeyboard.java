@@ -820,6 +820,50 @@ public class testDrivingFromTheKeyboard
     }
 
     /**
+     * The menu items grayed for a sync come back though the list it refreshes fails (OB-653).
+     *
+     * MUTATION: in `doSync`, call `setLocomotiveWorkInFlight(false)` after the two lists.
+     */
+    @Test
+    public void testTheItemsComeBackWhenAListFailsAfterASync() throws Exception
+    {
+        AbstractButton[] waiting = {(AbstractButton) field0("syncMenuItem"), (AbstractButton) field0("turnOnLightsMenuItem"),
+            (AbstractButton) field0("turnOffFunctionsMenuItem"), (AbstractButton) field0("syncFullLocStateMenuItem")};
+        final Object real = field0("model");
+        final java.util.concurrent.atomic.AtomicBoolean synced = new java.util.concurrent.atomic.AtomicBoolean(),
+            failed = new java.util.concurrent.atomic.AtomicBoolean();
+
+        Reflect.set(TrainControlUI.class, ui, "model", java.lang.reflect.Proxy.newProxyInstance(
+            getClass().getClassLoader(), new Class<?>[] {org.traincontrol.model.ViewListener.class}, (proxy, method, args) ->
+            {
+                if (method.getName().equals("syncWithCS2")) synced.set(true);
+
+                if (method.getName().equals("getRouteList") && synced.get() && SwingUtilities.isEventDispatchThread())
+                {
+                    failed.set(true);
+                    throw new IllegalStateException("as a list would");
+                }
+
+                return method.invoke(real, args);
+            }));
+
+        try
+        {
+            ((java.util.concurrent.atomic.AtomicBoolean) field0("syncOwed")).set(true);
+            SwingUtilities.invokeLater(() -> ui.doSync(null));
+
+            assertTrue(waitFor(failed::get), "precondition: the route list was not refreshed");
+            Components.settle();
+            assertTrue(waitFor(() -> lit(waiting)), "the menu items are still gray after the sync");
+        }
+        finally
+        {
+            Reflect.set(TrainControlUI.class, ui, "model", real);
+            support.FaultWatch.takeExpected("as a list would");
+        }
+    }
+
+    /**
      * Turn On All Lights lights the mapped trains when a key was cleared, and the menu items grayed for it come back
      * (OB-641); they come back too when Turn Off All Functions fails.
      *

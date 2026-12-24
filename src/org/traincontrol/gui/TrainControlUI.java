@@ -13733,10 +13733,11 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                 // One event-thread pass for everything cheap enough to share one.
                 CoalescedWorker.singlePass(() ->
                 {
+                    // First, so a list that throws leaves no item gray
+                    setLocomotiveWorkInFlight(false);
+
                     this.routeListPanel.refreshRouteList();
                     this.selector.refreshLocSelectorList();
-
-                    setLocomotiveWorkInFlight(false);
                 });
 
                 followIfReadAgain(before);
