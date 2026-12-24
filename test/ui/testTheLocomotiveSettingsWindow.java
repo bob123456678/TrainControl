@@ -1,17 +1,56 @@
 package ui;
 
+import java.awt.AWTKeyStroke;
+import java.awt.Color;
 import java.awt.Component;
+import java.awt.Container;
+import java.awt.Dialog;
+import java.awt.Frame;
+import java.awt.KeyboardFocusManager;
+import java.awt.Rectangle;
+import java.awt.Window;
+import java.awt.event.ActionEvent;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseEvent;
+import java.awt.event.WindowEvent;
+import java.awt.image.BufferedImage;
+import java.io.File;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Predicate;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import javax.imageio.ImageIO;
 import javax.swing.AbstractButton;
+import javax.swing.Icon;
 import javax.swing.JButton;
+import javax.swing.JCheckBox;
 import javax.swing.JComboBox;
+import javax.swing.JDialog;
+import javax.swing.JFileChooser;
 import javax.swing.JLabel;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
+import javax.swing.JSlider;
 import javax.swing.JSpinner;
+import javax.swing.JTable;
 import javax.swing.JTextArea;
 import javax.swing.JTextField;
+import javax.swing.JTextPane;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
@@ -20,6 +59,7 @@ import static org.testng.Assert.assertNotSame;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertSame;
 import static org.testng.Assert.assertTrue;
+import javax.swing.text.BadLocationException;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
@@ -28,7 +68,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.locomotive.CurrentKeyRow;
-import org.traincontrol.gui.locomotive.LocomotiveSelectorContextMenu;
+import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow.Tab;
 import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
 import org.traincontrol.gui.util.HandPointer;
 import org.traincontrol.gui.widgets.ApplicationLook;
@@ -37,11 +77,16 @@ import org.traincontrol.marklin.MarklinLocomotive;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
+import support.Keys;
+import support.LanguageFit;
 import support.MainWindow;
 import support.Mouse;
 import support.OwnClipboard;
+import support.PageWindow;
 import support.Reflect;
+import support.SettingsFixture;
 import support.SettingsWindow;
+import support.StandInStation;
 
 /**
  * The Locomotive Settings window as the operator uses it (FR-048): the doors that open it, what Save and Cancel do, the
@@ -58,20 +103,25 @@ public class testTheLocomotiveSettingsWindow
     private static final String THIRD = "LS third";
     private static final long WAIT = 8000;
 
+    // The answers to the question about typing not saved, by their place in it
+    private static final int SAVE = 0;
+    private static final int DISCARD = 1;
+    private static final int CANCEL = 2;
+
     private static TrainControlUI ui;
     private static MarklinControlStation model;
     private static MarklinLocomotive loc;
     private static MarklinLocomotive other;
     private static MarklinLocomotive third;
     private static JButton key;
-    private static support.SettingsFixture fixture;
+    private static SettingsFixture fixture;
 
     @BeforeClass
     public static void setUpClass() throws Exception
     {
         OwnClipboard.take();
 
-        fixture = support.SettingsFixture.open();
+        fixture = SettingsFixture.open();
 
         model = fixture.model;
         ui = fixture.ui;
@@ -82,12 +132,10 @@ public class testTheLocomotiveSettingsWindow
     {
         try
         {
-            if (fixture != null) fixture.finish(NAME, OTHER, THIRD, "LS renamed", "LS elsewhere");
+            SettingsFixture.tearDown(fixture, NAME, OTHER, THIRD, "LS renamed", "LS elsewhere");
         }
         finally
         {
-            if (fixture != null) fixture.closeSandbox();
-
             OwnClipboard.giveBack();
         }
     }
@@ -166,7 +214,7 @@ public class testTheLocomotiveSettingsWindow
 
         assertNotNull(window, "Edit Locomotive... opened no window");
         assertEquals(Components.onTheEventThread(window::getTitle), SettingsWindow.titleFor(NAME));
-        assertEquals(SettingsWindow.tabShowing(), 0, "the window did not open on the Locomotive tab");
+        assertEquals(SettingsWindow.tabShowing(), Tab.LOCOMOTIVE.ordinal(), "the window did not open on the Locomotive tab");
 
         assertEquals(SettingsWindow.text("settings.name"), NAME);
         assertEquals(SettingsWindow.text("settings.address"), "3401");
@@ -184,7 +232,7 @@ public class testTheLocomotiveSettingsWindow
     @Test
     public void testARightClickOnTheNameOpensTheMenuAndALeftClickTheDatabase() throws Exception
     {
-        Component name = (Component) MainWindow.part(ui, "ActiveLocLabel");
+        Component name = MainWindow.part(ui, "ActiveLocLabel");
 
         Mouse.click(name);
         Components.settle();
@@ -208,18 +256,16 @@ public class testTheLocomotiveSettingsWindow
     @Test
     public void testTheDatabaseTilesMenuOpensTheWindowForItsLocomotive() throws Exception
     {
-        final JPopupMenu[] menu = new JPopupMenu[1];
-
-        SwingUtilities.invokeAndWait(() -> menu[0] = new LocomotiveSelectorContextMenu(ui, null, other));
+        JPopupMenu menu = SettingsWindow.tileMenu(ui, other);
 
         for (String gone : new String[] { "loc.ui.menuFindSimilarLocomotives", "loc.ui.menuSetAsMultiUnit" })
         {
-            assertNull(Components.withText(menu[0], I18n.t(gone)), "the tile's menu still offers \"" + I18n.t(gone) + "\"");
+            assertNull(Components.withText(menu, I18n.t(gone)), "the tile's menu still offers \"" + I18n.t(gone) + "\"");
         }
 
-        assertNotNull(Components.withText(menu[0], I18n.t("loc.ui.menuDeleteFromDatabase")), "the tile's menu lost Delete");
+        assertNotNull(Components.withText(menu, I18n.t("loc.ui.menuDeleteFromDatabase")), "the tile's menu lost Delete");
 
-        AbstractButton settings = Components.withText(menu[0], I18n.t("loc.ui.menuLocomotiveSettings"));
+        AbstractButton settings = Components.withText(menu, I18n.t("loc.ui.menuLocomotiveSettings"));
 
         assertNotNull(settings, "the tile's menu has no Locomotive Settings...");
 
@@ -244,7 +290,7 @@ public class testTheLocomotiveSettingsWindow
         Mouse.choose((JMenuItem) Components.withText(menu, I18n.t("loc.ui.menuSetAsMultiUnit")));
 
         assertNotNull(SettingsWindow.awaited(), "Set as Multi-Unit... opened no window");
-        assertEquals(SettingsWindow.tabShowing(), 3, "Set as Multi-Unit... did not open the Multi-Unit tab");
+        assertEquals(SettingsWindow.tabShowing(), Tab.MULTI_UNIT.ordinal(), "Set as Multi-Unit... did not open the Multi-Unit tab");
     }
 
     /**
@@ -266,7 +312,7 @@ public class testTheLocomotiveSettingsWindow
         LocomotiveSettingsWindow first = SettingsWindow.awaited();
 
         assertNotNull(first, "Edit Functions... from F3 opened no window");
-        assertEquals(SettingsWindow.tabShowing(), 1, "Edit Functions... from a function button did not open the Functions tab");
+        assertEquals(SettingsWindow.tabShowing(), Tab.FUNCTIONS.ordinal(), "Edit Functions... from a function button did not open the Functions tab");
         assertEquals(selectedFunction(), 3, "the Functions tab is not on F3");
 
         SettingsWindow.type("settings.name", "typed and kept");
@@ -290,41 +336,33 @@ public class testTheLocomotiveSettingsWindow
     @Test
     public void testSaveWritesAndCancelDoesNot() throws Exception
     {
-        open(0);
+        open(Tab.LOCOMOTIVE);
 
-        assertFalse(Components.onTheEventThread(SettingsWindow.save()::isEnabled), "Save is lit with nothing changed");
+        assertFalse(SettingsWindow.saveIsLit(), "Save is lit with nothing changed");
 
-        SettingsWindow.type("settings.name", "LS renamed");
-        SettingsWindow.type("settings.address", "3411");
-        speed(55);
+        typeNewDetails();
 
-        assertTrue(Components.onTheEventThread(SettingsWindow.save()::isEnabled), "Save stayed gray after typing");
+        assertTrue(SettingsWindow.saveIsLit(), "Save stayed gray after typing");
 
-        SettingsWindow.selectTab(2);
-        SettingsWindow.type("notes.startYear", "1980");
-        SettingsWindow.type("notes.railway", "LS New Railway");
+        typeNewNotes();
 
         SettingsWindow.cancelDiscarding();
 
-        assertTrue(Components.waitFor(() -> SettingsWindow.showing() == null, WAIT), "Cancel did not close the window");
+        assertTrue(SettingsWindow.closes(WAIT), "Cancel did not close the window");
         assertEquals(loc.getName(), NAME, "Cancel renamed the locomotive");
         assertEquals(loc.getAddress(), 3401, "Cancel re-addressed the locomotive");
         assertEquals(loc.getPreferredSpeed(), 30, "Cancel changed the preset speed");
         assertEquals(loc.getStructuredNotes().getRailway(), "LS Railway", "Cancel changed the notes");
 
-        open(0);
+        open(Tab.LOCOMOTIVE);
 
-        SettingsWindow.type("settings.name", "LS renamed");
-        SettingsWindow.type("settings.address", "3411");
-        speed(55);
-        SettingsWindow.selectTab(2);
-        SettingsWindow.type("notes.startYear", "1980");
-        SettingsWindow.type("notes.railway", "LS New Railway");
+        typeNewDetails();
+        typeNewNotes();
         typeArea("notes.text", "second notes");
 
         SettingsWindow.press(SettingsWindow.save());
 
-        assertTrue(Components.waitFor(() -> SettingsWindow.showing() == null, WAIT), "Save did not close the window");
+        assertTrue(SettingsWindow.closes(WAIT), "Save did not close the window");
 
         assertNotNull(model.getLocByName("LS renamed"), "Save did not rename the locomotive");
         assertEquals(loc.getAddress(), 3411, "Save did not re-address the locomotive");
@@ -332,6 +370,22 @@ public class testTheLocomotiveSettingsWindow
         assertEquals(loc.getStructuredNotes().getStartYear(), 1980);
         assertEquals(loc.getStructuredNotes().getRailway(), "LS New Railway");
         assertEquals(loc.getStructuredNotes().getNotes(), "second notes");
+    }
+
+    /** Another name, address and preset speed. */
+    private static void typeNewDetails()
+    {
+        SettingsWindow.type("settings.name", "LS renamed");
+        SettingsWindow.type("settings.address", "3411");
+        speed(55);
+    }
+
+    /** Another start year and railway, on the Notes tab. */
+    private static void typeNewNotes()
+    {
+        SettingsWindow.selectTab(Tab.NOTES.ordinal());
+        SettingsWindow.type("notes.startYear", "1980");
+        SettingsWindow.type("notes.railway", "LS New Railway");
     }
 
     // The refusals, and their order
@@ -347,14 +401,12 @@ public class testTheLocomotiveSettingsWindow
     @Test
     public void testATakenNameIsRefusedBeforeTheAddressIsWritten() throws Exception
     {
-        open(0);
+        open(Tab.LOCOMOTIVE);
 
         SettingsWindow.type("settings.name", OTHER);
         SettingsWindow.type("settings.address", "3499");
 
-        List<String> said = saveAndAnswer();
-
-        assertEquals(said, Arrays.asList(I18n.f("loc.ui.errorLocomotiveAlreadyExists", OTHER)),
+        assertEquals(SettingsWindow.askedAtSave(), Arrays.asList(I18n.f("loc.ui.errorLocomotiveAlreadyExists", OTHER)),
             "Save did not refuse a taken name, once");
         assertEquals(loc.getAddress(), 3401, "the address was written though the name was refused (OB-301)");
         assertEquals(loc.getName(), NAME);
@@ -363,7 +415,7 @@ public class testTheLocomotiveSettingsWindow
 
         SettingsWindow.type("settings.address", "3402");
 
-        assertEquals(saveAndAnswer(), Arrays.asList(I18n.f("loc.ui.errorLocomotiveAlreadyExists", OTHER)),
+        assertEquals(SettingsWindow.askedAtSave(), Arrays.asList(I18n.f("loc.ui.errorLocomotiveAlreadyExists", OTHER)),
             "Save did not refuse a taken name beside the other train's address");
         assertEquals(loc.getAddress(), 3401, "the other train's address was written though the name was refused, leaving"
             + " two trains on one address (OB-301)");
@@ -378,14 +430,14 @@ public class testTheLocomotiveSettingsWindow
     @Test
     public void testABadAddressRefusesTheWholeSave() throws Exception
     {
-        open(0);
+        open(Tab.LOCOMOTIVE);
 
         SettingsWindow.type("settings.address", "not a number");
         speed(77);
-        SettingsWindow.selectTab(2);
+        SettingsWindow.selectTab(Tab.NOTES.ordinal());
         SettingsWindow.type("notes.railway", "never written");
 
-        List<String> said = saveAndAnswer();
+        List<String> said = SettingsWindow.askedAtSave();
 
         assertEquals(said.size(), 1, "a bad address was refused " + said.size() + " times: " + said);
         assertEquals(loc.getAddress(), 3401);
@@ -406,11 +458,11 @@ public class testTheLocomotiveSettingsWindow
     {
         for (String typed : new String[] { "abc", "99999999999999" })
         {
-            open(0);
+            open(Tab.LOCOMOTIVE);
 
             SettingsWindow.type("settings.address", typed);
 
-            assertEquals(saveAndAnswer(), Arrays.asList(I18n.t("loc.errorAddressNotNumeric")),
+            assertEquals(SettingsWindow.askedAtSave(), Arrays.asList(I18n.t("loc.errorAddressNotNumeric")),
                 "the wrong message for the address \"" + typed + "\"");
             assertEquals(loc.getAddress(), 3401, "a refused address was written");
             assertEquals(loc.getName(), NAME);
@@ -428,17 +480,17 @@ public class testTheLocomotiveSettingsWindow
     @Test
     public void testTheAddressBoxFiltersAndCapsWhatIsTyped() throws Exception
     {
-        open(0);
+        open(Tab.LOCOMOTIVE);
 
         JTextField box = SettingsWindow.part("settings.address", JTextField.class);
 
         SettingsWindow.type("settings.address", "12g-ab!");
-        support.Keys.press(box, java.awt.event.KeyEvent.VK_B);
+        Keys.press(box, KeyEvent.VK_B);
 
         assertEquals(SettingsWindow.text("settings.address"), "12ab", "the box kept characters no address has");
 
         SettingsWindow.type("settings.address", "1234567890");
-        support.Keys.press(box, java.awt.event.KeyEvent.VK_0);
+        Keys.press(box, KeyEvent.VK_0);
 
         assertEquals(SettingsWindow.text("settings.address"), "123456", "the box took more than 6 characters");
     }
@@ -451,18 +503,18 @@ public class testTheLocomotiveSettingsWindow
     @Test
     public void testTheDecoderBoxShowsNoRawEnumNames() throws Exception
     {
-        open(0);
+        open(Tab.LOCOMOTIVE);
 
         @SuppressWarnings("unchecked")
         JComboBox<Object> box = SettingsWindow.part("settings.decoder", JComboBox.class);
 
         List<String> shown = Components.onTheEventThread(() ->
         {
-            List<String> out = new java.util.ArrayList<>();
+            List<String> out = new ArrayList<>();
 
             for (int i = 0; i < box.getItemCount(); i++)
             {
-                java.awt.Component c = box.getRenderer().getListCellRendererComponent(new javax.swing.JList<>(), box.getItemAt(i), i,
+                Component c = box.getRenderer().getListCellRendererComponent(new javax.swing.JList<>(), box.getItemAt(i), i,
                     false, false);
 
                 out.add(((JLabel) c).getText());
@@ -484,14 +536,14 @@ public class testTheLocomotiveSettingsWindow
     @Test
     public void testTheYearsRefuseAFifthDigitAndNonDigits() throws Exception
     {
-        open(2);
+        open(Tab.NOTES);
 
         for (String name : new String[] { "notes.startYear", "notes.endYear" })
         {
             List<String> shown = Components.onTheEventThread(() ->
             {
                 JTextField year = SettingsWindow.part(name, JTextField.class);
-                List<String> out = new java.util.ArrayList<>();
+                List<String> out = new ArrayList<>();
 
                 year.selectAll();
                 year.replaceSelection("");
@@ -524,7 +576,7 @@ public class testTheLocomotiveSettingsWindow
     @Test
     public void testAYearInAnotherScriptsDigitsIsSavedAsItsValue() throws Exception
     {
-        open(2);
+        open(Tab.NOTES);
 
         Components.run(() ->
         {
@@ -534,7 +586,7 @@ public class testTheLocomotiveSettingsWindow
 
         SettingsWindow.press(SettingsWindow.save());
 
-        assertTrue(Components.waitFor(() -> SettingsWindow.showing() == null, WAIT), "Save did not close the window");
+        assertTrue(SettingsWindow.closes(WAIT), "Save did not close the window");
         assertEquals(loc.getStructuredNotes().getStartYear(), 1950, "the full-width year was not saved as 1950");
         assertEquals(loc.getStructuredNotes().getEndYear(), 1950, "the Arabic-Indic year was not saved as 1950");
     }
@@ -557,7 +609,7 @@ public class testTheLocomotiveSettingsWindow
     @Test
     public void testAPastedYearLosesItsSurroundingWhitespace() throws Exception
     {
-        open(2);
+        open(Tab.NOTES);
 
         String crlf = String.valueOf((char) 13) + (char) 10;
 
@@ -589,12 +641,12 @@ public class testTheLocomotiveSettingsWindow
     {
         loc.setStructuredNotes(Integer.MIN_VALUE, 1970, "LS Railway", "first notes");
 
-        open(2);
+        open(Tab.NOTES);
 
         typeArea("notes.text", "second notes");
         SettingsWindow.press(SettingsWindow.save());
 
-        assertTrue(Components.waitFor(() -> SettingsWindow.showing() == null, WAIT), "Save did not go through");
+        assertTrue(SettingsWindow.closes(WAIT), "Save did not go through");
         assertEquals(loc.getStructuredNotes().getStartYear(), Integer.MIN_VALUE, "saving the notes changed the stored year");
         assertEquals(loc.getStructuredNotes().getNotes(), "second notes");
     }
@@ -611,15 +663,15 @@ public class testTheLocomotiveSettingsWindow
     {
         loc.setStructuredNotes(12345, 1970, "LS Railway", "first notes");
 
-        open(2);
+        open(Tab.NOTES);
 
         assertEquals(SettingsWindow.text("notes.startYear"), "12345", "the stored year is not shown whole");
-        assertFalse(Components.onTheEventThread(SettingsWindow.save()::isEnabled), "showing the stored year lit Save");
+        assertFalse(SettingsWindow.saveIsLit(), "showing the stored year lit Save");
 
         typeArea("notes.text", "second notes");
         SettingsWindow.press(SettingsWindow.save());
 
-        assertTrue(Components.waitFor(() -> SettingsWindow.showing() == null, WAIT), "Save did not close the window");
+        assertTrue(SettingsWindow.closes(WAIT), "Save did not close the window");
         assertEquals(loc.getStructuredNotes().getStartYear(), 12345, "saving the notes changed the stored year");
         assertEquals(loc.getStructuredNotes().getNotes(), "second notes");
     }
@@ -635,7 +687,7 @@ public class testTheLocomotiveSettingsWindow
     @Test
     public void testTheTrashCanAsksAndYesDeletes() throws Exception
     {
-        open(0);
+        open(Tab.LOCOMOTIVE);
 
         JButton trash = SettingsWindow.part("settings.trash", JButton.class);
 
@@ -660,7 +712,7 @@ public class testTheLocomotiveSettingsWindow
         }
 
         assertTrue(Components.waitFor(() -> model.getLocByName(NAME) == null, WAIT), "Yes did not delete the locomotive");
-        assertTrue(Components.waitFor(() -> SettingsWindow.showing() == null, WAIT), "the window stayed open on a deleted locomotive");
+        assertTrue(SettingsWindow.closes(WAIT), "the window stayed open on a deleted locomotive");
     }
 
     // The Notes tab
@@ -675,7 +727,7 @@ public class testTheLocomotiveSettingsWindow
     {
         other.setStructuredNotes(1960, 1980, "LS Railway", "");
 
-        open(2);
+        open(Tab.NOTES);
 
         AbstractButton find = SettingsWindow.part("settings.findSimilar", JButton.class);
 
@@ -705,18 +757,18 @@ public class testTheLocomotiveSettingsWindow
     @Test
     public void testTheMultiUnitTabSavesItsMembers() throws Exception
     {
-        open(3);
+        open(Tab.MULTI_UNIT);
 
         SettingsWindow.tickMember(OTHER);
 
-        assertTrue(Components.onTheEventThread(SettingsWindow.save()::isEnabled), "Save stayed gray after ticking a member");
+        assertTrue(SettingsWindow.saveIsLit(), "Save stayed gray after ticking a member");
 
         SettingsWindow.press(SettingsWindow.save());
 
         assertTrue(Components.waitFor(() -> loc.getLinkedLocomotiveNames().containsKey(OTHER), WAIT),
             "Save did not make " + OTHER + " a member");
 
-        SettingsWindow.open(ui, other, LocomotiveSettingsWindow.Tab.MULTI_UNIT, null);
+        SettingsWindow.open(ui, other, Tab.MULTI_UNIT, null);
 
         assertEquals(noteText(), I18n.f("loc.ui.settingsPartOfMultiUnit", OTHER, NAME, NAME),
             "a member's Multi-Unit tab does not say it is part of " + NAME);
@@ -731,15 +783,13 @@ public class testTheLocomotiveSettingsWindow
     @Test(timeOut = 120000)
     public void testMembersAndAMultiUnitDecoderInOneSaveAreRefused() throws Exception
     {
-        open(3);
+        open(Tab.MULTI_UNIT);
 
         SettingsWindow.tickMember(OTHER);
 
         decoder(Locomotive.decoderType.MULTI_UNIT);
 
-        List<String> asked = saveAndAnswer();
-
-        assertEquals(asked, Arrays.asList(I18n.t("loc.changeToMultiUnitNotAllowed")),
+        assertEquals(SettingsWindow.askedAtSave(), Arrays.asList(I18n.t("loc.changeToMultiUnitNotAllowed")),
             "Save did not say why the members and a Multi-Unit decoder cannot go together");
         assertNotNull(SettingsWindow.showing(), "the window closed as if saved");
         assertEquals(loc.getDecoderType(), Locomotive.decoderType.MFX, "the refused Save changed the decoder");
@@ -755,15 +805,13 @@ public class testTheLocomotiveSettingsWindow
     @Test(timeOut = 120000)
     public void testAMemberAtTheNewAddressInOneSaveIsRefused() throws Exception
     {
-        open(3);
+        open(Tab.MULTI_UNIT);
 
         SettingsWindow.tickMember(OTHER);
 
         SettingsWindow.type("settings.address", String.valueOf(other.getAddress()));
 
-        List<String> asked = saveAndAnswer();
-
-        assertEquals(asked, Arrays.asList(I18n.f("loc.errorLinkSameAddress", NAME, OTHER)),
+        assertEquals(SettingsWindow.askedAtSave(), Arrays.asList(I18n.f("loc.errorLinkSameAddress", NAME, OTHER)),
             "Save did not say why a member cannot share the new address");
         assertNotNull(SettingsWindow.showing(), "the window closed as if saved");
         assertEquals(loc.getAddress(), 3401, "the refused Save changed the address");
@@ -779,13 +827,9 @@ public class testTheLocomotiveSettingsWindow
     @Test(timeOut = 120000)
     public void testANewAddressEqualToAnExistingMembersIsRefused() throws Exception
     {
-        java.util.Map<String, Double> link = new java.util.HashMap<>();
+        linkOther(1.0);
 
-        link.put(OTHER, 1.0);
-
-        assertEquals(loc.setLinkedLocomotives(link), 1, "precondition: the consist was not made");
-
-        open(0);
+        open(Tab.LOCOMOTIVE);
 
         SettingsWindow.type("settings.address", String.valueOf(other.getAddress()));
 
@@ -803,10 +847,9 @@ public class testTheLocomotiveSettingsWindow
     @Test(timeOut = 120000)
     public void testAMembersNewAddressEqualToItsHeadsIsRefused() throws Exception
     {
-        assertEquals(loc.setLinkedLocomotives(java.util.Collections.singletonMap(OTHER, 1.0)), 1,
-            "precondition: the consist was not made");
+        linkOther(1.0);
 
-        open(other, 0);
+        open(other, Tab.LOCOMOTIVE);
 
         SettingsWindow.type("settings.address", String.valueOf(loc.getAddress()));
 
@@ -815,51 +858,78 @@ public class testTheLocomotiveSettingsWindow
         assertTrue(loc.getLinkedLocomotiveNames().containsKey(OTHER), "the member left the consist");
     }
 
+    /** Makes the second train a member of the first at this multiplier. */
+    private static void linkOther(double multiplier)
+    {
+        assertEquals(loc.setLinkedLocomotives(Collections.singletonMap(OTHER, multiplier)), 1,
+            "precondition: the consist was not made");
+    }
+
+    /** Presses Save, and waits until the first train has this member. */
+    private static void saveWithTheMember(String name)
+    {
+        SettingsWindow.press(SettingsWindow.save());
+
+        assertTrue(Components.waitFor(() -> loc.getLinkedLocomotiveNames().containsKey(name), WAIT),
+            "precondition: Save did not make " + name + " a member");
+    }
+
+    /** The Multi-Unit tab's checkbox for this locomotive. */
+    private static JCheckBox member(String name)
+    {
+        return Components.find(SettingsWindow.showing().getContentPane(), JCheckBox.class, b -> name.equals(b.getToolTipText()));
+    }
+
+    /** The slider of that row, in percent. */
+    private static JSlider percentOf(JCheckBox member)
+    {
+        return Components.find(member.getParent(), JSlider.class, s -> true);
+    }
+
+    /** The checkboxes on show in the window that pass `which`. */
+    private static List<JCheckBox> boxesShowing(Predicate<JCheckBox> which)
+    {
+        return Components.all(SettingsWindow.showing().getContentPane(), JCheckBox.class, b -> b.isShowing() && which.test(b));
+    }
+
     /** The Multi-Unit tab's note for a member, as it reads. */
     private static String noteText()
     {
-        return Components.onTheEventThread(() -> SettingsWindow.part("settings.multiUnitNote", javax.swing.JTextPane.class).getText());
+        return Components.onTheEventThread(() -> SettingsWindow.part("settings.multiUnitNote", JTextPane.class).getText());
     }
 
     /** Makes OTHER a member of NAME and opens OTHER's Multi-Unit tab, which carries the note. */
     private static void openTheMembersNote() throws Exception
     {
-        SettingsWindow.open(ui, loc, LocomotiveSettingsWindow.Tab.MULTI_UNIT, null);
-        assertNotNull(SettingsWindow.awaited(), "the window is not on screen");
+        open(Tab.MULTI_UNIT);
         SettingsWindow.tickMember(OTHER);
-        SettingsWindow.press(SettingsWindow.save());
+        saveWithTheMember(OTHER);
 
-        assertTrue(Components.waitFor(() -> loc.getLinkedLocomotiveNames().containsKey(OTHER), WAIT),
-            "precondition: Save did not make " + OTHER + " a member");
-
-        assertTrue(SettingsWindow.open(ui, other, LocomotiveSettingsWindow.Tab.MULTI_UNIT, null), "the window did not open");
-        assertNotNull(SettingsWindow.awaited(), "the window is not on screen");
+        open(other, Tab.MULTI_UNIT);
     }
 
     /** A mouse event on the note at the first letter of the multi-unit's name (the link), or off it. */
     private static void mouseOnTheNote(int id, boolean onTheLink)
     {
-        boolean moved = id == java.awt.event.MouseEvent.MOUSE_MOVED;
+        boolean moved = id == MouseEvent.MOUSE_MOVED;
 
         Components.run(() ->
         {
-            javax.swing.JTextPane note = SettingsWindow.part("settings.multiUnitNote", javax.swing.JTextPane.class);
+            JTextPane note = SettingsWindow.part("settings.multiUnitNote", JTextPane.class);
 
-            try
-            {
-                java.awt.Rectangle r = note.modelToView(onTheLink ? note.getText().lastIndexOf(NAME) + 1 : 0);
+            Rectangle r = viewOf(note, onTheLink ? note.getText().lastIndexOf(NAME) + 1 : 0);
 
-                note.dispatchEvent(new java.awt.event.MouseEvent(note, id, System.currentTimeMillis(),
-                    moved ? 0 : java.awt.event.InputEvent.BUTTON1_MASK, r.x + 1, r.y + r.height / 2, 1, false,
-                    moved ? java.awt.event.MouseEvent.NOBUTTON : java.awt.event.MouseEvent.BUTTON1));
-            }
-            catch (javax.swing.text.BadLocationException e)
-            {
-                throw new IllegalStateException(e);
-            }
+            note.dispatchEvent(new MouseEvent(note, id, System.currentTimeMillis(),
+                moved ? 0 : InputEvent.BUTTON1_MASK, r.x + 1, r.y + r.height / 2, 1, false,
+                moved ? MouseEvent.NOBUTTON : MouseEvent.BUTTON1));
         });
 
         Components.settle();
+    }
+
+    private static void clickTheLink()
+    {
+        mouseOnTheNote(MouseEvent.MOUSE_RELEASED, true);
     }
 
     /**
@@ -873,13 +943,13 @@ public class testTheLocomotiveSettingsWindow
     {
         try
         {
-            for (String lang : support.LanguageFit.BUNDLED)
+            for (String lang : LanguageFit.BUNDLED)
             {
-                I18n.setLocale(new java.util.Locale(lang));
+                I18n.setLocale(new Locale(lang));
                 lay();
                 openTheMembersNote();
 
-                javax.swing.JTextPane note = SettingsWindow.part("settings.multiUnitNote", javax.swing.JTextPane.class);
+                JTextPane note = SettingsWindow.part("settings.multiUnitNote", JTextPane.class);
                 StringBuilder underlined = new StringBuilder();
 
                 Components.run(() ->
@@ -898,19 +968,24 @@ public class testTheLocomotiveSettingsWindow
                 assertEquals(underlined.toString(), NAME, lang + ": the link is not exactly the multi-unit's name");
                 assertTrue(Components.onTheEventThread(note::isFocusable), lang + ": the link cannot be reached by keyboard");
 
-                mouseOnTheNote(java.awt.event.MouseEvent.MOUSE_MOVED, true);
+                mouseOnTheNote(MouseEvent.MOUSE_MOVED, true);
                 assertTrue(Components.onTheEventThread(() -> HandPointer.isHand(note.getCursor())),
                     lang + ": no hand over the link");
 
-                mouseOnTheNote(java.awt.event.MouseEvent.MOUSE_MOVED, false);
+                mouseOnTheNote(MouseEvent.MOUSE_MOVED, false);
                 assertEquals((int) Components.onTheEventThread(() -> note.getCursor().getType()), java.awt.Cursor.TEXT_CURSOR,
                     lang + ": the hand stays off the link");
             }
         }
         finally
         {
-            I18n.setLocale(java.util.Locale.ENGLISH);
+            I18n.setLocale(Locale.ENGLISH);
         }
+    }
+
+    private static boolean theWindowTurnsToTheUnit()
+    {
+        return Components.waitFor(() -> NAME.equals(SettingsWindow.text("settings.name")), WAIT);
     }
 
     /**
@@ -928,22 +1003,21 @@ public class testTheLocomotiveSettingsWindow
 
         assertEquals(SettingsWindow.text("settings.name"), OTHER);
 
-        mouseOnTheNote(java.awt.event.MouseEvent.MOUSE_RELEASED, true);
+        clickTheLink();
 
-        assertTrue(Components.waitFor(() -> NAME.equals(SettingsWindow.text("settings.name")), WAIT),
+        assertTrue(theWindowTurnsToTheUnit(),
             "the click did not open the multi-unit's settings");
         assertFalse(Components.onTheEventThread(member::isDisplayable), "the member's window was not closed");
-        assertEquals(SettingsWindow.tabShowing(), 3, "the multi-unit's settings did not open on the Multi-Unit tab");
+        assertEquals(SettingsWindow.tabShowing(), Tab.MULTI_UNIT.ordinal(), "the multi-unit's settings did not open on the Multi-Unit tab");
 
         // The keyboard
-        SettingsWindow.open(ui, other, LocomotiveSettingsWindow.Tab.MULTI_UNIT, null);
+        SettingsWindow.open(ui, other, Tab.MULTI_UNIT, null);
         assertNotNull(SettingsWindow.awaited());
         assertEquals(SettingsWindow.text("settings.name"), OTHER);
 
-        support.Keys.press(SettingsWindow.part("settings.multiUnitNote", javax.swing.JTextPane.class),
-            java.awt.event.KeyEvent.VK_ENTER);
+        Keys.press(SettingsWindow.part("settings.multiUnitNote", JTextPane.class), KeyEvent.VK_ENTER);
 
-        assertTrue(Components.waitFor(() -> NAME.equals(SettingsWindow.text("settings.name")), WAIT),
+        assertTrue(theWindowTurnsToTheUnit(),
             "Enter on the link did not open the multi-unit");
     }
 
@@ -958,17 +1032,17 @@ public class testTheLocomotiveSettingsWindow
     {
         openTheMembersNote();
 
-        javax.swing.JTextPane note = SettingsWindow.part("settings.multiUnitNote", javax.swing.JTextPane.class);
+        JTextPane note = SettingsWindow.part("settings.multiUnitNote", JTextPane.class);
 
-        java.util.Set<java.awt.AWTKeyStroke> forward = Components.onTheEventThread(
-            () -> note.getFocusTraversalKeys(java.awt.KeyboardFocusManager.FORWARD_TRAVERSAL_KEYS));
-        java.util.Set<java.awt.AWTKeyStroke> backward = Components.onTheEventThread(
-            () -> note.getFocusTraversalKeys(java.awt.KeyboardFocusManager.BACKWARD_TRAVERSAL_KEYS));
+        Set<AWTKeyStroke> forward = Components.onTheEventThread(
+            () -> note.getFocusTraversalKeys(KeyboardFocusManager.FORWARD_TRAVERSAL_KEYS));
+        Set<AWTKeyStroke> backward = Components.onTheEventThread(
+            () -> note.getFocusTraversalKeys(KeyboardFocusManager.BACKWARD_TRAVERSAL_KEYS));
 
-        assertTrue(forward.contains(java.awt.AWTKeyStroke.getAWTKeyStroke(java.awt.event.KeyEvent.VK_TAB, 0)),
+        assertTrue(forward.contains(AWTKeyStroke.getAWTKeyStroke(KeyEvent.VK_TAB, 0)),
             "Tab does not leave the link");
-        assertTrue(backward.contains(java.awt.AWTKeyStroke.getAWTKeyStroke(java.awt.event.KeyEvent.VK_TAB,
-            java.awt.event.InputEvent.SHIFT_DOWN_MASK)), "Shift+Tab does not leave the link");
+        assertTrue(backward.contains(AWTKeyStroke.getAWTKeyStroke(KeyEvent.VK_TAB,
+            InputEvent.SHIFT_DOWN_MASK)), "Shift+Tab does not leave the link");
     }
 
     /**
@@ -982,10 +1056,10 @@ public class testTheLocomotiveSettingsWindow
     {
         openTheMembersNote();
 
-        javax.swing.JTextPane note = SettingsWindow.part("settings.multiUnitNote", javax.swing.JTextPane.class);
+        JTextPane note = SettingsWindow.part("settings.multiUnitNote", JTextPane.class);
         int from = Components.onTheEventThread(() -> note.getText().lastIndexOf(NAME));
-        java.awt.Rectangle first = Components.onTheEventThread(() -> viewOf(note, from));
-        java.awt.Rectangle end = Components.onTheEventThread(() -> viewOf(note, from + NAME.length()));
+        Rectangle first = Components.onTheEventThread(() -> viewOf(note, from));
+        Rectangle end = Components.onTheEventThread(() -> viewOf(note, from + NAME.length()));
         int y = first.y + first.height / 2;
 
         assertTrue(handAt(note, first.x - 2, y) == false, "the space before the name is on the link");
@@ -994,26 +1068,23 @@ public class testTheLocomotiveSettingsWindow
         assertTrue(handAt(note, end.x + 1, y) == false, "the space after the name is on the link");
     }
 
-    private static java.awt.Rectangle viewOf(javax.swing.JTextPane note, int at)
+    private static Rectangle viewOf(JTextPane note, int at)
     {
         try
         {
             return note.modelToView(at);
         }
-        catch (javax.swing.text.BadLocationException e)
+        catch (BadLocationException e)
         {
             throw new IllegalStateException(e);
         }
     }
 
     /** Whether the pointer moved to this point of the note shows the hand. */
-    private static boolean handAt(javax.swing.JTextPane note, int x, int y)
+    private static boolean handAt(JTextPane note, int x, int y)
     {
-        Components.run(() ->
-        {
-            note.dispatchEvent(new java.awt.event.MouseEvent(note, java.awt.event.MouseEvent.MOUSE_MOVED,
-                System.currentTimeMillis(), 0, x, y, 0, false));
-        });
+        Components.run(() -> note.dispatchEvent(new MouseEvent(note, MouseEvent.MOUSE_MOVED,
+            System.currentTimeMillis(), 0, x, y, 0, false)));
 
         return Components.onTheEventThread(() -> HandPointer.isHand(note.getCursor()));
     }
@@ -1031,14 +1102,14 @@ public class testTheLocomotiveSettingsWindow
 
         LocomotiveSettingsWindow member = SettingsWindow.showing();
 
-        loc.setLinkedLocomotives(new java.util.HashMap<String, Double>());
+        loc.setLinkedLocomotives(new HashMap<String, Double>());
 
-        mouseOnTheNote(java.awt.event.MouseEvent.MOUSE_RELEASED, true);
+        clickTheLink();
 
         assertSame(SettingsWindow.showing(), member, "the stale link opened another window");
         assertEquals(SettingsWindow.text("settings.name"), OTHER);
         assertTrue(Components.onTheEventThread(() -> SettingsWindow.part("settings.multiUnitNote",
-            javax.swing.JTextPane.class) == null), "the tab still shows the note of a unit this locomotive left");
+            JTextPane.class) == null), "the tab still shows the note of a unit this locomotive left");
     }
 
     /**
@@ -1053,16 +1124,16 @@ public class testTheLocomotiveSettingsWindow
         openTheMembersNote();
         SettingsWindow.type("settings.name", "LS renamed");
 
-        LocomotiveSettingsWindow.unsavedAnswerForTest = 2;
-        mouseOnTheNote(java.awt.event.MouseEvent.MOUSE_RELEASED, true);
+        LocomotiveSettingsWindow.unsavedAnswerForTest = CANCEL;
+        clickTheLink();
 
         assertTrue(SettingsWindow.showing() != null, "Cancel closed the window");
         assertEquals(SettingsWindow.text("settings.name"), "LS renamed", "Cancel did not leave the window as it was");
 
-        LocomotiveSettingsWindow.unsavedAnswerForTest = 1;
-        mouseOnTheNote(java.awt.event.MouseEvent.MOUSE_RELEASED, true);
+        LocomotiveSettingsWindow.unsavedAnswerForTest = DISCARD;
+        clickTheLink();
 
-        assertTrue(Components.waitFor(() -> NAME.equals(SettingsWindow.text("settings.name")), WAIT),
+        assertTrue(theWindowTurnsToTheUnit(),
             "Discard did not go on to the multi-unit");
         assertEquals(other.getName(), OTHER, "Discard saved the typed name");
     }
@@ -1078,26 +1149,26 @@ public class testTheLocomotiveSettingsWindow
     @Test
     public void testAnotherLocomotiveAsksAboutTypingNotSaved() throws Exception
     {
-        open(0);
+        open(Tab.LOCOMOTIVE);
 
         SettingsWindow.type("settings.name", "LS renamed");
 
-        LocomotiveSettingsWindow.unsavedAnswerForTest = 2;
+        LocomotiveSettingsWindow.unsavedAnswerForTest = CANCEL;
 
-        assertFalse(SettingsWindow.open(ui, other, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null), "Cancel went on to open it");
+        assertFalse(SettingsWindow.open(ui, other, Tab.LOCOMOTIVE, null), "Cancel went on to open it");
         assertEquals(SettingsWindow.text("settings.name"), "LS renamed", "Cancel lost the typing");
 
-        LocomotiveSettingsWindow.unsavedAnswerForTest = 1;
+        LocomotiveSettingsWindow.unsavedAnswerForTest = DISCARD;
 
-        assertTrue(SettingsWindow.open(ui, other, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null));
+        assertTrue(SettingsWindow.open(ui, other, Tab.LOCOMOTIVE, null));
         assertEquals(SettingsWindow.text("settings.name"), OTHER, "Discard did not go on to the other locomotive");
         assertEquals(loc.getName(), NAME, "Discard wrote the typing");
 
         SettingsWindow.type("settings.name", "LS renamed");
 
-        LocomotiveSettingsWindow.unsavedAnswerForTest = 0;
+        LocomotiveSettingsWindow.unsavedAnswerForTest = SAVE;
 
-        assertTrue(SettingsWindow.open(ui, third, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null));
+        assertTrue(SettingsWindow.open(ui, third, Tab.LOCOMOTIVE, null));
         assertNotNull(model.getLocByName("LS renamed"), "Save did not write the typing before moving on");
         assertEquals(SettingsWindow.text("settings.name"), THIRD);
     }
@@ -1112,35 +1183,39 @@ public class testTheLocomotiveSettingsWindow
     @Test
     public void testAMinimizedWindowComesBackAndAsksOverItself() throws Exception
     {
-        open(0);
+        open(Tab.LOCOMOTIVE);
 
         LocomotiveSettingsWindow window = SettingsWindow.showing();
 
-        support.PageWindow.minimize(window, true);
+        PageWindow.minimize(window, true);
 
-        assertTrue(SettingsWindow.open(ui, other, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null), "precondition: it did not open");
-        assertTrue(Components.waitFor(() -> (Components.onTheEventThread(window::getExtendedState) & java.awt.Frame.ICONIFIED) == 0,
-            5000), "opened from another door, the window stayed in the taskbar");
+        assertTrue(SettingsWindow.open(ui, other, Tab.LOCOMOTIVE, null), "precondition: it did not open");
+        assertTrue(leavesTheTaskbar(window), "opened from another door, the window stayed in the taskbar");
 
         SettingsWindow.type("settings.name", "LS renamed");
 
-        support.PageWindow.minimize(window, true);
+        PageWindow.minimize(window, true);
 
-        try (support.Answering answering = support.Answering.start(message -> support.Answering.press(I18n.t("ui.cancel"))))
+        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.cancel"))))
         {
-            assertFalse(SettingsWindow.open(ui, third, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null), "Cancel went on to open it");
+            assertFalse(SettingsWindow.open(ui, third, Tab.LOCOMOTIVE, null), "Cancel went on to open it");
 
             assertEquals(answering.questions().size(), 1, "the typing was not asked about");
 
-            support.Answering.Question asked = answering.questions().get(0);
+            Answering.Question asked = answering.questions().get(0);
 
             assertSame(asked.owner, window, "the question does not hang off the window");
             assertFalse(asked.ownerMinimized, "the question asked over a minimized window");
-            assertEquals(asked.modality, java.awt.Dialog.ModalityType.DOCUMENT_MODAL,
+            assertEquals(asked.modality, Dialog.ModalityType.DOCUMENT_MODAL,
                 "the question blocks more than its own window");
         }
 
         assertEquals(SettingsWindow.text("settings.name"), "LS renamed", "Cancel lost the typing");
+    }
+
+    private static boolean leavesTheTaskbar(Frame window)
+    {
+        return Components.waitFor(() -> (Components.onTheEventThread(window::getExtendedState) & Frame.ICONIFIED) == 0, 5000);
     }
 
     /**
@@ -1154,17 +1229,17 @@ public class testTheLocomotiveSettingsWindow
     @Test
     public void testWhileTheQuestionIsUpASecondDoorBringsItBack() throws Exception
     {
-        open(0);
+        open(Tab.LOCOMOTIVE);
 
         LocomotiveSettingsWindow window = SettingsWindow.showing();
 
         SettingsWindow.type("settings.name", "LS renamed");
 
-        javax.swing.JDialog elsewhere = Components.onTheEventThread(() ->
+        JDialog elsewhere = Components.onTheEventThread(() ->
         {
             ApplicationLook.installLookAndFeel();
 
-            javax.swing.JDialog out = new javax.swing.JDialog(ui, "another window");
+            JDialog out = new JDialog(ui, "another window");
 
             out.setSize(200, 100);
             out.setVisible(true);
@@ -1172,7 +1247,7 @@ public class testTheLocomotiveSettingsWindow
             return out;
         });
 
-        java.awt.Window[] parent = new java.awt.Window[1];
+        Window[] parent = new Window[1];
         boolean[] back = new boolean[1];
 
         try (Answering answering = Answering.start(message ->
@@ -1181,12 +1256,11 @@ public class testTheLocomotiveSettingsWindow
             {
                 parent[0] = Components.onTheEventThread(ui::dialogParent);
 
-                support.PageWindow.minimize(window, true);
+                PageWindow.minimize(window, true);
 
-                Components.onTheEventThread(() -> ui.openLocomotiveSettings(third, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null));
+                Components.onTheEventThread(() -> ui.openLocomotiveSettings(third, Tab.LOCOMOTIVE, null));
 
-                back[0] = Components.waitFor(() -> (Components.onTheEventThread(window::getExtendedState)
-                    & java.awt.Frame.ICONIFIED) == 0, 5000);
+                back[0] = leavesTheTaskbar(window);
             }
             catch (Exception e)
             {
@@ -1197,14 +1271,14 @@ public class testTheLocomotiveSettingsWindow
         }))
         {
             SwingUtilities.invokeLater(() -> ui.pressFromWindow(elsewhere,
-                () -> ui.openLocomotiveSettings(other, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null)));
+                () -> ui.openLocomotiveSettings(other, Tab.LOCOMOTIVE, null)));
 
             assertTrue(answering.awaitAsked(1, 20000), "the typing was not asked about");
         }
         finally
         {
-            support.PageWindow.minimize(window, false);
-            SwingUtilities.invokeAndWait(elsewhere::dispose);
+            PageWindow.minimize(window, false);
+            Components.run(elsewhere::dispose);
         }
 
         assertTrue(back[0], "a second door while the question was up left it in the taskbar");
@@ -1215,7 +1289,7 @@ public class testTheLocomotiveSettingsWindow
     /** How many Locomotive Settings windows are open. */
     private static long windowsOpen()
     {
-        return Components.onTheEventThread(() -> java.util.Arrays.stream(java.awt.Window.getWindows())
+        return Components.onTheEventThread(() -> Arrays.stream(Window.getWindows())
             .filter(w -> w instanceof LocomotiveSettingsWindow && w.isDisplayable()).count());
     }
 
@@ -1228,13 +1302,13 @@ public class testTheLocomotiveSettingsWindow
     @Test
     public void testOnlyOneLocomotiveSettingsWindowIsEverOpen() throws Exception
     {
-        open(0);
+        open(Tab.LOCOMOTIVE);
 
         assertEquals(windowsOpen(), 1L, "the first door made " + windowsOpen() + " windows");
 
         LocomotiveSettingsWindow first = SettingsWindow.showing();
 
-        assertTrue(SettingsWindow.open(ui, other, LocomotiveSettingsWindow.Tab.NOTES, null), "the second door did not open");
+        assertTrue(SettingsWindow.open(ui, other, Tab.NOTES, null), "the second door did not open");
         assertEquals(windowsOpen(), 1L, "a second locomotive made another window");
         assertSame(SettingsWindow.showing(), first, "a second locomotive opened a different window");
         assertSame(Components.onTheEventThread(first::getLocomotive), other, "the window does not show the second locomotive");
@@ -1248,10 +1322,17 @@ public class testTheLocomotiveSettingsWindow
 
         assertEquals(windowsOpen(), 0L, "Cancel left a window open");
 
-        open(0);
+        open(Tab.LOCOMOTIVE);
 
         assertEquals(windowsOpen(), 1L, "opening after a close made " + windowsOpen() + " windows");
         assertSame(Components.onTheEventThread(SettingsWindow.showing()::getLocomotive), loc, "the new window shows another locomotive");
+    }
+
+    private static boolean theExitMayGoOn()
+    {
+        Object windows = ui.editorWindows();
+
+        return Components.onTheEventThread(() -> Reflect.call(windows.getClass(), windows, "everyOpenWindowMaySettle"));
     }
 
     /**
@@ -1262,22 +1343,15 @@ public class testTheLocomotiveSettingsWindow
     @Test
     public void testTheExitAsksAboutUnsavedTyping() throws Exception
     {
-        open(0);
+        open(Tab.LOCOMOTIVE);
 
-        java.lang.reflect.Method asks = Class.forName("org.traincontrol.gui.EditorWindows")
-            .getDeclaredMethod("everyOpenWindowMaySettle");
-
-        asks.setAccessible(true);
-
-        Object windows = ui.editorWindows();
-
-        assertTrue((Boolean) Components.onTheEventThread(() -> invoke(asks, windows)), "the exit asked about a window with nothing typed");
+        assertTrue(theExitMayGoOn(), "the exit asked about a window with nothing typed");
 
         SettingsWindow.type("settings.name", "LS renamed");
 
-        LocomotiveSettingsWindow.unsavedAnswerForTest = 2;
+        LocomotiveSettingsWindow.unsavedAnswerForTest = CANCEL;
 
-        assertFalse((Boolean) Components.onTheEventThread(() -> invoke(asks, windows)),
+        assertFalse(theExitMayGoOn(),
             "the exit went on though the window holds unsaved typing and the operator canceled");
     }
 
@@ -1294,12 +1368,12 @@ public class testTheLocomotiveSettingsWindow
     {
         assertTrue(loc.getNumF() > 20, "precondition: the MFX locomotive has few functions");
 
-        open(1);
+        open(Tab.FUNCTIONS);
 
         SettingsWindow.pickIcon(3, 12);
         SettingsWindow.pickIcon(25, 12);
 
-        SettingsWindow.selectTab(0);
+        SettingsWindow.selectTab(Tab.LOCOMOTIVE.ordinal());
 
         decoder(Locomotive.decoderType.MM2);
 
@@ -1307,7 +1381,7 @@ public class testTheLocomotiveSettingsWindow
 
         SettingsWindow.press(SettingsWindow.save());
 
-        assertTrue(Components.waitFor(() -> SettingsWindow.showing() == null, WAIT), "Save did not go through and close the window");
+        assertTrue(SettingsWindow.closes(WAIT), "Save did not go through and close the window");
         assertEquals(loc.getDecoderType(), Locomotive.decoderType.MM2);
         assertEquals(loc.getAddress(), 40);
         assertEquals(loc.getFunctionType(3), 12, "the function edit was not written");
@@ -1323,7 +1397,7 @@ public class testTheLocomotiveSettingsWindow
     @Test
     public void testASaveWritesOnlyWhatWasChanged() throws Exception
     {
-        open(0);
+        open(Tab.LOCOMOTIVE);
 
         model.changeLocAddress(NAME, 3450, Locomotive.decoderType.MFX);
 
@@ -1331,11 +1405,11 @@ public class testTheLocomotiveSettingsWindow
 
         SettingsWindow.press(SettingsWindow.save());
 
-        assertTrue(Components.waitFor(() -> SettingsWindow.showing() == null, WAIT));
+        assertTrue(SettingsWindow.closes(WAIT));
         assertNotNull(model.getLocByName("LS renamed"), "the name was not written");
         assertEquals(loc.getAddress(), 3450, "a name-only Save put the old address back");
 
-        open(0);
+        open(Tab.LOCOMOTIVE);
 
         model.renameLoc("LS renamed", "LS elsewhere");
 
@@ -1343,7 +1417,7 @@ public class testTheLocomotiveSettingsWindow
 
         SettingsWindow.press(SettingsWindow.save());
 
-        assertTrue(Components.waitFor(() -> SettingsWindow.showing() == null, WAIT));
+        assertTrue(SettingsWindow.closes(WAIT));
         assertEquals(loc.getAddress(), 3460, "the address was not written");
         assertNotNull(model.getLocByName("LS elsewhere"), "an address-only Save put the old name back");
     }
@@ -1358,7 +1432,7 @@ public class testTheLocomotiveSettingsWindow
     @Test
     public void testADecoderOnlySaveKeepsAnAddressASyncChanged() throws Exception
     {
-        open(0);
+        open(Tab.LOCOMOTIVE);
 
         model.changeLocAddress(NAME, 1500, Locomotive.decoderType.MFX);
 
@@ -1366,7 +1440,7 @@ public class testTheLocomotiveSettingsWindow
 
         SettingsWindow.press(SettingsWindow.save());
 
-        assertTrue(Components.waitFor(() -> SettingsWindow.showing() == null, WAIT), "the decoder-only Save did not go through");
+        assertTrue(SettingsWindow.closes(WAIT), "the decoder-only Save did not go through");
         assertEquals(loc.getDecoderType(), Locomotive.decoderType.DCC);
         assertEquals(loc.getAddress(), 1500, "the decoder-only Save put the old typed address back");
     }
@@ -1380,7 +1454,7 @@ public class testTheLocomotiveSettingsWindow
     @Test
     public void testAnAddressOnlySaveKeepsADecoderASyncChanged() throws Exception
     {
-        open(0);
+        open(Tab.LOCOMOTIVE);
 
         model.changeLocAddress(NAME, 40, Locomotive.decoderType.DCC);
 
@@ -1389,7 +1463,7 @@ public class testTheLocomotiveSettingsWindow
         assertEquals(loc.getAddress(), 50, "the typed address was not written");
         assertEquals(loc.getDecoderType(), Locomotive.decoderType.DCC, "the address-only Save put the old decoder type back");
 
-        open(0);
+        open(Tab.LOCOMOTIVE);
 
         saveTyped(Locomotive.decoderType.MFX, "3421");
 
@@ -1406,8 +1480,8 @@ public class testTheLocomotiveSettingsWindow
     @Test(timeOut = 120000)
     public void testTheSameAddressCheckUsesTheDecoderASyncChanged() throws Exception
     {
-        loc.setLinkedLocomotives(java.util.Collections.singletonMap(OTHER, 1.0));
-        open(0);
+        loc.setLinkedLocomotives(Collections.singletonMap(OTHER, 1.0));
+        open(Tab.LOCOMOTIVE);
 
         model.changeLocAddress(NAME, 40, Locomotive.decoderType.DCC);
         model.changeLocAddress(OTHER, 50, Locomotive.decoderType.DCC);
@@ -1428,7 +1502,7 @@ public class testTheLocomotiveSettingsWindow
     {
         loc.setStructuredNotes(0, 1970, "LS Railway", "first notes");
 
-        open(0);
+        open(Tab.LOCOMOTIVE);
 
         loc.setStructuredNotes(1955, 1970, "LS Railway", "first notes");
 
@@ -1447,7 +1521,7 @@ public class testTheLocomotiveSettingsWindow
         SettingsWindow.type("settings.address", address);
         SettingsWindow.press(SettingsWindow.save());
 
-        assertTrue(Components.waitFor(() -> SettingsWindow.showing() == null, WAIT), "the Save did not go through");
+        assertTrue(SettingsWindow.closes(WAIT), "the Save did not go through");
     }
 
     /**
@@ -1463,18 +1537,18 @@ public class testTheLocomotiveSettingsWindow
 
         loc.setSpeed(40);
 
-        open(0);
+        open(Tab.LOCOMOTIVE);
 
         SettingsWindow.type("settings.address", "3411");
 
-        assertEquals(saveAndAnswer(), Arrays.asList(stop), "an address change was not refused under a stored speed");
+        assertEquals(SettingsWindow.askedAtSave(), Arrays.asList(stop), "an address change was not refused under a stored speed");
         assertEquals(loc.getAddress(), 3401);
 
         SettingsWindow.type("settings.address", "3401");
 
         decoder(Locomotive.decoderType.DCC);
 
-        assertEquals(saveAndAnswer(), Arrays.asList(stop), "a decoder change was not refused under a stored speed");
+        assertEquals(SettingsWindow.askedAtSave(), Arrays.asList(stop), "a decoder change was not refused under a stored speed");
         assertEquals(loc.getDecoderType(), Locomotive.decoderType.MFX);
 
         decoder(Locomotive.decoderType.MFX);
@@ -1483,12 +1557,12 @@ public class testTheLocomotiveSettingsWindow
 
         SettingsWindow.press(SettingsWindow.save());
 
-        assertTrue(Components.waitFor(() -> SettingsWindow.showing() == null, WAIT), "a name change was refused under a stored speed");
+        assertTrue(SettingsWindow.closes(WAIT), "a name change was refused under a stored speed");
         assertNotNull(model.getLocByName("LS renamed"));
 
         model.getLocByName("LS renamed").setSpeed(0);
 
-        SettingsWindow.open(ui, loc, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null);
+        SettingsWindow.open(ui, loc, Tab.LOCOMOTIVE, null);
         SettingsWindow.awaited();
         SettingsWindow.type("settings.address", "3411");
         SettingsWindow.press(SettingsWindow.save());
@@ -1507,26 +1581,14 @@ public class testTheLocomotiveSettingsWindow
     {
         Object actions = ui.locomotiveActions();
 
-        java.lang.reflect.Method write = actions.getClass().getDeclaredMethod("writeNameAndAddress", Component.class,
-            Locomotive.class, String.class, String.class, Locomotive.decoderType.class);
-
-        write.setAccessible(true);
-
         model.getAutoLayout().setStagingInProgress(true);
 
         try
         {
-            assertEquals(SettingsWindow.asked(() -> Components.onTheEventThread(() ->
-            {
-                try
-                {
-                    return write.invoke(actions, ui, loc, "LS renamed", "", Locomotive.decoderType.MFX);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            })), Arrays.asList(I18n.t("autolayout.ui.errorCannotEditLocomotivesWhileRunning")));
+            List<String> said = SettingsWindow.asked(() -> Components.run(() -> Reflect.call(actions.getClass(), actions,
+                "writeNameAndAddress", ui, loc, "LS renamed", "", Locomotive.decoderType.MFX)));
+
+            assertEquals(said, Arrays.asList(I18n.t("autolayout.ui.errorCannotEditLocomotivesWhileRunning")));
 
             assertEquals(loc.getName(), NAME, "the write renamed a locomotive while autonomy runs");
         }
@@ -1545,34 +1607,34 @@ public class testTheLocomotiveSettingsWindow
     @Test
     public void testTheXAndEscapeAskAboutTypingNotSaved() throws Exception
     {
-        open(0);
+        open(Tab.LOCOMOTIVE);
 
-        LocomotiveSettingsWindow.unsavedAnswerForTest = 2;
+        LocomotiveSettingsWindow.unsavedAnswerForTest = CANCEL;
 
         assertTrue(closeBy(true), "a window with nothing typed did not just close");
 
-        open(0);
+        open(Tab.LOCOMOTIVE);
 
         SettingsWindow.type("settings.name", "LS renamed");
 
         for (boolean byEscape : new boolean[] { true, false })
         {
-            LocomotiveSettingsWindow.unsavedAnswerForTest = 2;
+            LocomotiveSettingsWindow.unsavedAnswerForTest = CANCEL;
 
             assertFalse(closeBy(byEscape), "Cancel on the question closed the window");
             assertEquals(SettingsWindow.text("settings.name"), "LS renamed", "Cancel lost the typing");
         }
 
-        LocomotiveSettingsWindow.unsavedAnswerForTest = 1;
+        LocomotiveSettingsWindow.unsavedAnswerForTest = DISCARD;
 
         assertTrue(closeBy(false), "Discard did not close the window");
         assertEquals(loc.getName(), NAME, "Discard wrote the typing");
 
-        open(0);
+        open(Tab.LOCOMOTIVE);
 
         SettingsWindow.type("settings.name", "LS renamed");
 
-        LocomotiveSettingsWindow.unsavedAnswerForTest = 0;
+        LocomotiveSettingsWindow.unsavedAnswerForTest = SAVE;
 
         assertTrue(closeBy(true), "Save on the question did not close the window");
         assertNotNull(model.getLocByName("LS renamed"), "Save on the question did not write the typing");
@@ -1587,31 +1649,46 @@ public class testTheLocomotiveSettingsWindow
     @Test
     public void testCancelAsksAboutTypingNotSaved() throws Exception
     {
-        open(0);
+        open(Tab.LOCOMOTIVE);
 
-        assertTrue(cancelAnswering(2), "a window with nothing typed did not just close");
+        assertTrue(cancelAnswering(CANCEL), "a window with nothing typed did not just close");
 
-        for (int answer = 2; answer >= 0; answer--)
+        for (int answer : new int[] { CANCEL, DISCARD, SAVE })
         {
             if (SettingsWindow.showing() == null)
             {
-                open(2);
+                open(Tab.NOTES);
                 typeArea("notes.text", "typed notes");
             }
 
-            assertEquals(cancelAnswering(answer), answer < 2,
+            assertEquals(cancelAnswering(answer), answer != CANCEL,
                 "answer " + answer + " to the question: the window stayed, or Cancel closed it without asking");
 
-            if (answer == 2)
+            if (answer == CANCEL)
             {
                 assertEquals(Components.onTheEventThread(() -> SettingsWindow.part("notes.text", JTextArea.class).getText()),
                     "typed notes", "Cancel on the question lost the typing");
             }
 
-            if (answer == 1) assertEquals(loc.getStructuredNotes().getNotes(), "first notes", "Discard wrote the notes");
+            if (answer == DISCARD) assertEquals(loc.getStructuredNotes().getNotes(), "first notes", "Discard wrote the notes");
         }
 
         assertEquals(loc.getStructuredNotes().getNotes(), "typed notes", "Save on the question did not write the notes");
+    }
+
+    /** The power on and the train moving, which locks the open window. */
+    private static void theTrainRuns() throws Exception
+    {
+        MainWindow.power(ui, model, true);
+        loc.setSpeed(40);
+
+        assertTrue(Components.waitFor(SettingsWindow::stripShows, WAIT), "precondition: the window did not lock");
+    }
+
+    private static void theTrainStops() throws Exception
+    {
+        loc.setSpeed(0);
+        MainWindow.power(ui, model, false);
     }
 
     /**
@@ -1623,19 +1700,15 @@ public class testTheLocomotiveSettingsWindow
     @Test
     public void testALockedWindowWithNothingTypedClosesWithoutAsking() throws Exception
     {
-        LocomotiveSettingsWindow.unsavedAnswerForTest = 2;
+        LocomotiveSettingsWindow.unsavedAnswerForTest = CANCEL;
 
         try
         {
             for (int door = 0; door < 3; door++)
             {
-                open(0);
+                open(Tab.LOCOMOTIVE);
 
-                MainWindow.power(ui, model, true);
-                loc.setSpeed(40);
-
-                assertTrue(Components.waitFor(() -> Components.onTheEventThread(
-                    SettingsWindow.part("settings.strip", JLabel.class)::isVisible), WAIT), "precondition: the window did not lock");
+                theTrainRuns();
 
                 if (door < 2)
                 {
@@ -1643,27 +1716,24 @@ public class testTheLocomotiveSettingsWindow
                 }
                 else
                 {
-                    assertTrue(cancelAnswering(2), "a locked window with nothing typed did not close at Cancel");
+                    assertTrue(cancelAnswering(CANCEL), "a locked window with nothing typed did not close at Cancel");
                 }
 
-                loc.setSpeed(0);
-                MainWindow.power(ui, model, false);
+                theTrainStops();
             }
 
-            open(0);
+            open(Tab.LOCOMOTIVE);
 
             model.getAutoLayout().setStagingInProgress(true);
 
-            assertTrue(Components.waitFor(() -> Components.onTheEventThread(
-                SettingsWindow.part("settings.strip", JLabel.class)::isVisible), WAIT), "precondition: autonomy did not lock the window");
+            assertTrue(Components.waitFor(SettingsWindow::stripShows, WAIT), "precondition: autonomy did not lock the window");
 
-            assertTrue(cancelAnswering(2), "a window locked by autonomy with nothing typed did not close at Cancel");
+            assertTrue(cancelAnswering(CANCEL), "a window locked by autonomy with nothing typed did not close at Cancel");
         }
         finally
         {
             model.getAutoLayout().setStagingInProgress(false);
-            loc.setSpeed(0);
-            MainWindow.power(ui, model, false);
+            theTrainStops();
         }
     }
 
@@ -1676,30 +1746,25 @@ public class testTheLocomotiveSettingsWindow
     @Test
     public void testTypingFromBeforeTheLockIsAskedAboutAtCancel() throws Exception
     {
-        open(0);
+        open(Tab.LOCOMOTIVE);
         SettingsWindow.type("settings.name", "LS renamed");
 
         try
         {
-            MainWindow.power(ui, model, true);
-            loc.setSpeed(40);
+            theTrainRuns();
 
-            assertTrue(Components.waitFor(() -> Components.onTheEventThread(
-                SettingsWindow.part("settings.strip", JLabel.class)::isVisible), WAIT), "precondition: the window did not lock");
-
-            assertEquals(SettingsWindow.asked(() -> cancelAnswering(0)), Arrays.asList(I18n.f("loc.ui.stopToEdit", NAME)),
+            assertEquals(SettingsWindow.asked(() -> cancelAnswering(SAVE)), Arrays.asList(I18n.f("loc.ui.stopToEdit", NAME)),
                 "Save on the question was not refused for a moving train");
             assertNotNull(SettingsWindow.showing(), "the refused Save closed the window");
             assertEquals(SettingsWindow.text("settings.name"), "LS renamed", "the refused Save lost the typing");
             assertEquals(loc.getName(), NAME, "the refused Save wrote the typing");
 
-            assertTrue(cancelAnswering(1), "Discard did not close the locked window");
+            assertTrue(cancelAnswering(DISCARD), "Discard did not close the locked window");
             assertEquals(loc.getName(), NAME, "Discard wrote the typing");
         }
         finally
         {
-            loc.setSpeed(0);
-            MainWindow.power(ui, model, false);
+            theTrainStops();
         }
     }
 
@@ -1712,15 +1777,15 @@ public class testTheLocomotiveSettingsWindow
     @Test
     public void testAddLocomotiveAndTheWindowItLeavesAskAboutTypingNotSaved() throws Exception
     {
-        open(0);
+        open(Tab.LOCOMOTIVE);
         SettingsWindow.type("settings.name", "LS renamed");
 
-        LocomotiveSettingsWindow.unsavedAnswerForTest = 2;
+        LocomotiveSettingsWindow.unsavedAnswerForTest = CANCEL;
 
         assertFalse(Components.onTheEventThread(ui::openAddLocomotive), "Cancel went on to Add Locomotive");
         assertEquals(SettingsWindow.text("settings.name"), "LS renamed", "Cancel lost the typing");
 
-        LocomotiveSettingsWindow.unsavedAnswerForTest = 1;
+        LocomotiveSettingsWindow.unsavedAnswerForTest = DISCARD;
 
         assertTrue(Components.onTheEventThread(ui::openAddLocomotive), "Discard did not go on to Add Locomotive");
         assertEquals(SettingsWindow.text("settings.name"), "", "Add Locomotive did not open blank");
@@ -1728,14 +1793,14 @@ public class testTheLocomotiveSettingsWindow
 
         SettingsWindow.type("settings.name", "LS elsewhere");
 
-        LocomotiveSettingsWindow.unsavedAnswerForTest = 2;
+        LocomotiveSettingsWindow.unsavedAnswerForTest = CANCEL;
 
-        assertFalse(SettingsWindow.open(ui, other, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null), "Cancel went on to the other locomotive");
+        assertFalse(SettingsWindow.open(ui, other, Tab.LOCOMOTIVE, null), "Cancel went on to the other locomotive");
         assertEquals(SettingsWindow.text("settings.name"), "LS elsewhere", "Cancel lost Add's typing");
 
-        LocomotiveSettingsWindow.unsavedAnswerForTest = 1;
+        LocomotiveSettingsWindow.unsavedAnswerForTest = DISCARD;
 
-        assertTrue(SettingsWindow.open(ui, other, LocomotiveSettingsWindow.Tab.LOCOMOTIVE, null), "Discard did not go on");
+        assertTrue(SettingsWindow.open(ui, other, Tab.LOCOMOTIVE, null), "Discard did not go on");
         assertEquals(SettingsWindow.text("settings.name"), OTHER);
         assertNull(model.getLocByName("LS elsewhere"), "Discard made the locomotive typed in Add");
     }
@@ -1750,23 +1815,23 @@ public class testTheLocomotiveSettingsWindow
     @Test
     public void testABlankAddressIsRefusedAndNeverClosesQuietly() throws Exception
     {
-        open(0);
+        open(Tab.LOCOMOTIVE);
 
         SettingsWindow.type("settings.address", "");
 
-        assertEquals(saveAndAnswer(), Arrays.asList(I18n.t("loc.errorAddressNotNumeric")), "a blank address was not refused");
+        assertEquals(SettingsWindow.askedAtSave(), Arrays.asList(I18n.t("loc.errorAddressNotNumeric")), "a blank address was not refused");
         assertNotNull(SettingsWindow.showing(), "Save closed the window over a blank address");
         assertEquals(loc.getAddress(), 3401, "a blank address was written");
 
         for (boolean byEscape : new boolean[] { true, false })
         {
-            LocomotiveSettingsWindow.unsavedAnswerForTest = 2;
+            LocomotiveSettingsWindow.unsavedAnswerForTest = CANCEL;
 
             assertFalse(closeBy(byEscape), "the window closed over a blank address without asking");
         }
 
         // Save on the question is the same refusal, and the window stays
-        LocomotiveSettingsWindow.unsavedAnswerForTest = 0;
+        LocomotiveSettingsWindow.unsavedAnswerForTest = SAVE;
 
         try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
         {
@@ -1774,7 +1839,7 @@ public class testTheLocomotiveSettingsWindow
             assertEquals(answering.asked(), Arrays.asList(I18n.t("loc.errorAddressNotNumeric")));
         }
 
-        LocomotiveSettingsWindow.unsavedAnswerForTest = 1;
+        LocomotiveSettingsWindow.unsavedAnswerForTest = DISCARD;
 
         assertTrue(closeBy(true), "Discard did not close the window");
         assertEquals(loc.getAddress(), 3401, "Discard wrote the blank address");
@@ -1796,7 +1861,7 @@ public class testTheLocomotiveSettingsWindow
     @Test
     public void testTheAddressArrowsStepWithinTheDecodersRange() throws Exception
     {
-        open(0);
+        open(Tab.LOCOMOTIVE);
 
         assertNotNull(addressArrow(true), "the address field has no up arrow");
 
@@ -1807,7 +1872,7 @@ public class testTheLocomotiveSettingsWindow
         Components.press(addressArrow(false));
         assertEquals(SettingsWindow.text("settings.address"), "3400", "the down arrow did not step the address");
         assertEquals(loc.getAddress(), 3401, "the arrows wrote before Save");
-        assertTrue(SettingsWindow.save().isEnabled(), "stepping the address left Save grayed");
+        assertTrue(SettingsWindow.saveIsLit(), "stepping the address left Save grayed");
 
         decoder(Locomotive.decoderType.MM2);
         SettingsWindow.type("settings.address", "80");
@@ -1840,7 +1905,7 @@ public class testTheLocomotiveSettingsWindow
     @Test
     public void testTheDecoderChoiceSetsTheFunctionCountAtOnce() throws Exception
     {
-        open(1);
+        open(Tab.FUNCTIONS);
 
         assertEquals(functionRows(), MarklinLocomotive.getMaxNumF(Locomotive.decoderType.MFX), "the MFX locomotive has the wrong rows");
 
@@ -1857,9 +1922,9 @@ public class testTheLocomotiveSettingsWindow
         SettingsWindow.type("settings.address", "20");
         SettingsWindow.press(SettingsWindow.save());
 
-        assertTrue(Components.waitFor(() -> SettingsWindow.showing() == null, WAIT), "the Save did not go through");
+        assertTrue(SettingsWindow.closes(WAIT), "the Save did not go through");
 
-        open(1);
+        open(Tab.FUNCTIONS);
 
         assertEquals(functionRows(), loc.getNumF(), "what the tab showed is not what reopening shows");
         assertEquals(loc.getNumF(), MarklinLocomotive.getMaxNumF(Locomotive.decoderType.MM2));
@@ -1876,12 +1941,10 @@ public class testTheLocomotiveSettingsWindow
     @Test
     public void testTheTabsFollowTheDecoderChosenInTheWindow() throws Exception
     {
-        fixture.needPictures("lwindow");
-
-        loc.setLocalFunctionImageURL(30, SettingsWindow.picture(fixture.folder, "f30.png", java.awt.Color.RED).toPath().toUri().toString());
+        withAnImageForF30();
         loc.setDepartureFunc(20);
 
-        open(1);
+        open(Tab.FUNCTIONS);
 
         decoder(Locomotive.decoderType.DCC);
         decoder(Locomotive.decoderType.MFX);
@@ -1894,10 +1957,10 @@ public class testTheLocomotiveSettingsWindow
 
         assertTrue(iconComboIndex(30) >= 0, "Reset All left the image on a function the decoder had no room for");
 
-        SettingsWindow.selectTab(4);
+        SettingsWindow.selectTab(Tab.AUTONOMY.ordinal());
         decoder(Locomotive.decoderType.MM2);
 
-        javax.swing.JComboBox<?> departure = SettingsWindow.part("autonomy.departure", JComboBox.class);
+        JComboBox<?> departure = SettingsWindow.part("autonomy.departure", JComboBox.class);
 
         assertEquals((int) Components.onTheEventThread(departure::getItemCount), 1 + MarklinLocomotive.MM2_NUM_FN,
             "the departure list is not MM2's");
@@ -1906,7 +1969,7 @@ public class testTheLocomotiveSettingsWindow
         SettingsWindow.type("settings.address", "20");
         SettingsWindow.press(SettingsWindow.save());
 
-        assertTrue(Components.waitFor(() -> SettingsWindow.showing() == null, WAIT), "the Save did not go through");
+        assertTrue(SettingsWindow.closes(WAIT), "the Save did not go through");
         assertNull(loc.getDepartureFunc(), "a departure function MM2 does not have was kept");
     }
 
@@ -1923,22 +1986,28 @@ public class testTheLocomotiveSettingsWindow
         preset[30] = true;
         loc.setPreferredFunctions(preset);
 
-        open(1);
+        open(Tab.FUNCTIONS);
 
         decoder(Locomotive.decoderType.DCC);
         Components.press(SettingsWindow.part("functions.clearPreset", JButton.class));
         decoder(Locomotive.decoderType.MFX);
 
-        assertEquals(Components.onTheEventThread(() -> SettingsWindow.part("functions.table", javax.swing.JTable.class).getValueAt(30, 3)),
+        assertEquals(Components.onTheEventThread(() -> SettingsWindow.part("functions.table", JTable.class).getValueAt(30, 3)),
             (Object) Boolean.FALSE, "F30's preset tick came back after Clear Preset");
+    }
+
+    /** An image of the first train's own, stored for F30. */
+    private void withAnImageForF30() throws Exception
+    {
+        fixture.needPictures("lwindow");
+
+        loc.setLocalFunctionImageURL(30, SettingsWindow.picture(fixture.folder, "f30.png", Color.RED).toPath().toUri().toString());
     }
 
     /** The locomotive as a DCC one with an image of its own stored for F30, as a Save under DCC leaves it. */
     private void withAnImageBeyondDcc() throws Exception
     {
-        fixture.needPictures("lwindow");
-
-        loc.setLocalFunctionImageURL(30, SettingsWindow.picture(fixture.folder, "f30.png", java.awt.Color.RED).toPath().toUri().toString());
+        withAnImageForF30();
         model.changeLocAddress(NAME, 20, Locomotive.decoderType.DCC);
     }
 
@@ -1953,7 +2022,7 @@ public class testTheLocomotiveSettingsWindow
     {
         withAnImageBeyondDcc();
 
-        open(1);
+        open(Tab.FUNCTIONS);
 
         SettingsWindow.resetAll("Yes");
         decoder(Locomotive.decoderType.MFX);
@@ -1973,15 +2042,13 @@ public class testTheLocomotiveSettingsWindow
 
         other.setFunctionType(30, 21, Locomotive.FUNCTION_PULSE);
 
-        key = MainWindow.showOnKeyA(ui, other);
-
-        JButton keyA = MainWindow.key(ui, java.awt.event.KeyEvent.VK_A);
+        JButton keyA = MainWindow.showOnKeyA(ui, other);
 
         Components.run(() -> ui.setCopyTarget(keyA, false));
 
         key = MainWindow.showOnKeyA(ui, loc);
 
-        open(1);
+        open(Tab.FUNCTIONS);
 
         Components.press(SettingsWindow.part("functions.copyIcons", JButton.class));
         decoder(Locomotive.decoderType.MFX);
@@ -1991,7 +2058,7 @@ public class testTheLocomotiveSettingsWindow
 
     private static int iconComboIndex(int row)
     {
-        javax.swing.JComboBox<?> combo = SettingsWindow.inEditor(row, 1, "functions.iconCombo", JComboBox.class);
+        JComboBox<?> combo = SettingsWindow.inEditor(row, 1, "functions.iconCombo", JComboBox.class);
 
         // A row with an image of its own has that image's entry marked, after the standard icons
         int picked = Components.onTheEventThread(combo::getSelectedIndex);
@@ -2001,7 +2068,7 @@ public class testTheLocomotiveSettingsWindow
 
     private static int functionRows()
     {
-        return Components.onTheEventThread(() -> SettingsWindow.part("functions.table", javax.swing.JTable.class).getRowCount());
+        return Components.onTheEventThread(() -> SettingsWindow.part("functions.table", JTable.class).getRowCount());
     }
 
     /** Closes by Escape or by the X, and says whether the window went. */
@@ -2015,12 +2082,12 @@ public class testTheLocomotiveSettingsWindow
             {
                 javax.swing.JRootPane root = window.getRootPane();
 
-                root.getActionForKeyStroke(javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_ESCAPE, 0))
-                    .actionPerformed(new java.awt.event.ActionEvent(root, java.awt.event.ActionEvent.ACTION_PERFORMED, "escape"));
+                root.getActionForKeyStroke(javax.swing.KeyStroke.getKeyStroke(KeyEvent.VK_ESCAPE, 0))
+                    .actionPerformed(new ActionEvent(root, ActionEvent.ACTION_PERFORMED, "escape"));
             }
             else
             {
-                window.dispatchEvent(new java.awt.event.WindowEvent(window, java.awt.event.WindowEvent.WINDOW_CLOSING));
+                window.dispatchEvent(new WindowEvent(window, WindowEvent.WINDOW_CLOSING));
             }
         });
 
@@ -2039,19 +2106,25 @@ public class testTheLocomotiveSettingsWindow
     public void testTheSettingsPictureRevertsToTheStationsPicture() throws Exception
     {
         loc.setImageURL("http://cs/OB-443.png");
-        loc.setLocalImageURL(new java.io.File("OB-443-own.png").toURI().toString());
+        loc.setLocalImageURL(new File("OB-443-own.png").toURI().toString());
 
-        open(0);
+        open(Tab.LOCOMOTIVE);
 
         Component revert = SettingsWindow.part("settings.revert", Component.class);
 
         assertTrue(Components.waitFor(() -> Components.onTheEventThread(revert::isVisible), WAIT),
             "no revert over a picture replaced on this computer");
 
-        Mouse.click(revert);
+        revertThePicture();
+        assertEquals(loc.getImageURL(), "http://cs/OB-443.png", "the Central Station's picture is not back");
+    }
+
+    /** Clicks the revert on the picture, and waits until this computer's icon is gone. */
+    private static void revertThePicture()
+    {
+        Mouse.click(SettingsWindow.part("settings.revert", Component.class));
 
         assertTrue(Components.waitFor(() -> loc.getLocalImageURL() == null, WAIT), "the revert did not clear the icon");
-        assertEquals(loc.getImageURL(), "http://cs/OB-443.png", "the Central Station's picture is not back");
     }
 
     /**
@@ -2062,16 +2135,16 @@ public class testTheLocomotiveSettingsWindow
     @Test
     public void testThePicturesChooserHangsOffTheSettingsWindow() throws Exception
     {
-        open(0);
+        open(Tab.LOCOMOTIVE);
 
         LocomotiveSettingsWindow window = SettingsWindow.showing();
 
         Mouse.click(SettingsWindow.part("settings.wrench", Component.class));
 
-        final java.awt.Window[] owner = new java.awt.Window[1];
-        final javax.swing.JFileChooser chooser = chooserShowing(owner);
+        final Window[] owner = new Window[1];
+        final JFileChooser chooser = chooserShowing(owner);
 
-        Components.run(() -> chooser.cancelSelection());
+        Components.run(chooser::cancelSelection);
 
         assertSame(owner[0], window, "the chooser hangs off " + owner[0] + ", not the settings window");
     }
@@ -2087,7 +2160,7 @@ public class testTheLocomotiveSettingsWindow
     @Test
     public void testThePicturesPillNamesItsSourceAtOnce() throws Exception
     {
-        java.io.File own = pngFile();
+        File own = pngFile();
 
         String station = I18n.t("loc.ui.settingsPictureFromStation");
         String local = I18n.t("loc.ui.settingsPictureLocal");
@@ -2100,7 +2173,7 @@ public class testTheLocomotiveSettingsWindow
         pickPicture(own);
         assertEquals(pillShows(local), local, "setting a picture did not name it a local file at once");
 
-        Mouse.click(SettingsWindow.part("settings.revert", Component.class));
+        revertThePicture();
         assertEquals(pillShows(null), null, "clearing the only picture left the pill up");
 
         // The Central Station's picture, then one of this computer's over it and cleared again
@@ -2118,7 +2191,7 @@ public class testTheLocomotiveSettingsWindow
         openWithoutTheWatch();
         assertEquals(pillShows(local), local, "the window opened again on a pill that is not the picture's");
 
-        Mouse.click(SettingsWindow.part("settings.revert", Component.class));
+        revertThePicture();
         assertEquals(pillShows(station), station, "clearing the local picture did not name the station's at once");
     }
 
@@ -2134,44 +2207,25 @@ public class testTheLocomotiveSettingsWindow
     {
         String station = I18n.t("loc.ui.settingsPictureFromStation");
         String local = I18n.t("loc.ui.settingsPictureLocal");
-        java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
-        java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+        Map<String, CountDownLatch> held = heldPictures("slow");
 
-        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(40, 20, java.awt.image.BufferedImage.TYPE_INT_RGB),
-            "png", png);
-
-        // A station that holds its picture back until told
-        try (support.StandInStation slow = new support.StandInStation((path, n) ->
+        try (StandInStation slow = slowStation(held))
         {
-            try
-            {
-                release.await(2 * WAIT, java.util.concurrent.TimeUnit.MILLISECONDS);
-            }
-            catch (InterruptedException e)
-            {
-                Thread.currentThread().interrupt();
-            }
-
-            return png.toByteArray();
-        }))
-        {
-            loc.setImageURL("http://" + slow.address() + "/MT-924-slow.png");
+            loc.setImageURL(slowPicture(slow, "slow"));
             loc.setLocalImageURL(pngFile().toURI().toString());
-            open(0);
+            open(Tab.LOCOMOTIVE);
             assertEquals(pillShows(local), local, "the local picture is not named");
 
             JLabel picture = SettingsWindow.part("settings.picture", JLabel.class);
             CurrentKeyRow.Pill pill = SettingsWindow.part("settings.pictureSource", CurrentKeyRow.Pill.class);
-            javax.swing.Icon own = Components.onTheEventThread(picture::getIcon);
+            Icon own = Components.onTheEventThread(picture::getIcon);
 
-            Mouse.click(SettingsWindow.part("settings.revert", Component.class));
-            assertTrue(Components.waitFor(() -> loc.getLocalImageURL() == null, WAIT), "the revert did not clear the icon");
+            revertThePicture();
 
             // The window's own look at the locomotive, and what is on screen straight after it
-            LocomotiveSettingsWindow window = SettingsWindow.showing();
             Object[] shown = Components.onTheEventThread(() ->
             {
-                watch(window).getActionListeners()[0].actionPerformed(null);
+                SettingsWindow.tick();
 
                 return new Object[] {picture.getIcon(), pill.isShowing() ? pill.getText() : null};
             });
@@ -2179,13 +2233,13 @@ public class testTheLocomotiveSettingsWindow
             assertSame(shown[0], own, "the local picture left before the station's arrived");
             assertEquals(shown[1], local, "the pill named the station's picture over the local one");
 
-            release.countDown();
+            held.get("slow").countDown();
             assertEquals(pillShows(station), station, "the station's picture arrived without its pill");
             assertNotSame(Components.onTheEventThread(picture::getIcon), own, "the station's picture never replaced it");
         }
         finally
         {
-            release.countDown();
+            letThemAllThrough(held);
         }
     }
 
@@ -2198,10 +2252,10 @@ public class testTheLocomotiveSettingsWindow
     public void testAPictureThatFailsToLoadHasNoPill() throws Exception
     {
         String station = I18n.t("loc.ui.settingsPictureFromStation");
-        java.io.File broken = java.io.File.createTempFile("broken-", ".png");
+        File broken = File.createTempFile("broken-", ".png");
 
         broken.deleteOnExit();
-        java.nio.file.Files.write(broken.toPath(), "not a picture".getBytes(java.nio.charset.StandardCharsets.US_ASCII));
+        Files.write(broken.toPath(), "not a picture".getBytes(StandardCharsets.US_ASCII));
 
         loc.setLocalImageURL(null);
         loc.setImageURL(pngFile().toURI().toString());
@@ -2209,10 +2263,9 @@ public class testTheLocomotiveSettingsWindow
         assertEquals(pillShows(station), station, "precondition: the picture is not named");
 
         JLabel picture = SettingsWindow.part("settings.picture", JLabel.class);
-        LocomotiveSettingsWindow window = SettingsWindow.showing();
 
         loc.setImageURL(broken.toURI().toString());
-        Components.run(() -> watch(window).getActionListeners()[0].actionPerformed(null));
+        SettingsWindow.tick();
 
         assertTrue(Components.waitFor(() -> Components.onTheEventThread(picture::getIcon) == null, WAIT),
             "the picture that fails to load never took the old one's place");
@@ -2234,18 +2287,17 @@ public class testTheLocomotiveSettingsWindow
     {
         String station = I18n.t("loc.ui.settingsPictureFromStation");
         String local = I18n.t("loc.ui.settingsPictureLocal");
-        java.util.Map<String, java.util.concurrent.CountDownLatch> held = heldPictures("a", "b", "c");
+        Map<String, CountDownLatch> held = heldPictures("a", "b", "c");
 
-        try (support.StandInStation slow = slowStation(held))
+        try (StandInStation slow = slowStation(held))
         {
             loc.setLocalImageURL(null);
             loc.setImageURL(slowPicture(slow, "a"));
-            open(0);
+            open(Tab.LOCOMOTIVE);
 
             JLabel picture = SettingsWindow.part("settings.picture", JLabel.class);
             Component crop = SettingsWindow.part("settings.crop", Component.class);
             Component revert = SettingsWindow.part("settings.revert", Component.class);
-            LocomotiveSettingsWindow window = SettingsWindow.showing();
 
             Components.settle();
             assertEquals(marks(crop, revert), "", "marks showed over a picture still on its way");
@@ -2253,22 +2305,21 @@ public class testTheLocomotiveSettingsWindow
             arrives(held, "a", station, crop, revert, "crop");
 
             // A local picture slow to load, as the wrench sets one
-            javax.swing.Icon stations = Components.onTheEventThread(picture::getIcon);
+            Icon stations = Components.onTheEventThread(picture::getIcon);
 
             loc.setLocalImageURL(slowPicture(slow, "b"));
-            look(window);
+            SettingsWindow.tick();
 
             stillUp(picture, stations, marks(crop, revert), "crop", "the revert came before the local picture it clears");
 
             arrives(held, "b", local, crop, revert, "crop revert");
 
             // The revert, with the station's picture now slow: the local one keeps its marks until it is replaced
-            javax.swing.Icon own = Components.onTheEventThread(picture::getIcon);
+            Icon own = Components.onTheEventThread(picture::getIcon);
 
             loc.setImageURL(slowPicture(slow, "c"));
-            Mouse.click(revert);
-            assertTrue(Components.waitFor(() -> loc.getLocalImageURL() == null, WAIT), "the revert did not clear the icon");
-            look(window);
+            revertThePicture();
+            SettingsWindow.tick();
 
             stillUp(picture, own, marks(crop, revert), "crop revert", "the marks changed before the station's picture arrived");
 
@@ -2276,7 +2327,7 @@ public class testTheLocomotiveSettingsWindow
         }
         finally
         {
-            held.values().forEach(java.util.concurrent.CountDownLatch::countDown);
+            letThemAllThrough(held);
         }
     }
 
@@ -2291,99 +2342,88 @@ public class testTheLocomotiveSettingsWindow
     {
         String station = I18n.t("loc.ui.settingsPictureFromStation");
         String local = I18n.t("loc.ui.settingsPictureLocal");
-        String cropTitle = I18n.t("loc.ui.cropTitle");
-        java.util.Map<String, java.util.concurrent.CountDownLatch> held = heldPictures("d");
+        Map<String, CountDownLatch> held = heldPictures("d");
 
-        try (support.StandInStation slow = slowStation(held))
+        try (StandInStation slow = slowStation(held))
         {
             loc.setImageURL(slowPicture(slow, "d"));
             loc.setLocalImageURL(pngFile().toURI().toString());
-            open(0);
+            open(Tab.LOCOMOTIVE);
             assertEquals(pillShows(local), local, "the local picture is not named");
 
             Component crop = SettingsWindow.part("settings.crop", Component.class);
 
-            Mouse.click(SettingsWindow.part("settings.revert", Component.class));
-            assertTrue(Components.waitFor(() -> loc.getLocalImageURL() == null, WAIT), "the revert did not clear the icon");
-            look(SettingsWindow.showing());
+            revertThePicture();
+            SettingsWindow.tick();
             assertTrue(Components.onTheEventThread(crop::isVisible), "precondition: no crop over the local picture");
 
             Mouse.click(crop);
 
             held.get("d").countDown();
             assertEquals(pillShows(station), station, "the station's picture arrived without its pill");
-            assertFalse(Components.waitFor(() -> Components.onTheEventThread(() -> java.util.Arrays.stream(
-                java.awt.Window.getWindows()).anyMatch(w -> w instanceof java.awt.Dialog && w.isShowing()
-                && cropTitle.equals(((java.awt.Dialog) w).getTitle()))), 3000),
+            assertFalse(Components.waitFor(() -> Components.onTheEventThread(() -> cropDialogs().anyMatch(Window::isShowing)), 3000),
                 "the crop clicked before the station's picture arrived opened a crop of it");
         }
         finally
         {
-            held.values().forEach(java.util.concurrent.CountDownLatch::countDown);
+            letThemAllThrough(held);
 
-            Components.run(() ->
-            {
-                for (java.awt.Window w : java.awt.Window.getWindows())
-                {
-                    if (w instanceof java.awt.Dialog && cropTitle.equals(((java.awt.Dialog) w).getTitle())) w.dispose();
-                }
-            });
+            Components.run(() -> cropDialogs().forEach(Window::dispose));
         }
     }
 
-    /** One latch for each picture name, which holds that picture back until it is counted down. */
-    private static java.util.Map<String, java.util.concurrent.CountDownLatch> heldPictures(String... names)
+    private static Stream<Window> cropDialogs()
     {
-        java.util.Map<String, java.util.concurrent.CountDownLatch> held = new java.util.concurrent.ConcurrentHashMap<>();
+        return Arrays.stream(Window.getWindows())
+            .filter(w -> w instanceof Dialog && I18n.t("loc.ui.cropTitle").equals(((Dialog) w).getTitle()));
+    }
 
-        for (String name : names) held.put(name, new java.util.concurrent.CountDownLatch(1));
+    /** One latch for each picture name, which holds that picture back until it is counted down. */
+    private static Map<String, CountDownLatch> heldPictures(String... names)
+    {
+        Map<String, CountDownLatch> held = new ConcurrentHashMap<>();
+
+        for (String name : names) held.put(name, new CountDownLatch(1));
 
         return held;
     }
 
-    /** A station whose pictures each wait for their latch in `held`, by the name `slowPicture` gave them. */
-    private static support.StandInStation slowStation(java.util.Map<String, java.util.concurrent.CountDownLatch> held)
-        throws Exception
+    private static void letThemAllThrough(Map<String, CountDownLatch> held)
     {
-        java.io.ByteArrayOutputStream png = new java.io.ByteArrayOutputStream();
+        held.values().forEach(CountDownLatch::countDown);
+    }
 
-        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(40, 20, java.awt.image.BufferedImage.TYPE_INT_RGB),
-            "png", png);
+    /** A station whose pictures each wait for their latch in `held`, by the name `slowPicture` gave them. */
+    private static StandInStation slowStation(Map<String, CountDownLatch> held) throws Exception
+    {
+        byte[] png = Files.readAllBytes(pngFile().toPath());
 
-        return new support.StandInStation((path, n) ->
+        return new StandInStation((path, n) ->
         {
             String name = path.substring(path.lastIndexOf('-') + 1).replace(".png", "");
-            java.util.concurrent.CountDownLatch release = held.get(name);
+            CountDownLatch release = held.get(name);
 
             try
             {
-                if (release != null) release.await(2 * WAIT, java.util.concurrent.TimeUnit.MILLISECONDS);
+                if (release != null) release.await(2 * WAIT, TimeUnit.MILLISECONDS);
             }
             catch (InterruptedException e)
             {
                 Thread.currentThread().interrupt();
             }
 
-            return png.toByteArray();
+            return png;
         });
     }
 
     /** A picture on the slow station, new to this run so no cache holds it. */
-    private static String slowPicture(support.StandInStation slow, String name)
+    private static String slowPicture(StandInStation slow, String name)
     {
         return "http://" + slow.address() + "/OB-482-" + Long.toString(System.nanoTime(), 36) + "-" + name + ".png";
     }
 
-    /** The window's own look at the locomotive, as its once-a-second watch takes it. */
-    private static void look(LocomotiveSettingsWindow window) throws Exception
-    {
-        javax.swing.Timer watch = watch(window);
-
-        Components.run(() -> watch.getActionListeners()[0].actionPerformed(null));
-    }
-
     /** Lets the named picture through, and asserts that its pill and these marks came with it. */
-    private static void arrives(java.util.Map<String, java.util.concurrent.CountDownLatch> held, String name, String pill,
+    private static void arrives(Map<String, CountDownLatch> held, String name, String pill,
         Component crop, Component revert, String expected) throws Exception
     {
         held.get(name).countDown();
@@ -2393,7 +2433,7 @@ public class testTheLocomotiveSettingsWindow
     }
 
     /** While the next picture is on its way, the one before is still on screen with its marks. */
-    private static void stillUp(JLabel picture, javax.swing.Icon before, String marks, String expected, String message)
+    private static void stillUp(JLabel picture, Icon before, String marks, String expected, String message)
     {
         assertSame(Components.onTheEventThread(picture::getIcon), before, "precondition: the picture left before the next one came");
         assertEquals(marks, expected, message);
@@ -2417,39 +2457,29 @@ public class testTheLocomotiveSettingsWindow
     /** Opens the window on Basic Settings, its watch stopped: what changes then, the action itself changed. */
     private static void openWithoutTheWatch() throws Exception
     {
-        open(0);
-
-        javax.swing.Timer watch = watch(SettingsWindow.showing());
-
-        Components.run(() -> watch.stop());
+        open(Tab.LOCOMOTIVE);
+        SettingsWindow.stopTheWatch();
     }
 
     /** A small picture in a file of its own, gone when the run ends. */
-    private static java.io.File pngFile() throws Exception
+    private static File pngFile() throws Exception
     {
-        java.io.File file = java.io.File.createTempFile("MT-924-", ".png");
+        File file = File.createTempFile("MT-924-", ".png");
 
         file.deleteOnExit();
-        javax.imageio.ImageIO.write(new java.awt.image.BufferedImage(40, 20, java.awt.image.BufferedImage.TYPE_INT_RGB),
-            "png", file);
+        ImageIO.write(new BufferedImage(40, 20, BufferedImage.TYPE_INT_RGB), "png", file);
 
         return file;
-    }
-
-    /** The window's once-a-second look at the locomotive. */
-    private static javax.swing.Timer watch(LocomotiveSettingsWindow window) throws Exception
-    {
-        return (javax.swing.Timer) Reflect.get(LocomotiveSettingsWindow.class, window, "watch");
     }
 
     /** The pill's words once they are these (null: once it is hidden), or what it shows when they never come. */
     private static String pillShows(String expected) throws Exception
     {
         CurrentKeyRow.Pill pill = SettingsWindow.part("settings.pictureSource", CurrentKeyRow.Pill.class);
-        java.util.function.Supplier<String> shown = () -> Components.onTheEventThread(() ->
+        Supplier<String> shown = () -> Components.onTheEventThread(() ->
             pill.isShowing() ? pill.getText() : null);
 
-        Components.waitFor(() -> java.util.Objects.equals(shown.get(), expected), WAIT);
+        Components.waitFor(() -> Objects.equals(shown.get(), expected), WAIT);
 
         return shown.get();
     }
@@ -2468,9 +2498,9 @@ public class testTheLocomotiveSettingsWindow
 
         try
         {
-            for (String lang : support.LanguageFit.BUNDLED)
+            for (String lang : LanguageFit.BUNDLED)
             {
-                I18n.setLocale(new java.util.Locale(lang));
+                I18n.setLocale(new Locale(lang));
 
                 String[] words = {I18n.t("loc.ui.settingsPictureFromStation"), I18n.t("loc.ui.settingsPictureLocal"), null};
                 String first = null;
@@ -2480,7 +2510,7 @@ public class testTheLocomotiveSettingsWindow
                     loc.setImageURL(state == 2 ? null : station);
                     loc.setLocalImageURL(state == 1 ? own : null);
                     SettingsWindow.closeIfOpen();
-                    open(0);
+                    open(Tab.LOCOMOTIVE);
                     assertEquals(pillShows(words[state]), words[state], lang + ": the pill does not name the picture");
 
                     String layout = pictureLayout(lang);
@@ -2493,7 +2523,7 @@ public class testTheLocomotiveSettingsWindow
         }
         finally
         {
-            I18n.setLocale(java.util.Locale.ENGLISH);
+            I18n.setLocale(Locale.ENGLISH);
         }
     }
 
@@ -2504,17 +2534,17 @@ public class testTheLocomotiveSettingsWindow
     private static String pictureLayout(String lang) throws Exception
     {
         LocomotiveSettingsWindow window = SettingsWindow.showing();
-        java.awt.Rectangle[] at = Components.onTheEventThread(() ->
+        Rectangle[] at = Components.onTheEventThread(() ->
         {
-            java.awt.Container pane = window.getContentPane();
+            Container pane = window.getContentPane();
             Component column = Components.named(pane, "settings.pictureColumn", Component.class);
-            java.awt.Container tab = column.getParent();
+            Container tab = column.getParent();
             Component[] parts = {column, Components.named(pane, "settings.picture", Component.class),
                 Components.inside(tab, JLabel.class, l -> I18n.t("loc.ui.settingsLocomotiveIcon").equals(l.getText())),
                 Components.inside(tab, JLabel.class, l -> I18n.t("loc.ui.settingsNameAndAddress").equals(l.getText())),
                 Components.named(pane, "settings.name", Component.class),
                 Components.named(pane, "settings.pictureSource", Component.class)};
-            java.awt.Rectangle[] r = new java.awt.Rectangle[parts.length];
+            Rectangle[] r = new Rectangle[parts.length];
 
             for (int i = 0; i < parts.length; i++)
             {
@@ -2524,7 +2554,7 @@ public class testTheLocomotiveSettingsWindow
             return r;
         });
 
-        java.awt.Rectangle column = at[0], picture = at[1], heading = at[2], level = at[3], name = at[4], pill = at[5];
+        Rectangle column = at[0], picture = at[1], heading = at[2], level = at[3], name = at[4], pill = at[5];
 
         assertEquals(heading.y, level.y, lang + ": the picture's heading is not level with Name and Address");
 
@@ -2540,15 +2570,15 @@ public class testTheLocomotiveSettingsWindow
     }
 
     /** Picks this picture with the wrench's chooser, uncropped. */
-    private static void pickPicture(java.io.File file) throws Exception
+    private static void pickPicture(File file) throws Exception
     {
         Mouse.click(SettingsWindow.part("settings.wrench", Component.class));
 
-        javax.swing.JFileChooser chooser = chooserShowing(new java.awt.Window[1]);
+        JFileChooser chooser = chooserShowing(new Window[1]);
 
         Components.run(() ->
         {
-            Components.inside(chooser, javax.swing.JCheckBox.class).setSelected(false);
+            Components.inside(chooser, JCheckBox.class).setSelected(false);
             chooser.setSelectedFile(file);
             chooser.approveSelection();
         });
@@ -2566,7 +2596,7 @@ public class testTheLocomotiveSettingsWindow
 
         loc.setImageURL(pngFile().toURI().toString());
         loc.setLocalImageURL(null);
-        open(0);
+        open(Tab.LOCOMOTIVE);
         assertEquals(pillShows(station), station, "the station's picture is not named");
 
         LocomotiveSettingsWindow window = SettingsWindow.showing();
@@ -2582,18 +2612,18 @@ public class testTheLocomotiveSettingsWindow
     }
 
     /** The file chooser on screen, once one is, with the window it hangs off in `owner[0]`. */
-    private static javax.swing.JFileChooser chooserShowing(java.awt.Window[] owner) throws Exception
+    private static JFileChooser chooserShowing(Window[] owner) throws Exception
     {
-        final javax.swing.JFileChooser[] chooser = new javax.swing.JFileChooser[1];
+        final JFileChooser[] chooser = new JFileChooser[1];
 
         assertTrue(Components.waitFor(() -> Components.onTheEventThread(() ->
         {
-            for (java.awt.Window w : java.awt.Window.getWindows())
+            for (Window w : Window.getWindows())
             {
-                if (!(w instanceof javax.swing.JDialog) || !w.isShowing()) continue;
+                if (!(w instanceof JDialog) || !w.isShowing()) continue;
 
-                javax.swing.JFileChooser found = Components.inside(((javax.swing.JDialog) w).getContentPane(),
-                    javax.swing.JFileChooser.class);
+                JFileChooser found = Components.inside(((JDialog) w).getContentPane(),
+                    JFileChooser.class);
 
                 if (found != null)
                 {
@@ -2617,32 +2647,18 @@ public class testTheLocomotiveSettingsWindow
         Components.run(() -> SettingsWindow.part("settings.decoder", JComboBox.class).setSelectedItem(type));
     }
 
-    private static Object invoke(java.lang.reflect.Method m, Object on)
-    {
-        try
-        {
-            return m.invoke(on);
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new IllegalStateException(e);
-        }
-    }
-
     /** Opens the window on a tab of the first train. */
-    private static void open(int tab) throws Exception
+    private static void open(Tab tab) throws Exception
     {
         open(loc, tab);
     }
 
     /** Opens the window on a tab of this train. */
-    private static void open(Locomotive which, int tab) throws Exception
+    private static void open(Locomotive which, Tab tab) throws Exception
     {
-        assertTrue(SettingsWindow.open(ui, which, LocomotiveSettingsWindow.Tab.values()[tab], null), "the window did not open");
+        assertTrue(SettingsWindow.open(ui, which, tab, null), "the window did not open");
         assertNotNull(SettingsWindow.awaited(), "the window is not on screen");
     }
-
-
 
     private static void typeArea(String name, String value)
     {
@@ -2656,29 +2672,14 @@ public class testTheLocomotiveSettingsWindow
 
     private static int selectedFunction()
     {
-        return Components.onTheEventThread(() -> SettingsWindow.part("functions.table", javax.swing.JTable.class).getSelectedRow());
+        return Components.onTheEventThread(() -> SettingsWindow.part("functions.table", JTable.class).getSelectedRow());
     }
 
     /** Save refuses: the consist of the first two trains cannot share an address, and the window stays open. */
     private static void refusedOverTheConsist(String notSaid) throws Exception
     {
-        assertEquals(saveAndAnswer(), Arrays.asList(I18n.f("loc.errorLinkSameAddress", NAME, OTHER)), notSaid);
+        assertEquals(SettingsWindow.askedAtSave(), Arrays.asList(I18n.f("loc.errorLinkSameAddress", NAME, OTHER)), notSaid);
         assertNotNull(SettingsWindow.showing(), "the window closed as if saved");
-    }
-
-    /** Presses Save, answers whatever it asks with its first button, and gives what was asked. */
-    private static List<String> saveAndAnswer() throws Exception
-    {
-        try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
-        {
-            Components.press(SettingsWindow.save());
-
-            assertTrue(answering.awaitAsked(1, WAIT), "Save said nothing");
-
-            Components.settle();
-
-            return answering.asked();
-        }
     }
 
     /**
@@ -2695,28 +2696,17 @@ public class testTheLocomotiveSettingsWindow
         {
             fixture.quiet();
 
-            assertEquals(loc.setLinkedLocomotives(java.util.Collections.singletonMap(OTHER, set)), 1,
-                "precondition: the consist was not made");
+            linkOther(set);
 
-            assertTrue(SettingsWindow.open(ui, loc, LocomotiveSettingsWindow.Tab.MULTI_UNIT, null), "the window did not open");
-            assertNotNull(SettingsWindow.awaited(), "the window is not on screen");
+            open(loc, Tab.MULTI_UNIT);
 
-            int shown = Components.onTheEventThread(() ->
-            {
-                javax.swing.JCheckBox member = Components.find(SettingsWindow.showing().getContentPane(),
-                    javax.swing.JCheckBox.class, b -> OTHER.equals(b.getToolTipText()));
-
-                return Components.find(member.getParent(), javax.swing.JSlider.class, s -> true).getValue();
-            });
+            int shown = Components.onTheEventThread(() -> percentOf(member(OTHER)).getValue());
 
             assertEquals(shown, (int) Math.round(set * 100), "a member saved at " + set + " opened as " + shown + "%");
 
             // Another change on the tab, so that Save writes every member from the sliders
             SettingsWindow.tickMember(THIRD);
-            SettingsWindow.press(SettingsWindow.save());
-
-            assertTrue(Components.waitFor(() -> loc.getLinkedLocomotiveNames().containsKey(THIRD), WAIT),
-                "precondition: Save did not make " + THIRD + " a member");
+            saveWithTheMember(THIRD);
             assertEquals(loc.getLinkedLocomotiveNames().get(OTHER), set, 1e-9, "Save changed the multiplier set at " + set);
         }
     }
@@ -2732,22 +2722,19 @@ public class testTheLocomotiveSettingsWindow
     @Test(timeOut = 120000)
     public void testAMemberRenamedWhileTheTabIsOpenStaysInTheMultiUnit() throws Exception
     {
-        assertEquals(loc.setLinkedLocomotives(java.util.Collections.singletonMap(OTHER, 0.5)), 1,
-            "precondition: the consist was not made");
-        open(3);
+        linkOther(0.5);
+        open(Tab.MULTI_UNIT);
 
         String[] lines = model.exportLocsToCSV().split("\r?\n");
         String row = Arrays.stream(lines).filter(l -> l.contains(OTHER)).findFirst().get().replace(OTHER, "LS renamed");
-        java.io.File file = java.io.File.createTempFile("tc-member", ".csv");
+        File file = File.createTempFile("tc-member", ".csv");
 
-        java.nio.file.Files.write(file.toPath(), (lines[0] + "\n" + row + "\n")
-            .getBytes(java.nio.charset.StandardCharsets.UTF_8));
+        Files.write(file.toPath(), (lines[0] + "\n" + row + "\n")
+            .getBytes(StandardCharsets.UTF_8));
 
         try (Answering answering = Answering.start(message -> Answering.pressAt(0)).choosing(file))
         {
-            JMenuItem door = (JMenuItem) MainWindow.part(ui, "importLocsFromCSVMenuItem");
-
-            javax.swing.SwingUtilities.invokeLater(door::doClick);
+            Components.press(MainWindow.part(ui, "importLocsFromCSVMenuItem"));
 
             assertTrue(Components.waitFor(() -> other.getName().equals("LS renamed"), WAIT),
                 "precondition: the import did not rename the member: " + answering.asked());
@@ -2759,16 +2746,12 @@ public class testTheLocomotiveSettingsWindow
             file.delete();
         }
 
-        List<String> shown = Components.onTheEventThread(() -> Components.all(SettingsWindow.showing().getContentPane(),
-            javax.swing.JCheckBox.class, b -> b.isShowing() && b.isSelected()).stream()
-            .map(b -> b.getText() + "/" + b.getToolTipText()).collect(java.util.stream.Collectors.toList()));
-        boolean lit = Components.onTheEventThread(SettingsWindow.save()::isEnabled);
+        List<String> shown = Components.onTheEventThread(() -> boxesShowing(JCheckBox::isSelected).stream()
+            .map(b -> b.getText() + "/" + b.getToolTipText()).collect(Collectors.toList()));
+        boolean lit = SettingsWindow.saveIsLit();
 
         SettingsWindow.tickMember(THIRD);
-        SettingsWindow.press(SettingsWindow.save());
-
-        assertTrue(Components.waitFor(() -> loc.getLinkedLocomotiveNames().containsKey(THIRD), WAIT),
-            "precondition: Save did not make " + THIRD + " a member");
+        saveWithTheMember(THIRD);
         assertEquals(loc.getLinkedLocomotiveNames().get("LS renamed"), 0.5, "the renamed member left the multi-unit: "
             + loc.getLinkedLocomotiveNames());
         assertEquals(shown, Arrays.asList("LS renamed/LS renamed"), "the ticked rows after the import");
@@ -2787,7 +2770,7 @@ public class testTheLocomotiveSettingsWindow
         String name = "LS BR 103 Rheingold 113";
 
         assertTrue(Components.onTheEventThread(() -> model.renameLoc(OTHER, name)), "precondition: not renamed");
-        open(3);
+        open(Tab.MULTI_UNIT);
         SettingsWindow.type("multi.filter", "gold 113");
 
         assertEquals(listed(), Arrays.asList(name), "the rows for the end of a long name");
@@ -2804,9 +2787,8 @@ public class testTheLocomotiveSettingsWindow
     /** The whole names of the rows the Multi-Unit tab shows. */
     private static List<String> listed()
     {
-        return Components.onTheEventThread(() -> Components.all(SettingsWindow.showing().getContentPane(),
-            javax.swing.JCheckBox.class, b -> b.isShowing() && b.getToolTipText() != null).stream()
-            .map(b -> b.getToolTipText()).collect(java.util.stream.Collectors.toList()));
+        return Components.onTheEventThread(() -> boxesShowing(b -> b.getToolTipText() != null).stream()
+            .map(JCheckBox::getToolTipText).collect(Collectors.toList()));
     }
 
     /**
@@ -2818,24 +2800,23 @@ public class testTheLocomotiveSettingsWindow
     @Test(timeOut = 120000)
     public void testAMemberAtTheTypedAddressIsRefusedAfterItsRename() throws Exception
     {
-        assertEquals(loc.setLinkedLocomotives(java.util.Collections.singletonMap(OTHER, 0.5)), 1,
-            "precondition: the consist was not made");
-        open(0);
+        linkOther(0.5);
+        open(Tab.LOCOMOTIVE);
 
         SettingsWindow.type("settings.address", String.valueOf(other.getAddress()));
 
         assertTrue(Components.onTheEventThread(() -> model.renameLoc(OTHER, "LS renamed")), "precondition: not renamed");
-        assertEquals(saveAndAnswer(), Arrays.asList(I18n.f("loc.errorLinkSameAddress", NAME, "LS renamed")),
+        assertEquals(SettingsWindow.askedAtSave(), Arrays.asList(I18n.f("loc.errorLinkSameAddress", NAME, "LS renamed")),
             "Save with no tick changed");
 
         SettingsWindow.tickMember(THIRD);
 
         assertTrue(Components.onTheEventThread(() -> model.renameLoc("LS renamed", "LS elsewhere")), "precondition: not renamed");
-        assertEquals(saveAndAnswer(), Arrays.asList(I18n.f("loc.errorLinkSameAddress", NAME, "LS elsewhere")),
+        assertEquals(SettingsWindow.askedAtSave(), Arrays.asList(I18n.f("loc.errorLinkSameAddress", NAME, "LS elsewhere")),
             "Save with another member ticked");
 
         assertEquals(loc.getAddress(), 3401, "the refused Save wrote the address");
-        assertEquals(loc.getLinkedLocomotiveNames(), java.util.Collections.singletonMap("LS elsewhere", 0.5),
+        assertEquals(loc.getLinkedLocomotiveNames(), Collections.singletonMap("LS elsewhere", 0.5),
             "the refused Save changed the members");
     }
 
@@ -2848,13 +2829,13 @@ public class testTheLocomotiveSettingsWindow
     @Test(timeOut = 120000)
     public void testAMemberDeletedWhileTheTabIsOpenLeavesTheList() throws Exception
     {
-        java.util.Map<String, Double> both = new java.util.HashMap<>();
+        Map<String, Double> both = new HashMap<>();
 
         both.put(OTHER, 0.5);
         both.put(THIRD, 0.8);
 
         assertEquals(loc.setLinkedLocomotives(both), 2, "precondition: the consist was not made");
-        open(3);
+        open(Tab.MULTI_UNIT);
 
         Components.run(() ->
         {
@@ -2863,22 +2844,28 @@ public class testTheLocomotiveSettingsWindow
             SettingsWindow.showing().refresh();
         });
 
-        List<javax.swing.JCheckBox> ticked = Components.all(SettingsWindow.showing().getContentPane(),
-            javax.swing.JCheckBox.class, b -> b.isShowing() && b.isSelected());
+        List<JCheckBox> ticked = boxesShowing(JCheckBox::isSelected);
 
         assertEquals(Components.onTheEventThread(() -> ticked.stream().map(AbstractButton::getText)
-            .collect(java.util.stream.Collectors.toList())), Arrays.asList(THIRD), "the ticked rows");
-        assertFalse(Components.onTheEventThread(SettingsWindow.save()::isEnabled),
-            "Save lit up though nothing was changed in the window");
+            .collect(Collectors.toList())), Arrays.asList(THIRD), "the ticked rows");
+        assertFalse(SettingsWindow.saveIsLit(), "Save lit up though nothing was changed in the window");
 
-        Components.run(() ->
-        {
-            Components.find(ticked.get(0).getParent(), javax.swing.JSlider.class, s -> true).setValue(60);
-        });
+        Components.run(() -> percentOf(ticked.get(0)).setValue(60));
         SettingsWindow.press(SettingsWindow.save());
 
-        assertTrue(Components.waitFor(() -> SettingsWindow.showing() == null, WAIT), "Save did not go through");
-        assertEquals(loc.getLinkedLocomotiveNames(), java.util.Collections.singletonMap(THIRD, 0.6), "the members after Save");
+        assertTrue(SettingsWindow.closes(WAIT), "Save did not go through");
+        assertEquals(loc.getLinkedLocomotiveNames(), Collections.singletonMap(THIRD, 0.6), "the members after Save");
+    }
+
+    /** A multi-unit of the station's own; the claim deletes it. */
+    private static MarklinLocomotive stationHead() throws Exception
+    {
+        String name = "LS station head";
+
+        model.newMFXLocomotive(name, 3410);
+        model.changeLocAddress(name, 3410, Locomotive.decoderType.MULTI_UNIT);
+
+        return (MarklinLocomotive) model.getLocByName(name);
     }
 
     /**
@@ -2890,31 +2877,24 @@ public class testTheLocomotiveSettingsWindow
     @Test(timeOut = 120000)
     public void testAStationMultiUnitShowsAMemberWhoseRenameWasAnsweredNo() throws Exception
     {
-        final String head = "LS station head";
         final String station = "LS station name";
-
-        model.newMFXLocomotive(head, 3410);
-        model.changeLocAddress(head, 3410, MarklinLocomotive.decoderType.MULTI_UNIT);
+        final MarklinLocomotive head = stationHead();
 
         try
         {
-            ((MarklinLocomotive) model.getLocByName(head)).setModelMultiUnitLocomotives(
-                java.util.Collections.singletonMap(station, -0.5));
+            head.setModelMultiUnitLocomotives(
+                Collections.singletonMap(station, -0.5));
             other.setDeclinedStationName(station);
 
-            assertTrue(SettingsWindow.open(ui, model.getLocByName(head), LocomotiveSettingsWindow.Tab.MULTI_UNIT, null),
-                "the window did not open");
+            open(head, Tab.MULTI_UNIT);
 
             List<Boolean> shown = Components.onTheEventThread(() ->
             {
-                javax.swing.JCheckBox member = Components.find(SettingsWindow.showing().getContentPane(),
-                    javax.swing.JCheckBox.class, b -> OTHER.equals(b.getToolTipText()));
-
-                List<javax.swing.JCheckBox> boxes = Components.all(member.getParent(), javax.swing.JCheckBox.class,
-                    b -> true);
+                JCheckBox member = member(OTHER);
+                List<JCheckBox> boxes = Components.all(member.getParent(), JCheckBox.class, b -> true);
 
                 return Arrays.asList(member.isSelected(), boxes.get(1).isSelected(),
-                    Components.find(member.getParent(), javax.swing.JSlider.class, s -> true).getValue() == 50);
+                    percentOf(member).getValue() == 50);
             });
 
             assertEquals(shown, Arrays.asList(true, true, true), "the member opened ticked, reversed and at 50%: "
@@ -2926,7 +2906,7 @@ public class testTheLocomotiveSettingsWindow
 
             fixture.quiet();
 
-            model.deleteLoc(head);
+            model.deleteLoc(head.getName());
         }
     }
 
@@ -2940,23 +2920,18 @@ public class testTheLocomotiveSettingsWindow
     @Test(timeOut = 120000)
     public void testAnEditableListDoesNotTickALocomotiveThatDeclinedAMembersName() throws Exception
     {
-        assertEquals(loc.setLinkedLocomotives(java.util.Collections.singletonMap(OTHER, 0.5)), 1,
-            "precondition: the consist was not made");
+        linkOther(0.5);
         model.newMFXLocomotive("LS elsewhere", 3404);
 
         try
         {
             third.setDeclinedStationName(OTHER);
-            open(3);
+            open(Tab.MULTI_UNIT);
 
-            boolean ticked = Components.onTheEventThread(() -> Components.find(SettingsWindow.showing().getContentPane(),
-                javax.swing.JCheckBox.class, b -> THIRD.equals(b.getToolTipText())).isSelected());
+            boolean ticked = Components.onTheEventThread(() -> member(THIRD).isSelected());
 
             SettingsWindow.tickMember("LS elsewhere");
-            SettingsWindow.press(SettingsWindow.save());
-
-            assertTrue(Components.waitFor(() -> loc.getLinkedLocomotiveNames().containsKey("LS elsewhere"), WAIT),
-                "precondition: Save did not make LS elsewhere a member");
+            saveWithTheMember("LS elsewhere");
             assertEquals(Arrays.asList(ticked, loc.getLinkedLocomotiveNames().containsKey(THIRD)), Arrays.asList(false, false),
                 "a locomotive that declined a member's name [opened ticked, was linked by Save]");
         }
@@ -2975,26 +2950,22 @@ public class testTheLocomotiveSettingsWindow
     @Test(timeOut = 120000)
     public void testAStationMultiUnitShowsTheHolderOfANameOverItsDecliner() throws Exception
     {
-        final String head = "LS station head";
-
-        model.newMFXLocomotive(head, 3410);
-        model.changeLocAddress(head, 3410, MarklinLocomotive.decoderType.MULTI_UNIT);
+        final MarklinLocomotive head = stationHead();
 
         try
         {
             for (MarklinLocomotive[] roles : new MarklinLocomotive[][] { { other, third }, { third, other } })
             {
-                ((MarklinLocomotive) model.getLocByName(head)).setModelMultiUnitLocomotives(
-                    java.util.Collections.singletonMap(roles[0].getName(), 0.5));
+                head.setModelMultiUnitLocomotives(
+                    Collections.singletonMap(roles[0].getName(), 0.5));
                 roles[1].setDeclinedStationName(roles[0].getName());
 
-                assertTrue(SettingsWindow.open(ui, model.getLocByName(head), LocomotiveSettingsWindow.Tab.MULTI_UNIT, null),
-                    "the window did not open");
+                open(head, Tab.MULTI_UNIT);
 
                 List<String> rows = Components.onTheEventThread(() -> Components.all(
-                    SettingsWindow.showing().getContentPane(), javax.swing.JCheckBox.class,
+                    SettingsWindow.showing().getContentPane(), JCheckBox.class,
                     b -> OTHER.equals(b.getToolTipText()) || THIRD.equals(b.getToolTipText())).stream()
-                    .map(b -> b.getToolTipText() + (b.isSelected() ? " ticked" : "")).collect(java.util.stream.Collectors.toList()));
+                    .map(b -> b.getToolTipText() + (b.isSelected() ? " ticked" : "")).collect(Collectors.toList()));
 
                 assertEquals(rows, Arrays.asList(roles[0].getName() + " ticked"), roles[1].getName() + " declined "
                     + roles[0].getName() + "'s name");
@@ -3008,7 +2979,7 @@ public class testTheLocomotiveSettingsWindow
             other.setDeclinedStationName(null);
             third.setDeclinedStationName(null);
             fixture.quiet();
-            model.deleteLoc(head);
+            model.deleteLoc(head.getName());
         }
     }
 }
