@@ -1,5 +1,8 @@
 package support;
 
+import java.util.ArrayList;
+import java.util.List;
+import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.marklin.MarklinControlStation;
 
@@ -53,6 +56,32 @@ public final class TrackPlan
         return this;
     }
 
+    /** Points that are not destinations and have no sensor. */
+    public TrackPlan unsensed(String... names) throws Exception
+    {
+        for (String name : names) layout.createPoint(name, false, null);
+
+        return this;
+    }
+
+    /** Points on the sensor another point is on, each a place of its own. */
+    public TrackPlan onTheSensorOf(String other, boolean destination, String... names) throws Exception
+    {
+        for (String name : names) layout.createPoint(name, destination, layout.getPoint(other).getS88());
+
+        return this;
+    }
+
+    /** Stations that are copies of one square, a block and a sensor between them. */
+    public TrackPlan square(String block, String... copies) throws Exception
+    {
+        String sensor = model.newFeedback(s88++, null).getName();
+
+        for (String copy : copies) layout.createPoint(copy, true, sensor);
+
+        return block(block, copies);
+    }
+
     /** These points made copies of one square. */
     public TrackPlan block(String block, String... names)
     {
@@ -85,6 +114,44 @@ public final class TrackPlan
         layout.getEdge(start, end).setEntrySide(entrySide);
 
         return this;
+    }
+
+    /** An unmeasured rail from each of these points to the next. */
+    public TrackPlan line(String... names) throws Exception
+    {
+        for (int i = 1; i < names.length; i++) rail(names[i - 1], names[i]);
+
+        return this;
+    }
+
+    /** The route through these points in this order, over rails that are laid. */
+    public static List<Edge> path(Layout layout, String... names)
+    {
+        List<Edge> path = new ArrayList<>();
+
+        for (int i = 1; i < names.length; i++) path.add(layout.getEdge(names[i - 1], names[i]));
+
+        return path;
+    }
+
+    /** A route's points in order with this between them, as "A>B>C"; null for no route. */
+    public static String spelled(List<Edge> path, String between)
+    {
+        if (path == null) return null;
+
+        StringBuilder out = new StringBuilder(path.get(0).getStart().getName());
+        for (Edge edge : path) out.append(between).append(edge.getEnd().getName());
+
+        return out.toString();
+    }
+
+    /** The finished railway, simulating its trains by itself and with no pauses. */
+    public Layout simulated() throws Exception
+    {
+        Settle.simulate(layout);
+        layout.setSimulate(true);
+
+        return layout;
     }
 
     public Layout layout()

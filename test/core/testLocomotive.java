@@ -1,35 +1,30 @@
 package core;
 
-import org.traincontrol.base.Locomotive;
-import java.util.Arrays;
 import java.util.HashMap;
-import java.util.List;
 import java.util.Map;
 import java.util.Set;
-import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.marklin.MarklinLocomotive;
-import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
-import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
-import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
 import org.traincontrol.base.Accessory;
+import org.traincontrol.base.Locomotive;
+import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.marklin.MarklinLocomotive;
+import support.TestStation;
+import static org.testng.Assert.*;
 import static org.traincontrol.marklin.MarklinLocomotive.getMaxNumF;
 
-/**
- *
- */
+/** A locomotive's own state and commands, its address and decoder, and the multi-units it heads. */
 public class testLocomotive
 {    
     public static MarklinControlStation model;
     public static MarklinLocomotive l;
     public static MarklinLocomotive l2;
-    public static MarklinLocomotive l3;
-    
-    public testLocomotive()
-    {
-    }
+
+    /** What the class files in the database, by the claims that need it. */
+    private static final String[] FILED = {"Test loc 3", "Test loc 4", "Test loc 5", "Test loc 6", "Test loc 7",
+        "Test loc 8", "Test loc 88", "Test loc 888", "Test loc 9", "Test loc MU", "Test loc child 1", "Test loc child 2",
+        "Test loc child 3"};
 
     /**
      * Test locomotive class functionality
@@ -231,57 +226,22 @@ public class testLocomotive
     @Test
     public void testLocomotiveAddressRanges()
     {  
-        List<Integer> invalidMM2Addresses = Arrays.asList(0, -1, 81, 82, 99, 100);
-        List<Integer> validMM2Addresses = Arrays.asList(1, 2, 50, 79, 80);
-        
-        for (int i : invalidMM2Addresses)
-        {
-            assertEquals(MarklinLocomotive.validateNewAddress(MarklinLocomotive.decoderType.MM2, i), false);
-        }
-        
-        for (int i : validMM2Addresses)
-        {
-            assertEquals(MarklinLocomotive.validateNewAddress(MarklinLocomotive.decoderType.MM2, i), true);
-        }
-        
-        List<Integer> invalidDCCAddresses = Arrays.asList(0, -1, 2049, 2050, 3000);
-        List<Integer> validDCCAddresses = Arrays.asList(1, 2, 50, 79, 80, 1000, 2048, 2047);
-        
-        for (int i : invalidDCCAddresses)
-        {
-            assertEquals(MarklinLocomotive.validateNewAddress(MarklinLocomotive.decoderType.DCC, i), false);
-        }
-        
-        for (int i : validDCCAddresses)
-        {
-            assertEquals(MarklinLocomotive.validateNewAddress(MarklinLocomotive.decoderType.DCC, i), true);
-        }    
-        
-        List<Integer> invalidMFXAddresses = Arrays.asList(0, -1, 100000);
-        List<Integer> validMFXAddresses = Arrays.asList(1, 2, 10, 100, 1000);
-        
-        for (int i : invalidMFXAddresses)
-        {
-            assertEquals(MarklinLocomotive.validateNewAddress(MarklinLocomotive.decoderType.MFX, i), false);
-        }
-        
-        for (int i : validMFXAddresses)
-        {
-            assertEquals(MarklinLocomotive.validateNewAddress(MarklinLocomotive.decoderType.MFX, i), true);
-        } 
-        
-        List<Integer> invalidMUAddresses = Arrays.asList(0, -1, 100000, 5121, 5122);
-        List<Integer> validMUAddresses = Arrays.asList(1, 2, 10, 100, 1000, 5119, 5120);
-        
-        for (int i : invalidMUAddresses)
-        {
-            assertEquals(MarklinLocomotive.validateNewAddress(MarklinLocomotive.decoderType.MULTI_UNIT, i), false);
-        }
-        
-        for (int i : validMUAddresses)
-        {
-            assertEquals(MarklinLocomotive.validateNewAddress(MarklinLocomotive.decoderType.MULTI_UNIT, i), true);
-        } 
+        assertAddresses(MarklinLocomotive.decoderType.MM2, false, 0, -1, 81, 82, 99, 100);
+        assertAddresses(MarklinLocomotive.decoderType.MM2, true, 1, 2, 50, 79, 80);
+
+        assertAddresses(MarklinLocomotive.decoderType.DCC, false, 0, -1, 2049, 2050, 3000);
+        assertAddresses(MarklinLocomotive.decoderType.DCC, true, 1, 2, 50, 79, 80, 1000, 2048, 2047);
+
+        assertAddresses(MarklinLocomotive.decoderType.MFX, false, 0, -1, 100000);
+        assertAddresses(MarklinLocomotive.decoderType.MFX, true, 1, 2, 10, 100, 1000);
+
+        assertAddresses(MarklinLocomotive.decoderType.MULTI_UNIT, false, 0, -1, 100000, 5121, 5122);
+        assertAddresses(MarklinLocomotive.decoderType.MULTI_UNIT, true, 1, 2, 10, 100, 1000, 5119, 5120);
+    }
+
+    private static void assertAddresses(MarklinLocomotive.decoderType decoder, boolean valid, int... addresses)
+    {
+        for (int address : addresses) assertEquals(MarklinLocomotive.validateNewAddress(decoder, address), valid);
     }
     
     /**
@@ -290,26 +250,9 @@ public class testLocomotive
     @Test
     public void testLocomotiveChanges()
     {            
-        l.setAddress(11, MarklinLocomotive.decoderType.DCC);
-        assertEquals(l.getFunctionTriggerTypes().length, getMaxNumF(MarklinLocomotive.decoderType.DCC));
-        assertEquals(l.getFunctionState().length, getMaxNumF(MarklinLocomotive.decoderType.DCC));
-        assertEquals(l.getFunctionTypes().length, getMaxNumF(MarklinLocomotive.decoderType.DCC));
-        assertEquals(l.getAddress(), 11);
-        assertEquals(l.getDecoderType(), MarklinLocomotive.decoderType.DCC);
-        
-        l.setAddress(12, MarklinLocomotive.decoderType.MFX);
-        assertEquals(l.getFunctionTriggerTypes().length, getMaxNumF(MarklinLocomotive.decoderType.MFX));
-        assertEquals(l.getFunctionState().length, getMaxNumF(MarklinLocomotive.decoderType.MFX));
-        assertEquals(l.getFunctionTypes().length, getMaxNumF(MarklinLocomotive.decoderType.MFX));
-        assertEquals(l.getAddress(), 12);
-        assertEquals(l.getDecoderType(), MarklinLocomotive.decoderType.MFX);
-
-        l.setAddress(13, MarklinLocomotive.decoderType.MM2);
-        assertEquals(l.getFunctionTriggerTypes().length, getMaxNumF(MarklinLocomotive.decoderType.MM2));
-        assertEquals(l.getFunctionState().length, getMaxNumF(MarklinLocomotive.decoderType.MM2));
-        assertEquals(l.getFunctionTypes().length, getMaxNumF(MarklinLocomotive.decoderType.MM2));
-        assertEquals(l.getAddress(), 13);
-        assertEquals(l.getDecoderType(), MarklinLocomotive.decoderType.MM2);
+        assertBecomes(11, MarklinLocomotive.decoderType.DCC);
+        assertBecomes(12, MarklinLocomotive.decoderType.MFX);
+        assertBecomes(13, MarklinLocomotive.decoderType.MM2);
         
         l.setAddress(80, MarklinLocomotive.decoderType.MM2);
         assertEquals(l.getAddress(), 80);
@@ -322,6 +265,18 @@ public class testLocomotive
 
         l.rename("Test Loc");
         assertEquals("Test Loc", l.getName());
+    }
+
+    /** Given this address, the locomotive has it, and as many functions as its decoder allows. */
+    private static void assertBecomes(int address, MarklinLocomotive.decoderType decoder)
+    {
+        l.setAddress(address, decoder);
+
+        assertEquals(l.getFunctionTriggerTypes().length, getMaxNumF(decoder));
+        assertEquals(l.getFunctionState().length, getMaxNumF(decoder));
+        assertEquals(l.getFunctionTypes().length, getMaxNumF(decoder));
+        assertEquals(l.getAddress(), address);
+        assertEquals(l.getDecoderType(), decoder);
     }
     
     /**
@@ -371,9 +326,7 @@ public class testLocomotive
         MarklinLocomotive l2 = model.getLocByName("Test loc child 2");
         MarklinLocomotive l3 = model.getLocByName("Test loc child 3");
 
-        Map<String, Double> locList = new HashMap<String, Double>() {{ put(l1.getName(), 1.0); put(l2.getName(), -2.0); put(l3.getName(), 0.8); }};
-        l_mu.preSetLinkedLocomotives(locList);
-        l_mu.setLinkedLocomotives();
+        link(l_mu, speeds(l1, 1.0, l2, -2.0, l3, 0.8));
          
         assertEquals(l_mu.getLinkedLocomotiveNames().size(), 3);
         
@@ -453,18 +406,9 @@ public class testLocomotive
         MarklinLocomotive l888 = model.getLocByName("Test loc 888");
         MarklinLocomotive l9 = model.getLocByName("Test loc 9");
 
-        Map<String, Double> locList = new HashMap<String, Double>() {{ put(l4.getName(), 1.0); put(l6.getName(), -1.1); }};
-        Map<String, Double> locListShorter = new HashMap<String, Double>() {{ put(l4.getName(), 1.2); }};
-        Map<String, Double> locListDupe = new HashMap<String, Double>() {{ put(l4.getName(), 1.2); put(l4.getName(), 1.3); }};
-        Map<String, Double> locListInvalidRange = new HashMap<String, Double>() {{ put(l4.getName(), 1.2); put(l6.getName(), 2.1); }};
-        Map<String, Double> locListInvalidRange2 = new HashMap<String, Double>() {{ put(l4.getName(), 1.2); put(l6.getName(), 0.0); }};
-        Map<String, Double> locListInvalidRange3 = new HashMap<String, Double>() {{ put(l4.getName(), 1.2); put(l6.getName(), -2.1); }};
-
-        Map<String, Double> locList2 = new HashMap<String, Double>() {{ put(l3.getName(), 1.0); put(l5.getName(), 1.0); }};
-        Map<String, Double> locList3 = new HashMap<String, Double>() {{ put(l7.getName(), -1.0); }};
-
-        Map<String, Double> locList88 = new HashMap<String, Double>() {{ put(l88.getName(), -1.0); }};
-        Map<String, Double> locList888 = new HashMap<String, Double>() {{ put(l88.getName(), -1.0); put(l888.getName(), -1.0); }};
+        Map<String, Double> locList = speeds(l4, 1.0, l6, -1.1);
+        Map<String, Double> locList2 = speeds(l3, 1.0, l5, 1.0);
+        Map<String, Double> locList888 = speeds(l88, -1.0, l888, -1.0);
 
         // Normal process of assigning a multi unit
         assertTrue(l3.getLinkedLocomotiveNames().isEmpty());
@@ -479,35 +423,24 @@ public class testLocomotive
         assertEquals(l3.getLinkedLocomotiveNames().get(l6.getName()), -1.1);
         
         // Trim the list
-        l3.preSetLinkedLocomotives(locListShorter);
-        l3.setLinkedLocomotives();
+        link(l3, speeds(l4, 1.2));
         assertEquals(l3.getLinkedLocomotiveNames().get(l4.getName()), 1.2);
         assertEquals(l3.getLinkedLocomotiveNames().size(), 1);
         
         // Attempt to add a duplicate
-        l3.preSetLinkedLocomotives(locListDupe);
-        l3.setLinkedLocomotives();
+        link(l3, speeds(l4, 1.2, l4, 1.3));
         assertEquals(l3.getLinkedLocomotiveNames().size(), 1);
         
         // Attempt to add invalid addresses
-        l3.preSetLinkedLocomotives(locListInvalidRange);
-        l3.setLinkedLocomotives();
-        assertEquals(l3.getLinkedLocomotiveNames().get(l4.getName()), 1.2);
-        assertEquals(l3.getLinkedLocomotiveNames().size(), 1);
-        
-        l3.preSetLinkedLocomotives(locListInvalidRange2);
-        l3.setLinkedLocomotives();
-        assertEquals(l3.getLinkedLocomotiveNames().get(l4.getName()), 1.2);
-        assertEquals(l3.getLinkedLocomotiveNames().size(), 1);
-        
-        l3.preSetLinkedLocomotives(locListInvalidRange3);
-        l3.setLinkedLocomotives();
-        assertEquals(l3.getLinkedLocomotiveNames().get(l4.getName()), 1.2);
-        assertEquals(l3.getLinkedLocomotiveNames().size(), 1);
+        for (double outOfRange : new double[] {2.1, 0.0, -2.1})
+        {
+            link(l3, speeds(l4, 1.2, l6, outOfRange));
+            assertEquals(l3.getLinkedLocomotiveNames().get(l4.getName()), 1.2);
+            assertEquals(l3.getLinkedLocomotiveNames().size(), 1);
+        }
 
         // Expand the list
-        l3.preSetLinkedLocomotives(locList);
-        l3.setLinkedLocomotives();
+        link(l3, locList);
         assertEquals(l3.getLinkedLocomotiveNames().get(l4.getName()), 1.0);
         assertEquals(l3.getLinkedLocomotiveNames().get(l6.getName()), -1.1);
         assertEquals(l3.getLinkedLocomotiveNames().size(), 2);
@@ -515,19 +448,11 @@ public class testLocomotive
         // Changing the address should re-validate the state
         
         // No change - address does not conflict
-        try
-        {
-            model.changeLocAddress(l4.getName(), l3.getAddress() - 10, l3.getDecoderType());
-        }
-        catch (Exception e) {}
+        changeAddressIfAllowed(l4, l3.getAddress() - 10, l3.getDecoderType());
         assertEquals(l3.getLinkedLocomotiveNames().size(), 2);
         
         // Should be removed - address does conflict
-        try
-        {
-            model.changeLocAddress(l4.getName(), l3.getAddress(), l3.getDecoderType());
-        }
-        catch (Exception e) {}
+        changeAddressIfAllowed(l4, l3.getAddress(), l3.getDecoderType());
         assertEquals(l3.getLinkedLocomotiveNames().size(), 1);
                 
         // Cannot add an existing multi-unit or itself
@@ -539,55 +464,71 @@ public class testLocomotive
 
         // Cannot add multi-unit as part of the chain
         assertTrue(l4.getLinkedLocomotiveNames().isEmpty());
-        l4.preSetLinkedLocomotives(locList3);
+        l4.preSetLinkedLocomotives(speeds(l7, -1.0));
         assertTrue(l4.getLinkedLocomotiveNames().isEmpty());
         
         // Cannot add to a multi-unit defined in the Central station
-        l7.preSetLinkedLocomotives(locList2);
-        l7.setLinkedLocomotives();
+        link(l7, locList2);
         assertTrue(l7.getLinkedLocomotiveNames().isEmpty());
 
         // Cannot change the decoder type to MU if there are linked locomotives
         assertEquals(l3.getDecoderType(), MarklinLocomotive.decoderType.MM2);
 
-        try
-        {
-            model.changeLocAddress(l3.getName(), 0, MarklinLocomotive.decoderType.MULTI_UNIT);
-        }
-        catch (Exception e) {}
+        changeAddressIfAllowed(l3, 0, MarklinLocomotive.decoderType.MULTI_UNIT);
         
         assertEquals(l3.getDecoderType(), MarklinLocomotive.decoderType.MM2);
         
         // Cannot add loc with same address
-        l8.preSetLinkedLocomotives(locList88);
+        l8.preSetLinkedLocomotives(speeds(l88, -1.0));
         assertTrue(l8.getLinkedLocomotiveNames().isEmpty());
 
         l8.setLinkedLocomotives();
         assertTrue(l8.getLinkedLocomotiveNames().isEmpty());
         
         // Cannot have two children with the same address
-        l9.preSetLinkedLocomotives(locList888);
-        l9.setLinkedLocomotives();
+        link(l9, locList888);
         assertEquals(l9.getLinkedLocomotiveNames().size(), 1);
         
         // Change address to match one of the child locomotives
-        try
-        {
-            model.changeLocAddress("Test loc 88", 73, MarklinLocomotive.decoderType.DCC);
-        }
-        catch (Exception e) {}
+        changeAddressIfAllowed(l88, 73, MarklinLocomotive.decoderType.DCC);
         
-        l9.preSetLinkedLocomotives(locList888);
-        l9.setLinkedLocomotives();
+        link(l9, locList888);
         assertEquals(l9.getLinkedLocomotiveNames().size(), 2);
         
+        changeAddressIfAllowed(l88, 75, MarklinLocomotive.decoderType.DCC);
+        assertEquals(l9.getLinkedLocomotiveNames().size(), 1);
+    }
+
+    /** Locomotives by name with the factor each runs at in a multi-unit: a locomotive, its factor, and so on. */
+    private static Map<String, Double> speeds(Object... locomotivesAndFactors)
+    {
+        Map<String, Double> speeds = new HashMap<>();
+
+        for (int i = 0; i < locomotivesAndFactors.length; i += 2)
+        {
+            speeds.put(((MarklinLocomotive) locomotivesAndFactors[i]).getName(), (Double) locomotivesAndFactors[i + 1]);
+        }
+
+        return speeds;
+    }
+
+    /** Asks for a multi-unit of these; what is not allowed is left out. */
+    private static void link(MarklinLocomotive head, Map<String, Double> speeds)
+    {
+        head.preSetLinkedLocomotives(speeds);
+        head.setLinkedLocomotives();
+    }
+
+    /** The claim is what the multi-units hold afterwards, whether or not the change was refused. */
+    private static void changeAddressIfAllowed(MarklinLocomotive loc, int address, MarklinLocomotive.decoderType decoder)
+    {
         try
         {
-            model.changeLocAddress("Test loc 88", 75, MarklinLocomotive.decoderType.DCC);
+            model.changeLocAddress(loc.getName(), address, decoder);
         }
-        catch (Exception e) {}
-        
-        assertEquals(l9.getLinkedLocomotiveNames().size(), 1);
+        catch (Exception refused)
+        {
+        }
     }
     
     /**
@@ -678,7 +619,7 @@ public class testLocomotive
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        testLocomotive.model = support.TestStation.simulatedInDebug();
+        testLocomotive.model = TestStation.simulatedInDebug();
         model.stop();
         
         l = new MarklinLocomotive(model, 80, MarklinLocomotive.decoderType.MM2, "Test Loc",
@@ -731,39 +672,14 @@ public class testLocomotive
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        if (model != null) model.deleteLoc("Test loc 3");
-        if (model != null) model.deleteLoc("Test loc 4");
-        if (model != null) model.deleteLoc("Test loc 5");
-        if (model != null) model.deleteLoc("Test loc 6");
-        if (model != null) model.deleteLoc("Test loc 7");
-        if (model != null) model.deleteLoc("Test loc 8");
-        if (model != null) model.deleteLoc("Test loc 88");
-        if (model != null) model.deleteLoc("Test loc 888");
-        if (model != null) model.deleteLoc("Test loc 9");
+        if (model != null)
+        {
+            for (String name : FILED) model.deleteLoc(name);
+        }
 
-        if (model != null) model.deleteLoc("Test loc MU");
-        if (model != null) model.deleteLoc("Test loc child 1");
-        if (model != null) model.deleteLoc("Test loc child 2");
-
-        // testMultiUnitCommands creates "Test loc child 3" (:720) and nothing ever deleted it -
-        // left in the restored DB image for whatever ran next in this JVM.
-        if (model != null) model.deleteLoc("Test loc child 3");
-
-        // testLocomotiveConstructor (:41) and testMultiUnitCommands (:359) both set this true
-        // with no restore.  Left true, testAutoLayoutRace.testWaitingForPowerGivesUp can have its GO
-        // echoed back by the simulated-packet branch and waitForPowerState(true, 400) return true - a
-        // false failure/pass in a class that never touched this flag itself.
+        // Two claims here set it.  Left true, testAutoLayoutRace.testWaitingForPowerGivesUp could have its GO echoed
+        // back and waitForPowerState(true, 400) return true, in a class that never touched the flag itself.
         MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;
-    }
-
-    @BeforeMethod
-    public void setUpMethod() throws Exception
-    {
-    }
-
-    @AfterMethod
-    public void tearDownMethod() throws Exception
-    {
     }
 
     /**
@@ -937,16 +853,16 @@ public class testLocomotive
     @Test
     public void testAnAddressWithOneLocomotiveIsNotReportedFree() throws Exception
     {
-        java.util.Map<Integer, java.util.Set<org.traincontrol.base.Locomotive>> all =
+        Map<Integer, Set<Locomotive>> all =
             model.getLocAddresses();
 
-        java.util.Map<Integer, java.util.Set<org.traincontrol.base.Locomotive>> duplicates =
+        Map<Integer, Set<Locomotive>> duplicates =
             model.getDuplicateLocAddresses();
 
         Integer single = null;
         Integer doubled = null;
 
-        for (java.util.Map.Entry<Integer, java.util.Set<org.traincontrol.base.Locomotive>> entry
+        for (Map.Entry<Integer, Set<Locomotive>> entry
                 : all.entrySet())
         {
             if (entry.getValue().size() == 1 && single == null)

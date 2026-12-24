@@ -1,16 +1,37 @@
 package core;
 
+import java.awt.MediaTracker;
+import java.lang.reflect.Constructor;
+import java.util.Arrays;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
-import static org.testng.Assert.*;
+import java.util.ResourceBundle;
+import java.util.Set;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import javax.swing.ImageIcon;
+import javax.swing.JLabel;
+import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
+import org.testng.annotations.BeforeMethod;
+import org.testng.annotations.DataProvider;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.LayoutExplanations;
 import org.traincontrol.automation.Point;
+import org.traincontrol.automationui.StationIndex;
+import org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus;
 import org.traincontrol.gui.autonomy.DestinationTable;
+import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.marklin.MarklinFeedback;
 import org.traincontrol.marklin.MarklinLocomotive;
+import org.traincontrol.util.I18n;
 import support.Reflect;
+import support.TestStation;
+import support.TrackPlan;
+import static org.testng.Assert.*;
 
 /**
  * Why a train is not moving, said in words.
@@ -29,11 +50,42 @@ public class testWhyStuck
 {
     private static MarklinControlStation model;
 
+    private boolean reversibleWas;
+    private Integer lengthWas;
+
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        model = support.TestStation.simulatedInDebug();
+        model = TestStation.simulatedInDebug();
         model.stop();
+    }
+
+    /** The train every claim asks about, from the real database: reversible and of no length unless a claim says not. */
+    private static MarklinLocomotive train()
+    {
+        return model.getLocByName(model.getLocList().get(0));
+    }
+
+    @BeforeMethod
+    public void aReversibleTrainOfNoLength()
+    {
+        reversibleWas = train().isReversible();
+        lengthWas = train().getTrainLength();
+
+        train().setReversible(true);
+        train().setTrainLength(0);
+    }
+
+    @AfterMethod(alwaysRun = true)
+    public void putTheTrainBack()
+    {
+        train().setReversible(reversibleWas);
+        train().setTrainLength(lengthWas == null ? 0 : lengthWas);
+    }
+
+    private static void standAt(Layout layout, String station)
+    {
+        assertTrue(layout.moveLocomotive(train().getName(), station, false), "could not stand the train at " + station);
     }
 
     /**
@@ -46,63 +98,27 @@ public class testWhyStuck
     {
         Layout layout = aHeadshunt(3100, "WSH_A", "WSH_R", "WSH_B");
 
-        MarklinLocomotive loc = model.getLocByName(model.getLocList().get(0));
+        standAt(layout, "WSH_A");
 
-        boolean reversibleWas = loc.isReversible();
-        Integer lengthWas = loc.getTrainLength();
+        boolean offered = layout.getPossiblePaths(train(), true).stream()
+            .anyMatch(path -> "WSH_B".equals(path.get(path.size() - 1).getEnd().getName()));
 
-        try
-        {
-            loc.setReversible(true);
-            loc.setTrainLength(0);
+        assertTrue(offered, "precondition: the right-click menu does not offer WSH_B through the headshunt, so the"
+            + " Manual answer has nothing to agree with");
+        assertNotNull(layout.explainDestinations(train()).get("WSH_B"),
+            "precondition: autonomy would choose WSH_B through a reversing square, so the tiers do not differ here");
 
-            assertTrue(layout.moveLocomotive(loc.getName(), "WSH_A", false), "could not stand the train at WSH_A");
-
-            boolean offered = false;
-
-            for (java.util.List<org.traincontrol.automation.Edge> path : layout.getPossiblePaths(loc, true))
-            {
-                if ("WSH_B".equals(path.get(path.size() - 1).getEnd().getName())) offered = true;
-            }
-
-            assertTrue(offered, "precondition: the right-click menu does not offer WSH_B through the headshunt, so the"
-                + " Manual answer has nothing to agree with");
-
-            assertNotNull(layout.explainDestinations(loc).get("WSH_B"),
-                "precondition: autonomy would choose WSH_B through a reversing square, so the tiers do not differ here");
-
-            String byHand = layout.explainDestinations(loc, true).get("WSH_B");
-
-            assertNull(byHand, "the right-click menu offers WSH_B and Why Not Moving? on Manual says it cannot be sent there:"
-                + " '" + byHand + "' - the headshunt is autonomy's rule, not a hand-driven send's");
-        }
-        finally
-        {
-            loc.setReversible(reversibleWas);
-            loc.setTrainLength(lengthWas == null ? 0 : lengthWas);
-        }
+        String byHand = layout.explainDestinations(train(), true).get("WSH_B");
+        assertNull(byHand, "the right-click menu offers WSH_B and Why Not Moving? on Manual says it cannot be sent there:"
+            + " '" + byHand + "' - the headshunt is autonomy's rule, not a hand-driven send's");
     }
 
     /** A -> R -> B, R a reversing square, nothing measured, on sensors of their own numbered from `sensors`. */
     private static Layout aHeadshunt(int sensors, String... names) throws Exception
     {
-        Layout layout = new Layout(model);
-
+        Layout layout = TrackPlan.on(model, sensors).stations(names).line(names).layout();
         layout.setDefaultLocSpeed(30);
-
-        for (int i = 0; i < names.length; i++)
-        {
-            MarklinFeedback sensor = model.newFeedback(sensors + i, null);
-
-            model.setFeedbackState(sensor.getName(), false);
-
-            layout.createPoint(names[i], true, sensor.getName());
-        }
-
         layout.getPoint(names[1]).setReversing(true);
-
-        layout.createEdge(names[0], names[1]);
-        layout.createEdge(names[1], names[2]);
 
         return layout;
     }
@@ -132,10 +148,10 @@ public class testWhyStuck
         // The rows' own width, read without whatever comes before their table
         String rows = html.substring(html.lastIndexOf("<table", html.indexOf("<th")));
 
-        int whole = new javax.swing.JLabel("<html>" + html + "</html>").getPreferredSize().width;
-        int alone = new javax.swing.JLabel("<html>" + rows + "</html>").getPreferredSize().width;
+        int whole = new JLabel("<html>" + html + "</html>").getPreferredSize().width;
+        int alone = new JLabel("<html>" + rows + "</html>").getPreferredSize().width;
 
-        assertTrue(whole <= Math.max(alone, 2 * org.traincontrol.gui.util.TooltipText.TOOLTIP_WIDTH),
+        assertTrue(whole <= Math.max(alone, 2 * TooltipText.TOOLTIP_WIDTH),
             "autonomy's refusal makes the answer " + whole + " pixels wide, where its table is " + alone + ": " + html);
     }
 
@@ -150,7 +166,7 @@ public class testWhyStuck
     {
         Layout layout = aHeadshunt(3300, "WRH_A", "WRH_R", "WRH_B");
 
-        String note = org.traincontrol.util.I18n.t("autolayout.ui.whyReturnHomeOnly");
+        String note = I18n.t("autolayout.ui.whyReturnHomeOnly");
 
         String elsewhere = reasonAt(answerAt(layout, "WRH_A", null), "WRH_B", DestinationTable.Status.BY_HAND);
 
@@ -178,36 +194,18 @@ public class testWhyStuck
     }
 
     /**
-     * Both tiers' answer for the first locomotive standing at `start`, reversible and of no length, at home on `home`
-     * where that is not null, each copy filed under its own name.
+     * Both tiers' answer for the train standing at `start`, at home on `home` where that is not null, each copy filed
+     * under its own name.
      */
     private static DestinationTable answerAt(Layout layout, String start, String home) throws Exception
     {
-        MarklinLocomotive loc = model.getLocByName(model.getLocList().get(0));
+        standAt(layout, start);
+        if (home != null) layout.setHomeLocomotive(home, train().getName());
 
-        boolean reversibleWas = loc.isReversible();
-        Integer lengthWas = loc.getTrainLength();
+        DestinationTable table = new DestinationTable(layout, train());
+        for (String point : table.points()) table.file(point, point, "", point);
 
-        try
-        {
-            loc.setReversible(true);
-            loc.setTrainLength(0);
-
-            assertTrue(layout.moveLocomotive(loc.getName(), start, false), "could not stand the train at " + start);
-
-            if (home != null) layout.setHomeLocomotive(home, loc.getName());
-
-            DestinationTable table = new DestinationTable(layout, loc);
-
-            for (String point : table.points()) table.file(point, point, "", point);
-
-            return table;
-        }
-        finally
-        {
-            loc.setReversible(reversibleWas);
-            loc.setTrainLength(lengthWas == null ? 0 : lengthWas);
-        }
+        return table;
     }
 
     /**
@@ -218,14 +216,14 @@ public class testWhyStuck
     @Test
     public void testAStationItCanGoToIsNotListedAsOneItCannot() throws Exception
     {
-        java.lang.reflect.Constructor<Layout.Destinations> make =
-            Layout.Destinations.class.getDeclaredConstructor(Map.class, java.util.Set.class);
+        Constructor<Layout.Destinations> make =
+            Layout.Destinations.class.getDeclaredConstructor(Map.class, Set.class);
 
         make.setAccessible(true);
 
         for (boolean reachableFirst : new boolean[] {true, false})
         {
-            Map<String, String> reasons = new java.util.LinkedHashMap<>();
+            Map<String, String> reasons = new LinkedHashMap<>();
 
             if (reachableFirst) reasons.put("Ashby_W", null);
 
@@ -236,11 +234,11 @@ public class testWhyStuck
             if (!reachableFirst) reasons.put("Ashby_W", null);
 
             Layout.Destinations destinations =
-                make.newInstance(reasons, new java.util.HashSet<>(java.util.Arrays.asList("Siding")));
+                make.newInstance(reasons, new HashSet<>(Arrays.asList("Siding")));
 
-            java.util.Set<String> canGo = new java.util.TreeSet<>();
-            Map<String, String> choosable = new java.util.TreeMap<>();
-            Map<String, String> neverChosen = new java.util.TreeMap<>();
+            Set<String> canGo = new TreeSet<>();
+            Map<String, String> choosable = new TreeMap<>();
+            Map<String, String> neverChosen = new TreeMap<>();
 
             for (String point : reasons.keySet())
             {
@@ -249,10 +247,10 @@ public class testWhyStuck
 
             String order = reachableFirst ? "with the reachable copy first" : "with the reachable copy last";
 
-            assertEquals(canGo, new java.util.TreeSet<>(java.util.Arrays.asList("Ashby")), order);
-            assertEquals(choosable.keySet(), new java.util.TreeSet<>(java.util.Arrays.asList("Thornbury")),
+            assertEquals(canGo, new TreeSet<>(Arrays.asList("Ashby")), order);
+            assertEquals(choosable.keySet(), new TreeSet<>(Arrays.asList("Thornbury")),
                 "Ashby can be gone to by one copy and is listed as one autonomy cannot go to right now, " + order);
-            assertEquals(neverChosen.keySet(), new java.util.TreeSet<>(java.util.Arrays.asList("Siding")), order);
+            assertEquals(neverChosen.keySet(), new TreeSet<>(Arrays.asList("Siding")), order);
         }
     }
 
@@ -264,7 +262,7 @@ public class testWhyStuck
     {
         Layout layout = twoStations("WS2");
 
-        MarklinLocomotive loc = model.getLocByName(model.getLocList().get(0));
+        MarklinLocomotive loc = train();
 
         layout.moveLocomotive(loc.getName(), "WS2_A", false);
 
@@ -274,7 +272,7 @@ public class testWhyStuck
 
         assertNotNull(reason, "a switched-off station is not available");
 
-        assertEquals(reason, org.traincontrol.util.I18n.t("autolayout.why.inactive"),
+        assertEquals(reason, I18n.t("autolayout.why.inactive"),
             "the reason for a switched-off station must be that it is switched off, not a generic "
             + "refusal - got: " + reason);
     }
@@ -287,13 +285,11 @@ public class testWhyStuck
     {
         Layout layout = twoStations("WS3");
 
-        MarklinLocomotive loc = model.getLocByName(model.getLocList().get(0));
+        MarklinLocomotive loc = train();
 
         layout.moveLocomotive(loc.getName(), "WS3_A", false);
 
-        java.util.Set<org.traincontrol.base.Locomotive> excluded = new java.util.HashSet<>();
-        excluded.add(loc);
-        layout.getPoint("WS3_B").setExcludedLocs(excluded);
+        layout.getPoint("WS3_B").setExcludedLocs(new HashSet<>(Arrays.asList(loc)));
 
         String reason = layout.explainDestinations(loc).get("WS3_B");
 
@@ -314,56 +310,39 @@ public class testWhyStuck
     {
         Layout layout = twoStations("WSX");
 
-        MarklinLocomotive loc = model.getLocByName(model.getLocList().get(0));
+        MarklinLocomotive loc = train();
+        standAt(layout, "WSX_A");
 
-        boolean reversibleWas = loc.isReversible();
-        Integer lengthWas = loc.getTrainLength();
+        Point b = layout.getPoint("WSX_B");
 
-        try
-        {
-            loc.setReversible(true);
-            loc.setTrainLength(0);
+        assertTrue(layout.isOfferableToOperator(b, loc), "precondition: the menu does not offer WSX_B with nothing set");
+        assertNull(layout.explainDestinations(loc, true).get("WSX_B"),
+            "control: with nothing set, Why Not Moving? on Manual has a reason against WSX_B");
 
-            assertTrue(layout.moveLocomotive(loc.getName(), "WSX_A", false), "could not stand the train at WSX_A");
+        // A STATION THAT EXCLUDES THE TRAIN.
+        b.setExcludedLocs(new HashSet<>(Arrays.asList(loc)));
 
-            Point b = layout.getPoint("WSX_B");
+        assertFalse(layout.isOfferableToOperator(b, loc), "precondition: the menu offers a station that excludes the train");
 
-            assertTrue(layout.isOfferableToOperator(b, loc), "precondition: the menu does not offer WSX_B with nothing set");
-            assertNull(layout.explainDestinations(loc, true).get("WSX_B"),
-                "control: with nothing set, Why Not Moving? on Manual has a reason against WSX_B");
+        String excludedWhy = layout.explainDestinations(loc, true).get("WSX_B");
 
-            // A STATION THAT EXCLUDES THE TRAIN.
-            java.util.Set<org.traincontrol.base.Locomotive> excluded = new java.util.HashSet<>();
-            excluded.add(loc);
-            b.setExcludedLocs(excluded);
+        assertNotNull(excludedWhy,
+            "WSX_B excludes " + loc.getName() + " and the menu does not offer it, yet Why Not Moving? on Manual lists it"
+            + " as somewhere to go (AMR-B2)");
+        assertTrue(excludedWhy.contains(loc.getName()), "the reason does not name the excluded train: " + excludedWhy);
 
-            assertFalse(layout.isOfferableToOperator(b, loc), "precondition: the menu offers a station that excludes the train");
+        b.setExcludedLocs(new HashSet<>());
 
-            String excludedWhy = layout.explainDestinations(loc, true).get("WSX_B");
+        // A TERMINUS A TRAIN THAT CANNOT REVERSE WOULD BE STRANDED AT (OB-205).
+        loc.setReversible(false);
+        b.setTerminus(true);
 
-            assertNotNull(excludedWhy,
-                "WSX_B excludes " + loc.getName() + " and the menu does not offer it, yet Why Not Moving? on Manual lists it"
-                + " as somewhere to go (AMR-B2)");
-            assertTrue(excludedWhy.contains(loc.getName()), "the reason does not name the excluded train: " + excludedWhy);
+        assertFalse(layout.isOfferableToOperator(b, loc),
+            "precondition: the menu offers an ordinary terminus to a train that cannot reverse");
 
-            b.setExcludedLocs(new java.util.HashSet<org.traincontrol.base.Locomotive>());
-
-            // A TERMINUS A TRAIN THAT CANNOT REVERSE WOULD BE STRANDED AT (OB-205).
-            loc.setReversible(false);
-            b.setTerminus(true);
-
-            assertFalse(layout.isOfferableToOperator(b, loc),
-                "precondition: the menu offers an ordinary terminus to a train that cannot reverse");
-
-            assertNotNull(layout.explainDestinations(loc, true).get("WSX_B"),
-                "WSX_B is a terminus autonomy may choose, " + loc.getName() + " cannot reverse and the menu does not offer"
-                + " it, yet Why Not Moving? on Manual lists it as somewhere to go (AMR-B2, OB-205)");
-        }
-        finally
-        {
-            loc.setReversible(reversibleWas);
-            loc.setTrainLength(lengthWas == null ? 0 : lengthWas);
-        }
+        assertNotNull(layout.explainDestinations(loc, true).get("WSX_B"),
+            "WSX_B is a terminus autonomy may choose, " + loc.getName() + " cannot reverse and the menu does not offer"
+            + " it, yet Why Not Moving? on Manual lists it as somewhere to go (AMR-B2, OB-205)");
     }
 
     /**
@@ -374,34 +353,21 @@ public class testWhyStuck
     {
         Layout layout = twoStations("WSM");
 
-        MarklinLocomotive loc = model.getLocByName(model.getLocList().get(0));
+        MarklinLocomotive loc = train();
+        standAt(layout, "WSM_A");
 
-        Integer lengthWas = loc.getTrainLength();
+        Point b = layout.getPoint("WSM_B");
+        b.setExcludedLocs(new HashSet<>(Arrays.asList(loc)));
 
-        try
-        {
-            assertTrue(layout.moveLocomotive(loc.getName(), "WSM_A", false), "could not stand the train at WSM_A");
+        // AND too short for it, which is the combination that answered the wrong one.
+        loc.setTrainLength(9);
+        b.setMaxTrainLength(1);
 
-            Point b = layout.getPoint("WSM_B");
+        String reason = layout.explainDestinations(loc, true).get("WSM_B");
 
-            java.util.Set<org.traincontrol.base.Locomotive> excluded = new java.util.HashSet<>();
-            excluded.add(loc);
-            b.setExcludedLocs(excluded);
-
-            // AND too short for it, which is the combination that answered the wrong one.
-            loc.setTrainLength(9);
-            b.setMaxTrainLength(1);
-
-            String reason = layout.explainDestinations(loc, true).get("WSM_B");
-
-            assertEquals(reason, org.traincontrol.util.I18n.f("autolayout.why.excluded", loc.getName()),
-                "WSM_B excludes " + loc.getName() + ", so the right-click menu does not offer it at all - and Why Not"
-                + " Moving? on Manual answers about its length instead.  Adam: the menu's reason (AMV-C5).  Got: " + reason);
-        }
-        finally
-        {
-            loc.setTrainLength(lengthWas == null ? 0 : lengthWas);
-        }
+        assertEquals(reason, I18n.f("autolayout.why.excluded", loc.getName()),
+            "WSM_B excludes " + loc.getName() + ", so the right-click menu does not offer it at all - and Why Not"
+            + " Moving? on Manual answers about its length instead.  Adam: the menu's reason (AMV-C5).  Got: " + reason);
     }
 
     /**
@@ -414,28 +380,15 @@ public class testWhyStuck
     {
         Layout layout = twoStations("WSN");
 
-        MarklinLocomotive loc = model.getLocByName(model.getLocList().get(0));
+        standAt(layout, "WSN_A");
 
-        Integer lengthWas = loc.getTrainLength();
+        Point b = layout.getPoint("WSN_B");
+        b.setMaxTrainLength(3);
+        train().setTrainLength(null);
 
-        try
-        {
-            assertTrue(layout.moveLocomotive(loc.getName(), "WSN_A", false), "could not stand the train at WSN_A");
-
-            Point b = layout.getPoint("WSN_B");
-
-            b.setMaxTrainLength(3);
-
-            loc.setTrainLength(null);
-
-            assertTrue(b.validateTrainLength(loc),
-                "a train with no length recorded was judged against a stated limit of 3 - nothing is known about it, which"
-                + " every other reader of the length treats as fitting (AMR-C1)");
-        }
-        finally
-        {
-            loc.setTrainLength(lengthWas == null ? 0 : lengthWas);
-        }
+        assertTrue(b.validateTrainLength(train()),
+            "a train with no length recorded was judged against a stated limit of 3 - nothing is known about it, which"
+            + " every other reader of the length treats as fitting (AMR-C1)");
     }
 
     /**
@@ -447,25 +400,10 @@ public class testWhyStuck
     @Test
     public void testNoTrackAtAllIsADifferentAnswerFromBusy() throws Exception
     {
-        Layout layout = new Layout(model);
-
-        MarklinFeedback a = model.newFeedback(61, null);
-        MarklinFeedback b = model.newFeedback(62, null);
-        MarklinFeedback island = model.newFeedback(63, null);
-
-        for (MarklinFeedback fb : new MarklinFeedback[]{a, b, island})
-        {
-            model.setFeedbackState(fb.getName(), false);
-        }
-
-        layout.createPoint("WS4_A", true, a.getName());
-        layout.createPoint("WS4_B", true, b.getName());
-        layout.createPoint("WS4_Island", true, island.getName());
-
         // A and B are joined; the island is joined to nothing
-        layout.createEdge("WS4_A", "WS4_B");
+        Layout layout = TrackPlan.on(model, 61).stations("WS4_A", "WS4_B", "WS4_Island").rail("WS4_A", "WS4_B").layout();
 
-        MarklinLocomotive loc = model.getLocByName(model.getLocList().get(0));
+        MarklinLocomotive loc = train();
 
         layout.moveLocomotive(loc.getName(), "WS4_A", false);
 
@@ -477,7 +415,7 @@ public class testWhyStuck
         assertTrue(why.containsKey("WS4_B"), "B was not listed at all");
         assertNull(why.get("WS4_B"), "B is joined to A and free, so it must come back available");
 
-        assertEquals(why.get("WS4_Island"), org.traincontrol.util.I18n.t("autolayout.why.noRoute"),
+        assertEquals(why.get("WS4_Island"), I18n.t("autolayout.why.noRoute"),
             "a station with no track leading to it must say so - reporting it as blocked would send "
             + "the user looking for a train that is not there.  Got: " + why.get("WS4_Island"));
     }
@@ -490,11 +428,11 @@ public class testWhyStuck
     {
         Layout layout = twoStations("WS5");
 
-        MarklinLocomotive loc = model.getLocByName(model.getLocList().get(0));
+        MarklinLocomotive loc = train();
 
         layout.moveLocomotive(loc.getName(), "WS5_A", false);
 
-        java.util.Map<String, String> why = layout.explainDestinations(loc);
+        Map<String, String> why = layout.explainDestinations(loc);
 
         assertTrue(why.containsKey("WS5_B"),
             "B was not listed at all, so the null below would have passed for the wrong reason");
@@ -515,11 +453,11 @@ public class testWhyStuck
     {
         Layout layout = twoStations("WS6");
 
-        MarklinLocomotive loc = model.getLocByName(model.getLocList().get(0));
+        MarklinLocomotive loc = train();
 
         // Deliberately not placed
         assertEquals(layout.explainCannotStart(loc),
-            org.traincontrol.util.I18n.t("autolayout.why.notOnGraph"),
+            I18n.t("autolayout.why.notOnGraph"),
             "a locomotive that is not on the railway must be told that, rather than being given a "
             + "list of stations it cannot reach");
 
@@ -536,25 +474,10 @@ public class testWhyStuck
     @Test
     public void testPlainTrackIsNotListed() throws Exception
     {
-        Layout layout = new Layout(model);
+        Layout layout = TrackPlan.on(model, 64).stations("WS7_A", "WS7_B").plain("WS7_Middle")
+            .line("WS7_A", "WS7_Middle", "WS7_B").layout();
 
-        MarklinFeedback a = model.newFeedback(64, null);
-        MarklinFeedback middle = model.newFeedback(65, null);
-        MarklinFeedback b = model.newFeedback(66, null);
-
-        for (MarklinFeedback fb : new MarklinFeedback[]{a, middle, b})
-        {
-            model.setFeedbackState(fb.getName(), false);
-        }
-
-        layout.createPoint("WS7_A", true, a.getName());
-        layout.createPoint("WS7_Middle", false, middle.getName());
-        layout.createPoint("WS7_B", true, b.getName());
-
-        layout.createEdge("WS7_A", "WS7_Middle");
-        layout.createEdge("WS7_Middle", "WS7_B");
-
-        MarklinLocomotive loc = model.getLocByName(model.getLocList().get(0));
+        MarklinLocomotive loc = train();
 
         layout.moveLocomotive(loc.getName(), "WS7_A", false);
 
@@ -577,7 +500,7 @@ public class testWhyStuck
     {
         Layout layout = twoStations("WS9");
 
-        MarklinLocomotive loc = model.getLocByName(model.getLocList().get(0));
+        MarklinLocomotive loc = train();
         MarklinLocomotive other = model.getLocByName(model.getLocList().get(1));
 
         layout.moveLocomotive(loc.getName(), "WS9_A", false);
@@ -593,10 +516,35 @@ public class testWhyStuck
 
         String reason = layout.explainDestinations(loc).get("WS9_B");
 
-        assertEquals(reason, org.traincontrol.util.I18n.t("autolayout.why.notAutoDestination"),
+        assertEquals(reason, I18n.t("autolayout.why.notAutoDestination"),
             "the reason given for a barred station is that it is busy rather than that it is barred. "
             + "The train standing there will leave; the bar will not, so 'occupied' sends the user to "
             + "wait for something that changes nothing.  Got: " + reason);
+    }
+
+    /** What can be wrong with a station, one thing a row. */
+    @DataProvider(name = "faults")
+    public static Object[][] faults()
+    {
+        return new Object[][]
+        {
+            {"nothing wrong with it", (Fault) end -> { }},
+            {"switched off", (Fault) end -> end.setActive(false)},
+            {"a parking berth, spelled the modern way", (Fault) end -> end.setAutoDestination(false)},
+            {"a reversing station", (Fault) end -> end.setReversing(true)},
+            {"a terminus this train cannot back into", (Fault) end ->
+            {
+                end.setTerminus(true);
+                train().setReversible(false);
+            }},
+            {"excluding this locomotive", (Fault) end -> end.setExcludedLocs(new HashSet<>(Arrays.asList(train())))},
+        };
+    }
+
+    /** Sets one thing on a station. */
+    private interface Fault
+    {
+        void on(Point end) throws Exception;
     }
 
     /**
@@ -608,107 +556,27 @@ public class testWhyStuck
      * MUTATION: dropping any limb from either side fails this - each case is barred for exactly one reason, and the
      * clean case pins the other direction.
      */
-    @Test
-    public void testTheDashAgreesWithTheRule() throws Exception
+    @Test(dataProvider = "faults")
+    public void testTheDashAgreesWithTheRule(String what, Fault fault) throws Exception
     {
         Layout layout = twoStations("WS11");
+        layout.moveLocomotive(train().getName(), "WS11_A", false);
 
-        MarklinLocomotive loc = model.getLocByName(model.getLocList().get(0));
+        Point end = layout.getPoint("WS11_B");
+        fault.on(end);
 
-        layout.moveLocomotive(loc.getName(), "WS11_A", false);
+        Object rule = Reflect.call(LayoutExplanations.class, layout.explanations(), "barredFromAutonomy", end, train());
+        Object dash = Reflect.call(AutonomyLocomotiveStatus.class, null, "notChosenByAutonomy", end, train());
 
-        final org.traincontrol.automation.Point end = layout.getPoint("WS11_B");
+        boolean barred = rule != null;
+        boolean marked = " -".equals(dash);
 
-        java.lang.reflect.Method dash = Reflect.method(org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus.class,
-            "notChosenByAutonomy", org.traincontrol.automation.Point.class, org.traincontrol.base.Locomotive.class);
-
-        java.lang.reflect.Method rule = Reflect.method(org.traincontrol.automation.LayoutExplanations.class,
-            "barredFromAutonomy", org.traincontrol.automation.Point.class, org.traincontrol.base.Locomotive.class);
-
-        // Each case names itself, sets ONE thing, and puts it back.
-        java.util.LinkedHashMap<String, Runnable[]> cases = new java.util.LinkedHashMap<>();
-
-        cases.put("nothing wrong with it", new Runnable[]{() -> { }, () -> { }});
-
-        cases.put("switched off", new Runnable[]{
-            () -> end.setActive(false), () -> end.setActive(true)});
-
-        cases.put("a parking berth, spelled the modern way", new Runnable[]{
-            () -> end.setAutoDestination(false), () -> end.setAutoDestination(true)});
-
-        cases.put("a reversing station", new Runnable[]{
-            () -> quietly(() -> end.setReversing(true)),
-            () -> quietly(() -> end.setReversing(false))});
-
-        cases.put("a terminus this train cannot back into", new Runnable[]{
-            () -> { quietly(() -> end.setTerminus(true)); loc.setReversible(false); },
-            () -> { quietly(() -> end.setTerminus(false)); loc.setReversible(true); }});
-
-        cases.put("excluding this locomotive", new Runnable[]{
-            () -> end.setExcludedLocs(new java.util.HashSet<>(java.util.Arrays.asList(loc))),
-            () -> end.setExcludedLocs(new java.util.HashSet<>())});
-
-        boolean wasReversible = loc.isReversible();
-
-        loc.setReversible(true);
-
-        try
-        {
-            for (java.util.Map.Entry<String, Runnable[]> each : cases.entrySet())
-            {
-                each.getValue()[0].run();
-
-                try
-                {
-                    boolean barred = rule.invoke(layout.explanations(), end, loc) != null;
-                    boolean marked = " -".equals(dash.invoke(null, end, loc));
-
-                    assertEquals(marked, barred,
-                        "the run list and the model disagree about a station that is " + each.getKey()
-                        + ": the model says autonomy " + (barred ? "will never" : "may")
-                        + " choose it, the dash says autonomy " + (marked ? "will never" : "may")
-                        + " choose it. The dash is a deliberate copy of that rule and a copy that has"
-                        + " lost a limb offers a berth autonomy has already ruled out (MON-B1)");
-                }
-                finally
-                {
-                    each.getValue()[1].run();
-                }
-            }
-        }
-        finally
-        {
-            loc.setReversible(wasReversible);
-        }
-    }
-
-    /**
-     * Runs something that declares a checked exception, failing the test if it throws (`setReversing` and
-     * `setTerminus` declare `Exception`, which a `Runnable` cannot carry).
-     *
-     * @param body what to run
-     */
-    private static void quietly(ThrowingBody body)
-    {
-        try
-        {
-            body.run();
-        }
-        catch (Exception failed)
-        {
-            throw new RuntimeException(failed);
-        }
-    }
-
-    /**
-     * A body that may throw, for `quietly`.
-     */
-    private interface ThrowingBody
-    {
-        /**
-         * @throws Exception whatever the body throws
-         */
-        void run() throws Exception;
+        assertEquals(marked, barred,
+            "the run list and the model disagree about a station that is " + what
+            + ": the model says autonomy " + (barred ? "will never" : "may")
+            + " choose it, the dash says autonomy " + (marked ? "will never" : "may")
+            + " choose it. The dash is a deliberate copy of that rule and a copy that has"
+            + " lost a limb offers a berth autonomy has already ruled out (MON-B1)");
     }
 
     /**
@@ -720,7 +588,7 @@ public class testWhyStuck
     {
         Layout layout = twoStations("WS10");
 
-        MarklinLocomotive loc = model.getLocByName(model.getLocList().get(0));
+        MarklinLocomotive loc = train();
         MarklinLocomotive other = model.getLocByName(model.getLocList().get(1));
 
         layout.moveLocomotive(loc.getName(), "WS10_A", false);
@@ -745,7 +613,7 @@ public class testWhyStuck
     @Test
     public void testACopyThatReachesNoStationSaysSo() throws Exception
     {
-        MarklinLocomotive loc = model.getLocByName(model.getLocList().get(0));
+        MarklinLocomotive loc = train();
 
         // THE OTHER COPY REACHES A STATION: eastbound runs into a siding and stops; westbound reaches WS9 Far.
         Layout turnable = platformWithASiding("WS9", true);
@@ -755,7 +623,7 @@ public class testWhyStuck
         assertNotNull(turnable.explainCannotStart(loc), "a train on the copy of WS9 Platform that reaches no station"
             + " autonomy may choose is given no reason of its own - Why Not Moving? lists the stations' reasons (OB-299)");
 
-        assertEquals(turnable.explainCannotStart(loc), org.traincontrol.util.I18n.f("autolayout.why.startReachesNoStation",
+        assertEquals(turnable.explainCannotStart(loc), I18n.f("autolayout.why.startReachesNoStation",
             "WS9 Platform"), "a train on the copy of WS9 Platform that reaches no station autonomy may choose is not told"
             + " so - Why Not Moving? lists the stations' reasons, not the copy's (OB-299)");
 
@@ -772,22 +640,22 @@ public class testWhyStuck
 
         stranded.moveLocomotive(loc.getName(), "WS10 Platform (eastbound)", false);
 
-        assertEquals(stranded.explainCannotStart(loc), org.traincontrol.util.I18n.f(
+        assertEquals(stranded.explainCannotStart(loc), I18n.f(
             "autolayout.why.startReachesNoStationEitherWay", "WS10 Platform",
-            org.traincontrol.util.I18n.t("autosetup.ui.menuAutoDestination"),
-            org.traincontrol.util.I18n.t("autosetup.ui.menuArrivalsGroup")), "a train on a square where neither copy"
+            I18n.t("autosetup.ui.menuAutoDestination"),
+            I18n.t("autosetup.ui.menuArrivalsGroup")), "a train on a square where neither copy"
             + " reaches a station autonomy may choose is told to turn around, which would not help (OB-299)");
 
         // AND THE SIDE A TRAIN WOULD ARRIVE ON, WITH ITS EXCEPTION.  At a station trains pass through, a closed side
         // keeps it out of reach and switching it on is no remedy; where every train turns around, opening it is the
         // terminus error that refuses the whole setup.  The sentence does not know which station is meant, so it names
         // the side with the exception.
-        assertTrue(stranded.explainCannotStart(loc).contains(org.traincontrol.util.I18n.t("autosetup.ui.menuArrivalsGroup")),
+        assertTrue(stranded.explainCannotStart(loc).contains(I18n.t("autosetup.ui.menuArrivalsGroup")),
             "the either-way sentence gives only remedies already true of a station reached across a closed side (RLU4-C4,"
             + " RLU2-C10): " + stranded.explainCannotStart(loc));
 
         // The exception in the words, read from the English bundle: no placeholder carries it.
-        assertTrue(java.util.ResourceBundle.getBundle("org.traincontrol.resources.messages", java.util.Locale.ROOT)
+        assertTrue(ResourceBundle.getBundle("org.traincontrol.resources.messages", Locale.ROOT)
             .getString("autolayout.why.startReachesNoStationEitherWay").contains("not where every train turns around"),
             "the either-way sentence sends the operator to open a side under Trains May Arrive... without GUI4-C3's"
             + " exception - at a station every train turns around at, that makes the setup refuse to load (RLU3-C1)");
@@ -802,7 +670,7 @@ public class testWhyStuck
     @Test
     public void testTurningRoundIsOfferedOnlyOntoACopyATrainMayStartFrom() throws Exception
     {
-        MarklinLocomotive loc = model.getLocByName(model.getLocList().get(0));
+        MarklinLocomotive loc = train();
 
         Layout layout = platformWithASiding("WS11", true);
 
@@ -812,7 +680,7 @@ public class testWhyStuck
         layout.moveLocomotive(loc.getName(), "WS11 Platform (eastbound)", false);
 
         // NOT "WHICHEVER WAY": the other way does reach a station; autonomy only starts no train there.
-        assertEquals(layout.explainCannotStart(loc), org.traincontrol.util.I18n.f(
+        assertEquals(layout.explainCannotStart(loc), I18n.f(
             "autolayout.why.startReachesNoStationOtherWayRefused", "WS11 Platform"), "a train on the copy of WS11 Platform"
             + " that reaches no station is told to turn around onto a copy that is switched off (RLA-C5), or told no station"
             + " can be reached whichever way it faces, where the other way reaches one (RLU3-C2)");
@@ -820,7 +688,7 @@ public class testWhyStuck
         // CONTROL: switched on, the other copy is one to turn around onto.
         layout.getPoint("WS11 Platform (westbound)").setActive(true);
 
-        assertEquals(layout.explainCannotStart(loc), org.traincontrol.util.I18n.f("autolayout.why.startReachesNoStation",
+        assertEquals(layout.explainCannotStart(loc), I18n.f("autolayout.why.startReachesNoStation",
             "WS11 Platform"), "CONTROL: with the other copy switched on, turning around is not offered");
     }
 
@@ -833,7 +701,7 @@ public class testWhyStuck
     @Test
     public void testTurningRoundIsNotOfferedOntoACopyThatIsNoStation() throws Exception
     {
-        MarklinLocomotive loc = model.getLocByName(model.getLocList().get(0));
+        MarklinLocomotive loc = train();
 
         Layout layout = platformWithASiding("WS12", true, false);
 
@@ -844,9 +712,9 @@ public class testWhyStuck
 
         // NOT "WHICHEVER WAY": the other way reaches WS12 Far; trains may only not arrive facing it.  Its
         // remedy is that copy's own - open that side, then turn around - where not every train turns there.
-        assertEquals(layout.explainCannotStart(loc), org.traincontrol.util.I18n.f(
+        assertEquals(layout.explainCannotStart(loc), I18n.f(
             "autolayout.why.startReachesNoStationOtherWayBarred", "WS12 Platform",
-            org.traincontrol.util.I18n.t("autosetup.ui.menuArrivalsGroup")), "a train on the copy of WS12 Platform that"
+            I18n.t("autosetup.ui.menuArrivalsGroup")), "a train on the copy of WS12 Platform that"
             + " reaches no station is told to turn around onto a copy trains may not arrive at (RLA-C5), or told no station"
             + " can be reached whichever way it faces, where the other way reaches WS12 Far (RLU3-C2)");
     }
@@ -862,7 +730,7 @@ public class testWhyStuck
     @Test
     public void testOpeningASideIsNotOfferedWhereEveryTrainTurns() throws Exception
     {
-        MarklinLocomotive loc = model.getLocByName(model.getLocList().get(0));
+        MarklinLocomotive loc = train();
 
         Layout layout = platformWithASiding("WS13", true, false);
 
@@ -883,11 +751,11 @@ public class testWhyStuck
 
         String said = layout.explainCannotStart(loc);
 
-        assertEquals(said, org.traincontrol.util.I18n.f("autolayout.why.startReachesNoStationOtherWayBarredMustTurn",
+        assertEquals(said, I18n.f("autolayout.why.startReachesNoStationOtherWayBarredMustTurn",
             "WS13 Platform"), "a train at a square every train turns around at, whose other way reaches a station only"
             + " across a closed side, is not told the side is closed, or is told to open it (RLU4-C6, RLU4-C7)");
 
-        assertFalse(said.contains(org.traincontrol.util.I18n.t("autosetup.ui.menuArrivalsGroup")), "a train at a square"
+        assertFalse(said.contains(I18n.t("autosetup.ui.menuArrivalsGroup")), "a train at a square"
             + " every train turns around at is told to open a side under Trains May Arrive..., which makes the setup refuse to"
             + " load (GUI4-C3): " + said);
     }
@@ -908,30 +776,14 @@ public class testWhyStuck
     private static Layout platformWithASiding(String prefix, boolean westReachesAStation, boolean westIsAStation)
         throws Exception
     {
-        Layout layout = new Layout(model);
+        String east = prefix + " Platform (eastbound)", west = prefix + " Platform (westbound)";
+        TrackPlan plan = TrackPlan.on(model, 3301).square(prefix + "-P", east, west);
 
-        int base = westReachesAStation ? 3301 : 3311;
+        if (westReachesAStation) plan.stations(prefix + " Far").rail(west, prefix + " Far");
+        else plan.plain(prefix + " Other Siding").rail(west, prefix + " Other Siding");
 
-        MarklinFeedback platform = model.newFeedback(base, null);
-        MarklinFeedback siding = model.newFeedback(base + 1, null);
-        MarklinFeedback beyond = model.newFeedback(base + 2, null);
-
-        for (MarklinFeedback fb : new MarklinFeedback[] {platform, siding, beyond})
-        {
-            model.setFeedbackState(fb.getName(), false);
-        }
-
-        layout.createPoint(prefix + " Platform (eastbound)", true, platform.getName());
-        layout.createPoint(prefix + " Platform (westbound)", westIsAStation, platform.getName());
-
-        layout.getPoint(prefix + " Platform (eastbound)").setBlock(prefix + "-P");
-        layout.getPoint(prefix + " Platform (westbound)").setBlock(prefix + "-P");
-
-        layout.createPoint(prefix + " Siding", false, siding.getName());
-        layout.createEdge(prefix + " Platform (eastbound)", prefix + " Siding");
-
-        layout.createPoint(prefix + (westReachesAStation ? " Far" : " Other Siding"), westReachesAStation, beyond.getName());
-        layout.createEdge(prefix + " Platform (westbound)", prefix + (westReachesAStation ? " Far" : " Other Siding"));
+        Layout layout = plan.plain(prefix + " Siding").rail(east, prefix + " Siding").layout();
+        layout.getPoint(west).setDestination(westIsAStation);
 
         return layout;
     }
@@ -941,21 +793,8 @@ public class testWhyStuck
      */
     private static Layout twoStations(String prefix) throws Exception
     {
-        Layout layout = new Layout(model);
-
-        MarklinFeedback a = model.newFeedback(51, null);
-        MarklinFeedback b = model.newFeedback(52, null);
-
-        model.setFeedbackState(a.getName(), false);
-        model.setFeedbackState(b.getName(), false);
-
-        layout.createPoint(prefix + "_A", true, a.getName());
-        layout.createPoint(prefix + "_B", true, b.getName());
-
-        layout.createEdge(prefix + "_A", prefix + "_B");
-        layout.createEdge(prefix + "_B", prefix + "_A");
-
-        return layout;
+        return TrackPlan.on(model, 51).stations(prefix + "_A", prefix + "_B")
+            .line(prefix + "_A", prefix + "_B", prefix + "_A").layout();
     }
 
     /**
@@ -968,8 +807,8 @@ public class testWhyStuck
     {
         // EMPTY is the index with no builder behind it, the degraded case the fallback exists for: every answer comes
         // from the name itself.
-        org.traincontrol.automationui.StationIndex index =
-            org.traincontrol.automationui.StationIndex.EMPTY;
+        StationIndex index =
+            StationIndex.EMPTY;
 
         assertEquals(index.describe(new Point("BottomMainA (northbound)", false, null)),
             "BottomMainA",
@@ -994,13 +833,10 @@ public class testWhyStuck
     @Test
     public void testTheWhyMarkLoads() throws Exception
     {
-        java.lang.reflect.Method markFor = Reflect.method(org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus.class,
-            "markFor", boolean.class, boolean.class);
-
-        javax.swing.ImageIcon info = (javax.swing.ImageIcon) markFor.invoke(null, false, true);
+        ImageIcon info = Reflect.call(AutonomyLocomotiveStatus.class, null, "markFor", false, true);
 
         assertNotNull(info, "a card with a reason to hover for has no (i): resources/info.gif was not found");
-        assertEquals(info.getImageLoadStatus(), java.awt.MediaTracker.COMPLETE, "the (i) did not load");
+        assertEquals(info.getImageLoadStatus(), MediaTracker.COMPLETE, "the (i) did not load");
         assertTrue(info.getIconWidth() > 0, "the (i) is empty");
     }
 }

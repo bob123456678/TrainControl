@@ -1,23 +1,46 @@
 package regression;
 
+import java.lang.management.ManagementFactory;
+import java.lang.management.MonitorInfo;
+import java.lang.management.ThreadInfo;
+import java.lang.management.ThreadMXBean;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedList;
 import java.util.List;
-import org.traincontrol.automation.Edge;
-import java.util.Arrays;
-import static org.testng.Assert.*;
+import java.util.Map;
+import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Consumer;
+import org.json.JSONArray;
 import org.testng.annotations.AfterClass;
+import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
+import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
+import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
-import org.traincontrol.automation.RunControl;
 import org.traincontrol.automation.PathLocks;
 import org.traincontrol.automation.Point;
+import org.traincontrol.automation.RunControl;
+import org.traincontrol.automation.StandingTrains;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.udp.CS2Message;
 import support.Reflect;
+import support.Settle;
+import support.TestStation;
+import support.TrackPlan;
+import support.Trips;
+import static org.testng.Assert.*;
 import static support.Fixtures.underTurkish;
 
 /**
@@ -38,10 +61,19 @@ public class testBothProtectingSignalsAreThrown
     private static MarklinAccessory near;
     private static MarklinAccessory far;
 
+    private static final Accessory.accessorySetting RED = Accessory.accessorySetting.RED;
+    private static final Accessory.accessorySetting GREEN = Accessory.accessorySetting.GREEN;
+
+    /** The way the first train faced as the claim began */
+    private Locomotive.locDirection facing;
+
+    /** What each train did at a route start before `readAtRouteStart` */
+    private final Map<Locomotive, Consumer<Locomotive>> startsBefore = new HashMap<>();
+
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        model = support.TestStation.simulatedInDebug();
+        model = TestStation.simulatedInDebug();
 
         near = model.getAccessoryByAddress(NEAR, Accessory.accessoryDecoderType.MM2);
         far = model.getAccessoryByAddress(FAR, Accessory.accessoryDecoderType.MM2);
@@ -53,12 +85,67 @@ public class testBothProtectingSignalsAreThrown
     @AfterClass(alwaysRun = true)
     public static void tearDownClass()
     {
-        // Left as found.  These are rows in the operator's own accessory database, and a test that
-        // leaves two signals thrown has changed what his railway believes about itself.
-        if (near != null) near.setState(Accessory.accessorySetting.GREEN);
-        if (far != null) far.setState(Accessory.accessorySetting.GREEN);
-
         if (model != null) model.stop();
+    }
+
+    @BeforeMethod
+    public void noteTheTrain()
+    {
+        facing = train(0).getDirection();
+    }
+
+    /** The signals and the trains are rows in the operator's own database, so each claim leaves them as it found them. */
+    @AfterMethod
+    public void leaveAsFound()
+    {
+        for (Map.Entry<Locomotive, Consumer<Locomotive>> start : startsBefore.entrySet())
+        {
+            start.getKey().setCallback(Layout.CB_ROUTE_START, start.getValue());
+        }
+
+        startsBefore.clear();
+
+        if (train(0).getDirection() != facing) train(0).setDirection(facing);
+
+        near.setState(GREEN);
+        far.setState(GREEN);
+    }
+
+    /** One of the station's locomotives, by its place in the list. */
+    private static Locomotive train(int place)
+    {
+        return model.getLocByName(model.getLocList().get(place));
+    }
+
+    /** A thread that cannot keep the program open, not started yet. */
+    private static Thread daemon(String name, Runnable work)
+    {
+        Thread thread = new Thread(work, name);
+        thread.setDaemon(true);
+
+        return thread;
+    }
+
+    private static String aspect(MarklinAccessory signal)
+    {
+        return signal.isSwitched() ? "RED" : "GREEN";
+    }
+
+    /** The railway this configuration describes, which has to read as valid. */
+    private static Layout read(String json) throws Exception
+    {
+        Layout layout = Layout.fromJSON(json, model);
+
+        assertTrue(layout.isValid(), "the layout is invalid: " + Layout.getLastError());
+
+        return layout;
+    }
+
+    /** Sends the train by hand along these points, to the end. */
+    private static void dispatch(Layout layout, Locomotive train, String... points)
+    {
+        assertTrue(layout.executePath(TrackPlan.path(layout, points), train, 30, null),
+            "the dispatch did not complete, so nothing below tests anything");
     }
 
     /** Occupied: both red.  Empty again: both green. */
@@ -75,10 +162,10 @@ public class testBothProtectingSignalsAreThrown
             "the platform did not come back protected by both signals, so anything below this would "
             + "be testing the wrong thing");
 
-        near.setState(Accessory.accessorySetting.GREEN);
-        far.setState(Accessory.accessorySetting.GREEN);
+        near.setState(GREEN);
+        far.setState(GREEN);
 
-        Locomotive loc = model.getLocByName(model.getLocList().get(0));
+        Locomotive loc = train(0);
 
         assertNotNull(loc, "no locomotive to stand on the platform");
 
@@ -112,11 +199,9 @@ public class testBothProtectingSignalsAreThrown
     @Test
     public void testDeletingALocomotiveTakesItOffThePointItStandsOn() throws Exception
     {
-        Layout layout = Layout.fromJSON(twoSignalLayout(), model);
+        Layout layout = read(twoSignalLayout());
 
-        assertTrue(layout.isValid(), "the layout is invalid: " + Layout.getLastError());
-
-        Locomotive standing = model.getLocByName(model.getLocList().get(0));
+        Locomotive standing = train(0);
 
         assertNotNull(standing, "no locomotive to stand on the platform");
 
@@ -148,23 +233,16 @@ public class testBothProtectingSignalsAreThrown
     @Test
     public void testProtectionReassertsAfterSomethingElseMovesTheSignal() throws Exception
     {
-        clearFeedbacks("47423", "47424", "47425", "47426");
-
-        Layout layout = instantLayout();
-
-        layout.createPoint("MP A", true, "47423");
-        layout.createPoint("MP B", true, "47424");
-        layout.createPoint("MP P", true, "47425");
-        layout.createPoint("MP Q", true, "47426");
+        Layout layout = TrackPlan.on(model, 47423).stations("MP A", "MP B", "MP P", "MP Q").line("MP A", "MP B").simulated();
 
         layout.getPoint("MP P").setProtectingSignal(near.getName());
         layout.getPoint("MP Q").setProtectingSignal(near.getName());
 
-        List<Edge> path = createEdgesAlong(layout, "MP A", "MP B");
+        List<Edge> path = TrackPlan.path(layout, "MP A", "MP B");
 
-        Locomotive driving = model.getLocByName(model.getLocList().get(0));
-        Locomotive first = model.getLocByName(model.getLocList().get(1));
-        Locomotive second = model.getLocByName(model.getLocList().get(2));
+        Locomotive driving = train(0);
+        Locomotive first = train(1);
+        Locomotive second = train(2);
 
         assertNotNull(first, "the database does not hold enough locomotives for this test");
         assertNotNull(second, "the database does not hold enough locomotives for this test");
@@ -172,14 +250,11 @@ public class testBothProtectingSignalsAreThrown
         assertTrue(layout.moveLocomotive(driving.getName(), "MP A", false),
             "precondition - the driven locomotive must be placed");
 
-        near.setState(Accessory.accessorySetting.GREEN);
+        near.setState(GREEN);
 
-        final java.util.concurrent.atomic.AtomicBoolean watched =
-            new java.util.concurrent.atomic.AtomicBoolean();
-        final java.util.concurrent.atomic.AtomicBoolean protectedAtFirst =
-            new java.util.concurrent.atomic.AtomicBoolean();
-        final java.util.concurrent.atomic.AtomicBoolean protectedAfter =
-            new java.util.concurrent.atomic.AtomicBoolean();
+        final AtomicBoolean watched = new AtomicBoolean();
+        final AtomicBoolean protectedAtFirst = new AtomicBoolean();
+        final AtomicBoolean protectedAfter = new AtomicBoolean();
 
         // Inside the start callback because that is where a train is under way, which is the only
         // condition under which protection speaks at all - see the hand-dispatch test below.
@@ -195,7 +270,7 @@ public class testBothProtectingSignalsAreThrown
 
             // What configuring a path across the signal tile does: the same accessory, the same door,
             // and no word to the protection that is holding it red.
-            near.setState(Accessory.accessorySetting.GREEN);
+            near.setState(GREEN);
 
             // Any later occupancy change asks again.  Both platforms are claimed, so the answer has not changed, but a
             // signal showing the wrong aspect must still be commanded.
@@ -216,11 +291,6 @@ public class testBothProtectingSignalsAreThrown
             "the signal is GREEN over an occupied platform. Something else drove it green, and "
             + "protection agreed with its own memo instead of looking, so it sent nothing - and every "
             + "refresh after this one agrees too. The platform stays open until the train leaves (UR-4)");
-
-        layout.getPoint("MP P").setLocomotive(null);
-        layout.getPoint("MP Q").setLocomotive(null);
-        layout.getPoint("MP A").setLocomotive(null);
-        layout.getPoint("MP B").setLocomotive(null);
     }
 
     /**
@@ -232,39 +302,28 @@ public class testBothProtectingSignalsAreThrown
     @Test
     public void testADispatchLeavesAnUnrelatedSignalAlone() throws Exception
     {
-        clearFeedbacks("47451", "47452", "47453");
-
-        Layout layout = instantLayout();
-
-        layout.createPoint("UN A", true, "47451");
-        layout.createPoint("UN B", true, "47452");
-        layout.createPoint("UN P", true, "47453");
+        Layout layout = TrackPlan.on(model, 47451).stations("UN A", "UN B", "UN P").line("UN A", "UN B").simulated();
 
         // The protected platform has nothing to do with the dispatch, and nobody is standing on it.
         layout.getPoint("UN P").setProtectingSignal(far.getName());
 
-        List<Edge> path = createEdgesAlong(layout, "UN A", "UN B");
-
-        Locomotive driving = model.getLocByName(model.getLocList().get(0));
+        Locomotive driving = train(0);
 
         assertTrue(layout.moveLocomotive(driving.getName(), "UN A", false),
             "precondition - the train to dispatch must be placed");
 
         // RED, as a route would have left it.
-        far.setState(Accessory.accessorySetting.RED);
+        far.setState(RED);
 
         assertTrue(far.isSwitched(), "precondition - the signal must start red");
 
-        assertTrue(layout.executePath(path, driving, 30, null),
+        assertTrue(layout.executePath(TrackPlan.path(layout, "UN A", "UN B"), driving, 30, null),
             "the hand dispatch did not complete, so nothing below tests anything");
 
         assertTrue(far.isSwitched(),
             "a dispatch between two other points drove a signal from red to green. It protects an "
             + "empty platform that this route never touches - and a signal is only to be touched when "
             + "a route activates over it, not because some train somewhere started moving");
-
-        layout.getPoint("UN A").setLocomotive(null);
-        layout.getPoint("UN B").setLocomotive(null);
     }
 
     /**
@@ -276,34 +335,26 @@ public class testBothProtectingSignalsAreThrown
     @Test
     public void testAPassingTrainLeavesAStationsGuardsAlone() throws Exception
     {
-        clearFeedbacks("47461", "47462", "47463");
-
-        Layout layout = instantLayout();
-
         // A, then M, a station the train only passes, then B where it stops
-        layout.createPoint("PT A", true, "47461");
-        layout.createPoint("PT M", true, "47462");
-        layout.createPoint("PT B", true, "47463");
+        Layout layout = TrackPlan.on(model, 47461).stations("PT A", "PT M", "PT B").line("PT A", "PT M", "PT B").simulated();
 
         layout.getPoint("PT M").setProtectingSignal(near.getName());
-        layout.getPoint("PT M").setEntrySignals(java.util.Collections.singletonList(far.getName()));
+        layout.getPoint("PT M").setEntrySignals(Collections.singletonList(far.getName()));
 
-        List<Edge> path = createEdgesAlong(layout, "PT A", "PT M", "PT B");
-
-        Locomotive driving = model.getLocByName(model.getLocList().get(0));
+        Locomotive driving = train(0);
 
         assertTrue(layout.moveLocomotive(driving.getName(), "PT A", false),
             "precondition - the train to dispatch must be placed");
 
-        near.setState(Accessory.accessorySetting.GREEN);
-        far.setState(Accessory.accessorySetting.GREEN);
+        near.setState(GREEN);
+        far.setState(GREEN);
 
         // WATCHED THROUGHOUT THE RUN
-        final java.util.concurrent.atomic.AtomicBoolean watching = new java.util.concurrent.atomic.AtomicBoolean(true);
-        final java.util.concurrent.atomic.AtomicBoolean exitRed = new java.util.concurrent.atomic.AtomicBoolean();
-        final java.util.concurrent.atomic.AtomicBoolean entryRed = new java.util.concurrent.atomic.AtomicBoolean();
+        final AtomicBoolean watching = new AtomicBoolean(true);
+        final AtomicBoolean exitRed = new AtomicBoolean();
+        final AtomicBoolean entryRed = new AtomicBoolean();
 
-        Thread watcher = new Thread(() ->
+        Thread watcher = daemon("OB-315 watcher", () ->
         {
             while (watching.get())
             {
@@ -319,16 +370,14 @@ public class testBothProtectingSignalsAreThrown
                     return;
                 }
             }
-        }, "OB-315 watcher");
-
-        watcher.setDaemon(true);
+        });
         watcher.start();
 
         boolean ran;
 
         try
         {
-            ran = layout.executePath(path, driving, 30, null);
+            ran = layout.executePath(TrackPlan.path(layout, "PT A", "PT M", "PT B"), driving, 30, null);
         }
         finally
         {
@@ -341,10 +390,6 @@ public class testBothProtectingSignalsAreThrown
         assertFalse(exitRed.get(), "a train only passing PT M turned its exit guard red (OB-315, OB-316)");
 
         assertFalse(entryRed.get(), "a train only passing PT M turned its entry guard red");
-
-        layout.getPoint("PT A").setLocomotive(null);
-        layout.getPoint("PT M").setLocomotive(null);
-        layout.getPoint("PT B").setLocomotive(null);
     }
 
     /**
@@ -357,37 +402,27 @@ public class testBothProtectingSignalsAreThrown
     @Test
     public void testAPassedStationReadsAsPassedAcrossTheHandOver() throws Exception
     {
-        for (String feedback : new String[] {"47464", "47465", "47466"})
-        {
-            if (!model.isFeedbackSet(feedback)) model.newFeedback(Integer.parseInt(feedback), null);
-        }
+        final Layout layout = TrackPlan.on(model, 47464).stations("HO A", "HO M", "HO B").line("HO A", "HO M", "HO B").layout();
+        final List<Edge> path = TrackPlan.path(layout, "HO A", "HO M", "HO B");
 
-        final Layout layout = new Layout(model);
-
-        layout.createPoint("HO A", true, "47464");
-        layout.createPoint("HO M", true, "47465");
-        layout.createPoint("HO B", true, "47466");
-
-        final List<Edge> path = createEdgesAlong(layout, "HO A", "HO M", "HO B");
-
-        final Locomotive train = model.getLocByName(model.getLocList().get(0));
+        final Locomotive train = train(0);
 
         // THE JOURNEYS, read by this thread: the value read, then the hand-over done - journey written, claim dropped
         final Thread reader = Thread.currentThread();
 
-        final java.util.concurrent.ConcurrentHashMap<Locomotive, List<Edge>> journeys =
-            new java.util.concurrent.ConcurrentHashMap<Locomotive, List<Edge>>()
+        final ConcurrentHashMap<Locomotive, List<Edge>> journeys =
+            new ConcurrentHashMap<Locomotive, List<Edge>>()
         {
             @Override
             public List<Edge> get(Object key)
             {
                 List<Edge> read = super.get(key);
 
-                if (Thread.currentThread() == reader && train.equals(key) && support.Trips.isClaimed(layout, train))
+                if (Thread.currentThread() == reader && train.equals(key) && Trips.isClaimed(layout, train))
                 {
                     super.put(train, path);
 
-                    support.Trips.setOff(layout, train, null);
+                    Trips.setOff(layout, train, null);
                 }
 
                 return read;
@@ -397,22 +432,24 @@ public class testBothProtectingSignalsAreThrown
         Reflect.set(Layout.class, layout, "activeLocomotives", journeys);
 
         // THE CLAIM TAKEN
-        support.Trips.claim(layout, train, path, null);
+        Trips.claim(layout, train, path, null);
 
-        java.lang.reflect.Method passing =
-            Reflect.method(org.traincontrol.automation.StandingTrains.class, "onlyPassing", Locomotive.class,
-                org.traincontrol.automation.Point.class);
+        boolean passed = onlyPassing(layout, train, layout.getPoint("HO M"));
 
-        boolean passed = (boolean) passing.invoke(layout.standingTrains(), train, layout.getPoint("HO M"));
-
-        assertTrue(journeys.containsKey(train) || !support.Trips.isClaimed(layout, train) || passed, "precondition: nothing happened");
+        assertTrue(journeys.containsKey(train) || !Trips.isClaimed(layout, train) || passed, "precondition: nothing happened");
 
         assertTrue(passed, "a train passing HO M, read while it handed over from its claim to its journey, was read as"
             + " standing there - so HO M's exit guard turns red in front of it (RSA30-C1)");
 
         // A station its road does not touch: held by it for another reason, so claimed, and its guard red
-        assertFalse((boolean) passing.invoke(layout.standingTrains(), train, layout.createPoint("HO Z", true, "47464")),
+        assertFalse(onlyPassing(layout, train, layout.createPoint("HO Z", true, "47464")),
             "a station off the train's road was read as only passed, so its guard stays green");
+    }
+
+    /** What a station's exit guard asks: is the train on its road only passing here? */
+    private static boolean onlyPassing(Layout layout, Locomotive train, Point station)
+    {
+        return Reflect.<Boolean>call(StandingTrains.class, layout.standingTrains(), "onlyPassing", train, station);
     }
 
     /**
@@ -424,25 +461,15 @@ public class testBothProtectingSignalsAreThrown
     @Test
     public void testAHandDispatchLeavesAStandingTrainsSignalAlone() throws Exception
     {
-        // Its OWN addresses: a simulated dispatch clears its feedback from a DETACHED thread, so a sibling's addresses
-        // (47431-47433) may not be clear yet.
-        clearFeedbacks("47441", "47442", "47443");
-
-        Layout layout = instantLayout();
-
         // The two the dispatch runs between, and a third where somebody is already standing.
-        layout.createPoint("HD A", true, "47441");
-        layout.createPoint("HD B", true, "47442");
-        layout.createPoint("HD P", true, "47443");
+        Layout layout = TrackPlan.on(model, 47441).stations("HD A", "HD B", "HD P").line("HD A", "HD B").simulated();
 
         // Only the STANDING train's platform is protected, so nothing about the dispatch itself can
         // account for the signal moving.
         layout.getPoint("HD P").setProtectingSignal(far.getName());
 
-        List<Edge> path = createEdgesAlong(layout, "HD A", "HD B");
-
-        Locomotive driving = model.getLocByName(model.getLocList().get(0));
-        Locomotive standing = model.getLocByName(model.getLocList().get(1));
+        Locomotive driving = train(0);
+        Locomotive standing = train(1);
 
         assertNotEquals(driving.getName(), standing.getName(),
             "this test needs two different locomotives");
@@ -455,13 +482,13 @@ public class testBothProtectingSignalsAreThrown
 
         // Placed by hand while idle, so the signal has NOT been commanded: asserting that silence stops this test
         // passing for the wrong reason.
-        far.setState(Accessory.accessorySetting.GREEN);
+        far.setState(GREEN);
 
         assertFalse(far.isSwitched(),
             "precondition - placing a train while nothing is running must not command its signal, or "
             + "there would be nothing for the sweep to do");
 
-        assertTrue(layout.executePath(path, driving, 30, null),
+        assertTrue(layout.executePath(TrackPlan.path(layout, "HD A", "HD B"), driving, 30, null),
             "the hand dispatch did not complete, so nothing below tests anything");
 
         // NOT PROTECTED: a train placed by hand at a protected platform keeps the aspect its signal showed until a
@@ -469,10 +496,6 @@ public class testBothProtectingSignalsAreThrown
         assertFalse(far.isSwitched(),
             "a dispatch between two other points commanded the signal of a platform it has nothing "
             + "to do with - which is the sweep coming back");
-
-        layout.getPoint("HD A").setLocomotive(null);
-        layout.getPoint("HD B").setLocomotive(null);
-        layout.getPoint("HD P").setLocomotive(null);
     }
 
     /**
@@ -483,28 +506,18 @@ public class testBothProtectingSignalsAreThrown
     @Test
     public void testAHandDispatchedTrainProtectsItsDestination() throws Exception
     {
-        // Created before they are set: setFeedbackState refuses a feedback the station has never
-        // heard of, and 47421/47422 are this class's own - testAutonomySimulationSanity has 47411/2.
-        clearFeedbacks("47421", "47422");
-
-        Layout layout = instantLayout();
-
-        layout.createPoint("MD A", true, "47421");
-        layout.createPoint("MD B", true, "47422");
+        Layout layout = TrackPlan.on(model, 47421).stations("MD A", "MD B").line("MD A", "MD B").simulated();
 
         layout.getPoint("MD B").setProtectingSignal(near.getName());
 
-        List<Edge> path = createEdgesAlong(layout, "MD A", "MD B");
-
-        Locomotive loc = model.getLocByName(model.getLocList().get(0));
+        Locomotive loc = train(0);
 
         assertTrue(layout.moveLocomotive(loc.getName(), "MD A", false),
             "precondition - the locomotive must be placed at the start");
 
-        near.setState(Accessory.accessorySetting.GREEN);
+        near.setState(GREEN);
 
-        final java.util.concurrent.atomic.AtomicBoolean redAtDeparture =
-            new java.util.concurrent.atomic.AtomicBoolean();
+        final AtomicBoolean redAtDeparture = new AtomicBoolean();
 
         layout.setCallback("protection watcher", (edges, l, started) ->
         {
@@ -514,7 +527,7 @@ public class testBothProtectingSignalsAreThrown
 
         // No runLocomotives() and no autonomy: this is the right-click menu's dispatch, which is a
         // bare thread into executePath.
-        assertTrue(layout.executePath(path, loc, 30, null),
+        assertTrue(layout.executePath(TrackPlan.path(layout, "MD A", "MD B"), loc, 30, null),
             "the hand dispatch did not complete, so nothing below tests anything");
 
         assertTrue(redAtDeparture.get(),
@@ -522,9 +535,6 @@ public class testBothProtectingSignalsAreThrown
             + "left GREEN for the whole approach. The route was locked before anything registered the "
             + "locomotive as running, so protection looked, saw nothing running, and said nothing - "
             + "the same dispatch under autonomy throws the signal (UR-2)");
-
-        layout.getPoint("MD A").setLocomotive(null);
-        layout.getPoint("MD B").setLocomotive(null);
     }
 
     /**
@@ -536,18 +546,11 @@ public class testBothProtectingSignalsAreThrown
     @Test
     public void testARefusedDispatchCommandsNothing() throws Exception
     {
-        clearFeedbacks("47425", "47426");
-
-        Layout layout = instantLayout();
-
-        layout.createPoint("RD A", true, "47425");
-        layout.createPoint("RD B", true, "47426");
+        Layout layout = TrackPlan.on(model, 47425).stations("RD A", "RD B").line("RD A", "RD B").simulated();
 
         layout.getPoint("RD B").setProtectingSignal(near.getName());
 
-        List<Edge> path = createEdgesAlong(layout, "RD A", "RD B");
-
-        Locomotive loc = model.getLocByName(model.getLocList().get(0));
+        Locomotive loc = train(0);
 
         assertTrue(layout.moveLocomotive(loc.getName(), "RD A", false),
             "precondition - the locomotive must be placed at the start");
@@ -557,29 +560,19 @@ public class testBothProtectingSignalsAreThrown
         // present.
         layout.getPoint("RD B").setLocomotive(loc);
 
-        near.setState(Accessory.accessorySetting.GREEN);
+        near.setState(GREEN);
 
         assertFalse(near.isSwitched(), "the fixture did not take: the signal must start green");
 
-        try
-        {
-            // Speed zero: refused by errorInvalidSpeed, before anything is locked.
-            assertFalse(layout.executePath(path, loc, 0, null),
-                "precondition: this dispatch must be REFUSED, or the test is about an accepted one");
+        // Speed zero: refused by errorInvalidSpeed, before anything is locked.
+        assertFalse(layout.executePath(TrackPlan.path(layout, "RD A", "RD B"), loc, 0, null),
+            "precondition: this dispatch must be REFUSED, or the test is about an accepted one");
 
-            assertFalse(near.isSwitched(),
-                "a dispatch that was turned away commanded a protecting signal anyway, and nothing "
-                + "will move it back: the thread count is zero again, so the per-occupancy refresh is "
-                + "silent. The railway was commanded while the operator was still deciding what it "
-                + "should look like");
-        }
-        finally
-        {
-            layout.getPoint("RD A").setLocomotive(null);
-            layout.getPoint("RD B").setLocomotive(null);
-
-            near.setState(Accessory.accessorySetting.GREEN);
-        }
+        assertFalse(near.isSwitched(),
+            "a dispatch that was turned away commanded a protecting signal anyway, and nothing "
+            + "will move it back: the thread count is zero again, so the per-occupancy refresh is "
+            + "silent. The railway was commanded while the operator was still deciding what it "
+            + "should look like");
     }
 
     /**
@@ -590,33 +583,20 @@ public class testBothProtectingSignalsAreThrown
     @Test
     public void testAThrowWhileLockingReleasesTheTrack() throws Exception
     {
-        Layout layout = new Layout(model);
+        Layout layout = TrackPlan.on(model, 47431).stations("LK A").plain("LK B").stations("LK C").line("LK A", "LK B").layout();
 
-        layout.setMinDelay(0);
-        layout.setMaxDelay(0);
+        Locomotive loc = train(0);
 
-        for (int address : new int[]{47431, 47432, 47433})
-        {
-            if (!model.isFeedbackSet(Integer.toString(address))) model.newFeedback(address, null);
-        }
-
-        layout.createPoint("LK A", true, "47431");
-        layout.createPoint("LK B", false, "47432");
-        layout.createPoint("LK C", true, "47433");
-
-        Locomotive loc = model.getLocByName(model.getLocList().get(0));
-
-        Edge first = layout.createEdge("LK A", "LK B");
+        Edge first = layout.getEdge("LK A", "LK B");
 
         // The second edge fails when the path sets it up, after the first is locked and this one's Point reserved.  Not
         // on the FIRST ask: `isPathClear` previews every edge before anything is locked, leaving nothing to check.
-        final java.util.concurrent.atomic.AtomicInteger asked =
-            new java.util.concurrent.atomic.AtomicInteger();
+        final AtomicInteger asked = new AtomicInteger();
 
         Edge second = new Edge(layout.getPoint("LK B"), layout.getPoint("LK C"))
         {
             @Override
-            public java.util.Map<String, org.traincontrol.base.Accessory.accessorySetting> getConfigCommands()
+            public Map<String, Accessory.accessorySetting> getConfigCommands()
             {
                 if (asked.incrementAndGet() > 1)
                 {
@@ -629,13 +609,9 @@ public class testBothProtectingSignalsAreThrown
 
         layout.getPoint("LK A").setLocomotive(loc);
 
-        List<Edge> path = new LinkedList<>();
-        path.add(first);
-        path.add(second);
-
         try
         {
-            layout.configureAndLockPath(path, loc);
+            layout.configureAndLockPath(Arrays.asList(first, second), loc);
 
             fail("the injected failure did not reach the lock loop, so nothing below tests anything");
         }
@@ -688,7 +664,7 @@ public class testBothProtectingSignalsAreThrown
     @Test
     public void testARailwayAnOlderVersionWroteUnderATurkishSettingIsRead() throws Exception
     {
-        java.util.concurrent.Callable<Object> check = () ->
+        Callable<Object> check = () ->
         {
             Layout layout = Layout.fromJSON(withASwitchCommand("Switch 5", "stra\u0131ght"), model);
             assertTrue(layout.isValid(), "invalid: " + Layout.getLastError());
@@ -751,28 +727,19 @@ public class testBothProtectingSignalsAreThrown
         assertNull(model.getAccessoryByName("Signal 1999"), "precondition: the program already has Signal 1999");
         assertNull(model.getAccessoryByName("Signal 1998"), "precondition: the program already has Signal 1998");
 
-        Layout layout = Layout.fromJSON(twoSignalLayout().replace(near.getName() + "\", \"" + far.getName(), "Signal 1999")
-            .replace("\"s88\": 107", "\"s88\": 107, \"entrySignal\": \"Signal 1998\""), model);
-
-        assertTrue(layout.isValid(), "the layout is invalid: " + Layout.getLastError());
+        Layout layout = read(twoSignalLayout().replace(near.getName() + "\", \"" + far.getName(), "Signal 1999")
+            .replace("\"s88\": 107", "\"s88\": 107, \"entrySignal\": \"Signal 1998\""));
 
         Accessory exit = model.getAccessoryByName("Signal 1999");
 
         assertNotNull(exit, "the exit guard's accessory was not created, so the run never throws it");
         assertNotNull(model.getAccessoryByName("Signal 1998"), "the entry guard's accessory was not created");
 
-        layout.getPoint("PLATFORM").setLocomotive(model.getLocByName(model.getLocList().get(0)));
+        layout.getPoint("PLATFORM").setLocomotive(train(0));
 
-        try
-        {
-            layout.locks().refreshAllProtectingSignals();
+        layout.locks().refreshAllProtectingSignals();
 
-            assertTrue(exit.isSwitched(), "the created exit guard was not thrown over the occupied platform");
-        }
-        finally
-        {
-            layout.getPoint("PLATFORM").setLocomotive(null);
-        }
+        assertTrue(exit.isSwitched(), "the created exit guard was not thrown over the occupied platform");
     }
 
     /**
@@ -784,10 +751,8 @@ public class testBothProtectingSignalsAreThrown
     @Test
     public void testAGuardNameThatDoesNotParseIsLeftOutAndTheLayoutStaysValid() throws Exception
     {
-        Layout layout = Layout.fromJSON(twoSignalLayout().replace("\"" + far.getName() + "\"", "\"Semaphore North\"")
-            .replace("\"s88\": 107", "\"s88\": 107, \"entrySignal\": \"Semaphore South\""), model);
-
-        assertTrue(layout.isValid(), "the layout is invalid: " + Layout.getLastError());
+        Layout layout = read(twoSignalLayout().replace("\"" + far.getName() + "\"", "\"Semaphore North\"")
+            .replace("\"s88\": 107", "\"s88\": 107, \"entrySignal\": \"Semaphore South\""));
         assertEquals(layout.getPoint("PLATFORM").getProtectingSignals(), Arrays.asList(near.getName()),
             "the readable guard was not kept, or the unreadable one was");
         assertTrue(layout.getPoint("APPROACH").getEntrySignals().isEmpty(), "the unreadable entry guard was kept");
@@ -806,25 +771,15 @@ public class testBothProtectingSignalsAreThrown
 
         layout.getPoint("EG B").setEntrySignals(Arrays.asList(far.getName()));
 
-        far.setState(Accessory.accessorySetting.GREEN);
+        far.setState(GREEN);
 
-        Locomotive loc = model.getLocByName(model.getLocList().get(0));
+        Locomotive loc = train(0);
 
         assertTrue(layout.moveLocomotive(loc.getName(), "EG A", false), "precondition - the train must start at A");
 
-        List<Edge> path = edgesAlong(layout, "EG A", "EG B");
+        dispatch(layout, loc, "EG A", "EG B");
 
-        try
-        {
-            assertTrue(layout.executePath(path, loc, 30, null), "the dispatch did not complete, so nothing below tests anything");
-
-            assertTrue(far.isSwitched(), "a train arrived at B at the end of its journey and B's entry guard stayed GREEN");
-        }
-        finally
-        {
-            layout.getPoint("EG B").setLocomotive(null);
-            layout.getPoint("EG A").setLocomotive(null);
-        }
+        assertTrue(far.isSwitched(), "a train arrived at B at the end of its journey and B's entry guard stayed GREEN");
     }
 
     /**
@@ -844,11 +799,11 @@ public class testBothProtectingSignalsAreThrown
         arrival.setEntrySignals(Arrays.asList(far.getName()));
         layout.getPoint("EG A").setProtectingSignal(near.getName());
 
-        Locomotive loc = model.getLocByName(model.getLocList().get(0));
+        Locomotive loc = train(0);
 
         assertTrue(layout.moveLocomotive(loc.getName(), "EG A", false), "precondition - the train must start at A");
 
-        final java.util.concurrent.atomic.AtomicBoolean retired = new java.util.concurrent.atomic.AtomicBoolean();
+        final AtomicBoolean retired = new AtomicBoolean();
 
         layout.setCallback("retires at the arrival", (edges, l, flag) ->
         {
@@ -857,8 +812,8 @@ public class testBothProtectingSignalsAreThrown
             if (reached != null && reached.contains(arrival) && retired.compareAndSet(false, true))
             {
                 // The platform left held by the new railway, as far as the signal shows
-                near.setState(Accessory.accessorySetting.RED);
-                far.setState(Accessory.accessorySetting.GREEN);
+                near.setState(RED);
+                far.setState(GREEN);
 
                 RunControl.retireEveryLayout();
             }
@@ -866,22 +821,11 @@ public class testBothProtectingSignalsAreThrown
             return null;
         });
 
-        try
-        {
-            layout.executePath(edgesAlong(layout, "EG A", "EG B"), loc, 30, null);
+        layout.executePath(TrackPlan.path(layout, "EG A", "EG B"), loc, 30, null);
 
-            assertTrue(retired.get(), "precondition: the railway was not retired at the arrival");
-            assertFalse(far.isSwitched(), "a railway retired as the train arrived threw the entry guard");
-            assertTrue(near.isSwitched(), "a railway retired as the train arrived cleared a protecting signal");
-        }
-        finally
-        {
-            arrival.setLocomotive(null);
-            layout.getPoint("EG A").setLocomotive(null);
-
-            near.setState(Accessory.accessorySetting.GREEN);
-            far.setState(Accessory.accessorySetting.GREEN);
-        }
+        assertTrue(retired.get(), "precondition: the railway was not retired at the arrival");
+        assertFalse(far.isSwitched(), "a railway retired as the train arrived threw the entry guard");
+        assertTrue(near.isSwitched(), "a railway retired as the train arrived cleared a protecting signal");
     }
 
     /**
@@ -893,36 +837,22 @@ public class testBothProtectingSignalsAreThrown
     @Test
     public void testARetiredRailwayCommandsNothingAsItLocks() throws Exception
     {
-        clearFeedbacks("47467", "47468");
+        Layout layout = TrackPlan.on(model, 47467).stations("RT A", "RT B").line("RT A", "RT B").simulated();
 
-        Layout layout = instantLayout();
+        List<Edge> path = TrackPlan.path(layout, "RT A", "RT B");
 
-        layout.createPoint("RT A", true, "47467");
-        layout.createPoint("RT B", true, "47468");
+        path.get(0).addConfigCommand(near.getName(), RED);
 
-        List<Edge> path = createEdgesAlong(layout, "RT A", "RT B");
-
-        path.get(0).addConfigCommand(near.getName(), Accessory.accessorySetting.RED);
-
-        Locomotive loc = model.getLocByName(model.getLocList().get(0));
+        Locomotive loc = train(0);
 
         assertTrue(layout.moveLocomotive(loc.getName(), "RT A", false), "precondition - the train must start at A");
 
-        near.setState(Accessory.accessorySetting.GREEN);
+        near.setState(GREEN);
 
-        try
-        {
-            RunControl.retireEveryLayout();
+        RunControl.retireEveryLayout();
 
-            assertFalse(layout.configureAndLockPath(path, loc), "a retired railway locked a path");
-            assertFalse(near.isSwitched(), "a retired railway commanded its path's switch");
-        }
-        finally
-        {
-            layout.getPoint("RT A").setLocomotive(null);
-
-            near.setState(Accessory.accessorySetting.GREEN);
-        }
+        assertFalse(layout.configureAndLockPath(path, loc), "a retired railway locked a path");
+        assertFalse(near.isSwitched(), "a retired railway commanded its path's switch");
     }
 
     /**
@@ -937,28 +867,18 @@ public class testBothProtectingSignalsAreThrown
         layout.getPoint("EG B").setEntrySignals(Arrays.asList(near.getName()));
         layout.getPoint("EG C").setEntrySignals(Arrays.asList(far.getName()));
 
-        near.setState(Accessory.accessorySetting.GREEN);
-        far.setState(Accessory.accessorySetting.GREEN);
+        near.setState(GREEN);
+        far.setState(GREEN);
 
-        Locomotive loc = model.getLocByName(model.getLocList().get(0));
+        Locomotive loc = train(0);
 
         assertTrue(layout.moveLocomotive(loc.getName(), "EG A", false), "precondition - the train must start at A");
 
-        List<Edge> path = edgesAlong(layout, "EG A", "EG B", "EG C");
+        dispatch(layout, loc, "EG A", "EG B", "EG C");
 
-        try
-        {
-            assertTrue(layout.executePath(path, loc, 30, null), "the dispatch did not complete, so nothing below tests anything");
+        assertFalse(near.isSwitched(), "a train that only passed B threw B's entry guard red");
 
-            assertFalse(near.isSwitched(), "a train that only passed B threw B's entry guard red");
-
-            assertTrue(far.isSwitched(), "CONTROL: the train stopped at C and C's entry guard stayed GREEN");
-        }
-        finally
-        {
-            layout.getPoint("EG C").setLocomotive(null);
-            layout.getPoint("EG A").setLocomotive(null);
-        }
+        assertTrue(far.isSwitched(), "CONTROL: the train stopped at C and C's entry guard stayed GREEN");
     }
 
     /**
@@ -977,16 +897,14 @@ public class testBothProtectingSignalsAreThrown
             + "\"edges\": [{\"start\": \"ONE\", \"end\": \"TWO\", \"length\": 1}],"
             + "\"minDelay\": 1, \"maxDelay\": 2, \"defaultLocSpeed\": 35}";
 
-        Layout layout = Layout.fromJSON(json, model);
-
-        assertTrue(layout.isValid(), "the layout is invalid: " + Layout.getLastError());
+        Layout layout = read(json);
 
         assertEquals(layout.getPoint("ONE").getEntrySignals(), Arrays.asList(near.getName()));
         assertEquals(layout.getPoint("TWO").getEntrySignals(), Arrays.asList(near.getName(), far.getName()));
 
         assertTrue(layout.getPoint("ONE").toJSON().get("entrySignal") instanceof String,
             "one entry-guard signal was not written back as a bare string");
-        assertTrue(layout.getPoint("TWO").toJSON().get("entrySignal") instanceof org.json.JSONArray,
+        assertTrue(layout.getPoint("TWO").toJSON().get("entrySignal") instanceof JSONArray,
             "two entry-guard signals were not written back as a list");
 
         assertTrue(layout.getPoint("TWO").getProtectingSignals().isEmpty(),
@@ -998,18 +916,7 @@ public class testBothProtectingSignalsAreThrown
     /** A line A - B - C, this class's own feedbacks 47461-47463, simulated and with no delays. */
     private Layout entryGuardLine() throws Exception
     {
-        clearFeedbacks("47461", "47462", "47463");
-
-        Layout layout = instantLayout();
-
-        layout.createPoint("EG A", true, "47461");
-        layout.createPoint("EG B", true, "47462");
-        layout.createPoint("EG C", true, "47463");
-
-        layout.createEdge("EG A", "EG B");
-        layout.createEdge("EG B", "EG C");
-
-        return layout;
+        return TrackPlan.on(model, 47461).stations("EG A", "EG B", "EG C").line("EG A", "EG B", "EG C").simulated();
     }
 
     // ------------------------------------------------------------------------------------ OB-340: leaving a terminus
@@ -1027,19 +934,19 @@ public class testBothProtectingSignalsAreThrown
 
         layout.getPoint("TX T").setProtectingSignal(near.getName());
 
-        final Locomotive loc = model.getLocByName(model.getLocList().get(0));
+        final Locomotive loc = train(0);
 
         assertTrue(layout.moveLocomotive(loc.getName(), "TX T", false), "precondition - the train must stand at the terminus");
 
         // RED, as protection holds it over the train standing there
-        near.setState(Accessory.accessorySetting.RED);
+        near.setState(RED);
 
         final String[] atDeparture = {"not read"};
         final String[] onTheWay = {"not read"};
         final Object[] heldAt = {"not read"};
         final Object[] heldAfter = {"not read"};
 
-        final java.util.function.Consumer<Locomotive> startWas = readAtRouteStart(loc, l ->
+        readAtRouteStart(loc, l ->
         {
             atDeparture[0] = aspectOver(layout, "TX T", loc, near);
 
@@ -1054,36 +961,24 @@ public class testBothProtectingSignalsAreThrown
             heldAfter[0] = layout.locks().getActiveAccSettings().get(near);
         });
 
-        List<Edge> path = edgesAlong(layout, "TX T", "TX M", "TX B");
+        dispatch(layout, loc, "TX T", "TX M", "TX B");
 
-        try
-        {
-            assertTrue(layout.executePath(path, loc, 30, null), "the dispatch did not complete, so nothing below tests anything");
+        assertEquals(atDeparture[0], GREEN_OVER_THE_TRAIN,
+            "a train setting off from a terminus found its exit guard RED - no route out commands it, and the train's"
+            + " own claim on the platform held it red, so a guard that stops trains keeps this one there (OB-340)");
 
-            assertEquals(atDeparture[0], "GREEN, the train holding the platform",
-                "a train setting off from a terminus found its exit guard RED - no route out commands it, and the train's"
-                + " own claim on the platform held it red, so a guard that stops trains keeps this one there (OB-340)");
+        assertEquals(onTheWay[0], GREEN_OVER_THE_TRAIN,
+            "the exit guard of the terminus the train is leaving went back to red while its journey still held the"
+            + " platform (OB-340)");
 
-            assertEquals(onTheWay[0], "GREEN, the train holding the platform",
-                "the exit guard of the terminus the train is leaving went back to red while its journey still held the"
-                + " platform (OB-340)");
+        assertEquals(heldAt[0], Boolean.FALSE,
+            "the journey leaving the terminus does not hold its exit guard GREEN, so a route may turn it red in front"
+            + " of the train (OB-340)");
 
-            assertEquals(heldAt[0], Boolean.FALSE,
-                "the journey leaving the terminus does not hold its exit guard GREEN, so a route may turn it red in front"
-                + " of the train (OB-340)");
+        assertEquals(heldAfter[0], Boolean.FALSE, "the journey's first edge, still held, does not hold the exit guard"
+            + " GREEN with its own accessories (OB-340)");
 
-            assertEquals(heldAfter[0], Boolean.FALSE, "the journey's first edge, still held, does not hold the exit guard"
-                + " GREEN with its own accessories (OB-340)");
-
-            assertFalse(near.isSwitched(), "the terminus is free after the run, and its exit guard is not green");
-        }
-        finally
-        {
-            loc.setCallback(Layout.CB_ROUTE_START, startWas);
-
-            layout.getPoint("TX B").setLocomotive(null);
-            layout.getPoint("TX T").setLocomotive(null);
-        }
+        assertFalse(near.isSwitched(), "the terminus is free after the run, and its exit guard is not green");
     }
 
     /**
@@ -1099,14 +994,12 @@ public class testBothProtectingSignalsAreThrown
 
         layout.getPoint("TX T").setProtectingSignal(near.getName());
 
-        final Locomotive loc = model.getLocByName(model.getLocList().get(0));
-
-        final Locomotive.locDirection facing = loc.getDirection();
+        final Locomotive loc = train(0);
 
         assertTrue(layout.moveLocomotive(loc.getName(), "TX B", false), "precondition - the train must start at B");
 
         // GREEN, as a train that left the terminus left it
-        near.setState(Accessory.accessorySetting.GREEN);
+        near.setState(GREEN);
 
         final String[] onTheWayIn = {"not read"};
 
@@ -1114,32 +1007,20 @@ public class testBothProtectingSignalsAreThrown
         {
             if (Boolean.TRUE.equals(started) && "not read".equals(onTheWayIn[0]))
             {
-                onTheWayIn[0] = near.isSwitched() ? "RED" : "GREEN";
+                onTheWayIn[0] = aspect(near);
             }
 
             return null;
         });
 
-        List<Edge> path = edgesAlong(layout, "TX B", "TX M", "TX T");
+        dispatch(layout, loc, "TX B", "TX M", "TX T");
 
-        try
-        {
-            assertTrue(layout.executePath(path, loc, 30, null), "the dispatch did not complete, so nothing below tests anything");
+        assertEquals(onTheWayIn[0], "RED", "a train bound for the terminus left its exit guard GREEN on the way in");
 
-            assertEquals(onTheWayIn[0], "RED", "a train bound for the terminus left its exit guard GREEN on the way in");
+        assertEquals(layout.getPoint("TX T").getCurrentLocomotive(), loc, "precondition - the train must stand there");
 
-            assertEquals(layout.getPoint("TX T").getCurrentLocomotive(), loc, "precondition - the train must stand there");
-
-            assertTrue(near.isSwitched(), "a train standing at the terminus at the end of its journey left its exit guard"
-                + " GREEN - only a train leaving it may (OB-340)");
-        }
-        finally
-        {
-            loc.setDirection(facing);
-
-            layout.getPoint("TX T").setLocomotive(null);
-            layout.getPoint("TX B").setLocomotive(null);
-        }
+        assertTrue(near.isSwitched(), "a train standing at the terminus at the end of its journey left its exit guard"
+            + " GREEN - only a train leaving it may (OB-340)");
     }
 
     /**
@@ -1157,21 +1038,21 @@ public class testBothProtectingSignalsAreThrown
         // near: the exit signal the route out commands; far: a guard no route out commands
         layout.getPoint("TX T").setProtectingSignals(Arrays.asList(near.getName(), far.getName()));
 
-        layout.getEdge("TX T", "TX M").addConfigCommand(near.getName(), Accessory.accessorySetting.GREEN);
+        layout.getEdge("TX T", "TX M").addConfigCommand(near.getName(), GREEN);
 
-        final Locomotive loc = model.getLocByName(model.getLocList().get(0));
+        final Locomotive loc = train(0);
 
         assertTrue(layout.moveLocomotive(loc.getName(), "TX T", false), "precondition - the train must stand at the station");
 
-        near.setState(Accessory.accessorySetting.RED);
-        far.setState(Accessory.accessorySetting.RED);
+        near.setState(RED);
+        far.setState(RED);
 
         final String[] atDeparture = {"not read"};
         final String[] onTheWay = {"not read"};
         final Object[] farHeld = {"not read"};
         final String[] farAskedAgain = {"not read"};
 
-        final java.util.function.Consumer<Locomotive> startWas = readAtRouteStart(loc, l ->
+        readAtRouteStart(loc, l ->
         {
             atDeparture[0] = aspects();
 
@@ -1185,35 +1066,23 @@ public class testBothProtectingSignalsAreThrown
             // every guard asked again, the journey still holding the platform
             layout.locks().refreshAllProtectingSignals();
 
-            farAskedAgain[0] = far.isSwitched() ? "RED" : "GREEN";
+            farAskedAgain[0] = aspect(far);
         });
 
-        List<Edge> path = edgesAlong(layout, "TX T", "TX M", "TX B");
+        dispatch(layout, loc, "TX T", "TX M", "TX B");
 
-        try
-        {
-            assertTrue(layout.executePath(path, loc, 30, null), "the dispatch did not complete, so nothing below tests anything");
+        assertEquals(atDeparture[0], "near GREEN, far GREEN", "a train setting off from a through station did not"
+            + " find both its exit guards GREEN: the exit signal its route commands, and the guard no route commands,"
+            + " which the journey's own claim held red (OB-340)");
 
-            assertEquals(atDeparture[0], "near GREEN, far GREEN", "a train setting off from a through station did not"
-                + " find both its exit guards GREEN: the exit signal its route commands, and the guard no route commands,"
-                + " which the journey's own claim held red (OB-340)");
+        assertEquals(onTheWay[0], "near GREEN, far GREEN", "a through station's exit guards went back to red while the"
+            + " journey leaving it still held the platform (OB-340)");
 
-            assertEquals(onTheWay[0], "near GREEN, far GREEN", "a through station's exit guards went back to red while the"
-                + " journey leaving it still held the platform (OB-340)");
+        assertEquals(farHeld[0], Boolean.FALSE, "the journey leaving a through station does not hold its exit guard"
+            + " GREEN, so a route may turn it red in front of the train (OB-340)");
 
-            assertEquals(farHeld[0], Boolean.FALSE, "the journey leaving a through station does not hold its exit guard"
-                + " GREEN, so a route may turn it red in front of the train (OB-340)");
-
-            assertEquals(farAskedAgain[0], "GREEN", "a through station's guard, asked again while the journey leaving it"
-                + " still held the platform, went RED in front of the train (OB-340)");
-        }
-        finally
-        {
-            loc.setCallback(Layout.CB_ROUTE_START, startWas);
-
-            layout.getPoint("TX B").setLocomotive(null);
-            layout.getPoint("TX T").setLocomotive(null);
-        }
+        assertEquals(farAskedAgain[0], "GREEN", "a through station's guard, asked again while the journey leaving it"
+            + " still held the platform, went RED in front of the train (OB-340)");
     }
 
     /**
@@ -1225,25 +1094,19 @@ public class testBothProtectingSignalsAreThrown
     @Test
     public void testATrainArrivingAtATwoEndedStationPassesItsFarExitGuardOnGreen() throws Exception
     {
-        clearFeedbacks("47502", "47503");
-
-        final Layout layout = instantLayout();
-
-        layout.createPoint("TE M", true, "47502");
-        layout.createPoint("TE E", true, "47503");
+        final Layout layout = TrackPlan.on(model, 47502).stations("TE M", "TE E").simulated();
         layout.getPoint("TE M").setProtectingSignals(Arrays.asList(near.getName(), far.getName()));
-        layout.createEdge("TE E", "TE M").addConfigCommand(far.getName(), Accessory.accessorySetting.GREEN);
+        layout.createEdge("TE E", "TE M").addConfigCommand(far.getName(), GREEN);
 
-        final Locomotive loc = model.getLocByName(model.getLocList().get(0));
-        final Locomotive.locDirection facing = loc.getDirection();
+        final Locomotive loc = train(0);
         final String[] read = {"not read"};
 
         assertTrue(layout.moveLocomotive(loc.getName(), "TE E", false), "precondition - the train must start east");
 
-        near.setState(Accessory.accessorySetting.RED);
-        far.setState(Accessory.accessorySetting.RED);
+        near.setState(RED);
+        far.setState(RED);
 
-        final java.util.function.Consumer<Locomotive> startWas = readAtRouteStart(loc, l ->
+        readAtRouteStart(loc, l ->
         {
             // Asked again while the route holds its edges, as another train's change would
             layout.locks().refreshAllProtectingSignals();
@@ -1251,23 +1114,13 @@ public class testBothProtectingSignalsAreThrown
             read[0] = aspects() + (Boolean.FALSE.equals(layout.locks().getActiveAccSettings().get(far)) ? ", far held" : "");
         });
 
-        try
-        {
-            assertTrue(layout.executePath(edgesAlong(layout, "TE E", "TE M"), loc, 30, null), "the arrival did not complete");
-            assertEquals(layout.getPoint("TE M").getCurrentLocomotive(), loc, "precondition - the train must stand there");
+        assertTrue(layout.executePath(TrackPlan.path(layout, "TE E", "TE M"), loc, 30, null), "the arrival did not complete");
+        assertEquals(layout.getPoint("TE M").getCurrentLocomotive(), loc, "precondition - the train must stand there");
 
-            assertEquals(read[0], "near RED, far GREEN, far held", "a train arriving at a station from the east did not"
-                + " pass the station's east exit guard GREEN, held by its route");
-            assertEquals(aspects(), "near RED, far RED", "a train standing at a station it arrived at from the east left"
-                + " an exit guard GREEN over it");
-        }
-        finally
-        {
-            loc.setCallback(Layout.CB_ROUTE_START, startWas);
-            loc.setDirection(facing);
-
-            for (String point : Arrays.asList("TE M", "TE E")) layout.getPoint(point).setLocomotive(null);
-        }
+        assertEquals(read[0], "near RED, far GREEN, far held", "a train arriving at a station from the east did not"
+            + " pass the station's east exit guard GREEN, held by its route");
+        assertEquals(aspects(), "near RED, far RED", "a train standing at a station it arrived at from the east left"
+            + " an exit guard GREEN over it");
     }
 
     /**
@@ -1279,7 +1132,7 @@ public class testBothProtectingSignalsAreThrown
     @Test
     public void testAMayTurnStationsForwardDepartureTurnsItsExitGuardGreen() throws Exception
     {
-        assertEquals(leaveACopy(false), "GREEN, the train holding the platform", "a train leaving a may-turn station"
+        assertEquals(leaveACopy(false), GREEN_OVER_THE_TRAIN, "a train leaving a may-turn station"
             + " forward found its exit guard RED (OB-340)");
     }
 
@@ -1292,7 +1145,7 @@ public class testBothProtectingSignalsAreThrown
     @Test
     public void testAMustTurnStationsBarredCopyDepartureTurnsItsExitGuardGreen() throws Exception
     {
-        assertEquals(leaveACopy(true), "GREEN, the train holding the platform", "a train leaving a must-turn station from"
+        assertEquals(leaveACopy(true), GREEN_OVER_THE_TRAIN, "a train leaving a must-turn station from"
             + " its barred side's copy found its exit guard RED (OB-340)");
     }
 
@@ -1307,8 +1160,8 @@ public class testBothProtectingSignalsAreThrown
     @Test
     public void testAnExitGuardSharedWithAnotherTrainsPlatformIsGreenWhileTheTrainLeaves() throws Exception
     {
-        assertEquals(leaveBesideAnotherTrain(false), Arrays.asList("GREEN, the train holding the platform",
-            "GREEN, the train holding the platform", "RED, the train holding the platform"),
+        assertEquals(leaveBesideAnotherTrain(false), Arrays.asList(GREEN_OVER_THE_TRAIN,
+            GREEN_OVER_THE_TRAIN, RED_OVER_THE_TRAIN),
             "a shared exit guard, read as the train leaves the terminus, on its way with the other platform's occupancy"
             + " asked again, and over the other train once the run is over: GREEN, GREEN, then RED (OB-340)");
     }
@@ -1322,8 +1175,8 @@ public class testBothProtectingSignalsAreThrown
     @Test
     public void testAnExitSignalSharedWithAnOccupiedPlatformStaysGreenForTheTrainLeaving() throws Exception
     {
-        assertEquals(leaveBesideAnotherTrain(true), Arrays.asList("GREEN, the train holding the platform",
-            "GREEN, the train holding the platform", "RED, the train holding the platform"), "the exit signal the route"
+        assertEquals(leaveBesideAnotherTrain(true), Arrays.asList(GREEN_OVER_THE_TRAIN,
+            GREEN_OVER_THE_TRAIN, RED_OVER_THE_TRAIN), "the exit signal the route"
             + " out set GREEN, shared with an occupied platform, read as the train sets off, on its way with the other"
             + " platform's occupancy asked again, and over the other train once the run is over (OB-340)");
     }
@@ -1339,21 +1192,21 @@ public class testBothProtectingSignalsAreThrown
         layout.getPoint("TX T").setProtectingSignal(near.getName());
         layout.getPoint("TX P").setProtectingSignal(near.getName());
 
-        if (routeCommandsIt) layout.getEdge("TX T", "TX M").addConfigCommand(near.getName(), Accessory.accessorySetting.GREEN);
+        if (routeCommandsIt) layout.getEdge("TX T", "TX M").addConfigCommand(near.getName(), GREEN);
 
-        final Locomotive leaving = model.getLocByName(model.getLocList().get(0));
-        final Locomotive standing = model.getLocByName(model.getLocList().get(1));
+        final Locomotive leaving = train(0);
+        final Locomotive standing = train(1);
 
         assertNotEquals(leaving.getName(), standing.getName(), "this test needs two different locomotives");
 
         assertTrue(layout.moveLocomotive(leaving.getName(), "TX T", false), "precondition - a train must stand at the terminus");
         assertTrue(layout.moveLocomotive(standing.getName(), "TX P", false), "precondition - another must stand at P");
 
-        near.setState(Accessory.accessorySetting.RED);
+        near.setState(RED);
 
         final String[] read = {"not read", "not read", "not read"};
 
-        final java.util.function.Consumer<Locomotive> startWas = readAtRouteStart(leaving, l ->
+        readAtRouteStart(leaving, l ->
             read[0] = aspectOver(layout, "TX T", leaving, near));
 
         // At TX M, the first edge still held: P's occupancy changes and back, which asks protection again
@@ -1365,23 +1218,10 @@ public class testBothProtectingSignalsAreThrown
             read[1] = aspectOver(layout, "TX T", leaving, near);
         });
 
-        List<Edge> path = edgesAlong(layout, "TX T", "TX M", "TX B");
+        assertTrue(layout.executePath(TrackPlan.path(layout, "TX T", "TX M", "TX B"), leaving, 30, null),
+            "the dispatch did not complete, so nothing tests anything");
 
-        try
-        {
-            assertTrue(layout.executePath(path, leaving, 30, null), "the dispatch did not complete, so nothing tests"
-                + " anything");
-
-            read[2] = aspectOver(layout, "TX P", standing, near);
-        }
-        finally
-        {
-            leaving.setCallback(Layout.CB_ROUTE_START, startWas);
-
-            layout.getPoint("TX B").setLocomotive(null);
-            layout.getPoint("TX T").setLocomotive(null);
-            layout.getPoint("TX P").setLocomotive(null);
-        }
+        read[2] = aspectOver(layout, "TX P", standing, near);
 
         return Arrays.asList(read);
     }
@@ -1396,9 +1236,9 @@ public class testBothProtectingSignalsAreThrown
     @Test
     public void testASharedGuardGoesBackToRedAsTheTailClearsTheFirstEdgeWithAtomicRoutesOff() throws Exception
     {
-        assertEquals(leaveBesideAnotherTrainOverFourEdges(false), Arrays.asList("GREEN, the train holding the platform",
-            "GREEN, the train holding the platform", "RED, the train holding the platform",
-            "RED, the train holding the platform"), "a shared exit guard with Atomic Routes off: as the train leaves, at"
+        assertEquals(leaveBesideAnotherTrainOverFourEdges(false), Arrays.asList(GREEN_OVER_THE_TRAIN,
+            GREEN_OVER_THE_TRAIN, RED_OVER_THE_TRAIN,
+            RED_OVER_THE_TRAIN), "a shared exit guard with Atomic Routes off: as the train leaves, at"
             + " the end of its first edge, once its tail has cleared that edge, and after an occupancy change at the other"
             + " platform (OB-340)");
     }
@@ -1413,9 +1253,9 @@ public class testBothProtectingSignalsAreThrown
     @Test
     public void testASharedGuardIsAskedAgainOnceTheTailHasClearedTheFirstEdgeWithAtomicRoutesOn() throws Exception
     {
-        assertEquals(leaveBesideAnotherTrainOverFourEdges(true), Arrays.asList("GREEN, the train holding the platform",
-            "GREEN, the train holding the platform", "GREEN, the train holding the platform",
-            "RED, the train holding the platform"), "a shared exit guard with Atomic Routes on: as the train leaves, at"
+        assertEquals(leaveBesideAnotherTrainOverFourEdges(true), Arrays.asList(GREEN_OVER_THE_TRAIN,
+            GREEN_OVER_THE_TRAIN, GREEN_OVER_THE_TRAIN,
+            RED_OVER_THE_TRAIN), "a shared exit guard with Atomic Routes on: as the train leaves, at"
             + " the end of its first edge, once its tail has cleared that edge, and after an occupancy change at the other"
             + " platform (OB-340)");
     }
@@ -1427,38 +1267,29 @@ public class testBothProtectingSignalsAreThrown
      */
     private List<String> leaveBesideAnotherTrainOverFourEdges(boolean atomic) throws Exception
     {
-        String[] names = {"FE T", "FE M", "FE N", "FE O", "FE B", "FE P"};
-
-        final Layout layout = instantLayout();
-
+        final Layout layout = TrackPlan.on(model, 47481).stations("FE T", "FE M", "FE N", "FE O", "FE B", "FE P")
+            .line("FE T", "FE M", "FE N", "FE O", "FE B").simulated();
         layout.setAtomicRoutes(atomic);
-
-        createPointsOnClearFeedbacks(layout, names, 47481);
-
         layout.getPoint("FE T").setTerminus(true);
         layout.getPoint("FE T").setProtectingSignal(near.getName());
         layout.getPoint("FE P").setProtectingSignal(near.getName());
 
-        List<Edge> path = new LinkedList<>();
-
-        for (int i = 0; i < 4; i++) path.add(layout.createEdge(names[i], names[i + 1]));
-
-        final Locomotive leaving = model.getLocByName(model.getLocList().get(0));
-        final Locomotive standing = model.getLocByName(model.getLocList().get(1));
+        final Locomotive leaving = train(0);
+        final Locomotive standing = train(1);
 
         assertNotEquals(leaving.getName(), standing.getName(), "this test needs two different locomotives");
 
         assertTrue(layout.moveLocomotive(leaving.getName(), "FE T", false), "precondition - a train must stand at the terminus");
         assertTrue(layout.moveLocomotive(standing.getName(), "FE P", false), "precondition - another must stand at P");
 
-        near.setState(Accessory.accessorySetting.RED);
+        near.setState(RED);
 
         final String[] read = {"not read", "not read", "not read", "not read"};
 
-        final java.util.function.Consumer<Locomotive> startWas = readAtRouteStart(leaving, l ->
+        readAtRouteStart(leaving, l ->
             read[0] = aspectOver(layout, "FE T", leaving, near));
 
-        final java.util.concurrent.atomic.AtomicInteger starts = new java.util.concurrent.atomic.AtomicInteger();
+        final AtomicInteger starts = new AtomicInteger();
 
         // The second start is the head at FE M; the third, the head at FE N, the tail past the first edge
         layout.setCallback("OB-340 four-edge watcher", (edges, l, started) ->
@@ -1482,20 +1313,15 @@ public class testBothProtectingSignalsAreThrown
             return null;
         });
 
-        try
-        {
-            assertTrue(layout.executePath(path, leaving, 30, null), "the dispatch did not complete, so nothing tests"
-                + " anything");
-        }
-        finally
-        {
-            leaving.setCallback(Layout.CB_ROUTE_START, startWas);
-
-            for (String name : names) layout.getPoint(name).setLocomotive(null);
-        }
+        assertTrue(layout.executePath(TrackPlan.path(layout, "FE T", "FE M", "FE N", "FE O", "FE B"), leaving, 30, null),
+            "the dispatch did not complete, so nothing tests anything");
 
         return Arrays.asList(read);
     }
+
+    /** What `aspectOver` answers while the train holds the platform */
+    private static final String GREEN_OVER_THE_TRAIN = "GREEN, the train holding the platform";
+    private static final String RED_OVER_THE_TRAIN = "RED, the train holding the platform";
 
     /**
      * What every reading of `raceTheRefresh` is: GREEN and held GREEN as the train sets off, GREEN after the refresh, and
@@ -1521,11 +1347,7 @@ public class testBothProtectingSignalsAreThrown
     @Test
     public void testARefreshStraddlingADeparturesClaimLeavesItsGuardGreenWithAtomicRoutesOff() throws Exception
     {
-        assertEquals(Arrays.asList(raceTheRefresh(true, false, false), raceTheRefresh(false, false, false)), Arrays.asList(
-            "forced: " + STAYS_GREEN, "after the claim: " + STAYS_GREEN), "a guard shared with another platform, the"
-            + " leaving train's exit guard, as it sets off and once another thread's refresh of it is done - that refresh"
-            + " forced to read the holds before the claim and to finish after the departure, and then made after the claim"
-            + " (RSA67-C1)");
+        aRefreshLeavesTheGuardGreen(false, false);
     }
 
     /**
@@ -1536,11 +1358,7 @@ public class testBothProtectingSignalsAreThrown
     @Test
     public void testARefreshStraddlingADeparturesClaimLeavesItsGuardGreenWithAtomicRoutesOn() throws Exception
     {
-        assertEquals(Arrays.asList(raceTheRefresh(true, true, false), raceTheRefresh(false, true, false)), Arrays.asList(
-            "forced: " + STAYS_GREEN, "after the claim: " + STAYS_GREEN), "a guard shared with another platform, the"
-            + " leaving train's exit guard, as it sets off and once another thread's refresh of it is done - that refresh"
-            + " forced to read the holds before the claim and to finish after the departure, and then made after the claim"
-            + " (RSA67-C1)");
+        aRefreshLeavesTheGuardGreen(true, false);
     }
 
     /**
@@ -1554,11 +1372,7 @@ public class testBothProtectingSignalsAreThrown
     public void testARefreshStraddlingADeparturesClaimLeavesTheGreenItsFirstEdgeCommandsWithAtomicRoutesOff()
         throws Exception
     {
-        assertEquals(Arrays.asList(raceTheRefresh(true, false, true), raceTheRefresh(false, false, true)), Arrays.asList(
-            "forced: " + STAYS_GREEN, "after the claim: " + STAYS_GREEN), "a guard shared with another platform that the"
-            + " leaving train's first edge commands GREEN, as it sets off and once another thread's refresh of it is done -"
-            + " that refresh forced to read the holds before the claim and to finish after the departure, and then made"
-            + " after the claim (RSA67-C1)");
+        aRefreshLeavesTheGuardGreen(false, true);
     }
 
     /**
@@ -1570,11 +1384,18 @@ public class testBothProtectingSignalsAreThrown
     public void testARefreshStraddlingADeparturesClaimLeavesTheGreenItsFirstEdgeCommandsWithAtomicRoutesOn()
         throws Exception
     {
-        assertEquals(Arrays.asList(raceTheRefresh(true, true, true), raceTheRefresh(false, true, true)), Arrays.asList(
-            "forced: " + STAYS_GREEN, "after the claim: " + STAYS_GREEN), "a guard shared with another platform that the"
-            + " leaving train's first edge commands GREEN, as it sets off and once another thread's refresh of it is done -"
-            + " that refresh forced to read the holds before the claim and to finish after the departure, and then made"
-            + " after the claim (RSA67-C1)");
+        aRefreshLeavesTheGuardGreen(true, true);
+    }
+
+    /** The race both ways round: the refresh forced across the departure's claim, and the refresh made after it. */
+    private void aRefreshLeavesTheGuardGreen(boolean atomic, boolean edgeCommandsIt) throws Exception
+    {
+        assertEquals(Arrays.asList(raceTheRefresh(true, atomic, edgeCommandsIt), raceTheRefresh(false, atomic, edgeCommandsIt)),
+            Arrays.asList("forced: " + STAYS_GREEN, "after the claim: " + STAYS_GREEN), "a guard shared with another platform"
+            + (edgeCommandsIt ? " that the leaving train's first edge commands GREEN" : ", the leaving train's exit guard")
+            + ", as it sets off and once another thread's refresh of it is done - that refresh"
+            + " forced to read the holds before the claim and to finish after the departure, and then made after the claim"
+            + " (RSA67-C1)");
     }
 
     /**
@@ -1589,40 +1410,34 @@ public class testBothProtectingSignalsAreThrown
      */
     private String raceTheRefresh(final boolean forced, boolean atomic, boolean edgeCommandsIt) throws Exception
     {
-        String[] names = {"RR S", "RR M", "RR N", "RR P", "RR X", "RR Y"};
-
-        final Layout layout = instantLayout();
-
+        final Layout layout = TrackPlan.on(model, 47491).stations("RR S", "RR M", "RR N", "RR P", "RR X", "RR Y")
+            .line("RR S", "RR M", "RR N").simulated();
         layout.setAtomicRoutes(atomic);
-
-        createPointsOnClearFeedbacks(layout, names, 47491);
-
         layout.getPoint("RR S").setProtectingSignal(near.getName());
         layout.getPoint("RR P").setProtectingSignal(near.getName());
+        List<Edge> path = TrackPlan.path(layout, "RR S", "RR M", "RR N");
 
-        List<Edge> path = createEdgesAlong(layout, "RR S", "RR M", "RR N");
+        if (edgeCommandsIt) path.get(0).addConfigCommand(near.getName(), GREEN);
 
-        if (edgeCommandsIt) path.get(0).addConfigCommand(near.getName(), Accessory.accessorySetting.GREEN);
-
-        final Locomotive leaving = model.getLocByName(model.getLocList().get(0));
-        final Locomotive other = model.getLocByName(model.getLocList().get(1));
+        final Locomotive leaving = train(0);
+        final Locomotive other = train(1);
 
         assertNotEquals(leaving.getName(), other.getName(), "this test needs two different locomotives");
 
         layout.getPoint("RR S").setLocomotive(leaving);
 
-        final java.util.concurrent.CountDownLatch refreshIsReading = new java.util.concurrent.CountDownLatch(1);
-        final java.util.concurrent.CountDownLatch letTheRefreshGo = new java.util.concurrent.CountDownLatch(1);
+        final CountDownLatch refreshIsReading = new CountDownLatch(1);
+        final CountDownLatch letTheRefreshGo = new CountDownLatch(1);
         final Thread[] refresher = {null};
         final String[] read = {"not read", "not read", "not refreshed"};
-        final java.util.concurrent.atomic.AtomicBoolean handedOver = new java.util.concurrent.atomic.AtomicBoolean();
-        final List<String> greens = new java.util.concurrent.CopyOnWriteArrayList<>();
+        final AtomicBoolean handedOver = new AtomicBoolean();
+        final List<String> greens = new CopyOnWriteArrayList<>();
 
         // The other train's one held edge: on the refresh's thread, the first walk of its commands waits
         Edge held = new Edge(layout.getPoint("RR X"), layout.getPoint("RR Y"))
         {
             @Override
-            public java.util.Map<String, Accessory.accessorySetting> getConfigCommands()
+            public Map<String, Accessory.accessorySetting> getConfigCommands()
             {
                 if (Thread.currentThread() == refresher[0] && refreshIsReading.getCount() > 0)
                 {
@@ -1630,7 +1445,7 @@ public class testBothProtectingSignalsAreThrown
 
                     try
                     {
-                        letTheRefreshGo.await(RACE_BOUND_MS, java.util.concurrent.TimeUnit.MILLISECONDS);
+                        letTheRefreshGo.await(RACE_BOUND_MS, TimeUnit.MILLISECONDS);
                     }
                     catch (InterruptedException e)
                     {
@@ -1646,13 +1461,13 @@ public class testBothProtectingSignalsAreThrown
 
         journeys(layout).put(other, Arrays.asList(held));
 
-        near.setState(Accessory.accessorySetting.RED);
+        near.setState(RED);
 
-        final java.util.function.Consumer<Locomotive> startWas = readAtRouteStart(leaving, l ->
+        readAtRouteStart(leaving, l ->
         {
             handedOver.set(true);
 
-            java.util.Map<Accessory, Boolean> holds = layout.locks().getActiveAccSettings();
+            Map<Accessory, Boolean> holds = layout.locks().getActiveAccSettings();
 
             read[0] = aspectOver(layout, "RR S", leaving, near) + ", " + (!holds.containsKey(near) ? "not held"
                 : holds.get(near) == null ? "held both ways" : holds.get(near) ? "held RED" : "held GREEN");
@@ -1680,7 +1495,7 @@ public class testBothProtectingSignalsAreThrown
 
         final Object[] ran = {"not finished"};
 
-        final Thread departing = new Thread(() ->
+        final Thread departing = daemon("RSA67-C1 departure", () ->
         {
             try
             {
@@ -1690,9 +1505,7 @@ public class testBothProtectingSignalsAreThrown
             {
                 ran[0] = e;
             }
-        }, "RSA67-C1 departure");
-
-        departing.setDaemon(true);
+        });
 
         // Each GREEN of the guard the departure sends before its hand-over, and whether the holds already had it then
         model.setSentMessageObserver(m ->
@@ -1711,37 +1524,19 @@ public class testBothProtectingSignalsAreThrown
         {
             if (forced)
             {
-                refresher[0] = new Thread(() -> read[2] = refreshOn(layout, "RR P"), "RSA67-C1 refresh");
-                refresher[0].setDaemon(true);
+                refresher[0] = daemon("RSA67-C1 refresh", () -> read[2] = refreshOn(layout, "RR P"));
                 refresher[0].start();
 
-                assertTrue(refreshIsReading.await(RACE_BOUND_MS, java.util.concurrent.TimeUnit.MILLISECONDS),
+                assertTrue(refreshIsReading.await(RACE_BOUND_MS, TimeUnit.MILLISECONDS),
                     "precondition: the other thread's refresh must be reading the holds before the claim");
 
                 // Lets the refresh go once the departure is waiting for it, where it can never reach its hand-over
-                watcher = new Thread(() ->
+                watcher = daemon("RSA67-C1 watcher", () ->
                 {
-                    long until = System.currentTimeMillis() + RACE_BOUND_MS;
-
-                    while (letTheRefreshGo.getCount() > 0 && System.currentTimeMillis() < until)
-                    {
-                        if (waitsForAMonitorHeldBy(departing, refresher[0]))
-                        {
-                            letTheRefreshGo.countDown();
-                        }
-
-                        try
-                        {
-                            Thread.sleep(1);
-                        }
-                        catch (InterruptedException e)
-                        {
-                            return;
-                        }
-                    }
-                }, "RSA67-C1 watcher");
-
-                watcher.setDaemon(true);
+                    Settle.until(() -> letTheRefreshGo.getCount() == 0 || waitsForAMonitorHeldBy(departing, refresher[0]),
+                        RACE_BOUND_MS);
+                    letTheRefreshGo.countDown();
+                });
                 watcher.start();
             }
 
@@ -1754,13 +1549,7 @@ public class testBothProtectingSignalsAreThrown
 
             letTheRefreshGo.countDown();
 
-            leaving.setCallback(Layout.CB_ROUTE_START, startWas);
-
-            if (watcher != null)
-            {
-                watcher.interrupt();
-                watcher.join(RACE_BOUND_MS);
-            }
+            if (watcher != null) watcher.join(RACE_BOUND_MS);
 
             if (refresher[0] != null) refresher[0].join(RACE_BOUND_MS);
 
@@ -1768,8 +1557,6 @@ public class testBothProtectingSignalsAreThrown
 
             held.setUnoccupied();
 
-            // Not while a departure is stuck: clearing a platform asks the guard, and may wait on what it holds
-            if (!departing.isAlive()) for (String name : names) layout.getPoint(name).setLocomotive(null);
         }
 
         assertFalse(departing.isAlive(), "the departure did not finish within " + DEPARTURE_BOUND_MS + " ms - it is waiting"
@@ -1793,9 +1580,7 @@ public class testBothProtectingSignalsAreThrown
     {
         try
         {
-            java.lang.reflect.Method refresh =
-                Reflect.method(PathLocks.class, "refreshProtectingSignal", org.traincontrol.automation.Point.class);
-            refresh.invoke(layout.locks(), layout.getPoint(point));
+            Reflect.call(PathLocks.class, layout.locks(), "refreshProtectingSignal", layout.getPoint(point));
 
             return "refreshed";
         }
@@ -1807,9 +1592,9 @@ public class testBothProtectingSignalsAreThrown
 
     /** The railway's live map of journeys under way, so that a test can put a train among them without running it. */
     @SuppressWarnings("unchecked")
-    private static java.util.Map<Locomotive, List<Edge>> journeys(Layout layout) throws Exception
+    private static Map<Locomotive, List<Edge>> journeys(Layout layout) throws Exception
     {
-        return (java.util.Map<Locomotive, List<Edge>>) Reflect.get(Layout.class, layout, "activeLocomotives");
+        return (Map<Locomotive, List<Edge>>) Reflect.get(Layout.class, layout, "activeLocomotives");
     }
 
     /**
@@ -1818,17 +1603,17 @@ public class testBothProtectingSignalsAreThrown
      */
     private static boolean waitsForAMonitorHeldBy(Thread waiting, Thread holding)
     {
-        java.lang.management.ThreadMXBean threads = java.lang.management.ManagementFactory.getThreadMXBean();
+        ThreadMXBean threads = ManagementFactory.getThreadMXBean();
 
-        java.lang.management.ThreadInfo blocked = threads.getThreadInfo(new long[] {waiting.getId()}, false, false)[0];
+        ThreadInfo blocked = threads.getThreadInfo(new long[] {waiting.getId()}, false, false)[0];
 
         if (blocked == null || blocked.getThreadState() != Thread.State.BLOCKED || blocked.getLockInfo() == null) return false;
 
-        java.lang.management.ThreadInfo holder = threads.getThreadInfo(new long[] {holding.getId()}, true, false)[0];
+        ThreadInfo holder = threads.getThreadInfo(new long[] {holding.getId()}, true, false)[0];
 
         if (holder == null) return false;
 
-        for (java.lang.management.MonitorInfo monitor : holder.getLockedMonitors())
+        for (MonitorInfo monitor : holder.getLockedMonitors())
         {
             if (monitor.getIdentityHashCode() == blocked.getLockInfo().getIdentityHashCode()) return true;
         }
@@ -1855,39 +1640,27 @@ public class testBothProtectingSignalsAreThrown
 
         layout.getPoint("TX T").setProtectingSignal(otherSpelling);
 
-        layout.getEdge("TX T", "TX M").addConfigCommand(near.getName(), Accessory.accessorySetting.RED);
+        layout.getEdge("TX T", "TX M").addConfigCommand(near.getName(), RED);
 
-        final Locomotive loc = model.getLocByName(model.getLocList().get(0));
+        final Locomotive loc = train(0);
 
         assertTrue(layout.moveLocomotive(loc.getName(), "TX T", false), "precondition - the train must stand at the terminus");
 
         // GREEN, so a red at the departure is the edge's doing
-        near.setState(Accessory.accessorySetting.GREEN);
+        near.setState(GREEN);
 
         final Object[] read = {"not read", "not read"};
 
-        final java.util.function.Consumer<Locomotive> startWas = readAtRouteStart(loc, l ->
+        readAtRouteStart(loc, l ->
         {
-            read[0] = near.isSwitched() ? "RED" : "GREEN";
+            read[0] = aspect(near);
             read[1] = layout.locks().getActiveAccSettings().get(near);
         });
 
-        List<Edge> path = edgesAlong(layout, "TX T", "TX M", "TX B");
+        dispatch(layout, loc, "TX T", "TX M", "TX B");
 
-        try
-        {
-            assertTrue(layout.executePath(path, loc, 30, null), "the dispatch did not complete, so nothing below tests anything");
-
-            assertEquals(Arrays.asList(read), Arrays.asList("RED", Boolean.TRUE), "a first edge commanding its own"
-                + " station's exit guard RED, read as the train sets off: the guard and the setting it is held at (OB-340)");
-        }
-        finally
-        {
-            loc.setCallback(Layout.CB_ROUTE_START, startWas);
-
-            layout.getPoint("TX B").setLocomotive(null);
-            layout.getPoint("TX T").setLocomotive(null);
-        }
+        assertEquals(Arrays.asList(read), Arrays.asList("RED", Boolean.TRUE), "a first edge commanding its own"
+            + " station's exit guard RED, read as the train sets off: the guard and the setting it is held at (OB-340)");
     }
 
     /**
@@ -1899,7 +1672,7 @@ public class testBothProtectingSignalsAreThrown
     @Test
     public void testADepartureGivenBackForAStopLeavesItsGuardRed() throws Exception
     {
-        assertEquals(failADeparture(false), Arrays.asList("GREEN", "RED, the train holding the platform"), "the exit"
+        assertEquals(failADeparture(false), Arrays.asList("GREEN", RED_OVER_THE_TRAIN), "the exit"
             + " guard while the route was being set, and after a stop gave it back (OB-340)");
     }
 
@@ -1912,7 +1685,7 @@ public class testBothProtectingSignalsAreThrown
     @Test
     public void testADepartureThatFailsWhileItsRouteIsSetLeavesItsGuardRed() throws Exception
     {
-        assertEquals(failADeparture(true), Arrays.asList("GREEN", "RED, the train holding the platform"), "the exit"
+        assertEquals(failADeparture(true), Arrays.asList("GREEN", RED_OVER_THE_TRAIN), "the exit"
             + " guard while the route was being set, and after the route failed (OB-340)");
     }
 
@@ -1926,25 +1699,25 @@ public class testBothProtectingSignalsAreThrown
 
         layout.getPoint("TX T").setProtectingSignal(near.getName());
 
-        final Locomotive loc = model.getLocByName(model.getLocList().get(0));
+        final Locomotive loc = train(0);
 
         assertTrue(layout.moveLocomotive(loc.getName(), "TX T", false), "precondition - the train must stand at the terminus");
 
-        near.setState(Accessory.accessorySetting.RED);
+        near.setState(RED);
 
         final String[] read = {"not read", "not read"};
 
-        final java.util.concurrent.atomic.AtomicBoolean asked = new java.util.concurrent.atomic.AtomicBoolean();
+        final AtomicBoolean asked = new AtomicBoolean();
 
         // Asked once its claim is taken - the configuration preview before it is let through
         Edge second = new Edge(layout.getPoint("TX M"), layout.getPoint("TX B"))
         {
             @Override
-            public java.util.Map<String, Accessory.accessorySetting> getConfigCommands()
+            public Map<String, Accessory.accessorySetting> getConfigCommands()
             {
                 if (layout.runs().isAlreadyUnderway(loc) && asked.compareAndSet(false, true))
                 {
-                    read[0] = near.isSwitched() ? "RED" : "GREEN";
+                    read[0] = aspect(near);
 
                     if (fails) throw new IllegalStateException("the accessory went away mid-lock");
 
@@ -1955,31 +1728,19 @@ public class testBothProtectingSignalsAreThrown
             }
         };
 
-        List<Edge> path = new LinkedList<>();
-        path.add(layout.getEdge("TX T", "TX M"));
-        path.add(second);
-
+        boolean ran;
         try
         {
-            boolean ran;
-
-            try
-            {
-                ran = layout.executePath(path, loc, 30, null);
-            }
-            catch (RuntimeException failed)
-            {
-                ran = false;
-            }
-
-            assertFalse(ran, "precondition: the departure must not happen");
-
-            read[1] = aspectOver(layout, "TX T", loc, near);
+            ran = layout.executePath(Arrays.asList(layout.getEdge("TX T", "TX M"), second), loc, 30, null);
         }
-        finally
+        catch (RuntimeException failed)
         {
-            layout.getPoint("TX T").setLocomotive(null);
+            ran = false;
         }
+
+        assertFalse(ran, "precondition: the departure must not happen");
+
+        read[1] = aspectOver(layout, "TX T", loc, near);
 
         return Arrays.asList(read);
     }
@@ -1990,62 +1751,34 @@ public class testBothProtectingSignalsAreThrown
      */
     private String leaveACopy(boolean mustTurn) throws Exception
     {
-        clearFeedbacks("47475", "47476", "47477", "47478");
+        TrackPlan plan = TrackPlan.on(model, 47475).stations("CP 1");
+        if (mustTurn) plan.plain("CP 2");
+        else plan.stations("CP 2");
 
-        final Layout layout = instantLayout();
+        final Layout layout = plan.stations("CP M", "CP B").block("CP square", "CP 1", "CP 2").rail("CP 1", "CP M")
+            .line("CP 2", "CP M", "CP B").simulated();
 
-        layout.createPoint("CP 1", true, "47475");
-        layout.createPoint("CP 2", !mustTurn, "47476");
-        layout.createPoint("CP M", true, "47477");
-        layout.createPoint("CP B", true, "47478");
-
-        if (mustTurn)
-        {
-            layout.getPoint("CP 1").setTerminus(true);
-            layout.getPoint("CP 2").setReversing(true);
-        }
-        else
-        {
-            layout.getPoint("CP 2").setTerminus(true);
-        }
+        layout.getPoint(mustTurn ? "CP 1" : "CP 2").setTerminus(true);
+        if (mustTurn) layout.getPoint("CP 2").setReversing(true);
 
         final String from = mustTurn ? "CP 2" : "CP 1";
 
-        for (String copy : new String[] {"CP 1", "CP 2"})
-        {
-            layout.getPoint(copy).setBlock("CP square");
-            layout.getPoint(copy).setProtectingSignal(near.getName());
+        layout.getPoint("CP 1").setProtectingSignal(near.getName());
+        layout.getPoint("CP 2").setProtectingSignal(near.getName());
 
-            layout.createEdge(copy, "CP M");
-        }
-
-        layout.createEdge("CP M", "CP B");
-
-        final Locomotive loc = model.getLocByName(model.getLocList().get(0));
+        final Locomotive loc = train(0);
 
         // Stood there by hand, as a train on a barred side's copy can only be
         layout.getPoint(from).setLocomotive(loc);
 
-        near.setState(Accessory.accessorySetting.RED);
+        near.setState(RED);
 
         final String[] atDeparture = {"not read"};
 
-        final java.util.function.Consumer<Locomotive> startWas = readAtRouteStart(loc, l ->
+        readAtRouteStart(loc, l ->
             atDeparture[0] = aspectOver(layout, from, loc, near));
 
-        List<Edge> path = edgesAlong(layout, from, "CP M", "CP B");
-
-        try
-        {
-            assertTrue(layout.executePath(path, loc, 30, null), "the dispatch did not complete, so nothing tests anything");
-        }
-        finally
-        {
-            loc.setCallback(Layout.CB_ROUTE_START, startWas);
-
-            layout.getPoint("CP B").setLocomotive(null);
-            layout.getPoint(from).setLocomotive(null);
-        }
+        assertTrue(layout.executePath(TrackPlan.path(layout, from, "CP M", "CP B"), loc, 30, null), "the dispatch did not complete, so nothing tests anything");
 
         return atDeparture[0];
     }
@@ -2056,7 +1789,7 @@ public class testBothProtectingSignalsAreThrown
      */
     private static String aspectOver(Layout layout, String platform, Locomotive train, MarklinAccessory signal)
     {
-        return (signal.isSwitched() ? "RED" : "GREEN")
+        return aspect(signal)
             + (train.equals(layout.getPoint(platform).getCurrentLocomotive()) ? ", the train holding the platform"
                 : ", the platform let go");
     }
@@ -2064,7 +1797,7 @@ public class testBothProtectingSignalsAreThrown
     /** Both signals' aspects, near first */
     private static String aspects()
     {
-        return "near " + (near.isSwitched() ? "RED" : "GREEN") + ", far " + (far.isSwitched() ? "RED" : "GREEN");
+        return "near " + aspect(near) + ", far " + aspect(far);
     }
 
     /** The layout's existing edges from each point to the next, in order. */
@@ -2077,60 +1810,10 @@ public class testBothProtectingSignalsAreThrown
         return path;
     }
 
-    /** The edges created from each point to the next, in order. */
-    private static List<Edge> createEdgesAlong(Layout layout, String... points) throws Exception
+    /** Runs `reading` when the locomotive's route starts, ahead of the start callback it had. */
+    private void readAtRouteStart(Locomotive loc, Consumer<Locomotive> reading)
     {
-        List<Edge> path = new LinkedList<>();
-
-        for (int i = 0; i + 1 < points.length; i++) path.add(layout.createEdge(points[i], points[i + 1]));
-
-        return path;
-    }
-
-    /** Makes each feedback exist, if the station has not heard of it, and clear. */
-    private static void clearFeedbacks(String... feedbacks)
-    {
-        for (String feedback : feedbacks)
-        {
-            if (!model.isFeedbackSet(feedback)) model.newFeedback(Integer.parseInt(feedback), null);
-
-            model.setFeedbackState(feedback, false);
-        }
-    }
-
-    /** A new layout that simulates its dispatches and waits no time between steps. */
-    private static Layout instantLayout() throws Exception
-    {
-        Layout layout = new Layout(model);
-
-        layout.setMinDelay(0);
-        layout.setMaxDelay(0);
-        layout.setSimulate(true);
-
-        return layout;
-    }
-
-    /** Creates a point for each name on consecutive feedbacks from `first`, each feedback made clear just before. */
-    private static void createPointsOnClearFeedbacks(Layout layout, String[] names, int first) throws Exception
-    {
-        for (int i = 0; i < names.length; i++)
-        {
-            String feedback = Integer.toString(first + i);
-
-            clearFeedbacks(feedback);
-
-            layout.createPoint(names[i], true, feedback);
-        }
-    }
-
-    /**
-     * Runs `reading` when the locomotive's route starts, ahead of the start callback it had; returns that callback, to
-     * put back.
-     */
-    private static java.util.function.Consumer<Locomotive> readAtRouteStart(Locomotive loc,
-        java.util.function.Consumer<Locomotive> reading)
-    {
-        final java.util.function.Consumer<Locomotive> startWas = loc.hasCallback(Layout.CB_ROUTE_START)
+        final Consumer<Locomotive> startWas = loc.hasCallback(Layout.CB_ROUTE_START)
             ? loc.getCallback(Layout.CB_ROUTE_START) : l -> { };
 
         loc.setCallback(Layout.CB_ROUTE_START, l ->
@@ -2140,13 +1823,13 @@ public class testBothProtectingSignalsAreThrown
             startWas.accept(l);
         });
 
-        return startWas;
+        startsBefore.putIfAbsent(loc, startWas);
     }
 
     /** Runs `reading` at the second start the layout announces; the first is the run being registered. */
     private static void readAtTheSecondStart(Layout layout, String name, Runnable reading)
     {
-        final java.util.concurrent.atomic.AtomicInteger starts = new java.util.concurrent.atomic.AtomicInteger();
+        final AtomicInteger starts = new AtomicInteger();
 
         layout.setCallback(name, (edges, l, started) ->
         {
@@ -2164,21 +1847,9 @@ public class testBothProtectingSignalsAreThrown
      */
     private Layout terminusLine(boolean terminus) throws Exception
     {
-        clearFeedbacks("47471", "47472", "47473", "47474");
-
-        Layout layout = instantLayout();
-
-        layout.createPoint("TX T", true, "47471");
-        layout.createPoint("TX M", true, "47472");
-        layout.createPoint("TX B", true, "47473");
-        layout.createPoint("TX P", true, "47474");
-
+        Layout layout = TrackPlan.on(model, 47471).stations("TX T", "TX M", "TX B", "TX P")
+            .line("TX T", "TX M", "TX B", "TX M", "TX T").simulated();
         if (terminus) layout.getPoint("TX T").setTerminus(true);
-
-        layout.createEdge("TX T", "TX M");
-        layout.createEdge("TX M", "TX B");
-        layout.createEdge("TX B", "TX M");
-        layout.createEdge("TX M", "TX T");
 
         return layout;
     }

@@ -2,7 +2,6 @@ package core;
 
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashSet;
 import java.util.LinkedHashSet;
 import java.util.LinkedList;
 import java.util.List;
@@ -10,15 +9,17 @@ import java.util.Queue;
 import java.util.Random;
 import java.util.Set;
 import java.util.TreeSet;
+import org.testng.annotations.BeforeClass;
+import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.marklin.MarklinFeedback;
 import org.traincontrol.util.I18n;
+import support.Components;
+import support.TestStation;
+import support.TrackPlan;
 import static org.testng.Assert.*;
-import org.testng.annotations.BeforeClass;
-import org.testng.annotations.Test;
 
 /**
  * Differential test: the current Layout.bfs against the implementation it replaced.
@@ -60,7 +61,6 @@ import org.testng.annotations.Test;
 public class testLayoutBfsEquivalence
 {
     private static MarklinControlStation model;
-    private static String destinationS88;
 
     /** Deliberately different from testLayoutBfs, so the two suites do not explore the same shapes. */
     private static final int SEEDS = 120;
@@ -68,13 +68,9 @@ public class testLayoutBfsEquivalence
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        model = support.TestStation.simulated();
+        model = TestStation.simulated();
         model.stop();
 
-        MarklinFeedback feedback = model.newFeedback(47100, null);
-        model.setFeedbackState(feedback.getName(), false);
-
-        destinationS88 = feedback.getName();
     }
 
     /**
@@ -159,19 +155,7 @@ public class testLayoutBfsEquivalence
 
     private static String render(List<Edge> path)
     {
-        if (path == null)
-        {
-            return null;
-        }
-
-        StringBuilder out = new StringBuilder(path.get(0).getStart().getName());
-
-        for (Edge e : path)
-        {
-            out.append(">").append(e.getEnd().getName());
-        }
-
-        return out.toString();
+        return TrackPlan.spelled(path, ">");
     }
 
     /**
@@ -196,7 +180,6 @@ public class testLayoutBfsEquivalence
     {
         Layout layout;
         List<String> names = new ArrayList<>();
-        Set<String> destinations = new HashSet<>();
     }
 
     /**
@@ -206,8 +189,8 @@ public class testLayoutBfsEquivalence
     {
         Random random = new Random(seed);
         RandomGraph g = new RandomGraph();
-
-        g.layout = new Layout(model);
+        TrackPlan plan = TrackPlan.on(model, 47100);
+        g.layout = plan.layout();
 
         int pointCount = 2 + random.nextInt(11);
 
@@ -216,13 +199,10 @@ public class testLayoutBfsEquivalence
             String name = "Q" + i;
             boolean destination = random.nextInt(3) == 0;
 
-            g.layout.createPoint(name, destination, destination ? destinationS88 : null);
             g.names.add(name);
 
-            if (destination)
-            {
-                g.destinations.add(name);
-            }
+            if (destination) plan.stations(name);
+            else plan.unsensed(name);
         }
 
         double density = 0.08 + (random.nextInt(38) / 100.0);
@@ -231,10 +211,7 @@ public class testLayoutBfsEquivalence
         {
             for (String to : g.names)
             {
-                if (random.nextDouble() >= density)
-                {
-                    continue;
-                }
+                if (random.nextDouble() >= density) continue;
 
                 try
                 {
@@ -278,10 +255,7 @@ public class testLayoutBfsEquivalence
 
                     compared++;
 
-                    if (current != null)
-                    {
-                        routesFound++;
-                    }
+                    if (current != null) routesFound++;
                 }
             }
         }
@@ -326,8 +300,7 @@ public class testLayoutBfsEquivalence
 
                     if (current != null)
                     {
-                        List<List<Edge>> exclude = new ArrayList<>();
-                        exclude.add(current);
+                        List<List<Edge>> exclude = Arrays.asList(current);
 
                         assertSameOutcome(layout.bfs(start, end, exclude),
                             legacyBfs(layout, start, end, exclude),
@@ -381,34 +354,13 @@ public class testLayoutBfsEquivalence
     {
         RandomGraph g = randomGraph(1);
 
-        Layout other = new Layout(model);
-        other.createPoint("NotInG", true, destinationS88);
-
-        Point foreign = other.getPoint("NotInG");
+        Point foreign = TrackPlan.on(model, 47100).stations("NotInG").layout().getPoint("NotInG");
         Point end = g.layout.getPoint(g.names.get(0));
 
         String expectedMessage = I18n.f("autolayout.errorInvalidPointsSpecified");
 
-        String currentMessage = null;
-        String legacyMessage = null;
-
-        try
-        {
-            g.layout.bfs(foreign, end, null);
-        }
-        catch (Exception e)
-        {
-            currentMessage = e.getMessage();
-        }
-
-        try
-        {
-            legacyBfs(g.layout, foreign, end, null);
-        }
-        catch (Exception e)
-        {
-            legacyMessage = e.getMessage();
-        }
+        String currentMessage = refusalOf(() -> g.layout.bfs(foreign, end, null));
+        String legacyMessage = refusalOf(() -> legacyBfs(g.layout, foreign, end, null));
 
         // Not just "something was thrown" - both implementations must throw the SAME guard with the
         // SAME message.  A foreign point NPEing downstream instead (e.g. because the null check was
@@ -419,6 +371,20 @@ public class testLayoutBfsEquivalence
             + "not some other exception (e.g. a downstream NullPointerException)");
         assertEquals(legacyMessage, expectedMessage,
             "the previous implementation must reject it the same way");
+    }
+
+    /** What the search threw, in its own words; null if it threw nothing. */
+    private static String refusalOf(Components.Action search)
+    {
+        try
+        {
+            search.run();
+            return null;
+        }
+        catch (Exception refused)
+        {
+            return refused.getMessage();
+        }
     }
 
     private static String[][] topologies()
@@ -449,19 +415,9 @@ public class testLayoutBfsEquivalence
     /** Every point is made a destination, so no pair is skipped for lacking one. */
     private Layout build(String[] edges) throws Exception
     {
-        Layout layout = new Layout(model);
+        TrackPlan plan = TrackPlan.on(model, 47100).stations(pointsOf(edges).toArray(new String[0]));
+        for (String spec : edges) plan.line(spec.split(">"));
 
-        for (String name : pointsOf(edges))
-        {
-            layout.createPoint(name, true, destinationS88);
-        }
-
-        for (String spec : edges)
-        {
-            String[] pair = spec.split(">");
-            layout.createEdge(pair[0], pair[1]);
-        }
-
-        return layout;
+        return plan.layout();
     }
 }

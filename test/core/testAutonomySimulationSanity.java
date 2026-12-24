@@ -1,33 +1,38 @@
 package core;
 
-import org.traincontrol.marklin.MarklinLocomotive;
-import org.traincontrol.automation.Edge;
-import java.util.concurrent.TimeoutException;
-import java.util.concurrent.TimeUnit;
-import java.util.concurrent.Future;
-import java.util.concurrent.Executors;
-import java.util.concurrent.ExecutorService;
+import java.io.File;
+import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.List;
-import java.util.LinkedList;
-import java.io.BufferedReader;
-import java.io.InputStreamReader;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.concurrent.FutureTask;
+import java.util.concurrent.TimeUnit;
+import java.util.concurrent.TimeoutException;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.stream.Collectors;
-import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.Point;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.marklin.MarklinFeedback;
-import static org.traincontrol.marklin.MarklinControlStation.init;
+import org.traincontrol.marklin.MarklinLocomotive;
+import support.DiskState;
 import support.Reflect;
+import support.Settle;
+import support.TestStation;
+import support.TrackPlan;
+import support.TrackWatch;
+import static org.testng.Assert.*;
 
 /**
  * Sanity check: run the kind of autonomy file the main UI ships with, in simulate mode, for one minute and
@@ -78,10 +83,14 @@ public class testAutonomySimulationSanity
     // so the assertion below can compare the DELTA rather than the raw total.
     private static Map<String, Integer> baselineActuations;
 
+    /** What a claim made for itself, put away when it ends. */
+    private final List<Layout> simulations = new ArrayList<>();
+    private final List<String> locomotives = new ArrayList<>();
+
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        model = support.TestStation.simulatedInDebug();
+        model = TestStation.simulatedInDebug();
 
         // Not connected: the layout may enter simulate mode, and exec() takes the simulated-echo branch so
         // accessory actuations are confirmed (which is what advances getNumActuations()).
@@ -99,13 +108,8 @@ public class testAutonomySimulationSanity
 
         // The accessories referenced by the edges must exist in the DB - parseAuto does not reliably create
         // them - so add each one the file uses (the number in the name is the address).
-        model.newSwitch(1, MM2, false);
-        model.newSwitch(2, MM2, false);
-        model.newSwitch(3, MM2, false);
-        model.newSwitch(4, MM2, false);
-        model.newSignal(5, MM2, false);
-        model.newSignal(6, MM2, false);
-        model.newSignal(7, MM2, false);
+        for (int address = 1; address <= 4; address++) model.newSwitch(address, MM2, false);
+        for (int address = 5; address <= 7; address++) model.newSignal(address, MM2, false);
 
         baselineActuations = new HashMap<>();
 
@@ -115,6 +119,44 @@ public class testAutonomySimulationSanity
         }
 
         loadSanityFixture();
+    }
+
+    /** A locomotive of the claim's own. */
+    private MarklinLocomotive locomotive(String name, int address)
+    {
+        locomotives.add(name);
+
+        return model.newMM2Locomotive(name, address);
+    }
+
+    /** The plan's railway, stopped when the claim ends. */
+    private Layout simulated(TrackPlan plan) throws Exception
+    {
+        Layout layout = plan.simulated();
+        simulations.add(layout);
+
+        return layout;
+    }
+
+    /** Makes the run on a thread of its own: it has to complete in this many seconds, or the claim fails in these words. */
+    private static void completes(Callable<Boolean> run, int seconds, Layout layout, String refused, String wedged)
+        throws Exception
+    {
+        FutureTask<Boolean> running = new FutureTask<>(run);
+        Thread thread = new Thread(running, "a-run-with-a-limit");
+        thread.setDaemon(true);
+        thread.start();
+
+        try
+        {
+            assertTrue(running.get(seconds, TimeUnit.SECONDS), refused);
+        }
+        catch (TimeoutException tooLong)
+        {
+            layout.stopLocomotives();
+            running.cancel(true);
+            fail(wedged);
+        }
     }
 
     /**
@@ -128,78 +170,45 @@ public class testAutonomySimulationSanity
     @Test
     public void testTwoTurnsInOneSessionCancel() throws Exception
     {
-        Layout layout = new Layout(model);
+        Layout layout = simulated(TrackPlan.on(model, 47421).stations("B4 west", "B4 east")
+            .rail("B4 west", "B4 east", 50).rail("B4 east", "B4 west", 50));
 
-        MarklinLocomotive loc = model.newMM2Locomotive("B4 shuttle", 232);
+        // BOTH ENDS TURN, which is what a shuttle is.
+        layout.getPoint("B4 west").setReversing(true);
+        layout.getPoint("B4 east").setReversing(true);
 
-        ExecutorService watchdog = Executors.newSingleThreadExecutor();
+        MarklinLocomotive loc = locomotive("B4 shuttle", 232);
+        loc.setTrainLength(1);
 
-        try
-        {
-            if (!model.isFeedbackSet("47421")) model.newFeedback(47421, null);
-            if (!model.isFeedbackSet("47422")) model.newFeedback(47422, null);
+        assertTrue(layout.moveLocomotive("B4 shuttle", "B4 west", false),
+            "precondition: the locomotive must be placed");
+        assertTrue(layout.journeys().takeReversalsOnArrival().isEmpty(),
+            "precondition: nothing is owed before the shuttle runs");
 
-            model.setFeedbackState("47421", false);
-            model.setFeedbackState("47422", false);
+        layout.runLocomotives();
+        runLeg(layout, loc, "out", "B4 west", "B4 east");
 
-            layout.setMinDelay(0);
-            layout.setMaxDelay(0);
-            layout.setSimulate(true);
+        // ONE LEG, ONE TURN RECORDED, AT THE END IT REACHED.  Read WITHOUT draining, or the second
+        // leg starts from a clean slate and the assertion below is about nothing ever having been
+        // recorded rather than about the second turn replacing the first.
+        assertEquals(owed(layout).get(loc.getName()), "B4 east",
+            "after the outward leg the graph is owed the turn at the east end, and it is not. The"
+            + " rest of this test cannot tell a record that follows the train from one that was"
+            + " never made");
 
-            layout.createPoint("B4 west", true, "47421");
-            layout.createPoint("B4 east", true, "47422");
+        runLeg(layout, loc, "back", "B4 east", "B4 west");
 
-            // BOTH ENDS TURN, which is what a shuttle is.
-            layout.getPoint("B4 west").setReversing(true);
-            layout.getPoint("B4 east").setReversing(true);
+        Map<String, String> after = layout.journeys().takeReversalsOnArrival();
 
-            Edge out = layout.createEdge("B4 west", "B4 east");
-            Edge back = layout.createEdge("B4 east", "B4 west");
-
-            out.setLength(50);
-            back.setLength(50);
-
-            loc.setTrainLength(1);
-
-            assertTrue(layout.moveLocomotive("B4 shuttle", "B4 west", false),
-                "precondition: the locomotive must be placed");
-
-            assertTrue(layout.journeys().takeReversalsOnArrival().isEmpty(),
-                "precondition: nothing is owed before the shuttle runs");
-
-            layout.runLocomotives();
-
-            run(watchdog, layout, java.util.Arrays.asList(out), loc, "out");
-
-            // ONE LEG, ONE TURN RECORDED, AT THE END IT REACHED.  Read WITHOUT draining, or the second
-            // leg starts from a clean slate and the assertion below is about nothing ever having been
-            // recorded rather than about the second turn replacing the first.
-            assertEquals(owed(layout).get(loc.getName()), "B4 east",
-                "after the outward leg the graph is owed the turn at the east end, and it is not. The"
-                + " rest of this test cannot tell a record that follows the train from one that was"
-                + " never made");
-
-            run(watchdog, layout, java.util.Arrays.asList(back), loc, "back");
-
-            java.util.Map<String, String> after = layout.journeys().takeReversalsOnArrival();
-
-            assertEquals(after.get(loc.getName()), "B4 west",
-                "the shuttle turned at both ends and the graph is owed nothing, or is owed the end it"
-                + " left. The record names WHERE a train turned so the window can write the facing"
-                + " absolutely - the side it came in by, at the square it is standing on - and a"
-                + " record that cancels leaves the train at the far end with nothing said about it"
-                + " (REV9-A1, replacing the parity of VAL9-A1)");
-
-            assertEquals(after.size(), 1,
-                "one locomotive has two turns owed at once, so one of them names a square it has"
-                + " already left: " + after);
-        }
-        finally
-        {
-            layout.stopLocomotives();
-            watchdog.shutdownNow();
-            model.deleteLoc("B4 shuttle");
-        }
+        assertEquals(after.get(loc.getName()), "B4 west",
+            "the shuttle turned at both ends and the graph is owed nothing, or is owed the end it"
+            + " left. The record names WHERE a train turned so the window can write the facing"
+            + " absolutely - the side it came in by, at the square it is standing on - and a"
+            + " record that cancels leaves the train at the far end with nothing said about it"
+            + " (REV9-A1, replacing the parity of VAL9-A1)");
+        assertEquals(after.size(), 1,
+            "one locomotive has two turns owed at once, so one of them names a square it has"
+            + " already left: " + after);
     }
 
     /**
@@ -207,33 +216,22 @@ public class testAutonomySimulationSanity
      * reflection, as the only public reader is the drain, which would destroy the state the next leg checks.
      */
     @SuppressWarnings("unchecked")
-    private static java.util.Map<String, String> owed(Layout layout) throws Exception
+    private static Map<String, String> owed(Layout layout) throws Exception
     {
-        java.lang.reflect.Field f = Reflect.field(Layout.class, "reversedOnArrival");
-
-        return new java.util.LinkedHashMap<>((java.util.Map<String, String>) f.get(layout));
+        return new LinkedHashMap<>((Map<String, String>) Reflect.get(Layout.class, layout, "reversedOnArrival"));
     }
 
-    /** Runs one leg and fails with a legible message rather than a timeout. */
-    private static void run(ExecutorService watchdog, Layout layout, List<Edge> path,
-        MarklinLocomotive loc, String which) throws Exception
+    private static void runLeg(Layout layout, MarklinLocomotive loc, String which, String from, String to)
+        throws Exception
     {
+        List<Edge> path = TrackPlan.path(layout, from, to);
+
         assertTrue(layout.isPathClear(path, loc, true),
             "the " + which + " leg is refused before it starts");
 
-        Future<Boolean> leg = watchdog.submit(() -> layout.executePath(path, loc, 30, null));
-
-        try
-        {
-            assertTrue(leg.get(20, TimeUnit.SECONDS),
-                "the " + which + " leg reported failure rather than completing");
-        }
-        catch (TimeoutException wedged)
-        {
-            layout.stopLocomotives();
-
-            fail("the " + which + " leg never arrived, so its reversal never happened");
-        }
+        completes(() -> layout.executePath(path, loc, 30, null), 20, layout,
+            "the " + which + " leg reported failure rather than completing",
+            "the " + which + " leg never arrived, so its reversal never happened");
     }
 
     /**
@@ -245,60 +243,32 @@ public class testAutonomySimulationSanity
     @Test
     public void testATrainTurningOnItsWayIsWhereItTurns() throws Exception
     {
-        final Layout layout = new Layout(model);
+        // A RANGE NO OTHER CLASS USES: shared numbers have failed runs before (see testBothProtectingSignalsAreThrown)
+        final Layout layout = simulated(TrackPlan.on(model, 47511).stations("C4 A", "C4 B").plain("C4 M", "C4 R")
+            .line("C4 A", "C4 M", "C4 R", "C4 B"));
 
-        final MarklinLocomotive loc = model.newMM2Locomotive("C4 turner", 232);
+        // A second for the turn, so it is long enough to be seen
+        layout.setMaxDelay(1);
+        layout.setMinDelay(1);
+        layout.getPoint("C4 R").setReversing(true);
 
-        ExecutorService watchdog = Executors.newSingleThreadExecutor();
+        final MarklinLocomotive loc = locomotive("C4 turner", 232);
+        loc.setReversible(true);
 
-        final String[] names = {"C4 A", "C4 M", "C4 R", "C4 B"};
-
-        final java.util.Set<String> placed = java.util.Collections.synchronizedSet(new java.util.LinkedHashSet<String>());
-
+        final Set<String> placed = Collections.synchronizedSet(new LinkedHashSet<String>());
         final boolean[] sampling = {true};
-
         // WHAT THE RAILWAY TELLS WHILE THE TRAIN TURNS
         final boolean[] toldWhileTurning = {false};
-
         Thread sampler = null;
 
         try
         {
-            // A RANGE NO OTHER CLASS USES: shared numbers have failed runs before (see testBothProtectingSignalsAreThrown)
-            int number = 47511;
-
-            for (String name : names)
-            {
-                String sensor = String.valueOf(number++);
-
-                if (!model.isFeedbackSet(sensor)) model.newFeedback(Integer.parseInt(sensor), null);
-
-                model.setFeedbackState(sensor, false);
-
-                layout.createPoint(name, name.equals("C4 A") || name.equals("C4 B"), sensor);
-            }
-
-            // A second for the turn, so it is long enough to be seen
-            layout.setMaxDelay(1);
-            layout.setMinDelay(1);
-            layout.setSimulate(true);
-
-            layout.getPoint("C4 R").setReversing(true);
-
-            List<Edge> path = new LinkedList<>();
-
-            path.add(layout.createEdge("C4 A", "C4 M"));
-            path.add(layout.createEdge("C4 M", "C4 R"));
-            path.add(layout.createEdge("C4 R", "C4 B"));
-
-            loc.setReversible(true);
-
             // AND THE RAILWAY SAYS SO WHILE IT TURNS: the track diagram is redrawn only when the railway's
             // callbacks fire, and none fired between the point's record and the end of the step - so a train turning
             // alone was drawn at the sensor before, running, for the whole of its turn
             layout.setCallback("RSA31-C2", (edges, train, flag) ->
             {
-                org.traincontrol.automation.Point at = layout.standingTrains().whereTheTrainIs(loc);
+                Point at = layout.standingTrains().whereTheTrainIs(loc);
 
                 if (loc.equals(train) && loc.getSpeed() == 0 && at != null && "C4 R".equals(at.getName()))
                 {
@@ -314,7 +284,7 @@ public class testAutonomySimulationSanity
             {
                 while (sampling[0])
                 {
-                    org.traincontrol.automation.Point at = layout.standingTrains().whereTheTrainIs(loc);
+                    Point at = layout.standingTrains().whereTheTrainIs(loc);
 
                     if (loc.getSpeed() == 0 && layout.getActiveLocomotives().containsKey(loc) && at != null
                         && !"C4 A".equals(at.getName()) && !"C4 B".equals(at.getName()))
@@ -336,33 +306,20 @@ public class testAutonomySimulationSanity
             sampler.setDaemon(true);
             sampler.start();
 
-            Future<Boolean> run = watchdog.submit(() -> layout.journeys().executePath(path, loc, 30, null, Layout.ALWAYS_REVERSE));
-
-            try
-            {
-                assertTrue(run.get(30, TimeUnit.SECONDS), "precondition: the run reported failure rather than completing");
-            }
-            catch (TimeoutException wedged)
-            {
-                layout.stopLocomotives();
-
-                fail("precondition: the run never reached its destination");
-            }
+            completes(() -> layout.journeys().executePath(TrackPlan.path(layout, "C4 A", "C4 M", "C4 R", "C4 B"), loc, 30,
+                null, Layout.ALWAYS_REVERSE), 30, layout,
+                "precondition: the run reported failure rather than completing",
+                "precondition: the run never reached its destination");
         }
         finally
         {
             sampling[0] = false;
-
             if (sampler != null) sampler.join(1000);
-
-            layout.stopLocomotives();
-            watchdog.shutdownNow();
-            model.deleteLoc("C4 turner");
         }
 
         assertFalse(placed.isEmpty(), "precondition: the train never stood still on its way, so it never turned");
 
-        assertEquals(placed, java.util.Collections.singleton("C4 R"), "standing to turn at C4 R, the train was placed at "
+        assertEquals(placed, Collections.singleton("C4 R"), "standing to turn at C4 R, the train was placed at "
             + placed + " (RSA30-C4)");
 
         assertTrue(toldWhileTurning[0], "while the train stood at C4 R to turn, the railway told nothing that redraws the"
@@ -382,116 +339,65 @@ public class testAutonomySimulationSanity
     @Test
     public void testATurnAtTheDestinationIsRecordedThere() throws Exception
     {
-        Layout layout = new Layout(model);
+        // MEASURED, and generously.  A reversing destination brings the track-room rule with it,
+        // and an unmeasured fixture is refused by it before the run starts - which would report
+        // "the arrival never happened" for a reason that has nothing to do with what is on test.
+        Layout layout = simulated(TrackPlan.on(model, 47411).stations("B4 start", "B4 end").rail("B4 start", "B4 end", 50));
 
-        MarklinLocomotive loc = model.newMM2Locomotive("B4 turner", 231);
+        // A REVERSING point rather than a terminus: both turn an arriving train without asking, but a terminus
+        // brings the track-room rule with it, and an unmeasured two-point fixture is refused by it before the run
+        // starts.  The block under test is the same either way.
+        layout.getPoint("B4 end").setReversing(true);
 
-        ExecutorService watchdog = Executors.newSingleThreadExecutor();
+        MarklinLocomotive loc = locomotive("B4 turner", 231);
+        loc.setTrainLength(1);
 
-        try
-        {
-            if (!model.isFeedbackSet("47411")) model.newFeedback(47411, null);
-            if (!model.isFeedbackSet("47412")) model.newFeedback(47412, null);
+        assertTrue(layout.moveLocomotive("B4 turner", "B4 start", false),
+            "precondition: the locomotive must be placed");
+        assertTrue(layout.journeys().takeReversalsOnArrival().isEmpty(),
+            "precondition: nothing has been reversed yet, or the assertion below cannot tell this"
+            + " run's reversal from an older one");
 
-            // CLEARED FIRST.  isPathClear refuses any path whose destination sensor reads occupied,
-            // and a sensor nobody has reported does not default to clear - the sibling test in this
-            // class primes its three the same way.
-            model.setFeedbackState("47411", false);
-            model.setFeedbackState("47412", false);
+        // Separated from the run below so a refusal is not reported as a failed journey - two very
+        // different faults with one symptom.
+        List<Edge> path = TrackPlan.path(layout, "B4 start", "B4 end");
+        assertTrue(layout.isPathClear(path, loc, true),
+            "the path is refused before it starts, so the run below could never arrive");
 
-            // AND THE LAYOUT SIMULATES.  Without this nothing ever sets the destination sensor and the
-            // run waits on it forever - a railway event wait is deliberately unbounded.
-            layout.setMinDelay(0);
-            layout.setMaxDelay(0);
-            layout.setSimulate(true);
+        layout.runLocomotives();
 
-            layout.createPoint("B4 start", true, "47411");
-            layout.createPoint("B4 end", true, "47412");
+        completes(() -> layout.executePath(path, loc, 30, null), 20, layout,
+            "the path reported failure rather than completing, so the arrival never happened",
+            "the run never reached its destination, so this test never exercised the arrival");
 
-            // A REVERSING point rather than a terminus: both turn an arriving train without asking, but a terminus
-            // brings the track-room rule with it, and an unmeasured two-point fixture is refused by it before the run
-            // starts.  The block under test is the same either way.
-            layout.getPoint("B4 end").setReversing(true);
+        Map<String, String> turned = layout.journeys().takeReversalsOnArrival();
 
-            List<Edge> path = new LinkedList<>();
+        assertEquals(turned.get(loc.getName()), "B4 end",
+            "the railway turned the train round at its destination and recorded nothing, or"
+            + " recorded it against the wrong square. Neither of the two paths that follow a"
+            + " direction change can see this one - the echo arrives while the run is still going,"
+            + " and the idle reconcile then levels the baseline - so the graph never learns it"
+            + " (IND9-B4). The SQUARE is part of the record because the window writes the facing"
+            + " absolutely from the side the train came in by there (REV9-A1)");
+        assertTrue(layout.journeys().takeReversalsOnArrival().isEmpty(),
+            "the record was not drained, so the same reversal is written to the graph again on"
+            + " every refresh, flipping the facing back and forth instead of recording it once");
 
-            Edge only = layout.createEdge("B4 start", "B4 end");
+        // AND A DRAIN THAT WAS NOT WRITTEN CAN BE PUT BACK.  Draining happens before the caller has written
+        // anything, and the caller can fail (no setup to write to, a store that throws on the second of three
+        // names); those turns would be gone, the opposite of what a record "recorded here, where it is certain" is
+        // for.
+        layout.journeys().restoreReversalsOnArrival(turned);
+        assertTrue(layout.journeys().takeReversalsOnArrival().containsKey(loc.getName()),
+            "a drained reversal that was never written to the graph cannot be put back, so every"
+            + " way of failing to write one - no session, a throwing flip - loses the turn the"
+            + " railway actually made (RGD-C7)");
 
-            path.add(only);
-
-            // MEASURED, and generously.  A reversing destination brings the track-room rule with it,
-            // and an unmeasured fixture is refused by it before the run starts - which would report
-            // "the arrival never happened" for a reason that has nothing to do with what is on test.
-            only.setLength(50);
-
-            loc.setTrainLength(1);
-
-            assertTrue(layout.moveLocomotive("B4 turner", "B4 start", false),
-                "precondition: the locomotive must be placed");
-
-            assertTrue(layout.journeys().takeReversalsOnArrival().isEmpty(),
-                "precondition: nothing has been reversed yet, or the assertion below cannot tell this"
-                + " run's reversal from an older one");
-
-            // Separated from the run below so a refusal is not reported as a failed journey - two very
-            // different faults with one symptom.
-            assertTrue(layout.isPathClear(path, loc, true),
-                "the path is refused before it starts, so the run below could never arrive");
-
-            layout.runLocomotives();
-
-            Future<Boolean> run = watchdog.submit(() -> layout.executePath(path, loc, 30, null));
-
-            try
-            {
-                assertTrue(run.get(20, TimeUnit.SECONDS),
-                    "the path reported failure rather than completing, so the arrival never happened");
-            }
-            catch (TimeoutException wedged)
-            {
-                layout.stopLocomotives();
-
-                fail("the run never reached its destination, so this test never exercised the arrival");
-            }
-
-            java.util.Map<String, String> turned = layout.journeys().takeReversalsOnArrival();
-
-            assertEquals(turned.get(loc.getName()), "B4 end",
-                "the railway turned the train round at its destination and recorded nothing, or"
-                + " recorded it against the wrong square. Neither of the two paths that follow a"
-                + " direction change can see this one - the echo arrives while the run is still going,"
-                + " and the idle reconcile then levels the baseline - so the graph never learns it"
-                + " (IND9-B4). The SQUARE is part of the record because the window writes the facing"
-                + " absolutely from the side the train came in by there (REV9-A1)");
-
-            assertTrue(layout.journeys().takeReversalsOnArrival().isEmpty(),
-                "the record was not drained, so the same reversal is written to the graph again on"
-                + " every refresh, flipping the facing back and forth instead of recording it once");
-
-            // AND A DRAIN THAT WAS NOT WRITTEN CAN BE PUT BACK.  Draining happens before the caller has written
-            // anything, and the caller can fail (no setup to write to, a store that throws on the second of three
-            // names); those turns would be gone, the opposite of what a record "recorded here, where it is certain" is
-            // for.
-            layout.journeys().restoreReversalsOnArrival(turned);
-
-            assertTrue(layout.journeys().takeReversalsOnArrival().containsKey(loc.getName()),
-                "a drained reversal that was never written to the graph cannot be put back, so every"
-                + " way of failing to write one - no session, a throwing flip - loses the turn the"
-                + " railway actually made (RGD-C7)");
-
-            // Idempotent about NULL, because the caller passes whatever its loop did not reach.
-            layout.journeys().restoreReversalsOnArrival(null);
-
-            assertTrue(layout.journeys().takeReversalsOnArrival().isEmpty(),
-                "restoring nothing put something back, so the reconcile's finally block would"
-                + " resurrect a turn it had just written and flip the facing a second time");
-        }
-        finally
-        {
-            layout.stopLocomotives();
-            watchdog.shutdownNow();
-            model.deleteLoc("B4 turner");
-        }
+        // Idempotent about NULL, because the caller passes whatever its loop did not reach.
+        layout.journeys().restoreReversalsOnArrival(null);
+        assertTrue(layout.journeys().takeReversalsOnArrival().isEmpty(),
+            "restoring nothing put something back, so the reconcile's finally block would"
+            + " resurrect a turn it had just written and flip the facing a second time");
     }
     /**
      * (Re)loads the frozen autonomy file from the test folder as the model's auto layout.
@@ -511,34 +417,32 @@ public class testAutonomySimulationSanity
      */
     private static void loadSanityFixture() throws Exception
     {
-        String json = new BufferedReader(new InputStreamReader(
-                testAutonomySimulationSanity.class.getResource("/autonomy_sanity_forks.json").openStream()))
-                .lines().collect(Collectors.joining("\n"));
-
-        model.parseAuto(json);
+        model.parseAuto(DiskState.text(new File("test/autonomy_sanity_forks.json")));
     }
 
     @AfterMethod
-    public void restoreSanityFixture() throws Exception
+    public void putAwayAndRestoreSanityFixture() throws Exception
     {
+        for (Layout layout : simulations) layout.stopLocomotives();
+        for (String name : locomotives) model.deleteLoc(name);
+
+        simulations.clear();
+        locomotives.clear();
+
         loadSanityFixture();
     }
 
     @AfterClass(alwaysRun = true)
     public static void tearDownClass()
     {
-        if (model.hasAutoLayout())
-        {
-            if (model != null) model.getAutoLayout().stopLocomotives();
-        }
-
         MarklinControlStation.DEBUG_SIMULATE_PACKETS = false;
         Layout.PATH_VALIDATION_ALERT_THRESHOLD = 3;
 
-        for (String name : LOCO_NAMES)
-        {
-            if (model != null) model.deleteLoc(name);
-        }
+        if (model == null) return;
+
+        if (model.hasAutoLayout()) model.getAutoLayout().stopLocomotives();
+
+        for (String name : LOCO_NAMES) model.deleteLoc(name);
     }
 
     @Test
@@ -566,17 +470,14 @@ public class testAutonomySimulationSanity
 
         boolean sawActivity = false;
 
-        support.TrackWatch watch = new support.TrackWatch(layout);
+        TrackWatch watch = new TrackWatch(layout);
 
         // Soak, confirming no warning ever fires.
         long deadline = System.currentTimeMillis() + RUN_MS;
 
         while (System.currentTimeMillis() < deadline)
         {
-            if (!layout.getActiveLocomotives().isEmpty())
-            {
-                sawActivity = true;
-            }
+            if (!layout.getActiveLocomotives().isEmpty()) sawActivity = true;
 
             // WHAT THIS CAN AND CANNOT CATCH.  It reads as a check on the path-integrity guard and is not one: that
             // guard compares each accessory against the state it was commanded to, and in simulate mode no accessory is
@@ -601,12 +502,7 @@ public class testAutonomySimulationSanity
 
         // Let any in-flight paths finish so the actuation counters settle and the run threads exit before
         // teardown removes the locomotives.
-        long windDown = System.currentTimeMillis() + 5000;
-
-        while (!layout.getActiveLocomotives().isEmpty() && System.currentTimeMillis() < windDown)
-        {
-            Thread.sleep(100);
-        }
+        Settle.until(() -> layout.getActiveLocomotives().isEmpty(), 5000);
 
         watch.requireOverlap(MIN_POLLS_WITH_TWO_TRAINS);
 
@@ -665,80 +561,31 @@ public class testAutonomySimulationSanity
      * per-point pulse model manufactures the false gap.
      *
      * This is a RACE, so the red is probabilistic per iteration; six iterations make a silent
-     * pre-fix pass astronomically unlikely, and the first wedge fails fast via the watchdog.  The
-     * executor thread is a daemon, so a wedged run cannot hold the JVM open past the class.
+     * pre-fix pass astronomically unlikely, and the first wedge fails fast by the run's limit.
      */
     @Test
     public void testSharedSensorPulsesDoNotWedgeThePath() throws Exception
     {
-        MarklinLocomotive loc = model.newMM2Locomotive("Sim race loc", 64);
+        MarklinLocomotive loc = locomotive("Sim race loc", 64);
 
-        if (!model.isFeedbackSet("47401")) model.newFeedback(47401, null);
-        if (!model.isFeedbackSet("47402")) model.newFeedback(47402, null);
-        if (!model.isFeedbackSet("47403")) model.newFeedback(47403, null);
-
-        ExecutorService watchdog = Executors.newSingleThreadExecutor(r ->
+        for (int i = 1; i <= 6; i++)
         {
-            Thread t = new Thread(r, "sim-race-watchdog");
-            t.setDaemon(true);
-            return t;
-        });
+            Layout layout = simulated(TrackPlan.on(model, 47401).stations("SR A").plain("SR M1").stations("SR B")
+                .onTheSensorOf("SR M1", false, "SR M2").line("SR A", "SR M1", "SR M2", "SR B"));
 
-        try
-        {
-            for (int i = 1; i <= 6; i++)
-            {
-                model.setFeedbackState("47401", false);
-                model.setFeedbackState("47402", false);
-                model.setFeedbackState("47403", false);
+            assertTrue(layout.moveLocomotive("Sim race loc", "SR A", false),
+                "iteration " + i + ": precondition - the locomotive must be placed");
 
-                Layout layout = new Layout(model);
+            completes(() -> layout.executePath(TrackPlan.path(layout, "SR A", "SR M1", "SR M2", "SR B"), loc, 30, null), 15,
+                layout, "iteration " + i + ": the path reported failure rather than completing",
+                "iteration " + i + ": WEDGED - the stale clear-behind of SR M1 destroyed "
+                + "the shared sensor 47402 after SR M2 was announced, and the waiter is now "
+                + "blocked on a sensor no producer will ever set again");
 
-                // Min before max: a blank railway starts at 1 s and 5 s, and each setter refuses a value past the other
-                layout.setMinDelay(0);
-                layout.setMaxDelay(0);
-                layout.setSimulate(true);
-
-                layout.createPoint("SR A", true, "47401");
-                layout.createPoint("SR M1", false, "47402");
-                layout.createPoint("SR M2", false, "47402");
-                layout.createPoint("SR B", true, "47403");
-
-                List<Edge> path = new LinkedList<>();
-
-                path.add(layout.createEdge("SR A", "SR M1"));
-                path.add(layout.createEdge("SR M1", "SR M2"));
-                path.add(layout.createEdge("SR M2", "SR B"));
-
-                assertTrue(layout.moveLocomotive("Sim race loc", "SR A", false),
-                    "iteration " + i + ": precondition - the locomotive must be placed");
-
-                Future<Boolean> run = watchdog.submit(() -> layout.executePath(path, loc, 30, null));
-
-                try
-                {
-                    assertTrue(run.get(15, TimeUnit.SECONDS),
-                        "iteration " + i + ": the path reported failure rather than completing");
-                }
-                catch (TimeoutException e)
-                {
-                    layout.stopLocomotives();
-
-                    fail("iteration " + i + ": WEDGED - the stale clear-behind of SR M1 destroyed "
-                        + "the shared sensor 47402 after SR M2 was announced, and the waiter is now "
-                        + "blocked on a sensor no producer will ever set again");
-                }
-
-                // Let the final detached clear threads settle before the next iteration resets state.
-                // Belt and braces since the stand-down fence: constructing the next iteration's Layout
-                // retires this one, so its stragglers stand down on their own.
-                Thread.sleep(300);
-            }
-        }
-        finally
-        {
-            watchdog.shutdownNow();
-            model.deleteLoc("Sim race loc");
+            // Let the final detached clear threads settle before the next iteration resets state.
+            // Belt and braces since the stand-down fence: constructing the next iteration's Layout
+            // retires this one, so its stragglers stand down on their own.
+            Thread.sleep(300);
         }
     }
 
@@ -760,56 +607,34 @@ public class testAutonomySimulationSanity
     {
         final int CLEAR_DELAY_S = 3;
 
-        MarklinLocomotive loc = model.newMM2Locomotive("Sim orphan loc", 65);
+        MarklinLocomotive loc = locomotive("Sim orphan loc", 65);
 
-        if (!model.isFeedbackSet("47411")) model.newFeedback(47411, null);
-        if (!model.isFeedbackSet("47412")) model.newFeedback(47412, null);
+        Layout retiring = simulated(TrackPlan.on(model, 47411).stations("SO A", "SO B").rail("SO A", "SO B"));
+        // Max before min - setMinDelay rejects a value above the current maximum
+        retiring.setMaxDelay(CLEAR_DELAY_S);
+        retiring.setMinDelay(CLEAR_DELAY_S);
 
-        try
-        {
-            model.setFeedbackState("47411", false);
-            model.setFeedbackState("47412", false);
+        String destination = retiring.getPoint("SO B").getS88();
 
-            Layout retiring = new Layout(model);
+        assertTrue(retiring.moveLocomotive("Sim orphan loc", "SO A", false),
+            "precondition: the locomotive must be placed");
 
-            // Max before min - setMinDelay rejects a value above the current maximum
-            retiring.setMaxDelay(CLEAR_DELAY_S);
-            retiring.setMinDelay(CLEAR_DELAY_S);
-            retiring.setSimulate(true);
+        // Returns once SO B is reached - its clear-behind thread is still sleeping off the delay.
+        assertTrue(retiring.executePath(TrackPlan.path(retiring, "SO A", "SO B"), loc, 30, null),
+            "precondition: the path must complete");
+        assertTrue(model.getFeedbackState(destination),
+            "precondition: the destination sensor is still set and its clear-behind still pending");
 
-            retiring.createPoint("SO A", true, "47411");
-            retiring.createPoint("SO B", true, "47412");
+        // Retire the layout, exactly as loading another autonomy configuration would.
+        new Layout(model);
+        assertFalse(retiring.isCurrentLayout(),
+            "precondition: the first layout must now be retired");
 
-            List<Edge> path = new LinkedList<>();
+        Thread.sleep((CLEAR_DELAY_S + 3) * 1000L);
 
-            path.add(retiring.createEdge("SO A", "SO B"));
-
-            assertTrue(retiring.moveLocomotive("Sim orphan loc", "SO A", false),
-                "precondition: the locomotive must be placed");
-
-            // Returns once SO B is reached - its clear-behind thread is still sleeping off the delay.
-            assertTrue(retiring.executePath(path, loc, 30, null),
-                "precondition: the path must complete");
-
-            assertTrue(model.getFeedbackState("47412"),
-                "precondition: the destination sensor is still set and its clear-behind still pending");
-
-            // Retire the layout, exactly as loading another autonomy configuration would.
-            new Layout(model);
-
-            assertFalse(retiring.isCurrentLayout(),
-                "precondition: the first layout must now be retired");
-
-            Thread.sleep((CLEAR_DELAY_S + 3) * 1000L);
-
-            assertTrue(model.getFeedbackState("47412"),
-                "a clear-behind belonging to a retired Layout cleared a sensor that belongs to the "
-                    + "current one - the SF-B1 wedge, one reload later");
-        }
-        finally
-        {
-            model.deleteLoc("Sim orphan loc");
-        }
+        assertTrue(model.getFeedbackState(destination),
+            "a clear-behind belonging to a retired Layout cleared a sensor that belongs to the "
+                + "current one - the SF-B1 wedge, one reload later");
     }
 
     /**
@@ -827,31 +652,25 @@ public class testAutonomySimulationSanity
         int originalMs = Layout.PATH_VALIDATION_MS;
         Layout.PATH_VALIDATION_MS = 100;
 
-        MarklinLocomotive loc = model.newMM2Locomotive("Sanity val loc", 66);
+        MarklinLocomotive loc = locomotive("Sanity val loc", 66);
 
         try
         {
-            Layout layout = new Layout(model);
-
+            Layout layout = TrackPlan.on(model, 47421).unsensed("SANITY_VAL_A").stations("SANITY_VAL_B")
+                .rail("SANITY_VAL_A", "SANITY_VAL_B").layout();
             layout.setSimulate(false);
+
             assertFalse(layout.isSimulate(),
                 "precondition: this Layout must run the real guard, not the simulate-mode bypass the "
                     + "soak test above relies on for its own reason to exist");
 
-            layout.createPoint("SANITY_VAL_A", false, null);
-
-            MarklinFeedback fb = model.newFeedback(47421, null);
-            model.setFeedbackState(fb.getName(), false);
-            layout.createPoint("SANITY_VAL_B", true, fb.getName());
-
-            Edge edge = layout.createEdge("SANITY_VAL_A", "SANITY_VAL_B");
+            Edge edge = layout.getEdge("SANITY_VAL_A", "SANITY_VAL_B");
 
             MarklinAccessory acc = model.newSwitch(8, MM2, false);
             edge.addConfigCommand(acc.getName(), Accessory.accessorySetting.TURN);
 
             // Continuously drives the accessory to the opposite of its commanded state so it can never
-            // confirm - the same technique testAutonomyPathValidation.startCorrupting uses for this
-            // exact guard.
+            // confirm.
             final boolean[] corrupting = { true };
 
             Thread corrupter = new Thread(() ->
@@ -897,7 +716,6 @@ public class testAutonomySimulationSanity
         finally
         {
             Layout.PATH_VALIDATION_MS = originalMs;
-            model.deleteLoc("Sanity val loc");
         }
     }
 }

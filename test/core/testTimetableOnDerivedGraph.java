@@ -3,11 +3,14 @@ package core;
 import java.io.File;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.LinkedList;
 import java.util.List;
+import java.util.Map;
 import java.util.Random;
 import java.util.Set;
-import static org.testng.Assert.*;
+import java.util.stream.Collectors;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
@@ -16,13 +19,16 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automation.TimetablePath;
 import org.traincontrol.automationui.AutonomySession;
-import org.traincontrol.base.Locomotive;
-import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.base.LayoutDiagram;
+import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinAccessory;
+import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.file.CS2File;
+import support.Settle;
+import support.TestStation;
+import support.TrackPlan;
+import static org.testng.Assert.*;
 import static support.Diagrams.wireAccessories;
-import static support.Diagrams.accessory;
 
 /**
  * Capture a timetable on a graph DERIVED FROM THE TRACK DIAGRAM, then replay it and check it ran.  A station on that
@@ -93,7 +99,7 @@ public class testTimetableOnDerivedGraph
     public static void setUpClass() throws Exception
     {
         // Debug mode last, because simulation requires it
-        model = support.TestStation.simulatedInDebug();
+        model = TestStation.simulatedInDebug();
         model.stop();
     }
 
@@ -145,39 +151,9 @@ public class testTimetableOnDerivedGraph
             throw new AssertionError("fewer than two locomotives could be placed - nothing to capture");
         }
 
-        // Where EVERY train began, not just the ones this test placed: the configuration carries its own placements
-        // and they all move once autonomy starts.  Restoring a train onto a square whose sibling copy held another
-        // sweeps that other off the graph (the block rule at work), which this test has to plan for.
-        java.util.Map<String, String> startedAt = new java.util.LinkedHashMap<>();
-
-        // Only the ones standing on a STATION.
-        //
-        // moveLocomotive refuses a point that is not a destination, and rightly - placing a train by
-        // hand is a person saying where it is, and "halfway along the approach" is not somewhere a
-        // train is put. But a configuration's saved placements are not all stations, so requiring
-        // every locomotive to go back where it was made this test fail in its own setup, on a
-        // precondition it could never satisfy.
-        //
-        // The ones that cannot go back are taken OFF the graph instead. Left where the run finished
-        // they would sit on track a captured route needs, and the replay would fail for a reason that
-        // has nothing to do with what is being tested.
-        java.util.List<String> cannotRestore = new java.util.LinkedList<>();
-
-        for (Locomotive loc : layout.getLocomotivesToRun())
-        {
-            Point at = layout.getLocomotiveLocation(loc);
-
-            if (at == null) continue;
-
-            if (at.isDestination())
-            {
-                startedAt.put(loc.getName(), at.getName());
-            }
-            else
-            {
-                cannotRestore.add(at.getName());
-            }
-        }
+        Map<String, String> startedAt = new LinkedHashMap<>();
+        List<String> cannotRestore = new LinkedList<>();
+        noteWhereTrainsStand(layout, startedAt, cannotRestore);
 
         // The ones this test PLACED, not a count of all of them: the configuration parks trains all over the railway.
         assertTrue(startedAt.keySet().containsAll(locomotives),
@@ -185,8 +161,56 @@ public class testTimetableOnDerivedGraph
             + "was put - which is what this assertion exists to catch.  Placed: " + locomotives
             + ", restorable: " + startedAt.keySet() + andTheSeed());
 
-        // capture
-        //
+        List<TimetablePath> captured = capture(layout, stations, startedAt.size());
+
+        // Named now: the replay drives the entries themselves
+        List<String> capturedRoutes = captured.stream()
+            .map(entry -> entry.getLoc().getName() + ": " + TrackPlan.spelled(entry.getPath(), " > ")).collect(Collectors.toList());
+
+        // Off the graph first, so they cannot hold track the replay needs
+        for (String square : cannotRestore) layout.moveLocomotive(null, square, true);
+
+        putEveryoneBack(layout, startedAt);
+        layout.resetTimetable();
+
+        assertTrue(layout.executeTimetable(),
+            "the captured timetable did not run to the end.  Entry "
+                + layout.getUnfinishedTimetablePathIndex() + " of " + captured.size()
+                + " gave up, from " + describe(layout));
+
+        awaitStopped(layout);
+
+        theTrainsStandWhereTheTimetableEnds(layout, captured);
+
+        // The recorded route strings are still worth keeping: they name what was captured, so a
+        // failure above can be read against them
+        assertEquals(capturedRoutes.size(), captured.size());
+    }
+
+    /**
+     * Notes the station every train stands at, and apart from them the squares of those that stand on none.
+     *
+     * EVERY train, not just the ones this test placed: the configuration carries its own placements and they all move
+     * once autonomy starts.  A train standing on no station cannot be put back by hand; it is taken off the graph
+     * instead, or it would sit on track a captured route needs.
+     */
+    private static void noteWhereTrainsStand(Layout layout, Map<String, String> atStations, List<String> elsewhere)
+    {
+        for (Locomotive loc : layout.getLocomotivesToRun())
+        {
+            Point at = layout.getLocomotiveLocation(loc);
+
+            if (at == null) continue;
+
+            if (at.isDestination()) atStations.put(loc.getName(), at.getName());
+            else elsewhere.add(at.getName());
+        }
+    }
+
+    /** Runs autonomy for a while and returns the timetable it wrote. */
+    private static List<TimetablePath> capture(Layout layout, List<Point> stations, int restorable) throws Exception
+    {
+
         // Emptied first: a configuration carries its own saved timetable, parseAuto loads it and capture APPENDS, so
         // the replay would drive routes whose preconditions never held.
         layout.setTimetable(new ArrayList<TimetablePath>());
@@ -201,15 +225,7 @@ public class testTimetableOnDerivedGraph
 
         // Waits for a train to MOVE, not for a fixed number of seconds (OB-114, OB-132): a derived 56-point graph does
         // a real path search before its first dispatch.
-        boolean moved = false;
-
-        long startupDeadline = System.currentTimeMillis() + STARTUP_CEILING_MS;
-
-        while (!moved && System.currentTimeMillis() < startupDeadline)
-        {
-            if (!layout.getActiveLocomotives().isEmpty()) moved = true;
-            else Thread.sleep(200);
-        }
+        boolean moved = Settle.until(() -> !layout.getActiveLocomotives().isEmpty(), STARTUP_CEILING_MS);
 
         // And then let it actually run for a while, which is the part capture records.
         if (moved) Thread.sleep(RUN_SECONDS * 1000L);
@@ -227,7 +243,8 @@ public class testTimetableOnDerivedGraph
             throw new AssertionError(
                 "no locomotive moved in " + (STARTUP_CEILING_MS / 1000) + "s, so there is no timetable "
                 + "to replay - " + describe(layout) + ".  " + stations.size() + " ordinary station(s) "
-                + "found (" + stationNames(stations) + "); " + startedAt.size() + " locomotive(s) "
+                + "found (" + stations.stream().map(Point::getName).collect(Collectors.joining(", ")) + "); "
+                + restorable + " locomotive(s) "
                 + "stand on a destination out of " + layout.getLocomotivesToRun().size()
                 + " autonomy knows about.  If this keeps happening on an unloaded machine too, check "
                 + "whether test/test_layout_snapshot's active autonomy configuration still leaves enough live "
@@ -235,28 +252,18 @@ public class testTimetableOnDerivedGraph
                 + "marked inactive.");
         }
 
-        // What was captured, remembered as names, because the replay rebuilds nothing but must drive
-        // the same track
-        List<String> capturedRoutes = new ArrayList<>();
+        return captured;
+    }
 
-        for (TimetablePath entry : captured)
-        {
-            capturedRoutes.add(entry.getLoc().getName() + ": " + via(entry.getPath()));
-        }
-
-        // put everyone back
-        //
-        // Twice through: placing onto one copy of a square clears the others, so the second pass repairs anything the
-        // first displaced.
-        // Off the graph first, so they cannot hold track the replay needs
-        for (String square : cannotRestore)
-        {
-            layout.moveLocomotive(null, square, true);
-        }
-
+    /**
+     * Puts every train back at its station, twice through: placing onto one copy of a square clears the others, so the
+     * second pass repairs anything the first displaced.
+     */
+    private static void putEveryoneBack(Layout layout, Map<String, String> startedAt) throws Exception
+    {
         for (int pass = 1; pass <= 2; pass++)
         {
-            for (java.util.Map.Entry<String, String> where : startedAt.entrySet())
+            for (Map.Entry<String, String> where : startedAt.entrySet())
             {
                 Point at = layout.getLocomotiveLocation(model.getLocByName(where.getKey()));
 
@@ -268,7 +275,7 @@ public class testTimetableOnDerivedGraph
             }
         }
 
-        for (java.util.Map.Entry<String, String> where : startedAt.entrySet())
+        for (Map.Entry<String, String> where : startedAt.entrySet())
         {
             Point at = layout.getLocomotiveLocation(model.getLocByName(where.getKey()));
 
@@ -279,36 +286,23 @@ public class testTimetableOnDerivedGraph
                 + "run a timetable captured from a different arrangement");
         }
 
-        layout.resetTimetable();
+    }
 
-        // replay
-        assertTrue(layout.executeTimetable(),
-            "the captured timetable did not run to the end.  Entry "
-                + layout.getUnfinishedTimetablePathIndex() + " of " + captured.size()
-                + " gave up, from " + describe(layout));
-
-        awaitStopped(layout);
-
-        // and it drove what it was captured driving
-        //
-        // Compared against where the trains ACTUALLY are, rather than against the timetable itself.
-        //
-        // The obvious check here was to snapshot the timetable again and compare each entry's route to
-        // the string built from it before the replay.  That cannot fail: getTimetableSnapshot copies
-        // the LIST, not the entries, TimetablePath has no setter for its path, and executePath never
-        // writes one back - so both sides of the comparison were the same object, and a replay that
-        // drove a completely different arrival side would have passed.
-        //
-        // The layout's own state is an independent witness.  Every locomotive named in the timetable
-        // must be standing on the Point its last entry ends at, and on a derived graph a Point IS an
-        // arrival side - "Tunnel (northbound)" and "Tunnel (southbound)" are different names.  So this
-        // is exactly the substitution the old assertion claimed to catch, actually caught.
+    /**
+     * Every locomotive named in the timetable stands on the Point its last entry ends at.
+     *
+     * Where the trains ACTUALLY are, not the timetable read again: its snapshot copies the list and not the entries, so
+     * that would compare each entry with itself.  On a derived graph a Point is an arrival side - "Tunnel (northbound)"
+     * and "Tunnel (southbound)" are two names - so a replay that came in by the other side is caught here.
+     */
+    private static void theTrainsStandWhereTheTimetableEnds(Layout layout, List<TimetablePath> captured)
+    {
         List<TimetablePath> afterwards = layout.getTimetableSnapshot();
 
         assertEquals(afterwards.size(), captured.size(),
             "the replay changed the timetable it was given" + andTheSeed());
 
-        java.util.Map<String, String> shouldEndAt = new java.util.LinkedHashMap<>();
+        Map<String, String> shouldEndAt = new LinkedHashMap<>();
 
         for (int i = 0; i < afterwards.size(); i++)
         {
@@ -333,7 +327,7 @@ public class testTimetableOnDerivedGraph
             + "assertion this replaced managed to pass while comparing an object with itself"
             + andTheSeed());
 
-        for (java.util.Map.Entry<String, String> expected : shouldEndAt.entrySet())
+        for (Map.Entry<String, String> expected : shouldEndAt.entrySet())
         {
             Point at = layout.getLocomotiveLocation(model.getLocByName(expected.getKey()));
 
@@ -347,9 +341,6 @@ public class testTimetableOnDerivedGraph
                 + "different arrival side is a different route" + andTheSeed());
         }
 
-        // The recorded route strings are still worth keeping: they name what was captured, so a
-        // failure above can be read against them
-        assertEquals(capturedRoutes.size(), captured.size());
     }
 
     /**
@@ -382,7 +373,7 @@ public class testTimetableOnDerivedGraph
         CS2File parser = new CS2File(path, model);
         parser.setLayoutDataLoc(path);
 
-        List<LayoutDiagram> pages = parser.parseLayout(new java.util.LinkedList<MarklinAccessory>());
+        List<LayoutDiagram> pages = parser.parseLayout(new LinkedList<MarklinAccessory>());
 
         // The ironwork, without which two thirds of the track does not connect (OB-132): parseLayout is handed an empty
         // accessory list, so every switch and signal tile has an address and nothing behind it, and no path can be
@@ -483,41 +474,12 @@ public class testTimetableOnDerivedGraph
     }
 
     /** Waits for every locomotive to stop, so an assertion is made about a settled railway. */
-    private static void awaitStopped(Layout layout) throws InterruptedException
+    private static void awaitStopped(Layout layout)
     {
-        long deadline = System.currentTimeMillis() + SETTLE_TIMEOUT_MS;
-
-        while (layout.isRunning() && System.currentTimeMillis() < deadline)
-        {
-            Thread.sleep(100);
-        }
+        Settle.until(() -> !layout.isRunning(), SETTLE_TIMEOUT_MS);
 
         assertFalse(layout.isRunning(),
             "the layout was still running " + SETTLE_TIMEOUT_MS + "ms after being asked to stop");
-    }
-
-    private static String via(List<Edge> path)
-    {
-        StringBuilder out = new StringBuilder(path.get(0).getStart().getName());
-
-        for (Edge e : path) out.append(" > ").append(e.getEnd().getName());
-
-        return out.toString();
-    }
-
-    /** The names of a list of stations, for a diagnostic message, so a skip names what it found. */
-    private static String stationNames(List<Point> stations)
-    {
-        StringBuilder out = new StringBuilder();
-
-        for (Point p : stations)
-        {
-            if (out.length() > 0) out.append(", ");
-
-            out.append(p.getName());
-        }
-
-        return out.toString();
     }
 
     private static String describe(Layout layout)

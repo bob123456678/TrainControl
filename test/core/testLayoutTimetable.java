@@ -1,9 +1,17 @@
 package core;
 
 import java.lang.reflect.Method;
+import java.lang.reflect.Modifier;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.logging.Handler;
+import java.util.logging.Logger;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.testng.annotations.BeforeClass;
+import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.TimetablePath;
@@ -11,10 +19,14 @@ import org.traincontrol.automation.TimetableRun;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinLocomotive;
-import static org.testng.Assert.*;
-import org.testng.annotations.BeforeClass;
-import org.testng.annotations.Test;
+import org.traincontrol.util.I18n;
+import support.Components;
+import support.LogTap;
 import support.Reflect;
+import support.Settle;
+import support.TestStation;
+import support.TrackPlan;
+import static org.testng.Assert.*;
 
 /**
  * Tests for the timetable subsystem - capture, the unfinished-entry sentinel, and reset.
@@ -46,7 +58,7 @@ public class testLayoutTimetable
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        model = support.TestStation.simulated();
+        model = TestStation.simulated();
         model.stop();
     }
 
@@ -73,18 +85,42 @@ public class testLayoutTimetable
      */
     private Layout layoutWithOnePath() throws Exception
     {
-        Layout layout = new Layout(model);
-
-        layout.createPoint("TT_A", false, null);
-        layout.createPoint("TT_B", false, null);
-        layout.createEdge("TT_A", "TT_B");
-
-        return layout;
+        return TrackPlan.on(model, 47500).unsensed("TT_A", "TT_B").rail("TT_A", "TT_B").layout();
     }
 
     private List<Edge> path(Layout layout)
     {
-        return Arrays.asList(layout.getEdge("TT_A", "TT_B"));
+        return TrackPlan.path(layout, "TT_A", "TT_B");
+    }
+
+    /** What the program logs while this runs. */
+    private static List<String> saidWhile(Components.Action work) throws Exception
+    {
+        List<String> said = new CopyOnWriteArrayList<>();
+        Handler tap = LogTap.messagesInto(said);
+        Logger log = Logger.getLogger(MarklinControlStation.class.getName());
+        log.addHandler(tap);
+
+        try
+        {
+            work.run();
+        }
+        finally
+        {
+            log.removeHandler(tap);
+        }
+
+        return said;
+    }
+
+    /** Runs it on a thread that cannot hold the JVM open. */
+    private static Thread started(Runnable work)
+    {
+        Thread thread = new Thread(work);
+        thread.setDaemon(true);
+        thread.start();
+
+        return thread;
     }
 
     /**
@@ -92,11 +128,8 @@ public class testLayoutTimetable
      * than widening the production API for a test.
      */
     private static boolean capture(Layout layout, Locomotive loc, List<Edge> path, long timestamp)
-        throws Exception
     {
-        Method method = Reflect.method(TimetableRun.class, "addTimetableEntry", Locomotive.class, List.class, long.class);
-
-        return (boolean) method.invoke(layout.timetable(), loc, path, timestamp);
+        return Reflect.call(TimetableRun.class, layout.timetable(), "addTimetableEntry", loc, path, timestamp);
     }
 
     /**
@@ -292,34 +325,36 @@ public class testLayoutTimetable
 
         // WHICH REFUSAL SPOKE (FR-136).  This layout's locomotive stands nowhere, so executePath also refuses at "not
         // at the start of the path" with the validity check deleted; the log says which of the two it was.
-        java.util.List<String> logged = new java.util.concurrent.CopyOnWriteArrayList<>();
-
-        java.util.logging.Handler tap = support.LogTap.messagesInto(logged);
-
-        java.util.logging.Logger logger = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
-
-        logger.addHandler(tap);
-
-        try
+        List<String> logged = saidWhile(() ->
         {
             // The log drops a message that repeats the last one, so the last one is made to be something else.
             model.log("before the refused path");
 
             assertFalse(layout.executePath(path(layout), dummyLoc(), 50, null),
                 "an invalidated layout can never execute a path, no matter how often it is retried");
-        }
-        finally
-        {
-            logger.removeHandler(tap);
-        }
+        });
 
-        assertTrue(logged.contains(org.traincontrol.util.I18n.f("autolayout.errorConfigurationInvalidMustReload")),
+        assertTrue(logged.contains(I18n.f("autolayout.errorConfigurationInvalidMustReload")),
             "the path was refused, but not because the layout is invalid: " + logged);
+    }
+
+    /** A railway whose timetable holds one entry it can never run, as its layout is invalid. */
+    private Layout oneEntryItCanNeverRun() throws Exception
+    {
+        Layout layout = layoutWithOnePath();
+
+        // Max before min: setMinDelay rejects a value above the current maximum
+        layout.setMaxDelay(1);
+        layout.setMinDelay(1);
+
+        setEntries(layout, 0L);
+        layout.invalidate();
+
+        return layout;
     }
 
     /**
      * An entry that can never execute ends the run, rather than being retried for ever.
-     *
      *
      * The retry loop's cap and pause were gated on `timetableSequential`, so a captured (parallel) timetable retried
      * a refusal that could never change.  Here the refusal is an invalidated layout, which executePath rejects at once.
@@ -331,16 +366,7 @@ public class testLayoutTimetable
     @Test(timeOut = 60000)
     public void testAPermanentlyUnexecutableEntryEndsTheRun() throws Exception
     {
-        Layout layout = layoutWithOnePath();
-
-        // Max before min: setMinDelay rejects a value above the current maximum
-        layout.setMaxDelay(1);
-        layout.setMinDelay(1);
-
-        setEntries(layout, 0L);
-
-        layout.invalidate();
-
+        Layout layout = oneEntryItCanNeverRun();
         long was = Layout.TIMETABLE_STUCK_MS;
 
         // Short enough to finish inside the timeout above.  The shipped value is minutes, because a
@@ -349,31 +375,13 @@ public class testLayoutTimetable
 
         try
         {
-            Thread runner = new Thread(layout::executeTimetable);
+            started(layout::executeTimetable);
 
-            // Daemon, so that a failure here can never hold the JVM open
-            runner.setDaemon(true);
-            runner.start();
+            // The flag goes up only after the worker is scheduled: asked at once, it can still be down, and both closing
+            // assertions pass without the give-up bound being exercised.
+            assertTrue(Settle.until(layout::isAutoRunning, 3000), "precondition: the run should have started by now");
 
-            // Precondition: the run must actually have STARTED before the wait loop below is asked to see it end:
-            // executeTimetableInternal sets `running = true` only after the worker is scheduled, so the first read can
-            // see `false` and both closing assertions pass without the give-up bound being exercised
-            // (testAGracefulStopEndsTheRetryLoop guards this the same way).
-            long startDeadline = System.currentTimeMillis() + 3000;
-
-            while (!layout.isAutoRunning() && System.currentTimeMillis() < startDeadline)
-            {
-                Thread.sleep(50);
-            }
-
-            assertTrue(layout.isAutoRunning(), "precondition: the run should have started by now");
-
-            long deadline = System.currentTimeMillis() + 40000;
-
-            while (layout.isAutoRunning() && System.currentTimeMillis() < deadline)
-            {
-                Thread.sleep(100);
-            }
+            Settle.until(() -> !layout.isAutoRunning(), 40000);
 
             assertFalse(layout.isAutoRunning(),
                 "the entry can never execute, so the run must end on its own - nobody asked it to stop");
@@ -395,15 +403,7 @@ public class testLayoutTimetable
     @Test(timeOut = 60000)
     public void testAGracefulStopEndsTheRetryLoop() throws Exception
     {
-        Layout layout = layoutWithOnePath();
-
-        layout.setMaxDelay(1);
-        layout.setMinDelay(1);
-
-        setEntries(layout, 0L);
-
-        layout.invalidate();
-
+        Layout layout = oneEntryItCanNeverRun();
         long was = Layout.TIMETABLE_STUCK_MS;
 
         // Long enough that the give-up cannot be what ends this run - the stop below must be
@@ -411,9 +411,7 @@ public class testLayoutTimetable
 
         try
         {
-            Thread runner = new Thread(layout::executeTimetable);
-            runner.setDaemon(true);
-            runner.start();
+            started(layout::executeTimetable);
 
             Thread.sleep(3000);
 
@@ -421,12 +419,7 @@ public class testLayoutTimetable
 
             layout.stopLocomotives();
 
-            long deadline = System.currentTimeMillis() + 20000;
-
-            while (layout.isAutoRunning() && System.currentTimeMillis() < deadline)
-            {
-                Thread.sleep(100);
-            }
+            Settle.until(() -> !layout.isAutoRunning(), 20000);
 
             assertFalse(layout.isAutoRunning(), "a graceful stop must end the retry loop");
         }
@@ -476,16 +469,15 @@ public class testLayoutTimetable
 
         String loc = model.getLocList().get(0);
 
-        org.json.JSONObject written = anEntry(loc, "TT_A", "TT_Z");
+        JSONObject written = anEntry(loc, "TT_A", "TT_Z");
 
-        TimetablePath entry = TimetablePath.fromJSON(written.toString(), model, layout);
-
+        TimetablePath entry = read(written, layout);
         assertFalse(entry.isRunnable(), "an entry through a point the railway does not have reads as runnable");
 
         assertEquals(entry.getStartName(), "TT_A", "the entry does not say where it starts");
         assertEquals(entry.getEndName(), "TT_Z", "the entry does not say where it ends");
 
-        org.json.JSONObject back = entry.toJSON();
+        JSONObject back = entry.toJSON();
 
         assertEquals(back.getJSONArray("path").toString(), written.getJSONArray("path").toString(), "the entry was not"
             + " written back as it was read");
@@ -511,28 +503,21 @@ public class testLayoutTimetable
 
         String loc = model.getLocList().get(0);
 
-        TimetablePath first = TimetablePath.fromJSON(anEntry(loc, "TT_A", "TT_Z").toString(), model, layout);
-        TimetablePath second = TimetablePath.fromJSON(anEntry(loc, "TT_Y", "TT_B").toString(), model, layout);
-
+        TimetablePath first = read(anEntry(loc, "TT_A", "TT_Z"), layout);
+        TimetablePath second = read(anEntry(loc, "TT_Y", "TT_B"), layout);
         layout.setTimetable(new ArrayList<>(Arrays.asList(first, second)));
 
-        final List<String> logged = java.util.Collections.synchronizedList(new ArrayList<String>());
-
-        java.util.logging.Handler tap = support.LogTap.messagesInto(logged);
-
-        java.util.logging.Logger.getLogger(MarklinControlStation.class.getName()).addHandler(tap);
+        final boolean[] completed = {true};
 
         try
         {
-            final boolean[] completed = {true};
+            List<String> logged = saidWhile(() ->
+            {
+                Thread runner = started(() -> completed[0] = layout.executeTimetable());
+                runner.join(30000);
 
-            Thread runner = new Thread(() -> completed[0] = layout.executeTimetable());
-
-            runner.setDaemon(true);
-            runner.start();
-            runner.join(30000);
-
-            assertFalse(runner.isAlive(), "a timetable stopped at an entry the railway cannot run did not end");
+                assertFalse(runner.isAlive(), "a timetable stopped at an entry the railway cannot run did not end");
+            });
 
             assertFalse(layout.isAutoRunning(), "the run still reads as running");
 
@@ -546,15 +531,13 @@ public class testLayoutTimetable
 
             assertEquals(layout.whyTheTimetableStopped(), first.whyNotRunnable(), "the run does not say why it stopped");
 
-            String said = org.traincontrol.util.I18n.f("autolayout.errorTimetableEntryNotRun", first.toString(),
+            String said = I18n.f("autolayout.errorTimetableEntryNotRun", first.toString(),
                 first.whyNotRunnable());
 
             assertTrue(logged.contains(said), "the entry was not refused with its reason: " + logged);
         }
         finally
         {
-            java.util.logging.Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
-
             layout.stopLocomotives();
         }
     }
@@ -570,41 +553,22 @@ public class testLayoutTimetable
     public void testALapIsRefused() throws Exception
     {
         // TWO STATIONS, so a train can be stood at the start
-        for (int number : new int[] {47521, 47522})
-        {
-            if (!model.isFeedbackSet(String.valueOf(number))) model.newFeedback(number, null);
-
-            model.setFeedbackState(String.valueOf(number), false);
-        }
-
-        final Layout layout = new Layout(model);
-
-        layout.createPoint("LAP_A", true, "47521");
-        layout.createPoint("LAP_B", true, "47522");
-        layout.createEdge("LAP_A", "LAP_B");
-        layout.createEdge("LAP_B", "LAP_A");
+        final Layout layout = TrackPlan.on(model, 47521).stations("LAP_A", "LAP_B").line("LAP_A", "LAP_B", "LAP_A").layout();
 
         String loc = model.getLocList().get(0);
 
-        org.json.JSONObject written = anEntry(loc, "LAP_A", "LAP_B");
+        JSONObject written = anEntry(loc, "LAP_A", "LAP_B");
 
-        written.getJSONArray("path").put(new org.json.JSONObject().put("start", "LAP_B").put("end", "LAP_A"));
+        written.getJSONArray("path").put(new JSONObject().put("start", "LAP_B").put("end", "LAP_A"));
 
-        TimetablePath entry = TimetablePath.fromJSON(written.toString(), model, layout);
-
-        String why = org.traincontrol.util.I18n.f("autolayout.errorPathEndsWhereItStarts", "LAP_A");
+        TimetablePath entry = read(written, layout);
+        String why = I18n.f("autolayout.errorPathEndsWhereItStarts", "LAP_A");
 
         assertFalse(entry.isRunnable(), "a timetable entry that ends where it starts reads as runnable (RSA30-C2)");
 
         assertEquals(entry.whyNotRunnable(), why, "the lap is refused without saying why");
 
         // AND THE RUN REFUSES ONE, whatever door brings it
-        final List<String> logged = java.util.Collections.synchronizedList(new ArrayList<String>());
-
-        java.util.logging.Handler tap = support.LogTap.messagesInto(logged);
-
-        java.util.logging.Logger.getLogger(MarklinControlStation.class.getName()).addHandler(tap);
-
         final Locomotive train = model.getLocByName(loc);
 
         try
@@ -614,24 +578,21 @@ public class testLayoutTimetable
             // ON A THREAD OF ITS OWN, with a limit: refused, it returns at once; run, it would wait on a sensor nobody plays
             final boolean[] ran = {true};
 
-            Thread run = new Thread(() -> ran[0] = layout.executePath(Arrays.asList(layout.getEdge("LAP_A", "LAP_B"),
-                layout.getEdge("LAP_B", "LAP_A")), train, 30, null));
+            List<String> logged = saidWhile(() ->
+            {
+                Thread run = started(() -> ran[0] = layout.executePath(TrackPlan.path(layout, "LAP_A", "LAP_B", "LAP_A"),
+                    train, 30, null));
+                run.join(10000);
 
-            run.setDaemon(true);
-            run.start();
-            run.join(10000);
-
-            boolean refused = !run.isAlive() && !ran[0];
-
-            if (run.isAlive()) layout.stopLocomotives();
-
-            assertTrue(refused, "a lap was run (RSA30-C2)");
+                boolean refused = !run.isAlive() && !ran[0];
+                if (run.isAlive()) layout.stopLocomotives();
+                assertTrue(refused, "a lap was run (RSA30-C2)");
+            });
 
             assertTrue(logged.contains(why), "the run refused the lap without saying why: " + logged);
         }
         finally
         {
-            java.util.logging.Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
 
             layout.moveLocomotive(null, "LAP_A", false);
             layout.moveLocomotive(null, "LAP_B", false);
@@ -652,8 +613,8 @@ public class testLayoutTimetable
 
         Locomotive loc = model.getLocByName(name);
 
-        TimetablePath unrunnable = TimetablePath.fromJSON(anEntry(name, "TT_Y", "TT_Z").toString(), model, layout);
-        TimetablePath runnable = TimetablePath.fromJSON(anEntry(name, "TT_A", "TT_B").toString(), model, layout);
+        TimetablePath unrunnable = read(anEntry(name, "TT_Y", "TT_Z"), layout);
+        TimetablePath runnable = read(anEntry(name, "TT_A", "TT_B"), layout);
 
         layout.setTimetable(new ArrayList<>(Arrays.asList(unrunnable, runnable)));
 
@@ -661,11 +622,16 @@ public class testLayoutTimetable
             + " from an entry the railway cannot run");
     }
 
-    /** One timetable entry as a configuration stores it: this locomotive, one leg. */
-    private static org.json.JSONObject anEntry(String loc, String start, String end)
+    private static TimetablePath read(JSONObject entry, Layout layout) throws Exception
     {
-        return new org.json.JSONObject().put("loc", loc).put("executionTime", 0L).put("secondsToNext", 0L)
-            .put("path", new org.json.JSONArray().put(new org.json.JSONObject().put("start", start).put("end", end)));
+        return TimetablePath.fromJSON(entry.toString(), model, layout);
+    }
+
+    /** One timetable entry as a configuration stores it: this locomotive, one leg. */
+    private static JSONObject anEntry(String loc, String start, String end)
+    {
+        return new JSONObject().put("loc", loc).put("executionTime", 0L).put("secondsToNext", 0L)
+            .put("path", new JSONArray().put(new JSONObject().put("start", start).put("end", end)));
     }
 
     /**
@@ -685,17 +651,17 @@ public class testLayoutTimetable
 
         Method remove = Layout.class.getDeclaredMethod("removeTimetableEntry", int.class, TimetablePath.class);
 
-        assertTrue(java.lang.reflect.Modifier.isSynchronized(remove.getModifiers()), "the timetable's remove does not take"
+        assertTrue(Modifier.isSynchronized(remove.getModifiers()), "the timetable's remove does not take"
             + " the railway's lock, which capture appends under from locomotive threads (OB-260)");
 
         // ANOTHER ENTRY AT THAT ROW NOW: nothing goes
-        assertFalse((Boolean) remove.invoke(layout, 1, before.get(2)), "a row whose entry is no longer the one the"
+        assertFalse(layout.removeTimetableEntry(1, before.get(2)), "a row whose entry is no longer the one the"
             + " operator was shown was removed anyway (OB-260)");
 
         assertEquals(layout.getTimetable(), before, "a refused removal changed the timetable");
 
         // THE ONE SHOWN: it goes, and only it
-        assertTrue((Boolean) remove.invoke(layout, 1, before.get(1)), "the row the operator confirmed was not removed");
+        assertTrue(layout.removeTimetableEntry(1, before.get(1)), "the row the operator confirmed was not removed");
 
         assertEquals(layout.getTimetable(), Arrays.asList(before.get(0), before.get(2)), "the wrong entry was removed");
     }
@@ -715,10 +681,10 @@ public class testLayoutTimetable
 
         Method clear = Layout.class.getDeclaredMethod("emptyTimetable");
 
-        assertTrue(java.lang.reflect.Modifier.isSynchronized(clear.getModifiers()), "Clear Timetable does not take the"
+        assertTrue(Modifier.isSynchronized(clear.getModifiers()), "Clear Timetable does not take the"
             + " railway's lock, which capture appends under from locomotive threads (RSA48-C1)");
 
-        clear.invoke(layout);
+        layout.emptyTimetable();
 
         assertTrue(layout.getTimetable().isEmpty(), "Clear left entries: " + layout.getTimetable());
     }
