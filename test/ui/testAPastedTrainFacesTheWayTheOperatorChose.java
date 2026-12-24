@@ -4,11 +4,10 @@ import java.awt.Component;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
 import java.awt.event.MouseEvent;
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
+import java.util.Arrays;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
@@ -17,6 +16,7 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.automationui.TileOverlay;
 import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.autonomy.ArrivalSidePrompt;
@@ -25,9 +25,12 @@ import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
+import support.Answering;
 import support.Components;
 import support.Display;
-import support.Reflect;
+import support.MainWindow;
+import support.Railway;
+import static support.StandingTrain.squareNamed;
 
 /**
  * A train pasted onto a may-reverse square faces the way the operator said, on the railway itself (MT-394).  The
@@ -42,7 +45,7 @@ public class testAPastedTrainFacesTheWayTheOperatorChose
 {
     private static final String SQUARE_NAME = "BottomMainB";
 
-    private static support.LayoutSandbox sandbox;
+    private static Railway railway;
     private static MarklinControlStation model;
     private static TrainControlUI ui;
     private static AutonomySession session;
@@ -57,13 +60,11 @@ public class testAPastedTrainFacesTheWayTheOperatorChose
         Display.needed("the paste door belongs to a window, and a window needs a display");
 
         // THE FROZEN COPY, NOT THE RAILWAY HE IS OPERATING (OB-111).
-        final support.Railway railway = support.Railway.open("live-snapshot");
+        railway = Railway.open("live-snapshot");
 
-        sandbox = railway.sandbox;
         model = railway.model;
         ui = railway.ui;
-
-        session = ui.getAutonomySession();
+        session = railway.session();
 
         if (session == null) throw new AssertionError("no autonomy setup on this railway");
 
@@ -73,12 +74,7 @@ public class testAPastedTrainFacesTheWayTheOperatorChose
 
         assertNotNull(layout, "the configuration did not build");
 
-        for (TileKey key : session.getStore().getNamedTiles())
-        {
-            if (SQUARE_NAME.equals(session.getStore().getPointName(key))) square = key;
-        }
-
-        if (square == null) throw new AssertionError("this railway has no " + SQUARE_NAME);
+        square = squareNamed(session, SQUARE_NAME);
 
         assertTrue(session.stations().mayTurnTiles().contains(square), SQUARE_NAME + " is not a may-reverse square on this railway,"
             + " so no facing question is put there");
@@ -101,16 +97,9 @@ public class testAPastedTrainFacesTheWayTheOperatorChose
     @AfterClass(alwaysRun = true)
     public static void tearDownClass() throws Exception
     {
-        try
-        {
-            // The dialogs come back, whatever happened above.
-            FacingPrompt.answerForTests(null);
-            ArrivalSidePrompt.answerForTests(null);
-        }
-        finally
-        {
-            if (sandbox != null) sandbox.close();
-        }
+        MainWindow.answerThePlacement(null, null, null);
+
+        if (railway != null) railway.close();
     }
 
     /**
@@ -141,18 +130,11 @@ public class testAPastedTrainFacesTheWayTheOperatorChose
 
         assertNotNull(standOn, "precondition: " + SQUARE_NAME + " has no Point to stand the train on");
 
-        SwingUtilities.invokeAndWait(() -> layout.moveLocomotive(train.getName(), standOn.getName(), false));
+        Components.run(() -> layout.moveLocomotive(train.getName(), standOn.getName(), false));
 
-        try (support.Answering answering = support.Answering.start(message -> null))
-        {
-            pressOver(square, KeyEvent.VK_X);
-        }
+        askedByPressing(KeyEvent.VK_X);
 
-        for (Point point : layout.getPoints())
-        {
-            assertTrue(point.getCurrentLocomotive() != train, "precondition: Control+X over " + SQUARE_NAME
-                + " did not take the train off " + point.getName());
-        }
+        assertOnNoPoint("precondition: Control+X over " + SQUARE_NAME + " did not take the train off ", "");
 
         // The may-reverse square demoted: it keeps its turning copies and is no station, which is the square that
         // could be asked both questions and then refused.
@@ -176,37 +158,32 @@ public class testAPastedTrainFacesTheWayTheOperatorChose
             // The rebuild stands the snapshot's trains again, this one among them.
             clearTheSquareAndTheTrain();
 
-            FacingPrompt.answerForTests(null);
-            ArrivalSidePrompt.answerForTests(null);
+            MainWindow.answerThePlacement(null, null, null);
 
-            List<String> asked;
+            List<String> asked = askedByPressing(KeyEvent.VK_V);
 
-            try (support.Answering answering = support.Answering.start(message -> null))
-            {
-                pressOver(square, KeyEvent.VK_V);
-
-                asked = answering.asked();
-            }
-
-            assertEquals(asked, java.util.Collections.singletonList(I18n.t("autolayout.ui.errorTrainOnlyAtStation")),
+            assertEquals(asked, Collections.singletonList(I18n.t("autolayout.ui.errorTrainOnlyAtStation")),
                 "pasting a train onto " + SQUARE_NAME + ", which is no station, should show the one notice and ask"
                 + " nothing (OB-365), but the dialogs shown were: " + asked);
 
-            for (Point point : layout.getPoints())
-            {
-                assertTrue(point.getCurrentLocomotive() != train, "the train was put on " + point.getName()
-                    + ", though " + SQUARE_NAME + " is no station");
-            }
+            assertOnNoPoint("the train was put on ", ", though " + SQUARE_NAME + " is no station");
 
-            Field cut = Reflect.field(org.traincontrol.gui.autonomy.DiagramTrainKeys.class, "cutLocomotive");
-
-            assertSame(cut.get(ui.diagramLocGestures()), train, "the refused paste took the train off the clipboard");
+            assertSame(MainWindow.cutTrain(ui), train, "the refused paste took the train off the clipboard");
         }
         finally
         {
             session.stations().setStation(square, true);
 
             rebuild();
+        }
+    }
+
+    /** The train stands on no Point of the railway; `before` and `after` go round the name of one it does stand on. */
+    private static void assertOnNoPoint(String before, String after)
+    {
+        for (Point point : layout.getPoints())
+        {
+            assertTrue(point.getCurrentLocomotive() != train, before + point.getName() + after);
         }
     }
 
@@ -224,36 +201,33 @@ public class testAPastedTrainFacesTheWayTheOperatorChose
 
     /**
      * The pointer enters the square on the main window's diagram and a key is pressed there with Control held, as the
-     * keyboard sends it, in one event-thread turn so the real pointer cannot move the hover between the two.
+     * keyboard sends it, in one event-thread turn so the real pointer cannot move the hover between the two; the dialogs
+     * that came of it, each answered with its first button.
      */
-    private static void pressOver(TileKey target, int keyCode) throws Exception
+    private static List<String> askedByPressing(int keyCode) throws Exception
     {
-        LayoutLabel over = null;
+        final LayoutLabel over = MainWindow.awaitTileIn(ui, ui, square);
+        final Component keyboard = MainWindow.part(ui, "KeyboardTab");
 
-        for (LayoutLabel label : ui.getDiagramTileRegistry().labelsFor(target))
+        try (Answering answering = Answering.start(message -> null))
         {
-            if (label.getComponent() != null) over = label;
+            Components.run(() ->
+            {
+                long now = System.currentTimeMillis();
+
+                over.dispatchEvent(new MouseEvent(over, MouseEvent.MOUSE_ENTERED, now, 0, over.getWidth() / 2,
+                    over.getHeight() / 2, 0, false));
+
+                keyboard.dispatchEvent(new KeyEvent(keyboard, KeyEvent.KEY_PRESSED, now, InputEvent.CTRL_DOWN_MASK, keyCode,
+                    KeyEvent.CHAR_UNDEFINED));
+                keyboard.dispatchEvent(new KeyEvent(keyboard, KeyEvent.KEY_RELEASED, now + 1, InputEvent.CTRL_DOWN_MASK,
+                    keyCode, KeyEvent.CHAR_UNDEFINED));
+            });
+
+            Components.drain(1);
+
+            return answering.asked();
         }
-
-        assertNotNull(over, "the main window draws no square at " + target + " to point at");
-
-        final Component keyboard = (Component) Reflect.get(TrainControlUI.class, ui, "KeyboardTab");
-        final LayoutLabel square = over;
-
-        SwingUtilities.invokeAndWait(() ->
-        {
-            long now = System.currentTimeMillis();
-
-            square.dispatchEvent(new MouseEvent(square, MouseEvent.MOUSE_ENTERED, now, 0, square.getWidth() / 2,
-                square.getHeight() / 2, 0, false));
-
-            keyboard.dispatchEvent(new KeyEvent(keyboard, KeyEvent.KEY_PRESSED, now, InputEvent.CTRL_DOWN_MASK, keyCode,
-                KeyEvent.CHAR_UNDEFINED));
-            keyboard.dispatchEvent(new KeyEvent(keyboard, KeyEvent.KEY_RELEASED, now + 1, InputEvent.CTRL_DOWN_MASK,
-                keyCode, KeyEvent.CHAR_UNDEFINED));
-        });
-
-        Components.drain(1);
     }
 
     /**
@@ -286,7 +260,7 @@ public class testAPastedTrainFacesTheWayTheOperatorChose
 
         // Two ways in, given as the build's sides are, so the question is really put: what this asks about is the
         // name it is put with, not which squares it is put at.
-        List<Side> sides = java.util.Arrays.asList(Side.E, Side.W);
+        List<Side> sides = Arrays.asList(Side.E, Side.W);
 
         assertTrue(ArrivalSidePrompt.wouldAsk(layout, copy, true, sides), "precondition: the arrival-side question"
             + " is not asked at " + copy.getName() + ", so this claim would assert nothing");
@@ -312,19 +286,11 @@ public class testAPastedTrainFacesTheWayTheOperatorChose
     @Test
     public void testAPastedTrainShowsItsLocomotiveOnTheStation() throws Exception
     {
-        final org.traincontrol.gui.layout.DiagramMonitorDriver driver = ui.getDiagramMonitorDriver();
-
-        // THE DIAGRAM WATCHING THIS RAILWAY, whatever the overlay's tick box was left at
-        SwingUtilities.invokeAndWait(() ->
-        {
-            driver.bind(session);
-            driver.setEnabled(true);
-            driver.start();
-        });
+        MainWindow.showTheTrains(ui, session);
 
         assertEquals(pasteFacing(Side.W), Side.W, "precondition: the paste did not stand the train facing west");
 
-        org.traincontrol.automationui.TileOverlay shown = theMarkOn(true);
+        TileOverlay shown = MainWindow.awaitMark(ui, square, mark -> mark != null && mark.hasTrain());
 
         assertTrue(shown != null && shown.isParked(), "a train pasted onto " + SQUARE_NAME + " at rest shows no"
             + " locomotive there (Adam, 2026-10-01): " + shown);
@@ -333,54 +299,15 @@ public class testAPastedTrainFacesTheWayTheOperatorChose
             + " train was put");
 
         // AND CUT, by the same door's Control+X
-        final Method gesture =
-            Reflect.method(TrainControlUI.class, "locomotiveGestureOnDiagram", int.class, boolean.class);
+        final Object handled = MainWindow.keyOver(ui, square, KeyEvent.VK_X, true);
 
-        final Object[] handled = new Object[1];
+        assertEquals(handled, Boolean.TRUE, "precondition: the cut door did not take Control+X over " + SQUARE_NAME
+            + ": " + handled);
 
-        SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                ui.diagramLocGestures().setHoveredDiagramTile(square.getPage(), square.getX(), square.getY());
-
-                handled[0] = gesture.invoke(ui, KeyEvent.VK_X, true);
-            }
-            catch (Exception refused)
-            {
-                handled[0] = refused;
-            }
-        });
-
-        assertEquals(handled[0], Boolean.TRUE, "precondition: the cut door did not take Control+X over " + SQUARE_NAME
-            + ": " + handled[0]);
-
-        org.traincontrol.automationui.TileOverlay after = theMarkOn(false);
+        TileOverlay after = MainWindow.awaitMark(ui, square, mark -> mark == null || !mark.hasTrain());
 
         assertTrue(after == null || !after.hasTrain(), "the locomotive stayed on " + SQUARE_NAME + " after the train"
             + " was cut from it: " + after);
-    }
-
-    /**
-     * What the diagram shows on the square, once it shows a train there or not as asked - or what it shows after five
-     * seconds of not.
-     */
-    private static org.traincontrol.automationui.TileOverlay theMarkOn(boolean aTrain) throws Exception
-    {
-        org.traincontrol.automationui.TileOverlay seen = null;
-
-        for (int tries = 0; tries < 50; tries++)
-        {
-            Components.drain(1);
-
-            seen = ui.getDiagramTileRegistry().overlayAt(square);
-
-            if ((seen != null && seen.hasTrain()) == aTrain) return seen;
-
-            Thread.sleep(100);
-        }
-
-        return seen;
     }
 
     /**
@@ -391,53 +318,23 @@ public class testAPastedTrainFacesTheWayTheOperatorChose
     {
         clearTheSquareAndTheTrain();
 
-        FacingPrompt.answerForTests(chosen);
-
         // The tail question comes first at a may-reverse square; any side the square offers will do,
         // because this class is about the heading, not about the tail.
         List<Side> sides = session.stations().unbarredArrivalSides(square);
 
-        ArrivalSidePrompt.answerForTests(sides == null || sides.isEmpty() ? null : sides.get(0).name());
+        MainWindow.answerThePlacement(sides == null || sides.isEmpty() ? null : sides.get(0).name(), chosen, null);
 
-        // WHAT CONTROL+X LEAVES BEHIND, set directly: the train on the clipboard and no remembered
-        // heading, so the facing comes from the question and nothing else.
-        Field cut = Reflect.field(org.traincontrol.gui.autonomy.DiagramTrainKeys.class, "cutLocomotive");
+        // No remembered heading, so the facing comes from the question and nothing else.
+        MainWindow.setCutTrain(ui, train, null);
 
-        Field cutFacing = Reflect.field(org.traincontrol.gui.autonomy.DiagramTrainKeys.class, "cutFacing");
-
-        final Method gesture =
-            Reflect.method(TrainControlUI.class, "locomotiveGestureOnDiagram", int.class, boolean.class);
-
-        final Object[] handled = new Object[1];
-
-        SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                cut.set(ui.diagramLocGestures(), train);
-                cutFacing.set(ui.diagramLocGestures(), null);
-
-                ui.diagramLocGestures().setHoveredDiagramTile(square.getPage(), square.getX(), square.getY());
-
-                handled[0] = gesture.invoke(ui, KeyEvent.VK_V, true);
-            }
-            catch (Exception refused)
-            {
-                handled[0] = refused;
-            }
-        });
+        final Object handled = MainWindow.keyOver(ui, square, KeyEvent.VK_V, true);
 
         Components.drain(1);
 
-        assertEquals(handled[0], Boolean.TRUE,
-            "the diagram's paste door did not take Control+V over " + SQUARE_NAME + ": " + handled[0]);
+        assertEquals(handled, Boolean.TRUE,
+            "the diagram's paste door did not take Control+V over " + SQUARE_NAME + ": " + handled);
 
-        Point standing = null;
-
-        for (Point point : layout.getPoints())
-        {
-            if (point.getCurrentLocomotive() == train) standing = point;
-        }
+        Point standing = layout.getLocomotiveLocation(train);
 
         assertNotNull(standing,
             "the paste over " + SQUARE_NAME + " put the train nowhere, so the door declined - and this"
@@ -449,7 +346,7 @@ public class testAPastedTrainFacesTheWayTheOperatorChose
     /** Takes the chosen train off wherever it is, and anything off the square, on the running layout. */
     private static void clearTheSquareAndTheTrain() throws Exception
     {
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
             for (Point point : layout.getPoints())
             {

@@ -1,7 +1,10 @@
 package core;
 
-import java.io.File;
 import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collection;
+import java.util.Collections;
 import java.util.Deque;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -11,6 +14,7 @@ import java.util.Set;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
 import static org.testng.Assert.fail;
 import org.testng.annotations.AfterClass;
@@ -21,11 +25,15 @@ import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.automationui.TilePorts;
 import org.traincontrol.automationui.TilePorts.Side;
-import org.traincontrol.base.LayoutDiagram;
-import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.marklin.file.CS2File;
+import org.traincontrol.base.LayoutDiagramComponent;
+import org.traincontrol.base.Locomotive;
+import org.traincontrol.gui.autonomy.ArrivalSidePrompt;
+import org.traincontrol.gui.autonomy.FacingPrompt;
+import support.Scenario;
 import support.SourceOf;
+import static support.StandingTrain.squareNamed;
 
 /**
  * A train put down on a square is standing where the drive would leave it, not turned around.  A turning copy is
@@ -53,8 +61,7 @@ public class testAPasteDoesNotTurnTheTrainRound
     /** Enough repeats that a coin toss cannot pass by luck: forty agreeing calls at an even split is 2^-39. */
     private static final int PASTES = 40;
 
-    private static support.LayoutSandbox sandbox;
-    private static MarklinControlStation model;
+    private static Scenario scenario;
     private static AutonomySession session;
     private static Layout built;
 
@@ -68,48 +75,24 @@ public class testAPasteDoesNotTurnTheTrainRound
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+        scenario = Scenario.open("live-snapshot");
+        session = scenario.getSession();
 
-        model = support.TestStation.simulated();
-
-        String path = "file:///"
-            + sandbox.getFolder().getAbsolutePath().replace(File.separatorChar, '/') + "/";
-
-        CS2File parser = new CS2File(path, model);
-        parser.setLayoutDataLoc(path);
-
-        List<LayoutDiagram> pages = support.LayoutSandbox.wired(model, parser);
-
-        session = new AutonomySession(sandbox.getFolder());
-        session.open(pages);
-
-        for (TileKey key : session.getStore().getNamedTiles())
-        {
-            String name = session.getStore().getPointName(key);
-
-            if (ONTO.equals(name)) onto = key;
-            if (FROM.equals(name)) from = key;
-        }
-
-        assertNotNull(onto, ONTO + " is not on this railway, so there is nothing to paste onto");
-        assertNotNull(from, FROM + " is not on this railway, so there is nowhere to paste from");
+        onto = squareNamed(session, ONTO);
+        from = squareNamed(session, FROM);
 
         session.trains().placeLocomotive(from, LOCO);
 
         // EAST, which is the heading it has on his railway and the one his question is about.
         session.trains().setFacing(from, Side.E);
 
-        model.parseAuto(session.buildConfiguration());
-
-        built = model.getAutoLayout();
-
-        assertNotNull(built, "the configuration did not build");
+        built = scenario.build();
     }
 
     @AfterClass(alwaysRun = true)
     public static void tearDownClass()
     {
-        if (sandbox != null) sandbox.close();
+        if (scenario != null) scenario.close();
     }
 
     /**
@@ -123,7 +106,7 @@ public class testAPasteDoesNotTurnTheTrainRound
         // not a turning copy", but `AutonomyBuilder` emits a square's plain copy before the turning copy of the same
         // arrival side, so the tie-break never decides anything HERE; this line makes a change in emission order show
         // up.
-        java.util.List<String> order = new java.util.ArrayList<>(session.stations().facingsFor(onto).keySet());
+        List<String> order = new ArrayList<>(session.stations().facingsFor(onto).keySet());
 
         // Per ARRIVAL SIDE, the pair the tie-break chooses between: the plain and turning copies of one side sit the
         // same distance away.  The twin is found by name, `base + " (" + heading + (reverse ? ", reverse)" : ")")`.
@@ -246,7 +229,7 @@ public class testAPasteDoesNotTurnTheTrainRound
             {
                 Point copy = built.getPoint(name);
 
-                if (copy != null && !copy.isTerminus() && !copy.isReversing()) anyPlain = true;
+                if (copy != null && !turns(copy)) anyPlain = true;
             }
 
             if (anyPlain) continue;
@@ -282,7 +265,7 @@ public class testAPasteDoesNotTurnTheTrainRound
         int walked = 0;
         int stranded = 0;
 
-        List<String> drifted = new java.util.ArrayList<>();
+        List<String> drifted = new ArrayList<>();
 
         for (TileKey square : session.getStore().getNamedTiles())
         {
@@ -359,151 +342,46 @@ public class testAPasteDoesNotTurnTheTrainRound
 
     /**
      * A train that IS on the railway but cannot be driven there keeps the heading it has (Adam: "Option 1 is fine as
-     * long as the direction isnt flipped").  The no-path claims above use a train off the railway, so `facingOf`
-     * answers null; this one is placed on a square the target cannot be reached from.
+     * long as the direction isnt flipped"), where this railway strands one.
      */
     @Test
     public void testAStrandedTrainKeepsTheHeadingItHas()
     {
-        Map<String, Integer> reach = distances();
-
-        String stranded = null;
-
-        Side heading = null;
-
-        TileKey target = null;
-
         // OVER TARGETS AS WELL AS TRAINS: every placed train can be driven to BottomMainB, so the arm needs any square
         // a placed train cannot reach whose facings include its heading.
-        for (org.traincontrol.base.Locomotive other : built.getLocomotivesToRun())
+        for (Locomotive placed : built.getLocomotivesToRun())
         {
-            if (other == null) continue;
+            Side heading = placed == null ? null : session.facingOf(placed.getName(), built);
+            TileKey target = heading == null ? null : aSquareItCannotReach(placed, heading);
 
-            Side its = session.facingOf(other.getName(), built);
+            if (target == null) continue;
 
-            if (its == null) continue;
+            assertKeepsItsHeading(placed.getName(), heading, target);
 
-            for (TileKey square : session.getStore().getNamedTiles())
-            {
-                Map<String, Side> copies = session.stations().facingsFor(square);
-
-                if (copies.size() < 2 || !copies.values().contains(its)) continue;
-
-                boolean canDriveThere = false;
-
-                for (String copy : copies.keySet())
-                {
-                    if (canBeDrivenFrom(other.getName(), copy)) canDriveThere = true;
-                }
-
-                if (canDriveThere) continue;
-
-                stranded = other.getName();
-
-                heading = its;
-
-                target = square;
-
-                break;
-            }
-
-            if (stranded != null) break;
+            return;
         }
 
-        // WHEN THIS RAILWAY STRANDS A PLACED TRAIN, that is the case, and it is asked as it always was.
-        if (stranded != null)
-        {
-            assertEquals(session.facingByPath(built, stranded, target), heading,
-                "put down on " + session.getStore().getPointName(target) + " with no way to drive there, "
-                + stranded + " should keep the heading it already has (" + heading + "), which that"
-                + " square can hold. Adam, 2026-09-12: \"Option 1 is fine as long as the direction isnt"
-                + " flipped (which it was before).\" Without that rule the answer is the first departable"
-                + " copy in build order, which is a flip whenever build order disagrees with the train.");
-        }
-        else
-        {
-            // MEASURED: it does not, today.  Every placed train can be driven to every split square that can hold
-            // the heading it has, so the arm is not reached by choosing one.
-            assertEquals(reach.size(), 85,
-                "no placed train is stranded from a square that can hold its heading, which is what"
-                + " makes the keep-the-heading arm unreachable by choosing one - but the reachable-Point count"
-                + " has moved, so the railway has changed and this measurement is stale. Re-measure:"
-                + " if some train IS stranded now, this claim starts checking the rule and the note"
-                + " above should go.");
-        }
+        // MEASURED: it does not, today.  Every placed train can be driven to every split square that can hold
+        // the heading it has, so the arm is not reached by choosing one.
+        assertEquals(distances().size(), 85,
+            "no placed train is stranded from a square that can hold its heading, which is what"
+            + " makes the keep-the-heading arm unreachable by choosing one - but the reachable-Point count"
+            + " has moved, so the railway has changed and this measurement is stale. Re-measure:"
+            + " if some train IS stranded now, this claim starts checking the rule and the note"
+            + " above should go.");
+    }
 
-        // AND THE CASE BUILT FOR IT, so the rule is asked whether or not the railway has one (FR-136): a train placed
-        // in the setup after `built` was made has a heading and no walk.  The departable copies are in build order; the
-        // first is what the arm answers without the rule, so the heading kept must not be the first.
-        List<Side> departable = new java.util.ArrayList<>();
-
-        for (Map.Entry<String, Side> copy : session.stations().facingsFor(onto).entrySet())
-        {
-            Point point = built.getPoint(copy.getKey());
-
-            if (point == null) continue;
-
-            List<Edge> out = built.getNeighbors(point);
-
-            if (out != null && !out.isEmpty()) departable.add(copy.getValue());
-        }
-
-        Side kept = null;
-
-        for (Side side : departable)
-        {
-            if (side != departable.get(0))
-            {
-                kept = side;
-
-                break;
-            }
-        }
-
-        assertNotNull(kept,
-            ONTO + " has no two copies a train could depart from that face different ways (" + departable
-            + "), so keeping a heading cannot be told from taking the first copy and the claim cannot fail");
-
-        Set<String> standing = new LinkedHashSet<>();
-
-        // EVERY POINT, not the locomotives set to run: a train standing on a Point outside the diagram's squares is
-        // on the railway too, and is walked from.
-        for (Point point : built.getPoints())
-        {
-            if (point.getCurrentLocomotive() != null) standing.add(point.getCurrentLocomotive().getName());
-        }
-
-        String absent = null;
-
-        for (String name : model.getLocList())
-        {
-            if (!standing.contains(name))
-            {
-                absent = name;
-
-                break;
-            }
-        }
-
-        assertNotNull(absent, "every locomotive in the database stands on the built railway, so there is"
-            + " no train the walk cannot start from");
-
-        TileKey placedAt = null;
-
-        for (TileKey square : session.getStore().getNamedTiles())
-        {
-            if (square.equals(onto) || session.stations().getPointProperty(square, "loc") != null) continue;
-
-            if (session.stations().facingsFor(square).containsValue(kept))
-            {
-                placedAt = square;
-
-                break;
-            }
-        }
-
-        assertNotNull(placedAt, "no empty square can hold a train facing " + kept
-            + ", so the setup cannot be given the heading to keep");
+    /**
+     * And so does a train built stranded, whether or not the railway has one (FR-136): placed in the setup after `built`
+     * was made, it has a heading and no walk.  The no-path claims above use a train with no heading either, so `facingOf`
+     * answers null.
+     */
+    @Test
+    public void testATrainWithNoWalkKeepsTheHeadingItHas()
+    {
+        final Side kept = aHeadingBuildOrderWouldFlip();
+        final String absent = aTrainOffTheRailway();
+        final TileKey placedAt = anEmptySquareFacing(kept);
 
         session.trains().placeLocomotive(placedAt, absent);
         session.trains().setFacing(placedAt, kept);
@@ -514,20 +392,94 @@ public class testAPasteDoesNotTurnTheTrainRound
                 "control: the setup does not say " + absent + " is facing " + kept + ", so there is no"
                 + " heading to keep");
 
-            org.testng.Assert.assertNull(built.getLocomotiveLocation(model.getLocByName(absent)),
+            assertNull(built.getLocomotiveLocation(scenario.getModel().getLocByName(absent)),
                 "control: " + absent + " stands on the built railway, so it is walked from");
 
-            assertEquals(session.facingByPath(built, absent, onto), kept,
-                "put down on " + ONTO + " with no way to drive there, " + absent + " should keep the heading it"
-                + " already has (" + kept + "), which that square can hold. Adam, 2026-09-12: \"Option 1 is fine as"
-                + " long as the direction isnt flipped (which it was before).\" Without that rule the answer is the"
-                + " first departable copy in build order, which is a flip whenever build order disagrees with the"
-                + " train.");
+            assertKeepsItsHeading(absent, kept, onto);
         }
         finally
         {
             session.trains().placeLocomotive(placedAt, null);
         }
+    }
+
+    /** Put down where it cannot be driven, this train keeps the heading it has. */
+    private static void assertKeepsItsHeading(String train, Side heading, TileKey target)
+    {
+        assertEquals(session.facingByPath(built, train, target), heading,
+            "put down on " + session.getStore().getPointName(target) + " with no way to drive there, "
+            + train + " should keep the heading it already has (" + heading + "), which that"
+            + " square can hold. Adam, 2026-09-12: \"Option 1 is fine as long as the direction isnt"
+            + " flipped (which it was before).\" Without that rule the answer is the first departable"
+            + " copy in build order, which is a flip whenever build order disagrees with the train.");
+    }
+
+    /** A split square that can hold this heading and that the train cannot be driven to, or null. */
+    private static TileKey aSquareItCannotReach(Locomotive train, Side heading)
+    {
+        Map<String, Integer> reach = walkFrom(built.getLocomotiveLocation(train), false);
+
+        for (TileKey square : session.getStore().getNamedTiles())
+        {
+            Map<String, Side> copies = session.stations().facingsFor(square);
+
+            if (copies.size() > 1 && copies.values().contains(heading)
+                && copies.keySet().stream().noneMatch(copy -> reach.getOrDefault(copy, 0) > 0)) return square;
+        }
+
+        return null;
+    }
+
+    /**
+     * A way a train can leave the landing that is not its first departable copy's: the copies are in build order and the
+     * first is what the no-path arm answers without the rule, so the heading kept must not be the first.
+     */
+    private static Side aHeadingBuildOrderWouldFlip()
+    {
+        List<Side> departable = new ArrayList<>();
+
+        for (Map.Entry<String, Side> copy : session.stations().facingsFor(onto).entrySet())
+        {
+            Point point = built.getPoint(copy.getKey());
+
+            List<Edge> out = point == null ? null : built.getNeighbors(point);
+
+            if (out != null && !out.isEmpty()) departable.add(copy.getValue());
+        }
+
+        Side kept = departable.stream().filter(side -> side != departable.get(0)).findFirst().orElse(null);
+
+        assertNotNull(kept,
+            ONTO + " has no two copies a train could depart from that face different ways (" + departable
+            + "), so keeping a heading cannot be told from taking the first copy and the claim cannot fail");
+
+        return kept;
+    }
+
+    /** A locomotive standing on no Point, those outside the diagram's squares included: such a train is walked from too. */
+    private static String aTrainOffTheRailway()
+    {
+        for (String name : scenario.getModel().getLocList())
+        {
+            if (built.getLocomotiveLocation(scenario.getModel().getLocByName(name)) == null) return name;
+        }
+
+        throw new AssertionError("every locomotive in the database stands on the built railway, so there is"
+            + " no train the walk cannot start from");
+    }
+
+    /** A square other than the landing with no train in the setup, that can hold one facing this way. */
+    private static TileKey anEmptySquareFacing(Side heading)
+    {
+        for (TileKey square : session.getStore().getNamedTiles())
+        {
+            if (square.equals(onto) || session.stations().getPointProperty(square, "loc") != null) continue;
+
+            if (session.stations().facingsFor(square).containsValue(heading)) return square;
+        }
+
+        throw new AssertionError("no empty square can hold a train facing " + heading
+            + ", so the setup cannot be given the heading to keep");
     }
 
     /**
@@ -538,7 +490,7 @@ public class testAPasteDoesNotTurnTheTrainRound
     @Test
     public void testOnlyAMayReverseSquareAsksWhichWayItFaces() throws Exception
     {
-        java.util.Set<TileKey> mayTurn = session.stations().mayTurnTiles();
+        Set<TileKey> mayTurn = session.stations().mayTurnTiles();
 
         assertFalse(mayTurn.isEmpty(),
             "this railway has no may-reverse squares at all, so the question below is about nothing");
@@ -547,7 +499,7 @@ public class testAPasteDoesNotTurnTheTrainRound
 
         for (TileKey square : mayTurn)
         {
-            if (org.traincontrol.gui.autonomy.FacingPrompt.wouldAsk(session.stations().facingsFor(square).values()))
+            if (FacingPrompt.wouldAsk(session.stations().facingsFor(square).values()))
             {
                 asked++;
             }
@@ -556,16 +508,16 @@ public class testAPasteDoesNotTurnTheTrainRound
         // WHAT IT DOES WITH REPEATS, the input it actually gets: `choicesFor` walks the four compass points and takes
         // each at most once, so asserting over the railway's own squares would assert a property of the loop.  This
         // gives it something to collapse.
-        assertEquals(org.traincontrol.gui.autonomy.FacingPrompt.choicesFor(
-            java.util.Arrays.asList(Side.E, Side.E, Side.N, Side.E)),
-            java.util.Arrays.asList(Side.N, Side.E),
+        assertEquals(FacingPrompt.choicesFor(
+            Arrays.asList(Side.E, Side.E, Side.N, Side.E)),
+            Arrays.asList(Side.N, Side.E),
             "three copies facing east and one facing north should offer two headings, north first -"
             + " compass order, so the buttons do not move between squares - and the offering instead"
-            + " came back as " + org.traincontrol.gui.autonomy.FacingPrompt.choicesFor(
-                java.util.Arrays.asList(Side.E, Side.E, Side.N, Side.E)));
+            + " came back as " + FacingPrompt.choicesFor(
+                Arrays.asList(Side.E, Side.E, Side.N, Side.E)));
 
-        assertFalse(org.traincontrol.gui.autonomy.FacingPrompt.wouldAsk(
-            java.util.Arrays.asList(Side.E, Side.E, Side.E)),
+        assertFalse(FacingPrompt.wouldAsk(
+            Arrays.asList(Side.E, Side.E, Side.E)),
             "three copies all facing east put a question to the operator, whose three buttons are the"
             + " same answer. Collapsing them is what leaves one choice, and one choice is not a"
             + " question");
@@ -576,12 +528,12 @@ public class testAPasteDoesNotTurnTheTrainRound
             + " is never put and this claim cannot fail");
 
         // AND NOT ANYWHERE ELSE.  A square with one heading has nothing to ask, whatever it is.
-        assertFalse(org.traincontrol.gui.autonomy.FacingPrompt.wouldAsk(
-            java.util.Arrays.asList(Side.E)),
+        assertFalse(FacingPrompt.wouldAsk(
+            Arrays.asList(Side.E)),
             "a square that can hold exactly one heading still puts a question to the operator, whose"
             + " only answer is the one the paste would have used anyway");
 
-        assertFalse(org.traincontrol.gui.autonomy.FacingPrompt.wouldAsk(java.util.Collections.emptyList()),
+        assertFalse(FacingPrompt.wouldAsk(Collections.emptyList()),
             "a square that can hold no heading at all still puts a question, and the dialog has no"
             + " buttons on it");
 
@@ -614,9 +566,9 @@ public class testAPasteDoesNotTurnTheTrainRound
     {
         for (Side heading : Side.values())
         {
-            String facing = org.traincontrol.gui.autonomy.FacingPrompt.labelFor(heading);
+            String facing = FacingPrompt.labelFor(heading);
 
-            String arrival = org.traincontrol.gui.autonomy.ArrivalSidePrompt.labelFor(heading.name());
+            String arrival = ArrivalSidePrompt.labelFor(heading.name());
 
             assertFalse(facing == null || facing.trim().isEmpty(),
                 "the facing question has no label for " + heading);
@@ -637,8 +589,7 @@ public class testAPasteDoesNotTurnTheTrainRound
     public void testTheClipboardHeadingIsOnlyTakenWhileTheTrainIsLifted() throws Exception
     {
         // THE QUESTION, on the railway.  A landing that cannot hold a heading does not get it.
-        java.util.Collection<org.traincontrol.automationui.TilePorts.Side> canHold =
-            session.stations().facingsFor(onto).values();
+        Collection<Side> canHold = session.stations().facingsFor(onto).values();
 
         assertFalse(canHold.isEmpty(),
             "the landing square offers no headings at all, so the branch's test of it cannot fail"
@@ -646,28 +597,13 @@ public class testAPasteDoesNotTurnTheTrainRound
 
         // WHAT THE LANDING HAS RAIL FOR, read off the tile itself rather than off the answer being checked
         // (FR-136): the sides its routes touch.  A train can only point down a side the square has rail on.
-        org.traincontrol.base.LayoutDiagramComponent tile = session.getGraph().getTiles().get(onto);
-
-        assertNotNull(tile, ONTO + " is not a square of the diagram, so there is no rail to ask");
-
-        Set<org.traincontrol.automationui.TilePorts.Side> railOn = new LinkedHashSet<>();
-
-        for (int state = 0; state < org.traincontrol.automationui.TilePorts.getStateCount(tile.getType()); state++)
-        {
-            for (org.traincontrol.automationui.TilePorts.Route road
-                : org.traincontrol.automationui.TilePorts.ports(tile.getType(), tile.getOrientation(), state))
-            {
-                railOn.add(road.getA());
-                railOn.add(road.getB());
-            }
-        }
+        Set<Side> railOn = sidesWithRail(onto);
 
         assertFalse(railOn.isEmpty(), ONTO + " has no rail on any side, so every heading would be one it cannot hold");
 
         int cannotHold = 0;
 
-        for (org.traincontrol.automationui.TilePorts.Side side
-            : org.traincontrol.automationui.TilePorts.Side.values())
+        for (Side side : Side.values())
         {
             if (railOn.contains(side)) continue;
 
@@ -706,53 +642,31 @@ public class testAPasteDoesNotTurnTheTrainRound
             + " the direction isnt flipped\")");
     }
 
-    /** Whether this train could drive to a named copy, by its own walk rather than the one under test. */
-    private static boolean canBeDrivenFrom(String train, String copy)
+    /** The sides of the tile its routes touch, whichever way its switch lies. */
+    private static Set<Side> sidesWithRail(TileKey square)
     {
-        Point start = null;
+        LayoutDiagramComponent tile = session.getGraph().getTiles().get(square);
 
-        for (Point point : built.getPoints())
+        assertNotNull(tile, session.getStore().getPointName(square) + " is not a square of the diagram, so there is no rail to ask");
+
+        Set<Side> railOn = new LinkedHashSet<>();
+
+        for (int state = 0; state < TilePorts.getStateCount(tile.getType()); state++)
         {
-            if (point.getCurrentLocomotive() != null
-                && train.equals(point.getCurrentLocomotive().getName()))
+            for (TilePorts.Route road : TilePorts.ports(tile.getType(), tile.getOrientation(), state))
             {
-                start = point;
+                railOn.add(road.getA());
+                railOn.add(road.getB());
             }
         }
 
-        if (start == null) return false;
+        return railOn;
+    }
 
-        Set<String> seen = new LinkedHashSet<>();
-        Deque<Point> queue = new ArrayDeque<>();
-
-        seen.add(start.getName());
-        queue.add(start);
-
-        while (!queue.isEmpty())
-        {
-            Point here = queue.poll();
-
-            List<Edge> away = built.getNeighbors(here);
-
-            if (away == null) continue;
-
-            for (Edge edge : away)
-            {
-                Point next = edge.getEnd();
-
-                if (next == null || !seen.add(next.getName())) continue;
-
-                if (copy.equals(next.getName())) return true;
-
-                // The same rule the walk under test follows: a turning copy may be arrived at and not
-                // driven through, because passing one is a journey with a reversal in it.
-                if (next.isTerminus() || next.isReversing()) continue;
-
-                queue.add(next);
-            }
-        }
-
-        return false;
+    /** Whether arriving at this Point turns the train: a terminus, or a square's turning copy. */
+    private static boolean turns(Point copy)
+    {
+        return copy.isTerminus() || copy.isReversing();
     }
 
     /** The facing of the nearest copy of the target that a train could simply be standing on. */
@@ -769,7 +683,7 @@ public class testAPasteDoesNotTurnTheTrainRound
         {
             Point point = built.getPoint(copy.getKey());
 
-            if (point == null || point.isTerminus() || point.isReversing()) continue;
+            if (point == null || turns(point)) continue;
 
             Integer here = reach.get(copy.getKey());
 
@@ -786,25 +700,23 @@ public class testAPasteDoesNotTurnTheTrainRound
         return best;
     }
 
-    /**
-     * How far every Point is from where the train stands, in edges: its own breadth-first walk, since a claim that asks
-     * the code its own question agrees with whatever the code does.
-     */
+    /** How far every Point is from where Adam's train stands, in edges. */
     private static Map<String, Integer> distances()
     {
-        Point start = null;
-
-        for (Point point : built.getPoints())
-        {
-            if (point.getCurrentLocomotive() != null
-                && LOCO.equals(point.getCurrentLocomotive().getName()))
-            {
-                start = point;
-            }
-        }
+        Point start = built.getLocomotiveLocation(scenario.getModel().getLocByName(LOCO));
 
         assertNotNull(start, LOCO + " is not on the built railway, so nothing can be walked from it");
 
+        return walkFrom(start, true);
+    }
+
+    /**
+     * How far every Point is from this one, in edges: a breadth-first walk of this class's own, since a claim that asks
+     * the code its own question agrees with whatever the code does.  Unless `throughTurns`, a turning copy may be arrived
+     * at and not driven through, as in the walk under test: passing one is a journey with a reversal in it.
+     */
+    private static Map<String, Integer> walkFrom(Point start, boolean throughTurns)
+    {
         Map<String, Integer> out = new LinkedHashMap<>();
         Deque<Point> queue = new ArrayDeque<>();
 
@@ -826,7 +738,8 @@ public class testAPasteDoesNotTurnTheTrainRound
                 if (next == null || out.containsKey(next.getName())) continue;
 
                 out.put(next.getName(), out.get(here.getName()) + 1);
-                queue.add(next);
+
+                if (throughTurns || !turns(next)) queue.add(next);
             }
         }
 
