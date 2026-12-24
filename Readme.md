@@ -503,6 +503,8 @@ Tab icons provided by Freepik.
             - Fixed a bug where no message appeared when a locomotive's Central Station picture could not be read in `Locomotive Settings`.
         - Interface
             - Fixed a bug where an export was not saved, without a message, when its file name had a character Windows does not allow, such as a colon.  TrainControl now says why, and keeps the `Save` window open.
+            - Fixed a bug where an existing file was replaced without asking when you exported under its name.
+            - Fixed a bug where the file got no extension when you left it out while exporting routes, an autonomy configuration or locomotive statistics.
         - Locomotive Control
             - Fixed a bug where a multi-unit lost a locomotive when a sync or an import renamed it while the multi-unit was open in `Locomotive Settings`.
             - Fixed a bug where a page's locomotives were replaced without asking when you chose `Map to Page...` in the search for similar locomotives.
@@ -512,10 +514,15 @@ Tab icons provided by Freepik.
             - Fixed a bug where a function button showed the last locomotive's icon when you changed locomotives in the main window.
             - Fixed a bug where the message about having no locomotives appeared twice when you changed the locomotive of an empty key in the locomotive keyboard.
             - Fixed a bug where TrainControl asked for a name or offered a sync when you used Quick Find by key or `Sync Full Function State` with no locomotives in the `Locomotives` menu.
+            - Fixed a bug where a key was shown again when you repeated Quick Find after deleting a page of the locomotive keyboard.
+            - Fixed a bug where the search for similar locomotives failed when a key was cleared on the current page of the locomotive keyboard.
+            - Fixed a bug where long and renamed locomotives were not found when you filtered the Multi-Unit list in `Locomotive Settings`.
+            - Fixed a bug where the filter was dropped when you clicked `Refresh` in the locomotive statistics.
         - Routes
             - Fixed a bug where no copy was made when you chose `Duplicate Route` for a route with a percent sign in its name on the `Routes` tab.
             - Fixed a bug where a route could get a negative ID when you used `Import Routes` on a file with a very large or negative ID.
-            - Fixed a bug where `Save` and `Cancel` were hidden behind the taskbar when you opened a route on a small screen in the route editor.
+            - Fixed a bug where `Save` and `Cancel` were cut off or hidden behind the taskbar when you opened a route on a small screen in the route editor.
+            - Improved input validation on route IDs.
         - Track Diagram
             - Fixed a bug where a page could go missing when you renamed or deleted it while another program was using the layout's page list.
             - Fixed a bug where a deleted station and its train did not come back when you started to close TrainControl, then pressed `Cancel` in the track diagram editor.
