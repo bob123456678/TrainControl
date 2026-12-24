@@ -1,13 +1,47 @@
 package regression;
 
-import org.traincontrol.gui.TrainControlUI;
+import java.io.File;
+import java.nio.file.Files;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.prefs.Preferences;
+import javax.swing.JComboBox;
+import javax.swing.JLabel;
+import javax.swing.JList;
+import javax.swing.JTabbedPane;
+import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.Layout.PathPreference;
+import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.base.LayoutDiagram;
+import org.traincontrol.base.RouteCommand;
+import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.app.LogPanel;
+import org.traincontrol.gui.autonomy.AutonomySettingsTab;
+import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.marklin.MarklinRoute;
+import org.traincontrol.util.I18n;
+import org.traincontrol.util.Preference;
+import support.Components;
 import support.Diagrams;
+import support.DiskState;
 import support.Display;
+import support.LayoutSandbox;
+import support.MainWindow;
+import support.ProgramConstants;
+import support.Questions;
 import support.Reflect;
+import support.SandboxedWindow;
+import support.Settle;
+import support.TestStation;
 
 /**
  * A routing rule chosen before 3.0.0 has to reach the configuration, or wait until it can.  It was a java Preference
@@ -21,10 +55,10 @@ import support.Reflect;
 public class testTheRoutingChoiceSurvivesTheUpgrade
 {
     /** What TrainControlUI's preference node was before this class swapped it out. */
-    private static java.util.prefs.Preferences realPrefs;
+    private static Preferences realPrefs;
 
     /** The throwaway node the tests read and write instead. */
-    private static java.util.prefs.Preferences ourPrefs;
+    private static Preferences ourPrefs;
 
     /**
      * Gives this class its own preference node, so nothing it writes can reach the operator: a TrainControl started
@@ -36,14 +70,14 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
     @BeforeClass
     public void useOurOwnPreferences() throws Exception
     {
-        realPrefs = (java.util.prefs.Preferences) Reflect.get(org.traincontrol.util.Preference.class, null, "NODE");
+        realPrefs = (Preferences) ProgramConstants.get(Preference.class, "NODE");
 
-        ourPrefs = java.util.prefs.Preferences.userRoot()
+        ourPrefs = Preferences.userRoot()
             .node("org/traincontrol/test/routingChoice");
 
-        Reflect.setStatic(org.traincontrol.util.Preference.class, "NODE", ourPrefs);
+        Reflect.setStatic(Preference.class, "NODE", ourPrefs);
 
-        assertSame(org.traincontrol.gui.TrainControlUI.getPrefs(), ourPrefs,
+        assertSame(TrainControlUI.getPrefs(), ourPrefs,
             "the preference node could not be swapped, so this class would write the operator's own "
             + "settings - which is how a battery once changed his routing rule underneath him "
             + "(RC-A12).  Reflect.setStatic no longer reaches a static final and this needs "
@@ -54,7 +88,7 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
     @AfterClass(alwaysRun = true)
     public void giveThePreferencesBack() throws Exception
     {
-        if (realPrefs != null) Reflect.setStatic(org.traincontrol.util.Preference.class, "NODE", realPrefs);
+        if (realPrefs != null) Reflect.setStatic(Preference.class, "NODE", realPrefs);
 
         // Emptied, not removed: compiled code may still read the swapped-in node as a constant (the field is final) and
         // a window's queued events read it after this method, so removing it made them throw "Node has been removed" on
@@ -75,115 +109,92 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
     @Test
     public void testARefusedRoutingChangePutsTheDropdownBack() throws Exception
     {
-        Display.needed("the dropdown lives on a window");
-
-        support.LayoutSandbox sandbox = null;
-        org.traincontrol.marklin.MarklinControlStation model = null;
-        final org.traincontrol.gui.TrainControlUI[] ui = new org.traincontrol.gui.TrainControlUI[1];
-
-        try
+        onAWindow("the dropdown lives on a window", null, (ui, model) ->
         {
-            sandbox = support.LayoutSandbox.open();
-
-            model = support.TestStation.simulatedInDebug();
-
-            ui[0] = newWindow(model);
-
             // The rule the railway is actually following; getAutoLayout builds one if there is none.
-            model.getAutoLayout().setPathPreference(
-                org.traincontrol.automation.Layout.PathPreference.LONGEST_LENGTH);
+            model.getAutoLayout().setPathPreference(PathPreference.LONGEST_LENGTH);
 
             // Busy, without a train moving: isAutonomyBusy() answers true on this flag alone.
-            Reflect.setRun(ui[0], "stagingFlowActive", true);
+            Reflect.setRun(ui, "stagingFlowActive", true);
 
-            java.lang.reflect.Field combo = Reflect.field(org.traincontrol.gui.TrainControlUI.class, "algorithmType");
-
-            final javax.swing.JComboBox<String> dropdown =
-                (javax.swing.JComboBox<String>) combo.get(ui[0]);
+            final JComboBox<?> dropdown = dropdownOf(ui);
 
             assertNotNull(dropdown, "the dropdown was never mounted, so this test proves nothing");
 
-            java.lang.reflect.Method restore =
-                Reflect.method(org.traincontrol.gui.TrainControlUI.class, "restoreRoutingLogicSelection");
-
-            // What a user's refused choice leaves behind: a control showing something else, set with the guard held.
-            java.lang.reflect.Field guard =
-                Reflect.field(org.traincontrol.gui.autonomy.AutonomySettingsTab.class, "restoringRoutingLogic");
-
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    guard.set(ui[0].autonomySettingsTab(), true);
-                    dropdown.setSelectedIndex(0);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new RuntimeException(e);
-                }
-                finally
-                {
-                    try { guard.set(ui[0].autonomySettingsTab(), false); } catch (ReflectiveOperationException ignored) { }
-                }
-            });
+            // What a user's refused choice leaves behind: a control showing something else.
+            showTheFirstRuleUnchosen(ui);
 
             assertEquals(dropdown.getSelectedIndex(), 0, "precondition: the control is on the wrong rule");
 
-            final java.util.concurrent.CountDownLatch done =
-                new java.util.concurrent.CountDownLatch(1);
+            final CountDownLatch done = new CountDownLatch(1);
 
-            javax.swing.SwingUtilities.invokeLater(() ->
+            SwingUtilities.invokeLater(() ->
             {
-                try
-                {
-                    restore.invoke(ui[0]);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new RuntimeException(e);
-                }
-                finally
-                {
-                    done.countDown();
-                }
+                restoreTheDropdown(ui);
+                done.countDown();
             });
 
-            assertTrue(done.await(20, java.util.concurrent.TimeUnit.SECONDS),
+            assertTrue(done.await(20, TimeUnit.SECONDS),
                 "restoring the dropdown never returned.  setSelectedIndex fires an ActionEvent, so an "
                 + "unguarded restore re-enters the listener, finds the railway still busy and opens a "
                 + "modal dialog on the event thread - which is the second dialog a user would have had "
                 + "to dismiss, and here is a hang.  That is what the TODO meant by safely (RC-B11)");
 
-            assertEquals(dropdown.getSelectedIndex(),
-                java.util.Arrays.asList(routingOrder()).indexOf(
-                    org.traincontrol.automation.Layout.PathPreference.LONGEST_LENGTH),
+            assertEquals(dropdown.getSelectedIndex(), placeOf(PathPreference.LONGEST_LENGTH),
                 "the dropdown does not show the rule the layout is actually using, so the one control "
                 + "that reports the routing rule is reporting one that is not in force (RC-B11)");
 
-            assertEquals(model.getAutoLayout().getPathPreference(),
-                org.traincontrol.automation.Layout.PathPreference.LONGEST_LENGTH,
+            assertEquals(model.getAutoLayout().getPathPreference(), PathPreference.LONGEST_LENGTH,
                 "restoring the control changed the railway's rule, so the restore is writing through "
                 + "the listener instead of being ignored by it");
-        }
-        finally
-        {
-            if (ui[0] != null)
-            {
-                javax.swing.SwingUtilities.invokeLater(() -> ui[0].dispose());
-            }
-
-            if (model != null) model.stop();
-
-            if (sandbox != null) sandbox.close();
-        }
+        });
     }
 
     /** The order the dropdown speaks, read from the window rather than copied. */
-    private static org.traincontrol.automation.Layout.PathPreference[] routingOrder() throws Exception
+    private static PathPreference[] routingOrder()
     {
-        java.lang.reflect.Field order = Reflect.field(org.traincontrol.gui.autonomy.AutonomySettingsTab.class, "ROUTING_ORDER");
+        return (PathPreference[]) ProgramConstants.get(AutonomySettingsTab.class, "ROUTING_ORDER");
+    }
 
-        return (org.traincontrol.automation.Layout.PathPreference[]) order.get(null);
+    private static int placeOf(PathPreference rule)
+    {
+        return Arrays.asList(routingOrder()).indexOf(rule);
+    }
+
+    /** Whether the control's tooltip explains this rule. */
+    private static boolean explains(JComboBox<?> dropdown, PathPreference rule)
+    {
+        return dropdown.getToolTipText().contains(I18n.t("autolayout.ui.tooltip.pathPreference" + rule.name()));
+    }
+
+    /** What the log says of a rule the setup did not keep. */
+    private static String notStored(PathPreference rule)
+    {
+        return I18n.f("autolayout.warnRoutingRuleNotStored", I18n.t("autolayout.ui.pathPreference" + rule.name()));
+    }
+
+    /** Puts the dropdown back on the rule in force, as a refused pick does; event thread only. */
+    private static void restoreTheDropdown(TrainControlUI ui)
+    {
+        MainWindow.call(ui, "restoreRoutingLogicSelection");
+    }
+
+    /** Whether a selection on the dropdown is the program's own, not a choice. */
+    private static boolean isRestoring(TrainControlUI ui)
+    {
+        return Components.onTheEventThread(() -> (Boolean) Reflect.get(AutonomySettingsTab.class, ui.autonomySettingsTab(),
+            "restoringRoutingLogic"));
+    }
+
+    /** Has the control show the first rule with the layout's rule unchanged, as a refused pick would leave it. */
+    private static void showTheFirstRuleUnchosen(TrainControlUI ui)
+    {
+        Components.run(() ->
+        {
+            Reflect.set(AutonomySettingsTab.class, ui.autonomySettingsTab(), "restoringRoutingLogic", true);
+            dropdownOf(ui).setSelectedIndex(0);
+            Reflect.set(AutonomySettingsTab.class, ui.autonomySettingsTab(), "restoringRoutingLogic", false);
+        });
     }
 
     /**
@@ -200,7 +211,7 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
             // No session, so there is nowhere to put the answer.
             giveTheWindowThisSession(ui, null);
 
-            org.traincontrol.automation.Layout live = new org.traincontrol.automation.Layout(model);
+            Layout live = new Layout(model);
 
             migrateTheStoredChoice(ui, live);
 
@@ -210,7 +221,7 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
                 + "persistPathPreference says it landed");
 
             assertEquals(live.getPathPreference(),
-                org.traincontrol.automation.Layout.PathPreference.SHORTEST_LENGTH,
+                PathPreference.SHORTEST_LENGTH,
                 "the choice did not reach the running layout, so this session routes at random even "
                 + "though the user's answer is sitting on disk");
 
@@ -237,15 +248,15 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
     {
         onAWindow("the migration lives on a window", "SHORTEST_LENGTH", (ui, model) ->
         {
-            org.traincontrol.automationui.AutonomySession session =
-                aSessionWithRoom(java.nio.file.Files.createTempDirectory("tc-routing-blank").toFile());
+            AutonomySession session =
+                aSessionWithRoom(Files.createTempDirectory("tc-routing-blank").toFile());
 
             assertNull(session.fold().getGlobal("pathPreference"),
                 "the fixture already carries an answer, so this test would prove nothing");
 
             giveTheWindowThisSession(ui, session);
 
-            org.traincontrol.automation.Layout live = new org.traincontrol.automation.Layout(model);
+            Layout live = new Layout(model);
 
             migrateTheStoredChoice(ui, live);
 
@@ -272,16 +283,16 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
             // No session at all, which is the legacy user exactly.
             giveTheWindowThisSession(ui, null);
 
-            org.traincontrol.automation.Layout live = new org.traincontrol.automation.Layout(model);
+            Layout live = new Layout(model);
 
             // Their own answer, as Layout.fromJSON would have left it.
             live.setPathPreference(
-                org.traincontrol.automation.Layout.PathPreference.LEAST_RECENTLY_VISITED);
+                PathPreference.LEAST_RECENTLY_VISITED);
 
             migrateTheStoredChoice(ui, live);
 
             assertEquals(live.getPathPreference(),
-                org.traincontrol.automation.Layout.PathPreference.LEAST_RECENTLY_VISITED,
+                PathPreference.LEAST_RECENTLY_VISITED,
                 "the pre-upgrade preference was pushed over the rule the loaded configuration already "
                 + "carried.  For a user whose autonomy comes from autonomy.json there is no store to "
                 + "ask, so this happens on every settings refresh and their own file never wins "
@@ -303,8 +314,8 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
     {
         onAWindow("the migration lives on a window", "SHORTEST_LENGTH", (ui, model) ->
         {
-            org.traincontrol.automationui.AutonomySession session =
-                aSessionWithRoom(java.nio.file.Files.createTempDirectory("tc-routing-choice").toFile());
+            AutonomySession session =
+                aSessionWithRoom(Files.createTempDirectory("tc-routing-choice").toFile());
 
             // The user's answer, already in the configuration, whether by an earlier migration or by the dropdown.
             assertTrue(session.fold().setGlobal("pathPreference", "LONGEST_LENGTH"),
@@ -312,7 +323,7 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
 
             giveTheWindowThisSession(ui, session);
 
-            org.traincontrol.automation.Layout live = new org.traincontrol.automation.Layout(model);
+            Layout live = new Layout(model);
 
             migrateTheStoredChoice(ui, live);
 
@@ -335,24 +346,20 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
     {
         Display.needed("the tab is on a window");
 
-        support.LayoutSandbox sandbox = null;
-
-        final org.traincontrol.gui.TrainControlUI[] ui = new org.traincontrol.gui.TrainControlUI[1];
-
-        org.traincontrol.marklin.MarklinControlStation model = null;
+        final SandboxedWindow window = new SandboxedWindow();
 
         try
         {
-            sandbox = support.LayoutSandbox.open();
+            final LayoutSandbox sandbox = window.hold(LayoutSandbox.open());
 
             // THE LEGACY STATE, which the fixture is not: it ships a diagram configuration called Main, which asking
             // for a session makes active.  An upgrading user has NO diagram configuration and an autonomy.json beside
             // it.
-            java.io.File diagramSetups = new java.io.File(sandbox.getFolder(), "config/autonomy");
+            File diagramSetups = new File(sandbox.getFolder(), "config/autonomy");
 
             if (diagramSetups.isDirectory())
             {
-                for (java.io.File f : diagramSetups.listFiles()) f.delete();
+                for (File f : diagramSetups.listFiles()) f.delete();
 
                 diagramSetups.delete();
             }
@@ -360,35 +367,25 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
             assertFalse(diagramSetups.exists(),
                 "the sandbox still has a diagram setup folder, so this is not the legacy state");
 
-            model = support.TestStation.simulated();
+            final MarklinControlStation model = TestStation.simulated();
+
             model.stop();
 
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-                ui[0] = new org.traincontrol.gui.TrainControlUI());
-
-            support.SandboxedWindow.wire(ui[0], model);
+            final TrainControlUI ui = window.openWindow(model);
 
             // The legacy path: a graph parsed straight from an autonomy.json, with no diagram configuration behind it.
-            String legacy = new String(java.nio.file.Files.readAllBytes(java.nio.file.Paths.get(
-                "test/operator_layout/config/autonomy_legacy/autonomy.json")),
-                java.nio.charset.StandardCharsets.UTF_8);
-
-            model.parseAuto(legacy);
+            model.parseAuto(DiskState.text(new File("test/operator_layout/config/autonomy_legacy/autonomy.json")));
 
             assertTrue(model.hasAutoLayout() && model.getAutoLayout().isValid(),
                 "precondition: the legacy file must parse, or the tab is off for a reason that has "
-                + "nothing to do with this finding.  " + org.traincontrol.automation.Layout.getLastError());
+                + "nothing to do with this finding.  " + Layout.getLastError());
 
-            Reflect.RunField active = Reflect.runField("activeDiagramConfiguration");
-
-            assertNull(active.get(ui[0]),
+            assertNull(Reflect.getRun(ui, "activeDiagramConfiguration"),
                 "precondition: this test is about a layout with NO diagram configuration active");
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> Reflect.call(TrainControlUI.class, ui[0], "refreshAutonomyTabState"));
+            Components.run(() -> MainWindow.call(ui, "refreshAutonomyTabState"));
 
-            java.lang.reflect.Field tabs = Reflect.field(org.traincontrol.gui.TrainControlUI.class, "KeyboardTab");
-
-            javax.swing.JTabbedPane pane = (javax.swing.JTabbedPane) tabs.get(ui[0]);
+            final JTabbedPane pane = MainWindow.part(ui, "KeyboardTab");
 
             assertTrue(pane.getTabCount() > 2, "the window has no Auto tab to ask about");
 
@@ -398,16 +395,16 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
 
             // AND WITH A SESSION IN EXISTENCE: `loaded` is `session == null || activeDiagramConfiguration != null`, so
             // the tab is only at risk once something has built a session; asking for it makes this test discriminate.
-            assertNotNull(ui[0].getAutonomySession(),
+            assertNotNull(ui.getAutonomySession(),
                 "asking for a session on a local layout did not produce one, so the state this "
                 + "finding is about cannot be reached from here and the assertion below proves "
                 + "nothing");
 
-            assertNull(active.get(ui[0]),
+            assertNull(Reflect.getRun(ui, "activeDiagramConfiguration"),
                 "building a session set an active diagram configuration, so this is no longer the "
                 + "legacy state");
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> Reflect.call(TrainControlUI.class, ui[0], "refreshAutonomyTabState"));
+            Components.run(() -> MainWindow.call(ui, "refreshAutonomyTabState"));
 
             assertFalse(pane.isEnabledAt(2),
                 "the Auto tab is OPEN on a layout whose autonomy is an autonomy.json and which has no"
@@ -419,53 +416,27 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
         }
         finally
         {
-            if (ui[0] != null)
-            {
-                final org.traincontrol.gui.TrainControlUI closing = ui[0];
-
-                javax.swing.SwingUtilities.invokeAndWait(() -> closing.dispose());
-            }
-
-            if (model != null) model.stop();
-
-            if (sandbox != null) sandbox.close();
+            window.close();
         }
     }
 
     /** Sets the window's autonomy session field, which is null for a user whose autonomy comes from autonomy.json. */
-    private static void giveTheWindowThisSession(org.traincontrol.gui.TrainControlUI ui, Object session)
+    private static void giveTheWindowThisSession(TrainControlUI ui, Object session)
         throws Exception
     {
         Reflect.setRun(ui, "autonomySession", session);
     }
 
     /** Runs the window's start-up migration of the stored path preference onto `live`. */
-    private static void migrateTheStoredChoice(org.traincontrol.gui.TrainControlUI ui,
-        org.traincontrol.automation.Layout live) throws Exception
+    private static void migrateTheStoredChoice(TrainControlUI ui, Layout live)
     {
-        java.lang.reflect.Method migrate = Reflect.method(org.traincontrol.gui.TrainControlUI.class,
-            "migrateStoredPathPreference", org.traincontrol.automation.Layout.class);
-
-        migrate.invoke(ui, live);
-    }
-
-    /** A window on `model`, built on the event thread. */
-    private static org.traincontrol.gui.TrainControlUI newWindow(final org.traincontrol.marklin.MarklinControlStation model)
-        throws Exception
-    {
-        final org.traincontrol.gui.TrainControlUI[] ui = new org.traincontrol.gui.TrainControlUI[1];
-
-        javax.swing.SwingUtilities.invokeAndWait(() -> ui[0] = new org.traincontrol.gui.TrainControlUI());
-        support.SandboxedWindow.wire(ui[0], model);
-
-        return ui[0];
+        MainWindow.call(ui, "migrateStoredPathPreference", live);
     }
 
     /** What a claim does with a window, a simulated station and a sandboxed layout. */
     private interface Body
     {
-        void run(org.traincontrol.gui.TrainControlUI ui, org.traincontrol.marklin.MarklinControlStation model)
-            throws Exception;
+        void run(TrainControlUI ui, MarklinControlStation model) throws Exception;
     }
 
     /** Runs `body` on a fresh window with no legacy key, once the window has loaded its settings. */
@@ -474,17 +445,14 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
         onAWindow("the routing dropdown lives on a window", null, (ui, model) ->
         {
             // The station was started with no view; the log reaches the window only through this.
-            Reflect.set(org.traincontrol.marklin.MarklinControlStation.class, model, "view", ui);
+            Reflect.set(MarklinControlStation.class, model, "view", ui);
 
             // The window loads its settings after setViewListener; wait for that load (bounded) so it cannot undo a claim.
-            long until = System.currentTimeMillis() + 10000;
-
-            while (!model.hasAutoLayout() && System.currentTimeMillis() < until) settle();
+            Settle.until(() -> model.hasAutoLayout(), 10000);
 
             model.getAutoLayout();
 
-            settle();
-            settle();
+            Components.drain(4);
 
             body.run(ui, model);
         });
@@ -493,7 +461,7 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
     /** The pre-upgrade choice as stored now, or null. */
     private static String storedChoice()
     {
-        return org.traincontrol.gui.TrainControlUI.getPrefs().get(LEGACY, null);
+        return TrainControlUI.getPrefs().get(LEGACY, null);
     }
 
     /**
@@ -505,96 +473,93 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
         Display.needed(why);
 
         // The window's node, which is the throwaway this class installed.
-        java.util.prefs.Preferences prefs = org.traincontrol.gui.TrainControlUI.getPrefs();
+        Preferences prefs = TrainControlUI.getPrefs();
 
         String was = prefs.get(LEGACY, null);
 
-        support.LayoutSandbox sandbox = null;
-        org.traincontrol.marklin.MarklinControlStation model = null;
-        final org.traincontrol.gui.TrainControlUI[] ui = new org.traincontrol.gui.TrainControlUI[1];
+        final SandboxedWindow window = new SandboxedWindow();
 
         try
         {
             if (legacy == null) prefs.remove(LEGACY); else prefs.put(LEGACY, legacy);
 
             // Before the model, not just before the window (OB-111).
-            sandbox = support.LayoutSandbox.open();
+            window.hold(LayoutSandbox.open());
 
-            model = support.TestStation.simulatedInDebug();
+            final MarklinControlStation model = TestStation.simulatedInDebug();
 
-            ui[0] = newWindow(model);
-
-            body.run(ui[0], model);
+            body.run(window.openWindow(model), model);
         }
         finally
         {
             if (was == null) prefs.remove(LEGACY); else prefs.put(LEGACY, was);
 
-            if (ui[0] != null)
-            {
-                javax.swing.SwingUtilities.invokeAndWait(() -> ui[0].dispose());
-            }
-
-            if (model != null) model.stop();
-
-            if (sandbox != null) sandbox.close();
+            window.close();
         }
     }
 
     /** A setup with one configuration, so it has room for the answer. */
-    private static org.traincontrol.automationui.AutonomySession aSessionWithRoom() throws Exception
+    private static AutonomySession aSessionWithRoom() throws Exception
     {
-        return aSessionWithRoom(java.nio.file.Files.createTempDirectory("tc-routing-room").toFile());
+        return aSessionWithRoom(Files.createTempDirectory("tc-routing-room").toFile());
     }
 
-    private static org.traincontrol.automationui.AutonomySession aSessionWithRoom(java.io.File folder) throws Exception
+    private static AutonomySession aSessionWithRoom(File folder) throws Exception
     {
-        org.traincontrol.automationui.AutonomySession session = new org.traincontrol.automationui.AutonomySession(folder);
+        AutonomySession session = new AutonomySession(folder);
 
-        org.traincontrol.base.LayoutDiagram page = new org.traincontrol.base.LayoutDiagram("Routing Page", 8, 4, null, null);
+        LayoutDiagram page = new LayoutDiagram("Routing Page", 8, 4, null, null);
 
         Diagrams.feedback(page, 1, 1, 5, 11);
 
         page.setEdit(true);
         page.checkBounds();
 
-        session.open(java.util.Arrays.asList(page));
+        session.open(Arrays.asList(page));
         session.initialize("Default");
 
         return session;
     }
 
-    private static javax.swing.JComboBox<?> dropdownOf(org.traincontrol.gui.TrainControlUI ui) throws Exception
+    private static JComboBox<?> dropdownOf(TrainControlUI ui)
     {
-        return (javax.swing.JComboBox<?>) Reflect.get(org.traincontrol.gui.TrainControlUI.class, ui, "algorithmType");
+        return MainWindow.part(ui, "algorithmType");
     }
 
     /** What the window's log shows, after what is queued has run. */
-    private static String logOf(org.traincontrol.gui.TrainControlUI ui) throws Exception
+    private static String logOf(TrainControlUI ui) throws Exception
     {
         settle();
 
-        return ((org.traincontrol.gui.app.LogPanel) Reflect.get(org.traincontrol.gui.TrainControlUI.class, ui, "logView")).text();
+        return MainWindow.<LogPanel>part(ui, "logView").text();
     }
 
     /** Lets the event thread finish what is queued, twice: the dropdown's listener queues its work. */
     private static void settle() throws Exception
     {
-        javax.swing.SwingUtilities.invokeAndWait(() -> { });
-        javax.swing.SwingUtilities.invokeAndWait(() -> { });
+        Components.drain(2);
     }
 
     /** Picks `rule` in the dropdown as a person would. */
-    private static void pick(org.traincontrol.gui.TrainControlUI ui, org.traincontrol.automation.Layout.PathPreference rule)
-        throws Exception
+    private static void pick(TrainControlUI ui, PathPreference rule) throws Exception
     {
-        final int at = java.util.Arrays.asList(routingOrder()).indexOf(rule);
-
-        final javax.swing.JComboBox<?> dropdown = dropdownOf(ui);
-
-        javax.swing.SwingUtilities.invokeAndWait(() -> dropdown.setSelectedIndex(at));
+        Components.run(() -> dropdownOf(ui).setSelectedIndex(placeOf(rule)));
 
         settle();
+    }
+
+    /**
+     * Picks a rule other than this one while a run holds the setup, which must be refused, and closes the refusal; the
+     * dropdown has been put back behind it by then.
+     */
+    private static void pickRefused(TrainControlUI ui, int inForceAt) throws Exception
+    {
+        // Posted: the refusal is a modal question that holds the event thread until it is closed.
+        SwingUtilities.invokeLater(() -> dropdownOf(ui).setSelectedIndex(inForceAt == 0 ? 1 : 0));
+
+        assertTrue(Questions.awaitPane(null, 10000) != null, "the refused pick was not said");
+
+        Questions.closeAll();
     }
 
     /** A chosen rule is written to the layout and the setup, explained on the control, and not said to have failed. */
@@ -603,30 +568,28 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
     {
         inAWindow((ui, model) ->
         {
-            org.traincontrol.automation.Layout.PathPreference rule = org.traincontrol.automation.Layout.PathPreference.FEWEST_POINTS;
+            PathPreference rule = PathPreference.FEWEST_POINTS;
 
-            org.traincontrol.automationui.AutonomySession session = aSessionWithRoom();
+            AutonomySession session = aSessionWithRoom();
 
             giveTheWindowThisSession(ui, session);
 
-            model.getAutoLayout().setPathPreference(org.traincontrol.automation.Layout.PathPreference.RANDOM);
+            model.getAutoLayout().setPathPreference(PathPreference.RANDOM);
 
             pick(ui, rule);
 
             assertEquals(model.getAutoLayout().getPathPreference(), rule, "the chosen rule is not the layout's");
             assertEquals(session.fold().getGlobal("pathPreference"), rule.name(), "the chosen rule did not reach the setup");
 
-            assertTrue(dropdownOf(ui).getToolTipText().contains(
-                org.traincontrol.util.I18n.t("autolayout.ui.tooltip.pathPreference" + rule.name())),
+            assertTrue(explains(dropdownOf(ui), rule),
                 "the control does not explain the rule just chosen");
 
-            assertFalse(logOf(ui).contains(org.traincontrol.util.I18n.f("autolayout.warnRoutingRuleNotStored",
-                org.traincontrol.util.I18n.t("autolayout.ui.pathPreference" + rule.name()))),
+            assertFalse(logOf(ui).contains(notStored(rule)),
                 "a rule that was stored was reported as not stored");
 
             // A pick equal to the layout's rule writes nothing, and no pick at all changes nothing.
-            org.traincontrol.automation.Layout.PathPreference inForce =
-                org.traincontrol.automation.Layout.PathPreference.LONGEST_LENGTH;
+            PathPreference inForce =
+                PathPreference.LONGEST_LENGTH;
 
             model.getAutoLayout().setPathPreference(inForce);
 
@@ -636,9 +599,9 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
 
             assertEquals(session.fold().getGlobal("pathPreference"), "MOST_POINTS", "choosing the rule in force wrote the setup");
 
-            final javax.swing.JComboBox<?> none = dropdownOf(ui);
+            final JComboBox<?> none = dropdownOf(ui);
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> none.setSelectedIndex(-1));
+            Components.run(() -> none.setSelectedIndex(-1));
 
             settle();
 
@@ -652,22 +615,21 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
     {
         inAWindow((ui, model) ->
         {
-            org.traincontrol.automation.Layout.PathPreference rule = org.traincontrol.automation.Layout.PathPreference.MOST_STATIONS;
+            PathPreference rule = PathPreference.MOST_STATIONS;
 
             // Opened with no configuration: setGlobal has nowhere to write and says so.
-            org.traincontrol.automationui.AutonomySession bare = new org.traincontrol.automationui.AutonomySession(
-                java.nio.file.Files.createTempDirectory("tc-routing-bare").toFile());
+            AutonomySession bare = new AutonomySession(
+                Files.createTempDirectory("tc-routing-bare").toFile());
 
             giveTheWindowThisSession(ui, bare);
 
-            model.getAutoLayout().setPathPreference(org.traincontrol.automation.Layout.PathPreference.RANDOM);
+            model.getAutoLayout().setPathPreference(PathPreference.RANDOM);
 
             pick(ui, rule);
 
             assertEquals(model.getAutoLayout().getPathPreference(), rule, "the rule was not used");
 
-            assertTrue(logOf(ui).contains(org.traincontrol.util.I18n.f("autolayout.warnRoutingRuleNotStored",
-                org.traincontrol.util.I18n.t("autolayout.ui.pathPreference" + rule.name()))),
+            assertTrue(logOf(ui).contains(notStored(rule)),
                 "a rule that could not be kept was not said to be");
         });
     }
@@ -678,20 +640,20 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
     {
         inAWindow((ui, model) ->
         {
-            java.util.prefs.Preferences prefs = org.traincontrol.gui.TrainControlUI.getPrefs();
+            Preferences prefs = TrainControlUI.getPrefs();
 
             prefs.put(LEGACY, "SHORTEST_LENGTH");
 
             giveTheWindowThisSession(ui, null);
 
-            migrateTheStoredChoice(ui, new org.traincontrol.automation.Layout(model));
+            migrateTheStoredChoice(ui, new Layout(model));
 
             assertNull(ui.autonomySession(),
                 "a settings refresh built the setup");
 
-            model.getAutoLayout().setPathPreference(org.traincontrol.automation.Layout.PathPreference.RANDOM);
+            model.getAutoLayout().setPathPreference(PathPreference.RANDOM);
 
-            pick(ui, org.traincontrol.automation.Layout.PathPreference.MOST_POINTS);
+            pick(ui, PathPreference.MOST_POINTS);
 
             assertNotNull(ui.autonomySession(),
                 "a person's pick did not build the setup that keeps the rule");
@@ -704,47 +666,25 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
     {
         inAWindow((ui, model) ->
         {
-            org.traincontrol.automation.Layout.PathPreference rule = org.traincontrol.automation.Layout.PathPreference.LONGEST_LENGTH;
+            PathPreference rule = PathPreference.LONGEST_LENGTH;
 
             model.getAutoLayout().setPathPreference(rule);
 
-            final javax.swing.JComboBox<?> dropdown = dropdownOf(ui);
+            final JComboBox<?> dropdown = dropdownOf(ui);
 
-            final java.util.List<Object> flagSeen = new java.util.ArrayList<>();
+            showTheFirstRuleUnchosen(ui);
 
-            final java.lang.reflect.Field flag =
-                Reflect.field(org.traincontrol.gui.autonomy.AutonomySettingsTab.class, "restoringRoutingLogic");
+            final List<Object> flagSeen = new ArrayList<>();
 
-            flag.setAccessible(true);
+            dropdown.addActionListener(e -> flagSeen.add(isRestoring(ui)));
 
-            dropdown.addActionListener(e ->
-            {
-                try
-                {
-                    flagSeen.add(flag.get(ui.autonomySettingsTab()));
-                }
-                catch (ReflectiveOperationException x)
-                {
-                    throw new IllegalStateException(x);
-                }
-            });
+            Components.run(() -> restoreTheDropdown(ui));
 
-            support.Components.run(() ->
-            {
-                flag.set(ui.autonomySettingsTab(), true);
-                dropdown.setSelectedIndex(0);
-                flag.set(ui.autonomySettingsTab(), false);
-                flagSeen.clear();
+            assertEquals(flagSeen, Arrays.asList(true), "the selection event was not delivered under the flag");
+            assertEquals(isRestoring(ui), false, "the flag was left held");
+            assertEquals(dropdown.getSelectedIndex(), placeOf(rule));
 
-                Reflect.method(org.traincontrol.gui.TrainControlUI.class, "restoreRoutingLogicSelection").invoke(ui);
-            });
-
-            assertEquals(flagSeen, java.util.Arrays.asList(true), "the selection event was not delivered under the flag");
-            assertEquals(flag.get(ui.autonomySettingsTab()), false, "the flag was left held");
-            assertEquals(dropdown.getSelectedIndex(), java.util.Arrays.asList(routingOrder()).indexOf(rule));
-
-            assertTrue(dropdown.getToolTipText().contains(
-                org.traincontrol.util.I18n.t("autolayout.ui.tooltip.pathPreference" + rule.name())),
+            assertTrue(explains(dropdown, rule),
                 "the restored control does not explain the rule shown");
         });
     }
@@ -755,11 +695,11 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
     {
         inAWindow((ui, model) ->
         {
-            java.util.prefs.Preferences prefs = org.traincontrol.gui.TrainControlUI.getPrefs();
+            Preferences prefs = TrainControlUI.getPrefs();
 
             giveTheWindowThisSession(ui, aSessionWithRoom());
 
-            org.traincontrol.automation.Layout live = new org.traincontrol.automation.Layout(model);
+            Layout live = new Layout(model);
 
             // No loaded layout: nothing to carry it onto, and the key is kept.
             prefs.put(LEGACY, "SHORTEST_LENGTH");
@@ -774,7 +714,7 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
             migrateTheStoredChoice(ui, live);
 
             assertEquals(prefs.get(LEGACY, null), "NO_SUCH_RULE", "an unknown stored choice was deleted");
-            assertEquals(live.getPathPreference(), org.traincontrol.automation.Layout.PathPreference.RANDOM);
+            assertEquals(live.getPathPreference(), PathPreference.RANDOM);
 
             // Nothing stored: nothing changes and nothing is reported.
             prefs.remove(LEGACY);
@@ -784,7 +724,7 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
             migrateTheStoredChoice(ui, live);
 
             assertEquals(logOf(ui), before, "a migration with nothing stored reported something");
-            assertEquals(live.getPathPreference(), org.traincontrol.automation.Layout.PathPreference.RANDOM);
+            assertEquals(live.getPathPreference(), PathPreference.RANDOM);
         });
     }
 
@@ -794,49 +734,23 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
     {
         inAWindow((ui, model) ->
         {
-            org.traincontrol.automation.Layout.PathPreference inForce = org.traincontrol.automation.Layout.PathPreference.LONGEST_LENGTH;
+            PathPreference inForce = PathPreference.LONGEST_LENGTH;
 
             model.getAutoLayout().setPathPreference(inForce);
 
             giveTheWindowThisSession(ui, aSessionWithRoom());
 
-            final javax.swing.JComboBox<?> dropdown = dropdownOf(ui);
+            final JComboBox<?> dropdown = dropdownOf(ui);
 
-            final int inForceAt = java.util.Arrays.asList(routingOrder()).indexOf(inForce);
+            final int inForceAt = placeOf(inForce);
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> dropdown.setSelectedIndex(inForceAt));
+            Components.run(() -> dropdown.setSelectedIndex(inForceAt));
 
             settle();
 
             Reflect.setRun(ui, "stagingFlowActive", true);
 
-            // Not invokeAndWait: the refusal is a modal question that holds the event thread until it is closed.
-            javax.swing.SwingUtilities.invokeLater(() -> dropdown.setSelectedIndex(inForceAt == 0 ? 1 : 0));
-
-            boolean said = false;
-            long until = System.currentTimeMillis() + 10000;
-
-            while (!said && System.currentTimeMillis() < until)
-            {
-                settle();
-
-                for (java.awt.Window w : java.awt.Window.getWindows())
-                {
-                    if (w instanceof javax.swing.JDialog && w.isShowing())
-                    {
-                        // The question is up: the dropdown has already been put back behind it.
-                        final java.awt.Window question = w;
-
-                        said = true;
-
-                        javax.swing.SwingUtilities.invokeLater(question::dispose);
-                    }
-                }
-            }
-
-            assertTrue(said, "the refused pick was not said");
-
-            settle();
+            pickRefused(ui, inForceAt);
 
             assertEquals(dropdown.getSelectedIndex(), inForceAt, "a refused pick was left showing on the control");
             assertEquals(model.getAutoLayout().getPathPreference(), inForce, "a refused pick changed the rule");
@@ -849,9 +763,9 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
     {
         inAWindow((ui, model) ->
         {
-            final javax.swing.JComboBox<?> dropdown = dropdownOf(ui);
+            final JComboBox<?> dropdown = dropdownOf(ui);
 
-            javax.swing.SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
                 dropdown.setSelectedIndex(4);
                 model.clearAutoLayout();
@@ -869,25 +783,24 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
     {
         inAWindow((ui, model) ->
         {
-            org.traincontrol.automation.Layout.PathPreference rule = org.traincontrol.automation.Layout.PathPreference.MOST_POINTS;
+            PathPreference rule = PathPreference.MOST_POINTS;
 
-            java.io.File folder = java.nio.file.Files.createTempDirectory("tc-routing-gone").toFile();
+            File folder = Files.createTempDirectory("tc-routing-gone").toFile();
 
             giveTheWindowThisSession(ui, aSessionWithRoom(folder));
 
-            model.getAutoLayout().setPathPreference(org.traincontrol.automation.Layout.PathPreference.RANDOM);
+            model.getAutoLayout().setPathPreference(PathPreference.RANDOM);
 
             // The folder the setup saves into goes away: the save throws.
 
-            java.nio.file.Files.walk(folder.toPath()).sorted(java.util.Comparator.reverseOrder())
+            Files.walk(folder.toPath()).sorted(java.util.Comparator.reverseOrder())
                 .forEach(p -> p.toFile().delete());
 
             folder.createNewFile();
 
             pick(ui, rule);
 
-            assertTrue(logOf(ui).contains(org.traincontrol.util.I18n.f("autolayout.warnRoutingRuleNotStored",
-                org.traincontrol.util.I18n.t("autolayout.ui.pathPreference" + rule.name()))),
+            assertTrue(logOf(ui).contains(notStored(rule)),
                 "a rule whose save threw was not said to be unkept");
         });
     }
@@ -898,28 +811,27 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
     {
         inAWindow((ui, model) ->
         {
-            javax.swing.JComboBox<?> dropdown = dropdownOf(ui);
+            JComboBox<?> dropdown = dropdownOf(ui);
 
-            org.traincontrol.automation.Layout.PathPreference[] order = routingOrder();
+            PathPreference[] order = routingOrder();
 
             assertEquals(dropdown.getItemCount(), order.length, "the designer's own items were kept, or a rule is missing");
 
             for (int at = 0; at < order.length; at++)
             {
                 assertEquals(dropdown.getItemAt(at),
-                    org.traincontrol.util.I18n.t("autolayout.ui.pathPreference" + order[at].name()), "item " + at);
+                    I18n.t("autolayout.ui.pathPreference" + order[at].name()), "item " + at);
             }
 
-            javax.swing.JLabel label = (javax.swing.JLabel) Reflect.get(org.traincontrol.gui.TrainControlUI.class, ui, "jLabel2");
+            JLabel label = MainWindow.part(ui, "jLabel2");
 
-            assertEquals(label.getText(), org.traincontrol.util.I18n.t("ui.main.routingLogic"), "the label is not in the language");
-            assertEquals(label.getToolTipText(), org.traincontrol.util.I18n.t("ui.main.tooltip.routingLogic"));
+            assertEquals(label.getText(), I18n.t("ui.main.routingLogic"), "the label is not in the language");
+            assertEquals(label.getToolTipText(), I18n.t("ui.main.tooltip.routingLogic"));
 
             assertEquals(dropdown.getPreferredSize().width, 230, "the dropdown's preferred width is not the capped one");
             assertEquals(dropdown.getMaximumSize().width, 230, "the dropdown's maximum width is not the capped one");
 
-            assertTrue(dropdown.getToolTipText().contains(
-                org.traincontrol.util.I18n.t("autolayout.ui.tooltip.pathPreference" + order[dropdown.getSelectedIndex()].name())),
+            assertTrue(explains(dropdown, order[dropdown.getSelectedIndex()]),
                 "the dropdown starts with no explanation of the rule it shows");
         });
     }
@@ -937,28 +849,19 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
     {
         Display.needed("the routing dropdown lives on a window");
 
-        support.LayoutSandbox sandbox = null;
-        final org.traincontrol.gui.TrainControlUI[] ui = new org.traincontrol.gui.TrainControlUI[1];
+        final TrainControlUI ui = SandboxedWindow.build();
 
         try
         {
-            sandbox = support.LayoutSandbox.open();
-
-            javax.swing.SwingUtilities.invokeAndWait(() -> ui[0] = new org.traincontrol.gui.TrainControlUI());
-
-            javax.swing.JComboBox<?> dropdown = dropdownOf(ui[0]);
+            final JComboBox<?> dropdown = dropdownOf(ui);
 
             assertEquals(dropdown.getSelectedIndex(), 0, "the window does not start on the first rule");
 
-            assertTrue(dropdown.getToolTipText().contains(org.traincontrol.util.I18n.t(
-                "autolayout.ui.tooltip.pathPreference" + routingOrder()[0].name())),
-                "a window just built does not explain the rule it shows");
+            assertTrue(explains(dropdown, routingOrder()[0]), "a window just built does not explain the rule it shows");
         }
         finally
         {
-            if (ui[0] != null) javax.swing.SwingUtilities.invokeAndWait(() -> ui[0].dispose());
-
-            if (sandbox != null) sandbox.close();
+            Components.run(() -> ui.dispose());
         }
     }
 
@@ -978,19 +881,18 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
             for (int id : new int[] { 9831, 9832 })
             {
                 model.newRoute("RL route " + id, id,
-                    java.util.Collections.singletonList(org.traincontrol.base.RouteCommand.RouteCommandStop()),
-                    8800 + id % 10, org.traincontrol.marklin.MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null);
+                    Collections.singletonList(RouteCommand.RouteCommandStop()),
+                    8800 + id % 10, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null);
             }
 
             final int a = model.getRoute("RL route 9831").getId();
             final int b = model.getRoute("RL route 9832").getId();
 
-            model.getAutoLayout().setActivateRouteIDs(java.util.Collections.singletonList(a));
+            model.getAutoLayout().setActivateRouteIDs(Collections.singletonList(a));
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> ui.updateAutoRouteList());
+            Components.run(() -> ui.updateAutoRouteList());
 
-            final javax.swing.JList<?> list = (javax.swing.JList<?>) Reflect.get(org.traincontrol.gui.TrainControlUI.class,
-                ui, "autoRouteList");
+            final JList<?> list = MainWindow.part(ui, "autoRouteList");
 
             final int atA = indexOfRoute(list, a);
             final int atB = indexOfRoute(list, b);
@@ -999,54 +901,29 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
 
             giveTheWindowThisSession(ui, aSessionWithRoom());
 
-            final javax.swing.JComboBox<?> dropdown = dropdownOf(ui);
+            final JComboBox<?> dropdown = dropdownOf(ui);
 
             final int inForceAt = dropdown.getSelectedIndex();
 
             Reflect.setRun(ui, "stagingFlowActive", true);
 
             // The selection drifts to B with no event the layout hears.
-            javax.swing.SwingUtilities.invokeAndWait(() -> list.setSelectedIndex(atB));
+            Components.run(() -> list.setSelectedIndex(atB));
 
             assertEquals(list.getSelectedIndices(), new int[] { atB }, "the drift was not set up");
 
-            // Not invokeAndWait: the refusal is a modal question that holds the event thread until it is closed.
-            javax.swing.SwingUtilities.invokeLater(() -> dropdown.setSelectedIndex(inForceAt == 0 ? 1 : 0));
-
-            boolean said = false;
-            long until = System.currentTimeMillis() + 10000;
-
-            while (!said && System.currentTimeMillis() < until)
-            {
-                settle();
-
-                for (java.awt.Window w : java.awt.Window.getWindows())
-                {
-                    if (w instanceof javax.swing.JDialog && w.isShowing())
-                    {
-                        final java.awt.Window question = w;
-
-                        said = true;
-
-                        javax.swing.SwingUtilities.invokeLater(question::dispose);
-                    }
-                }
-            }
-
-            assertTrue(said, "the refused pick was not said");
-
-            settle();
+            pickRefused(ui, inForceAt);
 
             assertEquals(list.getSelectedIndices(), new int[] { atA }, "a refused pick left the route list off the layout's routes");
-            assertEquals(model.getAutoLayout().getActivateRouteIDs(), java.util.Collections.singletonList(a));
+            assertEquals(model.getAutoLayout().getActivateRouteIDs(), Collections.singletonList(a));
         });
     }
 
-    private static int indexOfRoute(javax.swing.JList<?> list, int id)
+    private static int indexOfRoute(JList<?> list, int id)
     {
         for (int i = 0; i < list.getModel().getSize(); i++)
         {
-            if (((org.traincontrol.marklin.MarklinRoute) list.getModel().getElementAt(i)).getId() == id) return i;
+            if (((MarklinRoute) list.getModel().getElementAt(i)).getId() == id) return i;
         }
 
         return -1;

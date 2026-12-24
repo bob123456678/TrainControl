@@ -1,26 +1,62 @@
 package regression;
 
-import org.traincontrol.util.Preference;
+import java.awt.Dimension;
+import java.awt.Font;
+import java.awt.Insets;
+import java.awt.event.ActionListener;
+import java.awt.event.ItemListener;
+import java.awt.image.BufferedImage;
+import java.beans.PropertyChangeListener;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Locale;
+import java.util.Map;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import javax.swing.AbstractButton;
+import javax.swing.DefaultComboBoxModel;
+import javax.swing.Icon;
+import javax.swing.JButton;
+import javax.swing.JCheckBox;
+import javax.swing.JComboBox;
+import javax.swing.JComponent;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.SkipException;
 import org.testng.annotations.Test;
+import org.traincontrol.automation.Edge;
+import org.traincontrol.automation.Layout;
+import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.base.LayoutDiagram;
+import org.traincontrol.base.Locomotive;
+import org.traincontrol.base.RemoteDeviceCollection;
 import org.traincontrol.gui.TrainControlUI;
-import static support.MainWindow.WAITING_FOR_THE_TRAINS;
-import static support.Answering.closingEveryQuestion;
-import static support.MainWindow.showsSomethingRuns;
-import static support.AutonomyPanel.closeTheEditor;
+import org.traincontrol.gui.autonomy.AutonomyOverlayToggle;
+import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
-import static support.MainWindow.control;
+import org.traincontrol.util.Preference;
 import static support.Answering.answeringYes;
+import static support.Answering.closingEveryQuestion;
+import static support.AutonomyPanel.closeTheEditor;
+import support.Components;
+import support.EditorWindow;
+import support.FastSimulation;
+import support.FaultWatch;
+import support.MainWindow;
+import static support.MainWindow.WAITING_FOR_THE_TRAINS;
+import static support.MainWindow.control;
+import static support.MainWindow.showsSomethingRuns;
+import support.Pixels;
+import support.ProgramConstants;
 import support.Reflect;
 import support.SandboxedWindow;
+import support.Settle;
 
 /**
  * The Auto tab waits for the trains at both ends of a run it did not see coming: a Start that starts nothing gives it
@@ -32,7 +68,6 @@ import support.SandboxedWindow;
  */
 public class testTheAutoTabWaitsForTheTrains
 {
-
     /**
      * A Start that starts nothing gives Start and the Auto tab back: every train to run was skipped (here each with no
      * speed), and the railway must clear its own flag, or Start stays grayed and the Auto tab says to wait for trains
@@ -43,31 +78,16 @@ public class testTheAutoTabWaitsForTheTrains
     @Test
     public void testAStartThatStartsNothingGivesTheAutoTabBack() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
+        final Map<Locomotive, Integer> speeds = new LinkedHashMap<>();
 
-        boolean echoWas = org.traincontrol.marklin.MarklinControlStation.DEBUG_SIMULATE_PACKETS;
+        final AtomicBoolean going = new AtomicBoolean(true);
 
-        final java.util.Map<org.traincontrol.base.Locomotive, Integer> speeds = new java.util.LinkedHashMap<>();
-
-        final java.util.concurrent.atomic.AtomicBoolean going = new java.util.concurrent.atomic.AtomicBoolean(true);
-
-        SandboxedWindow.with("live-snapshot", ui ->
+        SandboxedWindow.onAPoweredWindow(ui ->
         {
-            // THE POWER ON, which the gate asks
-            org.traincontrol.marklin.MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
-
-            ui.getModel().go();
-
-            long until = System.currentTimeMillis() + 5000;
-
-            while (!ui.getModel().getPowerState() && System.currentTimeMillis() < until) Thread.sleep(50);
-
-            assertTrue(ui.getModel().getPowerState(), "precondition: the power is not on");
-
-            final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
+            final Layout railway = ui.getModel().getAutoLayout();
 
             // EVERY TRAIN TO RUN SKIPPED, for want of a speed
-            for (org.traincontrol.base.Locomotive loc : railway.getLocomotivesToRun())
+            for (Locomotive loc : railway.getLocomotivesToRun())
             {
                 speeds.put(loc, loc.getPreferredSpeed());
 
@@ -77,48 +97,27 @@ public class testTheAutoTabWaitsForTheTrains
             assertFalse(speeds.isEmpty(), "precondition: no train is in the run list, so Start would be refused before it"
                 + " dispatched");
 
-            final java.util.Map<String, String> atRest = new java.util.LinkedHashMap<>();
-
-            for (String name : WAITING_FOR_THE_TRAINS) atRest.put(name, control(ui, name).getToolTipText());
+            final Map<String, String> atRest = tooltipsOfWhatWaits(ui);
 
             // GRACEFUL STOP WATCHED, so its offer and its going are both seen however fast they come
-            final javax.swing.JComponent stop = control(ui, "gracefulStop");
+            final JComponent stop = control(ui, "gracefulStop");
 
             final List<Object> offered = Collections.synchronizedList(new ArrayList<>());
 
-            final java.beans.PropertyChangeListener watch = event -> offered.add(event.getNewValue());
+            final PropertyChangeListener watch = event -> offered.add(event.getNewValue());
 
-            SwingUtilities.invokeAndWait(() -> stop.addPropertyChangeListener("enabled", watch));
+            Components.run(() -> stop.addPropertyChangeListener("enabled", watch));
 
-            final java.lang.reflect.Method start =
-                Reflect.method(TrainControlUI.class, "startAutonomyActionPerformed", java.awt.event.ActionEvent.class);
+            final List<String> answered = answeringYes(() -> MainWindow.press(ui, "startAutonomyActionPerformed"));
 
-            final List<String> answered = answeringYes(() ->
-            {
-                try
-                {
-                    start.invoke(ui, new Object[] {null});
-                }
-                catch (Exception e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
-
-            final javax.swing.JComponent startButton = control(ui, "startAutonomy");
+            final JComponent startButton = control(ui, "startAutonomy");
 
             // WHAT IT SAYS, read and closed - started once Start's own questions are answered
             final List<String> said = Collections.synchronizedList(new ArrayList<String>());
 
             closingEveryQuestion(said, new ArrayList<String>(), going);
 
-            until = System.currentTimeMillis() + 10000;
-
-            while (!(offered.contains(Boolean.TRUE) && !stop.isEnabled() && startButton.isEnabled())
-                && System.currentTimeMillis() < until)
-            {
-                Thread.sleep(50);
-            }
+            Settle.until(() -> offered.contains(Boolean.TRUE) && !stop.isEnabled() && startButton.isEnabled(), 10000);
 
             assertTrue(offered.contains(Boolean.TRUE), "precondition: Start did not dispatch its run - Graceful Stop was"
                 + " never offered");
@@ -129,28 +128,14 @@ public class testTheAutoTabWaitsForTheTrains
 
             assertTrue(startButton.isEnabled(), "a Start that started nothing left Start greyed (RSA27-C1)");
 
-            for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
+            assertTheAutoTabIsBack(ui, atRest, "a Start that started nothing (RSA27-C1)");
 
-            for (String name : WAITING_FOR_THE_TRAINS)
-            {
-                javax.swing.JComponent c = control(ui, name);
-
-                assertTrue(c.isEnabled(), name + " is still greyed after a Start that started nothing (RSA27-C1)");
-
-                assertEquals(c.getToolTipText(), atRest.get(name), name + " did not get its own tooltip back");
-            }
-
-            SwingUtilities.invokeAndWait(() -> stop.removePropertyChangeListener("enabled", watch));
+            Components.run(() -> stop.removePropertyChangeListener("enabled", watch));
 
             final String nothing = I18n.t("autolayout.ui.errorNothingStarted");
 
-            until = System.currentTimeMillis() + 5000;
-
             // Start's own answerer may close the message before the watcher above begins, so both lists count
-            while (!said.contains(nothing) && !answered.contains(nothing) && System.currentTimeMillis() < until)
-            {
-                Thread.sleep(100);
-            }
+            Settle.until(() -> said.contains(nothing) || answered.contains(nothing), 5000);
 
             assertTrue(said.contains(nothing) || answered.contains(nothing), "a Start that started nothing said nothing"
                 + " - only the log said why: " + said + " " + answered);
@@ -158,14 +143,11 @@ public class testTheAutoTabWaitsForTheTrains
         {
             going.set(false);
 
-            for (java.util.Map.Entry<org.traincontrol.base.Locomotive, Integer> was : speeds.entrySet())
+            for (Map.Entry<Locomotive, Integer> was : speeds.entrySet())
             {
                 was.getKey().setPreferredSpeed(was.getValue());
             }
 
-            if (ui != null && ui.getModel().hasAutoLayout()) ui.getModel().getAutoLayout().stopLocomotives();
-
-            org.traincontrol.marklin.MarklinControlStation.DEBUG_SIMULATE_PACKETS = echoWas;
         });
     }
 
@@ -178,45 +160,26 @@ public class testTheAutoTabWaitsForTheTrains
     @Test
     public void testAHandSendGreysTheAutoTabFromItsClick() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
+        final FastSimulation[] unpaced = new FastSimulation[1];
 
-        boolean echoWas = org.traincontrol.marklin.MarklinControlStation.DEBUG_SIMULATE_PACKETS;
-
-        final support.FastSimulation[] unpaced = new support.FastSimulation[1];
-
-        SandboxedWindow.with("live-snapshot", ui ->
+        SandboxedWindow.onAPoweredWindow(ui ->
         {
-            // THE POWER ON, which the gate asks
-            org.traincontrol.marklin.MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
-
-            ui.getModel().go();
-
-            long until = System.currentTimeMillis() + 5000;
-
-            while (!ui.getModel().getPowerState() && System.currentTimeMillis() < until) Thread.sleep(50);
-
-            assertTrue(ui.getModel().getPowerState(), "precondition: the power is not on");
-
-            final org.traincontrol.automation.Layout railway = ui.getModel().getAutoLayout();
+            final Layout railway = ui.getModel().getAutoLayout();
 
             // UNPACED: the claim is about the click and the arrival, not the seconds the simulation waits at each sensor
-            unpaced[0] = support.FastSimulation.unpace(railway);
+            unpaced[0] = FastSimulation.unpace(railway);
 
             // THE LONGEST PATH ANY TRAIN MAY TAKE, so its route takes a while to set
-            final java.lang.reflect.Method mayTake = TrainControlUI.class.getDeclaredMethod("whyThisPathCannotBeTaken",
-                org.traincontrol.automation.Layout.class, List.class, org.traincontrol.base.Locomotive.class);
+            Locomotive train = null;
 
-            mayTake.setAccessible(true);
+            List<Edge> path = null;
 
-            org.traincontrol.base.Locomotive train = null;
-
-            List<org.traincontrol.automation.Edge> path = null;
-
-            for (org.traincontrol.base.Locomotive loc : railway.getLocomotivesToRun())
+            for (Locomotive loc : railway.getLocomotivesToRun())
             {
-                for (List<org.traincontrol.automation.Edge> candidate : railway.getPossiblePaths(loc, true))
+                for (List<Edge> candidate : railway.getPossiblePaths(loc, true))
                 {
-                    if ((path == null || candidate.size() > path.size()) && mayTake.invoke(null, railway, candidate, loc) == null)
+                    if ((path == null || candidate.size() > path.size()) && MainWindow.<String>call(ui, "whyThisPathCannotBeTaken",
+                        railway, candidate, loc) == null)
                     {
                         path = candidate;
                         train = loc;
@@ -226,13 +189,11 @@ public class testTheAutoTabWaitsForTheTrains
 
             assertNotNull(path, "precondition: no train on the snapshot may take any path");
 
-            final java.util.Map<String, String> atRest = new java.util.LinkedHashMap<>();
+            final Map<String, String> atRest = tooltipsOfWhatWaits(ui);
 
-            for (String name : WAITING_FOR_THE_TRAINS) atRest.put(name, control(ui, name).getToolTipText());
+            final List<Edge> chosen = path;
 
-            final List<org.traincontrol.automation.Edge> chosen = path;
-
-            final org.traincontrol.base.Locomotive sent = train;
+            final Locomotive sent = train;
 
             final List<String> offeredAtTheClick = Collections.synchronizedList(new ArrayList<>());
 
@@ -250,9 +211,7 @@ public class testTheAutoTabWaitsForTheTrains
                 if (!showsSomethingRuns(ui)) offeredAtTheClick.add("no turning mark on Start (OB-309)");
             });
 
-            until = System.currentTimeMillis() + 5000;
-
-            while (!railway.isRunning() && System.currentTimeMillis() < until) Thread.sleep(20);
+            Settle.until(railway::isRunning, 5000);
 
             assertTrue(railway.isRunning(), "precondition: the hand send of " + sent.getName() + " did not set off");
 
@@ -260,36 +219,43 @@ public class testTheAutoTabWaitsForTheTrains
                 + " setting off (RSA27-C2)");
 
             // AND GIVEN BACK at its arrival
-            until = System.currentTimeMillis() + 180000;
-
-            while (railway.isRunning() && System.currentTimeMillis() < until) Thread.sleep(100);
+            Settle.until(() -> !railway.isRunning(), 180000);
 
             assertFalse(railway.isRunning(), "precondition: " + sent.getName() + " did not arrive within three minutes");
 
-            final javax.swing.JComponent first = control(ui, WAITING_FOR_THE_TRAINS[0]);
+            final JComponent first = control(ui, WAITING_FOR_THE_TRAINS[0]);
 
-            until = System.currentTimeMillis() + 5000;
+            Settle.until(first::isEnabled, 5000);
 
-            while (!first.isEnabled() && System.currentTimeMillis() < until) Thread.sleep(50);
-
-            for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
-
-            for (String name : WAITING_FOR_THE_TRAINS)
-            {
-                javax.swing.JComponent c = control(ui, name);
-
-                assertTrue(c.isEnabled(), name + " is still greyed after the hand-sent train arrived");
-
-                assertEquals(c.getToolTipText(), atRest.get(name), name + " did not get its own tooltip back");
-            }
+            assertTheAutoTabIsBack(ui, atRest, "the hand-sent train arrived");
         }, ui ->
         {
-            if (ui != null && ui.getModel().hasAutoLayout()) ui.getModel().getAutoLayout().stopLocomotives();
-
             if (unpaced[0] != null) unpaced[0].close();
-
-            org.traincontrol.marklin.MarklinControlStation.DEBUG_SIMULATE_PACKETS = echoWas;
         });
+    }
+
+    /** The tooltip of each control that waits for the trains, by the control's name. */
+    private static Map<String, String> tooltipsOfWhatWaits(TrainControlUI ui)
+    {
+        final Map<String, String> tooltips = new LinkedHashMap<>();
+
+        for (String name : WAITING_FOR_THE_TRAINS) tooltips.put(name, control(ui, name).getToolTipText());
+
+        return tooltips;
+    }
+
+    private static void assertTheAutoTabIsBack(TrainControlUI ui, Map<String, String> atRest, String after)
+    {
+        Components.settle();
+
+        for (String name : WAITING_FOR_THE_TRAINS)
+        {
+            JComponent c = control(ui, name);
+
+            assertTrue(c.isEnabled(), name + " is still greyed after " + after);
+
+            assertEquals(c.getToolTipText(), atRest.get(name), name + " did not get its own tooltip back");
+        }
     }
 
     /**
@@ -301,38 +267,17 @@ public class testTheAutoTabWaitsForTheTrains
     @Test
     public void testTheSettingsTabOpensTheAutonomyEditor() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
         SandboxedWindow.with("live-snapshot", ui ->
         {
             // THE TRACK EDITOR, USED LAST
-            answeringYes(() -> openEditor(ui, Boolean.FALSE));
-
-            org.traincontrol.gui.layouteditor.LayoutEditor first = theEditor(ui);
-
-            assertNotNull(first, "precondition: the track editor did not open");
-
-            assertFalse(first.isAutonomyMode(), "precondition: the editor opened was not the track editor");
+            openTheTrackEditor(ui);
 
             closeTheEditor(ui);
 
             // THE SETTINGS TAB'S BUTTON
-            final java.lang.reflect.Method press = Reflect.method(TrainControlUI.class,
-                "editAutonomyFromSettingsActionPerformed", java.awt.event.ActionEvent.class);
+            answeringYes(() -> MainWindow.press(ui, "editAutonomyFromSettingsActionPerformed"));
 
-            answeringYes(() ->
-            {
-                try
-                {
-                    press.invoke(ui, new Object[] {null});
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
-
-            org.traincontrol.gui.layouteditor.LayoutEditor opened = theEditor(ui);
+            LayoutEditor opened = theEditor(ui);
 
             assertNotNull(opened, "Edit Autonomy Paths in Track Diagram opened no editor");
 
@@ -356,8 +301,6 @@ public class testTheAutoTabWaitsForTheTrains
     @Test
     public void testAnEditorStaysOneThroughItsSwitches() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
         SandboxedWindow.with("live-snapshot", ui ->
         {
             // EITHER BUTTON OFFERED WHILE AN EDITOR WINDOW IS THERE
@@ -365,39 +308,26 @@ public class testTheAutoTabWaitsForTheTrains
 
             final String[] during = {"opening"};
 
-            java.beans.PropertyChangeListener watch = e ->
+            PropertyChangeListener watch = e ->
             {
-                try
+                if (Boolean.TRUE.equals(e.getNewValue()) && editorWindows(ui) > 0)
                 {
-                    if (Boolean.TRUE.equals(e.getNewValue()) && editorWindows(ui) > 0)
-                    {
-                        offered.add(((javax.swing.AbstractButton) e.getSource()).getText() + " during " + during[0]);
-                    }
-                }
-                catch (ReflectiveOperationException failed)
-                {
-                    offered.add("the watch failed: " + failed);
+                    offered.add(((AbstractButton) e.getSource()).getText() + " during " + during[0]);
                 }
             };
 
-            final javax.swing.AbstractButton edit = (javax.swing.AbstractButton) control(ui, "editLayoutButton");
-            final javax.swing.AbstractButton paths = (javax.swing.AbstractButton) control(ui, "editAutonomyFromSettings");
+            final AbstractButton edit = MainWindow.part(ui, "editLayoutButton");
+            final AbstractButton paths = MainWindow.part(ui, "editAutonomyFromSettings");
 
             edit.addPropertyChangeListener("enabled", watch);
             paths.addPropertyChangeListener("enabled", watch);
 
-            answeringYes(() -> openEditor(ui, Boolean.TRUE));
-
-            final org.traincontrol.gui.layouteditor.LayoutEditor editor = theEditor(ui);
-
-            assertNotNull(editor, "precondition: the autonomy editor did not open");
-
-            assertTrue(editor.isAutonomyMode(), "precondition: the editor opened was not the autonomy editor");
+            final LayoutEditor editor = openTheAutonomyEditor(ui);
 
             // AUTONOMY SETUP TO TRACK DIAGRAM, both buttons pressed in the hand-over's gap
             during[0] = "the switch to Track Diagram";
 
-            final javax.swing.AbstractButton track = button(editor.getRootPane(), I18n.t("layout.ui.sidebarTrack"));
+            final AbstractButton track = Components.withText(editor.getRootPane(), I18n.t("layout.ui.sidebarTrack"));
 
             assertNotNull(track, "precondition: no Track Diagram in the editor's sidebar");
 
@@ -422,7 +352,7 @@ public class testTheAutoTabWaitsForTheTrains
             // TRACK DIAGRAM TO AUTONOMY SETUP
             during[0] = "the switch to Autonomy Setup";
 
-            final javax.swing.AbstractButton setup = button(editor.getRootPane(), I18n.t("layout.ui.sidebarAutonomy"));
+            final AbstractButton setup = Components.withText(editor.getRootPane(), I18n.t("layout.ui.sidebarAutonomy"));
 
             assertNotNull(setup, "precondition: no Autonomy Setup in the editor's sidebar");
 
@@ -435,19 +365,7 @@ public class testTheAutoTabWaitsForTheTrains
             // A PAGE SWITCH
             during[0] = "a page switch";
 
-            final java.lang.reflect.Method step = Reflect.method(editor.getClass(), "stepPage", int.class);
-
-            answeringYes(() ->
-            {
-                try
-                {
-                    step.invoke(editor, 1);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+            answeringYes(() -> EditorWindow.call(editor, "stepPage", 1));
 
             waitForTheSwitch(ui, editor);
 
@@ -462,19 +380,7 @@ public class testTheAutoTabWaitsForTheTrains
             // AND THE CLOSE - the window's own - GIVES BOTH BACK
             during[0] = "the close";
 
-            final java.lang.reflect.Method close = Reflect.method(editor.getClass(), "confirmExit");
-
-            answeringYes(() ->
-            {
-                try
-                {
-                    close.invoke(editor);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+            answeringYes(() -> EditorWindow.call(editor, "confirmExit"));
 
             waitForTheSwitch(ui, editor);
 
@@ -487,27 +393,11 @@ public class testTheAutoTabWaitsForTheTrains
             // failed: asked again once the window has gone
             during[0] = "an editor given up on";
 
-            answeringYes(() -> openEditor(ui, Boolean.FALSE));
+            final LayoutEditor again = openTheTrackEditor(ui);
 
-            final org.traincontrol.gui.layouteditor.LayoutEditor again = theEditor(ui);
+            answeringYes(() -> EditorWindow.call(again, "confirmExitWithoutAsking"));
 
-            assertNotNull(again, "precondition: the track editor did not open again");
-
-            final java.lang.reflect.Method abandon = Reflect.method(again.getClass(), "confirmExitWithoutAsking");
-
-            answeringYes(() ->
-            {
-                try
-                {
-                    abandon.invoke(again);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
-
-            for (int i = 0; i < 10; i++) SwingUtilities.invokeAndWait(() -> { });
+            Components.drain(10);
 
             assertEquals(editorWindows(ui), 0, "precondition: the editor given up on is still there");
 
@@ -528,47 +418,33 @@ public class testTheAutoTabWaitsForTheTrains
     @Test
     public void testASaveAtASwitchLeavesNothingToAskAtTheClose() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
         SandboxedWindow.with("live-snapshot", ui ->
         {
-            answeringYes(() -> openEditor(ui, Boolean.TRUE));
-
-            final org.traincontrol.gui.layouteditor.LayoutEditor editor = theEditor(ui);
-
-            assertNotNull(editor, "precondition: the autonomy editor did not open");
-
-            assertTrue(editor.isAutonomyMode(), "precondition: the editor opened was not the autonomy editor");
+            final LayoutEditor editor = openTheAutonomyEditor(ui);
 
             // AN EDIT: a station's longest train
-            final org.traincontrol.automationui.AutonomySession session = ui.getAutonomySession();
+            final AutonomySession session = ui.getAutonomySession();
 
-            org.traincontrol.automationui.TileGraph.TileKey station = null;
+            TileKey station = null;
 
-            for (org.traincontrol.automationui.TileGraph.TileKey tile : session.getReducer().getPoints().keySet())
+            for (TileKey tile : session.getReducer().getPoints().keySet())
             {
                 if (station == null && session.getStore().isStation(tile)) station = tile;
             }
 
             assertNotNull(station, "precondition: no station in the setup");
 
-            final org.traincontrol.automationui.TileGraph.TileKey edited = station;
+            final TileKey edited = station;
 
             final Object was = session.stations().getPointProperty(edited, "maxTrainLength");
 
             final int length = was instanceof Number && ((Number) was).intValue() == 7 ? 6 : 7;
 
-            SwingUtilities.invokeAndWait(() -> session.stations().setPointProperty(edited, "maxTrainLength", length));
+            Components.run(() -> session.stations().setPointProperty(edited, "maxTrainLength", length));
 
-            final java.lang.reflect.Method unsaved = Reflect.method(editor.getClass(), "hasUnsavedAutonomyWork");
+            assertTrue(EditorWindow.hasUnsavedAutonomyWork(editor), "precondition: the edit is not unsaved work");
 
-            final boolean[] waiting = new boolean[1];
-
-            support.Components.run(() -> waiting[0] = (Boolean) unsaved.invoke(editor));
-
-            assertTrue(waiting[0], "precondition: the edit is not unsaved work");
-
-            final javax.swing.AbstractButton track = button(editor.getRootPane(), I18n.t("layout.ui.sidebarTrack"));
+            final AbstractButton track = Components.withText(editor.getRootPane(), I18n.t("layout.ui.sidebarTrack"));
 
             // TRACK DIAGRAM, SAVE AND CONTINUE (the question's first answer), AND THE CLOSE IN THE SWITCH'S GAP
             List<String> asked = clickAndCloseInTheSwitchsGap(track, editor);
@@ -602,8 +478,6 @@ public class testTheAutoTabWaitsForTheTrains
     @Test
     public void testAnEditorThatFailsToBuildLeavesNoFrame() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
         SandboxedWindow.with("live-snapshot", ui ->
         {
             // A PAGE THE MODEL DOES NOT HAVE, chosen with the list's listeners off
@@ -613,8 +487,7 @@ public class testTheAutoTabWaitsForTheTrains
 
             assertFalse(ui.editorWindows().isLayoutEditorOpen(), "the gate counts an editor that failed to build (RSA29-C1)");
 
-            assertTrue(control(ui, "editLayoutButton").isEnabled()
-                && control(ui, "editAutonomyFromSettings").isEnabled(), "Edit or Edit Autonomy Paths is greyed after an"
+            assertTrue(bothEditButtonsAreOffered(ui), "Edit or Edit Autonomy Paths is greyed after an"
                 + " editor failed to build (RSA29-C1)");
         });
     }
@@ -629,33 +502,12 @@ public class testTheAutoTabWaitsForTheTrains
     @Test
     public void testAnEditorWhoseBuildRaisesAnErrorGivesEditBack() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        final TrainControlUI[] ui = new TrainControlUI[1];
-
-        final support.SandboxedWindow sandboxed = new support.SandboxedWindow();
-
-        org.traincontrol.base.RemoteDeviceCollection<org.traincontrol.base.LayoutDiagram, String> pages = null;
-
         final String failing = "Fails to build (RSA30-C6)";
 
-        try
+        SandboxedWindow.with("live-snapshot", copy -> copy.simulated(), ui ->
         {
-            sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"))).simulated();
-
-            ui[0] = sandboxed.hold(SandboxedWindow.openSettled());
-
             // A PAGE WHOSE FIRST USE RAISES AN ERROR
-            java.lang.reflect.Field db =
-                Reflect.field(org.traincontrol.marklin.MarklinControlStation.class, "layoutDB");
-
-            @SuppressWarnings("unchecked")
-            org.traincontrol.base.RemoteDeviceCollection<org.traincontrol.base.LayoutDiagram, String> held =
-                (org.traincontrol.base.RemoteDeviceCollection<org.traincontrol.base.LayoutDiagram, String>) db.get(ui[0].getModel());
-
-            pages = held;
-
-            pages.add(new org.traincontrol.base.LayoutDiagram(failing, 12, 8, null, ui[0].getModel())
+            thePages(ui).add(new LayoutDiagram(failing, 12, 8, null, ui.getModel())
             {
                 @Override
                 public boolean getShowAddress()
@@ -664,28 +516,22 @@ public class testTheAutoTabWaitsForTheTrains
                 }
             }, failing, failing);
 
-            openTheEditorOnAPageChosenWithTheListenersOff(ui[0], failing);
+            openTheEditorOnAPageChosenWithTheListenersOff(ui, failing);
 
-            support.Components.settle();
-            support.FaultWatch.takeExpected("RSA30-C6: an Error in the editor's build");
+            Components.settle();
+            FaultWatch.takeExpected("RSA30-C6: an Error in the editor's build");
 
-            java.lang.reflect.Field onItsWay = Reflect.field(TrainControlUI.class, "editorOnItsWay");
+            assertEquals(editorWindows(ui), 0, "an editor whose build raised an Error left its frame");
 
-            assertEquals(editorWindows(ui[0]), 0, "an editor whose build raised an Error left its frame");
-
-            assertFalse(onItsWay.getBoolean(ui[0]), "an editor whose build raised an Error is still on its way, so every"
+            assertFalse(MainWindow.<Boolean>part(ui, "editorOnItsWay"), "an editor whose build raised an Error is still on its way, so every"
                 + " train is refused 'Close the editor first' (RSA30-C6)");
 
-            assertTrue(control(ui[0], "editLayoutButton").isEnabled()
-                && control(ui[0], "editAutonomyFromSettings").isEnabled(), "Edit or Edit Autonomy Paths is greyed after an"
+            assertTrue(bothEditButtonsAreOffered(ui), "Edit or Edit Autonomy Paths is greyed after an"
                 + " editor's build raised an Error (RSA30-C6)");
-        }
-        finally
+        }, ui ->
         {
-            if (pages != null) pages.delete(failing);
-
-            sandboxed.close();
-        }
+            if (ui != null) thePages(ui).delete(failing);
+        });
     }
 
     /**
@@ -697,60 +543,45 @@ public class testTheAutoTabWaitsForTheTrains
     @Test
     public void testAnEditorWhoseDrawingRaisesAnErrorGivesEditBack() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        final TrainControlUI[] ui = new TrainControlUI[1];
-
-        final support.SandboxedWindow sandboxed = new support.SandboxedWindow();
-
-        org.traincontrol.base.RemoteDeviceCollection<org.traincontrol.base.LayoutDiagram, String> pages = null;
-
         final String failing = "Fails to draw (RSA31-C3)";
 
         // THE OPERATOR WANTS THE MAIN WINDOW ON TOP, put back as it was in the finally
         final String onTopKey = Preference.ALWAYS_ON_TOP.key;
         final String onTopWas = TrainControlUI.getPrefs().get(onTopKey, null);
 
-        try
+        SandboxedWindow.with("live-snapshot", copy ->
         {
+            copy.simulated();
+
             TrainControlUI.getPrefs().putBoolean(onTopKey, true);
+        }, ui ->
+        {
+            thePages(ui).add(aPageThatFailsToDraw(failing, ui), failing, failing);
 
-            sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"))).simulated();
+            openTheEditorOnAPageChosenWithTheListenersOff(ui, failing);
 
-            ui[0] = sandboxed.hold(SandboxedWindow.openSettled());
+            Components.settle();
+            FaultWatch.takeExpected("an Error in the drawing");
 
-            pages = thePages(ui[0]);
-
-            pages.add(aPageThatFailsToDraw(failing, ui[0]), failing, failing);
-
-            openTheEditorOnAPageChosenWithTheListenersOff(ui[0], failing);
-
-            support.Components.settle();
-            support.FaultWatch.takeExpected("an Error in the drawing");
-
-            assertEquals(editorWindows(ui[0]), 0, "an editor whose drawing raised an Error left its frame, counted as open"
+            assertEquals(editorWindows(ui), 0, "an editor whose drawing raised an Error left its frame, counted as open"
                 + " (RSA31-C3)");
 
-            assertFalse(ui[0].editorWindows().isLayoutEditorOpen(), "the gate counts an editor whose drawing raised an Error (RSA31-C3)");
+            assertFalse(ui.editorWindows().isLayoutEditorOpen(), "the gate counts an editor whose drawing raised an Error (RSA31-C3)");
 
-            assertTrue(control(ui[0], "editLayoutButton").isEnabled()
-                && control(ui[0], "editAutonomyFromSettings").isEnabled(), "Edit or Edit Autonomy Paths is greyed after an"
+            assertTrue(bothEditButtonsAreOffered(ui), "Edit or Edit Autonomy Paths is greyed after an"
                 + " editor's drawing raised an Error (RSA31-C3)");
 
             // AND THE MAIN WINDOW BACK ON TOP: opening took the setting off, and the window that failed to
             // draw is the only one that can put it back as it goes
-            assertTrue(ui[0].isAlwaysOnTop(), "after an editor failed to draw, the main window is not put back on top as"
+            assertTrue(ui.isAlwaysOnTop(), "after an editor failed to draw, the main window is not put back on top as"
                 + " the operator's setting asks");
-        }
-        finally
+        }, ui ->
         {
             if (onTopWas == null) TrainControlUI.getPrefs().remove(onTopKey);
             else TrainControlUI.getPrefs().put(onTopKey, onTopWas);
 
-            if (pages != null) pages.delete(failing);
-
-            sandboxed.close();
-        }
+            if (ui != null) thePages(ui).delete(failing);
+        });
     }
 
     /**
@@ -762,90 +593,69 @@ public class testTheAutoTabWaitsForTheTrains
     @Test
     public void testAPageSwitchThatRaisesAnErrorGivesTheWindowUp() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
-        final TrainControlUI[] ui = new TrainControlUI[1];
-
-        final support.SandboxedWindow sandboxed = new support.SandboxedWindow();
-
-        org.traincontrol.base.RemoteDeviceCollection<org.traincontrol.base.LayoutDiagram, String> pages = null;
-
         final String failing = "Fails to draw on a switch (RSA31-C3)";
 
-        try
+        SandboxedWindow.with("live-snapshot", copy -> copy.simulated(), ui ->
         {
-            sandboxed.hold(support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"))).simulated();
+            final LayoutEditor editor = openTheTrackEditor(ui);
 
-            ui[0] = sandboxed.hold(SandboxedWindow.openSettled());
+            thePages(ui).add(aPageThatFailsToDraw(failing, ui), failing, failing);
 
-            answeringYes(() -> openEditor(ui[0], Boolean.FALSE));
+            final Throwable thrown = whatIsThrownBy(() -> EditorWindow.arriveAt(editor, failing, false));
 
-            final org.traincontrol.gui.layouteditor.LayoutEditor editor = theEditor(ui[0]);
-
-            assertNotNull(editor, "precondition: the track editor did not open");
-
-            pages = thePages(ui[0]);
-
-            pages.add(aPageThatFailsToDraw(failing, ui[0]), failing, failing);
-
-            final java.lang.reflect.Method arrive = Reflect.method(org.traincontrol.gui.layouteditor.LayoutEditor.class,
-                "arriveAt", String.class, boolean.class);
-
-            final Throwable[] thrown = new Throwable[1];
-
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    arrive.invoke(editor, failing, false);
-                }
-                catch (java.lang.reflect.InvocationTargetException e)
-                {
-                    thrown[0] = e.getCause();
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
-
-            for (int i = 0; i < 10; i++) SwingUtilities.invokeAndWait(() -> { });
-
+            Components.drain(10);
             Thread.sleep(500);
+            Components.drain(10);
 
-            for (int i = 0; i < 10; i++) SwingUtilities.invokeAndWait(() -> { });
+            assertTrue(thrown instanceof AssertionError, "precondition: the switch did not raise the page's Error: "
+                + thrown);
 
-            assertTrue(thrown[0] instanceof AssertionError, "precondition: the switch did not raise the page's Error: "
-                + thrown[0]);
-
-            assertEquals(editorWindows(ui[0]), 0, "a page switch that raised an Error left its window, half switched and"
+            assertEquals(editorWindows(ui), 0, "a page switch that raised an Error left its window, half switched and"
                 + " counted as open (RSA31-C3)");
 
-            assertTrue(control(ui[0], "editLayoutButton").isEnabled(), "Edit is greyed after a page switch raised an Error"
+            assertTrue(control(ui, "editLayoutButton").isEnabled(), "Edit is greyed after a page switch raised an Error"
                 + " (RSA31-C3)");
-        }
-        finally
+        }, ui ->
         {
-            if (pages != null) pages.delete(failing);
+            if (ui != null) thePages(ui).delete(failing);
+        });
+    }
 
-            sandboxed.close();
-        }
+    /** What this throws, or null. */
+    private static Throwable whatIsThrownBy(Components.Action action)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            try
+            {
+                action.run();
+
+                return null;
+            }
+            catch (Exception | AssertionError thrown)
+            {
+                return thrown;
+            }
+        });
+    }
+
+    private static boolean bothEditButtonsAreOffered(TrainControlUI ui)
+    {
+        return control(ui, "editLayoutButton").isEnabled() && control(ui, "editAutonomyFromSettings").isEnabled();
     }
 
     /** The model's pages. */
     @SuppressWarnings("unchecked")
-    private static org.traincontrol.base.RemoteDeviceCollection<org.traincontrol.base.LayoutDiagram, String> thePages(
-        TrainControlUI ui) throws ReflectiveOperationException
+    private static RemoteDeviceCollection<LayoutDiagram, String> thePages(TrainControlUI ui)
+        throws ReflectiveOperationException
     {
-        java.lang.reflect.Field db = Reflect.field(org.traincontrol.marklin.MarklinControlStation.class, "layoutDB");
-
-        return (org.traincontrol.base.RemoteDeviceCollection<org.traincontrol.base.LayoutDiagram, String>) db.get(ui.getModel());
+        return (RemoteDeviceCollection<LayoutDiagram, String>) Reflect.get(MarklinControlStation.class, ui.getModel(), "layoutDB");
     }
 
     /** A page whose size, asked by the editor's drawing, raises an Error - asked by anything else, answers. */
-    private static org.traincontrol.base.LayoutDiagram aPageThatFailsToDraw(String name, TrainControlUI ui)
+    private static LayoutDiagram aPageThatFailsToDraw(String name, TrainControlUI ui)
     {
-        return new org.traincontrol.base.LayoutDiagram(name, 12, 8, null, ui.getModel())
+        return new LayoutDiagram(name, 12, 8, null, ui.getModel())
         {
             @Override
             public int getSx()
@@ -870,29 +680,18 @@ public class testTheAutoTabWaitsForTheTrains
     @Test
     public void testATrackSaveAtASwitchLeavesNothingToAskAtTheClose() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
         SandboxedWindow.with("live-snapshot", ui ->
         {
-            answeringYes(() -> openEditor(ui, Boolean.FALSE));
-
-            final org.traincontrol.gui.layouteditor.LayoutEditor editor = theEditor(ui);
-
-            assertNotNull(editor, "precondition: the track editor did not open");
-
-            assertFalse(editor.isAutonomyMode(), "precondition: the editor opened was not the track editor");
+            final LayoutEditor editor = openTheTrackEditor(ui);
 
             // A TILE TURNED through the editor's own rotate: a station on the page shown
-            java.lang.reflect.Field shown =
-                Reflect.field(org.traincontrol.gui.layouteditor.LayoutEditor.class, "layout");
+            final LayoutDiagram page = editor.getMarklinLayout();
 
-            final org.traincontrol.base.LayoutDiagram page = (org.traincontrol.base.LayoutDiagram) shown.get(editor);
+            final AutonomySession session = ui.getAutonomySession();
 
-            final org.traincontrol.automationui.AutonomySession session = ui.getAutonomySession();
+            TileKey square = null;
 
-            org.traincontrol.automationui.TileGraph.TileKey square = null;
-
-            for (org.traincontrol.automationui.TileGraph.TileKey tile : session.getReducer().getPoints().keySet())
+            for (TileKey tile : session.getReducer().getPoints().keySet())
             {
                 if (square == null && page.getName().equals(tile.getPage())
                     && page.getComponent(tile.getX(), tile.getY()) != null) square = tile;
@@ -900,20 +699,15 @@ public class testTheAutoTabWaitsForTheTrains
 
             assertNotNull(square, "precondition: no sensor on " + page.getName());
 
-            final org.traincontrol.automationui.TileGraph.TileKey turned = square;
+            final TileKey turned = square;
 
             final int before = page.getComponent(turned.getX(), turned.getY()).getOrientation();
 
-            java.lang.reflect.Field gridField =
-                Reflect.field(org.traincontrol.gui.layouteditor.LayoutEditor.class, "grid");
-
-            final org.traincontrol.gui.layout.LayoutGrid grid = (org.traincontrol.gui.layout.LayoutGrid) gridField.get(editor);
-
-            SwingUtilities.invokeAndWait(() -> editor.rotate(grid.getValueAt(turned.getX(), turned.getY())));
+            Components.run(() -> editor.rotate(EditorWindow.square(editor, turned.getX(), turned.getY())));
 
             assertTrue(editor.canUndo(), "precondition: the turn is not in the editor's undo history");
 
-            final javax.swing.AbstractButton setup = button(editor.getRootPane(), I18n.t("layout.ui.sidebarAutonomy"));
+            final AbstractButton setup = Components.withText(editor.getRootPane(), I18n.t("layout.ui.sidebarAutonomy"));
 
             assertNotNull(setup, "precondition: no Autonomy Setup in the editor's sidebar");
 
@@ -933,27 +727,21 @@ public class testTheAutoTabWaitsForTheTrains
 
             assertEquals(editorWindows(ui), 0, "the editor did not close");
 
-            org.traincontrol.base.LayoutDiagram reread = ui.getModel().getLayout(turned.getPage());
+            LayoutDiagram reread = ui.getModel().getLayout(turned.getPage());
 
             assertTrue(reread != null && reread.getComponent(turned.getX(), turned.getY()) != null
                 && reread.getComponent(turned.getX(), turned.getY()).getOrientation() != before, "the saved turn was lost");
         });
     }
 
-    /**
-     * @param ui the window
-     * @return its editor windows that are still there
-     * @throws ReflectiveOperationException reading an editor's window
-     */
-    private static int editorWindows(TrainControlUI ui) throws ReflectiveOperationException
+    /** How many editor windows of this window are still there. */
+    private static int editorWindows(TrainControlUI ui)
     {
-        java.lang.reflect.Field parent = Reflect.field(org.traincontrol.gui.layouteditor.LayoutEditor.class, "parent");
-
         int count = 0;
 
-        for (java.awt.Frame frame : java.awt.Frame.getFrames())
+        for (LayoutEditor editor : EditorWindow.editors())
         {
-            if (frame instanceof org.traincontrol.gui.layouteditor.LayoutEditor && frame.isDisplayable() && parent.get(frame) == ui) count++;
+            if (EditorWindow.<Object>part(editor, "parent") == ui) count++;
         }
 
         return count;
@@ -963,95 +751,70 @@ public class testTheAutoTabWaitsForTheTrains
     private static void openTheEditorOnAPageChosenWithTheListenersOff(final TrainControlUI ui, final String page)
         throws Exception
     {
-        final javax.swing.JComboBox list = (javax.swing.JComboBox) control(ui, "LayoutList");
+        final JComboBox<String> list = MainWindow.part(ui, "LayoutList");
 
         final Object[] was = new Object[1];
-        final java.awt.event.ActionListener[][] actions = new java.awt.event.ActionListener[1][];
-        final java.awt.event.ItemListener[][] items = new java.awt.event.ItemListener[1][];
+        final ActionListener[][] actions = new ActionListener[1][];
+        final ItemListener[][] items = new ItemListener[1][];
 
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
             was[0] = list.getSelectedItem();
             actions[0] = list.getActionListeners();
             items[0] = list.getItemListeners();
 
-            for (java.awt.event.ActionListener l : actions[0]) list.removeActionListener(l);
-            for (java.awt.event.ItemListener l : items[0]) list.removeItemListener(l);
+            for (ActionListener l : actions[0]) list.removeActionListener(l);
+            for (ItemListener l : items[0]) list.removeItemListener(l);
 
-            ((javax.swing.DefaultComboBoxModel) list.getModel()).addElement(page);
+            ((DefaultComboBoxModel<String>) list.getModel()).addElement(page);
             list.setSelectedItem(page);
         });
 
         try
         {
-            answeringYes(() -> openEditor(ui, Boolean.FALSE));
+            answeringYes(() -> openEditor(ui, false));
 
-            for (int i = 0; i < 10; i++) SwingUtilities.invokeAndWait(() -> { });
-
+            Components.drain(10);
             Thread.sleep(1000);
-
-            for (int i = 0; i < 10; i++) SwingUtilities.invokeAndWait(() -> { });
+            Components.drain(10);
         }
         finally
         {
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
-                ((javax.swing.DefaultComboBoxModel) list.getModel()).removeElement(page);
+                ((DefaultComboBoxModel<String>) list.getModel()).removeElement(page);
                 list.setSelectedItem(was[0]);
 
-                for (java.awt.event.ActionListener l : actions[0]) list.addActionListener(l);
-                for (java.awt.event.ItemListener l : items[0]) list.addItemListener(l);
+                for (ActionListener l : actions[0]) list.addActionListener(l);
+                for (ItemListener l : items[0]) list.addItemListener(l);
             });
         }
     }
 
     /** Presses `button` and closes `editor` in one answerer run, the close landing in the switch's gap; what was asked. */
-    private static List<String> clickAndCloseInTheSwitchsGap(final javax.swing.AbstractButton button,
-        final org.traincontrol.gui.layouteditor.LayoutEditor editor) throws Exception
+    private static List<String> clickAndCloseInTheSwitchsGap(final AbstractButton button,
+        final LayoutEditor editor) throws Exception
     {
-        final java.lang.reflect.Method close = Reflect.method(editor.getClass(), "confirmExit");
-
         return answeringYes(() ->
         {
             button.doClick();
 
-            try
-            {
-                close.invoke(editor);
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
+            EditorWindow.call(editor, "confirmExit");
         });
     }
 
     /**
      * Waits until an editor's switch has arrived, or not, and the refresh behind it is done.
-     *
-     * @param ui the window
-     * @param editor the editor
      */
-    private static void waitForTheSwitch(TrainControlUI ui, org.traincontrol.gui.layouteditor.LayoutEditor editor) throws Exception
+    private static void waitForTheSwitch(TrainControlUI ui, LayoutEditor editor) throws Exception
     {
-        java.lang.reflect.Field latch =
-            Reflect.field(org.traincontrol.gui.layouteditor.LayoutEditor.class, "changingPage");
+        final AtomicInteger refreshes = MainWindow.part(ui, "refreshesUnderWay");
 
-        java.lang.reflect.Field refreshes = Reflect.field(TrainControlUI.class, "refreshesUnderWay");
+        Settle.until(() -> !isSwitching(editor) && refreshes.get() == 0, 30000);
 
-        long until = System.currentTimeMillis() + 30000;
-
-        while ((latch.getBoolean(editor) || ((java.util.concurrent.atomic.AtomicInteger) refreshes.get(ui)).get() > 0)
-            && System.currentTimeMillis() < until)
-        {
-            Thread.sleep(100);
-        }
-
-        for (int i = 0; i < 10; i++) SwingUtilities.invokeAndWait(() -> { });
-
+        Components.drain(10);
         Thread.sleep(2000);
-
-        for (int i = 0; i < 10; i++) SwingUtilities.invokeAndWait(() -> { });
+        Components.drain(10);
     }
 
     /**
@@ -1063,34 +826,28 @@ public class testTheAutoTabWaitsForTheTrains
     @Test
     public void testTheStripsButtonsAreAsTallAsThePagesOwn() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
         SandboxedWindow.with("live-snapshot", ui ->
         {
-            final org.traincontrol.gui.autonomy.AutonomyOverlayToggle strip =
-                (org.traincontrol.gui.autonomy.AutonomyOverlayToggle) control(ui, "autonomyOverlayToggle");
+            final AutonomyOverlayToggle strip = MainWindow.part(ui, "autonomyOverlayToggle");
 
             assertNotNull(strip, "precondition: the track diagram has no strip");
 
-            final javax.swing.JComponent edit = control(ui, "editLayoutButton");
+            final JComponent edit = control(ui, "editLayoutButton");
 
-            java.lang.reflect.Field showField = Reflect.field(org.traincontrol.gui.autonomy.AutonomyOverlayToggle.class, "show");
-            final javax.swing.JCheckBox show = (javax.swing.JCheckBox) showField.get(strip);
-
-            java.lang.reflect.Field runField = Reflect.field(org.traincontrol.gui.autonomy.AutonomyOverlayToggle.class, "run");
-            final javax.swing.JButton run = (javax.swing.JButton) runField.get(strip);
+            final JCheckBox show = part(strip, "show");
+            final JButton run = part(strip, "run");
 
             final int[] heights = new int[4];
-            final java.awt.Insets[] padding = new java.awt.Insets[2];
+            final Insets[] padding = new Insets[2];
 
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
                 // A 100% DISPLAY's checkbox
-                show.setFont(new javax.swing.plaf.FontUIResource("Segoe UI", java.awt.Font.PLAIN, 12));
+                show.setFont(new javax.swing.plaf.FontUIResource("Segoe UI", Font.PLAIN, 12));
 
                 strip.syncRun();
 
-                javax.swing.JButton load = new javax.swing.JButton("Load");
+                JButton load = new JButton("Load");
                 strip.styleAsRunButton(load);
 
                 heights[0] = edit.getPreferredSize().height;
@@ -1124,21 +881,19 @@ public class testTheAutoTabWaitsForTheTrains
     @Test
     public void testAHeldButtonFollowsItsTextAndFont() throws Exception
     {
-        final java.lang.reflect.Method hold = Reflect.method(org.traincontrol.gui.autonomy.AutonomyOverlayToggle.class,
-            "holdToButtonHeight", javax.swing.AbstractButton.class);
-        final int tall = Reflect.field(org.traincontrol.gui.autonomy.AutonomyOverlayToggle.class, "BUTTON_HEIGHT").getInt(null);
+        final int tall = ProgramConstants.integer(AutonomyOverlayToggle.class, "BUTTON_HEIGHT");
 
-        java.awt.Dimension[] sizes = support.Components.onTheEventThread(() ->
+        Dimension[] sizes = Components.onTheEventThread(() ->
         {
-            javax.swing.JButton held = new javax.swing.JButton("Edit");
-            hold.invoke(null, held);
-            java.awt.Dimension first = held.getPreferredSize();
+            JButton held = new JButton("Edit");
+            Reflect.call(AutonomyOverlayToggle.class, null, "holdToButtonHeight", held);
+            Dimension first = held.getPreferredSize();
             held.setText("Edit the whole layout");
             held.setFont(held.getFont().deriveFont(held.getFont().getSize2D() * 2));
             // The same button never held: what its new text and font ask for
-            javax.swing.JButton free = new javax.swing.JButton(held.getText());
+            JButton free = new JButton(held.getText());
             free.setFont(held.getFont());
-            return new java.awt.Dimension[] {first, held.getPreferredSize(), free.getPreferredSize()};
+            return new Dimension[] {first, held.getPreferredSize(), free.getPreferredSize()};
         });
 
         assertTrue(sizes[2].height > tall, "precondition: the bigger font asks for " + sizes[2].height + " px, no more than "
@@ -1160,28 +915,29 @@ public class testTheAutoTabWaitsForTheTrains
     @Test
     public void testTheFixItButtonsAreInTheBannersFont() throws Exception
     {
-        final java.awt.Font[] fonts = new java.awt.Font[3];
+        final Font startsFont = new Font("Segoe UI", Font.BOLD, 12);
+        final Font[] fonts = new Font[3];
         final String[] said = new String[2];
 
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
-            org.traincontrol.gui.autonomy.AutonomyOverlayToggle strip = new org.traincontrol.gui.autonomy.AutonomyOverlayToggle(null);
+            AutonomyOverlayToggle strip = new AutonomyOverlayToggle(null);
 
             // Styled first, as at start-up, before a layout binds Start
-            javax.swing.JButton load = new javax.swing.JButton(I18n.t("autosetup.ui.btnLoadConfiguration"));
+            JButton load = new JButton(I18n.t("autosetup.ui.btnLoadConfiguration"));
             strip.styleAsRunButton(load);
 
-            javax.swing.JButton start = new javax.swing.JButton("Start");
-            start.setFont(new java.awt.Font("Segoe UI", java.awt.Font.BOLD, 12));
+            JButton start = new JButton("Start");
+            start.setFont(startsFont);
 
             // Nothing running, so Stop is grayed and the strip stands in for Start
-            javax.swing.JButton stop = new javax.swing.JButton("Stop");
+            JButton stop = new JButton("Stop");
             stop.setEnabled(false);
 
             strip.setLoaded(true);
             strip.bindRunButtons(start, stop);
 
-            javax.swing.JButton run = runOf(strip);
+            JButton run = part(strip, "run");
 
             fonts[2] = run.getFont();
             said[1] = run.getText();
@@ -1196,26 +952,27 @@ public class testTheAutoTabWaitsForTheTrains
         assertEquals(said[0], I18n.t("autosetup.ui.btnFixSetup"), "precondition: with an error the strip does not offer"
             + " Fix it");
 
-        assertEquals(fonts[0], new java.awt.Font("Segoe UI", java.awt.Font.BOLD, 12), "the banner's button, styled"
+        assertEquals(fonts[0], startsFont, "the banner's button, styled"
             + " before Start was bound, is not in Start's bold: " + fonts[0]);
 
         assertEquals(fonts[1], fonts[0], "the strip's Fix it is set in " + fonts[1] + ", the banner's button in "
             + fonts[0]);
 
-        assertEquals(fonts[2], new java.awt.Font("Segoe UI", java.awt.Font.BOLD, 12), "the strip's " + said[1] + " no"
+        assertEquals(fonts[2], startsFont, "the strip's " + said[1] + " no"
             + " longer takes Start's own font");
     }
 
-    /** The strip's own button, the one that stands in for Start, Stop or Fix it. */
-    private static javax.swing.JButton runOf(org.traincontrol.gui.autonomy.AutonomyOverlayToggle strip)
+    /** A part of the strip: its button that stands in for Start, Stop or Fix it ("run"), its checkbox ("show"). */
+    @SuppressWarnings("unchecked")
+    private static <T> T part(AutonomyOverlayToggle strip, String name)
     {
         try
         {
-            return (javax.swing.JButton) Reflect.get(org.traincontrol.gui.autonomy.AutonomyOverlayToggle.class, strip, "run");
+            return (T) Reflect.get(AutonomyOverlayToggle.class, strip, name);
         }
-        catch (ReflectiveOperationException e)
+        catch (ReflectiveOperationException missing)
         {
-            throw new AssertionError(e);
+            throw new AssertionError(name + " is not on the strip: " + missing, missing);
         }
     }
 
@@ -1228,15 +985,6 @@ public class testTheAutoTabWaitsForTheTrains
     @Test
     public void testTheTurningMarkTurnsAboutItsOwnCentre() throws Exception
     {
-        Class<?> arcClass = Class.forName("org.traincontrol.gui.widgets.TurningArc");
-
-        java.lang.reflect.Constructor<?> make = arcClass.getDeclaredConstructor(int.class);
-        make.setAccessible(true);
-
-        java.lang.reflect.Method advance = Reflect.method(arcClass, "advance");
-
-        java.lang.reflect.Field angle = Reflect.field(arcClass, "angle");
-
         List<String> unsteady = new ArrayList<>();
 
         double worst = 0;
@@ -1245,79 +993,92 @@ public class testTheAutoTabWaitsForTheTrains
         {
             for (double scale : new double[] {1.0, 1.25, 1.5, 2.0})
             {
-                javax.swing.Icon arc = (javax.swing.Icon) make.newInstance(size);
-
-                int side = (int) Math.ceil((size + 2) * scale) + 2;
-
-                // The icon's own center, in the picture's pixels: painted at (1, 1), scaled
-                double cx = scale * (1 + size / 2.0), cy = scale * (1 + size / 2.0);
-
-                List<double[]> turnedBack = new ArrayList<>();
-
-                for (int frame = 0; frame < 12; frame++)
-                {
-                    java.awt.image.BufferedImage picture =
-                        new java.awt.image.BufferedImage(side, side, java.awt.image.BufferedImage.TYPE_INT_ARGB);
-
-                    java.awt.Graphics2D g = picture.createGraphics();
-
-                    g.scale(scale, scale);
-
-                    arc.paintIcon(null, g, 1, 1);
-
-                    g.dispose();
-
-                    double ink = 0, sx = 0, sy = 0;
-
-                    for (int y = 0; y < side; y++)
-                    {
-                        for (int x = 0; x < side; x++)
-                        {
-                            double a = (picture.getRGB(x, y) >>> 24) / 255.0;
-
-                            ink += a;
-                            sx += a * (x + 0.5);
-                            sy += a * (y + 0.5);
-                        }
-                    }
-
-                    assertTrue(ink > 0, "the turning mark drew nothing at size " + size + ", scale " + scale);
-
-                    // Where the ink sits from the center, turned back by the frame's angle (counterclockwise, y up)
-                    double vx = sx / ink - cx, vy = -(sy / ink - cy);
-
-                    double r = Math.toRadians(angle.getInt(arc));
-
-                    turnedBack.add(new double[] {vx * Math.cos(r) + vy * Math.sin(r), -vx * Math.sin(r) + vy * Math.cos(r)});
-
-                    advance.invoke(arc);
-                }
-
-                double mx = 0, my = 0;
-
-                for (double[] u : turnedBack)
-                {
-                    mx += u[0] / turnedBack.size();
-                    my += u[1] / turnedBack.size();
-                }
-
-                double spread = 0;
-
-                for (double[] u : turnedBack) spread = Math.max(spread, Math.hypot(u[0] - mx, u[1] - my));
+                double spread = wobbleOfTheMark(size, scale);
 
                 worst = Math.max(worst, spread);
 
                 if (spread > 0.3)
                 {
-                    unsteady.add(String.format(java.util.Locale.ROOT, "size %d at %.0f%%: %.2f px", size, scale * 100,
-                        spread));
+                    unsteady.add(String.format(Locale.ROOT, "size %d at %.0f%%: %.2f px", size, scale * 100, spread));
                 }
             }
         }
 
         assertEquals(unsteady, new ArrayList<String>(), "the turning mark does not turn about one centre - it steps by"
-            + " up to the pixels named as it turns (MT-650; worst " + String.format(java.util.Locale.ROOT, "%.2f", worst)
-            + " px)");
+            + " up to the pixels named as it turns (MT-650; worst " + String.format(Locale.ROOT, "%.2f", worst) + " px)");
+    }
+
+    /** How far, in pixels, the mark's ink strays through twelve frames from where a steady turn would keep it. */
+    private static double wobbleOfTheMark(int size, double scale) throws Exception
+    {
+        final Class<?> mark = Class.forName("org.traincontrol.gui.widgets.TurningArc");
+
+        final java.lang.reflect.Constructor<?> make = mark.getDeclaredConstructor(int.class);
+
+        make.setAccessible(true);
+
+        final Icon arc = (Icon) make.newInstance(size);
+
+        final int side = (int) Math.ceil((size + 2) * scale) + 2;
+
+        // The icon's own center, in the picture's pixels: painted at (1, 1), scaled
+        final double center = scale * (1 + size / 2.0);
+
+        List<double[]> turnedBack = new ArrayList<>();
+
+        for (int frame = 0; frame < 12; frame++)
+        {
+            double[] ink = centerOfTheInk(Pixels.on(null, side, side, g ->
+            {
+                g.scale(scale, scale);
+                arc.paintIcon(null, g, 1, 1);
+            }));
+
+            assertTrue(ink != null, "the turning mark drew nothing at size " + size + ", scale " + scale);
+
+            // Where the ink sits from the center, turned back by the frame's angle (counterclockwise, y up)
+            double x = ink[0] - center, y = -(ink[1] - center);
+
+            double r = Math.toRadians((Integer) Reflect.get(mark, arc, "angle"));
+
+            turnedBack.add(new double[] {x * Math.cos(r) + y * Math.sin(r), -x * Math.sin(r) + y * Math.cos(r)});
+
+            Reflect.call(mark, arc, "advance");
+        }
+
+        double mx = 0, my = 0;
+
+        for (double[] u : turnedBack)
+        {
+            mx += u[0] / turnedBack.size();
+            my += u[1] / turnedBack.size();
+        }
+
+        double spread = 0;
+
+        for (double[] u : turnedBack) spread = Math.max(spread, Math.hypot(u[0] - mx, u[1] - my));
+
+        return spread;
+    }
+
+    /** Where the picture's ink sits, by how solid each pixel is, or null when nothing is drawn. */
+    private static double[] centerOfTheInk(BufferedImage picture)
+    {
+        double ink = 0, sx = 0, sy = 0;
+
+        for (int y = 0; y < picture.getHeight(); y++)
+        {
+            for (int x = 0; x < picture.getWidth(); x++)
+            {
+                double a = (picture.getRGB(x, y) >>> 24) / 255.0;
+
+                ink += a;
+                sx += a * (x + 0.5);
+                sy += a * (y + 0.5);
+            }
+        }
+
+        return ink > 0 ? new double[] {sx / ink, sy / ink} : null;
     }
 
     /**
@@ -1330,19 +1091,11 @@ public class testTheAutoTabWaitsForTheTrains
     @Test
     public void testClosingTheEditorMidSwitchGivesTheButtonsBack() throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
-
         SandboxedWindow.with("live-snapshot", ui ->
         {
-            answeringYes(() -> openEditor(ui, Boolean.TRUE));
+            final LayoutEditor editor = openTheAutonomyEditor(ui);
 
-            final org.traincontrol.gui.layouteditor.LayoutEditor editor = theEditor(ui);
-
-            assertNotNull(editor, "precondition: the autonomy editor did not open");
-
-            assertTrue(editor.isAutonomyMode(), "precondition: the editor opened was not the autonomy editor");
-
-            final javax.swing.AbstractButton track = button(editor.getRootPane(), I18n.t("layout.ui.sidebarTrack"));
+            final AbstractButton track = Components.withText(editor.getRootPane(), I18n.t("layout.ui.sidebarTrack"));
 
             assertNotNull(track, "precondition: no Track Diagram in the editor's sidebar");
 
@@ -1350,19 +1103,13 @@ public class testTheAutoTabWaitsForTheTrains
             clickAndCloseInTheSwitchsGap(track, editor);
 
             // Until the switch has arrived, or not: its latch comes down first thing either way
-            java.lang.reflect.Field latch = Reflect.field(editor.getClass(), "changingPage");
+            Settle.until(() -> !isSwitching(editor), 30000);
 
-            long until = System.currentTimeMillis() + 30000;
+            assertFalse(isSwitching(editor), "precondition: the switch never finished");
 
-            while (latch.getBoolean(editor) && System.currentTimeMillis() < until) Thread.sleep(100);
-
-            assertFalse(latch.getBoolean(editor), "precondition: the switch never finished");
-
-            for (int i = 0; i < 10; i++) SwingUtilities.invokeAndWait(() -> { });
-
+            Components.drain(10);
             Thread.sleep(1000);
-
-            for (int i = 0; i < 10; i++) SwingUtilities.invokeAndWait(() -> { });
+            Components.drain(10);
 
             assertFalse(editor.isDisplayable(), "the editor closed mid-switch was put back together after it closed"
                 + " (MT-649)");
@@ -1375,58 +1122,54 @@ public class testTheAutoTabWaitsForTheTrains
         });
     }
 
-    /**
-     * @param in where to look
-     * @param text the button's text
-     * @return the first button saying it, or null
-     */
-    private static javax.swing.AbstractButton button(java.awt.Container in, String text)
+    /** Whether the editor is between two pages or modes, its arrival still posted. */
+    private static boolean isSwitching(LayoutEditor editor)
     {
-        for (java.awt.Component c : in.getComponents())
-        {
-            if (c instanceof javax.swing.AbstractButton && text.equals(((javax.swing.AbstractButton) c).getText()))
-            {
-                return (javax.swing.AbstractButton) c;
-            }
-
-            if (c instanceof java.awt.Container)
-            {
-                javax.swing.AbstractButton found = button((java.awt.Container) c, text);
-
-                if (found != null) return found;
-            }
-        }
-
-        return null;
+        return EditorWindow.part(editor, "changingPage");
     }
 
-    /**
-     * @param ui the window
-     * @return its editor once it is showing, within twenty seconds, or null
-     */
-    private static org.traincontrol.gui.layouteditor.LayoutEditor theEditor(TrainControlUI ui) throws Exception
+    private static LayoutEditor openTheAutonomyEditor(TrainControlUI ui) throws Exception
     {
-        java.lang.reflect.Field open = Reflect.field(TrainControlUI.class, "openEditor");
+        answeringYes(() -> openEditor(ui, true));
 
-        long until = System.currentTimeMillis() + 20000;
+        final LayoutEditor editor = theEditor(ui);
 
-        while (System.currentTimeMillis() < until)
+        assertNotNull(editor, "precondition: the autonomy editor did not open");
+
+        assertTrue(editor.isAutonomyMode(), "precondition: the editor opened was not the autonomy editor");
+
+        return editor;
+    }
+
+    private static LayoutEditor openTheTrackEditor(TrainControlUI ui) throws Exception
+    {
+        answeringYes(() -> openEditor(ui, false));
+
+        final LayoutEditor editor = theEditor(ui);
+
+        assertNotNull(editor, "precondition: the track editor did not open");
+
+        assertFalse(editor.isAutonomyMode(), "precondition: the editor opened was not the track editor");
+
+        return editor;
+    }
+
+    /** The window's editor once it is there, within twenty seconds, or null. */
+    private static LayoutEditor theEditor(TrainControlUI ui)
+    {
+        final LayoutEditor[] editor = new LayoutEditor[1];
+
+        return Settle.until(() ->
         {
-            SwingUtilities.invokeAndWait(() -> { });
+            editor[0] = Components.onTheEventThread(() -> MainWindow.openEditor(ui));
 
-            org.traincontrol.gui.layouteditor.LayoutEditor editor = (org.traincontrol.gui.layouteditor.LayoutEditor) open.get(ui);
-
-            if (editor != null && editor.isDisplayable()) return editor;
-
-            Thread.sleep(100);
-        }
-
-        return null;
+            return editor[0] != null && editor[0].isDisplayable();
+        }, 20000) ? editor[0] : null;
     }
 
     /** Opens the editor as Edit does, `autonomy` choosing which of the two. */
-    private static void openEditor(TrainControlUI ui, Boolean autonomy)
+    private static void openEditor(TrainControlUI ui, boolean autonomy)
     {
-        Reflect.call(TrainControlUI.class, ui, "openLayoutEditor", null, autonomy, null, true);
+        MainWindow.call(ui, "openLayoutEditor", null, autonomy, null, true);
     }
 }

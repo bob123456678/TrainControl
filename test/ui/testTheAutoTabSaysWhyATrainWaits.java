@@ -2,20 +2,23 @@ package ui;
 
 import java.awt.Cursor;
 import java.awt.event.MouseEvent;
-import java.lang.reflect.Field;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
+import javax.swing.GroupLayout;
 import javax.swing.JButton;
 import javax.swing.JDialog;
 import javax.swing.JLabel;
-import javax.swing.JTabbedPane;
+import javax.swing.JList;
 import javax.swing.JTextPane;
 import javax.swing.SwingUtilities;
+import javax.swing.ToolTipManager;
+import javax.swing.UIManager;
 import static org.testng.Assert.*;
-import org.testng.SkipException;
 import org.testng.annotations.Test;
+import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomySession;
@@ -28,10 +31,16 @@ import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
+import support.DestinationRows;
+import support.Display;
+import support.LayoutSandbox;
+import support.MainWindow;
 import support.Mouse;
 import support.Narrowed;
 import support.Reflect;
+import support.Scenario;
 import support.Settle;
+import support.TestStation;
 
 /**
  * The Auto tab's answer to "why is this train not moving": a card whose train has no available path says so, an (i)
@@ -55,7 +64,7 @@ public class testTheAutoTabSaysWhyATrainWaits
 
     private static final long PATIENCE_MS = 30000;
 
-    private static support.LayoutSandbox sandbox;
+    private static LayoutSandbox sandbox;
     private static MarklinControlStation model;
     private static TrainControlUI ui;
     private static AutonomySession session;
@@ -117,24 +126,19 @@ public class testTheAutoTabSaysWhyATrainWaits
             final JLabel line = Components.onTheEventThread(() -> aLineThePointerRestsOn(card));
 
             // The look and feel shows tooltips only in the focused window, and a test's may not have the focus
-            javax.swing.UIManager.put("ToolTipManager.enableToolTipMode", "allWindows");
+            UIManager.put("ToolTipManager.enableToolTipMode", "allWindows");
 
             try
             {
                 // In one event, so the answer comes after the last move
-                SwingUtilities.invokeAndWait(() ->
-                {
-                    for (int id : new int[] {MouseEvent.MOUSE_ENTERED, MouseEvent.MOUSE_MOVED, MouseEvent.MOUSE_MOVED})
-                    {
-                        line.dispatchEvent(new MouseEvent(line, id, System.currentTimeMillis(), 0, 3, 3, 0, false));
-                    }
-                });
+                Components.run(() -> tellTheLine(line, 0, MouseEvent.MOUSE_ENTERED, MouseEvent.MOUSE_MOVED,
+                    MouseEvent.MOUSE_MOVED));
 
                 assertTrue(Components.waitFor(Mouse::aTooltipShows, PATIENCE_MS), "a pointer that stopped on the line"
                     + " before the reasons were there never gets them");
 
                 // The tooltip goes, as when its time is up
-                SwingUtilities.invokeAndWait(() -> javax.swing.ToolTipManager.sharedInstance().mousePressed(null));
+                Components.run(() -> ToolTipManager.sharedInstance().mousePressed(null));
 
                 ui.repaintAutoLocListLite();
                 Settle.theCards(ui);
@@ -154,7 +158,7 @@ public class testTheAutoTabSaysWhyATrainWaits
             }
             finally
             {
-                javax.swing.UIManager.put("ToolTipManager.enableToolTipMode", null);
+                UIManager.put("ToolTipManager.enableToolTipMode", null);
             }
         });
     }
@@ -187,13 +191,7 @@ public class testTheAutoTabSaysWhyATrainWaits
                 // Held as a train being sent holds it, so the window is up before either answer
                 Components.withTheMonitorHeld(railway(), () ->
                 {
-                    SwingUtilities.invokeLater(() ->
-                    {
-                        for (int id : new int[] {MouseEvent.MOUSE_ENTERED, MouseEvent.MOUSE_CLICKED})
-                        {
-                            line.dispatchEvent(new MouseEvent(line, id, System.currentTimeMillis(), 0, 3, 3, 1, false));
-                        }
-                    });
+                    SwingUtilities.invokeLater(() -> tellTheLine(line, 1, MouseEvent.MOUSE_ENTERED, MouseEvent.MOUSE_CLICKED));
 
                     return answering.awaitAsked(1, PATIENCE_MS);
                 });
@@ -246,7 +244,7 @@ public class testTheAutoTabSaysWhyATrainWaits
                     + " and its reason: " + window[1]);
             }
 
-            assertRows((String) said(card, "whyNotReport"), expected);
+            assertRows(said(card, "whyNotReport"), expected);
         });
     }
 
@@ -265,7 +263,7 @@ public class testTheAutoTabSaysWhyATrainWaits
             Locomotive mover = aMoverAndABlockerAtTheBranch();
 
             // Westbound it can go; eastbound Approach is an intermediate terminus.
-            java.util.Map<String, String> reasons = railway().explainDestinations(mover, true);
+            Map<String, String> reasons = railway().explainDestinations(mover, true);
 
             assertTrue(reasons.containsKey("Approach (westbound)") && reasons.get("Approach (westbound)") == null
                 && reasons.get("Approach (eastbound)") != null,
@@ -274,16 +272,16 @@ public class testTheAutoTabSaysWhyATrainWaits
             // The card is built once its search lands; read before then, there is no card to ask
             AutonomyLocomotiveStatus card = refreshedUntil(mover, I18n.t("autolayout.ui.doubleClickExecute"));
 
-            String window = (String) said(card, "whyNotReport");
-            String tooltip = (String) said(card, "whyNotToolTip");
+            String window = said(card, "whyNotReport");
+            String tooltip = said(card, "whyNotToolTip");
 
             assertTrue(window.contains("BranchPlatform"), "precondition: the window lists no refused station: " + window);
 
             for (String said : new String[] {window, tooltip})
             {
-                java.util.List<String> refused = support.DestinationRows.answering(said, "autolayout.ui.whyNotRightNow");
+                List<String> refused = DestinationRows.answering(said, "autolayout.ui.whyNotRightNow");
 
-                assertTrue(support.DestinationRows.of(said).stream().anyMatch(row -> row[0].equals("Approach")),
+                assertTrue(DestinationRows.of(said).stream().anyMatch(row -> row[0].equals("Approach")),
                     "Approach is not shown at all: " + said);
 
                 assertFalse(refused.contains("Approach"), "Approach is shown as a station it cannot be sent to, and it"
@@ -308,21 +306,21 @@ public class testTheAutoTabSaysWhyATrainWaits
 
             stand(MOVER, PLATFORM_X, PLATFORM_Y);
 
-            final List<List<org.traincontrol.automation.Edge>> late = railway().getPossiblePaths(mover, true);
+            final List<List<Edge>> late = railway().getPossiblePaths(mover, true);
 
             assertFalse(late.isEmpty(), "precondition: the train has no path to be late with");
 
             // The card the answer was asked for, before the train leaves.
             final AutonomyLocomotiveStatus card = refreshedUntil(mover, I18n.t("autolayout.ui.doubleClickExecute"));
 
-            SwingUtilities.invokeAndWait(() -> railway().moveLocomotive(null,
+            Components.run(() -> railway().moveLocomotive(null,
                 railway().getLocomotiveLocation(mover).getName(), true));
 
-            SwingUtilities.invokeAndWait(() -> Narrowed.updateState(card, mover, late));
+            Components.run(() -> Narrowed.updateState(card, mover, late));
 
-            Field list = Reflect.field(AutonomyLocomotiveStatus.class, "locAvailPaths");
+            final JList<?> offered = part(card, "locAvailPaths");
 
-            assertEquals(((javax.swing.JList<?>) list.get(card)).getModel().getSize(), 0,
+            assertEquals(offered.getModel().getSize(), 0,
                 "paths that arrived after the train left its square are offered to double-click");
 
             assertEquals(secondLine(card).getText(), I18n.t("autolayout.ui.locNotOnGraph"),
@@ -350,27 +348,25 @@ public class testTheAutoTabSaysWhyATrainWaits
 
             assertFalse(railway().getPossiblePaths(mover, true).isEmpty(), "precondition: the train has nowhere to go");
 
-            final AutonomyLocomotiveStatus[] card = new AutonomyLocomotiveStatus[1];
-            final javax.swing.JScrollPane scroll = (javax.swing.JScrollPane) Reflect.get(TrainControlUI.class, ui, "autoLocScroll");
+            final AutonomyLocomotiveStatus card = Components.onTheEventThread(() ->
+                new AutonomyLocomotiveStatus(mover, ui, MainWindow.part(ui, "autoLocScroll")));
 
-            SwingUtilities.invokeAndWait(() -> card[0] = new AutonomyLocomotiveStatus(mover, ui, scroll));
-
-            assertNotEquals(secondLine(card[0]).getText(), I18n.t("autolayout.ui.noAvailPaths"),
+            assertNotEquals(secondLine(card).getText(), I18n.t("autolayout.ui.noAvailPaths"),
                 "a card waiting for its search says the train has no available paths, and it has some");
 
-            assertNull(secondLine(card[0]).getIcon(), "a card waiting for its search offers a reason to hover for");
+            assertNull(secondLine(card).getIcon(), "a card waiting for its search offers a reason to hover for");
 
-            final List<List<org.traincontrol.automation.Edge>> paths = railway().getPossiblePaths(mover, true);
+            final List<List<Edge>> paths = railway().getPossiblePaths(mover, true);
 
             final int[] height = new int[2];
 
             Components.run(() ->
             {
-                height[0] = secondLine(card[0]).getPreferredSize().height;
+                height[0] = secondLine(card).getPreferredSize().height;
 
-                Narrowed.updateState(card[0], mover, paths);
+                Narrowed.updateState(card, mover, paths);
 
-                height[1] = secondLine(card[0]).getPreferredSize().height;
+                height[1] = secondLine(card).getPreferredSize().height;
             });
 
             assertEquals(height[0], height[1], "a card waiting for its search is a line shorter than once it lands, so"
@@ -379,15 +375,9 @@ public class testTheAutoTabSaysWhyATrainWaits
     }
 
     /** What a card's private answer method says, asked on the event thread as the card asks it. */
-    private static Object said(final AutonomyLocomotiveStatus card, String method) throws Exception
+    private static String said(AutonomyLocomotiveStatus card, String method)
     {
-        final java.lang.reflect.Method asked = Reflect.method(AutonomyLocomotiveStatus.class, method);
-
-        final Object[] out = new Object[1];
-
-        Components.run(() -> out[0] = asked.invoke(card));
-
-        return out[0];
+        return Components.onTheEventThread(() -> Reflect.call(AutonomyLocomotiveStatus.class, card, method));
     }
 
     /**
@@ -469,7 +459,7 @@ public class testTheAutoTabSaysWhyATrainWaits
         {
             Locomotive nowhere = train(MOVER, false);
 
-            SwingUtilities.invokeAndWait(() -> railway().getLocomotivesToRun().add(nowhere));
+            Components.run(() -> railway().getLocomotivesToRun().add(nowhere));
 
             AutonomyLocomotiveStatus card = refreshedUntil(nowhere, I18n.t("autolayout.ui.locNotOnGraph"));
 
@@ -494,7 +484,7 @@ public class testTheAutoTabSaysWhyATrainWaits
 
             assertNotNull(tooltipAfterHover(line), "precondition: hovering a stuck train gives no reasons");
 
-            SwingUtilities.invokeAndWait(() -> railway().moveLocomotive(null,
+            Components.run(() -> railway().moveLocomotive(null,
                 railway().getLocomotiveLocation(model.getLocByName(BLOCKER)).getName(), true));
 
             AutonomyLocomotiveStatus card = redrawnUntil(mover, I18n.t("autolayout.ui.doubleClickExecute"), true);
@@ -516,18 +506,12 @@ public class testTheAutoTabSaysWhyATrainWaits
     @Test
     public void testWhileAutonomyRunsTheCardOffersNoExplanation() throws Exception
     {
-        needsADisplay();
-
-        Layout layout = null;
-
-        try
+        // The frozen railway: the small one's setup has errors, which Start refuses
+        onTheRailway("live-snapshot", () ->
         {
-            // The frozen railway: the small one's setup has errors, which Start refuses
-            open("live-snapshot");
-
             Locomotive mover = aTrainWithNowhereToGo();
 
-            layout = railway();
+            Layout layout = railway();
 
             JLabel line = secondLine(refreshedUntilNoPaths(mover));
 
@@ -537,16 +521,14 @@ public class testTheAutoTabSaysWhyATrainWaits
 
             // The window enables Start once the setup is loaded, which can follow the railway; `doClick` on a grayed button
             // does nothing (OB-388).
-            final JButton start = startButton();
+            final JButton start = MainWindow.part(ui, "startAutonomy");
 
             assertTrue(Settle.until(start::isEnabled, PATIENCE_MS),
                 "Start never became enabled, so there was nothing to press");
 
             Components.press(start);
 
-            final Layout started = layout;
-
-            assertTrue(Settle.until(started::isAutoRunning, PATIENCE_MS), "autonomy did not start");
+            assertTrue(Settle.until(layout::isAutoRunning, PATIENCE_MS), "autonomy did not start");
 
             AutonomyLocomotiveStatus card = redrawnUntil(mover, I18n.t("autolayout.ui.noActivePath"), true);
 
@@ -555,13 +537,7 @@ public class testTheAutoTabSaysWhyATrainWaits
             assertNull(line.getToolTipText(), "the reasons are still on the line, before the pointer moves");
 
             assertSaysNothing(line);
-        }
-        finally
-        {
-            if (layout != null && layout.isAutoRunning()) Settle.gracefully(layout, Settle.PATIENCE_MS);
-
-            close();
-        }
+        });
     }
 
     /**
@@ -574,9 +550,15 @@ public class testTheAutoTabSaysWhyATrainWaits
     @Test
     public void testACardNotRedrawnSinceStartSaysThePauseInTheTooltip() throws Exception
     {
-        onAStuckCardThenAutonomyStarts((layout, mover, line) ->
+        onTheRailway("single-switch", () ->
         {
-            startBehindTheCardsBack(layout, mover);
+            Locomotive mover = aMoverBlockedAtTheApproach();
+
+            JLabel line = secondLine(refreshedUntilNoPaths(mover));
+
+            mover.setAutonomyPaused(true);
+
+            startBehindTheCardsBack();
 
             String tip = tooltipAfterHover(line);
 
@@ -588,9 +570,9 @@ public class testTheAutoTabSaysWhyATrainWaits
                 "the tooltip does not say autonomy will not start the train, as it is paused: " + tip);
 
             // Rows first: with no table at all, "no station can go now" would hold for nothing.
-            assertFalse(support.DestinationRows.of(tip).isEmpty(), "the tooltip has no destination rows: " + tip);
+            assertFalse(DestinationRows.of(tip).isEmpty(), "the tooltip has no destination rows: " + tip);
 
-            assertTrue(support.DestinationRows.answering(tip, "autolayout.ui.whyCanGoNow").isEmpty(), "the tooltip"
+            assertTrue(DestinationRows.answering(tip, "autolayout.ui.whyCanGoNow").isEmpty(), "the tooltip"
                 + " says a paused train can go somewhere now: " + tip);
         });
     }
@@ -604,11 +586,15 @@ public class testTheAutoTabSaysWhyATrainWaits
     @Test
     public void testACardNotRedrawnSinceStartSaysTheSwitchedOffStationInTheWindow() throws Exception
     {
-        onAStuckCardThenAutonomyStarts((layout, mover, line) ->
+        onTheRailway("single-switch", () ->
         {
-            SwingUtilities.invokeAndWait(() -> railway().getLocomotiveLocation(mover).setActive(false));
+            Locomotive mover = aMoverBlockedAtTheApproach();
 
-            startBehindTheCardsBack(layout, null);
+            JLabel line = secondLine(refreshedUntilNoPaths(mover));
+
+            Components.run(() -> railway().getLocomotiveLocation(mover).setActive(false));
+
+            startBehindTheCardsBack();
 
             String[] window = clickAndRead(line);
 
@@ -643,12 +629,12 @@ public class testTheAutoTabSaysWhyATrainWaits
             assertTrue(tip.endsWith("<tr><td colspan=3>...</td></tr></table></html>"), "the tooltip does not say there are"
                 + " more stations: " + tip);
 
-            assertEquals(support.DestinationRows.of(tip).size(), 12, "the tooltip does not stop at twelve stations: "
+            assertEquals(DestinationRows.of(tip).size(), 12, "the tooltip does not stop at twelve stations: "
                 + tip);
 
             AutonomyLocomotiveStatus card = refreshedUntilNoPaths(mover);
 
-            java.util.List<String[]> all = support.DestinationRows.of((String) said(card, "whyNotReport"));
+            List<String[]> all = DestinationRows.of(said(card, "whyNotReport"));
 
             assertTrue(all.size() > 12, "precondition: the frozen railway has no thirteenth station to cut: " + all.size());
 
@@ -707,7 +693,7 @@ public class testTheAutoTabSaysWhyATrainWaits
     /** The answer's table holds these stations, in this order, none it can go to now, each with its reason first. */
     private static void assertRows(String said, String[][] expected)
     {
-        java.util.List<String[]> rows = support.DestinationRows.of(said);
+        List<String[]> rows = DestinationRows.of(said);
 
         List<String> names = new ArrayList<>();
 
@@ -816,7 +802,7 @@ public class testTheAutoTabSaysWhyATrainWaits
 
         stand(MOVER, square);
 
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
             Point at = railway().getLocomotiveLocation(mover);
 
@@ -829,21 +815,10 @@ public class testTheAutoTabSaysWhyATrainWaits
         return mover;
     }
 
-    private static void needsADisplay()
+    /** Runs the claim on the scenario's railway, then stops any run it started and closes the railway. */
+    private static void onTheRailway(String scenario, Components.Action claim) throws Exception
     {
-        if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the Auto tab is a window");
-    }
-
-    /** What a claim does on the open railway. */
-    private interface OnTheRailway
-    {
-        void run() throws Exception;
-    }
-
-    /** Skips without a display; otherwise opens the scenario's railway, runs the claim on it, and closes it. */
-    private static void onTheRailway(String scenario, OnTheRailway claim) throws Exception
-    {
-        needsADisplay();
+        Display.needed("the Auto tab is a window");
 
         try
         {
@@ -853,41 +828,9 @@ public class testTheAutoTabSaysWhyATrainWaits
         }
         finally
         {
-            close();
-        }
-    }
+            Layout running = model == null ? null : model.getAutoLayoutIfLoaded();
 
-    /** What a claim does with the railway, the train that cannot move and its card's second line. */
-    private interface OnAStuckCard
-    {
-        void run(Layout layout, Locomotive mover, JLabel line) throws Exception;
-    }
-
-    /**
-     * Opens the single-switch railway with the mover stuck behind the blocker, hands the claim the card's second line,
-     * and stops any autonomy the claim started before closing.
-     */
-    private static void onAStuckCardThenAutonomyStarts(OnAStuckCard claim) throws Exception
-    {
-        needsADisplay();
-
-        Layout layout = null;
-
-        try
-        {
-            open("single-switch");
-
-            Locomotive mover = aMoverBlockedAtTheApproach();
-
-            layout = railway();
-
-            JLabel line = secondLine(refreshedUntilNoPaths(mover));
-
-            claim.run(layout, mover, line);
-        }
-        finally
-        {
-            if (layout != null) Settle.gracefully(layout, Settle.PATIENCE_MS);
+            if (running != null && running.isRunning()) Settle.gracefully(running, Settle.PATIENCE_MS);
 
             close();
         }
@@ -925,11 +868,11 @@ public class testTheAutoTabSaysWhyATrainWaits
         // Inside a try, so a failure part way through puts the layout preference back (OB-111).
         try
         {
-            sandbox = support.LayoutSandbox.open(support.Scenario.folderFor(scenario));
+            sandbox = LayoutSandbox.open(Scenario.folderFor(scenario));
 
             if ("live-snapshot".equals(scenario)) sandbox.withNoTrains();
 
-            model = support.TestStation.simulatedWithWindowInDebug();
+            model = TestStation.simulatedWithWindowInDebug();
 
             model.setNetworkCommState(false);
 
@@ -956,12 +899,7 @@ public class testTheAutoTabSaysWhyATrainWaits
     {
         try
         {
-            if (ui != null)
-            {
-                final TrainControlUI closing = ui;
-
-                SwingUtilities.invokeAndWait(() -> closing.dispose());
-            }
+            if (ui != null) Components.run(() -> ui.dispose());
 
             if (model != null) model.stop();
         }
@@ -999,7 +937,7 @@ public class testTheAutoTabSaysWhyATrainWaits
 
     private static void stand(final String name, final TileKey tile) throws Exception
     {
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
             for (String copy : session.stations().facingsFor(tile).keySet())
             {
@@ -1018,20 +956,13 @@ public class testTheAutoTabSaysWhyATrainWaits
 
     /**
      * Autonomy begun without the window being told, as a card sees it in the moment before its redraw: the run goes, the
-     * card does not.  A paused train (when one is given) is the reason the run will not move it.
+     * card does not.
      */
-    private static void startBehindTheCardsBack(Layout layout, Locomotive paused) throws Exception
+    private static void startBehindTheCardsBack() throws Exception
     {
-        if (paused != null) paused.setAutonomyPaused(true);
+        railway().runLocomotives();
 
-        layout.runLocomotives();
-
-        assertTrue(layout.isAutoRunning(), "precondition: autonomy did not start");
-    }
-
-    private static JButton startButton() throws Exception
-    {
-        return (JButton) Reflect.get(TrainControlUI.class, ui, "startAutonomy");
+        assertTrue(railway().isAutoRunning(), "precondition: autonomy did not start");
     }
 
     // ---------------------------------------------------------------- the Auto tab
@@ -1048,20 +979,13 @@ public class testTheAutoTabSaysWhyATrainWaits
      */
     private static AutonomyLocomotiveStatus redrawnUntil(Locomotive who, String second, boolean external) throws Exception
     {
-        SwingUtilities.invokeAndWait(() -> ui.repaintAutoLocList(external));
+        Components.run(() -> ui.repaintAutoLocList(external));
 
         assertTrue(Components.waitFor(() ->
         {
             AutonomyLocomotiveStatus card = card(who);
 
-            try
-            {
-                return card != null && second.equals(secondLine(card).getText());
-            }
-            catch (Exception e)
-            {
-                throw new IllegalStateException(e);
-            }
+            return card != null && second.equals(secondLine(card).getText());
         }, PATIENCE_MS), "the card of " + who.getName() + " never said \"" + second + "\"; it says \"" + saying(who) + "\"");
 
         // The text can come from a redraw asked for earlier, with this one still to land (OB-620)
@@ -1077,16 +1001,9 @@ public class testTheAutoTabSaysWhyATrainWaits
 
     private static String saying(Locomotive who)
     {
-        try
-        {
-            AutonomyLocomotiveStatus card = card(who);
+        AutonomyLocomotiveStatus card = card(who);
 
-            return card == null ? "(no card)" : secondLine(card).getText();
-        }
-        catch (Exception e)
-        {
-            return e.toString();
-        }
+        return card == null ? "(no card)" : secondLine(card).getText();
     }
 
     /** The train's card on the Auto tab as drawn now: the tab is rebuilt by a redraw, so it is looked for each time. */
@@ -1098,11 +1015,20 @@ public class testTheAutoTabSaysWhyATrainWaits
         return all.isEmpty() ? null : all.get(0);
     }
 
+    /** The mouse events a pointer on the line brings, in this one turn of the event thread. */
+    private static void tellTheLine(JLabel line, int clicks, int... events)
+    {
+        for (int id : events)
+        {
+            line.dispatchEvent(new MouseEvent(line, id, System.currentTimeMillis(), 0, 3, 3, clicks, false));
+        }
+    }
+
     /** Whether Swing is waiting to show a tooltip. */
     private static boolean theTooltipWaits()
     {
-        return Components.onTheEventThread(() -> ((javax.swing.Timer) Reflect.get(javax.swing.ToolTipManager.class,
-            javax.swing.ToolTipManager.sharedInstance(), "enterTimer")).isRunning());
+        return Components.onTheEventThread(() -> ((javax.swing.Timer) Reflect.get(ToolTipManager.class,
+            ToolTipManager.sharedInstance(), "enterTimer")).isRunning());
     }
 
     /** The card's second line exchanged for one that says the pointer is on it, on the tab brought to the front. */
@@ -1119,14 +1045,11 @@ public class testTheAutoTabSaysWhyATrainWaits
             }
         };
 
-        ((javax.swing.GroupLayout) card.getLayout()).replace(was, line);
+        ((GroupLayout) card.getLayout()).replace(was, line);
         Reflect.set(AutonomyLocomotiveStatus.class, card, "locDest", line);
-        Reflect.method(AutonomyLocomotiveStatus.class, "explainOnHover").invoke(card);
+        Reflect.call(AutonomyLocomotiveStatus.class, card, "explainOnHover");
 
-        for (java.awt.Component each = card; each.getParent() != null; each = each.getParent())
-        {
-            if (each.getParent() instanceof JTabbedPane) ((JTabbedPane) each.getParent()).setSelectedComponent(each);
-        }
+        Components.select(card);
 
         card.validate();
         assertNotNull(line.getMousePosition(), "precondition: the line is too short for the pointer: " + line.getBounds());
@@ -1135,8 +1058,21 @@ public class testTheAutoTabSaysWhyATrainWaits
     }
 
     /** The card's second line, the one the user hovers and clicks. */
-    private static JLabel secondLine(AutonomyLocomotiveStatus card) throws Exception
+    private static JLabel secondLine(AutonomyLocomotiveStatus card)
     {
-        return (JLabel) Reflect.get(AutonomyLocomotiveStatus.class, card, "locDest");
+        return part(card, "locDest");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> T part(AutonomyLocomotiveStatus card, String name)
+    {
+        try
+        {
+            return (T) Reflect.get(AutonomyLocomotiveStatus.class, card, name);
+        }
+        catch (ReflectiveOperationException missing)
+        {
+            throw new AssertionError(name + " is not on the card: " + missing, missing);
+        }
     }
 }
