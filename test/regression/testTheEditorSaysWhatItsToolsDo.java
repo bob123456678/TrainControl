@@ -190,12 +190,12 @@ public class testTheEditorSaysWhatItsToolsDo
     public void testWhyNotMovingFollowsTheRunningRailway() throws Exception
     {
         // A SANDBOX FIRST, so the model does not load the machine's own railway (OB-111).
-        LayoutSandbox sandbox = LayoutSandbox.open();
-
+        LayoutSandbox sandbox = null;
         MarklinControlStation model = null;
 
         try
         {
+            sandbox = LayoutSandbox.open();
             model = TestStation.simulated();
 
             Locomotive moved = model.newMM2Locomotive("FR-102 moved", 2301);
@@ -920,11 +920,12 @@ public class testTheEditorSaysWhatItsToolsDo
     /** A claim on the setup of the frozen copy, not of the railway he is operating (OB-111). */
     private static void onTheFrozenRailway(OnTheFrozenRailway claim) throws Exception
     {
-        LayoutSandbox sandbox = LayoutSandbox.open(Scenario.folderFor("live-snapshot"));
+        LayoutSandbox sandbox = null;
         MarklinControlStation model = null;
 
         try
         {
+            sandbox = LayoutSandbox.open(Scenario.folderFor("live-snapshot"));
             model = TestStation.simulated();
 
             List<LayoutDiagram> pages = LayoutSandbox.pagesIn(model, sandbox.getFolder());
