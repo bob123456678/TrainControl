@@ -1,20 +1,30 @@
 package regression;
 
-import support.ProgramConstants;
+import java.awt.Dimension;
 import java.awt.event.ActionEvent;
-import java.lang.reflect.Field;
-import java.lang.reflect.Method;
-import javax.swing.SwingUtilities;
-import org.traincontrol.base.Locomotive;
-import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.marklin.MarklinLocomotive;
-import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.util.I18n;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
+import javax.swing.JMenuItem;
+import javax.swing.JToolTip;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertTrue;
+import org.testng.annotations.AfterMethod;
+import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
+import org.traincontrol.base.Locomotive;
+import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.util.TooltipText;
+import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.marklin.MarklinLocomotive;
+import org.traincontrol.marklin.udp.CS2Message;
+import org.traincontrol.util.I18n;
+import support.Components;
 import support.Display;
-import support.Reflect;
+import support.LayoutSandbox;
+import support.MainWindow;
+import support.ProgramConstants;
+import support.SandboxedWindow;
+import support.TestStation;
 
 /**
  * The four arrow buttons do what their own tooltips say a Control or Alt click does.
@@ -22,8 +32,8 @@ import support.Reflect;
  * `ui.main.tooltip.switchDir` says "(+Control to force reverse)" and `incrSpeed` "(+Control to fine-tune, +Alt for 2x
  * increment)".  Driven at the listeners with events that carry the modifiers (`doClick()` cannot carry a mask, and a
  * `KeyEvent` would go to the key handler); the keyboard's own arms pass `null` for the plain case, so `null` is tested
- * too.  The window is built but not displayed, since `display()` takes the keyboard away from whatever the operator is
- * doing.
+ * too.  Each claim has its own window, built but not displayed, since `display()` takes the keyboard away from whatever
+ * the operator is doing.
  *
  * @author Adam
  */
@@ -38,36 +48,43 @@ public class testTheToolbarButtonsHonourTheirTooltips
      */
     private static final int SETTLE = 500;
 
-    /** A window, a model and a locomotive on the throttle. */
-    private static final class Started
+    private static final int STEP = ProgramConstants.integer(TrainControlUI.class, "SPEED_STEP");
+
+    private SandboxedWindow window;
+
+    private TrainControlUI ui;
+
+    /** On the throttle, and built rather than borrowed: the model's database is Adam's own. */
+    private MarklinLocomotive loc;
+
+    /** How many direction commands have been sent since it was last zeroed. */
+    private final AtomicInteger directions = new AtomicInteger();
+
+    @BeforeMethod
+    public void open() throws Exception
     {
-        support.LayoutSandbox sandbox;
+        Display.needed("the buttons are on the window");
 
-        MarklinControlStation model;
+        window = new SandboxedWindow();
+        window.hold(LayoutSandbox.open());
 
-        TrainControlUI ui;
+        MarklinControlStation model = TestStation.simulated();
 
-        MarklinLocomotive loc;
+        ui = window.openWindow(model);
+        loc = new MarklinLocomotive(model, 80, MarklinLocomotive.decoderType.MM2, "Tooltip Test Loc");
 
-        /** How many direction commands have been sent since it was last zeroed. */
-        final java.util.concurrent.atomic.AtomicInteger directions =
-            new java.util.concurrent.atomic.AtomicInteger();
-
-        void close() throws Exception
+        model.setSentMessageObserver(sent ->
         {
-            if (model != null) model.setSentMessageObserver(null);
+            if (sent.getCommand() != null && sent.getCommand() == CS2Message.CMD_LOCO_DIRECTION) directions.incrementAndGet();
+        });
 
-            if (ui != null)
-            {
-                final TrainControlUI window = ui;
+        assertEquals(loc.getSpeed(), 0, "precondition: a new locomotive is not at a stand");
+    }
 
-                SwingUtilities.invokeAndWait(() -> window.dispose());
-            }
-
-            if (model != null) model.stop();
-
-            if (sandbox != null) sandbox.close();
-        }
+    @AfterMethod(alwaysRun = true)
+    public void close() throws Exception
+    {
+        if (window != null) window.close();
     }
 
     /**
@@ -77,76 +94,58 @@ public class testTheToolbarButtonsHonourTheirTooltips
     @Test
     public void testControlOnADirectionButtonForcesThatDirection() throws Exception
     {
-        Started up = start();
+        loc.setDirection(Locomotive.locDirection.DIR_FORWARD);
 
-        try
-        {
-            up.loc.setDirection(Locomotive.locDirection.DIR_FORWARD);
+        press("LeftArrowLetterButtonPressed", ActionEvent.CTRL_MASK);
 
-            press(up, "LeftArrowLetterButtonPressed", ActionEvent.CTRL_MASK);
+        assertTrue(awaitDirection(false),
+            "Control plus the reverse button left the locomotive going forward; the tooltip on that"
+            + " button says it forces reverse");
 
-            assertTrue(awaitDirection(up.loc, false),
-                "Control plus the reverse button left the locomotive going forward; the tooltip on that"
-                + " button says it forces reverse");
+        // And again, with nothing to do: a toggle would send it forward here.  Waited for by the command, not by a
+        // clock, because the state it should leave (still reversed) is the one the press before it left.
+        directions.set(0);
 
-            // And again, with nothing to do: a toggle would send it forward here.  Waited for by the command, not by a
-            // clock, because the state it should leave (still reversed) is the one the press before it left.
-            up.directions.set(0);
+        press("LeftArrowLetterButtonPressed", ActionEvent.CTRL_MASK);
 
-            press(up, "LeftArrowLetterButtonPressed", ActionEvent.CTRL_MASK);
+        assertTrue(Components.waitFor(() -> directions.get() > 0, PATIENCE),
+            "Control plus the reverse button sent no direction command at all, so nothing here says"
+            + " whether it forces or toggles");
 
-            assertTrue(awaitACommand(up),
-                "Control plus the reverse button sent no direction command at all, so nothing here says"
-                + " whether it forces or toggles");
+        assertTrue(awaitDirection(false),
+            "Control plus the reverse button TOGGLED a locomotive that was already reversed; the"
+            + " tooltip says force, and a force is not a toggle");
 
-            assertTrue(awaitDirection(up.loc, false),
-                "Control plus the reverse button TOGGLED a locomotive that was already reversed; the"
-                + " tooltip says force, and a force is not a toggle");
+        press("RightArrowLetterButtonPressed", ActionEvent.CTRL_MASK);
 
-            press(up, "RightArrowLetterButtonPressed", ActionEvent.CTRL_MASK);
+        assertTrue(awaitDirection(true),
+            "Control plus the forward button did not send the locomotive forward");
 
-            assertTrue(awaitDirection(up.loc, true),
-                "Control plus the forward button did not send the locomotive forward");
+        press("RightArrowLetterButtonPressed", ActionEvent.CTRL_MASK);
 
-            press(up, "RightArrowLetterButtonPressed", ActionEvent.CTRL_MASK);
-
-            assertTrue(awaitDirection(up.loc, true),
-                "Control plus the forward button toggled a locomotive that was already going forward");
-        }
-        finally
-        {
-            up.close();
-        }
+        assertTrue(awaitDirection(true),
+            "Control plus the forward button toggled a locomotive that was already going forward");
     }
 
     /** A plain click on either direction button still toggles, as it always has. */
     @Test
     public void testAPlainClickOnADirectionButtonStillToggles() throws Exception
     {
-        Started up = start();
+        loc.setDirection(Locomotive.locDirection.DIR_FORWARD);
 
-        try
-        {
-            up.loc.setDirection(Locomotive.locDirection.DIR_FORWARD);
+        press("LeftArrowLetterButtonPressed", 0);
 
-            press(up, "LeftArrowLetterButtonPressed", 0);
+        assertTrue(awaitDirection(false), "a plain click no longer toggles the direction");
 
-            assertTrue(awaitDirection(up.loc, false), "a plain click no longer toggles the direction");
+        press("LeftArrowLetterButtonPressed", 0);
 
-            press(up, "LeftArrowLetterButtonPressed", 0);
+        assertTrue(awaitDirection(true), "a plain click no longer toggles the direction back");
 
-            assertTrue(awaitDirection(up.loc, true), "a plain click no longer toggles the direction back");
+        // And the keyboard's own call, which hands over no event at all.
+        press("RightArrowLetterButtonPressed", null);
 
-            // And the keyboard's own call, which hands over no event at all.
-            press(up, "RightArrowLetterButtonPressed", null);
-
-            assertTrue(awaitDirection(up.loc, false),
-                "the keyboard's plain arrow, which calls this with a null event, stopped toggling");
-        }
-        finally
-        {
-            up.close();
-        }
+        assertTrue(awaitDirection(false),
+            "the keyboard's plain arrow, which calls this with a null event, stopped toggling");
     }
 
     /**
@@ -156,128 +155,76 @@ public class testTheToolbarButtonsHonourTheirTooltips
     @Test
     public void testTheSpeedButtonsReadAltAndControl() throws Exception
     {
-        Started up = start();
+        assertTrue(awaitSpeed(0), "precondition: the locomotive did not start at a stand");
 
-        try
-        {
-            assertTrue(awaitSpeed(up.loc, 0), "precondition: the locomotive did not start at a stand");
+        press("UpArrowLetterButtonPressed", ActionEvent.ALT_MASK);
 
-            press(up, "UpArrowLetterButtonPressed", ActionEvent.ALT_MASK);
+        assertTrue(awaitSpeed(STEP * 2),
+            "Alt plus Increase Speed moved " + loc.getSpeed() + " instead of " + STEP * 2 + "; the tooltip on that button promises a 2x"
+            + " increment, and the keyboard's Alt+Up has always given one");
 
-            assertTrue(awaitSpeed(up.loc, ProgramConstants.integer(TrainControlUI.class, "SPEED_STEP") * 2),
-                "Alt plus Increase Speed moved " + up.loc.getSpeed() + " instead of "
-                + (ProgramConstants.integer(TrainControlUI.class, "SPEED_STEP") * 2) + "; the tooltip on that button promises a 2x"
-                + " increment, and the keyboard's Alt+Up has always given one");
+        press("DownArrowLetterButtonPressed", ActionEvent.CTRL_MASK);
 
-            press(up, "DownArrowLetterButtonPressed", ActionEvent.CTRL_MASK);
+        assertTrue(awaitSpeed(STEP * 2 - 1),
+            "Control plus Decrease Speed moved to " + loc.getSpeed() + " rather than one step"
+            + " down; the tooltip promises fine-tuning");
 
-            assertTrue(awaitSpeed(up.loc, ProgramConstants.integer(TrainControlUI.class, "SPEED_STEP") * 2 - 1),
-                "Control plus Decrease Speed moved to " + up.loc.getSpeed() + " rather than one step"
-                + " down; the tooltip promises fine-tuning");
+        press("UpArrowLetterButtonPressed", ActionEvent.CTRL_MASK);
 
-            press(up, "UpArrowLetterButtonPressed", ActionEvent.CTRL_MASK);
+        assertTrue(awaitSpeed(STEP * 2),
+            "Control plus Increase Speed did not move by one");
 
-            assertTrue(awaitSpeed(up.loc, ProgramConstants.integer(TrainControlUI.class, "SPEED_STEP") * 2),
-                "Control plus Increase Speed did not move by one");
+        press("DownArrowLetterButtonPressed", ActionEvent.ALT_MASK);
 
-            press(up, "DownArrowLetterButtonPressed", ActionEvent.ALT_MASK);
-
-            assertTrue(awaitSpeed(up.loc, 0), "Alt plus Decrease Speed did not take two steps off");
-        }
-        finally
-        {
-            up.close();
-        }
+        assertTrue(awaitSpeed(0), "Alt plus Decrease Speed did not take two steps off");
     }
 
     /** A plain click, and the keyboard's null event, still move one ordinary step. */
     @Test
     public void testAPlainClickOnASpeedButtonStillMovesOneStep() throws Exception
     {
-        Started up = start();
+        press("UpArrowLetterButtonPressed", 0);
 
-        try
-        {
-            press(up, "UpArrowLetterButtonPressed", 0);
+        assertTrue(awaitSpeed(STEP),
+            "a plain click on Increase Speed no longer moves one step");
 
-            assertTrue(awaitSpeed(up.loc, ProgramConstants.integer(TrainControlUI.class, "SPEED_STEP")),
-                "a plain click on Increase Speed no longer moves one step");
+        press("DownArrowLetterButtonPressed", null);
 
-            press(up, "DownArrowLetterButtonPressed", null);
-
-            assertTrue(awaitSpeed(up.loc, 0),
-                "the keyboard's plain Down, which calls this with a null event, no longer moves one step");
-        }
-        finally
-        {
-            up.close();
-        }
+        assertTrue(awaitSpeed(0),
+            "the keyboard's plain Down, which calls this with a null event, no longer moves one step");
     }
 
     /** Presses one of the four buttons with the given modifier mask, or null for the keyboard's own plain call. */
-    private static void press(Started up, String listener, Integer modifiers) throws Exception
+    private void press(String button, Integer modifiers)
     {
-        final Method door = Reflect.method(TrainControlUI.class, listener, ActionEvent.class);
-
-        final Field active = Reflect.field(TrainControlUI.class, "activeLoc");
-
         final ActionEvent event = modifiers == null ? null
-            : new ActionEvent(up.ui, ActionEvent.ACTION_PERFORMED, "pressed", modifiers);
+            : new ActionEvent(ui, ActionEvent.ACTION_PERFORMED, "pressed", modifiers);
 
-        final TrainControlUI ui = up.ui;
-        final MarklinLocomotive loc = up.loc;
-
-        support.Components.run(() ->
+        // The throttle is set in the same turn as the press: start-up puts the locomotive it remembers back on the
+        // throttle some time after the window is wired
+        Components.run(() ->
         {
-            // The throttle is set in the same runnable as the press: start-up puts the locomotive it remembers back
-            // on the throttle on the event thread some time after `setViewListener` returns.
-            active.set(ui, loc);
-
-            door.invoke(ui, event);
+            MainWindow.setActiveLocomotive(ui, loc);
+            MainWindow.call(ui, button, event);
         });
     }
 
-    /** Waits until a direction command has actually been sent. */
-    private static boolean awaitACommand(Started up) throws Exception
+    private boolean awaitSpeed(int speed) throws Exception
     {
-        for (int waited = 0; waited < PATIENCE; waited += 25)
-        {
-            if (up.directions.get() > 0) return true;
-
-            Thread.sleep(25);
-        }
-
-        return false;
+        return awaitOnceStarted(() -> loc.getSpeed() == speed);
     }
 
-    /** Waits for the locomotive to reach a speed; every one of these doors works on its own thread. */
-    private static boolean awaitSpeed(MarklinLocomotive loc, int speed) throws Exception
+    private boolean awaitDirection(boolean forward) throws Exception
+    {
+        return awaitOnceStarted(() -> loc.goingForward() == forward);
+    }
+
+    /** Waits for what the locomotive says, once the thread the press started has had its time to run. */
+    private static boolean awaitOnceStarted(BooleanSupplier says) throws Exception
     {
         Thread.sleep(SETTLE);
 
-        for (int waited = 0; waited < PATIENCE; waited += 50)
-        {
-            if (loc.getSpeed() == speed) return true;
-
-            Thread.sleep(50);
-        }
-
-        return false;
-    }
-
-    /** Waits for the locomotive to face a direction. */
-    private static boolean awaitDirection(MarklinLocomotive loc, boolean forward) throws Exception
-    {
-        Thread.sleep(SETTLE);
-
-        for (int waited = 0; waited < PATIENCE; waited += 50)
-        {
-            if (loc.goingForward() == forward) return true;
-
-            Thread.sleep(50);
-        }
-
-        return false;
+        return Components.waitFor(says, PATIENCE);
     }
 
     /**
@@ -287,95 +234,36 @@ public class testTheToolbarButtonsHonourTheirTooltips
     @Test
     public void testAShortLayoutTooltipIsAsWideAsItsText() throws Exception
     {
-        Display.needed("a tooltip is drawn on a window");
+        // The item shown: the Manage Pages menu behind it is hidden
+        JMenuItem create = ui.layoutMenus().managePagesItem();
 
-        Started up = start();
+        assertTrue(create != null && create.getText().equals(I18n.t("ui.main.toolbar.managePages")),
+            "precondition: the item found is not Manage Pages");
 
-        try
-        {
-            // The item shown: the Manage Pages menu behind it is hidden
-            javax.swing.JMenuItem create = up.ui.layoutMenus().managePagesItem();
+        String sentence = I18n.t("ui.main.toolbar.tooltip.modifyLayout");
 
-            assertTrue(create != null && create.getText().equals(I18n.t("ui.main.toolbar.managePages")),
-                "precondition: the item found is not Manage Pages");
+        assertEquals(tooltipSize(create.getToolTipText()).width, tooltipSize(sentence).width,
+            "the tooltip on Manage Pages is drawn " + tooltipSize(create.getToolTipText()).width
+            + "px wide for a sentence that is " + tooltipSize(sentence).width + "px on one line, so the"
+            + " box has room to spare at its end: " + create.getToolTipText());
 
-            String sentence = I18n.t("ui.main.toolbar.tooltip.modifyLayout");
+        // The other side: a long one still wraps, so it is taller than one line.
+        String long1 = "Creates a blank track diagram that you can edit visually, with every track, signal and"
+            + " switch placed where you put it and nothing else.";
 
-            assertEquals(tooltipSize(create.getToolTipText()).width, tooltipSize(sentence).width,
-                "the tooltip on Manage Pages is drawn " + tooltipSize(create.getToolTipText()).width
-                + "px wide for a sentence that is " + tooltipSize(sentence).width + "px on one line, so the"
-                + " box has room to spare at its end: " + create.getToolTipText());
+        String wrapped = TooltipText.wrappedIfLong(long1);
 
-            // The other side: a long one still wraps, so it is taller than one line.
-            String long1 = "Creates a blank track diagram that you can edit visually, with every track, signal and"
-                + " switch placed where you put it and nothing else.";
-
-            String wrapped = org.traincontrol.gui.util.TooltipText.wrappedIfLong(long1);
-
-            assertTrue(tooltipSize(wrapped).height > tooltipSize(long1).height,
-                "a long tooltip did not wrap at all, so it runs off the edge of the display: " + wrapped);
-        }
-        finally
-        {
-            up.close();
-        }
+        assertTrue(tooltipSize(wrapped).height > tooltipSize(long1).height,
+            "a long tooltip did not wrap at all, so it runs off the edge of the display: " + wrapped);
     }
 
     /** The size Swing lays a tooltip with this text out at. */
-    private static java.awt.Dimension tooltipSize(String text)
+    private static Dimension tooltipSize(String text)
     {
-        javax.swing.JToolTip tip = new javax.swing.JToolTip();
+        JToolTip tip = new JToolTip();
 
         tip.setTipText(text);
 
         return tip.getPreferredSize();
-    }
-
-    /**
-     * Sandbox, model, window, and a locomotive on the throttle.  The locomotive is built rather than borrowed: the
-     * model's database is Adam's own.
-     */
-    private static Started start() throws Exception
-    {
-        Started up = new Started();
-
-        try
-        {
-            up.sandbox = support.LayoutSandbox.open();
-
-            up.model = support.TestStation.simulated();
-
-            final MarklinControlStation model = up.model;
-            final TrainControlUI[] made = new TrainControlUI[1];
-
-            SwingUtilities.invokeAndWait(() -> made[0] = new TrainControlUI());
-            support.SandboxedWindow.wire(made[0], model);
-
-            up.ui = made[0];
-
-            up.loc = new MarklinLocomotive(up.model, 80, MarklinLocomotive.decoderType.MM2,
-                "Tooltip Test Loc");
-
-            final Started counting = up;
-
-            up.model.setSentMessageObserver(m ->
-            {
-                if (m.getCommand() != null
-                    && m.getCommand() == org.traincontrol.marklin.udp.CS2Message.CMD_LOCO_DIRECTION)
-                {
-                    counting.directions.incrementAndGet();
-                }
-            });
-
-            assertEquals(up.loc.getSpeed(), 0, "precondition: a new locomotive is not at a stand");
-
-            return up;
-        }
-        catch (Exception | Error e)
-        {
-            up.close();
-
-            throw e;
-        }
     }
 }
