@@ -1,15 +1,17 @@
 package ui;
 
+import javax.swing.Icon;
+import javax.swing.JButton;
 import javax.swing.SwingUtilities;
+import javax.swing.Timer;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
-import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.marklin.MarklinControlStation;
-import support.Reflect;
-import support.Settle;
+import support.Components;
+import support.MainWindow;
+import support.Questions;
 import static support.Settle.until;
 
 /**
@@ -35,15 +37,15 @@ public class testReturnHomeShowsItIsWorking extends support.FrozenWindowTest
         // import-door claims.
         settleTheTiles();
 
-        Settle.until(() -> model.hasAutoLayout(), 30000);
+        until(() -> model.hasAutoLayout(), 30000);
 
-        support.Components.drain(4);
+        Components.drain(4);
     }
 
     @AfterClass(alwaysRun = true)
     public void closeWhatIsAsked() throws Exception
     {
-        closeDialogs();
+        Questions.closeAll();
     }
 
     /** The mark is on the button while the plan is held up, and gone once the plan has an answer. */
@@ -55,23 +57,23 @@ public class testReturnHomeShowsItIsWorking extends support.FrozenWindowTest
 
         final Layout layout = model.getAutoLayout();
 
-        powerOn();
+        MainWindow.power(ui, model, true);
 
         assertTrue(model.getPowerState(), "precondition: the power is off, so Return Home refuses before planning");
 
-        assertTrue(!Reflect.<Boolean>call(TrainControlUI.class, ui, "isReturnHomeShowingWork"), "precondition: the button was already turning before it was pressed");
+        assertTrue(!theButtonTurns(), "precondition: the button was already turning before it was pressed");
 
         synchronized (layout)
         {
             SwingUtilities.invokeLater(() -> ui.requestReturnToHome());
 
-            assertTrue(until(() -> Reflect.<Boolean>call(TrainControlUI.class, ui, "isReturnHomeShowingWork"), 10000),
+            assertTrue(until(() -> theButtonTurns(), 10000),
                 "Return Home was pressed and its plan is still being worked out - this test holds the"
                 + " railway the plan must read - and the button shows nothing. Adam, FR-077: \"there needs"
                 + " to be a spinner on the return home button while it is calculating\"");
         }
 
-        assertTrue(until(() -> !Reflect.<Boolean>call(TrainControlUI.class, ui, "isReturnHomeShowingWork"), 60000),
+        assertTrue(until(() -> !theButtonTurns(), 60000),
             "the plan was released and the button is still turning a minute later, so the mark outlives"
             + " the calculation it was put up for");
     }
@@ -84,23 +86,11 @@ public class testReturnHomeShowsItIsWorking extends support.FrozenWindowTest
     @Test(dependsOnMethods = "testTheButtonTurnsWhileThePlanIsWorkedOut")
     public void testTheGrayedButtonTurnsToo() throws Exception
     {
-        java.lang.reflect.Field button = TrainControlUI.class.getDeclaredField("returnHomeButton");
+        final Icon[] turning = iconsOnceTheMarkIs(true);
+        final Icon[] still = iconsOnceTheMarkIs(false);
 
-        button.setAccessible(true);
-
-        final javax.swing.JButton returnHome = (javax.swing.JButton) button.get(ui);
-        final javax.swing.Icon[][] icons = new javax.swing.Icon[2][];
-
-        SwingUtilities.invokeAndWait(() ->
-        {
-            ui.showReturnHomeWorking(true);
-            icons[0] = new javax.swing.Icon[] {returnHome.getIcon(), returnHome.getDisabledIcon()};
-            ui.showReturnHomeWorking(false);
-            icons[1] = new javax.swing.Icon[] {returnHome.getIcon(), returnHome.getDisabledIcon()};
-        });
-
-        assertTrue(icons[0][0] != null && icons[0][0] == icons[0][1], "the grayed button does not show the turning mark");
-        assertTrue(icons[1][0] == null && icons[1][1] == null, "the mark, or its grayed drawing, is still on the button");
+        assertTrue(turning[0] != null && turning[0] == turning[1], "the grayed button does not show the turning mark");
+        assertTrue(still[0] == null && still[1] == null, "the mark, or its grayed drawing, is still on the button");
     }
 
     /**
@@ -112,52 +102,37 @@ public class testReturnHomeShowsItIsWorking extends support.FrozenWindowTest
     @Test(dependsOnMethods = "testTheGrayedButtonTurnsToo", alwaysRun = true)
     public void testTheMarkStopsWithItsWindow() throws Exception
     {
-        java.lang.reflect.Field spinner = TrainControlUI.class.getDeclaredField("returnHomeSpinner");
-
-        spinner.setAccessible(true);
-
-        final javax.swing.Timer[] timer = {null};
-
-        support.Components.run(() ->
+        final Timer timer = Components.onTheEventThread(() ->
         {
             ui.showReturnHomeWorking(true);
-            timer[0] = (javax.swing.Timer) spinner.get(ui);
+
+            return MainWindow.part(ui, "returnHomeSpinner");
         });
 
-        assertTrue(timer[0] != null && timer[0].isRunning(), "precondition: the mark did not start turning");
+        assertTrue(timer != null && timer.isRunning(), "precondition: the mark did not start turning");
 
-        SwingUtilities.invokeAndWait(() -> ui.dispose());
+        Components.run(() -> ui.dispose());
 
-        assertTrue(until(() -> !timer[0].isRunning(), 2000),
+        assertTrue(until(() -> !timer.isRunning(), 2000),
             "the window was closed with Return Home's mark turning and its timer is still running, repainting a"
             + " button nobody can see");
     }
 
-    private static void powerOn() throws Exception
+    private static boolean theButtonTurns()
     {
-        try
-        {
-            model.go();
-        }
-        catch (RuntimeException ignored)
-        {
-            // Simulated: the command has nowhere to go.  The state is set below either way.
-        }
-
-        if (!model.getPowerState())
-        {
-            Reflect.set(MarklinControlStation.class, model, "powerState", true);
-        }
+        return MainWindow.call(ui, "isReturnHomeShowingWork");
     }
 
-    private static void closeDialogs() throws Exception
+    /** Puts the mark on the button or takes it off, and gives the button's icon and its grayed one. */
+    private static Icon[] iconsOnceTheMarkIs(boolean on)
     {
-        SwingUtilities.invokeAndWait(() ->
+        final JButton returnHome = MainWindow.part(ui, "returnHomeButton");
+
+        return Components.onTheEventThread(() ->
         {
-            for (java.awt.Window window : java.awt.Window.getWindows())
-            {
-                if (window instanceof javax.swing.JDialog && window.isShowing()) window.dispose();
-            }
+            ui.showReturnHomeWorking(on);
+
+            return new Icon[] {returnHome.getIcon(), returnHome.getDisabledIcon()};
         });
     }
 }
