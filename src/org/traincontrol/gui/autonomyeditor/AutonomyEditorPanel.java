@@ -1903,18 +1903,19 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
             return;
         }
 
-        List<String> names = new ArrayList<>();
+        // By the name listed, which is made up for a station without one
+        Map<String, TileKey> stations = new java.util.TreeMap<>();
 
         if (session.getReducer() != null)
         {
             for (GraphReducer.ReducedPoint point
                 : session.getReducer().getPoints().values())
             {
-                if (point.isStation() && point.getName() != null) names.add(point.getName());
+                if (point.isStation() && point.getName() != null) stations.put(point.getName(), point.getTile());
             }
         }
 
-        Collections.sort(names);
+        List<String> names = new ArrayList<>(stations.keySet());
 
         if (names.isEmpty())
         {
@@ -1952,7 +1953,7 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
             return;
         }
 
-        applyCaption(tile, session.stations().tileForPointName((String) choice.getSelectedItem()));
+        applyCaption(tile, stations.get(choice.getSelectedItem()));
     }
 
     /** Shows a station's name on a square, or stops, and says so; the caption is the setup's, not the layout file's. */
@@ -4109,10 +4110,10 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         if (testButton != null) testButton.setEnabled(!ignored);
         if (whyButton != null) whyButton.setEnabled(!ignored);
         if (oneWayButton != null) oneWayButton.setEnabled(!ignored);
-        if (pickButton != null) pickButton.setEnabled(!ignored);
 
-        // An armed one is put down here (OB-235), not through cancelPendingGesture, which refreshes.
-        if (ignored && tool != Tool.NONE)
+        // An armed one is put down here (OB-235), not through cancelPendingGesture, which refreshes; Mass Edit goes on
+        // for stations picked on other pages.
+        if (ignored && tool != Tool.NONE && stationPicks.stream().allMatch(this::onThisPage))
         {
             for (JToggleButton each : toolButtons) each.setSelected(false);
 
@@ -4120,6 +4121,8 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
             clearGesture();
             backToEditing();
         }
+
+        if (pickButton != null) pickButton.setEnabled(!ignored || tool == Tool.STATIONS);
 
         // Findings over the whole layout, as a load refuses on any problem; the count adds errors and warnings only.
         Map<AutonomyChecks.Severity, List<Object[]>> sorted =
