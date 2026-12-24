@@ -56,7 +56,7 @@ for path in staged:
         n = orphans(staged_text(path).decode('utf-8', 'replace'))
         if n:
             problems.append('%s has %d javadoc%s straight above another, documenting nothing' % (path, n, 's' * (n > 1)))
-    elif path.lower() in ('readme.md', 'automation.md'):
+    elif path.lower() in ('readme.md', 'automation.md', 'changelog.md', 'docs/keyboard.md'):
         # Added lines only, so a line already there is never judged
         for line in git('diff', '--cached', '-U0', '--', path).splitlines():
             if line.startswith('+') and not line.startswith('+++') and dashed(line[1:]):
