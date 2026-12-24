@@ -115,6 +115,14 @@ final class EditorClicks
                 return;
             }
 
+            if (panel.session.getGraph().findUndirectedPath(from, tile) == null)
+            {
+                panel.say(panel.hint, I18n.t("autosetup.ui.oneWayNoPath"));
+
+                panel.refresh();
+                return;
+            }
+
             // Which way, asked (OB-006): two squares name a run, not a direction; named by the squares on screen.
             String there = I18n.f("autosetup.ui.oneWayLeaving",
                 panel.describeTile(from), panel.describeTile(tile));
@@ -143,16 +151,14 @@ final class EditorClicks
                 ? panel.session.directions().setOneWayRun(from, tile)
                 : panel.session.directions().setOneWayRun(tile, from);
 
-            panel.say(panel.hint, changed < 0 ? I18n.t("autosetup.ui.oneWayNoPath")
-                : I18n.f("autosetup.ui.oneWayDone", changed));
-
-            if (changed >= 0) showRestrictionsIfHidden();
+            showRestrictionsIfHidden();
 
             // The arrows, not the diagram (OB-185): redrawing every label would flicker per click.
-            if (changed >= 0) panel.annotationsChanged();
+            panel.annotationsChanged();
 
             // Armed for the next: a yard is several runs.
-            if (changed >= 0 && panel.tool == AutonomyEditorPanel.Tool.ONE_WAY) panel.say(panel.hint, I18n.f("autosetup.ui.oneWayDoneAgain", changed));
+            panel.say(panel.hint, I18n.f(panel.tool == AutonomyEditorPanel.Tool.ONE_WAY ? "autosetup.ui.oneWayDoneAgain"
+                : "autosetup.ui.oneWayDone", changed));
 
             panel.refresh();
             return;

@@ -1060,6 +1060,29 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
         assertEquals(strip(), I18n.t("autosetup.ui.hintClickToCycle"));
     }
 
+    /**
+     * One-Way Run to a square no track leads to says so without asking which way, and waits for another pair.
+     *
+     * MUTATION: look for the track once the question is answered, and this fails.
+     */
+    @Test
+    public void testOneWayRunWithNoTrackBetweenAsksNothing() throws Exception
+    {
+        Components.press((AbstractButton) support.Reflect.get(AutonomyEditorPanel.class, panel(), "oneWayButton"));
+
+        try (Answering answering = Answering.start(message -> Answering.pressAt(2)))
+        {
+            SwingUtilities.invokeLater(() -> panel().tileClicked(new TileKey(PAGE, 3, 1), null, false));
+            SwingUtilities.invokeLater(() -> panel().tileClicked(new TileKey(PAGE, 5, 0), null, false));
+            Components.settle();
+
+            assertEquals(answering.asked(), new ArrayList<String>());
+        }
+
+        assertEquals(strip(), I18n.t("autosetup.ui.oneWayNoPath"));
+        assertEquals(panel().getTool(), AutonomyEditorPanel.Tool.ONE_WAY, "One-Way Run was put down");
+    }
+
     private org.traincontrol.base.LayoutDiagramComponent componentAt(TileKey square)
     {
         return model.getLayout(PAGE).getComponent(square.getX(), square.getY());
