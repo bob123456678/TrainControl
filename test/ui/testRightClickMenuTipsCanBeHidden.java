@@ -1,31 +1,61 @@
 package ui;
 
 import java.awt.Component;
+import java.awt.Point;
+import java.awt.Toolkit;
+import java.awt.Window;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseAdapter;
+import java.awt.event.MouseEvent;
+import java.awt.event.WindowEvent;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.function.BooleanSupplier;
 import java.util.regex.Pattern;
 import javax.swing.AbstractButton;
+import javax.swing.JButton;
+import javax.swing.JFrame;
 import javax.swing.JMenu;
+import javax.swing.JMenuBar;
 import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
+import javax.swing.JToolTip;
+import javax.swing.KeyStroke;
+import javax.swing.MenuElement;
+import javax.swing.MenuSelectionManager;
 import javax.swing.SwingUtilities;
 import javax.swing.ToolTipManager;
-import static org.testng.Assert.*;
+import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertNull;
+import static org.testng.Assert.assertSame;
+import static org.testng.Assert.assertTrue;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.TileGraph.TileKey;
-import org.traincontrol.gui.layout.LayoutLabel;
-import org.traincontrol.gui.layout.LayoutPopupWindow;
 import org.traincontrol.gui.HoverTooltips;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.layout.LayoutLabel;
+import org.traincontrol.gui.layout.LayoutPopupWindow;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.util.ControlHints;
+import org.traincontrol.gui.widgets.ApplicationLook;
 import org.traincontrol.util.I18n;
+import org.traincontrol.util.Preference;
 import support.Components;
 import support.EditorWindow;
+import support.Keys;
 import support.MainWindow;
 import support.Menus;
 import support.Mouse;
@@ -48,11 +78,18 @@ public class testRightClickMenuTipsCanBeHidden
 
     private static final Pattern HOTKEY = Pattern.compile("(?:(?:Control|Alt)[+-]\\w+|Delete)");
 
+    private static final KeyStroke CONTROL_W = KeyStroke.getKeyStroke(KeyEvent.VK_W, InputEvent.CTRL_DOWN_MASK);
+
     private static Railway railway;
     private static TrainControlUI ui;
     private static LayoutPopupWindow page;
     private static TileKey mainB;
     private static String wasStored;
+    private static int tooltipDelay;
+    private static boolean lastEditorWasAutonomy;
+
+    /** A window with a menu of the claim's own, or null. */
+    private static JFrame standIn;
 
     @BeforeClass
     public static void setUpClass() throws Exception
@@ -60,7 +97,6 @@ public class testRightClickMenuTipsCanBeHidden
         OwnClipboard.take();
 
         railway = Railway.open("live-snapshot");
-
         ui = railway.ui;
 
         Components.settle();
@@ -70,8 +106,12 @@ public class testRightClickMenuTipsCanBeHidden
         MainWindow.showThePageOf(ui, mainB);
 
         page = PageWindow.open(ui);
-
         wasStored = TrainControlUI.getPrefs().get(HoverTooltips.PREF, null);
+        tooltipDelay = ToolTipManager.sharedInstance().getInitialDelay();
+        lastEditorWasAutonomy = TrainControlUI.getPrefs().getBoolean(Preference.EDIT_OPENS_AUTONOMY.key, false);
+
+        // Manage Pages opens the track editor, whatever editor the run opened last
+        TrainControlUI.getPrefs().putBoolean(Preference.EDIT_OPENS_AUTONOMY.key, false);
     }
 
     @AfterClass(alwaysRun = true)
@@ -79,41 +119,53 @@ public class testRightClickMenuTipsCanBeHidden
     {
         try
         {
-            putBack();
-
-            EditorWindow.closeAll();
-
             PageWindow.close(page);
 
-            if (ui != null) SwingUtilities.invokeAndWait(ui::dispose);
-
-            if (railway != null) railway.model.stop();
+            if (railway != null) railway.close();
         }
         finally
         {
-            if (railway != null) railway.sandbox.close();
+            TrainControlUI.getPrefs().putBoolean(Preference.EDIT_OPENS_AUTONOMY.key, lastEditorWasAutonomy);
 
             OwnClipboard.giveBack();
         }
     }
 
+    /** What a claim opened is closed and the setting, its checkbox and the tooltips' delay are as they were. */
     @AfterMethod(alwaysRun = true)
-    public void closeMenus()
+    public void putItBack()
     {
+        if (page == null) return;
+
         Mouse.closeMenus();
 
-        putBack();
-    }
+        if (standIn != null) Components.run(standIn::dispose);
 
-    private static void putBack()
-    {
+        standIn = null;
+
+        closeEditors();
+        ToolTipManager.sharedInstance().setInitialDelay(tooltipDelay);
+        tick(false);
+
         if (wasStored == null) TrainControlUI.getPrefs().remove(HoverTooltips.PREF);
         else TrainControlUI.getPrefs().put(HoverTooltips.PREF, wasStored);
     }
 
+    /** The setting alone, without its checkbox. */
     private static void hide(boolean on)
     {
         TrainControlUI.getPrefs().putBoolean(HoverTooltips.PREF, on);
+    }
+
+    /** The setting through its checkbox in Preferences. */
+    private static void tick(boolean on)
+    {
+        if (checkbox().isSelected() != on) Components.run(checkbox()::doClick);
+    }
+
+    private static AbstractButton checkbox()
+    {
+        return Components.withText(ui, I18n.t("ui.main.toolbar.hideRightClickTips"));
     }
 
     // ------------------------------------------------------------------------------------------ the menus
@@ -123,73 +175,110 @@ public class testRightClickMenuTipsCanBeHidden
     /** The doors that need no editor: an open editor changes what the diagram menus offer. */
     private static final Door[] DIAGRAM_AND_BUTTON = {Door.LOC_BUTTON, Door.MAIN_DIAGRAM, Door.PAGE_DIAGRAM};
 
-    /** Right-clicks a door as a user does and answers every item's tooltip by its text, then closes the menu. */
-    private static Map<String, String> tipsOn(Door door) throws Exception
+    /** What the items of an open menu and its submenus showed, by their text. */
+    private static final class Shown
     {
-        Component target;
+        /** Each item's tooltip, null for none. */
+        final Map<String, String> tips = new LinkedHashMap<>();
 
-        switch (door)
+        /** The items that were grayed: they keep their tips, which say why. */
+        final Set<String> grayed = new HashSet<>();
+
+        /** The keys at the items' right: ticked, the setting hides them (FR-199). */
+        final Map<String, KeyStroke> keys = new HashMap<>();
+
+        void add(String name, JMenuItem item, String tip)
         {
-            case LOC_BUTTON:
-                target = support.MainWindow.key(ui, java.awt.event.KeyEvent.VK_A);
+            tips.put(name, tip);
 
-                Components.select(target);
-                break;
-
-            case MAIN_DIAGRAM:
-                Components.select((Component) MainWindow.part(ui, "LayoutList"));
-
-                target = MainWindow.awaitTileIn(ui, ui, mainB);
-                break;
-
-            case PAGE_DIAGRAM:
-                target = MainWindow.awaitTileIn(ui, page, mainB);
-                break;
-
-            default:
-                target = anEditorTile();
-                break;
+            if (!item.isEnabled()) grayed.add(name);
+            if (item.getAccelerator() != null) keys.put(name, item.getAccelerator());
         }
 
-        assertNotNull(target, "precondition: nothing to right-click for " + door);
-
-        JPopupMenu menu = Mouse.rightClick(target, PATIENCE_MS);
-
-        assertNotNull(menu, "a right-click for " + door + " opened no menu");
-
-        Map<String, String> tips = tipsOf(menu);
-
-        Mouse.closeMenus();
-
-        Components.settle();
-
-        return tips;
+        /** Whether an item shows a tooltip that says more than a key. */
+        boolean hasASentence()
+        {
+            return tips.values().stream().anyMatch(tip -> tip != null && !isHotkey(tip));
+        }
     }
 
-    /** The items the last read found grayed: they keep their tips, which say why. */
-    private static final java.util.Set<String> grayed = new java.util.HashSet<>();
+    private static boolean isHotkey(String tip)
+    {
+        return tip != null && HOTKEY.matcher(tip).matches();
+    }
 
-    /** The keys the last read found shown on the items' right, by item: ticked, the setting hides them (FR-199). */
-    private static final Map<String, javax.swing.KeyStroke> shownKeys = new java.util.HashMap<>();
+    /** What a menu's items show, asked of the items. */
+    private static Shown read(JPopupMenu menu)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            Shown read = new Shown();
 
-    private static void collect(Component[] items, Map<String, String> into)
+            read(menu.getComponents(), read);
+
+            return read;
+        });
+    }
+
+    private static void read(Component[] items, Shown into)
     {
         for (Component each : items)
         {
-            if (!(each instanceof JMenuItem)) continue;
+            if (each instanceof JMenuItem) into.add(((JMenuItem) each).getText(), (JMenuItem) each,
+                ((JMenuItem) each).getToolTipText());
 
-            JMenuItem item = (JMenuItem) each;
-
-            into.put(item.getText(), item.getToolTipText());
-
-            if (!item.isEnabled()) grayed.add(item.getText());
-
-            if (item.getAccelerator() != null) shownKeys.put(item.getText(), item.getAccelerator());
-
-            if (item instanceof JMenu) collect(((JMenu) item).getMenuComponents(), into);
+            if (each instanceof JMenu) read(((JMenu) each).getMenuComponents(), into);
         }
     }
 
+    /** Right-clicks a door as a user does, reads the menu, and closes it. */
+    private static Shown menuOf(Door door) throws Exception
+    {
+        JPopupMenu menu = rightClicked(targetOf(door), door.toString());
+        Shown shown = read(menu);
+
+        Mouse.closeMenus();
+        Components.settle();
+
+        return shown;
+    }
+
+    private static Component targetOf(Door door) throws Exception
+    {
+        switch (door)
+        {
+            case LOC_BUTTON:
+                JButton key = MainWindow.key(ui, KeyEvent.VK_A);
+
+                Components.select(key);
+
+                return key;
+
+            case MAIN_DIAGRAM:
+                Components.select(MainWindow.<Component>part(ui, "LayoutList"));
+
+                return MainWindow.awaitTileIn(ui, ui, mainB);
+
+            case PAGE_DIAGRAM:
+                return MainWindow.awaitTileIn(ui, page, mainB);
+
+            default:
+                return anEditorTile();
+        }
+    }
+
+    private static JPopupMenu rightClicked(Component target, String what)
+    {
+        assertNotNull(target, "precondition: nothing to right-click for " + what);
+
+        JPopupMenu menu = Mouse.rightClick(target, PATIENCE_MS);
+
+        assertNotNull(menu, "a right-click for " + what + " opened no menu");
+
+        return menu;
+    }
+
+    /** A square of the track editor, opened by Manage Pages when none is open. */
     private static Component anEditorTile() throws Exception
     {
         if (EditorWindow.editors().isEmpty())
@@ -204,28 +293,27 @@ public class testRightClickMenuTipsCanBeHidden
 
         LayoutEditor editor = EditorWindow.editors().get(0);
 
-        assertTrue(Components.waitFor(() -> Components.find(editor, LayoutLabel.class, Component::isShowing) != null,
-            PATIENCE_MS), "precondition: the editor draws no squares");
+        assertTrue(Components.waitFor(() -> aSquareShowing(editor) != null, PATIENCE_MS),
+            "precondition: the editor draws no squares");
 
+        return aSquareShowing(editor);
+    }
+
+    private static LayoutLabel aSquareShowing(LayoutEditor editor)
+    {
         return Components.find(editor, LayoutLabel.class, Component::isShowing);
     }
 
     /** The same items as before hiding, each showing what hiding leaves: a grayed one its reason, any other nothing. */
-    private static void assertOnlyReasonsLeft(String which, Map<String, String> before, java.util.Set<String> gray,
-        Map<String, String> after)
+    private static void assertOnlyReasonsLeft(String which, Shown before, Shown after)
     {
-        assertEquals(after.keySet(), before.keySet(), which + " offers other items on the second opening");
+        assertEquals(after.tips.keySet(), before.tips.keySet(), which + " offers other items on the second opening");
 
-        for (Map.Entry<String, String> item : before.entrySet())
+        for (Map.Entry<String, String> item : before.tips.entrySet())
         {
-            assertEquals(after.get(item.getKey()), gray.contains(item.getKey()) ? item.getValue() : null, "\""
-                + item.getKey() + "\" was \"" + item.getValue() + "\" and now shows the wrong thing");
+            assertEquals(after.tips.get(item.getKey()), before.grayed.contains(item.getKey()) ? item.getValue() : null,
+                which + ": \"" + item.getKey() + "\" was \"" + item.getValue() + "\" and now shows the wrong thing");
         }
-    }
-
-    private static boolean isHotkey(String tip)
-    {
-        return tip != null && HOTKEY.matcher(tip).matches();
     }
 
     // ---------------------------------------------------------------------------------------------- claims
@@ -241,24 +329,19 @@ public class testRightClickMenuTipsCanBeHidden
     {
         TrainControlUI.getPrefs().remove(HoverTooltips.PREF);
 
-        assertFalse(org.traincontrol.gui.HoverTooltips.hidden(), "the setting is not off by default");
+        assertFalse(HoverTooltips.hidden(), "the setting is not off by default");
 
         for (Door door : DIAGRAM_AND_BUTTON)
         {
-            shownKeys.clear();
-
-            Map<String, String> tips = tipsOn(door);
+            Shown shown = menuOf(door);
 
             if (door == Door.LOC_BUTTON)
             {
-                assertFalse(shownKeys.isEmpty(), door + ": no item shows its key");
-                assertFalse(tips.values().stream().anyMatch(t -> isHotkey(t)), door + ": a tooltip names a key: " + tips);
+                assertFalse(shown.keys.isEmpty(), door + ": no item shows its key");
+                assertFalse(shown.tips.values().stream().anyMatch(tip -> isHotkey(tip)), door + ": a tooltip names a key: "
+                    + shown.tips);
             }
-            else
-            {
-                assertTrue(tips.values().stream().anyMatch(t -> t != null && !isHotkey(t)), door + ": no sentence"
-                    + " tooltip: " + tips);
-            }
+            else assertTrue(shown.hasASentence(), door + ": no sentence tooltip: " + shown.tips);
         }
     }
 
@@ -275,42 +358,23 @@ public class testRightClickMenuTipsCanBeHidden
         {
             hide(false);
 
-            shownKeys.clear();
-
-            Map<String, String> before = tipsOn(door);
-
-            Map<String, javax.swing.KeyStroke> keysBefore = new java.util.HashMap<>(shownKeys);
-
-            java.util.Set<String> gray = new java.util.HashSet<>(grayed);
+            Shown before = menuOf(door);
 
             hide(true);
 
-            shownKeys.clear();
+            Shown after = menuOf(door);
 
-            Map<String, String> after = tipsOn(door);
-
-            assertEquals(after.keySet(), before.keySet(), door + ": the menu offers other items on the second opening");
-
-            int sentences = 0;
-
-            for (Map.Entry<String, String> item : before.entrySet())
-            {
-                String expected = gray.contains(item.getKey()) ? item.getValue() : null;
-
-                assertEquals(after.get(item.getKey()), expected, door + ": \"" + item.getKey() + "\" was \""
-                    + item.getValue() + "\" and now shows the wrong thing");
-
-                if (expected == null && item.getValue() != null) sentences++;
-            }
+            assertOnlyReasonsLeft(door.toString(), before, after);
 
             if (door == Door.LOC_BUTTON)
             {
-                assertFalse(keysBefore.isEmpty(), door + ": no item shows a key to prove");
-                assertEquals(shownKeys, java.util.Collections.emptyMap(), door + ": the menu still shows keys");
+                assertFalse(before.keys.isEmpty(), door + ": no item shows a key to prove");
+                assertEquals(after.keys, Collections.emptyMap(), door + ": the menu still shows keys");
             }
             else
             {
-                assertTrue(sentences > 0, door + ": no sentence tooltip to prove hidden: " + before);
+                assertTrue(before.tips.entrySet().stream().anyMatch(item -> item.getValue() != null
+                    && !before.grayed.contains(item.getKey())), door + ": no sentence tooltip to prove hidden: " + before.tips);
             }
         }
     }
@@ -324,42 +388,25 @@ public class testRightClickMenuTipsCanBeHidden
     @Test
     public void testTheTrackEditorsMenuFollowsTheSetting() throws Exception
     {
-        try
-        {
-            hide(false);
+        hide(false);
 
-            shownKeys.clear();
+        Shown before = menuOf(Door.EDITOR);
 
-            Map<String, String> before = tipsOn(Door.EDITOR);
+        assertFalse(before.keys.isEmpty(), "the editor menu shows no key");
 
-            Map<String, javax.swing.KeyStroke> keysBefore = new java.util.HashMap<>(shownKeys);
+        hide(true);
 
-            java.util.Set<String> gray = new java.util.HashSet<>(grayed);
+        Shown hidden = menuOf(Door.EDITOR);
 
-            assertFalse(keysBefore.isEmpty(), "the editor menu shows no key");
+        assertOnlyReasonsLeft("the editor menu", before, hidden);
+        assertEquals(hidden.keys, Collections.emptyMap(), "hidden, the editor menu still shows keys");
 
-            hide(true);
+        hide(false);
 
-            shownKeys.clear();
+        Shown again = menuOf(Door.EDITOR);
 
-            Map<String, String> hidden = tipsOn(Door.EDITOR);
-
-            assertOnlyReasonsLeft("the editor menu", before, gray, hidden);
-
-            assertEquals(shownKeys, java.util.Collections.emptyMap(), "hidden, the editor menu still shows keys");
-
-            hide(false);
-
-            shownKeys.clear();
-
-            assertEquals(tipsOn(Door.EDITOR), before, "the editor menu's tips did not come back");
-
-            assertEquals(shownKeys, keysBefore, "the editor menu's keys did not come back");
-        }
-        finally
-        {
-            closeEditors();
-        }
+        assertEquals(again.tips, before.tips, "the editor menu's tips did not come back");
+        assertEquals(again.keys, before.keys, "the editor menu's keys did not come back");
     }
 
     /**
@@ -372,64 +419,41 @@ public class testRightClickMenuTipsCanBeHidden
     @Test
     public void testTheMenuBarShowsItsKeysOnlyWhileTipsShow() throws Exception
     {
-        AbstractButton tick = Components.withText(ui, I18n.t("ui.main.toolbar.hideRightClickTips"));
+        hide(false);
 
-        JMenu locomotives = (JMenu) MainWindow.part(ui, "locomotiveMenu");
-
-        Map<String, String> rows = new LinkedHashMap<>();
-
-        rows.put("quickFindMenuItem", "find a locomotive");
-        rows.put("viewDatabaseMenuItem", "choose a locomotive");
-        rows.put("addLocomotiveMenuItem", "add a locomotive");
-
-        try
+        for (boolean ticked : new boolean[] {false, true, false})
         {
-            hide(false);
-
-            if (tick.isSelected()) SwingUtilities.invokeAndWait(tick::doClick);
-
-            keysOnTheBar(locomotives, rows, true);
-
-            SwingUtilities.invokeAndWait(tick::doClick);
-
-            keysOnTheBar(locomotives, rows, false);
-
-            SwingUtilities.invokeAndWait(tick::doClick);
-
-            keysOnTheBar(locomotives, rows, true);
-        }
-        finally
-        {
-            if (tick.isSelected()) SwingUtilities.invokeAndWait(tick::doClick);
+            tick(ticked);
+            keysOfTheLocomotivesMenu(!ticked);
         }
     }
 
-    /** Opens the bar's menu by a click, checks each row's item shows its table key or none, and closes it. */
-    private static void keysOnTheBar(JMenu title, Map<String, String> rows, boolean shown) throws Exception
+    /** Opens the bar's menu by a click, checks that three of its items show their keys or none, and closes it. */
+    private static void keysOfTheLocomotivesMenu(boolean shown) throws Exception
     {
+        JMenu title = MainWindow.part(ui, "locomotiveMenu");
+
+        // Each item by its field, and the name the window's shortcut table has for what it does
+        String[][] rows = {{"quickFindMenuItem", "find a locomotive"}, {"viewDatabaseMenuItem", "choose a locomotive"},
+            {"addLocomotiveMenuItem", "add a locomotive"}};
+
         Mouse.click(title);
 
-        try
+        assertTrue(Components.waitFor(title::isPopupMenuVisible, PATIENCE_MS), "the menu did not open");
+
+        Components.settle();
+
+        for (String[] row : rows)
         {
-            assertTrue(Components.waitFor(title::isPopupMenuVisible, PATIENCE_MS), "the menu did not open");
+            JMenuItem item = MainWindow.part(ui, row[0]);
 
-            Components.settle();
-
-            for (Map.Entry<String, String> row : rows.entrySet())
-            {
-                JMenuItem item = (JMenuItem) MainWindow.part(ui, row.getKey());
-
-                assertEquals(Components.onTheEventThread(item::getAccelerator),
-                    shown ? TrainControlUI.KeyShortcuts.named(row.getValue()).stroke() : null,
-                    "\"" + item.getText() + "\" shows the wrong key " + (shown ? "with tips shown" : "while ticked"));
-            }
+            assertEquals(Components.onTheEventThread(item::getAccelerator),
+                shown ? TrainControlUI.KeyShortcuts.named(row[1]).stroke() : null,
+                "\"" + item.getText() + "\" shows the wrong key " + (shown ? "with tips shown" : "while ticked"));
         }
-        finally
-        {
-            Mouse.closeMenus();
 
-            Components.settle();
-        }
+        Mouse.closeMenus();
+        Components.settle();
     }
 
     /**
@@ -442,58 +466,39 @@ public class testRightClickMenuTipsCanBeHidden
     public void testAMenuTheKeyboardOpensIsSizedWithoutItsKeys() throws Exception
     {
         // A stand-in bar whose items are short, so the key column is most of the width
-        javax.swing.JFrame[] frame = new javax.swing.JFrame[1];
         JMenu menu = new JMenu("Stand-in");
         JMenuItem keyed = new JMenuItem("Go");
+        JMenuBar bar = new JMenuBar();
 
         hide(true);
 
-        try
+        Components.run(() ->
         {
-            Components.run(() ->
-            {
-                ControlHints.showShortcut(keyed, javax.swing.KeyStroke.getKeyStroke(java.awt.event.KeyEvent.VK_1,
-                    java.awt.event.InputEvent.CTRL_DOWN_MASK));
+            ControlHints.showShortcut(keyed, KeyStroke.getKeyStroke(KeyEvent.VK_1, InputEvent.CTRL_DOWN_MASK));
 
-                menu.add(keyed);
+            menu.add(keyed);
+            bar.add(menu);
 
-                javax.swing.JMenuBar bar = new javax.swing.JMenuBar();
+            standIn = new JFrame("stand-in");
+            standIn.setJMenuBar(bar);
+            standIn.setSize(300, 200);
+            standIn.setVisible(true);
+        });
+        Components.settle();
 
-                bar.add(menu);
+        Components.run(() -> MenuSelectionManager.defaultManager().setSelectedPath(
+            new MenuElement[] {bar, menu, menu.getPopupMenu()}));
 
-                frame[0] = new javax.swing.JFrame("stand-in");
-                frame[0].setJMenuBar(bar);
-                frame[0].setSize(300, 200);
-                frame[0].setVisible(true);
-            });
+        assertTrue(Components.waitFor(menu::isPopupMenuVisible, PATIENCE_MS), "the menu did not open");
 
-            Components.settle();
+        Components.settle();
 
-            Components.run(() ->
-            {
-                javax.swing.MenuSelectionManager.defaultManager().setSelectedPath(new javax.swing.MenuElement[] {
-                    frame[0].getJMenuBar(), menu, menu.getPopupMenu()});
-            });
+        assertNull(Components.onTheEventThread(keyed::getAccelerator), "precondition: the menu shows its key");
 
-            assertTrue(Components.waitFor(menu::isPopupMenuVisible, PATIENCE_MS), "the menu did not open");
+        int width = Components.onTheEventThread(() -> menu.getPopupMenu().getWidth());
+        int wanted = Components.onTheEventThread(() -> menu.getPopupMenu().getPreferredSize().width);
 
-            Components.settle();
-
-            assertNull(Components.onTheEventThread(keyed::getAccelerator), "precondition: the menu shows its key");
-
-            int width = Components.onTheEventThread(() -> menu.getPopupMenu().getWidth());
-            int wanted = Components.onTheEventThread(() -> menu.getPopupMenu().getPreferredSize().width);
-
-            assertEquals(width, wanted, "the menu the keyboard opened is as wide as its key made it");
-        }
-        finally
-        {
-            Mouse.closeMenus();
-
-            if (frame[0] != null) Components.run(() -> frame[0].dispose());
-
-            Components.settle();
-        }
+        assertEquals(width, wanted, "the menu the keyboard opened is as wide as its key made it");
     }
 
     /**
@@ -505,35 +510,24 @@ public class testRightClickMenuTipsCanBeHidden
     @Test
     public void testAKeyActsWhileItsHintIsHidden() throws Exception
     {
-        Component keyboard = (Component) MainWindow.part(ui, "KeyboardTab");
-
-        javax.swing.JButton s = support.MainWindow.key(ui, java.awt.event.KeyEvent.VK_S);
-
-        javax.swing.JButton a = support.MainWindow.key(ui, java.awt.event.KeyEvent.VK_A);
+        Component keyboard = MainWindow.part(ui, "KeyboardTab");
+        JButton s = MainWindow.key(ui, KeyEvent.VK_S);
+        JButton a = MainWindow.key(ui, KeyEvent.VK_A);
 
         // S copied first, so that a copy of A is seen to happen
-        support.Keys.press(keyboard, java.awt.event.KeyEvent.VK_S);
-        support.Keys.press(keyboard, java.awt.event.KeyEvent.VK_C, java.awt.event.InputEvent.CTRL_DOWN_MASK);
+        Keys.press(keyboard, KeyEvent.VK_S);
+        Keys.press(keyboard, KeyEvent.VK_C, InputEvent.CTRL_DOWN_MASK);
 
         assertSame(MainWindow.<Object>part(ui, "copyTargetButton"), s, "precondition: Control+C did not copy S");
 
         hide(true);
 
-        support.Keys.press(keyboard, java.awt.event.KeyEvent.VK_A);
-
+        Keys.press(keyboard, KeyEvent.VK_A);
         Components.select(a);
 
-        JPopupMenu menu = Mouse.rightClick(a, PATIENCE_MS);
+        assertEquals(read(rightClicked(a, "A")).keys, Collections.emptyMap(), "precondition: the key's menu shows keys");
 
-        assertNotNull(menu, "the right-click opened no menu");
-
-        shownKeys.clear();
-
-        tipsOf(menu);
-
-        assertEquals(shownKeys, java.util.Collections.emptyMap(), "precondition: the key's menu shows keys");
-
-        support.Keys.press(keyboard, java.awt.event.KeyEvent.VK_C, java.awt.event.InputEvent.CTRL_DOWN_MASK);
+        Keys.press(keyboard, KeyEvent.VK_C, InputEvent.CTRL_DOWN_MASK);
 
         assertSame(MainWindow.<Object>part(ui, "copyTargetButton"), a, "Control+C did not copy A while its menu hid the key");
     }
@@ -548,23 +542,17 @@ public class testRightClickMenuTipsCanBeHidden
     {
         TrainControlUI.getPrefs().remove(HoverTooltips.PREF);
 
-        AbstractButton item = Components.withText(ui, I18n.t("ui.main.toolbar.hideRightClickTips"));
+        assertNotNull(checkbox(), "Preferences has no Hide Right-Click Menu Tips");
+        assertFalse(checkbox().isSelected(), "the setting does not start off");
 
-        assertNotNull(item, "Preferences has no Hide Right-Click Menu Tips");
+        Components.run(checkbox()::doClick);
 
-        assertFalse(item.isSelected(), "the setting does not start off");
+        assertTrue(TrainControlUI.getPrefs().getBoolean(HoverTooltips.PREF, false), "ticking the item stored nothing");
+        assertTrue(HoverTooltips.hidden(), "ticked, the setting is not on");
 
-        SwingUtilities.invokeAndWait(item::doClick);
+        Components.run(checkbox()::doClick);
 
-        assertTrue(TrainControlUI.getPrefs().getBoolean(HoverTooltips.PREF, false),
-            "ticking the item stored nothing");
-
-        assertTrue(org.traincontrol.gui.HoverTooltips.hidden(), "ticked, the setting is not on");
-
-        SwingUtilities.invokeAndWait(item::doClick);
-
-        assertFalse(TrainControlUI.getPrefs().getBoolean(HoverTooltips.PREF, true),
-            "clearing the item stored nothing");
+        assertFalse(TrainControlUI.getPrefs().getBoolean(HoverTooltips.PREF, true), "clearing the item stored nothing");
     }
 
     /**
@@ -577,23 +565,18 @@ public class testRightClickMenuTipsCanBeHidden
     {
         hide(false);
 
-        AbstractButton button = (AbstractButton) MainWindow.part(ui, "OnButton");
-
+        AbstractButton button = MainWindow.part(ui, "OnButton");
         String buttonTip = button.getToolTipText();
 
         assertNotNull(buttonTip, "precondition: the button has no tooltip");
 
         hide(true);
 
-        tipsOn(Door.LOC_BUTTON);
+        menuOf(Door.LOC_BUTTON);
+        menuOf(Door.MAIN_DIAGRAM);
 
-        tipsOn(Door.MAIN_DIAGRAM);
-
-        // The Preferences menu, opened as a click on it does.
-        JMenu preferences = (JMenu) MainWindow.part(ui, "interfaceMenu");
-
-        SwingUtilities.invokeAndWait(preferences::doClick);
-
+        // Opened as a click on it does
+        Components.run(preferencesMenu()::doClick);
         Components.settle();
 
         assertEquals(button.getToolTipText(), buttonTip, "a button lost its tooltip while a menu was open");
@@ -603,98 +586,9 @@ public class testRightClickMenuTipsCanBeHidden
         assertEquals(button.getToolTipText(), buttonTip, "a button lost its tooltip");
     }
 
-    /**
-     * As the owner tests it (D37 on MT-910): ticked through the Preferences checkbox, the track diagram's autonomy menu
-     * over a station with a train and the menu bar's Preferences menu, each hovered item by item through its window,
-     * show only grayed items' reasons; cleared, both show every tip they showed before, without a restart.
-     *
-     * MUTATION: hide the tips in right-click menus only (the Preferences menu keeps its sentences while ticked).
-     */
-    @Test(timeOut = 300000)
-    public void testTheDiagramAndTheMenuBarFollowTheCheckbox() throws Exception
+    private static JMenu preferencesMenu()
     {
-        AbstractButton tick = Components.withText(ui, I18n.t("ui.main.toolbar.hideRightClickTips"));
-
-        JMenu preferences = (JMenu) MainWindow.part(ui, "interfaceMenu");
-
-        ToolTipManager tips = ToolTipManager.sharedInstance();
-
-        int delay = tips.getInitialDelay();
-
-        try
-        {
-            hide(false);
-
-            if (tick.isSelected()) SwingUtilities.invokeAndWait(tick::doClick);
-
-            tips.setInitialDelay(0);
-
-            Components.select((Component) MainWindow.part(ui, "LayoutList"));
-
-            Component station = MainWindow.awaitTileIn(ui, ui, aStationWithATrain());
-
-            Map<String, String> diagram = hovered(station);
-
-            java.util.Set<String> diagramGray = new java.util.HashSet<>(grayed);
-
-            Map<String, String> bar = hoveredBar(preferences);
-
-            java.util.Set<String> barGray = new java.util.HashSet<>(grayed);
-
-            for (Map<String, String> before : java.util.Arrays.asList(diagram, bar))
-            {
-                assertTrue(before.values().stream().anyMatch(t -> t != null && !isHotkey(t)),
-                    "precondition: no item shows a sentence: " + before);
-            }
-
-            SwingUtilities.invokeAndWait(tick::doClick);
-
-            assertOnlyReasonsLeft("hovered while ticked, the diagram's menu", diagram, diagramGray, hovered(station));
-
-            assertOnlyReasonsLeft("hovered while ticked, the Preferences menu", bar, barGray, hoveredBar(preferences));
-
-            SwingUtilities.invokeAndWait(tick::doClick);
-
-            assertEquals(hovered(station), diagram, "cleared, the diagram menu's hovered tips are not as they were");
-
-            assertEquals(hoveredBar(preferences), bar, "cleared, the Preferences menu's hovered tips are not as they were");
-        }
-        finally
-        {
-            tips.setInitialDelay(delay);
-
-            if (tick.isSelected()) SwingUtilities.invokeAndWait(tick::doClick);
-        }
-    }
-
-    /** A station in the main window's diagram with a train standing on it, whose menu has a sentence to hide. */
-    private static TileKey aStationWithATrain()
-    {
-        org.traincontrol.automation.Layout layout = ui.getModel().getAutoLayoutIfLoaded();
-
-        for (TileKey key : ui.getAutonomySession().getStore().getNamedTiles())
-        {
-            String name = ui.getAutonomySession().getStore().getPointName(key);
-
-            for (org.traincontrol.automation.Point point : layout.getPoints())
-            {
-                if (name.equals(point.getName()) && point.getCurrentLocomotive() != null
-                    && MainWindow.tileIn(ui, ui, key) != null) return key;
-            }
-        }
-
-        throw new AssertionError("precondition: no train stands at a station drawn in the main window");
-    }
-
-    /** {@link #hovered}, for a menu of the menu bar opened by a click on its title. */
-    private static Map<String, String> hoveredBar(JMenu title) throws Exception
-    {
-        return hovered(() ->
-        {
-            Mouse.click(title);
-
-            return Components.waitFor(title::isPopupMenuVisible, PATIENCE_MS) ? title.getPopupMenu() : null;
-        });
+        return MainWindow.part(ui, "interfaceMenu");
     }
 
     /**
@@ -713,54 +607,45 @@ public class testRightClickMenuTipsCanBeHidden
             "autolayout.ui.menuClearAllHomeLocomotives", "autolayout.ui.menuClearLocomotives",
             "autosetup.ui.menuActivateAllTrains", "autosetup.ui.menuDeactivateAllTrains"};
 
-        try
+        hide(false);
+
+        Shown off = menuOf(Door.MAIN_DIAGRAM);
+
+        hide(true);
+
+        Shown on = menuOf(Door.MAIN_DIAGRAM);
+
+        int enabled = 0;
+        int grayed = 0;
+
+        for (String key : keys)
         {
-            hide(false);
+            String[] around = I18n.f(key, "@@").split("@@", -1);
 
-            grayed.clear();
-
-            Map<String, String> off = tipsOn(Door.MAIN_DIAGRAM);
-
-            java.util.Set<String> gray = new java.util.HashSet<>(grayed);
-
-            hide(true);
-
-            Map<String, String> on = tipsOn(Door.MAIN_DIAGRAM);
-
-            int enabled = 0;
-            int grayedOnes = 0;
-
-            for (String key : keys)
+            for (String label : off.tips.keySet())
             {
-                String[] around = I18n.f(key, "@@").split("@@", -1);
+                // The diagram's menu has no page, so the two Mass Assign lengths are not on it
+                if (label == null || !label.startsWith(around[0]) || !label.endsWith(around[around.length - 1])) continue;
 
-                for (String label : off.keySet())
-                {
-                    // The diagram's menu has no page, so the two Mass Assign lengths are not on it
-                    if (label == null || !label.startsWith(around[0]) || !label.endsWith(around[around.length - 1])) continue;
+                boolean isGray = off.grayed.contains(label);
 
-                    boolean isGray = gray.contains(label);
+                if (isGray) grayed++;
+                else enabled++;
 
-                    if (isGray) grayedOnes++;
-                    else enabled++;
-
-                    assertEquals(on.get(label), isGray ? off.get(label) : null,
-                        "\"" + label + "\" does not follow the setting while it is ticked");
-                }
+                assertEquals(on.tips.get(label), isGray ? off.tips.get(label) : null,
+                    "\"" + label + "\" does not follow the setting while it is ticked");
             }
-
-            assertTrue(enabled > 0 && grayedOnes > 0, "precondition: the diagram's Bulk Tools has " + enabled
-                + " enabled and " + grayedOnes + " grayed items");
-
-            hide(false);
-
-            assertEquals(tipsOn(Door.MAIN_DIAGRAM), off, "cleared, the Bulk Tools tips are not as they were");
         }
-        finally
-        {
-            hide(false);
-        }
+
+        assertTrue(enabled > 0 && grayed > 0, "precondition: the diagram's Bulk Tools has " + enabled + " enabled and "
+            + grayed + " grayed items");
+
+        hide(false);
+
+        assertEquals(menuOf(Door.MAIN_DIAGRAM).tips, off.tips, "cleared, the Bulk Tools tips are not as they were");
     }
+
+    // ------------------------------------------------------------------------------------------ a stand-in's pop-up
 
     /**
      * Ticked, a closed menu's items have their own tips and keys back at once, not only when it next opens: code that
@@ -771,43 +656,81 @@ public class testRightClickMenuTipsCanBeHidden
     @Test
     public void testAClosedMenuHasItsOwnTipsBack() throws Exception
     {
-        javax.swing.JFrame[] frame = new javax.swing.JFrame[1];
+        hide(true);
 
-        try
-        {
-            hide(true);
+        JPopupMenu menu = openedByALeftClick();
+        JMenuItem accelerated = Menus.item(menu, "Accelerated");
 
-            JPopupMenu menu = openedByALeftClick(frame);
+        assertNull(read(menu).tips.get("Sentence"), "precondition: the open menu kept its sentence");
+        assertNull(accelerated.getAccelerator(), "precondition: the open menu kept its key");
 
-            assertNull(tipsOf(menu).get("Sentence"), "precondition: the open menu kept its sentence");
+        Mouse.closeMenus();
+        Components.settle();
 
-            JMenuItem accelerated = Menus.item(menu, "Accelerated");
+        Map<String, String> tips = read(menu).tips;
 
-            assertNull(accelerated.getAccelerator(), "precondition: the open menu kept its key");
+        assertEquals(tips.get("Sentence"), "An explanation.", "closed, an item has not got its own tip back");
+        assertEquals(tips.get("Grayed"), "Close the editor first.", "closed, a grayed item lost its tip");
+        assertEquals(tips.get("Keyed"), "Control+Q", "closed, a hotkey item has not got its own tip back");
+        assertEquals(accelerated.getAccelerator(), CONTROL_W, "closed, an item has not got its own key back");
+    }
 
-            Mouse.closeMenus();
+    /**
+     * A grayed item keeps its tooltip, which says why it is grayed; an enabled item beside it loses its sentence, and
+     * one whose tip names a key loses that too.
+     *
+     * MUTATION: strip grayed items too.
+     */
+    @Test
+    public void testAGrayedItemKeepsItsTip() throws Exception
+    {
+        hide(true);
 
-            Components.settle();
+        Map<String, String> tips = read(rightClicked(aButtonWithAPopup(true), "the stand-in")).tips;
 
-            Map<String, String> tips = tipsOf(menu);
+        assertEquals(tips.get("Grayed"), "Close the editor first.", "a grayed item lost its reason");
+        assertNull(tips.get("Sentence"), "an enabled item kept its sentence");
+        assertNull(tips.get("Keyed"), "an item kept a tip that names a key");
+    }
 
-            assertEquals(tips.get("Sentence"), "An explanation.", "closed, an item has not got its own tip back");
-            assertEquals(tips.get("Grayed"), "Close the editor first.", "closed, a grayed item lost its tip");
-            assertEquals(tips.get("Keyed"), "Control+Q", "closed, a hotkey item has not got its own tip back");
-            assertEquals(accelerated.getAccelerator(), CONTROL_W, "closed, an item has not got its own key back");
-        }
-        finally
-        {
-            Mouse.closeMenus();
+    /**
+     * An item with a shortcut of its own (an accelerator) shows neither the shortcut nor its tip.
+     *
+     * MUTATION: skip the strip of the keys.
+     */
+    @Test
+    public void testAnItemsOwnShortcutGoesWithItsTip() throws Exception
+    {
+        hide(true);
 
-            if (frame[0] != null) SwingUtilities.invokeAndWait(frame[0]::dispose);
-        }
+        JPopupMenu menu = rightClicked(aButtonWithAPopup(true), "the stand-in");
+
+        assertNull(read(menu).tips.get("Accelerated"), "the item kept its tip");
+        assertNull(Menus.item(menu, "Accelerated").getAccelerator(), "the item still shows its shortcut");
+    }
+
+    /**
+     * A pop-up opened by a left-click, such as a button's drop-down, hides its tips as a right-click menu does (D37 on
+     * MT-910): a grayed item keeps its reason, and an item whose tip names a key shows nothing.
+     *
+     * MUTATION: hide the tips in right-click menus only.
+     */
+    @Test
+    public void testALeftClickPopupHidesItsTipsToo() throws Exception
+    {
+        hide(true);
+
+        Map<String, String> tips = read(openedByALeftClick()).tips;
+
+        assertNull(tips.get("Sentence"), "a left-click pop-up kept a sentence");
+        assertEquals(tips.get("Grayed"), "Close the editor first.", "a left-click pop-up's grayed item lost its reason");
+        assertNull(tips.get("Keyed"), "a left-click pop-up's item kept a tip that names a key");
     }
 
     /** The stand-in's pop-up, opened by a left-click on its button. */
-    private static JPopupMenu openedByALeftClick(javax.swing.JFrame[] frame) throws Exception
+    private static JPopupMenu openedByALeftClick() throws Exception
     {
-        javax.swing.JButton button = standIn(false, frame);
+        JButton button = aButtonWithAPopup(false);
 
         JPopupMenu menu = Mouse.menuBy(() ->
         {
@@ -820,56 +743,28 @@ public class testRightClickMenuTipsCanBeHidden
         return menu;
     }
 
-    private static Map<String, String> tipsOf(JPopupMenu menu)
+    /** The one button of the stand-in window, which opens a pop-up of four items on a right-click or on a left-click. */
+    private static JButton aButtonWithAPopup(boolean onRightClick) throws Exception
     {
-        return Components.onTheEventThread(() ->
-        {
-            Map<String, String> read = new LinkedHashMap<>();
+        ApplicationLook.installLookAndFeel();
 
-            collect(menu.getComponents(), read);
-
-            return read;
-        });
-    }
-
-    private static final javax.swing.KeyStroke CONTROL_W = javax.swing.KeyStroke.getKeyStroke(
-        java.awt.event.KeyEvent.VK_W, java.awt.event.InputEvent.CTRL_DOWN_MASK);
-
-    /** A window with one button that opens a pop-up of four items, on a right-click or on a left-click as asked. */
-    private static javax.swing.JButton standIn(boolean onRightClick, javax.swing.JFrame[] frame) throws Exception
-    {
-        org.traincontrol.gui.widgets.ApplicationLook.installLookAndFeel();
-
-        javax.swing.JButton button = new javax.swing.JButton("stand-in");
+        JButton button = new JButton("stand-in");
 
         Components.run(() ->
         {
             JPopupMenu menu = new JPopupMenu();
 
-            JMenuItem sentence = new JMenuItem("Sentence");
-            sentence.setToolTipText("An explanation.");
-            menu.add(sentence);
-
-            JMenuItem grayed = new JMenuItem("Grayed");
-            grayed.setToolTipText("Close the editor first.");
-            grayed.setEnabled(false);
-            menu.add(grayed);
-
-            JMenuItem key = new JMenuItem("Keyed");
-            key.setToolTipText("Control+Q");
-            menu.add(key);
-
-            JMenuItem accelerated = new JMenuItem("Accelerated");
-            accelerated.setToolTipText("Closes it.  Shortcut: Control+Q.");
-            accelerated.setAccelerator(CONTROL_W);
-            menu.add(accelerated);
+            add(menu, "Sentence", "An explanation.");
+            add(menu, "Grayed", "Close the editor first.").setEnabled(false);
+            add(menu, "Keyed", "Control+Q");
+            add(menu, "Accelerated", "Closes it.  Shortcut: Control+Q.").setAccelerator(CONTROL_W);
 
             if (onRightClick)
             {
-                button.addMouseListener(new java.awt.event.MouseAdapter()
+                button.addMouseListener(new MouseAdapter()
                 {
                     @Override
-                    public void mouseReleased(java.awt.event.MouseEvent e)
+                    public void mouseReleased(MouseEvent e)
                     {
                         if (e.isPopupTrigger()) menu.show(button, e.getX(), e.getY());
                     }
@@ -877,78 +772,42 @@ public class testRightClickMenuTipsCanBeHidden
             }
             else button.addActionListener(e -> menu.show(button, 0, button.getHeight()));
 
-            frame[0] = new javax.swing.JFrame("stand-in");
-            frame[0].add(button);
-            frame[0].pack();
-            frame[0].setVisible(true);
+            standIn = new JFrame("stand-in");
+            standIn.add(button);
+            standIn.pack();
+            standIn.setVisible(true);
         });
-
         Components.settle();
 
         return button;
     }
 
-    /**
-     * A grayed item keeps its tooltip, which says why it is grayed; an enabled item beside it loses its sentence, and
-     * one whose tip names a key loses that too.
-     *
-     * MUTATION: strip grayed items too.
-     */
-    @Test
-    public void testAGrayedItemKeepsItsTip() throws Exception
+    private static JMenuItem add(JPopupMenu menu, String text, String tip)
     {
-        javax.swing.JFrame[] frame = new javax.swing.JFrame[1];
+        JMenuItem item = new JMenuItem(text);
 
-        try
-        {
-            hide(true);
+        item.setToolTipText(tip);
+        menu.add(item);
 
-            JPopupMenu menu = Mouse.rightClick(standIn(true, frame), PATIENCE_MS);
-
-            assertNotNull(menu, "the right-click opened no menu");
-
-            Map<String, String> tips = tipsOf(menu);
-
-            assertEquals(tips.get("Grayed"), "Close the editor first.", "a grayed item lost its reason");
-            assertNull(tips.get("Sentence"), "an enabled item kept its sentence");
-            assertNull(tips.get("Keyed"), "an item kept a tip that names a key");
-        }
-        finally
-        {
-            Mouse.closeMenus();
-
-            if (frame[0] != null) SwingUtilities.invokeAndWait(frame[0]::dispose);
-        }
+        return item;
     }
 
-    /**
-     * An item with a shortcut of its own (an accelerator) shows neither the shortcut nor its tip.
-     *
-     * MUTATION: skip the strip of the keys.
-     */
-    @Test
-    public void testAnItemsOwnShortcutGoesWithItsTip() throws Exception
+    // ------------------------------------------------------------------------------------------ the editors
+
+    /** Closes every editor by its close box, as the user does: disposed, the main window would still count it open. */
+    private static void closeEditors()
     {
-        javax.swing.JFrame[] frame = new javax.swing.JFrame[1];
-
-        try
+        for (LayoutEditor editor : EditorWindow.editors())
         {
-            hide(true);
-
-            JPopupMenu menu = Mouse.rightClick(standIn(true, frame), PATIENCE_MS);
-
-            assertNotNull(menu, "the right-click opened no menu");
-
-            assertNull(tipsOf(menu).get("Accelerated"), "the item kept its tip");
-
-            assertNull(Menus.item(menu, "Accelerated").getAccelerator(), "the item still shows its shortcut");
+            SwingUtilities.invokeLater(() -> editor.dispatchEvent(new WindowEvent(editor, WindowEvent.WINDOW_CLOSING)));
         }
-        finally
-        {
-            Mouse.closeMenus();
 
-            if (frame[0] != null) SwingUtilities.invokeAndWait(frame[0]::dispose);
-        }
+        // Until the main window would open one again: its menus gray what an editor holds, and give it back late.
+        assertTrue(Components.waitFor(() -> EditorWindow.editors().isEmpty()
+            && ui.editorWindows().whyAutonomyEditorCannotOpen() == null, PATIENCE_MS), "an editor did not close: "
+            + EditorWindow.titles() + " " + ui.editorWindows().whyAutonomyEditorCannotOpen());
+
+        Components.settle();
     }
 
     /**
@@ -960,105 +819,35 @@ public class testRightClickMenuTipsCanBeHidden
     @Test(timeOut = 300000)
     public void testTheEditorsMenuBarHidesItsKey() throws Exception
     {
-        ToolTipManager tips = ToolTipManager.sharedInstance();
+        hide(true);
 
-        int delay = tips.getInitialDelay();
+        LayoutEditor autonomy = theAutonomyEditorOnThePage();
+        Shown shown = hoveredBar(Components.onTheEventThread(() -> autonomy.getJMenuBar().getMenu(0)));
+        String find = I18n.t("layout.ui.menuFindAPoint");
 
-        try
-        {
-            hide(true);
-
-            tips.setInitialDelay(0);
-
-            LayoutEditor autonomy = openedEditor(Boolean.TRUE);
-
-            shownKeys.clear();
-
-            Map<String, String> shown = hoveredBar(Components.onTheEventThread(() -> autonomy.getJMenuBar().getMenu(0)));
-
-            String find = I18n.t("layout.ui.menuFindAPoint");
-
-            assertTrue(shown.containsKey(find), "precondition: no Find a Point...: " + shown);
-
-            assertNull(shown.get(find), "Find a Point... shows a tip");
-
-            assertEquals(shownKeys, java.util.Collections.emptyMap(), "the editor's menu shows keys");
-        }
-        finally
-        {
-            tips.setInitialDelay(delay);
-
-            closeEditors();
-        }
+        assertTrue(shown.tips.containsKey(find), "precondition: no Find a Point...: " + shown.tips);
+        assertNull(shown.tips.get(find), "Find a Point... shows a tip");
+        assertEquals(shown.keys, Collections.emptyMap(), "the editor's menu shows keys");
     }
 
-    /** Closes every editor by its close box, as the user does: disposed, the main window would still count it open. */
-    private static void closeEditors()
+    /** The autonomy editor on the page of BottomMainB, once it draws its squares. */
+    private static LayoutEditor theAutonomyEditorOnThePage()
     {
-        for (LayoutEditor editor : EditorWindow.editors())
-        {
-            SwingUtilities.invokeLater(() ->
-                editor.dispatchEvent(new java.awt.event.WindowEvent(editor, java.awt.event.WindowEvent.WINDOW_CLOSING)));
-        }
+        String on = mainB.getPage();
 
-        // Until the main window would open one again: its menus gray what an editor holds, and give it back late.
-        assertTrue(Components.waitFor(() -> EditorWindow.editors().isEmpty() && ui.editorWindows().whyAutonomyEditorCannotOpen() == null,
-            PATIENCE_MS), "an editor did not close: " + EditorWindow.titles() + " " + ui.editorWindows().whyAutonomyEditorCannotOpen());
-
-        Components.settle();
-    }
-
-    /** An editor on the page of BottomMainB, in the mode asked for, once it draws its squares. */
-    private static LayoutEditor openedEditor(Boolean autonomy) throws Exception
-    {
-        closeEditors();
-
-        String page = mainB.getPage();
-
-        Components.run(() -> ui.openLayoutEditor(page, autonomy, null));
+        Components.run(() -> ui.openLayoutEditor(on, true, null));
 
         assertTrue(Components.waitFor(() ->
         {
-            LayoutEditor editor = EditorWindow.editorOn(page);
+            LayoutEditor editor = EditorWindow.editorOn(on);
 
-            return editor != null && editor.getJMenuBar() != null && editor.isAutonomyMode() == autonomy
-                && Components.find(editor, LayoutLabel.class, Component::isShowing) != null;
-        }, PATIENCE_MS), "precondition: no editor opened on " + page + ": " + EditorWindow.titles());
+            return editor != null && editor.getJMenuBar() != null && editor.isAutonomyMode()
+                && aSquareShowing(editor) != null;
+        }, PATIENCE_MS), "precondition: no editor opened on " + on + ": " + EditorWindow.titles());
 
         Components.settle();
 
-        return EditorWindow.editorOn(page);
-    }
-
-    /**
-     * A pop-up opened by a left-click, such as a button's drop-down, hides its tips as a right-click menu does (D37 on
-     * MT-910): a grayed item keeps its reason, and an item whose tip names a key shows nothing.
-     *
-     * MUTATION: hide the tips in right-click menus only.
-     */
-    @Test
-    public void testALeftClickPopupHidesItsTipsToo() throws Exception
-    {
-        javax.swing.JFrame[] frame = new javax.swing.JFrame[1];
-
-        try
-        {
-            hide(true);
-
-            JPopupMenu menu = openedByALeftClick(frame);
-
-            Map<String, String> tips = tipsOf(menu);
-
-            assertNull(tips.get("Sentence"), "a left-click pop-up kept a sentence");
-            assertEquals(tips.get("Grayed"), "Close the editor first.", "a left-click pop-up's grayed item lost its reason");
-            assertNull(tips.get("Keyed"), "a left-click pop-up's item kept a tip that names a key");
-        }
-        finally
-        {
-            Mouse.closeMenus();
-
-            if (frame[0] != null) SwingUtilities.invokeAndWait(frame[0]::dispose);
-        }
+        return EditorWindow.editorOn(on);
     }
 
     /**
@@ -1069,22 +858,70 @@ public class testRightClickMenuTipsCanBeHidden
     @Test
     public void testTheSettingSitsUnderRememberWindowLocations() throws Exception
     {
-        JMenu preferences = (JMenu) MainWindow.part(ui, "interfaceMenu");
+        List<Component> items = Components.onTheEventThread(() -> Arrays.asList(preferencesMenu().getMenuComponents()));
 
-        List<Component> items = Components.onTheEventThread(() ->
-            java.util.Arrays.asList(preferences.getMenuComponents()));
-
-        int remember = items.indexOf(Components.withText(preferences.getPopupMenu(),
-            I18n.t("ui.main.toolbar.rememberWindowLoc")));
-
-        int hide = items.indexOf(Components.withText(preferences.getPopupMenu(),
-            I18n.t("ui.main.toolbar.hideRightClickTips")));
+        int remember = items.indexOf(Components.withText(ui, I18n.t("ui.main.toolbar.rememberWindowLoc")));
+        int hide = items.indexOf(checkbox());
 
         assertTrue(remember >= 0 && hide >= 0, "precondition: Preferences lacks one of the two items");
 
         assertEquals(hide, remember + 1, "the setting is not directly under Remember Window Locations");
 
         assertTrue(items.get(hide + 1) instanceof JPopupMenu.Separator, "the divider does not follow the setting");
+    }
+
+    // ------------------------------------------------------------------------------------------ hovered, as a user reads tips
+
+    /**
+     * As the owner tests it (D37 on MT-910): ticked through the Preferences checkbox, the track diagram's autonomy menu
+     * over a station with a train and the menu bar's Preferences menu, each hovered item by item through its window,
+     * show only grayed items' reasons; cleared, both show every tip they showed before, without a restart.
+     *
+     * MUTATION: hide the tips in right-click menus only (the Preferences menu keeps its sentences while ticked).
+     */
+    @Test(timeOut = 300000)
+    public void testTheDiagramAndTheMenuBarFollowTheCheckbox() throws Exception
+    {
+        hide(false);
+        tick(false);
+
+        Components.select(MainWindow.<Component>part(ui, "LayoutList"));
+
+        Component station = MainWindow.awaitTileIn(ui, ui, aStationWithATrain());
+
+        Shown diagram = hovered(station);
+        Shown bar = hoveredBar(preferencesMenu());
+
+        for (Shown before : Arrays.asList(diagram, bar))
+        {
+            assertTrue(before.hasASentence(), "precondition: no item shows a sentence: " + before.tips);
+        }
+
+        tick(true);
+
+        assertOnlyReasonsLeft("hovered while ticked, the diagram's menu", diagram, hovered(station));
+        assertOnlyReasonsLeft("hovered while ticked, the Preferences menu", bar, hoveredBar(preferencesMenu()));
+
+        tick(false);
+
+        assertEquals(hovered(station).tips, diagram.tips, "cleared, the diagram menu's hovered tips are not as they were");
+
+        assertEquals(hoveredBar(preferencesMenu()).tips, bar.tips, "cleared, the Preferences menu's hovered tips are not as"
+            + " they were");
+    }
+
+    /** A station in the main window's diagram with a train standing on it, whose menu has a sentence to hide. */
+    private static TileKey aStationWithATrain()
+    {
+        for (TileKey key : ui.getAutonomySession().getStore().getNamedTiles())
+        {
+            String name = ui.getAutonomySession().getStore().getPointName(key);
+
+            if (ui.getModel().getAutoLayoutIfLoaded().getPoints().stream().anyMatch(point -> name.equals(point.getName())
+                && point.getCurrentLocomotive() != null) && MainWindow.tileIn(ui, ui, key) != null) return key;
+        }
+
+        throw new AssertionError("precondition: no train stands at a station drawn in the main window");
     }
 
     /**
@@ -1094,96 +931,74 @@ public class testRightClickMenuTipsCanBeHidden
      * item shows what it showed before.
      *
      * MUTATION: skip the strip (the sentences show while ticked).
-     *
-     * Leaves the editor open for testTheTrackEditorsMenuFollowsTheSetting, later by name: a disposed editor is not
-     * reopened.
      */
     @Test(timeOut = 300000)
     public void testTheHoveredTipsFollowTheCheckbox() throws Exception
     {
-        AbstractButton tick = Components.withText(ui, I18n.t("ui.main.toolbar.hideRightClickTips"));
+        hide(false);
+        tick(false);
 
-        ToolTipManager tips = ToolTipManager.sharedInstance();
+        Component tile = anEditorTile();
+        Shown before = hovered(tile);
 
-        int delay = tips.getInitialDelay();
+        assertTrue(before.tips.keySet().stream().anyMatch(k -> k.contains(" > ")), "precondition: no submenu was hovered: "
+            + before.tips);
+        assertTrue(before.hasASentence(), "precondition: no item shows a sentence: " + before.tips);
 
-        try
-        {
-            hide(false);
+        tick(true);
 
-            if (tick.isSelected()) SwingUtilities.invokeAndWait(tick::doClick);
+        assertOnlyReasonsLeft("hovered while ticked, the menu", before, hovered(tile));
 
-            tips.setInitialDelay(0);
+        tick(false);
 
-            Component tile = anEditorTile();
-
-            Map<String, String> before = hovered(tile);
-
-            assertTrue(before.keySet().stream().anyMatch(k -> k.contains(" > ")), "precondition: no submenu was hovered: "
-                + before);
-
-            assertTrue(before.values().stream().anyMatch(t -> t != null && !isHotkey(t)),
-                "precondition: no item shows a sentence: " + before);
-
-            java.util.Set<String> gray = new java.util.HashSet<>(grayed);
-
-            SwingUtilities.invokeAndWait(tick::doClick);
-
-            Map<String, String> ticked = hovered(tile);
-
-            assertOnlyReasonsLeft("hovered while ticked, the menu", before, gray, ticked);
-
-            SwingUtilities.invokeAndWait(tick::doClick);
-
-            assertEquals(hovered(tile), before, "cleared, the hovered tips are not as they were");
-        }
-        finally
-        {
-            tips.setInitialDelay(delay);
-
-            if (tick.isSelected()) SwingUtilities.invokeAndWait(tick::doClick);
-        }
+        assertEquals(hovered(tile).tips, before.tips, "cleared, the hovered tips are not as they were");
     }
 
-    /** {@link #hovered(java.util.concurrent.Callable)}, for the menu a right-click on the square opens. */
-    private static Map<String, String> hovered(Component target) throws Exception
+    /** {@link #hovered(Callable)}, for the menu a right-click on the square opens. */
+    private static Shown hovered(Component target) throws Exception
     {
         return hovered(() -> Mouse.rightClick(target, PATIENCE_MS));
     }
 
+    /** {@link #hovered(Callable)}, for a menu of the menu bar opened by a click on its title. */
+    private static Shown hoveredBar(JMenu title) throws Exception
+    {
+        return hovered(() ->
+        {
+            Mouse.click(title);
+
+            return Components.waitFor(title::isPopupMenuVisible, PATIENCE_MS) ? title.getPopupMenu() : null;
+        });
+    }
+
     /**
      * Opens the menu, then moves the pointer over each item through the window it is drawn in, as a real pointer does,
-     * opening submenus by hovering them; answers the tip the tooltip manager shows over each item.
+     * opening submenus by hovering them; what each item showed, its tip being the one on the screen.
      */
-    private static Map<String, String> hovered(java.util.concurrent.Callable<JPopupMenu> open) throws Exception
+    private static Shown hovered(Callable<JPopupMenu> open) throws Exception
     {
+        ToolTipManager.sharedInstance().setInitialDelay(0);
+
         // A window taking the focus, such as another test run's, closes the menu under the pointer: walk again.
         for (int attempt = 1; ; attempt++)
         {
-            grayed.clear();
-
             JPopupMenu menu = open.call();
+            Shown shown = new Shown();
 
-            Map<String, String> shown = new LinkedHashMap<>();
+            // A walk that left a submenu unopened is partial: the menu is walked again, not compared as it is
+            boolean whole = menu != null && hoverAll("", menu, shown) && menu.isShowing();
 
-            try
-            {
-                // A walk that left a submenu unopened is partial: the menu is walked again, not compared as it is
-                if (menu != null && hoverAll("", menu, shown) && menu.isShowing()) return shown;
+            Mouse.closeMenus();
+            Components.settle();
 
-                assertTrue(attempt < 5, "the menu closed before every item was hovered, five times: " + shown);
-            }
-            finally
-            {
-                Mouse.closeMenus();
+            if (whole) return shown;
 
-                Components.settle();
-            }
+            assertTrue(attempt < 5, "the menu closed before every item was hovered, five times: " + shown.tips);
         }
     }
 
     /** Hovers each item; whether every submenu opened under the pointer, so that the walk is whole. */
-    private static boolean hoverAll(String path, JPopupMenu menu, Map<String, String> into) throws Exception
+    private static boolean hoverAll(String path, JPopupMenu menu, Shown into) throws Exception
     {
         for (Component each : Components.onTheEventThread(menu::getComponents))
         {
@@ -1191,13 +1006,7 @@ public class testRightClickMenuTipsCanBeHidden
 
             JMenuItem item = (JMenuItem) each;
 
-            if (!item.isEnabled()) grayed.add(path + item.getText());
-
-            into.put(path + item.getText(), tipShownOver(item));
-
-            javax.swing.KeyStroke key = Components.onTheEventThread(item::getAccelerator);
-
-            if (key != null) shownKeys.put(path + item.getText(), key);
+            into.add(path + item.getText(), item, tipShownOver(item));
 
             if (item instanceof JMenu)
             {
@@ -1218,29 +1027,26 @@ public class testRightClickMenuTipsCanBeHidden
     /** The tip on screen once the pointer rests on the item, or null when none is shown for it. */
     private static String tipShownOver(JMenuItem item) throws Exception
     {
-        // Hovered afresh, as after a pause: moving straight on from a tip, the manager may still show the last item's.
-        Components.run(() -> ToolTipManager.sharedInstance().mousePressed(null));
-
-        moveTo(item);
-
         // Read the moment it shows, as the manager takes it down again after its dismiss delay.
-        final String[] seen = new String[1];
+        String[] seen = new String[1];
 
-        java.util.function.BooleanSupplier showing = () ->
+        BooleanSupplier showing = () ->
         {
             Object tip = tipManager("tip");
 
             if (tipManager("insideComponent") == item && Boolean.TRUE.equals(tipManager("tipShowing"))
-                && tip instanceof javax.swing.JToolTip && ((javax.swing.JToolTip) tip).getComponent() == item)
+                && tip instanceof JToolTip && ((JToolTip) tip).getComponent() == item)
             {
-                seen[0] = ((javax.swing.JToolTip) tip).getTipText();
+                seen[0] = ((JToolTip) tip).getTipText();
             }
 
             return seen[0] != null;
         };
 
+        hoverAfresh(item);
+
         // The manager shows tips only for the items it listens to; for those, its timer may take a while under load.
-        if (Components.onTheEventThread(() -> java.util.Arrays.asList(item.getMouseListeners())
+        if (Components.onTheEventThread(() -> Arrays.asList(item.getMouseListeners())
             .contains(ToolTipManager.sharedInstance())))
         {
             Components.waitFor(showing, PATIENCE_MS);
@@ -1252,16 +1058,20 @@ public class testRightClickMenuTipsCanBeHidden
 
         for (int again = 0; seen[0] == null && hasTip && again < 2; again++)
         {
-            Components.run(() -> ToolTipManager.sharedInstance().mousePressed(null));
-
-            moveTo(item);
-
+            hoverAfresh(item);
             Components.waitFor(showing, PATIENCE_MS);
         }
 
         if (seen[0] == null && hasTip) throw new AssertionError("the tip of " + item.getText() + " never showed");
 
         return seen[0];
+    }
+
+    /** The pointer onto the item as after a pause: moving straight on from a tip, the manager may still show the last. */
+    private static void hoverAfresh(Component item)
+    {
+        Components.run(() -> ToolTipManager.sharedInstance().mousePressed(null));
+        moveTo(item);
     }
 
     /** A field of the tooltip manager, which keeps what it shows to itself. */
@@ -1282,17 +1092,14 @@ public class testRightClickMenuTipsCanBeHidden
     {
         SwingUtilities.invokeLater(() ->
         {
-            java.awt.Window window = SwingUtilities.getWindowAncestor(item);
-
-            java.awt.Point at = SwingUtilities.convertPoint(item, item.getWidth() / 2, item.getHeight() / 2, window);
-
-            java.awt.Point screen = new java.awt.Point(at);
+            Window window = SwingUtilities.getWindowAncestor(item);
+            Point at = SwingUtilities.convertPoint(item, item.getWidth() / 2, item.getHeight() / 2, window);
+            Point screen = new Point(at);
 
             SwingUtilities.convertPointToScreen(screen, window);
 
-            java.awt.Toolkit.getDefaultToolkit().getSystemEventQueue().postEvent(new java.awt.event.MouseEvent(window,
-                java.awt.event.MouseEvent.MOUSE_MOVED, System.currentTimeMillis(), 0, at.x, at.y, screen.x, screen.y,
-                0, false, java.awt.event.MouseEvent.NOBUTTON));
+            Toolkit.getDefaultToolkit().getSystemEventQueue().postEvent(new MouseEvent(window, MouseEvent.MOUSE_MOVED,
+                System.currentTimeMillis(), 0, at.x, at.y, screen.x, screen.y, 0, false, MouseEvent.NOBUTTON));
         });
 
         Components.settle();
