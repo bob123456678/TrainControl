@@ -165,11 +165,8 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
             + " the card never searches on the event thread (OB-572)");
 
         ALLOWED.put("ReturnHomeController.java#namesWithHomes",
-            "OFF THE EVENT THREAD: reached only through describeStagingOutcome's IMPOSSIBLE branch,"
-            + " and only describeStagingPlan passes a blocked list - which is called from inside the"
-            + " Return Home worker thread, where the plan itself was made.  Every other caller of"
-            + " describeStagingOutcome passes LOCOMOTIVES_RUNNING with a null list and never reaches"
-            + " this (OB-206)");
+            "OFF THE EVENT THREAD: called only from inside the Return Home worker thread, where the plan itself was"
+            + " made (OB-206)");
 
         // THE GRAY'S OWN ANSWER (OB-208).  Adam: *"orange shows where the train is, gray shows what's blocked"*, so the
         // railway is asked by `routesBlockedByStandingTrains`, on the same worker, for the places it claims (OB-280).

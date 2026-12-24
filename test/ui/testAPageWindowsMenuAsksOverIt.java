@@ -849,6 +849,10 @@ public class testAPageWindowsMenuAsksOverIt
             {
                 for (javax.swing.JLabel line : Components.all(dialog, javax.swing.JLabel.class,
                     l -> "OptionPane.label".equals(l.getName()))) lines.add(line.getText().replace('\u00A0', ' '));
+                for (javax.swing.JTextArea area : Components.all(dialog, javax.swing.JTextArea.class, a -> true))
+                {
+                    lines.addAll(rowsOf(area));
+                }
             }))
             {
                 Mouse.choose(home);
@@ -889,6 +893,77 @@ public class testAPageWindowsMenuAsksOverIt
         assertTrue(lines.size() > 1, "precondition: the refusal is one line, so nothing could be split: " + lines);
         for (String name : names) assertTrue(lines.stream().anyMatch(line -> line.contains(name)), "the German refusal"
             + " splits " + name + " across two lines: " + String.join(" | ", lines));
+    }
+
+    /** A text area's lines as it wraps them on screen, with plain spaces. */
+    private static List<String> rowsOf(javax.swing.JTextArea area)
+    {
+        java.util.Map<Integer, String> rows = new java.util.TreeMap<>();
+
+        try
+        {
+            for (int at = 0; at < area.getDocument().getLength(); at++)
+            {
+                rows.merge(area.modelToView(at).y, area.getText(at, 1).replace('\u00A0', ' '), String::concat);
+            }
+        }
+        catch (javax.swing.text.BadLocationException e)
+        {
+            throw new IllegalStateException(e);
+        }
+
+        return new ArrayList<>(rows.values());
+    }
+
+    /**
+     * Refused for ten trains with no route home, in German, Return to Home's popup keeps its OK on a 1080 screen at 125%:
+     * the reasons scroll.
+     *
+     * MUTATION: in `ReturnHomeController.describeStagingPlan`, join `whys` into the sentence, and this fails.
+     */
+    @Test
+    public void testReturnHomesReasonsForTenTrainsFitTheScreenInGerman() throws Exception
+    {
+        final java.util.Locale language = I18n.getLocale();
+        final java.util.Map<Locomotive, List<String>> reasons = new java.util.LinkedHashMap<>();
+
+        I18n.setLocale(java.util.Locale.GERMAN);
+
+        try
+        {
+            for (int i = 0; i < 10; i++)
+            {
+                reasons.put(new org.traincontrol.marklin.MarklinLocomotive(null, 3 + i, Locomotive.decoderType.DCC,
+                    "BR 103 137-" + i + " Rheingold (Heimat ParkingTrack" + i + ")"),
+                    java.util.Collections.singletonList(I18n.f("autolayout.whyHomeNoRoute", "BottomMain" + i, "ParkingTrack" + i)));
+            }
+
+            java.lang.reflect.Constructor<org.traincontrol.automation.HomeStaging.Plan> made =
+                org.traincontrol.automation.HomeStaging.Plan.class.getDeclaredConstructor(
+                    org.traincontrol.automation.HomeStaging.Outcome.class, List.class, List.class, java.util.Map.class);
+            made.setAccessible(true);
+            Object plan = made.newInstance(org.traincontrol.automation.HomeStaging.Outcome.IMPOSSIBLE, null,
+                new ArrayList<>(reasons.keySet()), reasons);
+            Object home = ui.returnHomeController();
+            List<?> whys = Reflect.call(home.getClass(), home, "namesWithHomes", plan);
+
+            assertEquals(whys.size(), 10, "precondition: not a reason for each train: " + whys);
+
+            double height = Components.onTheEventThread(() ->
+            {
+                JDialog dialog = new JOptionPane(Reflect.method(home.getClass(), "describeStagingPlan", plan.getClass(),
+                    List.class).invoke(home, plan, whys), JOptionPane.INFORMATION_MESSAGE).createDialog(ui, "x");
+                dialog.pack();
+                dialog.dispose();
+                return dialog.getHeight() / (double) com.formdev.flatlaf.util.UIScale.getUserScaleFactor();
+            });
+
+            assertTrue(height <= 1080 / 1.25, "the popup is " + height + " px tall at 100%, so at 125% it passes a 1080 screen");
+        }
+        finally
+        {
+            I18n.setLocale(language);
+        }
     }
 
     // ---------------------------------------------------------------- a hand send

@@ -19,6 +19,7 @@ import org.traincontrol.gui.util.CoalescedWorker;
 import org.traincontrol.gui.util.OnMouse;
 import org.traincontrol.gui.util.SettledQuestion;
 import org.traincontrol.gui.util.TooltipText;
+import org.traincontrol.gui.widgets.DetailsArea;
 import org.traincontrol.gui.widgets.TurningArc;
 import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.util.I18n;
@@ -183,10 +184,11 @@ public final class ReturnHomeController extends SettledQuestion
 
                 if (!plan.isPossible())
                 {
-                    final String message = describeStagingPlan(plan);
+                    final List<String> whys = plan.getOutcome() == HomeStaging.Outcome.IMPOSSIBLE
+                        ? namesWithHomes(plan) : null;
 
-                    SwingUtilities.invokeLater(() ->
-                        JOptionPane.showMessageDialog(this.ui.stillShowing(asked), message));
+                    SwingUtilities.invokeLater(() -> JOptionPane.showMessageDialog(this.ui.stillShowing(asked),
+                        describeStagingPlan(plan, whys)));
 
                     return;
                 }
@@ -272,12 +274,12 @@ public final class ReturnHomeController extends SettledQuestion
     }
 
     /**
-     * Why a return home is not on offer, for the popup with each name whole; NO_PLAN_FOUND claims no impossibility.
+     * Why a return home is not on offer, for the popup with each name whole, over `whys` in a list that scrolls, if any;
+     * NO_PLAN_FOUND claims no impossibility.
      */
-    private String describeStagingPlan(HomeStaging.Plan plan)
+    private Object describeStagingPlan(HomeStaging.Plan plan, List<String> whys)
     {
-        return plan.getOutcome() == HomeStaging.Outcome.IMPOSSIBLE
-            ? I18n.f("autolayout.ui.errorCannotReachHome", namesWithHomes(plan))
+        return whys != null ? DetailsArea.message(I18n.f("autolayout.ui.errorCannotReachHome", "").trim(), whys)
             : describeStagingOutcome(plan.getOutcome(), plan.getBlocked(), WrappingOptionPaneUI::unbroken);
     }
 
@@ -621,7 +623,7 @@ public final class ReturnHomeController extends SettledQuestion
      * The blocked locomotives, a line for each reason, with the station each could not reach (OB-206), or the locomotive
      * alone when no home is named.
      */
-    private String namesWithHomes(HomeStaging.Plan plan)
+    private List<String> namesWithHomes(HomeStaging.Plan plan)
     {
         final UnaryOperator<String> shown = WrappingOptionPaneUI::unbroken;
 
@@ -638,10 +640,10 @@ public final class ReturnHomeController extends SettledQuestion
             String name = home == null ? shown.apply(l.getName())
                 : I18n.f("autolayout.ui.locomotiveAndHome", shown.apply(l.getName()), shown.apply(stationName(home)));
 
-            for (String why : plan.getReasons().get(l)) named.add(I18n.f("autolayout.infoReturnToHomeWhy", name, why));
+            for (String why : plan.getReasons().get(l)) named.add(I18n.f("autolayout.infoReturnToHomeWhy", name, why).trim());
         }
 
-        return String.join("\n", named);
+        return named;
     }
 
     /** What to call a home station in a sentence: the base name, as the copy's name carries the arrival side. */
