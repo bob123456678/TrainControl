@@ -134,7 +134,9 @@ public class testBothProtectingSignalsAreThrown
     /** The railway this configuration describes, which has to read as valid. */
     private static Layout read(String json) throws Exception
     {
-        Layout layout = read(json);
+        Layout layout = Layout.fromJSON(json, model);
+
+        assertTrue(layout.isValid(), "the layout is invalid: " + Layout.getLastError());
 
         return layout;
     }

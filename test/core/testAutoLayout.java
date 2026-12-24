@@ -1391,13 +1391,13 @@ public class testAutoLayout
 
         // AND THE DOOR, not only the rule: `getPossiblePaths` is what the right-click menu and the Locomotive commands
         // tab OFFER, and a rule can be tested while its call site is not.
-        assertFalse(waysTo(layout, train, "SHUT_C").isEmpty(),
+        assertTrue(waysTo(layout, train, "SHUT_C").size() > 0,
             "control: SHUT_C must be offered with every square in service, or the assertion below "
             + "passes on a door that offers nothing at all");
 
         layout.getPoint("SHUT_C").setActive(false);
 
-        assertTrue(waysTo(layout, train, "SHUT_C").isEmpty(),
+        assertFalse(waysTo(layout, train, "SHUT_C").size() > 0,
             "a square switched out of service is still offered as somewhere to send a train by hand.  "
             + "isPathClear refuses it now, so the operator is offered a destination the railway will "
             + "refuse - which is the shape testTheCheckerAgreesWithTheBuild exists to stop");
