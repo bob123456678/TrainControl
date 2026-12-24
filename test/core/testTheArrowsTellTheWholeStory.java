@@ -1,6 +1,7 @@
 package core;
 
 import java.io.File;
+import java.io.IOException;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
@@ -10,8 +11,10 @@ import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
+import org.json.JSONObject;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotNull;
@@ -29,13 +32,18 @@ import org.traincontrol.automationui.TileGraph.RouteId;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Route;
 import org.traincontrol.automationui.TilePorts.Side;
-import org.traincontrol.base.Accessory.accessoryDecoderType;
 import org.traincontrol.base.LayoutDiagram;
+import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.util.I18n;
 import support.AutonomyPanel;
+import support.Components;
 import support.Diagrams;
-import support.Reflect;
+import support.DiskState;
+import support.Menus;
+import support.Scenario;
+import support.Trees;
 
 /**
  * A square's arrows are the whole of which way trains may run through it (OB-351).  Each claim asks a train's own
@@ -46,7 +54,7 @@ import support.Reflect;
  */
 public class testTheArrowsTellTheWholeStory
 {
-    private static support.Scenario scenario;
+    private static Scenario scenario;
 
     private static AutonomySession session;
 
@@ -60,7 +68,7 @@ public class testTheArrowsTellTheWholeStory
     public static void setUpClass() throws Exception
     {
         // The sandbox is opened inside Scenario.open, BEFORE the model is built (OB-111).
-        scenario = support.Scenario.open("single-switch");
+        scenario = Scenario.open("single-switch");
 
         scenario.getModel().stop();
 
@@ -97,13 +105,13 @@ public class testTheArrowsTellTheWholeStory
     {
         allOpen();
 
-        final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel = panel();
+        final AutonomyEditorPanel panel = panel();
 
         Set<Set<Side>> seen = new LinkedHashSet<>();
 
         for (int click = 1; click <= 8; click++)
         {
-            cycle(panel, turnout);
+            AutonomyPanel.click(panel, turnout);
 
             Set<Side> green = arrows(turnout);
 
@@ -126,7 +134,7 @@ public class testTheArrowsTellTheWholeStory
     @Test
     public void testASpurClosedUnderAGreenToeIsReadAsItsArrowsShow() throws Exception
     {
-        File setup = new File(scenario.getFolder(), "config" + File.separator + "autonomy" + File.separator + "setup.json");
+        File setup = setupFile();
 
         byte[] was = Files.readAllBytes(setup.toPath());
 
@@ -134,13 +142,11 @@ public class testTheArrowsTellTheWholeStory
         {
             closeTheSpurUnderAGreenToe(setup, was);
 
-            AutonomySession read = new AutonomySession(scenario.getFolder());
-
-            read.open(scenario.getPages());
+            AutonomySession read = openedAgain();
 
             Route road = read.getGraph().getRoutes(turnout).get(spur);
 
-            Direction towardTheToe = road.getA() == Side.W ? Direction.TOWARD_A : Direction.TOWARD_B;
+            Direction towardTheToe = toward(road, Side.W);
 
             assertEquals(read.getGraph().getDirection(turnout, spur), towardTheToe, "a spur closed under a toe whose"
                 + " arrow is green was not read as running toward the toe, as its arrows draw it");
@@ -163,8 +169,7 @@ public class testTheArrowsTellTheWholeStory
                 + " every square brought to its arrows: " + said);
 
             // SAVED THAT WAY
-            org.json.JSONObject saved = new org.json.JSONObject(new String(Files.readAllBytes(setup.toPath()),
-                StandardCharsets.UTF_8)).getJSONObject("tileDirections");
+            JSONObject saved = DiskState.json(setup).getJSONObject("tileDirections");
 
             assertEquals(saved.optString(key(spur), null), towardTheToe.name(), "the setup was not saved with the spur"
                 + " running toward the toe: " + saved);
@@ -177,9 +182,7 @@ public class testTheArrowsTellTheWholeStory
                 + " its north arrow is red: " + edges(read));
 
             // ONCE: read again, nothing is left to bring to its arrows
-            AutonomySession again = new AutonomySession(scenario.getFolder());
-
-            again.open(scenario.getPages());
+            AutonomySession again = openedAgain();
 
             assertTrue(again.migration().getSquaresBroughtToTheirArrows().isEmpty(), "reading the saved setup again said again: "
                 + again.migration().getSquaresBroughtToTheirArrows());
@@ -231,7 +234,7 @@ public class testTheArrowsTellTheWholeStory
 
         Route mainLine = session.getGraph().getRoutes(turnout).get(main);
 
-        eastAndSpur.put(main, mainLine.getA() == Side.E ? Direction.TOWARD_A : Direction.TOWARD_B);
+        eastAndSpur.put(main, toward(mainLine, Side.E));
         eastAndSpur.put(spur, Direction.BOTH);
 
         allOpen();
@@ -276,11 +279,11 @@ public class testTheArrowsTellTheWholeStory
     {
         allOpen();
 
-        Set<String> texts = menuTexts(panel().buildTileMenu(turnout, null));
+        List<String> texts = Menus.texts(AutonomyPanel.menuOn(panel(), turnout));
 
         for (Route road : session.getGraph().getRoutes(turnout).values())
         {
-            String branch = I18n.f("autosetup.ui.menuBranch", String.valueOf(road.getA()), String.valueOf(road.getB()));
+            String branch = branchItem(road);
 
             assertFalse(texts.contains(branch), "the switch's menu still offers its road " + branch + " on its own: "
                 + texts);
@@ -299,16 +302,11 @@ public class testTheArrowsTellTheWholeStory
 
         try
         {
-            final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel[] other = new org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel[1];
-
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-                other[0] = new org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel(kinds.session, "main", () -> { }));
-
-            Set<String> crossing = menuTexts(other[0].buildTileMenu(kinds.crossing, null));
+            List<String> crossing = Menus.texts(AutonomyPanel.menuOn(panelOn(kinds.session, "main"), kinds.crossing));
 
             for (Route road : kinds.session.getGraph().getRoutes(kinds.crossing).values())
             {
-                String branch = I18n.f("autosetup.ui.menuBranch", String.valueOf(road.getA()), String.valueOf(road.getB()));
+                String branch = branchItem(road);
 
                 assertTrue(crossing.contains(branch), "the crossing's menu lost its road " + branch + ": " + crossing);
             }
@@ -355,14 +353,11 @@ public class testTheArrowsTellTheWholeStory
                     }
                 }
 
-                final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel[] panel = new org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel[1];
-
-                javax.swing.SwingUtilities.invokeAndWait(() ->
-                    panel[0] = new org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel(on, "main", () -> { }));
+                AutonomyEditorPanel panel = panelOn(on, "main");
 
                 for (int click = 1; click <= 20; click++)
                 {
-                    cycle(panel[0], square);
+                    AutonomyPanel.click(panel, square);
 
                     String why = square + " (" + on.getGraph().getTiles().get(square).getType() + ") after click " + click;
 
@@ -442,7 +437,7 @@ public class testTheArrowsTellTheWholeStory
     /** Writes the setup file as it was, but with the switch's main line open both ways and its spur closed. */
     private static void closeTheSpurUnderAGreenToe(File setup, byte[] was) throws Exception
     {
-        org.json.JSONObject json = new org.json.JSONObject(new String(was, StandardCharsets.UTF_8));
+        JSONObject json = new JSONObject(new String(was, StandardCharsets.UTF_8));
 
         json.getJSONObject("tileDirections").put(key(main), "BOTH");
         json.getJSONObject("tileDirections").put(key(spur), "NONE");
@@ -509,6 +504,47 @@ public class testTheArrowsTellTheWholeStory
         }
     }
 
+    /** The whole setup's file on disk. */
+    private static File setupFile()
+    {
+        return new File(scenario.getFolder(), "config/autonomy/setup.json");
+    }
+
+    /** The railway opened again from the setup on disk. */
+    private static AutonomySession openedAgain() throws IOException
+    {
+        AutonomySession read = new AutonomySession(scenario.getFolder());
+
+        read.open(scenario.getPages());
+
+        return read;
+    }
+
+    /** Writes the ways of the switch's two roads straight into the setup, as no door does. */
+    private static void stored(Direction ofTheMainLine, Direction ofTheSpur)
+    {
+        session.getStore().setTileDirection(turnout, main, ofTheMainLine);
+        session.getStore().setTileDirection(turnout, spur, ofTheSpur);
+    }
+
+    /** The lines about squares brought to their arrows, taken as the window takes them to say them. */
+    private static List<String> whatWasSaid()
+    {
+        return session.migration().takeSquaresBroughtToTheirArrows();
+    }
+
+    /** The way over a road that leads to its end on this side. */
+    private static Direction toward(Route road, Side side)
+    {
+        return road.getA() == side ? Direction.TOWARD_A : Direction.TOWARD_B;
+    }
+
+    /** What a square's menu calls the submenu of one of its roads. */
+    private static String branchItem(Route road)
+    {
+        return I18n.f("autosetup.ui.menuBranch", String.valueOf(road.getA()), String.valueOf(road.getB()));
+    }
+
     /** Both roads of the switch open both ways - every arm green. */
     private static void allOpen()
     {
@@ -554,22 +590,21 @@ public class testTheArrowsTellTheWholeStory
     @Test
     public void testADoorOtherThanOpeningSaysWhichSquaresItBroughtToTheirArrows() throws Exception
     {
-        org.json.JSONObject was = session.edits().snapshotSetup();
+        JSONObject was = session.edits().snapshotSetup();
 
         try
         {
             // OPENED AND SAID, then drained as the window does after it says them
-            session.migration().takeSquaresBroughtToTheirArrows();
+            whatWasSaid();
 
             assertFalse(session.isDirty(), "precondition: the setup is already unsaved");
 
             // A WRITE STRAIGHT INTO THE STORE, then the rebuild every such door ends in
-            session.getStore().setTileDirection(turnout, main, Direction.BOTH);
-            session.getStore().setTileDirection(turnout, spur, Direction.NONE);
+            stored(Direction.BOTH, Direction.NONE);
 
             session.rebuild();
 
-            List<String> said = session.migration().takeSquaresBroughtToTheirArrows();
+            List<String> said = whatWasSaid();
 
             assertEquals(said.size(), 1, "the roads opened by a rebuild were said " + said.size() + " times, not once: " + said);
 
@@ -580,13 +615,13 @@ public class testTheArrowsTellTheWholeStory
             // ONCE: the squares are written back, so another rebuild has nothing more to say
             session.rebuild();
 
-            assertTrue(session.migration().takeSquaresBroughtToTheirArrows().isEmpty(), "the same square was said again by the next rebuild");
+            assertTrue(whatWasSaid().isEmpty(), "the same square was said again by the next rebuild");
         }
         finally
         {
             session.edits().restoreSetup(was);
 
-            session.migration().takeSquaresBroughtToTheirArrows();
+            whatWasSaid();
         }
     }
 
@@ -597,18 +632,17 @@ public class testTheArrowsTellTheWholeStory
     @Test
     public void testABundleImportSaysWhichSquaresItBroughtToTheirArrows() throws Exception
     {
-        java.util.Locale spoken = I18n.getLocale();
-        org.json.JSONObject was = session.edits().snapshotSetup();
+        Locale spoken = I18n.getLocale();
+        JSONObject was = session.edits().snapshotSetup();
 
         try
         {
             String name = session.getStore().getActiveConfiguration();
 
             // THE BUNDLE, carrying the switch with its spur shut and its main line both ways
-            session.getStore().setTileDirection(turnout, main, Direction.BOTH);
-            session.getStore().setTileDirection(turnout, spur, Direction.NONE);
+            stored(Direction.BOTH, Direction.NONE);
 
-            org.json.JSONObject bundle = session.getStore().bundles().exportBundle(name);
+            JSONObject bundle = session.getStore().bundles().exportBundle(name);
 
             assertNotNull(bundle, "precondition: no bundle of " + name);
 
@@ -616,16 +650,15 @@ public class testTheArrowsTellTheWholeStory
                 + bundle.getJSONObject("shared").keySet());
 
             // A SETUP THAT HAS NOTHING TO SAY ABOUT THE SWITCH, for the import to fill in
-            session.getStore().setTileDirection(turnout, main, null);
-            session.getStore().setTileDirection(turnout, spur, null);
+            stored(null, null);
 
             session.rebuild();
-            session.migration().takeSquaresBroughtToTheirArrows();
+            whatWasSaid();
 
-            I18n.setLocale(new java.util.Locale("sv"));
+            I18n.setLocale(new Locale("sv"));
             session.imports().importBundle("imported for the arrows", bundle);
 
-            List<String> said = session.migration().takeSquaresBroughtToTheirArrows();
+            List<String> said = whatWasSaid();
 
             assertEquals(said.size(), 1, "importing a bundle that opens a road said " + said.size() + " lines: " + said);
 
@@ -640,7 +673,7 @@ public class testTheArrowsTellTheWholeStory
             I18n.setLocale(spoken);
             session.edits().restoreSetup(was);
 
-            session.migration().takeSquaresBroughtToTheirArrows();
+            whatWasSaid();
         }
     }
 
@@ -653,7 +686,7 @@ public class testTheArrowsTellTheWholeStory
     @Test
     public void testASetupThatCannotBeSavedAsItOpensSaysSo() throws Exception
     {
-        File setup = new File(scenario.getFolder(), "config" + File.separator + "autonomy" + File.separator + "setup.json");
+        File setup = setupFile();
 
         byte[] was = Files.readAllBytes(setup.toPath());
 
@@ -664,9 +697,7 @@ public class testTheArrowsTellTheWholeStory
             // A FILE THAT CANNOT BE WRITTEN
             assertTrue(setup.setReadOnly(), "precondition: the setup file would not be made read-only");
 
-            AutonomySession read = new AutonomySession(scenario.getFolder());
-
-            read.open(scenario.getPages());
+            AutonomySession read = openedAgain();
 
             String said = read.migration().getSquaresBroughtToTheirArrows().get(turnout);
 
@@ -707,12 +738,10 @@ public class testTheArrowsTellTheWholeStory
     @Test
     public void testTrackNoStationIsOnDrawsNoArrows() throws Exception
     {
-        support.Scenario snapshot = null;
+        Scenario snapshot = Scenario.open("live-snapshot");
 
         try
         {
-            snapshot = support.Scenario.open("live-snapshot");
-
             snapshot.getModel().stop();
 
             AutonomySession frozen = snapshot.getSession();
@@ -724,12 +753,12 @@ public class testTheArrowsTellTheWholeStory
             assertFalse(frozen.directions().getRoutes(button).isEmpty(), "precondition: the route button at " + button + " carries no"
                 + " track");
 
-            final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel = panelOn(frozen, "1 - Main");
+            final AutonomyEditorPanel panel = panelOn(frozen, "1 - Main");
 
             // A route button on a line that reaches stations, as 4,14 is on his, drawing its arrows
             TileKey track = null;
 
-            for (Map.Entry<TileKey, org.traincontrol.base.LayoutDiagramComponent> square
+            for (Map.Entry<TileKey, LayoutDiagramComponent> square
                 : frozen.getGraph().getTiles().entrySet())
             {
                 if (track == null && square.getValue().getType() == componentType.ROUTE
@@ -751,10 +780,7 @@ public class testTheArrowsTellTheWholeStory
                 assertTrue(frozen.directions().directionMarks(square).isEmpty(), square + ", on track no station is on, still has"
                     + " arrows to draw on the track diagram (OB-353)");
 
-                // Read by reflection, as the claim came first
-                java.lang.reflect.Method greyed = TileAnnotation.class.getMethod("isStationless");
-
-                assertTrue((Boolean) greyed.invoke(drawn), square + ", on track no station is on, is not greyed in the"
+                assertTrue(drawn.isStationless(), square + ", on track no station is on, is not greyed in the"
                     + " editor (OB-353): " + drawn);
 
                 assertFalse(panel.clickChangesDirections(square), "a click on " + square + ", where no arrows are drawn,"
@@ -765,19 +791,19 @@ public class testTheArrowsTellTheWholeStory
 
             assertFalse(kept.getMarks().isEmpty(), track + ", on track that reaches stations, lost its arrows (OB-353)");
 
-            assertFalse((Boolean) TileAnnotation.class.getMethod("isStationless").invoke(kept), track + ", on track that reaches stations, is greyed (OB-353)");
+            assertFalse(kept.isStationless(), track + ", on track that reaches stations, is greyed (OB-353)");
 
             // A CLICK THERE CHANGES NOTHING
             Map<RouteId, Direction> before = directionsOf(frozen, stray[0]);
 
-            cycle(panel, stray[0]);
+            AutonomyPanel.click(panel, stray[0]);
 
             assertEquals(directionsOf(frozen, stray[0]), before, "a click on " + stray[0] + ", on track no station is on,"
                 + " changed which way it runs (OB-353)");
         }
         finally
         {
-            if (snapshot != null) snapshot.close();
+            snapshot.close();
         }
     }
 
@@ -790,36 +816,34 @@ public class testTheArrowsTellTheWholeStory
     @Test
     public void testTrackNoStationIsOnStillTakesALength() throws Exception
     {
-        support.Scenario snapshot = null;
+        Scenario snapshot = Scenario.open("live-snapshot");
 
         try
         {
-            snapshot = support.Scenario.open("live-snapshot");
-
             snapshot.getModel().stop();
 
             AutonomySession frozen = snapshot.getSession();
 
             TileKey[] stray = aPieceOfTrackOnItsOwn(snapshot);
 
-            final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel = panelOn(frozen, "1 - Main");
+            final AutonomyEditorPanel panel = panelOn(frozen, "1 - Main");
 
             final TileKey square = stray[0];
 
             // Picked out with a shift-click, as a length for several squares is, and the length typed
-            javax.swing.SwingUtilities.invokeAndWait(() -> panel.tileClicked(square, null, true));
+            Components.run(() -> panel.tileClicked(square, null, true));
 
             assertTrue(panel.getSelection().contains(square), "a shift-click on " + square + ", on track no station is"
                 + " on, did not pick it out for a length (OB-353)");
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> panel.applyLengthAnswer(square, 7));
+            Components.run(() -> panel.applyLengthAnswer(square, 7));
 
             assertEquals(frozen.getStore().getTileLength(square), 7, "a length set from the editor on " + square + ", on"
                 + " track no station is on, was not kept (OB-353)");
         }
         finally
         {
-            if (snapshot != null) snapshot.close();
+            snapshot.close();
         }
     }
 
@@ -827,7 +851,7 @@ public class testTheArrowsTellTheWholeStory
      * A straight, a sensor and a straight added east to west on blank squares of a frozen-railway page, a blank square
      * at each end, and the session rebuilt: track no station is on.
      */
-    private static TileKey[] aPieceOfTrackOnItsOwn(support.Scenario snapshot) throws Exception
+    private static TileKey[] aPieceOfTrackOnItsOwn(Scenario snapshot) throws Exception
     {
         StringBuilder looked = new StringBuilder();
 
@@ -874,45 +898,14 @@ public class testTheArrowsTellTheWholeStory
         return out;
     }
 
-    private static org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panelOn(AutonomySession on, String page) throws Exception
+    private static AutonomyEditorPanel panelOn(AutonomySession on, String page)
     {
-        final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel[] panel = new org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel[1];
-
-        javax.swing.SwingUtilities.invokeAndWait(() -> panel[0] = new org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel(on, page,
-            () -> { }));
-
-        return panel[0];
+        return Components.onTheEventThread(() -> new AutonomyEditorPanel(on, page, () -> { }));
     }
 
-    private static org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel() throws Exception
+    private static AutonomyEditorPanel panel()
     {
-        final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel[] panel = new org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel[1];
-
-        javax.swing.SwingUtilities.invokeAndWait(() -> panel[0] = new org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel(session,
-            scenario.getPages().get(0).getName(), () -> { }));
-
-        return panel[0];
-    }
-
-    /** A left click on a square, as the editor takes it. */
-    private static void cycle(final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel, final TileKey square) throws Exception
-    {
-        AutonomyPanel.click(panel, square);
-    }
-
-    /** The text of every item on a menu and its submenus. */
-    private static Set<String> menuTexts(java.awt.Component in)
-    {
-        Set<String> out = new LinkedHashSet<>();
-
-        if (in instanceof javax.swing.JMenuItem) out.add(((javax.swing.JMenuItem) in).getText());
-
-        java.awt.Component[] inside = in instanceof javax.swing.JMenu ? ((javax.swing.JMenu) in).getMenuComponents()
-            : in instanceof java.awt.Container ? ((java.awt.Container) in).getComponents() : new java.awt.Component[0];
-
-        for (java.awt.Component child : inside) out.addAll(menuTexts(child));
-
-        return out;
+        return panelOn(session, scenario.getPages().get(0).getName());
     }
 
     // ---------------------------------------------------------------- every other kind, drawn here
@@ -934,17 +927,17 @@ public class testTheArrowsTellTheWholeStory
         swedish.put(Side.S, "S");
         swedish.put(Side.W, "V");
 
-        java.util.Locale was = I18n.getLocale();
+        Locale was = I18n.getLocale();
         Kinds kinds = new Kinds();
         List<String> wrong = new ArrayList<>();
 
         try
         {
-            I18n.setLocale(new java.util.Locale("sv"));
-            org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel editor = panelOn(kinds.session, "main");
+            I18n.setLocale(new Locale("sv"));
+            AutonomyEditorPanel editor = panelOn(kinds.session, "main");
 
-            Set<String> menus = menuTexts(editor.buildTileMenu(kinds.threeWay, null));
-            menus.addAll(menuTexts(editor.buildTileMenu(kinds.crossing, null)));
+            List<String> menus = Menus.texts(AutonomyPanel.menuOn(editor, kinds.threeWay));
+            menus.addAll(Menus.texts(AutonomyPanel.menuOn(editor, kinds.crossing)));
 
             List<String> wanted = new ArrayList<>();
             for (Side arm : kinds.session.getGraph().armsOf(kinds.threeWay))
@@ -974,16 +967,15 @@ public class testTheArrowsTellTheWholeStory
     }
 
     /** Clicks a square through four states and notes any hint naming a side in English, or none naming east or west. */
-    private static void clicksNameSides(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel editor, TileKey square,
+    private static void clicksNameSides(AutonomyEditorPanel editor, TileKey square,
         List<String> wrong) throws Exception
     {
         boolean named = false;
 
         for (int click = 0; click < 4; click++)
         {
-            cycle(editor, square);
-            String said = ((javax.swing.JLabel) Reflect.field(
-                org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, "hint").get(editor)).getText();
+            AutonomyPanel.click(editor, square);
+            String said = AutonomyPanel.hintMarkup(editor);
 
             if (alone(said, 'E') || alone(said, 'W')) wrong.add("an English side in " + said);
             named |= alone(said, (char) 0xD6) || alone(said, 'V');
@@ -1037,10 +1029,8 @@ public class testTheArrowsTellTheWholeStory
             for (TileKey square : Arrays.asList(threeWay, doubleSlip, permanentLeft, permanentThreeWay, crossing))
             {
                 // a sensor off each side, so every arm leads somewhere
-                page.addComponent(componentType.FEEDBACK, square.getX(), square.getY() - 1, 1, 0, sensor, sensor++,
-                    accessoryDecoderType.MM2, null);
-                page.addComponent(componentType.FEEDBACK, square.getX(), square.getY() + 1, 1, 0, sensor, sensor++,
-                    accessoryDecoderType.MM2, null);
+                Diagrams.put(page, componentType.FEEDBACK, square.getX(), square.getY() - 1, 1, sensor, sensor++);
+                Diagrams.put(page, componentType.FEEDBACK, square.getX(), square.getY() + 1, 1, sensor, sensor++);
                 Diagrams.feedback(page, square.getX() - 1, square.getY(), sensor, sensor++);
                 Diagrams.feedback(page, square.getX() + 1, square.getY(), sensor, sensor++);
             }
@@ -1058,21 +1048,12 @@ public class testTheArrowsTellTheWholeStory
 
         void close()
         {
-            delete(folder);
+            Trees.delete(folder);
         }
 
         private static TileKey at(int x, int y)
         {
             return new TileKey("main", x, y);
         }
-    }
-
-    private static void delete(File file)
-    {
-        File[] inside = file.listFiles();
-
-        if (inside != null) for (File f : inside) delete(f);
-
-        if (!file.delete()) file.deleteOnExit();
     }
 }

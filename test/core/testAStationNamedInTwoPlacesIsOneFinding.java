@@ -1,21 +1,25 @@
 package core;
 
-import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Set;
+import org.json.JSONObject;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
+import org.traincontrol.automationui.AutonomyChecks;
 import org.traincontrol.base.Accessory.accessoryDecoderType;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent.componentType;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.util.I18n;
 import support.AutonomySessionFixture;
 import support.Diagrams;
+import support.DiskState;
 import support.SetupPages;
 
 /**
@@ -37,29 +41,18 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
     @Test
     public void testAnImportedStationIsLabelledOnItsOwnSquare() throws Exception
     {
-        LayoutDiagram page = openedPageOnDisk();
+        openedPageOnDisk();
 
-        org.json.JSONObject point = new org.json.JSONObject();
-        point.put("name", "Hauptbahnhof");
-        point.put("station", true);
-        point.put("s88", 11);
-
-        org.json.JSONArray points = new org.json.JSONArray();
-        points.put(point);
-
-        org.json.JSONObject legacy = new org.json.JSONObject();
-        legacy.put("points", points);
-
-        session.imports().importLegacy(legacy);
+        session.imports().importLegacy(legacyFileOf(legacyStation("Hauptbahnhof", 11)));
 
         TileKey tile = onMain(1, 1);
 
         assertEquals(session.captions().getCaptionTarget(tile), tile,
             "the imported station is not labelled on its own square");
 
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
+        for (AutonomyChecks.Finding finding : session.checks().check())
         {
-            assertFalse(org.traincontrol.automationui.AutonomyChecks.UNLABELLED_STATION
+            assertFalse(AutonomyChecks.UNLABELLED_STATION
                 .equals(finding.getMessageKey()) && tile.equals(finding.getTile()),
                 "the station this import labelled is still reported as not shown on the diagram");
         }
@@ -72,7 +65,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
     @Test
     public void testAnUnlabelledStationIsAnError() throws Exception
     {
-        LayoutDiagram page = openedPageOnDisk();
+        openedPageOnDisk();
 
         TileKey tile = onMain(1, 1);
 
@@ -82,17 +75,14 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
 
         boolean found = false;
 
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
+        for (AutonomyChecks.Finding finding : findingsOf(AutonomyChecks.UNLABELLED_STATION))
         {
-            if (!org.traincontrol.automationui.AutonomyChecks.UNLABELLED_STATION
-                .equals(finding.getMessageKey())) continue;
-
             if (!tile.equals(finding.getTile())) continue;
 
             found = true;
 
             assertEquals(finding.getSeverity(),
-                org.traincontrol.automationui.AutonomyChecks.Severity.ERROR,
+                AutonomyChecks.Severity.ERROR,
                 "a station that cannot be found on the diagram should block the setup, not merely "
                     + "sit among the things worth checking");
         }
@@ -118,57 +108,48 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
         TileKey beside = onMain(1, 2);
         TileKey further = onMain(1, 3);
 
-        session.getStore().setStation(station, true);
-        session.getStore().setStation(other, true);
-        session.stations().setPointName(station, "Hauptbahnhof");
-        session.stations().setPointName(other, "Nebenbahnhof");
+        namedStation(station, "Hauptbahnhof");
+        namedStation(other, "Nebenbahnhof");
         session.captions().setCaption(beside, station);
         session.captions().setCaption(other, other);
         session.save();
 
         // THE CONTROL: every station shown once
-        AutonomySession once = new AutonomySession(layout);
-
-        once.open(Arrays.asList(page));
+        AutonomySession once = reopenedOn(page);
         once.rebuild();
 
         assertTrue(shownTwice(once).isEmpty(), "a station shown once is reported as shown twice: " + once.checks().check());
 
         // THE EDIT: a second caption for the station, written into the file by hand
-        File setup = new File(layout, "config/autonomy/setup.json");
-
-        org.json.JSONObject file = new org.json.JSONObject(new String(Files.readAllBytes(setup.toPath()),
-            StandardCharsets.UTF_8));
+        JSONObject file = DiskState.json(setupFile());
 
         assertTrue(file.getJSONObject("captions").has("1:1,2"), "precondition: the caption is not in the file under the"
             + " page's id: " + file.getJSONObject("captions"));
 
         file.getJSONObject("captions").put("1:1,3", "1:1,1");
 
-        Files.write(setup.toPath(), file.toString().getBytes(StandardCharsets.UTF_8));
+        Files.write(setupFile().toPath(), file.toString().getBytes(StandardCharsets.UTF_8));
 
-        AutonomySession edited = new AutonomySession(layout);
-
-        edited.open(Arrays.asList(page));
+        AutonomySession edited = reopenedOn(page);
         edited.rebuild();
 
-        assertEquals(edited.captions().captionsFor(station), new LinkedHashSet<>(Arrays.asList(beside, further)),
+        assertEquals(edited.captions().captionsFor(station), squares(beside, further),
             "precondition: the setup did not read the second caption in");
 
-        List<org.traincontrol.automationui.AutonomyChecks.Finding> found = shownTwice(edited);
+        List<AutonomyChecks.Finding> found = shownTwice(edited);
 
         assertEquals(found.size(), 1, "a station shown in two places is not reported exactly once: " + edited.checks().check());
 
-        org.traincontrol.automationui.AutonomyChecks.Finding finding = found.get(0);
+        AutonomyChecks.Finding finding = found.get(0);
 
-        assertEquals(finding.getSeverity(), org.traincontrol.automationui.AutonomyChecks.Severity.ERROR,
+        assertEquals(finding.getSeverity(), AutonomyChecks.Severity.ERROR,
             "a station named twice with nothing to say which is current must stop the setup, not sit among the warnings");
 
         assertEquals(finding.getAbout(), station, "the finding is not about the station");
         assertEquals(finding.getTile(), beside, "the finding is not filed on the first square the name is drawn on");
         assertEquals(finding.getCount(), 2, "the finding does not say how many places the station is shown in");
 
-        assertEquals(new LinkedHashSet<>(finding.getRelated()), new LinkedHashSet<>(Arrays.asList(beside, further)),
+        assertEquals(new LinkedHashSet<>(finding.getRelated()), squares(beside, further),
             "the finding does not point at both caption squares");
 
         // What the reader is told, as the editor renders it: {0} the station, {1} the finding's subject, {2} the count
@@ -205,29 +186,19 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
         TileKey second = onMain(1, 3);
         TileKey third = onMain(2, 2);
 
-        session.getStore().setStation(station, true);
-        session.getStore().setStation(other, true);
-        session.stations().setPointName(station, "Hauptbahnhof");
-        session.stations().setPointName(other, "Nebenbahnhof");
+        namedStation(station, "Hauptbahnhof");
+        namedStation(other, "Nebenbahnhof");
 
         // Through the store's own door, which does not sweep - as a file edited by hand does not
-        for (TileKey where : new TileKey[] {station, first, second, third})
-        {
-            session.getStore().setCaption(where, station);
-        }
-
-        for (TileKey where : new TileKey[] {new TileKey("main", 4, 2), new TileKey("main", 4, 3)})
-        {
-            session.getStore().setCaption(where, other);
-        }
-
+        captioned(station, station, first, second, third);
+        captioned(other, onMain(4, 2), onMain(4, 3));
         session.rebuild();
 
-        List<org.traincontrol.automationui.AutonomyChecks.Finding> found = shownTwice(session);
+        List<AutonomyChecks.Finding> found = shownTwice(session);
 
         assertEquals(found.size(), 2, "not one finding for each station named twice: " + session.checks().check());
 
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : found)
+        for (AutonomyChecks.Finding finding : found)
         {
             assertEquals(finding.getCount(), station.equals(finding.getAbout()) ? 3 : 2,
                 "the count is not the number of places the name is drawn in: " + finding);
@@ -246,7 +217,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
         assertEquals(shownTwice(session).get(0).getAbout(), other, "it cleared the wrong station's finding");
 
         // "Show a Station Name Here" on the one to keep: the others go
-        session.captions().setCaption(new TileKey("main", 4, 3), other);
+        session.captions().setCaption(onMain(4, 3), other);
 
         assertTrue(shownTwice(session).isEmpty(), "showing the station on one square did not take it off the others: "
             + session.checks().check());
@@ -295,7 +266,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
         assertEquals(shownTwice(session).size(), 1, "two captions beside the station are not reported: " + session.checks().check());
 
         assertEquals(new LinkedHashSet<>(shownTwice(session).get(0).getRelated()),
-            new LinkedHashSet<>(Arrays.asList(beside, further)), "the places are not the two beside the station");
+            squares(beside, further), "the places are not the two beside the station");
     }
 
     /**
@@ -313,14 +284,13 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
         namedStation(station, "Hauptbahnhof");
 
         // One real caption beside it, and one on a page that is gone
-        session.getStore().setCaption(new TileKey("main", 1, 2), station);
-        session.getStore().setCaption(new TileKey("gone", 1, 1), station);
+        captioned(station, onMain(1, 2), new TileKey("gone", 1, 1));
         session.rebuild();
 
         assertTrue(shownTwice(session).isEmpty(), "a caption on a page that is gone is reported: " + session.checks().check());
 
         // THE CONTROL: the same station with a second caption that is on a page, is reported
-        session.getStore().setCaption(new TileKey("main", 1, 3), station);
+        session.getStore().setCaption(onMain(1, 3), station);
         session.rebuild();
 
         assertEquals(shownTwice(session).size(), 1, "precondition: a second real caption is not reported: " + session.checks().check());
@@ -345,20 +315,16 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
         session.open(Arrays.asList(page, SetupPages.secondPage()));
 
         TileKey alone = onMain(6, 3);
-        TileKey left = new TileKey("second", 1, 1);
+        TileKey left = onSecond(1, 1);
 
-        session.getStore().setStation(alone, true);
-        session.getStore().setStation(left, true);
-        session.stations().setPointName(alone, "Einzelgleis");
-        session.stations().setPointName(left, "Nebengleis");
+        namedStation(alone, "Einzelgleis");
+        namedStation(left, "Nebengleis");
 
-        session.getStore().setCaption(new TileKey("main", 6, 4), alone);
-        session.getStore().setCaption(new TileKey("main", 7, 4), alone);
+        captioned(alone, onMain(6, 4), onMain(7, 4));
 
         // the station on the page left out, its captions on the page that is drawn
         session.setPageExcluded("second", true);
-        session.getStore().setCaption(new TileKey("main", 1, 2), left);
-        session.getStore().setCaption(new TileKey("main", 1, 3), left);
+        captioned(left, onMain(1, 2), onMain(1, 3));
         session.rebuild();
 
         assertFalse(session.getReducer().getPoints().containsKey(alone), "precondition: the lone sensor should be no Point,"
@@ -367,7 +333,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
         assertFalse(session.getReducer().getPoints().containsKey(left), "precondition: a station on a page left out of"
             + " autonomy should be no Point, and it is one");
 
-        List<org.traincontrol.automationui.AutonomyChecks.Finding> found = shownTwice(session);
+        List<AutonomyChecks.Finding> found = shownTwice(session);
 
         assertNotNull(findingFor(found, alone), "a sensor with no track, marked a station and drawn twice, is not reported: "
             + session.checks().check());
@@ -396,20 +362,18 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
 
         // UNNAMED, and out of service
         session.stations().setPointProperty(shut, "active", Boolean.FALSE);
-        session.getStore().setCaption(new TileKey("main", 1, 2), shut);
-        session.getStore().setCaption(new TileKey("main", 1, 3), shut);
+        captioned(shut, onMain(1, 2), onMain(1, 3));
 
         // UNNAMED, in service: it draws its dash, twice
-        session.getStore().setCaption(new TileKey("main", 4, 2), open);
-        session.getStore().setCaption(new TileKey("main", 4, 3), open);
+        captioned(open, onMain(4, 2), onMain(4, 3));
         session.rebuild();
 
         assertEquals(session.stations().getPointProperty(shut, "active"), Boolean.FALSE, "precondition: the station is not out of service");
 
-        assertFalse(session.captions().isCaptionDrawn(new TileKey("main", 1, 2)), "a caption of a station unnamed and out of service is"
+        assertFalse(session.captions().isCaptionDrawn(onMain(1, 2)), "a caption of a station unnamed and out of service is"
             + " drawn, though the diagram draws none");
 
-        List<org.traincontrol.automationui.AutonomyChecks.Finding> found = shownTwice(session);
+        List<AutonomyChecks.Finding> found = shownTwice(session);
 
         assertNull(findingFor(found, shut), "a station unnamed and out of service is reported for a name nothing draws: "
             + session.checks().check());
@@ -425,6 +389,17 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
             + session.checks().check());
     }
 
+    /** Two pages opened, and the stations of the first: 1,1 with this name, which is returned, and 4,1 with none. */
+    private TileKey aStationBesideASecondPage(String name) throws Exception
+    {
+        session.open(Arrays.asList(SetupPages.run(null), SetupPages.secondPage()));
+
+        namedStation(onMain(1, 1), name);
+        session.getStore().setStation(onMain(4, 1), true);
+
+        return onMain(1, 1);
+    }
+
     /**
      * The finding is filed on the first square the name is drawn on, and counted and clicked to there (OB-341).
      *
@@ -433,25 +408,18 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
     @Test
     public void testTheFindingIsFiledOnThePageThatDrawsTheNameTwice() throws Exception
     {
-        session.open(Arrays.asList(SetupPages.run(null), SetupPages.secondPage()));
+        TileKey station = aStationBesideASecondPage("Hauptbahnhof");
+        TileKey thereOne = onSecond(3, 2);
+        TileKey thereTwo = onSecond(3, 3);
 
-        TileKey station = onMain(1, 1);
-        TileKey thereOne = new TileKey("second", 3, 2);
-        TileKey thereTwo = new TileKey("second", 3, 3);
-
-        session.getStore().setStation(station, true);
-        session.getStore().setStation(new TileKey("main", 4, 1), true);
-        session.stations().setPointName(station, "Hauptbahnhof");
-
-        session.getStore().setCaption(thereOne, station);
-        session.getStore().setCaption(thereTwo, station);
+        captioned(station, thereOne, thereTwo);
         session.rebuild();
 
-        List<org.traincontrol.automationui.AutonomyChecks.Finding> found = shownTwice(session);
+        List<AutonomyChecks.Finding> found = shownTwice(session);
 
         assertEquals(found.size(), 1, "precondition: " + session.checks().check());
 
-        org.traincontrol.automationui.AutonomyChecks.Finding finding = found.get(0);
+        AutonomyChecks.Finding finding = found.get(0);
 
         assertEquals(finding.getTile().getPage(), "second", "the finding is filed on the station's page, where the squares to"
             + " look at are not: " + finding.getTile());
@@ -471,11 +439,10 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
     {
         session.open(Arrays.asList(SetupPages.run(null), SetupPages.secondPage()));
 
-        TileKey station = new TileKey("second", 1, 1);
+        TileKey station = onSecond(1, 1);
 
         namedStation(station, "Nebengleis");
-        session.getStore().setCaption(new TileKey("second", 1, 2), station);
-        session.getStore().setCaption(new TileKey("second", 1, 3), station);
+        captioned(station, onSecond(1, 2), onSecond(1, 3));
         session.rebuild();
 
         assertEquals(shownTwice(session).size(), 1, "precondition: the station named twice is not reported: " + session.checks().check());
@@ -495,18 +462,11 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
     @Test
     public void testAStationNamedOnItsOwnSquareAndOnAnotherPageIsDrawnOnBoth() throws Exception
     {
-        session.open(Arrays.asList(SetupPages.run(null), SetupPages.secondPage()));
-
-        TileKey station = onMain(1, 1);
-        TileKey elsewhere = new TileKey("second", 3, 2);
+        TileKey station = aStationBesideASecondPage("Hauptbahnhof");
+        TileKey elsewhere = onSecond(3, 2);
         TileKey gone = new TileKey("gone", 1, 1);
 
-        session.getStore().setStation(station, true);
-        session.getStore().setStation(new TileKey("main", 4, 1), true);
-        session.stations().setPointName(station, "Hauptbahnhof");
-
-        session.getStore().setCaption(station, station);
-        session.getStore().setCaption(elsewhere, station);
+        captioned(station, station, elsewhere);
         session.rebuild();
 
         assertTrue(session.captions().isCaptionDrawn(station), "the station's own caption gives way to one on another page, though the"
@@ -544,21 +504,14 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
     @Test
     public void testOnlyAPageThatDrawsTheNameTwiceIsAnErrorAndTheFindingNamesItsSquares() throws Exception
     {
-        session.open(Arrays.asList(SetupPages.run(null), SetupPages.secondPage()));
-
-        TileKey station = onMain(1, 1);
+        TileKey station = aStationBesideASecondPage("Hauptbahnhof");
         TileKey hereOne = onMain(1, 2);
         TileKey hereTwo = onMain(1, 3);
-        TileKey thereOne = new TileKey("second", 3, 2);
-        TileKey thereTwo = new TileKey("second", 3, 3);
-
-        session.getStore().setStation(station, true);
-        session.getStore().setStation(new TileKey("main", 4, 1), true);
-        session.stations().setPointName(station, "Hauptbahnhof");
+        TileKey thereOne = onSecond(3, 2);
+        TileKey thereTwo = onSecond(3, 3);
 
         // ONE BESIDE IT ON EACH PAGE: nothing to report
-        session.getStore().setCaption(hereOne, station);
-        session.getStore().setCaption(thereOne, station);
+        captioned(station, hereOne, thereOne);
         session.rebuild();
 
         assertEquals(session.captions().drawnCaptionsFor(station).size(), 2, "precondition: the station is not drawn on both pages");
@@ -569,7 +522,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
         session.getStore().setCaption(hereTwo, station);
         session.rebuild();
 
-        List<org.traincontrol.automationui.AutonomyChecks.Finding> found = shownTwice(session);
+        List<AutonomyChecks.Finding> found = shownTwice(session);
 
         assertEquals(found.size(), 1, "two on the station's page and one on another are not one finding: " + session.checks().check());
         assertEquals(found.get(0).getCount(), 2, "the finding counts the lone caption on the other page");
@@ -589,8 +542,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
         assertEquals(found.get(0).getRelated(), Arrays.asList(thereOne, thereTwo),
             "the finding does not name exactly the other page's two");
 
-        String said = org.traincontrol.util.I18n.f(found.get(0).getMessageKey(), session.stations().describeTile(station),
-            found.get(0).getSubject(), found.get(0).getCount(), found.get(0).getDetail(), found.get(0).getThird());
+        String said = sentenceOf(session, found.get(0));
 
         assertTrue(said.contains("second 3,2") && said.contains("second 3,3"),
             "the squares on the other page are not named with their page: " + said);
@@ -606,8 +558,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
         session.setPageExcluded("second", false);
         session.getStore().setCaption(thereOne, null);
         session.getStore().setCaption(thereTwo, null);
-        session.getStore().setCaption(new TileKey("gone", 1, 1), station);
-        session.getStore().setCaption(new TileKey("gone", 1, 2), station);
+        captioned(station, new TileKey("gone", 1, 1), new TileKey("gone", 1, 2));
         session.rebuild();
 
         assertTrue(shownTwice(session).isEmpty(), "two captions on a page that is gone are reported: " + session.checks().check());
@@ -627,28 +578,26 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
         TileKey early = onMain(1, 1);
         TileKey late = onMain(4, 1);
 
-        session.getStore().setStation(early, true);
-        session.getStore().setStation(late, true);
-        session.stations().setPointName(early, "Hauptbahnhof");
-        session.stations().setPointName(late, "Nebenbahnhof");
+        namedStation(early, "Hauptbahnhof");
+        namedStation(late, "Nebenbahnhof");
 
         // The later station's, and the later square's, first
-        session.getStore().setCaption(new TileKey("main", 4, 3), late);
-        session.getStore().setCaption(new TileKey("main", 1, 3), early);
-        session.getStore().setCaption(new TileKey("main", 4, 2), late);
-        session.getStore().setCaption(new TileKey("main", 1, 2), early);
+        session.getStore().setCaption(onMain(4, 3), late);
+        session.getStore().setCaption(onMain(1, 3), early);
+        session.getStore().setCaption(onMain(4, 2), late);
+        session.getStore().setCaption(onMain(1, 2), early);
         session.rebuild();
 
-        assertEquals(new ArrayList<>(session.captions().captionsFor(early)).get(0), new TileKey("main", 1, 3),
+        assertEquals(new ArrayList<>(session.captions().captionsFor(early)).get(0), onMain(1, 3),
             "precondition: the setup does not hold the squares in the opposite order");
 
-        List<org.traincontrol.automationui.AutonomyChecks.Finding> found = shownTwice(session);
+        List<AutonomyChecks.Finding> found = shownTwice(session);
 
         assertEquals(found.size(), 2, "precondition: " + session.checks().check());
 
         assertEquals(found.get(0).getAbout(), early, "the stations are not listed in reading order: " + found);
 
-        assertEquals(found.get(0).getRelated(), Arrays.asList(new TileKey("main", 1, 2), new TileKey("main", 1, 3)),
+        assertEquals(found.get(0).getRelated(), Arrays.asList(onMain(1, 2), onMain(1, 3)),
             "the squares are not in reading order");
 
         assertTrue(found.get(0).getSubject().indexOf("(1,2)") < found.get(0).getSubject().indexOf("(1,3)"),
@@ -667,47 +616,33 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
         TileKey shown = onMain(1, 1);
         TileKey notShown = onMain(4, 1);
 
-        File exporting = Files.createTempDirectory("tc-autonomy-export").toFile();
-
-        try
+        // The file's setup: both stations captioned beside themselves
+        JSONObject bundle = exportedElsewhere("Evening", from ->
         {
-            // The file's setup: both stations captioned beside themselves
-            AutonomySession from = new AutonomySession(exporting);
-
-            from.open(Arrays.asList(SetupPages.run(null)));
             from.initialize("Evening");
             from.stations().setStation(shown, true);
             from.stations().setStation(notShown, true);
             from.stations().setPointName(shown, "Hauptbahnhof");
             from.stations().setPointName(notShown, "Nebenbahnhof");
-            from.captions().setCaption(new TileKey("main", 1, 2), shown);
-            from.captions().setCaption(new TileKey("main", 4, 2), notShown);
+            from.captions().setCaption(onMain(1, 2), shown);
+            from.captions().setCaption(onMain(4, 2), notShown);
+        }, SetupPages.run(null));
 
-            org.json.JSONObject bundle = from.getStore().bundles().exportBundle("Evening");
+        // This setup: one of them captioned on its own square, as the old-file import leaves it, the other not at all
+        initialized("Morning", SetupPages.run(null));
+        namedStationInSession(shown, "Hauptbahnhof");
+        namedStationInSession(notShown, "Nebenbahnhof");
+        session.captions().setCaption(shown, shown);
 
-            // This setup: one of them captioned on its own square, as the old-file import leaves it, the other not at all
-            session.open(Arrays.asList(SetupPages.run(null)));
-            session.initialize("Morning");
-            session.stations().setStation(shown, true);
-            session.stations().setStation(notShown, true);
-            session.stations().setPointName(shown, "Hauptbahnhof");
-            session.stations().setPointName(notShown, "Nebenbahnhof");
-            session.captions().setCaption(shown, shown);
+        session.imports().importBundle("Imported", bundle);
 
-            session.imports().importBundle("Imported", new org.json.JSONObject(bundle.toString()));
+        assertEquals(session.captions().captionsFor(shown), squares(shown),
+            "the import gave a station already shown a second caption");
 
-            assertEquals(session.captions().captionsFor(shown), new LinkedHashSet<>(Arrays.asList(shown)),
-                "the import gave a station already shown a second caption");
+        assertEquals(session.captions().captionsFor(notShown), squares(onMain(4, 2)),
+            "the import did not give a station shown nowhere the file's caption");
 
-            assertEquals(session.captions().captionsFor(notShown), new LinkedHashSet<>(Arrays.asList(new TileKey("main", 4, 2))),
-                "the import did not give a station shown nowhere the file's caption");
-
-            assertTrue(shownTwice(session).isEmpty(), "the import left the setup with an error: " + session.checks().check());
-        }
-        finally
-        {
-            delete(exporting);
-        }
+        assertTrue(shownTwice(session).isEmpty(), "the import left the setup with an error: " + session.checks().check());
     }
 
     /**
@@ -722,41 +657,29 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
     {
         TileKey shown = onMain(1, 1);
 
-        File exporting = Files.createTempDirectory("tc-autonomy-export").toFile();
-
-        try
+        JSONObject bundle = exportedElsewhere("Evening", from ->
         {
-            AutonomySession from = new AutonomySession(exporting);
-
-            from.open(Arrays.asList(SetupPages.run(null)));
             from.initialize("Evening");
             from.stations().setStation(shown, true);
             from.stations().setPointName(shown, "Hauptbahnhof");
-            from.captions().setCaption(new TileKey("main", 1, 2), shown);
+            from.captions().setCaption(onMain(1, 2), shown);
+        }, SetupPages.run(null));
 
-            org.json.JSONObject bundle = from.getStore().bundles().exportBundle("Evening");
+        // the file names the station in five more places, by hand
+        JSONObject captions = bundle.getJSONObject("shared").getJSONObject("captions");
 
-            // the file names the station in five more places, by hand
-            org.json.JSONObject captions = bundle.getJSONObject("shared").getJSONObject("captions");
-
-            for (String more : new String[] {"1:5,2", "1:1,3", "1:7,0", "1:2,3", "1:6,1"})
-            {
-                captions.put(more, "1:1,1");
-            }
-
-            session.open(Arrays.asList(SetupPages.run(null)));
-            session.initialize("Morning");
-            namedStationInSession(shown, "Hauptbahnhof");
-
-            session.imports().importBundle("Imported", new org.json.JSONObject(bundle.toString()));
-
-            assertEquals(session.captions().captionsFor(shown), new LinkedHashSet<>(Arrays.asList(new TileKey("main", 7, 0))),
-                "the import did not keep exactly the first square, in reading order, of the ones the file names");
-        }
-        finally
+        for (String more : new String[] {"1:5,2", "1:1,3", "1:7,0", "1:2,3", "1:6,1"})
         {
-            delete(exporting);
+            captions.put(more, "1:1,1");
         }
+
+        initialized("Morning", SetupPages.run(null));
+        namedStationInSession(shown, "Hauptbahnhof");
+
+        session.imports().importBundle("Imported", bundle);
+
+        assertEquals(session.captions().captionsFor(shown), squares(onMain(7, 0)),
+            "the import did not keep exactly the first square, in reading order, of the ones the file names");
     }
 
     /**
@@ -769,40 +692,28 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
     {
         TileKey shown = onMain(1, 1);
 
-        File exporting = Files.createTempDirectory("tc-autonomy-export").toFile();
-
-        try
+        // The file: the station beside itself on its own page, and on the other page
+        JSONObject bundle = exportedElsewhere("Evening", from ->
         {
-            // The file: the station beside itself on its own page, and on the other page
-            AutonomySession from = new AutonomySession(exporting);
-
-            from.open(Arrays.asList(SetupPages.run(null), SetupPages.secondPage()));
             from.initialize("Evening");
             from.stations().setStation(shown, true);
             from.stations().setPointName(shown, "Hauptbahnhof");
-            from.getStore().setCaption(new TileKey("main", 1, 2), shown);
-            from.getStore().setCaption(new TileKey("second", 3, 2), shown);
+            from.getStore().setCaption(onMain(1, 2), shown);
+            from.getStore().setCaption(onSecond(3, 2), shown);
+        }, SetupPages.run(null), SetupPages.secondPage());
 
-            org.json.JSONObject bundle = from.getStore().bundles().exportBundle("Evening");
+        // This setup: the station beside itself on its own page already
+        initialized("Morning", SetupPages.run(null), SetupPages.secondPage());
+        namedStationInSession(shown, "Hauptbahnhof");
+        session.captions().setCaption(onMain(1, 3), shown);
 
-            // This setup: the station beside itself on its own page already
-            session.open(Arrays.asList(SetupPages.run(null), SetupPages.secondPage()));
-            session.initialize("Morning");
-            namedStationInSession(shown, "Hauptbahnhof");
-            session.captions().setCaption(new TileKey("main", 1, 3), shown);
+        session.imports().importBundle("Imported", bundle);
 
-            session.imports().importBundle("Imported", new org.json.JSONObject(bundle.toString()));
+        assertEquals(session.captions().captionsFor(shown),
+            squares(onMain(1, 3), onSecond(3, 2)),
+            "the import did not keep the other page's caption and skip the second on the station's page");
 
-            assertEquals(session.captions().captionsFor(shown),
-                new LinkedHashSet<>(Arrays.asList(new TileKey("main", 1, 3), new TileKey("second", 3, 2))),
-                "the import did not keep the other page's caption and skip the second on the station's page");
-
-            assertTrue(shownTwice(session).isEmpty(), "the import left the setup with an error: " + session.checks().check());
-        }
-        finally
-        {
-            delete(exporting);
-        }
+        assertTrue(shownTwice(session).isEmpty(), "the import left the setup with an error: " + session.checks().check());
     }
 
     /**
@@ -814,34 +725,28 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
     @Test
     public void testShowingAStationNameOnAnotherPageAddsAndOnTheSamePageMoves() throws Exception
     {
-        session.open(Arrays.asList(SetupPages.run(null), SetupPages.secondPage()));
-
-        TileKey station = onMain(1, 1);
+        TileKey station = aStationBesideASecondPage("Bahnhof");
         TileKey beside = onMain(1, 2);
-        TileKey there = new TileKey("second", 3, 2);
-        TileKey thereToo = new TileKey("second", 3, 3);
-
-        session.getStore().setStation(station, true);
-        session.getStore().setStation(new TileKey("main", 4, 1), true);
-        session.stations().setPointName(station, "Bahnhof");
+        TileKey there = onSecond(3, 2);
+        TileKey thereToo = onSecond(3, 3);
 
         session.captions().setCaption(station, station);
 
         // ANOTHER PAGE ADDS: the station's own caption stays where it was
         session.captions().setCaption(there, station);
 
-        assertEquals(session.captions().captionsFor(station), new LinkedHashSet<>(Arrays.asList(station, there)),
+        assertEquals(session.captions().captionsFor(station), squares(station, there),
             "showing the station on another page took its caption off its own page");
 
         // THE SAME PAGE MOVES: the one on that page goes, the other page's stays
         session.captions().setCaption(beside, station);
 
-        assertEquals(session.captions().captionsFor(station), new LinkedHashSet<>(Arrays.asList(beside, there)),
+        assertEquals(session.captions().captionsFor(station), squares(beside, there),
             "showing the station on its own page again did not move the caption there, or took the other page's with it");
 
         session.captions().setCaption(thereToo, station);
 
-        assertEquals(session.captions().captionsFor(station), new LinkedHashSet<>(Arrays.asList(beside, thereToo)),
+        assertEquals(session.captions().captionsFor(station), squares(beside, thereToo),
             "showing the station on the other page again did not move that page's caption");
 
         // PLACING IT, on its own page: moves that page's, and leaves the other's
@@ -893,12 +798,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
     {
         LayoutDiagram main = SetupPages.run(pageFileUrl());
 
-        File secondFile = new File(new File(layout, "config/gleisbilder"), "second.cs2");
-
-        Files.write(secondFile.toPath(), "[gleisbildseite]\nversion\n .major=1\n".getBytes(StandardCharsets.UTF_8));
-
-        LayoutDiagram second = new LayoutDiagram("second", 8, 4,
-            "file:///" + secondFile.getAbsolutePath().replace('\\', '/'), null);
+        LayoutDiagram second = new LayoutDiagram("second", 8, 4, urlOf(anEmptyPageFile("second")), null);
 
         Diagrams.feedback(second, 1, 1, 7, 13);
         second.setPageId("2");
@@ -907,7 +807,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
 
         TileKey station = onMain(1, 1);
         TileKey kept = onMain(3, 2);
-        TileKey labelled = new TileKey("second", 1, 2);
+        TileKey labelled = onSecond(1, 2);
 
         namedStation(station, "Bahnhof");
         session.captions().setCaption(kept, station);
@@ -917,13 +817,12 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
         second.addComponent(componentType.TEXT, 1, 2, 0, 0, 0, 0, accessoryDecoderType.MM2,
             AutonomySession.STATION_LABEL_PREFIX + "Bahnhof");
 
-        AutonomySession reopened = new AutonomySession(layout);
-        reopened.open(Arrays.asList(main, second));
+        AutonomySession reopened = reopenedOn(main, second);
 
         assertTrue(reopened.migration().getMigrationFailures().isEmpty(),
             "precondition: the page should have been written: " + reopened.migration().getMigrationFailures());
 
-        assertEquals(reopened.captions().captionsFor(station), new LinkedHashSet<>(Arrays.asList(kept, labelled)),
+        assertEquals(reopened.captions().captionsFor(station), squares(kept, labelled),
             "the label on the other page did not become a caption there, or took the first page's off");
 
         assertEquals(second.getComponent(1, 2).getLabel(), "", "the old label was left on the page");
@@ -939,62 +838,46 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
     @Test
     public void testTheOldFileImportCaptionsAStationOnlyWhereItHasNoneOnItsPage() throws Exception
     {
-        LayoutDiagram page = SetupPages.run(pageFileUrl());
-
-        session.open(Arrays.asList(page, SetupPages.secondPage()));
+        session.open(Arrays.asList(SetupPages.run(pageFileUrl()), SetupPages.secondPage()));
 
         TileKey other = onMain(1, 1);
         TileKey same = onMain(4, 1);
 
-        session.getStore().setCaption(new TileKey("second", 3, 2), other);
-        session.getStore().setCaption(new TileKey("main", 4, 2), same);
+        session.getStore().setCaption(onSecond(3, 2), other);
+        session.getStore().setCaption(onMain(4, 2), same);
 
-        org.json.JSONArray points = new org.json.JSONArray();
+        session.imports().importLegacy(legacyFileOf(legacyStation("Hauptbahnhof", 11), legacyStation("Nebenbahnhof", 12)));
 
-        for (int s88 : new int[] {11, 12})
-        {
-            org.json.JSONObject point = new org.json.JSONObject();
-
-            point.put("name", s88 == 11 ? "Hauptbahnhof" : "Nebenbahnhof");
-            point.put("station", true);
-            point.put("s88", s88);
-
-            points.put(point);
-        }
-
-        org.json.JSONObject legacy = new org.json.JSONObject();
-        legacy.put("points", points);
-
-        session.imports().importLegacy(legacy);
-
-        assertEquals(session.captions().captionsFor(other), new LinkedHashSet<>(Arrays.asList(new TileKey("second", 3, 2), other)),
+        assertEquals(session.captions().captionsFor(other), squares(onSecond(3, 2), other),
             "a caption on another page kept the import from captioning the station on its own square");
 
-        assertEquals(session.captions().captionsFor(same), new LinkedHashSet<>(Arrays.asList(new TileKey("main", 4, 2))),
+        assertEquals(session.captions().captionsFor(same), squares(onMain(4, 2)),
             "the import captioned a station that is captioned on its own page");
     }
 
     /** What the reader is told, as the editor renders it: {0} the station, {1} the finding's subject, {2} the count. */
-    private static String sentenceOf(AutonomySession from, org.traincontrol.automationui.AutonomyChecks.Finding finding)
+    private static String sentenceOf(AutonomySession from, AutonomyChecks.Finding finding)
     {
-        return org.traincontrol.util.I18n.f(finding.getMessageKey(), from.stations().describeTile(finding.getAbout()),
+        return I18n.f(finding.getMessageKey(), from.stations().describeTile(finding.getAbout()),
             finding.getSubject(), finding.getCount(), finding.getDetail(), finding.getThird());
     }
 
     /** The setup check's findings that a station's name is drawn in more than one place. */
-    private static List<org.traincontrol.automationui.AutonomyChecks.Finding> shownTwice(AutonomySession from)
+    private static List<AutonomyChecks.Finding> shownTwice(AutonomySession from)
     {
-        List<org.traincontrol.automationui.AutonomyChecks.Finding> out = new ArrayList<>();
+        return findingsOf(from, AutonomyChecks.STATION_NAMED_TWICE);
+    }
 
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : from.checks().check())
-        {
-            if (org.traincontrol.automationui.AutonomyChecks.STATION_NAMED_TWICE.equals(finding.getMessageKey()))
-            {
-                out.add(finding);
-            }
-        }
+    /** Shows a station's name on each of these squares through the store's own door, which sweeps none, as a file edited by hand. */
+    private void captioned(TileKey station, TileKey... squares)
+    {
+        for (TileKey square : squares) session.getStore().setCaption(square, station);
+    }
 
-        return out;
+    /** These squares, whatever their order. */
+    private static Set<TileKey> squares(TileKey... squares)
+    {
+        return new LinkedHashSet<>(Arrays.asList(squares));
     }
 
     /**
@@ -1005,7 +888,7 @@ public class testAStationNamedInTwoPlacesIsOneFinding extends AutonomySessionFix
     @Test
     public void testShowingAStationNameMovesItRatherThanAddingASecond() throws Exception
     {
-        LayoutDiagram page = openedPageOnDisk();
+        openedPageOnDisk();
 
         TileKey station = onMain(1, 1);
 
