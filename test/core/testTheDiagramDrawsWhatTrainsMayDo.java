@@ -1,10 +1,7 @@
 package core;
 
-import java.io.File;
 import java.io.IOException;
 import java.lang.reflect.Proxy;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.awt.Color;
 import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
@@ -2041,27 +2038,20 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
         final javax.swing.JCheckBox[] trains = new javax.swing.JCheckBox[1];
         final boolean[] seen = new boolean[3];
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
+        support.Components.run(() ->
         {
-            try
-            {
-                trains[0] = (javax.swing.JCheckBox) box.invoke(panel);
+            trains[0] = (javax.swing.JCheckBox) box.invoke(panel);
 
-                boolean was = trains[0].isSelected();
+            boolean was = trains[0].isSelected();
 
-                trains[0].setSelected(true);
-                seen[0] = (Boolean) showing.invoke(panel);
+            trains[0].setSelected(true);
+            seen[0] = (Boolean) showing.invoke(panel);
 
-                trains[0].setSelected(false);
-                seen[1] = (Boolean) showing.invoke(panel);
+            trains[0].setSelected(false);
+            seen[1] = (Boolean) showing.invoke(panel);
 
-                trains[0].setSelected(was);
-                seen[2] = was;
-            }
-            catch (ReflectiveOperationException failed)
-            {
-                throw new RuntimeException(failed);
-            }
+            trains[0].setSelected(was);
+            seen[2] = was;
         });
 
         assertTrue(seen[0], "the editor's Show Trains switch, ticked, says not to show the trains (FR-119)");
@@ -2219,25 +2209,18 @@ public class testTheDiagramDrawsWhatTrainsMayDo extends AutonomySessionFixture
 
         final boolean[] marked = new boolean[2];
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
+        support.Components.run(() ->
         {
-            try
-            {
-                javax.swing.JCheckBox trains = panel.getShowTrains();
-                boolean was = trains.isSelected();
+            javax.swing.JCheckBox trains = panel.getShowTrains();
+            boolean was = trains.isSelected();
 
-                trains.setSelected(true);
-                marked[0] = (Boolean) occupied.get(panel.annotationFor(station));
+            trains.setSelected(true);
+            marked[0] = (Boolean) occupied.get(panel.annotationFor(station));
 
-                trains.setSelected(false);
-                marked[1] = (Boolean) occupied.get(panel.annotationFor(station));
+            trains.setSelected(false);
+            marked[1] = (Boolean) occupied.get(panel.annotationFor(station));
 
-                trains.setSelected(was);
-            }
-            catch (ReflectiveOperationException failed)
-            {
-                throw new RuntimeException(failed);
-            }
+            trains.setSelected(was);
         });
 
         assertTrue(marked[0], "precondition: the editor does not mark the setup's train with Show Trains on");

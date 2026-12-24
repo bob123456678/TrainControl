@@ -385,20 +385,6 @@ public class testLocomotiveExclusions
 
         return false;
     }
-
-    /** Whether any offered route finishes at this point. */
-    private static boolean endsAt(List<List<Edge>> paths, String name)
-    {
-        for (List<Edge> path : paths)
-        {
-            if (!path.isEmpty() && name.equals(path.get(path.size() - 1).getEnd().getName()))
-            {
-                return true;
-            }
-        }
-
-        return false;
-    }
     /**
      * A second locomotive from the database, borrowed like `placed` so this class owns no addresses, and asserted to be
      * a different object (two names resolving to one locomotive would make the test ask one question twice).

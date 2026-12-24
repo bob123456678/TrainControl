@@ -10,7 +10,6 @@ import org.traincontrol.base.Accessory;
 import org.traincontrol.base.CommandRow;
 import org.traincontrol.base.RouteCommand;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 
 /**
  * A route built the way the new editor builds one, executed, and checked where it lands: the rails.

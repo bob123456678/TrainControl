@@ -6,7 +6,6 @@ import java.util.HashMap;
 import java.util.Map;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import org.traincontrol.marklin.MarklinLocomotive;
 import static org.testng.Assert.*;
 import org.testng.annotations.BeforeClass;

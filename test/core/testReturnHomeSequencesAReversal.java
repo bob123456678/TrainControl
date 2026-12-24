@@ -14,7 +14,6 @@ import org.traincontrol.base.Accessory.accessorySetting;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import org.traincontrol.base.Accessory;
 
 /**

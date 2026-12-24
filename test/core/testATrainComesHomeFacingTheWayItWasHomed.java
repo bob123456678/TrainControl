@@ -19,7 +19,6 @@ import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 
 /**
  * Return Home brings a train back facing the way it was homed, not merely onto the square (MT-165): a copy of the home

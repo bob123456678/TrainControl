@@ -440,23 +440,6 @@ public class testTheLengthGuardsOnTheRealLayout
         return at;
     }
 
-    /** The route the railway offers this train to a named station, or null when it offers none. */
-    private List<Edge> theRouteTo(Layout built, String station)
-    {
-        List<List<Edge>> paths = built.getPossiblePaths(ourTrain, true);
-
-        if (paths == null) return null;
-
-        for (List<Edge> path : paths)
-        {
-            if (path.isEmpty()) continue;
-
-            if (path.get(path.size() - 1).getEnd().getName().startsWith(station)) return path;
-        }
-
-        return null;
-    }
-
     /**
      * Whether any offered name is a copy of the station: it is emitted as several Points (one per arrival side, plus a
      * turning copy), so `BottomMainPost` is offered as `BottomMainPost (northbound)` and the bare name never matches.

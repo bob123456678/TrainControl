@@ -1,8 +1,5 @@
 package core;
 
-import java.io.BufferedReader;
-import java.io.IOException;
-import java.io.InputStreamReader;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -11,7 +8,6 @@ import java.util.HashMap;
 import java.util.Map;
 import java.util.stream.Collectors;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import org.traincontrol.marklin.MarklinLocomotive;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
@@ -29,7 +25,6 @@ import org.traincontrol.automation.RouteSearch;
 import org.traincontrol.automation.StandingTrains;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.base.RouteCommand;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinRoute;
 import support.Reflect;
 import org.traincontrol.automation.TrainFit;

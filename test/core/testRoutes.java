@@ -21,7 +21,6 @@ import java.util.Random;
 import org.json.JSONArray;
 import org.traincontrol.marklin.file.CS2File;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import org.traincontrol.marklin.MarklinRoute;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;

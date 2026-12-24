@@ -3,7 +3,6 @@ package core;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
-import java.nio.file.Paths;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
@@ -28,7 +27,6 @@ import org.traincontrol.automationui.TileGraph.Problem;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import org.traincontrol.marklin.file.CS2File;
 import support.Reflect;
 import static support.Fixtures.underTurkish;
@@ -858,57 +856,6 @@ public class testAutonomyDiagramSampleLayout
         }
 
         return tiles == null || tiles.isEmpty() ? null : tiles;
-    }
-
-    private Set<TileKey> tilesAlong(GraphReducer from, int startS88, int endS88)
-    {
-        Map<Integer, ReducedEdge> arrivedBy = new LinkedHashMap<>();
-        Map<Integer, Integer> cameFrom = new LinkedHashMap<>();
-        Set<Integer> seen = new HashSet<>();
-        LinkedList<Integer> queue = new LinkedList<>();
-
-        queue.add(startS88);
-        seen.add(startS88);
-
-        while (!queue.isEmpty())
-        {
-            Integer current = queue.removeFirst();
-
-            if (current == endS88) break;
-
-            for (ReducedEdge edge : from.getEdges())
-            {
-                ReducedPoint start = from.getPoints().get(edge.getStart());
-                ReducedPoint end = from.getPoints().get(edge.getEnd());
-
-                if (start == null || end == null || start.getS88() != current) continue;
-
-                if (seen.add(end.getS88()))
-                {
-                    arrivedBy.put(end.getS88(), edge);
-                    cameFrom.put(end.getS88(), current);
-                    queue.add(end.getS88());
-                }
-            }
-        }
-
-        Set<TileKey> tiles = new LinkedHashSet<>();
-
-        Integer at = endS88;
-
-        while (arrivedBy.containsKey(at))
-        {
-            for (GraphReducer.TileStep step : arrivedBy.get(at).getPath())
-            {
-                tiles.add(step.getTile());
-            }
-
-            at = cameFrom.get(at);
-
-            if (at == null || at == startS88) break;
-        }
-
-        return tiles;
     }
 
     /**

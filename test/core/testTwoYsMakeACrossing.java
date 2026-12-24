@@ -647,26 +647,19 @@ public class testTwoYsMakeACrossing
 
         final String[] said = new String[1];
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
+        support.Components.run(() ->
         {
-            try
-            {
-                panel[0] = new org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel(session, "main", () -> { });
+            panel[0] = new org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel(session, "main", () -> { });
 
-                java.lang.reflect.Method cycle =
-                    Reflect.method(Class.forName("org.traincontrol.gui.autonomyeditor.EditorClicks"),
-                        "cycle", TileKey.class);
-                cycle.invoke(Reflect.get(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, panel[0], "clicks"), key(5, 5));
+            java.lang.reflect.Method cycle =
+                Reflect.method(Class.forName("org.traincontrol.gui.autonomyeditor.EditorClicks"),
+                    "cycle", TileKey.class);
+            cycle.invoke(Reflect.get(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, panel[0], "clicks"), key(5, 5));
 
-                java.lang.reflect.Field hint =
-                    Reflect.field(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, "hint");
+            java.lang.reflect.Field hint =
+                Reflect.field(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, "hint");
 
-                said[0] = ((javax.swing.JLabel) hint.get(panel[0])).getText();
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
+            said[0] = ((javax.swing.JLabel) hint.get(panel[0])).getText();
         });
 
         return said[0];
@@ -699,18 +692,11 @@ public class testTwoYsMakeACrossing
 
         final int[] was = new int[1];
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
+        support.Components.run(() ->
         {
-            try
-            {
-                was[0] = (Integer) view.invoke(panel);
+            was[0] = (Integer) view.invoke(panel);
 
-                show.invoke(panel, 0);
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
+            show.invoke(panel, 0);
         });
 
         try
@@ -743,17 +729,7 @@ public class testTwoYsMakeACrossing
         }
         finally
         {
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    show.invoke(panel, was[0]);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+            support.Components.run(() -> show.invoke(panel, was[0]));
         }
 
         // A PERMANENT Y ON ITS OWN keeps its toe's arrow: the pair taken apart

@@ -1,6 +1,5 @@
 package core;
 
-import java.io.File;
 import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
@@ -19,11 +18,9 @@ import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
 import org.traincontrol.base.LayoutDiagram;
-import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.file.CS2File;
 import support.SourceOf;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 
 /**
  * A locomotive put down on a station keeps the direction it was put down facing.
@@ -1060,26 +1057,6 @@ public class testAPastedTrainKeepsItsDirection
     private void lift(TileKey square) throws Exception
     {
         session.trains().placeLocomotive(square, null);
-    }
-
-    private String whereTheTrainIsAfterARebuild() throws Exception
-    {
-        model.parseAuto(session.buildConfiguration());
-
-        Layout built = model.getAutoLayout();
-
-        if (built == null) fail("the configuration did not build");
-
-        for (Point point : built.getPoints())
-        {
-            if (point.getCurrentLocomotive() != null
-                && train.equals(point.getCurrentLocomotive().getName()))
-            {
-                return point.getName();
-            }
-        }
-
-        return null;
     }
 
     private List<Point> stations() throws Exception
