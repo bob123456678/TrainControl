@@ -33,7 +33,7 @@ public final class AccessoryCountsExport
         String csv = ui.getModel().exportAccessoryActuationsToCSV();
 
         SaveFileChooser.save(ui.frame(), ui.getFileChooser(JFileChooser.SAVE_DIALOG, "csv"), ui.getModel(),
-            csv.getBytes(StandardCharsets.UTF_8), "csv",
+            csv.getBytes(StandardCharsets.UTF_8),
             "TC_actuations_" + new SimpleDateFormat("yyyyMMdd_HHmmss").format(new Date()) + ".csv",
             (file, e) -> I18n.t("error.writingToFile"));
     }

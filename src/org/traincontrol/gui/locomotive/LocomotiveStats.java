@@ -14,6 +14,7 @@ import java.util.Map.Entry;
 import javax.swing.JFileChooser;
 import javax.swing.JOptionPane;
 import javax.swing.RowFilter;
+import javax.swing.filechooser.FileNameExtensionFilter;
 import javax.swing.table.DefaultTableModel;
 import javax.swing.table.TableColumn;
 import javax.swing.table.TableModel;
@@ -490,6 +491,7 @@ public class LocomotiveStats extends javax.swing.JPanel
         javax.swing.SwingUtilities.invokeAndWait(() ->
         {
             JFileChooser fc = new QuickFileChooser(Preference.LAST_USED_FOLDER.text());
+            fc.addChoosableFileFilter(new FileNameExtensionFilter(I18n.t("ui.csvFile"), "csv"));
             fc.setSelectedFile(new File("TC_locstats_" + new SimpleDateFormat("yyyyMMdd_HHmmss").format(System.currentTimeMillis()) + ".csv"));
 
             if (fc.showSaveDialog(this) == JFileChooser.APPROVE_OPTION) chosen[0] = fc.getSelectedFile();

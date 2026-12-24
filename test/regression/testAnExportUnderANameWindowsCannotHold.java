@@ -4,6 +4,7 @@ import java.io.File;
 import java.nio.file.Files;
 import java.util.Arrays;
 import java.util.Collections;
+import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.AbstractButton;
 import javax.swing.JFileChooser;
 import javax.swing.JTextField;
@@ -91,11 +92,7 @@ public class testAnExportUnderANameWindowsCannotHold
         try (Answering answering = Answering.start(m -> m.equals(I18n.t("layout.ui.promptDiagramSizeChoice"))
             ? Answering.type(I18n.t("layout.ui.small")) : Answering.pressAt(0)).choosing(new File(folder, bad)))
         {
-            SwingUtilities.invokeLater(() ->
-            {
-                if (button != null) button.doClick();
-                else ui.getAutonomyViewerPanel().exportConfiguration();
-            });
+            press(button);
 
             final int questions = good == null ? 2 : 1;
 
@@ -135,6 +132,107 @@ public class testAnExportUnderANameWindowsCannotHold
 
             if (good != null) new File(folder, good).delete();
         }
+    }
+
+    /**
+     * A name with ? or *, which Swing takes for a pattern to list by, and one it reads as a file on another drive are
+     * refused as the others are: one message, the Save window up with the name and its type, nothing written (OB-653).
+     *
+     * MUTATION: take `setFileFilter` out of `QuickFileChooser`, or the test out of its `createFileObject`.
+     */
+    @Test(timeOut = 120000)
+    public void testANameSwingReadsAsSomethingElseIsRefusedToo() throws Exception
+    {
+        try (Answering answering = Answering.start(m -> Answering.pressAt(0)).choosing(new File(folder, "a|b.csv")))
+        {
+            press(button("exportActuationsButton"));
+            assertTrue(answering.awaitAsked(1, WAIT), "precondition: no Save window");
+            Components.settle();
+
+            final JFileChooser chooser = chooserShowing();
+            final JTextField name = Components.find(chooser, JTextField.class, f -> f.getText().contains("a|b.csv"));
+            final javax.swing.filechooser.FileFilter type = chooser.getFileFilter();
+
+            for (String bad : new String[] {"what?", "all*.csv", "b:c.csv"})
+            {
+                final int before = answering.asked().size();
+
+                SwingUtilities.invokeAndWait(() -> name.setText(bad));
+                SwingUtilities.invokeLater(() -> chooser.getUI().getDefaultButton(chooser).doClick());
+
+                assertTrue(answering.awaitAsked(before + 1, WAIT), bad + " was not refused");
+                Components.settle();
+
+                assertEquals(answering.asked().get(before), I18n.f("ui.errorFileNameNotAllowed", bad), "what was said");
+                assertEquals(name.getText(), bad, "the name typed was dropped");
+                assertEquals(chooser.getFileFilter(), type, bad + " changed the type of file listed");
+                assertTrue(chooserShowing() == chooser, bad + " closed the Save window");
+                assertEquals(Arrays.asList(folder.list()), Collections.emptyList(), bad + " wrote a file");
+            }
+        }
+        finally
+        {
+            while (chooserShowing() != null) SwingUtilities.invokeAndWait(chooserShowing()::cancelSelection);
+        }
+    }
+
+    /**
+     * A name typed without its extension gets it, and a file already there under that name is asked about: No keeps the
+     * file and the Save window, Yes replaces it (OB-653).
+     *
+     * MUTATION: in `QuickFileChooser.approveSelection`, take out the loop over the types, or the question.
+     */
+    @Test(dataProvider = "doors", timeOut = 120000)
+    public void testAFileAlreadyThereIsAskedAbout(String door, String good) throws Exception
+    {
+        final File there = new File(folder, good == null ? "plan.png" : good);
+        final String question = I18n.f("ui.confirmReplaceFile", there.getName());
+        final AtomicInteger times = new AtomicInteger();
+
+        Files.write(there.toPath(), new byte[] {'o', 'l', 'd'});
+
+        try (Answering answering = Answering.start(m -> m.equals(I18n.t("layout.ui.promptDiagramSizeChoice"))
+            ? Answering.type(I18n.t("layout.ui.small")) : m.equals(question)
+            ? Answering.press(I18n.t(times.getAndIncrement() == 0 ? "ui.no" : "ui.yes")) : Answering.pressAt(0))
+            .choosing(new File(folder, there.getName().replaceFirst("[.][a-z]+$", ""))))
+        {
+            press(button(door));
+
+            assertTrue(Components.waitFor(() -> answering.asked().contains(question), WAIT), door + " did not ask: "
+                + answering.asked());
+            Components.settle();
+
+            assertEquals(answering.questions().get(answering.asked().indexOf(question)).startsOn, I18n.t("ui.no"));
+            assertEquals(new String(Files.readAllBytes(there.toPath())), "old", door + " replaced the file on No");
+            assertEquals(folder.list().length, 1, door + " wrote another file");
+
+            final JFileChooser chooser = chooserShowing();
+
+            assertNotNull(chooser, door + " closed its Save window on No");
+
+            // The picture's door opens its folder once it has saved
+            if (good == null) return;
+
+            SwingUtilities.invokeLater(() -> chooser.getUI().getDefaultButton(chooser).doClick());
+
+            assertTrue(Components.waitFor(() -> there.length() > 3, WAIT), door + " did not replace the file on Yes");
+            assertTrue(Components.waitFor(() -> chooserShowing() == null, WAIT), door + " kept its Save window up");
+        }
+        finally
+        {
+            while (chooserShowing() != null) SwingUtilities.invokeAndWait(chooserShowing()::cancelSelection);
+
+            there.delete();
+        }
+    }
+
+    private static void press(AbstractButton button)
+    {
+        SwingUtilities.invokeLater(() ->
+        {
+            if (button != null) button.doClick();
+            else ui.getAutonomyViewerPanel().exportConfiguration();
+        });
     }
 
     private static AbstractButton button(String door) throws Exception
