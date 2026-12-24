@@ -1,22 +1,34 @@
 package regression;
 
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
+import java.util.logging.Handler;
+import java.util.logging.Logger;
 import javax.swing.JMenuItem;
-import javax.swing.SwingUtilities;
+import javax.swing.JPopupMenu;
 import static org.testng.Assert.*;
 import org.testng.annotations.BeforeClass;
+import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
+import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts.Side;
-import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
-import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.util.I18n;
+import support.AutonomyPanel;
 import support.Components;
+import support.FrozenEditor;
+import support.FrozenWindowTest;
+import support.LogTap;
+import support.Menus;
 import support.Reflect;
 import support.Settle;
+import support.StandingTrain;
+import support.Trips;
 
 /**
  * After a run, the Facing menu is about the train the railway has on the square, and turns that one.
@@ -33,14 +45,25 @@ import support.Settle;
  *
  * @author Adam
  */
-public class testTheFacingMenuIsAboutTheTrainThere extends support.FrozenWindowTest
+public class testTheFacingMenuIsAboutTheTrainThere extends FrozenWindowTest
 {
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        use(support.FrozenEditor.window("live-snapshot"), "no autonomy configuration on the snapshot");
+        use(FrozenEditor.window("live-snapshot"), "no autonomy configuration on the snapshot");
 
         loadTheConfiguration();
+    }
+
+    /** The setup as it opened, the railway built from it, and no editor of the claim before. */
+    @BeforeMethod
+    public void putTheSetupBack() throws Exception
+    {
+        FrozenEditor.dispose(editor);
+
+        editor = null;
+
+        frozen.putBack();
     }
 
     /**
@@ -50,139 +73,85 @@ public class testTheFacingMenuIsAboutTheTrainThere extends support.FrozenWindowT
     @Test
     public void testAfterARunTheMenuTurnsTheTrainTheRailwayHasThere() throws Exception
     {
-        final org.json.JSONObject asFound = session.edits().snapshotSetup();
-        final LayoutEditor[] editor = new LayoutEditor[1];
+        final Layout running = model.getAutoLayout();
 
-        try
+        final Point copy = aPlacedTrainWithTwoFacings(running);
+        final TileKey square = session.getStationIndex().squareOf(copy);
+
+        final String inTheSetup = copy.getCurrentLocomotive().getName();
+        final String onTheRailway = StandingTrain.standingNowhere(model, session);
+
+        // After a run: the railway has T where the setup still has P.
+        final Side recordedWas = session.trains().getFacing(square);
+
+        running.moveLocomotive(null, copy.getName(), false);
+
+        assertTrue(running.moveLocomotive(onTheRailway, copy.getName(), false), "precondition: could not stand "
+            + onTheRailway + " on " + copy.getName());
+
+        final Side facingWas = session.trains().facingOnTheRailway(square, running);
+
+        final Side turnTo = session.trains().facingChoices(square).stream().filter(side -> side != facingWas).findFirst()
+            .orElse(null);
+
+        assertNotNull(turnTo, "precondition: no other facing to choose at " + square);
+
+        final JPopupMenu menu = AutonomyPanel.menuOn(openTheEditorOn(square), square);
+
+        assertNotNull(menu, "no menu for " + onTheRailway + ", standing at " + square + " on the railway");
+
+        // The label reads the railway's train: "now facing" its facing, which is the one a click turns from.
+        String label = I18n.f("autosetup.ui.menuChangeDirection", AutonomyEditorPanel.menuSide(facingWas.name()));
+
+        JMenuItem choice = Menus.find(menu, label);
+
+        assertNotNull(choice, "the menu at " + square + " has no " + label + " for " + onTheRailway + ", the train"
+            + " the railway has there while the setup has " + inTheSetup + " (TDY4-C5): " + Menus.texts(menu));
+
+        Components.run(choice::doClick);
+
+        Components.drain(8);
+
+        Point where = model.getAutoLayout().getLocomotiveLocation(model.getLocByName(onTheRailway));
+
+        assertNotNull(where, onTheRailway + " is standing nowhere after the menu turned it");
+
+        assertEquals(session.getStationIndex().facingsAt(square).get(where.getName()), turnTo, "choosing " + turnTo
+            + " in the Facing menu did not turn " + onTheRailway + ", the train the railway has at " + square
+            + " - it stands on " + where.getName() + " (TDY4-C5)");
+
+        assertEquals(session.trains().getFacing(square), recordedWas, "turning " + onTheRailway + " rewrote the facing the"
+            + " setup records for " + inTheSetup + ", a train the railway does not have there");
+    }
+
+    /**
+     * Where a train stands that the setup and the railway agree on, on a square with exactly two facings: Change
+     * Direction is then one click to the other (FR-181).
+     */
+    private static Point aPlacedTrainWithTwoFacings(Layout running)
+    {
+        for (Point point : running.getPoints())
         {
-            SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup());
+            Locomotive standing = point.getCurrentLocomotive();
+            TileKey square = standing == null ? null : session.getStationIndex().squareOf(point);
 
-            Components.drain(8);
+            if (square == null || model.getLayout(square.getPage()) == null) continue;
 
-            Layout running = model.getAutoLayout();
-
-            // A square the setup has a train on, where the railway has it too and two facings can be chosen.
-            TileKey square = null;
-            Point copy = null;
-            String inTheSetup = null;
-
-            for (Point point : running.getPoints())
-            {
-                Locomotive loc = point.getCurrentLocomotive();
-
-                if (loc == null) continue;
-
-                TileKey at = session.getStationIndex().squareOf(point);
-
-                if (at == null || model.getLayout(at.getPage()) == null) continue;
-
-                if (!loc.getName().equals(session.trains().getLocomotiveNameAt(at))) continue;
-
-                // Two exactly: Change Direction is then one click to the other (FR-181)
-                if (session.trains().facingChoices(at).size() != 2) continue;
-
-                square = at;
-                copy = point;
-                inTheSetup = loc.getName();
-
-                break;
-            }
-
-            if (square == null) throw new AssertionError("no placed train on the snapshot stands where two facings can be"
-                + " chosen");
-
-            // And a train on no square, of the railway or the setup.
-            String setupText = session.edits().snapshotSetup().toString();
-            String onTheRailway = null;
-
-            for (String name : model.getLocList())
-            {
-                if (running.getLocomotiveLocation(model.getLocByName(name)) != null) continue;
-
-                if (setupText.contains(org.json.JSONObject.quote(name))) continue;
-
-                onTheRailway = name;
-
-                break;
-            }
-
-            if (onTheRailway == null) throw new AssertionError("every locomotive is placed somewhere");
-
-            // After a run: the railway has T where the setup still has P.
-            Side recordedWas = session.trains().getFacing(square);
-
-            running.moveLocomotive(null, copy.getName(), false);
-
-            assertTrue(running.moveLocomotive(onTheRailway, copy.getName(), false), "precondition: could not stand "
-                + onTheRailway + " on " + copy.getName());
-
-            Side facingWas = session.trains().facingOnTheRailway(square, running);
-
-            Side turnTo = null;
-
-            for (Side side : session.trains().facingChoices(square))
-            {
-                if (side != facingWas) turnTo = side;
-            }
-
-            assertNotNull(turnTo, "precondition: no other facing to choose at " + square);
-
-            final LayoutDiagram page = model.getLayout(square.getPage());
-
-            editor[0] = frozen.render(page, true);
-
-            Components.drain(8);
-
-            final AutonomyEditorPanel panel = AutonomyEditorPanel.of(editor[0]);
-            final TileKey target = square;
-            final javax.swing.JPopupMenu[] menu = new javax.swing.JPopupMenu[1];
-
-            SwingUtilities.invokeAndWait(() -> menu[0] = panel.buildTileMenu(target, null));
-
-            assertNotNull(menu[0], "no menu for " + onTheRailway + ", standing at " + square + " on the railway");
-
-            // The label reads the railway's train: "now facing" its facing, which is the one a click turns from.
-            String label = I18n.f("autosetup.ui.menuChangeDirection", org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.menuSide(facingWas.name()));
-
-            JMenuItem choice = find(menu[0], label);
-
-            assertNotNull(choice, "the menu at " + square + " has no " + label + " for " + onTheRailway + ", the train"
-                + " the railway has there while the setup has " + inTheSetup + " (TDY4-C5): "
-                + support.Components.all(menu[0], JMenuItem.class, null).stream().map(JMenuItem::getText)
-                    .collect(java.util.stream.Collectors.toList()));
-
-            SwingUtilities.invokeAndWait(choice::doClick);
-
-            Components.drain(8);
-
-            Layout now = model.getAutoLayout();
-
-            Point where = now.getLocomotiveLocation(model.getLocByName(onTheRailway));
-
-            assertNotNull(where, onTheRailway + " is standing nowhere after the menu turned it");
-
-            assertEquals(session.getStationIndex().facingsAt(square).get(where.getName()), turnTo, "choosing " + turnTo
-                + " in the Facing menu did not turn " + onTheRailway + ", the train the railway has at " + square
-                + " - it stands on " + where.getName() + " (TDY4-C5)");
-
-            assertEquals(session.trains().getFacing(square), recordedWas, "turning " + onTheRailway + " rewrote the facing the"
-                + " setup records for " + inTheSetup + ", a train the railway does not have there");
+            if (standing.getName().equals(session.trains().getLocomotiveNameAt(square))
+                && session.trains().facingChoices(square).size() == 2) return point;
         }
-        finally
-        {
-            if (editor[0] != null)
-            {
-                final LayoutEditor closing = editor[0];
 
-                SwingUtilities.invokeAndWait(() -> closing.dispose());
-            }
+        throw new AssertionError("no placed train on the snapshot stands where two facings can be chosen");
+    }
 
-            session.edits().restoreSetup(asFound);
+    /** The autonomy editor on this square's page; the next claim closes it. */
+    private static AutonomyEditorPanel openTheEditorOn(TileKey square) throws Exception
+    {
+        editor = frozen.render(model.getLayout(square.getPage()), true);
 
-            SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup());
+        Components.drain(8);
 
-            Components.drain(8);
-        }
+        return AutonomyPanel.in(editor);
     }
 
     /**
@@ -194,99 +163,58 @@ public class testTheFacingMenuIsAboutTheTrainThere extends support.FrozenWindowT
     @Test
     public void testWithNoWayOutTheMenuIsGreyedNotHidden() throws Exception
     {
-        final org.json.JSONObject asFound = session.edits().snapshotSetup();
-        final LayoutEditor[] editor = new LayoutEditor[1];
+        final TileKey square = aSquareWithNoFacingToChoose();
 
-        try
+        final String named = StandingTrain.standingNowhere(model, session);
+
+        session.trains().placeLocomotive(square, named);
+
+        assertEquals(session.trains().getLocomotiveNameAt(square), named, "precondition: " + named + " was not placed on "
+            + square);
+
+        final AutonomyEditorPanel panel = openTheEditorOn(square);
+        final JPopupMenu menu = new JPopupMenu();
+
+        Components.run(() -> panel.addFacingItems(menu, square));
+
+        assertTrue(menu.getComponentCount() > 0, "Change Direction is hidden for " + named + " on " + square
+            + ", which no track leads out of - Adam: \"rather than hiding it, grey it out\" (OB-347)");
+
+        JMenuItem change = (JMenuItem) menu.getComponent(0);
+
+        assertTrue(change.getText().startsWith(I18n.t("autosetup.ui.menuChangeDirectionUnknown")), "the first item"
+            + " about " + named + " is not Change Direction: " + change.getText());
+
+        assertFalse(change.isEnabled(), "Change Direction on a square with no way out is not greyed (OB-347)");
+
+        assertTrue(change.getToolTipText() != null && change.getToolTipText().contains(
+            I18n.t("autosetup.ui.hintFacingNoWayOut").substring(0, 20)), "the greyed item does not say why: "
+            + change.getToolTipText());
+    }
+
+    /**
+     * A square the railway has no copy of, a station where there is one: every square the snapshot builds has a copy
+     * facing some way, and nothing leads out of a square that was not built.
+     */
+    private static TileKey aSquareWithNoFacingToChoose()
+    {
+        TileKey square = null;
+
+        for (TileKey tile : session.getGraph().getTiles().keySet())
         {
-            SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup());
+            if (model.getLayout(tile.getPage()) == null || !session.trains().facingChoices(tile).isEmpty()) continue;
 
-            Components.drain(8);
+            if (!session.getStationIndex().pointNamesAt(tile).isEmpty()) continue;
 
-            Layout running = model.getAutoLayout();
+            square = tile;
 
-            // A square with no facing to choose, made here: every square the snapshot builds has a copy facing some
-            // way, but a free locomotive placed in the setup on a square of a page the build has no copy of is the
-            // train the menu names, and nothing leads out of a square the railway does not have.
-            TileKey square = null;
-
-            for (TileKey tile : session.getGraph().getTiles().keySet())
-            {
-                if (model.getLayout(tile.getPage()) == null || !session.trains().facingChoices(tile).isEmpty()) continue;
-
-                if (!session.getStationIndex().pointNamesAt(tile).isEmpty()) continue;
-
-                square = tile;
-
-                if (session.getStore().isStation(tile)) break;
-            }
-
-            assertNotNull(square, "precondition: every square of the snapshot has a facing to choose, so there is no"
-                + " square to stand a train on that nothing leads out of");
-
-            // A locomotive placed nowhere, of the railway or the setup
-            String setupText = session.edits().snapshotSetup().toString();
-            String named = null;
-
-            for (String name : model.getLocList())
-            {
-                if (running.getLocomotiveLocation(model.getLocByName(name)) != null) continue;
-
-                if (setupText.contains(org.json.JSONObject.quote(name))) continue;
-
-                named = name;
-
-                break;
-            }
-
-            assertNotNull(named, "precondition: every locomotive is placed somewhere");
-
-            session.trains().placeLocomotive(square, named);
-
-            assertEquals(session.trains().getLocomotiveNameAt(square), named, "precondition: " + named + " was not placed on "
-                + square);
-
-            final LayoutDiagram page = model.getLayout(square.getPage());
-
-            editor[0] = frozen.render(page, true);
-
-            Components.drain(8);
-
-            final AutonomyEditorPanel panel = AutonomyEditorPanel.of(editor[0]);
-            final TileKey target = square;
-            final javax.swing.JPopupMenu menu = new javax.swing.JPopupMenu();
-
-            SwingUtilities.invokeAndWait(() -> panel.addFacingItems(menu, target));
-
-            assertTrue(menu.getComponentCount() > 0, "Change Direction is hidden for " + named + " on " + square
-                + ", which no track leads out of - Adam: \"rather than hiding it, grey it out\" (OB-347)");
-
-            JMenuItem change = (JMenuItem) menu.getComponent(0);
-
-            assertTrue(change.getText().startsWith(I18n.t("autosetup.ui.menuChangeDirectionUnknown")), "the first item"
-                + " about " + named + " is not Change Direction: " + change.getText());
-
-            assertFalse(change.isEnabled(), "Change Direction on a square with no way out is not greyed (OB-347)");
-
-            assertTrue(change.getToolTipText() != null && change.getToolTipText().contains(
-                I18n.t("autosetup.ui.hintFacingNoWayOut").substring(0, 20)), "the greyed item does not say why: "
-                + change.getToolTipText());
+            if (session.getStore().isStation(tile)) break;
         }
-        finally
-        {
-            if (editor[0] != null)
-            {
-                final LayoutEditor closing = editor[0];
 
-                SwingUtilities.invokeAndWait(() -> closing.dispose());
-            }
+        assertNotNull(square, "precondition: every square of the snapshot has a facing to choose, so there is no"
+            + " square to stand a train on that nothing leads out of");
 
-            session.edits().restoreSetup(asFound);
-
-            SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup());
-
-            Components.drain(8);
-        }
+        return square;
     }
 
     /**
@@ -299,80 +227,22 @@ public class testTheFacingMenuIsAboutTheTrainThere extends support.FrozenWindowT
     @Test
     public void testOnItsWayTheLabelFacesTheWayItWillStand() throws Exception
     {
-        final org.traincontrol.automation.Layout running = model.getAutoLayout();
-
-        assertNotNull(running, "precondition: no running railway");
-
-        final MayTurn at = aFreeMayTurnSquare(running, false);
-
-        final Point turning = at.turning;
-        final Point plain = at.plain;
-        final Point approach = at.approach;
-        final TileKey square = at.square;
-
-        final String train = aTrainStandingNowhere(running);
-
-        final org.traincontrol.base.Locomotive loc = model.getLocByName(train);
-
-        // Simulated, so the route's switches confirm without a Central Station; the label is read the moment the train
-        // sets off
-        final boolean simulating = standOnTheApproach(running, at, train);
-
-        final java.util.List<org.traincontrol.automation.Edge> path = theWayOntoTheTurningCopy(running, at);
-
-        final org.traincontrol.automation.Point approach_ = approach;
-
-        Layout.ReversalPolicy keepDirection = keepingDirectionAt(turning);
-
-        // What the railway says, for a dispatch that does not go
-        final java.util.List<String> said = java.util.Collections.synchronizedList(new java.util.ArrayList<String>());
-
-        java.util.logging.Handler listening = support.LogTap.everyMessageInto(said);
-
-        java.util.logging.Logger.getLogger("").addHandler(listening);
-
-        final Boolean[] went = new Boolean[1];
-
-        Thread run = new Thread(() -> went[0] = running.journeys().executePath(path, loc, 20, null, keepDirection));
-
-        run.setDaemon(true);
-
-        Side shown = null;
-
-        try
+        try (Trip trip = new Trip(false))
         {
-            run.start();
+            trip.setOff();
 
-            long until = System.currentTimeMillis() + 15000;
+            assertTrue(trip.isMoving(), "precondition: the train never set off - " + trip);
 
-            while (!(running.isRunning() && loc.getSpeed() > 0) && run.isAlive() && System.currentTimeMillis() < until)
-            {
-                Thread.sleep(5);
-            }
-
-            assertTrue(loc.getSpeed() > 0, "precondition: the train never set off - the dispatch returned " + went[0]
-                + "; the railway said " + said + "; valid " + running.isValid() + ", current "
-                + running.isCurrentLayout() + ", clear " + running.isPathClear(path, loc) + ", at the start "
-                + (approach_ == null ? "?" : String.valueOf(loc.equals(approach_.getCurrentLocomotive()))));
-
-            assertTrue(running.getActiveLocomotives().containsKey(loc), "precondition: the train arrived before the label"
-                + " could be read");
+            assertTrue(trip.railway.getActiveLocomotives().containsKey(trip.train), "precondition: the train arrived before"
+                + " the label could be read");
 
             // On its way: what the label reads
-            shown = session.trains().facingOnTheRailway(square, running);
+            Side shown = session.trains().facingOnTheRailway(trip.square, trip.railway);
+
+            assertEquals(shown, trip.facingOf(trip.plain), "on its way to " + trip.square + " with KEEP DIRECTION, the label"
+                + " read " + shown + " - the turning copy's facing - where the train will stand facing "
+                + trip.facingOf(trip.plain) + " (OB-314)");
         }
-        finally
-        {
-            standDown(running, at, run, simulating);
-
-            java.util.logging.Logger.getLogger("").removeHandler(listening);
-        }
-
-        java.util.Map<String, Side> facings = session.getStationIndex().facingsAt(square);
-
-        assertEquals(shown, facings.get(plain.getName()), "on its way to " + square + " with KEEP DIRECTION, the label read "
-            + shown + " - the turning copy's facing - where the train will stand facing " + facings.get(plain.getName())
-            + " (OB-314)");
     }
 
     /**
@@ -386,59 +256,22 @@ public class testTheFacingMenuIsAboutTheTrainThere extends support.FrozenWindowT
     @Test
     public void testWhileItsRouteIsSetTheLabelFacesTheWayItWillStand() throws Exception
     {
-        final org.traincontrol.automation.Layout running = model.getAutoLayout();
-
-        assertNotNull(running, "precondition: no running railway");
-
-        final MayTurn at = aFreeMayTurnSquare(running, false);
-
-        final Point turning = at.turning;
-        final Point plain = at.plain;
-        final Point approach = at.approach;
-        final TileKey square = at.square;
-
-        final String train = aTrainStandingNowhere(running);
-
-        final org.traincontrol.base.Locomotive loc = model.getLocByName(train);
-
-        final boolean simulating = standOnTheApproach(running, at, train);
-
-        final java.util.List<org.traincontrol.automation.Edge> path = theWayOntoTheTurningCopy(running, at);
-
-        Layout.ReversalPolicy keepDirection = keepingDirectionAt(turning);
-
-        final Object journeys = Reflect.get(org.traincontrol.automation.Layout.class, running, "activeLocomotives");
-
-        final java.util.Map<?, ?> taking = support.Trips.all(running);
-
-        final TileKey where = square;
-
-        final Side[] shown = new Side[1];
-
-        Thread run = null;
-
-        try
+        try (Trip trip = new Trip(false))
         {
+            final Object journeys = Reflect.get(Layout.class, trip.railway, "activeLocomotives");
+
+            final Side[] shown = new Side[1];
+
             synchronized (journeys)
             {
-                run = new Thread(() -> running.journeys().executePath(path, loc, 20, null, keepDirection));
+                trip.dispatch();
 
-                run.setDaemon(true);
+                Settle.until(() -> !trip.run.isAlive() || trip.isAtTheHandOver(), 15000);
 
-                run.start();
+                assertTrue(trip.isAtTheHandOver(), "precondition: the dispatch never reached its hand-over with its"
+                    + " claim taken - " + trip);
 
-                long until = System.currentTimeMillis() + 15000;
-
-                while (run.isAlive() && System.currentTimeMillis() < until && !atTheHandOver(run, taking, loc))
-                {
-                    Thread.sleep(2);
-                }
-
-                assertTrue(atTheHandOver(run, taking, loc), "precondition: the dispatch never reached its hand-over with its"
-                    + " claim taken - alive " + run.isAlive() + ", state " + run.getState() + ", claim "
-                    + taking.containsKey(loc));
-
-                Thread reading = new Thread(() -> shown[0] = session.trains().facingOnTheRailway(where, running));
+                Thread reading = new Thread(() -> shown[0] = session.trains().facingOnTheRailway(trip.square, trip.railway));
 
                 reading.setDaemon(true);
 
@@ -448,17 +281,11 @@ public class testTheFacingMenuIsAboutTheTrainThere extends support.FrozenWindowT
 
                 assertFalse(reading.isAlive(), "reading the label waited for the hand-over");
             }
-        }
-        finally
-        {
-            standDown(running, at, run, simulating);
-        }
 
-        java.util.Map<String, Side> facings = session.getStationIndex().facingsAt(square);
-
-        assertEquals(shown[0], facings.get(plain.getName()), "while its route to " + square + " was set, with KEEP DIRECTION,"
-            + " the label read " + shown[0] + " - the turning copy's facing - where the train will stand facing "
-            + facings.get(plain.getName()) + " (RSA30-C3)");
+            assertEquals(shown[0], trip.facingOf(trip.plain), "while its route to " + trip.square + " was set, with KEEP"
+                + " DIRECTION, the label read " + shown[0] + " - the turning copy's facing - where the train will stand facing "
+                + trip.facingOf(trip.plain) + " (RSA30-C3)");
+        }
     }
 
     /**
@@ -472,254 +299,209 @@ public class testTheFacingMenuIsAboutTheTrainThere extends support.FrozenWindowT
     @Test
     public void testAFlipOnItsWayTurnsTheWayItWillStand() throws Exception
     {
-        final org.traincontrol.automation.Layout running = model.getAutoLayout();
-
-        assertNotNull(running, "precondition: no running railway");
-
-        final MayTurn at = aFreeMayTurnSquare(running, true);
-
-        final Point turning = at.turning;
-        final Point plain = at.plain;
-        final Point approach = at.approach;
-        final TileKey square = at.square;
-
-        final String train = aTrainStandingNowhere(running);
-
-        final String trainName = train;
-
-        final Locomotive loc = model.getLocByName(train);
-
-        final org.json.JSONObject asFound = session.edits().snapshotSetup();
-
-        final boolean simulating = standOnTheApproach(running, at, train);
-
-        final java.util.List<org.traincontrol.automation.Edge> path = theWayOntoTheTurningCopy(running, at);
-
-        Layout.ReversalPolicy keepDirection = keepingDirectionAt(turning);
-
-        Thread run = new Thread(() -> running.journeys().executePath(path, loc, 20, null, keepDirection));
-
-        run.setDaemon(true);
-
-        final TileKey[] flipped = new TileKey[1];
-
-        Side written = null;
-
-        try
+        try (Trip trip = new Trip(true))
         {
-            run.start();
+            trip.setOff();
 
-            long until = System.currentTimeMillis() + 15000;
+            assertTrue(trip.isMoving() && trip.railway.getActiveLocomotives().containsKey(trip.train), "precondition: the train"
+                + " is not on its way - " + trip);
 
-            while (!(running.isRunning() && loc.getSpeed() > 0) && run.isAlive() && System.currentTimeMillis() < until)
-            {
-                Thread.sleep(5);
-            }
+            TileKey flipped = Components.onTheEventThread(() -> session.trains().flipFacing(trip.train.getName(), trip.railway));
 
-            assertTrue(loc.getSpeed() > 0 && running.getActiveLocomotives().containsKey(loc), "precondition: "
-                + train + " is not on its way from " + approach.getName() + " to " + turning.getName());
+            Side written = session.trains().getFacing(trip.square);
 
-            SwingUtilities.invokeAndWait(() -> flipped[0] = session.trains().flipFacing(trainName, running));
+            assertEquals(flipped, trip.square, "precondition: the flip did not act on " + trip.square);
 
-            written = session.trains().getFacing(square);
+            assertEquals(written, trip.facingOf(trip.turning), "flipped on its way to " + trip.square + " with KEEP DIRECTION, "
+                + trip.train.getName() + " was recorded facing " + written + " - the way it will stand there anyway, on the"
+                + " plain copy facing " + trip.facingOf(trip.plain) + " (OB-372)");
         }
-        finally
-        {
-            standDown(running, at, run, simulating);
-
-            session.edits().restoreSetup(asFound);
-
-            SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup());
-
-            Components.drain(8);
-        }
-
-        assertEquals(flipped[0], square, "precondition: the flip did not act on " + square);
-
-        java.util.Map<String, Side> facings = session.getStationIndex().facingsAt(square);
-
-        assertEquals(written, facings.get(turning.getName()), "flipped on its way to " + square + " with KEEP DIRECTION, "
-            + train + " was recorded facing " + written + " - the way it will stand there anyway, on the plain copy facing "
-            + facings.get(plain.getName()) + " (OB-372)");
     }
 
-    /** The points of a may-turn square a claim sends a train onto, and the square. */
-    private static final class MayTurn
+    /**
+     * A new train on its way from a station to a square it may turn at, told to keep its direction: sent to the square's
+     * turning copy, it will stand on the plain one.  The railway simulates, so the switches of its route confirm without a
+     * Central Station, and the sensors are played by hand, so the train arrives when the trip is closed.
+     */
+    private static final class Trip implements AutoCloseable
     {
+        final Layout railway = model.getAutoLayout();
+        final Locomotive train = model.newMM2Locomotive("OB-314 trip", 2399);
+
+        private final boolean simulating = railway.isSimulate();
+
+        /** What the railway says, for a dispatch that does not go. */
+        private final List<String> said = Collections.synchronizedList(new ArrayList<>());
+        private final Handler listening = LogTap.everyMessageInto(said);
+
+        TileKey square;
         Point turning;
         Point plain;
         Point approach;
-        TileKey square;
-    }
 
-    /**
-     * The first square with a free turning copy and a free plain copy facing different ways, and a free station with an
-     * edge to both.  With `twoFacings` the square must offer two facings and the station's square one; none: the claim
-     * fails.
-     */
-    private static MayTurn aFreeMayTurnSquare(Layout running, boolean twoFacings)
-    {
-        MayTurn found = new MayTurn();
+        Thread run;
+        private volatile Boolean went;
 
-        for (TileKey tile : session.getReducer().getPoints().keySet())
+        /** Stands the train on the approach; with `twoFacings` the square offers two facings and the approach's not two. */
+        Trip(boolean twoFacings) throws Exception
         {
-            if (found.turning != null) break;
+            findTheWay(twoFacings);
 
-            java.util.Map<String, Side> facings = session.getStationIndex().facingsAt(tile);
+            Logger.getLogger("").addHandler(listening);
 
-            if (twoFacings && session.trains().facingChoices(tile).size() != 2) continue;
+            railway.setSimulate(true);
 
-            for (String t : session.getStationIndex().pointNamesAt(tile))
+            model.setFeedbackState(approach.getS88(), true);
+            model.setFeedbackState(turning.getS88(), false);
+            model.setFeedbackState(plain.getS88(), false);
+
+            assertTrue(railway.moveLocomotive(train.getName(), approach.getName(), false), "precondition: could not stand "
+                + train.getName() + " on " + approach.getName());
+        }
+
+        /** A free turning copy and a free plain copy of one square, facing different ways, and a free station leading to both. */
+        private void findTheWay(boolean twoFacings)
+        {
+            for (TileKey tile : session.getReducer().getPoints().keySet())
             {
-                Point tp = running.getPoint(t);
+                if (twoFacings && session.trains().facingChoices(tile).size() != 2) continue;
 
-                if (tp == null || !(tp.isTerminus() || tp.isReversing()) || tp.getCurrentLocomotive() != null) continue;
+                square = tile;
 
-                for (String p : session.getStationIndex().pointNamesAt(tile))
+                for (Point to : freeCopies(true))
                 {
-                    Point pp = running.getPoint(p);
-
-                    if (pp == null || pp == tp || pp.isTerminus() || pp.isReversing() || pp.getCurrentLocomotive() != null)
+                    for (Point beside : freeCopies(false))
                     {
-                        continue;
+                        if (facingOf(to) == null || facingOf(beside) == null || facingOf(to) == facingOf(beside)) continue;
+
+                        turning = to;
+                        plain = beside;
+                        approach = aFreeStationLeadingToBoth(twoFacings);
+
+                        if (approach != null) return;
                     }
-
-                    if (facings.get(t) == null || facings.get(p) == null || facings.get(t) == facings.get(p)) continue;
-
-                    for (Point a : running.getPoints())
-                    {
-                        // A station, so a train can be stood there
-                        if (a.getCurrentLocomotive() != null || a.isSamePlaceAs(tp) || !a.isDestination()) continue;
-
-                        if (running.getEdge(a.getName(), t) == null || running.getEdge(a.getName(), p) == null) continue;
-
-                        if (twoFacings)
-                        {
-                            TileKey from = session.getStationIndex().squareOf(a.getName());
-
-                            if (from == null || session.trains().facingChoices(from).size() == 2) continue;
-                        }
-
-                        found.turning = tp;
-                        found.plain = pp;
-                        found.approach = a;
-                        found.square = tile;
-                        break;
-                    }
-
-                    if (found.turning != null) break;
                 }
-
-                if (found.turning != null) break;
             }
+
+            throw new AssertionError("the snapshot has no free " + (twoFacings ? "two-facing " : "") + "may-turn square with an"
+                + " approach to both copies" + (twoFacings ? " from a square with one facing" : ""));
         }
 
-        if (found.turning == null)
+        /** The square's copies with no train on them: those that turn a train, or the others. */
+        private List<Point> freeCopies(boolean thatTurn)
         {
-            throw new AssertionError(twoFacings
-                ? "the snapshot has no free two-facing may-turn square with an approach to both copies from a square"
-                    + " with one facing"
-                : "the snapshot has no free may-turn square with an approach to both copies");
-        }
+            List<Point> free = new ArrayList<>();
 
-        return found;
-    }
-
-    /** A locomotive the running railway has standing nowhere. */
-    private static String aTrainStandingNowhere(Layout running)
-    {
-        String train = null;
-
-        for (String name : model.getLocList())
-        {
-            if (running.getLocomotiveLocation(model.getLocByName(name)) == null) train = name;
-        }
-
-        assertNotNull(train, "precondition: every locomotive is placed somewhere");
-
-        return train;
-    }
-
-    /**
-     * Puts the railway in simulation and the train on the approach, its sensor on and the two copies' off.
-     *
-     * @return whether the railway was simulating before, for {@link #standDown}
-     */
-    private static boolean standOnTheApproach(Layout running, MayTurn at, String train) throws Exception
-    {
-        final boolean simulating = running.isSimulate();
-
-        running.setSimulate(true);
-
-        model.setFeedbackState(at.approach.getS88(), true);
-        model.setFeedbackState(at.turning.getS88(), false);
-        model.setFeedbackState(at.plain.getS88(), false);
-
-        assertTrue(running.moveLocomotive(train, at.approach.getName(), false), "precondition: could not stand " + train
-            + " on " + at.approach.getName());
-
-        return simulating;
-    }
-
-    /** The path of one edge, from the approach onto the turning copy. */
-    private static java.util.List<org.traincontrol.automation.Edge> theWayOntoTheTurningCopy(Layout running, MayTurn at)
-    {
-        final java.util.List<org.traincontrol.automation.Edge> path = new java.util.ArrayList<>();
-
-        path.add(running.getEdge(at.approach.getName(), at.turning.getName()));
-
-        return path;
-    }
-
-    /** A policy that keeps every train's direction, and is asked about the one point only. */
-    private static Layout.ReversalPolicy keepingDirectionAt(final Point askedAbout)
-    {
-        return new Layout.ReversalPolicy()
-        {
-            @Override
-            public boolean shouldReverse(Locomotive t, Point at)
+            for (String name : session.getStationIndex().pointNamesAt(square))
             {
-                return false;
+                Point copy = railway.getPoint(name);
+
+                if (copy != null && copy.getCurrentLocomotive() == null
+                    && (copy.isTerminus() || copy.isReversing()) == thatTurn) free.add(copy);
             }
 
-            @Override
-            public boolean asksAbout(Point at)
+            return free;
+        }
+
+        private Point aFreeStationLeadingToBoth(boolean withoutTwoFacings)
+        {
+            for (Point from : railway.getPoints())
             {
-                return at == askedAbout;
+                if (from.getCurrentLocomotive() != null || from.isSamePlaceAs(turning) || !from.isDestination()) continue;
+
+                if (railway.getEdge(from.getName(), turning.getName()) == null
+                    || railway.getEdge(from.getName(), plain.getName()) == null) continue;
+
+                TileKey at = session.getStationIndex().squareOf(from.getName());
+
+                if (!withoutTwoFacings || at != null && session.trains().facingChoices(at).size() != 2) return from;
             }
-        };
-    }
 
-    /** Waits for a dispatch to end, then puts the sensors, the trains and the simulation flag back. */
-    private static void standDown(Layout running, MayTurn at, Thread run, boolean simulating) throws Exception
-    {
-        model.setFeedbackState(at.turning.getS88(), true);
-        model.setFeedbackState(at.approach.getS88(), false);
+            return null;
+        }
 
-        Settle.until(() -> !(run != null && run.isAlive()), 30000);
+        /** The way a train on this copy of the square faces. */
+        Side facingOf(Point copy)
+        {
+            return session.getStationIndex().facingsAt(square).get(copy.getName());
+        }
 
-        running.moveLocomotive(null, at.turning.getName(), false);
-        running.moveLocomotive(null, at.plain.getName(), false);
-        running.moveLocomotive(null, at.approach.getName(), false);
+        /** Sends the train to the turning copy. */
+        void dispatch()
+        {
+            final List<Edge> path = Collections.singletonList(railway.getEdge(approach.getName(), turning.getName()));
 
-        model.setFeedbackState(at.turning.getS88(), false);
+            run = new Thread(() -> went = railway.journeys().executePath(path, train, 20, null,
+                Trips.answering(false, turning)));
 
-        running.setSimulate(simulating);
-    }
+            run.setDaemon(true);
 
-    /** A dispatch waiting at its hand-over: its claim taken, and blocked entering the hand-over's monitor. */
-    private static boolean atTheHandOver(Thread run, java.util.Map<?, ?> taking, Object loc)
-    {
-        if (run.getState() != Thread.State.BLOCKED || !taking.containsKey(loc)) return false;
+            run.start();
+        }
 
-        StackTraceElement[] stack = run.getStackTrace();
+        /** Sends the train, and waits until it moves or the dispatch ended. */
+        void setOff()
+        {
+            dispatch();
 
-        return stack.length > 0 && "executePathInternal".equals(stack[0].getMethodName());
-    }
+            Settle.until(() -> isMoving() || !run.isAlive(), 15000);
+        }
 
-    /** The item that says this, on the menu or in one of its submenus; null when none does. */
-    private static JMenuItem find(java.awt.Container menu, String text)
-    {
-        return support.Components.find(menu, JMenuItem.class, item -> text.equals(item.getText()));
+        boolean isMoving()
+        {
+            return railway.isRunning() && train.getSpeed() > 0;
+        }
+
+        /** The dispatch waits at its hand-over: its claim taken, and blocked entering the hand-over's monitor. */
+        boolean isAtTheHandOver()
+        {
+            if (run.getState() != Thread.State.BLOCKED || !holdsItsClaim()) return false;
+
+            StackTraceElement[] stack = run.getStackTrace();
+
+            return stack.length > 0 && "executePathInternal".equals(stack[0].getMethodName());
+        }
+
+        private boolean holdsItsClaim()
+        {
+            try
+            {
+                return Trips.all(railway).containsKey(train);
+            }
+            catch (ReflectiveOperationException e)
+            {
+                throw new AssertionError(e);
+            }
+        }
+
+        /** Where the trip is, for a precondition that fails. */
+        @Override
+        public String toString()
+        {
+            return train.getName() + " from " + approach.getName() + " to " + turning.getName() + ": the dispatch "
+                + (run == null ? "not made" : run.getState() + " and returned " + went) + ", its claim " + holdsItsClaim()
+                + ", the railway valid " + railway.isValid() + " and current " + railway.isCurrentLayout() + ", the train at its start "
+                + train.equals(approach.getCurrentLocomotive()) + "; the railway said " + said;
+        }
+
+        /** Lets the train arrive, then deletes it and puts the sensors and the simulation back. */
+        @Override
+        public void close() throws Exception
+        {
+            model.setFeedbackState(turning.getS88(), true);
+            model.setFeedbackState(approach.getS88(), false);
+
+            Settle.until(() -> run == null || !run.isAlive(), 30000);
+
+            for (Point point : new Point[] {turning, plain, approach}) railway.moveLocomotive(null, point.getName(), false);
+
+            model.setFeedbackState(turning.getS88(), false);
+
+            railway.setSimulate(simulating);
+
+            model.deleteLoc(train.getName());
+
+            Logger.getLogger("").removeHandler(listening);
+        }
     }
 }
