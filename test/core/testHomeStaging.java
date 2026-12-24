@@ -1,30 +1,42 @@
 package core;
 
-import org.traincontrol.automation.HomeStaging;
-import org.traincontrol.automation.Edge;
-import org.traincontrol.base.Locomotive;
-import org.traincontrol.automation.Layout;
-import org.traincontrol.automation.Point;
-import org.traincontrol.automation.TimetablePath;
-import org.traincontrol.marklin.MarklinControlStation;
-import org.traincontrol.marklin.MarklinLocomotive;
-import java.lang.reflect.Field;
 import java.lang.reflect.Method;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.HashSet;
+import java.util.Collections;
 import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.LinkedList;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.logging.Handler;
+import java.util.logging.Logger;
+import java.util.stream.Collectors;
+import org.json.JSONObject;
+import org.testng.annotations.AfterClass;
+import org.testng.annotations.BeforeClass;
+import org.testng.annotations.BeforeMethod;
+import org.testng.annotations.Test;
+import org.traincontrol.automation.Edge;
+import org.traincontrol.automation.HomeStaging;
+import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.Point;
+import org.traincontrol.automation.TimetablePath;
+import org.traincontrol.automation.TimetableRun;
+import org.traincontrol.automation.TrainFit;
+import org.traincontrol.base.Locomotive;
+import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.marklin.MarklinLocomotive;
+import org.traincontrol.util.I18n;
+import support.LogTap;
+import support.Reflect;
+import support.SourceOf;
+import support.TestStation;
 import static org.testng.Assert.*;
 import static support.AutoGraphs.edge;
 import static support.AutoGraphs.twoWay;
-import org.testng.annotations.AfterClass;
-import org.testng.annotations.BeforeClass;
-import org.testng.annotations.Test;
-import support.Reflect;
-import support.SourceOf;
-import org.traincontrol.automation.TrainFit;
 
 /**
  * Home stations and the "return to home" planner.
@@ -62,12 +74,30 @@ public class testHomeStaging
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        model = support.TestStation.simulated();
+        model = TestStation.simulated();
         model.stop();
 
         for (int i = 0; i < TEST_LOCS.length; i++)
         {
             model.newMM2Locomotive(TEST_LOCS[i], 81 + i);
+        }
+    }
+
+    /** A locomotive's state and a sensor's outlive the graph a claim loaded, so each claim starts them afresh. */
+    @BeforeMethod
+    public void nothingIsKnownOfTheTrains()
+    {
+        for (String name : TEST_LOCS)
+        {
+            loc(name).setTrainLength(0);
+            loc(name).setReversible(false);
+            loc(name).setArrivalFunc(null);
+            loc(name).setDepartureFunc(null);
+        }
+
+        for (Point point : model.getAutoLayout().getPoints())
+        {
+            if (point.getS88() != null) model.setFeedbackState(point.getS88(), false);
         }
     }
 
@@ -82,9 +112,60 @@ public class testHomeStaging
 
     // Fixtures
 
-    private static String json(String s)
+    /** The text of a railway of these points and edges, with no delays. */
+    private static String text(String points, String... edges)
     {
-        return s.replace('\'', '"');
+        return ("{'points': [" + points + "],'edges': [" + String.join(",", edges)
+            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}").replace('\'', '"');
+    }
+
+    /** The same, loaded. */
+    private static Layout railway(String points, String... edges)
+    {
+        return load(text(points, edges));
+    }
+
+    private static String points(String... each)
+    {
+        return String.join(",", each);
+    }
+
+    /** A station on this sensor, with the train standing there or null, and what else is said about it. */
+    private static String station(String name, int s88Offset, String loc, String... more)
+    {
+        return point(name, true, s88Offset, loc, more);
+    }
+
+    /** A square no train may be sent to, on this sensor or none. */
+    private static String plain(String name, Integer s88Offset, String loc, String... more)
+    {
+        return point(name, false, s88Offset, loc, more);
+    }
+
+    private static String point(String name, boolean station, Integer s88Offset, String loc, String... more)
+    {
+        return "{'name': '" + name + "', 'station': " + station
+            + (s88Offset == null ? "" : ", 's88': " + (S88_BASE + s88Offset))
+            + (loc == null ? "" : ", 'loc': {'name': '" + loc + "'}") + and(more) + "}";
+    }
+
+    /** An edge with what else is said about it. */
+    private static String edgeWith(String from, String to, String... more)
+    {
+        String bare = edge(from, to);
+
+        return bare.substring(0, bare.length() - 1) + and(more) + "}";
+    }
+
+    /** For each pair of names in turn, the edge each way, of this length. */
+    private static String measured(int length, String... ends)
+    {
+        return twoWay(ends).replace("}", ", 'length': " + length + "}");
+    }
+
+    private static String and(String... more)
+    {
+        return more.length == 0 ? "" : ", " + String.join(", ", more);
     }
 
     /**
@@ -92,16 +173,21 @@ public class testHomeStaging
      * other and the graph itself never makes a plan impossible.  Which locomotives start where is the
      * only variable.
      */
-    private static String ring(String locAtA, String locAtB, String locAtC)
+    private static Layout ring(String locAtA, String locAtB, String locAtC)
     {
-        return json("{'points': ["
-            + station("HS A", 0, locAtA) + ","
-            + station("HS B", 1, locAtB) + ","
-            + station("HS C", 2, locAtC) + ","
-            + station("HS D", 3, null)
-            + "],'edges': ["
-            + twoWay("HS A", "HS B", "HS B", "HS C", "HS C", "HS D", "HS D", "HS A")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
+        return ringOf(station("HS A", 0, locAtA), station("HS B", 1, locAtB), station("HS C", 2, locAtC),
+            station("HS D", 3, null));
+    }
+
+    /** The ring of these four, HS A to HS D in turn. */
+    private static Layout ringOf(String a, String b, String c, String d)
+    {
+        return load(ringText(a, b, c, d));
+    }
+
+    private static String ringText(String a, String b, String c, String d)
+    {
+        return text(points(a, b, c, d), twoWay("HS A", "HS B", "HS B", "HS C", "HS C", "HS D", "HS D", "HS A"));
     }
 
     /**
@@ -116,50 +202,35 @@ public class testHomeStaging
     {
         MarklinLocomotive standing = loc(LOC_A);
 
-        Integer lengthWas = standing.getTrainLength();
-        boolean reversibleWas = standing.isReversible();
-        Integer arrivalWas = standing.getArrivalFunc();
-        Integer departureWas = standing.getDepartureFunc();
+        // What the locomotive window would have set.
+        standing.setTrainLength(12);
+        standing.setReversible(true);
+        standing.setArrivalFunc(3);
+        standing.setDepartureFunc(4);
 
-        try
-        {
-            // What the locomotive window would have set.
-            standing.setTrainLength(12);
-            standing.setReversible(true);
-            standing.setArrivalFunc(3);
-            standing.setDepartureFunc(4);
+        // And what the diagram writes: a name, and nothing else.
+        Layout layout = ring(LOC_A, null, null);
 
-            // And what the diagram writes: a name, and nothing else.
-            Layout layout = load(ring(LOC_A, null, null));
+        assertNotNull(layout.getLocomotiveLocation(standing),
+            "precondition: the fixture must actually place this locomotive, or the load never "
+            + "reaches the code under test");
 
-            assertNotNull(layout.getLocomotiveLocation(standing),
-                "precondition: the fixture must actually place this locomotive, or the load never "
-                + "reaches the code under test");
+        assertEquals(standing.getTrainLength(), Integer.valueOf(12),
+            "loading a configuration cleared the train length.  The placement carries only a name "
+            + "- which is what the editor writes - and an absent key is not an instruction to "
+            + "forget the number somebody typed.  With it go the tail-clear guard and the "
+            + "reverse-over-switch guard, both of which decline to judge a train of no length");
 
-            assertEquals(standing.getTrainLength(), Integer.valueOf(12),
-                "loading a configuration cleared the train length.  The placement carries only a name "
-                + "- which is what the editor writes - and an absent key is not an instruction to "
-                + "forget the number somebody typed.  With it go the tail-clear guard and the "
-                + "reverse-over-switch guard, both of which decline to judge a train of no length");
+        assertTrue(standing.isReversible(),
+            "loading a configuration made a reversible locomotive non-reversible, so mustBackIn "
+            + "will refuse it a terminus and pickPath will plan it the long way round");
 
-            assertTrue(standing.isReversible(),
-                "loading a configuration made a reversible locomotive non-reversible, so mustBackIn "
-                + "will refuse it a terminus and pickPath will plan it the long way round");
+        assertEquals(standing.getArrivalFunc(), Integer.valueOf(3),
+            "loading a configuration cleared the arrival function, so it stops firing and nothing "
+            + "says it has gone");
 
-            assertEquals(standing.getArrivalFunc(), Integer.valueOf(3),
-                "loading a configuration cleared the arrival function, so it stops firing and nothing "
-                + "says it has gone");
-
-            assertEquals(standing.getDepartureFunc(), Integer.valueOf(4),
-                "loading a configuration cleared the departure function");
-        }
-        finally
-        {
-            standing.setTrainLength(lengthWas);
-            standing.setReversible(reversibleWas);
-            standing.setArrivalFunc(arrivalWas);
-            standing.setDepartureFunc(departureWas);
-        }
+        assertEquals(standing.getDepartureFunc(), Integer.valueOf(4),
+            "loading a configuration cleared the departure function");
     }
 
     /**
@@ -221,56 +292,26 @@ public class testHomeStaging
     {
         MarklinLocomotive standing = loc(LOC_A);
 
-        Integer lengthWas = standing.getTrainLength();
-        boolean reversibleWas = standing.isReversible();
+        standing.setTrainLength(12);
+        standing.setReversible(true);
 
-        try
-        {
-            standing.setTrainLength(12);
-            standing.setReversible(true);
+        railway(points(station("HS A", 1, null, "'loc': {'name': '" + LOC_A + "', 'trainLength': 5, 'reversible': false}"),
+                station("HS B", 2, null)),
+            twoWay("HS A", "HS B"));
 
-            model.parseAuto(json("{'points': ["
-                + "{'name': 'HS A', 'station': true, 's88': " + (S88_BASE + 1)
-                + ", 'loc': {'name': '" + LOC_A + "', 'trainLength': 5, 'reversible': false}},"
-                + station("HS B", 2, null)
-                + "], 'edges': [" + edge("HS A", "HS B") + "," + edge("HS B", "HS A")
-                + "], 'minDelay': 0, 'maxDelay': 0, 'defaultLocSpeed': 30}"));
+        assertEquals(standing.getTrainLength(), Integer.valueOf(5),
+            "a placement that states a train length no longer applies it, so importing a legacy "
+            + "autonomy.json has stopped meaning what it meant");
 
-            assertTrue(model.getAutoLayout().isValid(),
-                "precondition: the graph must parse - " + Layout.getLastError());
-
-            assertEquals(standing.getTrainLength(), Integer.valueOf(5),
-                "a placement that states a train length no longer applies it, so importing a legacy "
-                + "autonomy.json has stopped meaning what it meant");
-
-            assertFalse(standing.isReversible(),
-                "a placement that states reversibility no longer applies it");
-        }
-        finally
-        {
-            standing.setTrainLength(lengthWas);
-            standing.setReversible(reversibleWas);
-        }
+        assertFalse(standing.isReversible(),
+            "a placement that states reversibility no longer applies it");
     }
 
-    private static String station(String name, int s88Offset, String loc)
+    /** The ring with LOC_A at HS A and HS D the home of a named locomotive. */
+    private static Layout ringAssigning(String homeAtD)
     {
-        return "{'name': '" + name + "', 'station': true, 's88': " + (S88_BASE + s88Offset)
-            + (loc == null ? "" : ", 'loc': {'name': '" + loc + "'}") + "}";
-    }
-
-    /** The ring with HS D assigned to a named locomotive; asserts the rewrite landed. */
-    private static String ringAssigning(String homeAtD)
-    {
-        String raw = station("HS D", 3, null);
-        String plain = json(raw);
-        String assigned = json(raw.substring(0, raw.length() - 1) + ", 'home': '" + homeAtD + "'}");
-
-        String config = ring(LOC_A, null, null);
-
-        assertTrue(config.contains(plain), "precondition: the ring fixture must still emit HS D plainly");
-
-        return config.replace(plain, assigned);
+        return ringOf(station("HS A", 0, LOC_A), station("HS B", 1, null), station("HS C", 2, null),
+            station("HS D", 3, null, "'home': '" + homeAtD + "'"));
     }
 
     /**
@@ -282,15 +323,9 @@ public class testHomeStaging
     @Test
     public void testThePlannerAndTheRuntimeAgreeAboutRoomToReverse() throws Exception
     {
-        Layout layout = load(shortBerth());
+        Layout layout = shortBerth();
 
         Locomotive tooLong = loc(LOC_A);
-
-        Integer lengthWas = tooLong.getTrainLength();
-        boolean reversibleWas = tooLong.isReversible();
-
-        try
-        {
 
         tooLong.setTrainLength(40);
 
@@ -345,38 +380,20 @@ public class testHomeStaging
             "control: a three-unit train cannot reach a berth reached over five measured units, so "
             + "something other than room is refusing it and the assertions above prove nothing about "
             + "the room rule.  Outcome: " + layout.planReturnToHome().getOutcome());
-
-        }
-        finally
-        {
-            tooLong.setTrainLength(lengthWas);
-            tooLong.setReversible(reversibleWas);
-        }
     }
 
     /**
      * Two approaches to HS D: the direct one (5) is too short for the 40-unit train, the way round (60) is long enough.
      */
-    private static String twoApproaches()
+    private static Layout twoApproaches()
     {
-        return json("{'points': ["
-            + station("HS A", 0, LOC_A) + ","
-            + station("HS B", 1, null) + ","
-            + station("HS C", 2, null) + ","
-            + "{'name': 'HS D', 'station': true, 's88': " + (S88_BASE + 3)
-            + ", 'terminus': true, 'home': '" + LOC_A + "'}"
-            + "],'edges': ["
-            + "{'start': 'HS A', 'end': 'HS B', 'length': 60},"
-            + "{'start': 'HS B', 'end': 'HS A', 'length': 60},"
-            + "{'start': 'HS B', 'end': 'HS C', 'length': 60},"
-            + "{'start': 'HS C', 'end': 'HS B', 'length': 60},"
+        return railway(points(station("HS A", 0, LOC_A), station("HS B", 1, null), station("HS C", 2, null),
+                station("HS D", 3, null, "'terminus': true", "'home': '" + LOC_A + "'")),
+            measured(60, "HS A", "HS B", "HS B", "HS C"),
             // THE WAY ROUND, long enough for the train.
-            + "{'start': 'HS C', 'end': 'HS D', 'length': 60},"
-            + "{'start': 'HS D', 'end': 'HS C', 'length': 60},"
+            measured(60, "HS C", "HS D"),
             // AND THE DIRECT ONE, which is not.
-            + "{'start': 'HS A', 'end': 'HS D', 'length': 5},"
-            + "{'start': 'HS D', 'end': 'HS A', 'length': 5}"
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
+            measured(5, "HS A", "HS D"));
     }
 
     /**
@@ -387,37 +404,26 @@ public class testHomeStaging
     @Test
     public void testALongerApproachIsMoreRoom() throws Exception
     {
-        Layout layout = load(twoApproaches());
+        Layout layout = twoApproaches();
 
         Locomotive train = loc(LOC_A);
 
-        // PUT BACK AFTERWARDS: these locomotives are shared with eighty-odd other tests.
-        Integer lengthWas = train.getTrainLength();
-        boolean reversibleWas = train.isReversible();
+        train.setTrainLength(40);
+        train.setReversible(true);
 
-        try
-        {
-            train.setTrainLength(40);
-            train.setReversible(true);
+        assertEquals(train.getTrainLength(), Integer.valueOf(40),
+            "precondition: the train has to be longer than the direct approach, or nothing here "
+            + "is about room at all");
 
-            assertEquals(train.getTrainLength(), Integer.valueOf(40),
-                "precondition: the train has to be longer than the direct approach, or nothing here "
-                + "is about room at all");
+        HomeStaging.Plan plan = layout.planReturnToHome();
 
-            HomeStaging.Plan plan = layout.planReturnToHome();
-
-            assertTrue(plan.isPossible(),
-                "the berth was refused because ONE approach to it is too short.  The rule is a "
-                + "`continue` - another route to the same berth may be longer, and a longer approach "
-                + "is more room - and a `return null` there gives up on the berth entirely.  Outcome "
-                + "was " + plan.getOutcome() + " (TS3-B7)");
-        }
-        finally
-        {
-            train.setTrainLength(lengthWas);
-            train.setReversible(reversibleWas);
-        }
+        assertTrue(plan.isPossible(),
+            "the berth was refused because ONE approach to it is too short.  The rule is a "
+            + "`continue` - another route to the same berth may be longer, and a longer approach "
+            + "is more room - and a `return null` there gives up on the berth entirely.  Outcome "
+            + "was " + plan.getOutcome() + " (TS3-B7)");
     }
+
     /**
      * The planner offers a platform whose approach holds the train, as the railway does:
      * `TrainFit.theApproachItselfHoldsIt` is the relaxation and both sides ask it (MT-333).  A planner stricter than the
@@ -429,55 +435,44 @@ public class testHomeStaging
     @Test
     public void testThePlannerBuysThePlatformRelaxationToo() throws Exception
     {
-        Layout layout = load(platformWithASwitchBehindIt());
+        Layout layout = platformWithASwitchBehindIt();
 
         Locomotive train = loc(LOC_A);
 
-        Integer lengthWas = train.getTrainLength();
-        boolean reversibleWas = train.isReversible();
+        train.setTrainLength(6);
+        train.setReversible(true);
 
-        try
-        {
-            train.setTrainLength(6);
-            train.setReversible(true);
+        List<Edge> route = new ArrayList<>();
 
-            List<Edge> route = new ArrayList<>();
+        route.add(layout.getEdge("HS A", "HS D"));
 
-            route.add(layout.getEdge("HS A", "HS D"));
+        // THE FIXTURE REALLY IS THE CASE: the room refuses and the approach allows.
+        assertEquals(TrainFit.measuredRoomAtTheEndOf(route, train), Integer.valueOf(3),
+            "the room after the last switch is not 3 on this fixture, so nothing refuses this"
+            + " arrival and the claim below cannot fail");
 
-            // THE FIXTURE REALLY IS THE CASE: the room refuses and the approach allows.
-            assertEquals(TrainFit.measuredRoomAtTheEndOf(route, train), Integer.valueOf(3),
-                "the room after the last switch is not 3 on this fixture, so nothing refuses this"
-                + " arrival and the claim below cannot fail");
+        assertTrue(TrainFit.theApproachItselfHoldsIt(route, train),
+            "the approach does not hold the train on this fixture, so there is no relaxation to"
+            + " buy and the claim below would pass on a planner that never had one");
 
-            assertTrue(TrainFit.theApproachItselfHoldsIt(route, train),
-                "the approach does not hold the train on this fixture, so there is no relaxation to"
-                + " buy and the claim below would pass on a planner that never had one");
+        // THE RUNTIME ACCEPTS IT, which is the half Adam ruled on.
+        assertNull(TrainFit.whyTooLongForThisRoute(route, train),
+            "the railway refuses a six-unit train at a platform whose approach measures six,"
+            + " which is the arrival Adam's relaxation of 2026-09-12 exists to allow: "
+            + TrainFit.whyTooLongForThisRoute(route, train));
 
-            // THE RUNTIME ACCEPTS IT, which is the half Adam ruled on.
-            assertNull(TrainFit.whyTooLongForThisRoute(route, train),
-                "the railway refuses a six-unit train at a platform whose approach measures six,"
-                + " which is the arrival Adam's relaxation of 2026-09-12 exists to allow: "
-                + TrainFit.whyTooLongForThisRoute(route, train));
+        // AND SO DOES THE PLANNER.
+        HomeStaging.Plan plan = layout.planReturnToHome();
 
-            // AND SO DOES THE PLANNER.
-            HomeStaging.Plan plan = layout.planReturnToHome();
+        assertEquals(plan.getOutcome(), HomeStaging.Outcome.READY,
+            "the planner would not stage a train the railway would have run: " + plan.getOutcome()
+            + ". A planner stricter than its own runtime drops the plan silently - the train stays"
+            + " where it is and nothing says why - which is what PRW-B2 leg 2 was about.");
 
-            assertEquals(plan.getOutcome(), HomeStaging.Outcome.READY,
-                "the planner would not stage a train the railway would have run: " + plan.getOutcome()
-                + ". A planner stricter than its own runtime drops the plan silently - the train stays"
-                + " where it is and nothing says why - which is what PRW-B2 leg 2 was about.");
+        assertFalse(plan.getMoves().isEmpty(),
+            "the plan has no moves in it, so \"planned\" says nothing about this arrival");
 
-            assertFalse(plan.getMoves().isEmpty(),
-                "the plan has no moves in it, so \"planned\" says nothing about this arrival");
-
-            applyPlan(layout, plan);
-        }
-        finally
-        {
-            train.setTrainLength(lengthWas);
-            train.setReversible(reversibleWas);
-        }
+        applyPlan(layout, plan);
     }
 
     /**
@@ -490,119 +485,68 @@ public class testHomeStaging
     @Test
     public void testThePlannerRefusesAHomeTheOperatorSaidIsTooShort() throws Exception
     {
-        Layout layout = load(platformWithAStatedLimit());
+        Layout layout = platformWithAStatedLimit(4);
 
         Locomotive train = loc(LOC_A);
 
-        Integer lengthWas = train.getTrainLength();
-        boolean reversibleWas = train.isReversible();
+        train.setTrainLength(6);
+        train.setReversible(true);
 
-        try
-        {
-            train.setTrainLength(6);
-            train.setReversible(true);
+        List<Edge> route = new ArrayList<>();
 
-            List<Edge> route = new ArrayList<>();
+        route.add(layout.getEdge("HS A", "HS D"));
 
-            route.add(layout.getEdge("HS A", "HS D"));
+        // THE RUNTIME REFUSES IT, and says so in the sentence about the stated length.
+        assertNotNull(TrainFit.whyTooLongForThisRoute(route, train),
+            "the railway accepts a six-unit train at a platform the operator limited to four, so"
+            + " there is nothing here for the planner to agree with");
 
-            // THE RUNTIME REFUSES IT, and says so in the sentence about the stated length.
-            assertNotNull(TrainFit.whyTooLongForThisRoute(route, train),
-                "the railway accepts a six-unit train at a platform the operator limited to four, so"
-                + " there is nothing here for the planner to agree with");
+        // SO THE PLANNER MUST NOT OFFER IT.
+        HomeStaging.Plan plan = layout.planReturnToHome();
 
-            // SO THE PLANNER MUST NOT OFFER IT.
-            HomeStaging.Plan plan = layout.planReturnToHome();
+        // THE CONTROL, IN THIS TEST: the same railway with the limit raised plans fine, so the refusal is this
+        // rule and not an unstageable fixture.
+        Layout generous = platformWithAStatedLimit(20);
 
-            // THE CONTROL, IN THIS TEST: the same railway with the limit raised plans fine, so the refusal is this
-            // rule and not an unstageable fixture.
-            Layout generous = load(platformWithAStatedLimit()
-                .replace("\"maxTrainLength\": 4", "\"maxTrainLength\": 20"));
+        assertEquals(generous.planReturnToHome().getOutcome(), HomeStaging.Outcome.READY,
+            "the same railway with the operator's limit raised does not plan either, so the"
+            + " refusal below says nothing about the limit");
 
-            assertEquals(generous.planReturnToHome().getOutcome(), HomeStaging.Outcome.READY,
-                "the same railway with the operator's limit raised does not plan either, so the"
-                + " refusal below says nothing about the limit");
-
-            assertNotEquals(plan.getOutcome(), HomeStaging.Outcome.READY,
-                "the planner staged a train into a platform the operator said is too short for it."
-                + " The railway refuses that move, so the run stops with the fleet half staged and"
-                + " nothing to do about it - which is OB-073, from a number he typed rather than from"
-                + " a length he measured.");
-        }
-        finally
-        {
-            train.setTrainLength(lengthWas);
-            train.setReversible(reversibleWas);
-        }
+        assertNotEquals(plan.getOutcome(), HomeStaging.Outcome.READY,
+            "the planner staged a train into a platform the operator said is too short for it."
+            + " The railway refuses that move, so the run stops with the fleet half staged and"
+            + " nothing to do about it - which is OB-073, from a number he typed rather than from"
+            + " a length he measured.");
     }
 
-    /**
-     * A home limited to four units, reached over track long enough for six.
-     *
-     * @return the configuration
-     */
-    private static String platformWithAStatedLimit()
+    /** A home limited to four units, reached over track long enough for six. */
+    private static Layout platformWithAStatedLimit(int limit)
     {
-        return json("{'points': ["
-            + station("HS A", 0, LOC_A) + ","
-            + station("HS B", 1, null) + ","
-            + "{'name': 'HS D', 'station': true, 's88': " + (S88_BASE + 3)
-            + ", 'maxTrainLength': 4, 'home': '" + LOC_A + "'}"
-            + "],'edges': ["
-            + "{'start': 'HS A', 'end': 'HS D', 'length': 20},"
-            + "{'start': 'HS D', 'end': 'HS A', 'length': 20},"
-            + "{'start': 'HS A', 'end': 'HS B', 'length': 20},"
-            + "{'start': 'HS B', 'end': 'HS A', 'length': 20}"
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
+        return railway(points(station("HS A", 0, LOC_A), station("HS B", 1, null),
+                station("HS D", 3, null, "'maxTrainLength': " + limit, "'home': '" + LOC_A + "'")),
+            measured(20, "HS A", "HS D", "HS A", "HS B"));
     }
 
-    /**
-     * A platform reached over a six-unit approach with a switch three units from the end.
-     *
-     * @return the configuration
-     */
-    private static String platformWithASwitchBehindIt()
+    /** A platform reached over a six-unit approach with a switch three units from the end. */
+    private static Layout platformWithASwitchBehindIt()
     {
-        return json("{'points': ["
-            + station("HS A", 0, LOC_A) + ","
-            + station("HS B", 1, null) + ","
-            + "{'name': 'HS D', 'station': true, 's88': " + (S88_BASE + 3)
-            + ", 'home': '" + LOC_A + "'}"
-            + "],'edges': ["
+        return railway(points(station("HS A", 0, LOC_A), station("HS B", 1, null),
+                station("HS D", 3, null, "'home': '" + LOC_A + "'")),
             // THE ONE THAT MATTERS: measured 6, crossing a switch with 3 beyond it (`roomAtTheEnd` makes
             // `crossesASwitch` true; the room rule and the relaxation read the two numbers).
-            + "{'start': 'HS A', 'end': 'HS D', 'length': 6, 'roomAtTheEnd': 3},"
-            + "{'start': 'HS D', 'end': 'HS A', 'length': 6, 'roomAtTheEnd': 3},"
-            + "{'start': 'HS A', 'end': 'HS B', 'length': 6},"
-            + "{'start': 'HS B', 'end': 'HS A', 'length': 6}"
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
+            edgeWith("HS A", "HS D", "'length': 6", "'roomAtTheEnd': 3"),
+            edgeWith("HS D", "HS A", "'length': 6", "'roomAtTheEnd': 3"), measured(6, "HS A", "HS B"));
     }
 
-    /**
-     * The ring, with HS D a terminus reached over a short measured edge.
-     *
-     * @return the configuration
-     */
-    private static String shortBerth()
+    /** The ring, with HS D a terminus reached over a short measured edge. */
+    private static Layout shortBerth()
     {
-        return json("{'points': ["
-            + station("HS A", 0, LOC_A) + ","
-            + station("HS B", 1, null) + ","
-            + station("HS C", 2, null) + ","
-            + "{'name': 'HS D', 'station': true, 's88': " + (S88_BASE + 3)
-            + ", 'terminus': true, 'home': '" + LOC_A + "'}"
-            + "],'edges': ["
+        return railway(points(station("HS A", 0, LOC_A), station("HS B", 1, null), station("HS C", 2, null),
+                station("HS D", 3, null, "'terminus': true", "'home': '" + LOC_A + "'")),
             // EVERY EDGE MEASURED, the point of the fixture: with any segment unmeasured the rule declines to judge and
             // the planner routes the long way round, so the two agree and the test proves nothing.
-            + "{'start': 'HS A', 'end': 'HS B', 'length': 5},"
-            + "{'start': 'HS B', 'end': 'HS A', 'length': 5},"
-            + "{'start': 'HS B', 'end': 'HS C', 'length': 5},"
-            + "{'start': 'HS C', 'end': 'HS B', 'length': 5},"
-            + "{'start': 'HS A', 'end': 'HS D', 'length': 5},"
-            + "{'start': 'HS D', 'end': 'HS A', 'length': 5}"
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
+            measured(5, "HS A", "HS B", "HS B", "HS C", "HS A", "HS D"));
     }
-
 
     /** Loads a graph and returns it, asserting it parsed - an invalid graph fails every test below
      *  for reasons that have nothing to do with staging. */
@@ -635,14 +579,14 @@ public class testHomeStaging
     {
         for (HomeStaging.Move move : plan.getMoves())
         {
-            org.traincontrol.automation.Point end = layout.getPoint(move.getEnd().getName());
+            Point end = layout.getPoint(move.getEnd().getName());
 
             assertNull(end.getCurrentLocomotive(),
                 "move \"" + move + "\" sends a locomotive into an occupied station");
 
             // AND NOT HELD BACK BY A SQUARE SOMEBODY ELSE IS STANDING ON (FR-001, OB-073): the railway refuses that
             // AFTER the planner offered it.  The locomotive being moved is exempt where it is itself the occupant.
-            org.traincontrol.automation.Point heldBy = org.traincontrol.automation.Point.heldBackBy(
+            Point heldBy = Point.heldBackBy(
                 end, move.getLocomotive());
 
             assertNull(heldBy,
@@ -666,7 +610,7 @@ public class testHomeStaging
             "precondition: there must be homes to check, or the loop below runs zero times and "
             + "\"everyone home\" is vacuously true");
 
-        for (java.util.Map.Entry<org.traincontrol.base.Locomotive, org.traincontrol.automation.Point> e
+        for (Map.Entry<Locomotive, Point> e
             : layout.getHomeStations().entrySet())
         {
             assertEquals(layout.getPoint(e.getValue().getName()).getCurrentLocomotive(), e.getKey(),
@@ -683,7 +627,7 @@ public class testHomeStaging
     @Test
     public void testPlacingByHandClaimsAnUnclaimedStationOnly()
     {
-        Layout layout = load(ring(LOC_A, null, null));
+        Layout layout = ring(LOC_A, null, null);
 
         assertTrue(layout.moveLocomotive(LOC_B, "HS C", false));
         assertEquals(layout.getHomeStation(loc(LOC_B)), layout.getPoint("HS C"),
@@ -709,7 +653,7 @@ public class testHomeStaging
     @Test
     public void testDeletingALocomotiveReleasesItsHome() throws Exception
     {
-        Layout layout = load(ring(LOC_A, null, null));
+        Layout layout = ring(LOC_A, null, null);
 
         assertEquals(layout.getHomeStation(loc(LOC_A)), layout.getPoint("HS A"));
 
@@ -725,17 +669,11 @@ public class testHomeStaging
 
     // Planning
 
-    /**
-     * Three stations in a line, one way only - there is no route from any station back to itself.
-     */
-    private static String line(String locAtA)
+    /** Three stations in a line, one way only - there is no route from any station back to itself. */
+    private static Layout line(String locAtA)
     {
-        return json("{'points': ["
-            + station("HS A", 0, locAtA) + ","
-            + station("HS B", 1, null) + ","
-            + station("HS C", 2, null)
-            + "],'edges': [" + edge("HS A", "HS B") + "," + edge("HS B", "HS C")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
+        return railway(points(station("HS A", 0, locAtA), station("HS B", 1, null), station("HS C", 2, null)),
+            edge("HS A", "HS B"), edge("HS B", "HS C"));
     }
 
     /**
@@ -750,7 +688,7 @@ public class testHomeStaging
     @Test
     public void testAlreadyHomeIsReportedOnALayoutWithNoWayBack()
     {
-        Layout layout = load(line(LOC_A));
+        Layout layout = line(LOC_A);
 
         assertEquals(layout.planReturnToHome().getOutcome(), HomeStaging.Outcome.ALREADY_HOME);
     }
@@ -764,7 +702,7 @@ public class testHomeStaging
     @Test
     public void testTriageAgreesWithThePlanAndNeedsNoSearch()
     {
-        Layout layout = load(ring(LOC_A, LOC_B, null));
+        Layout layout = ring(LOC_A, LOC_B, null);
 
         assertEquals(layout.triageReturnToHome(), HomeStaging.Outcome.ALREADY_HOME);
         assertEquals(layout.planReturnToHome().getOutcome(), HomeStaging.Outcome.ALREADY_HOME);
@@ -807,7 +745,7 @@ public class testHomeStaging
     @Test
     public void testTheTimetableIsBorrowedAndGivenBackUnchanged()
     {
-        Layout layout = load(ring(LOC_A, LOC_B, null));
+        Layout layout = ring(LOC_A, LOC_B, null);
 
         List<TimetablePath> original = giveTimetable(layout, LOC_A);
 
@@ -853,7 +791,7 @@ public class testHomeStaging
     @Test
     public void testAFoldWritesHisTimetableWhileThePlanHasItAndTheTimetableOnceItIsBack() throws Exception
     {
-        Layout layout = load(ring(LOC_A, LOC_B, null));
+        Layout layout = ring(LOC_A, LOC_B, null);
 
         List<TimetablePath> original = giveTimetable(layout, LOC_A);
 
@@ -863,7 +801,7 @@ public class testHomeStaging
 
         assertTrue(layout.loadReturnToHomeTimetable().isPossible(), "precondition: the fixture must produce a plan");
 
-        org.json.JSONObject folded = new org.json.JSONObject(layout.toJSON());
+        JSONObject folded = new JSONObject(layout.toJSON());
 
         assertEquals(folded.getJSONArray("timetable").length(), original.size(), "a fold while the plan has the"
             + " timetable wrote the plan (RLV9-B1)");
@@ -882,7 +820,7 @@ public class testHomeStaging
 
         layout.getTimetable().remove(1);
 
-        folded = new org.json.JSONObject(layout.toJSON());
+        folded = new JSONObject(layout.toJSON());
 
         assertEquals(folded.getJSONArray("timetable").length(), 1, "a fold after the plan handed the timetable back"
             + " wrote the timetable as it was when Return Home began, not as it is - the loan outlived the hand-back"
@@ -902,7 +840,7 @@ public class testHomeStaging
     @Test
     public void testAStagingRunIsNotCapturedIntoItsOwnTimetable() throws Exception
     {
-        Layout layout = load(ring(LOC_A, LOC_B, null));
+        Layout layout = ring(LOC_A, LOC_B, null);
 
         layout.setTimetableCapture(true);
         assertTrue(layout.moveLocomotive(LOC_A, "HS D", false));
@@ -921,21 +859,15 @@ public class testHomeStaging
         // The flag is set the same way, because the guard is on the RUN and not on staging: a normal
         // timetable run with capture on appended itself too, and its retries never give up, so it
         // never finished at all.  Excluding only staging fixed one of two identical entrances.
-        Method append = org.traincontrol.automation.TimetableRun.class.getDeclaredMethod(
-            "addTimetableEntry", Locomotive.class, List.class, long.class);
-
-        Field executing = Layout.class.getDeclaredField("timetableExecuting");
-
-        append.setAccessible(true);
-        executing.setAccessible(true);
-        executing.setBoolean(layout, true);
+        Reflect.set(Layout.class, layout, "timetableExecuting", true);
 
         for (HomeStaging.Move move : layout.planReturnToHome().getMoves())
         {
-            append.invoke(layout.timetable(), move.getLocomotive(), move.getPath(), 0L);
+            Reflect.call(TimetableRun.class, layout.timetable(), "addTimetableEntry",
+                move.getLocomotive(), move.getPath(), 0L);
         }
 
-        executing.setBoolean(layout, false);
+        Reflect.set(Layout.class, layout, "timetableExecuting", false);
 
         assertEquals(layout.getTimetable().size(), staged,
             "a timetable run appended itself to the list it was executing - the dispatch loop would "
@@ -954,7 +886,7 @@ public class testHomeStaging
     {
         for (boolean capturing : new boolean[] { true, false })
         {
-            Layout layout = load(ring(LOC_A, LOC_B, null));
+            Layout layout = ring(LOC_A, LOC_B, null);
 
             layout.setTimetableCapture(capturing);
             assertTrue(layout.moveLocomotive(LOC_A, "HS D", false));
@@ -977,7 +909,7 @@ public class testHomeStaging
     @Test
     public void testGetTimetableIsLiveSoCallersMustCopyToRestoreIt()
     {
-        Layout layout = load(ring(LOC_A, LOC_B, null));
+        Layout layout = ring(LOC_A, LOC_B, null);
 
         giveTimetable(layout, LOC_A);
 
@@ -1008,7 +940,7 @@ public class testHomeStaging
     @Test
     public void testEmptyGraphReportsNoLocomotives()
     {
-        Layout layout = load(ring(null, null, null));
+        Layout layout = ring(null, null, null);
 
         assertEquals(layout.planReturnToHome().getOutcome(), HomeStaging.Outcome.NO_LOCOMOTIVES);
     }
@@ -1020,7 +952,7 @@ public class testHomeStaging
     @Test
     public void testUntouchedGraphReportsAlreadyHome()
     {
-        Layout layout = load(ring(LOC_A, LOC_B, null));
+        Layout layout = ring(LOC_A, LOC_B, null);
 
         HomeStaging.Plan plan = layout.planReturnToHome();
 
@@ -1034,7 +966,7 @@ public class testHomeStaging
     @Test
     public void testASingleDisplacedLocomotiveIsPlannedHome()
     {
-        Layout layout = load(ring(LOC_A, LOC_B, null));
+        Layout layout = ring(LOC_A, LOC_B, null);
 
         assertTrue(layout.moveLocomotive(LOC_A, "HS D", false));
 
@@ -1057,7 +989,7 @@ public class testHomeStaging
     @Test
     public void testTwoLocomotivesOnEachOthersHomesAreUnwound()
     {
-        Layout layout = load(ring(LOC_A, LOC_B, null));
+        Layout layout = ring(LOC_A, LOC_B, null);
 
         // Park one out of the way, swap them, then take the parked one back out of the picture
         assertTrue(layout.moveLocomotive(LOC_A, "HS C", false));
@@ -1082,19 +1014,12 @@ public class testHomeStaging
         assertEveryoneHome(layout);
     }
 
-    /**
-     * A corridor with one siding: HOME and FAR are joined only through MID, and MID has a siding.
-     */
-    private static String corridor(String atHome, String atMid, String atFar)
+    /** A corridor with one siding: HOME and FAR are joined only through MID, and MID has a siding. */
+    private static Layout corridor(String atHome, String atMid, String atFar)
     {
-        return json("{'points': ["
-            + station("HS HOME", 4, atHome) + ","
-            + station("HS MID", 5, atMid) + ","
-            + station("HS FAR", 6, atFar) + ","
-            + station("HS SIDING", 7, null)
-            + "],'edges': ["
-            + twoWay("HS HOME", "HS MID", "HS MID", "HS FAR", "HS MID", "HS SIDING")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
+        return railway(points(station("HS HOME", 4, atHome), station("HS MID", 5, atMid), station("HS FAR", 6, atFar),
+                station("HS SIDING", 7, null)),
+            twoWay("HS HOME", "HS MID", "HS MID", "HS FAR", "HS MID", "HS SIDING"));
     }
 
     /**
@@ -1113,7 +1038,7 @@ public class testHomeStaging
     @Test
     public void testALocomotiveAtHomeStepsAsideAndReturns()
     {
-        Layout layout = load(corridor(LOC_A, LOC_B, null));
+        Layout layout = corridor(LOC_A, LOC_B, null);
 
         // LOC_A goes to the far end, so its way back runs through LOC_B's home
         assertTrue(layout.moveLocomotive(LOC_A, "HS FAR", false));
@@ -1148,7 +1073,7 @@ public class testHomeStaging
     @Test
     public void testDeletingAStationReleasesTheHomeClaimOnIt() throws Exception
     {
-        Layout layout = load(ring(LOC_A, LOC_B, null));
+        Layout layout = ring(LOC_A, LOC_B, null);
 
         assertEquals(layout.getHomeStation(loc(LOC_A)), layout.getPoint("HS A"),
             "precondition: the locomotive is homed at the station about to be deleted");
@@ -1179,7 +1104,7 @@ public class testHomeStaging
     @Test
     public void testAFreeAgentIsMovedOutOfTheWay()
     {
-        Layout layout = load(ring(LOC_A, null, null));
+        Layout layout = ring(LOC_A, null, null);
 
         // LOC_C has no home, and parks on the station LOC_A wants
         assertTrue(layout.moveLocomotive(LOC_A, "HS D", false));
@@ -1205,7 +1130,7 @@ public class testHomeStaging
     @Test
     public void testLoadingTheTimetableProducesRunnableEntries()
     {
-        Layout layout = load(ring(LOC_A, LOC_B, null));
+        Layout layout = ring(LOC_A, LOC_B, null);
 
         assertTrue(layout.moveLocomotive(LOC_A, "HS D", false));
 
@@ -1244,7 +1169,7 @@ public class testHomeStaging
     @Test
     public void testStagingPlansAreFlaggedSequentialAndOtherTimetablesAreNot()
     {
-        Layout layout = load(ring(LOC_A, LOC_B, null));
+        Layout layout = ring(LOC_A, LOC_B, null);
 
         assertFalse(layout.isTimetableSequential(), "a freshly parsed layout has no staging plan");
 
@@ -1255,7 +1180,7 @@ public class testHomeStaging
             "a staging plan is only valid one train at a time");
 
         // Any other timetable load must put it back - the flag belongs to the plan, not the layout
-        layout.setTimetable(new java.util.LinkedList<>());
+        layout.setTimetable(new LinkedList<>());
 
         assertFalse(layout.isTimetableSequential(),
             "loading any other timetable restores the normal overlapping behaviour");
@@ -1271,8 +1196,8 @@ public class testHomeStaging
     @Test
     public void testNothingIsLoadedWhenAlreadyHome()
     {
-        Layout layout = load(ring(LOC_A, LOC_B, null));
-        layout.setTimetable(new java.util.LinkedList<>());
+        Layout layout = ring(LOC_A, LOC_B, null);
+        layout.setTimetable(new LinkedList<>());
 
         assertFalse(layout.isTimetableSequential(),
             "precondition: setTimetable is supposed to restore the overlapping behaviour, so the "
@@ -1299,7 +1224,7 @@ public class testHomeStaging
     @Test
     public void testAnAssignmentBeatsWhereTheLocomotiveHappensToStand() throws Exception
     {
-        Layout layout = load(ring(LOC_A, LOC_B, null));
+        Layout layout = ring(LOC_A, LOC_B, null);
 
         assertEquals(layout.getHomeStation(loc(LOC_A)), layout.getPoint("HS A"),
             "precondition: with nothing assigned, home is the station the locomotive was placed on");
@@ -1324,7 +1249,7 @@ public class testHomeStaging
     @Test
     public void testAssigningALocomotiveSomewhereNewReleasesItsOldStation() throws Exception
     {
-        Layout layout = load(ring(LOC_A, null, null));
+        Layout layout = ring(LOC_A, null, null);
 
         layout.setHomeLocomotive("HS D", LOC_A);
         layout.setHomeLocomotive("HS C", LOC_A);
@@ -1341,7 +1266,7 @@ public class testHomeStaging
     @Test
     public void testClearingOneStationFallsBackToWhereItsLocomotiveStands() throws Exception
     {
-        Layout layout = load(ring(LOC_A, null, null));
+        Layout layout = ring(LOC_A, null, null);
 
         layout.setHomeLocomotive("HS D", LOC_A);
 
@@ -1362,7 +1287,7 @@ public class testHomeStaging
     @Test
     public void testClearingEveryAssignmentRestoresThePositionalHomesExactly() throws Exception
     {
-        Layout layout = load(ring(LOC_A, LOC_B, LOC_C));
+        Layout layout = ring(LOC_A, LOC_B, LOC_C);
 
         Map<Locomotive, Point> before = new LinkedHashMap<>(layout.getHomeStations());
 
@@ -1387,7 +1312,7 @@ public class testHomeStaging
     @Test
     public void testOnlyAssignmentsCountAsHomeLocomotives() throws Exception
     {
-        Layout layout = load(ring(LOC_A, LOC_B, null));
+        Layout layout = ring(LOC_A, LOC_B, null);
 
         assertFalse(layout.getHomeStations().isEmpty(), "precondition: homes were derived");
         assertFalse(layout.hasHomeLocomotives(), "derived homes are not assignments");
@@ -1406,7 +1331,7 @@ public class testHomeStaging
     @Test
     public void testAnAssignmentForALocomotiveNotOnTheGraphIsKeptButIgnored() throws Exception
     {
-        Layout layout = load(ring(LOC_A, LOC_B, null));
+        Layout layout = ring(LOC_A, LOC_B, null);
 
         // LOC_C is in the database, but the fixture never placed it
         layout.setHomeLocomotive("HS D", LOC_C);
@@ -1440,7 +1365,7 @@ public class testHomeStaging
     @Test
     public void testAnAssignmentNamingAnUnknownLocomotiveIsDroppedOnLoad()
     {
-        Layout layout = load(ringAssigning("HS phantom"));
+        Layout layout = ringAssigning("HS phantom");
 
         assertNull(layout.getPoint("HS D").getHomeLoc(),
             "a dangling name is removed rather than carried around");
@@ -1458,38 +1383,14 @@ public class testHomeStaging
     @Test
     public void testAPlacementForALocomotiveNotInTheDatabaseDropsOnlyThePlacement() throws Exception
     {
-        // AND THE LINE THE OPERATOR READS (MT-452): the drop is silent unless it says so.  Its sibling
-        // `testALockEdgeNamingMissingTrackIsDroppedLoudly` listens the same way.
-        final List<String> heard = new java.util.concurrent.CopyOnWriteArrayList<>();
-
-        java.util.logging.Handler ear = support.LogTap.everyMessageInto(heard);
-
-        java.util.logging.Logger modelLog =
-            java.util.logging.Logger.getLogger(org.traincontrol.marklin.MarklinControlStation.class.getName());
-
-        modelLog.addHandler(ear);
-
-        try
-        {
-            model.parseAuto(aPlacementForAPhantom());
-        }
-        finally
-        {
-            modelLog.removeHandler(ear);
-        }
+        // AND THE LINE THE OPERATOR READS (MT-452): the drop is silent unless it says so.
+        List<String> heard = heardWhileLoading(aPlacementForAPhantom());
 
         // The sentence is the bundle's own, with the phantom's name and the square it stood on
-        final String expected = org.traincontrol.util.I18n.f("autolayout.warnPlacedLocomotiveNotInDatabase",
+        final String expected = I18n.f("autolayout.warnPlacedLocomotiveNotInDatabase",
             "LD phantom, sold years ago", "LD_X");
 
-        boolean said = false;
-
-        for (String line : heard)
-        {
-            if (line != null && line.contains(expected)) said = true;
-        }
-
-        assertTrue(said,
+        assertTrue(heard.stream().anyMatch(line -> line != null && line.contains(expected)),
             "the placement was dropped without a word, so the operator's file quietly stops matching his"
             + " railway and nothing tells him which train went.  Heard: " + heard);
 
@@ -1524,21 +1425,34 @@ public class testHomeStaging
     /**
      * Three squares in a line: one holding a phantom, one carrying a home, an exclusion and a maximum, and one
      * holding a locomotive this database really has.
-     *
-     * @return the configuration
      */
     private static String aPlacementForAPhantom()
     {
-        return json("{'points': ["
-            + "{'name': 'LD_X', 'station': true, 's88': " + (S88_BASE + 102)
-            + ", 'loc': {'name': 'LD phantom, sold years ago'}},"
-            + "{'name': 'LD_Y', 'station': true, 's88': " + (S88_BASE + 103)
-            + ", 'home': '" + LOC_A + "', 'maxTrainLength': 7, 'excludedLocs': ['" + LOC_B + "']},"
-            + "{'name': 'LD_Z', 'station': true, 's88': " + (S88_BASE + 104)
-            + ", 'loc': {'name': '" + LOC_A + "'}}"
-            + "],'edges': ["
-            + twoWay("LD_X", "LD_Y", "LD_Y", "LD_Z")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
+        return text(points(station("LD_X", 102, "LD phantom, sold years ago"),
+                station("LD_Y", 103, null, "'home': '" + LOC_A + "'", "'maxTrainLength': 7", "'excludedLocs': ['" + LOC_B + "']"),
+                station("LD_Z", 104, LOC_A)),
+            twoWay("LD_X", "LD_Y", "LD_Y", "LD_Z"));
+    }
+
+    /** What the model logs while it loads this configuration. */
+    private static List<String> heardWhileLoading(String configuration)
+    {
+        List<String> heard = new CopyOnWriteArrayList<>();
+        Handler ear = LogTap.everyMessageInto(heard);
+        Logger modelLog = Logger.getLogger(MarklinControlStation.class.getName());
+
+        modelLog.addHandler(ear);
+
+        try
+        {
+            model.parseAuto(configuration);
+        }
+        finally
+        {
+            modelLog.removeHandler(ear);
+        }
+
+        return heard;
     }
 
     /**
@@ -1551,69 +1465,44 @@ public class testHomeStaging
     @Test
     public void testALockEdgeNamingMissingTrackIsDroppedLoudly() throws Exception
     {
-        final List<String> heard = new java.util.concurrent.CopyOnWriteArrayList<>();
+        List<String> heard = heardWhileLoading(aLockNamingMissingTrack());
 
-        java.util.logging.Handler ear = support.LogTap.everyMessageInto(heard);
+        Layout layout = model.getAutoLayout();
 
-        java.util.logging.Logger modelLog =
-            java.util.logging.Logger.getLogger(org.traincontrol.marklin.MarklinControlStation.class.getName());
+        assertNotNull(layout, "the loader returned no layout at all for a configuration with one dangling lock");
 
-        modelLog.addHandler(ear);
+        assertTrue(layout.isValid(),
+            "one lock naming track that is not in the file took the whole configuration out of service - \""
+            + Layout.getLastError() + "\" (AMR-C3; Adam: \"drop the lock edge with a loud log line too\")");
 
-        try
-        {
-            model.parseAuto(aLockNamingMissingTrack());
+        Edge owner = layout.getEdge("LK_A", "LK_B");
+        Edge real = layout.getEdge("LK_C", "LK_D");
 
-            Layout layout = model.getAutoLayout();
+        assertTrue(owner.getLockEdges().contains(real),
+            "the lock that DOES resolve was lost with the one that does not, so a misspelt entry cost its"
+            + " neighbour a real constraint on shared metal");
 
-            assertNotNull(layout, "the loader returned no layout at all for a configuration with one dangling lock");
+        assertEquals(owner.getLockEdges().size(), 1,
+            "something other than the one real lock was applied: " + owner.getLockEdges());
 
-            assertTrue(layout.isValid(),
-                "one lock naming track that is not in the file took the whole configuration out of service - \""
-                + Layout.getLastError() + "\" (AMR-C3; Adam: \"drop the lock edge with a loud log line too\")");
+        String expected = I18n.f("autolayout.warnLockEdgeNotInGraph",
+            "LK_A -> LK_B", "LK_Q -> LK_R");
 
-            Edge owner = layout.getEdge("LK_A", "LK_B");
-            Edge real = layout.getEdge("LK_C", "LK_D");
-
-            assertTrue(owner.getLockEdges().contains(real),
-                "the lock that DOES resolve was lost with the one that does not, so a misspelt entry cost its"
-                + " neighbour a real constraint on shared metal");
-
-            assertEquals(owner.getLockEdges().size(), 1,
-                "something other than the one real lock was applied: " + owner.getLockEdges());
-
-            String expected = org.traincontrol.util.I18n.f("autolayout.warnLockEdgeNotInGraph",
-                "LK_A -> LK_B", "LK_Q -> LK_R");
-
-            assertTrue(heard.contains(expected),
-                "the lock was dropped without the warning, which is the silent loss Adam asked to be told about -"
-                + " a misspelt name here lets two trains onto shared metal and nothing says so.  Heard: " + heard);
-        }
-        finally
-        {
-            modelLog.removeHandler(ear);
-        }
+        assertTrue(heard.contains(expected),
+            "the lock was dropped without the warning, which is the silent loss Adam asked to be told about -"
+            + " a misspelt name here lets two trains onto shared metal and nothing says so.  Heard: " + heard);
     }
 
     /**
      * Two roads, A - B and C - D, with A -> B locked against C -> D (real) and against LK_Q -> LK_R, which the file does
      * not contain.
-     *
-     * @return the configuration
      */
     private static String aLockNamingMissingTrack()
     {
-        return json("{'points': ["
-            + square("LK_A", 106, null, true, null) + ","
-            + square("LK_B", 107, null, true, null) + ","
-            + square("LK_C", 108, null, true, null) + ","
-            + square("LK_D", 109, null, true, null)
-            + "],'edges': ["
-            + "{'start': 'LK_A', 'end': 'LK_B', 'lockedges': ["
-            + "{'start': 'LK_C', 'end': 'LK_D'}, {'start': 'LK_Q', 'end': 'LK_R'}]},"
-            + edge("LK_B", "LK_A") + ","
-            + twoWay("LK_C", "LK_D")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
+        return text(points(station("LK_A", 106, null), station("LK_B", 107, null),
+                station("LK_C", 108, null), station("LK_D", 109, null)),
+            edgeWith("LK_A", "LK_B", "'lockedges': [{'start': 'LK_C', 'end': 'LK_D'}, {'start': 'LK_Q', 'end': 'LK_R'}]"),
+            edge("LK_B", "LK_A"), twoWay("LK_C", "LK_D"));
     }
 
     /**
@@ -1622,7 +1511,7 @@ public class testHomeStaging
     @Test
     public void testAssignmentsSurviveBeingSavedAndReloaded() throws Exception
     {
-        Layout layout = load(ring(LOC_A, null, null));
+        Layout layout = ring(LOC_A, null, null);
 
         layout.setHomeLocomotive("HS D", LOC_A);
 
@@ -1639,7 +1528,7 @@ public class testHomeStaging
     @Test
     public void testReturningHomeGoesToTheAssignedStation() throws Exception
     {
-        Layout layout = load(ring(LOC_A, LOC_B, null));
+        Layout layout = ring(LOC_A, LOC_B, null);
 
         layout.setHomeLocomotive("HS D", LOC_A);
         layout.setHomeLocomotive("HS C", LOC_B);
@@ -1662,7 +1551,7 @@ public class testHomeStaging
     @Test
     public void testDeletingALocomotiveClearsTheAssignmentNamingIt() throws Exception
     {
-        Layout layout = load(ring(LOC_A, LOC_B, null));
+        Layout layout = ring(LOC_A, LOC_B, null);
 
         layout.setHomeLocomotive("HS D", LOC_C);
 
@@ -1685,7 +1574,7 @@ public class testHomeStaging
     @Test
     public void testRenamingALocomotiveKeepsItsAssignment() throws Exception
     {
-        Layout layout = load(ring(LOC_A, LOC_B, null));
+        Layout layout = ring(LOC_A, LOC_B, null);
 
         layout.setHomeLocomotive("HS D", LOC_A);
 
@@ -1722,7 +1611,7 @@ public class testHomeStaging
     @Test
     public void testRenamingAStationKeepsItsAssignment() throws Exception
     {
-        Layout layout = load(ring(LOC_A, null, null));
+        Layout layout = ring(LOC_A, null, null);
 
         layout.setHomeLocomotive("HS D", LOC_A);
         layout.renamePoint("HS D", "HS Depot");
@@ -1739,7 +1628,7 @@ public class testHomeStaging
     @Test
     public void testAnAssignmentIsTheLocomotiveItself()
     {
-        Layout layout = load(ring(LOC_A, null, null));
+        Layout layout = ring(LOC_A, null, null);
 
         Point d = layout.getPoint("HS D");
 
@@ -1781,53 +1670,39 @@ public class testHomeStaging
     @Test
     public void testAStationKnowsWhichLocomotivesItCouldNeverHold() throws Exception
     {
-        Layout layout = load(ring(LOC_A, null, null));
+        Layout layout = ring(LOC_A, null, null);
 
         Point d = layout.getPoint("HS D");
 
-        // Point state dies with the layout, but locomotive state does not (load() re-parses the graph, not the
-        // database): restore it even if an assertion fails, or the next test runs against a locomotive left
-        // non-reversible.
-        final boolean wasReversible = loc(LOC_A).isReversible();
-        final Integer wasLength = loc(LOC_A).getTrainLength();
-
         assertTrue(HomeStaging.canBeHome(loc(LOC_A), d), "precondition: an ordinary station accepts it");
 
-        try
-        {
-            // Excluded by the station
-            d.setExcludedLocs(new HashSet<Locomotive>(Arrays.asList((Locomotive) loc(LOC_A))));
-            assertFalse(HomeStaging.canBeHome(loc(LOC_A), d), "a station that excludes it cannot be its home");
-            d.setExcludedLocs(new HashSet<Locomotive>());
+        // Excluded by the station
+        d.setExcludedLocs(Collections.singleton(loc(LOC_A)));
+        assertFalse(HomeStaging.canBeHome(loc(LOC_A), d), "a station that excludes it cannot be its home");
+        d.setExcludedLocs(Collections.emptySet());
 
-            // Longer than the station allows
-            loc(LOC_A).setTrainLength(10);
-            d.setMaxTrainLength(5);
-            assertFalse(HomeStaging.canBeHome(loc(LOC_A), d), "a train too long to stop there cannot rest there");
-            d.setMaxTrainLength(0);
-            assertTrue(HomeStaging.canBeHome(loc(LOC_A), d), "and no limit means no objection");
+        // Longer than the station allows
+        loc(LOC_A).setTrainLength(10);
+        d.setMaxTrainLength(5);
+        assertFalse(HomeStaging.canBeHome(loc(LOC_A), d), "a train too long to stop there cannot rest there");
+        d.setMaxTrainLength(0);
+        assertTrue(HomeStaging.canBeHome(loc(LOC_A), d), "and no limit means no objection");
 
-            // A terminus is NOT a reason to refuse a home.  Adam: "trains should be allowed to back into terminuses if
-            // they are not reversible (that's why we have the reversing point at feedback 2013)".  That question
-            // belongs to the route, where isPathClear sees whether the way there turns the train round.
-            loc(LOC_A).setReversible(false);
-            d.setTerminus(true);
-            assertTrue(HomeStaging.canBeHome(loc(LOC_A), d),
-                "a parking berth was refused as a home to a train that cannot reverse");
-            loc(LOC_A).setReversible(true);
-            assertTrue(HomeStaging.canBeHome(loc(LOC_A), d), "and a reversible one, as always");
-            d.setTerminus(false);
+        // A terminus is NOT a reason to refuse a home.  Adam: "trains should be allowed to back into terminuses if
+        // they are not reversible (that's why we have the reversing point at feedback 2013)".  That question
+        // belongs to the route, where isPathClear sees whether the way there turns the train round.
+        loc(LOC_A).setReversible(false);
+        d.setTerminus(true);
+        assertTrue(HomeStaging.canBeHome(loc(LOC_A), d),
+            "a parking berth was refused as a home to a train that cannot reverse");
+        loc(LOC_A).setReversible(true);
+        assertTrue(HomeStaging.canBeHome(loc(LOC_A), d), "and a reversible one, as always");
+        d.setTerminus(false);
 
-            // Switched off
-            d.setActive(false);
-            assertFalse(HomeStaging.canBeHome(loc(LOC_A), d), "an inactive station is not a destination for anything");
-            d.setActive(true);
-        }
-        finally
-        {
-            loc(LOC_A).setReversible(wasReversible);
-            loc(LOC_A).setTrainLength(wasLength);
-        }
+        // Switched off
+        d.setActive(false);
+        assertFalse(HomeStaging.canBeHome(loc(LOC_A), d), "an inactive station is not a destination for anything");
+        d.setActive(true);
     }
 
     /**
@@ -1837,11 +1712,11 @@ public class testHomeStaging
     @Test
     public void testAnImpossibleAssignmentIsExactlyWhatReturnHomeWouldRefuse() throws Exception
     {
-        Layout layout = load(ring(LOC_A, null, null));
+        Layout layout = ring(LOC_A, null, null);
 
         Point d = layout.getPoint("HS D");
 
-        d.setExcludedLocs(new HashSet<Locomotive>(Arrays.asList((Locomotive) loc(LOC_A))));
+        d.setExcludedLocs(Collections.singleton(loc(LOC_A)));
 
         assertFalse(HomeStaging.canBeHome(loc(LOC_A), d), "precondition: the chooser would warn about this");
 
@@ -1854,7 +1729,7 @@ public class testHomeStaging
             "what the chooser warns about is exactly what the planner calls impossible");
         assertTrue(plan.getBlocked().contains(loc(LOC_A)), "and it names the locomotive concerned");
 
-        d.setExcludedLocs(new HashSet<Locomotive>());
+        d.setExcludedLocs(Collections.emptySet());
     }
 
     /**
@@ -1866,42 +1741,33 @@ public class testHomeStaging
     @Test
     public void testATrainThatCannotReverseIsStillStagedHomeToATerminus() throws Exception
     {
-        Layout layout = load(ringAssigning(LOC_A));
+        Layout layout = ringAssigning(LOC_A);
 
         Point d = layout.getPoint("HS D");
 
-        // Locomotive state outlives the layout - load() re-parses the graph, not the database.
-        final boolean wasReversible = loc(LOC_A).isReversible();
+        loc(LOC_A).setReversible(false);
 
-        try
+        d.setTerminus(true);
+
+        // THE FIXTURE HAS TO BE THE HARD CASE, or this passes for the wrong reason.
+        for (Point p : layout.getPoints())
         {
-            loc(LOC_A).setReversible(false);
-
-            d.setTerminus(true);
-
-            // THE FIXTURE HAS TO BE THE HARD CASE, or this passes for the wrong reason.
-            for (Point p : layout.getPoints())
-            {
-                assertFalse(p.isReversing(),
-                    "the ring must carry no reversing point - " + p.getName() + " does, so the old "
-                    + "rule would have been satisfied and this would prove nothing");
-            }
-
-            assertTrue(HomeStaging.canBeHome(loc(LOC_A), d),
-                "precondition: the chooser already allows a terminus as a home, so any refusal below "
-                + "is the routing rule rather than the home rule");
-
-            HomeStaging.Plan plan = layout.planReturnToHome();
-
-            assertTrue(plan.isPossible(),
-                "a train that cannot reverse was refused a plan home to its terminus, and Adam ruled "
-                + "on 2026-09-04 that Return Home is manual operation.  Outcome: " + plan.getOutcome());
+            assertFalse(p.isReversing(),
+                "the ring must carry no reversing point - " + p.getName() + " does, so the old "
+                + "rule would have been satisfied and this would prove nothing");
         }
-        finally
-        {
-            loc(LOC_A).setReversible(wasReversible);
-        }
+
+        assertTrue(HomeStaging.canBeHome(loc(LOC_A), d),
+            "precondition: the chooser already allows a terminus as a home, so any refusal below "
+            + "is the routing rule rather than the home rule");
+
+        HomeStaging.Plan plan = layout.planReturnToHome();
+
+        assertTrue(plan.isPossible(),
+            "a train that cannot reverse was refused a plan home to its terminus, and Adam ruled "
+            + "on 2026-09-04 that Return Home is manual operation.  Outcome: " + plan.getOutcome());
     }
+
     /**
      * A retired Layout refuses a path outright rather than part-running it.
      *
@@ -1914,7 +1780,7 @@ public class testHomeStaging
     @Test
     public void testARetiredLayoutRefusesToRunAPath() throws Exception
     {
-        Layout retired = load(ring(LOC_A, LOC_B, null));
+        Layout retired = ring(LOC_A, LOC_B, null);
 
         List<List<Edge>> paths = retired.getPossiblePaths(loc(LOC_A), true);
 
@@ -1924,7 +1790,7 @@ public class testHomeStaging
 
         // Parsing again builds a new Layout, which is what a reload does - and the version counter is
         // static, so this retires the one above
-        load(ring(LOC_A, LOC_B, null));
+        ring(LOC_A, LOC_B, null);
 
         assertFalse(retired.isCurrentLayout(), "precondition: the first layout must now be retired");
 
@@ -1950,7 +1816,7 @@ public class testHomeStaging
     @Test(timeOut = 30000)
     public void testARetiredLayoutStopsExecutingItsTimetable() throws Exception
     {
-        Layout retired = load(ring(LOC_A, LOC_B, null));
+        Layout retired = ring(LOC_A, LOC_B, null);
 
         // The swap arrangement, because a single move never reaches the wait that spins
         assertTrue(retired.moveLocomotive(LOC_A, "HS C", false));
@@ -1963,7 +1829,7 @@ public class testHomeStaging
         assertTrue(plan.getMoves().size() > 1, "precondition: one move never reaches the sequential wait");
         assertTrue(retired.isTimetableSequential(), "precondition: a staged plan runs one train at a time");
 
-        load(ring(LOC_A, LOC_B, null));
+        ring(LOC_A, LOC_B, null);
 
         assertFalse(retired.isCurrentLayout(), "precondition: the first layout must now be retired");
 
@@ -1973,7 +1839,6 @@ public class testHomeStaging
             "a retired layout must dispatch nothing at all");
     }
 
-
     /**
      * Nothing edits the graph while the railway is using it, deletes included (OB-057): `renamePoint` refuses while
      * `isRunning() || isStagingInProgress()`, and `deletePoint` and `deleteEdge` must too.  `renamePoint` is the
@@ -1982,7 +1847,7 @@ public class testHomeStaging
     @Test
     public void testTheGraphCannotBeEditedWhileTheRailwayIsUsingIt() throws Exception
     {
-        Layout layout = load(ring(LOC_A, LOC_B, null));
+        Layout layout = ring(LOC_A, LOC_B, null);
 
         assertFalse(layout.isRunning() || layout.isStagingInProgress(),
             "precondition: the layout must start idle, or every refusal below is the wrong refusal");
@@ -1998,45 +1863,10 @@ public class testHomeStaging
 
         layout.setStagingInProgress(true);
 
-        try
-        {
-            // THE CONTROL, and it is the one that already works.
-            try
-            {
-                layout.renamePoint(point, point + " renamed");
-                fail("renamePoint let a rename through while staging was in progress. That guard has"
-                    + " been there and is what the two below are modelled on, so this failing means"
-                    + " the busy state itself is not being seen");
-            }
-            catch (Exception expected)
-            {
-            }
+        // The rename is THE CONTROL, and it is the one that already works.
+        assertNoEditGoesThrough(layout, victim, point, "while staging was in progress (C3)");
 
-            try
-            {
-                layout.deleteEdge(from, to);
-                fail("deleteEdge removed " + from + " -> " + to + " while the staging planner was"
-                    + " walking the graph. Paths already handed out hold that edge (C3)");
-            }
-            catch (Exception expected)
-            {
-            }
-
-            try
-            {
-                layout.deletePoint(point);
-                fail("deletePoint removed " + point + " while the staging planner was walking the"
-                    + " graph. renamePoint refuses this and only mutates the point; this removes it"
-                    + " from under live visited sets (C3)");
-            }
-            catch (Exception expected)
-            {
-            }
-        }
-        finally
-        {
-            layout.setStagingInProgress(false);
-        }
+        layout.setStagingInProgress(false);
 
         // AND THE WAY PAST IS REAL.  A guard with no way past would be worse than the defect: once
         // the railway is idle the same three edits have to go through.
@@ -2063,6 +1893,7 @@ public class testHomeStaging
         assertNull(layout.getPoint(point),
             "an idle layout refused to delete a point with nothing left attached to it");
     }
+
     /**
      * While a run is going (OB-264) the same three edits are refused with `isRunning()` true and staging off (set by
      * reflection as `executeTimetable` does: the guard is under test, not a dispatch).
@@ -2072,7 +1903,7 @@ public class testHomeStaging
     @Test
     public void testTheGraphCannotBeEditedWhileARunIsGoing() throws Exception
     {
-        Layout layout = load(ring(LOC_A, LOC_B, null));
+        Layout layout = ring(LOC_A, LOC_B, null);
 
         assertFalse(layout.isRunning() || layout.isStagingInProgress(), "precondition: the layout must start idle");
 
@@ -2081,51 +1912,28 @@ public class testHomeStaging
         String to = victim.getEnd().getName();
         String point = layout.getPoints().iterator().next().getName();
 
-        Field running = Reflect.field(Layout.class, "running");
+        Reflect.set(Layout.class, layout, "running", true);
 
-        running.set(layout, true);
+        assertTrue(layout.isRunning() && !layout.isStagingInProgress(), "precondition: the run is not seen");
 
-        try
-        {
-            assertTrue(layout.isRunning() && !layout.isStagingInProgress(), "precondition: the run is not seen");
+        assertNoEditGoesThrough(layout, victim, point, "while a run was going (OB-264)");
 
-            try
-            {
-                layout.renamePoint(point, point + " renamed");
-                fail("renamePoint let a rename through while a run was going (OB-264)");
-            }
-            catch (Exception expected)
-            {
-            }
-
-            try
-            {
-                layout.deleteEdge(from, to);
-                fail("deleteEdge removed " + from + " -> " + to + " while a run was going (OB-264)");
-            }
-            catch (Exception expected)
-            {
-            }
-
-            try
-            {
-                layout.deletePoint(point);
-                fail("deletePoint removed " + point + " while a run was going (OB-264)");
-            }
-            catch (Exception expected)
-            {
-            }
-        }
-        finally
-        {
-            running.set(layout, false);
-        }
+        Reflect.set(Layout.class, layout, "running", false);
 
         assertNotNull(layout.getPoint(point), "the point was deleted after all");
 
         layout.deleteEdge(from, to);
 
         assertNull(layout.getEdge(from, to), "the guard refuses an idle layout too");
+    }
+
+    private static void assertNoEditGoesThrough(Layout layout, Edge victim, String point, String when)
+    {
+        assertThrows(Exception.class, () -> layout.renamePoint(point, point + " renamed"));
+        assertThrows(Exception.class, () -> layout.deleteEdge(victim.getStart().getName(), victim.getEnd().getName()));
+        assertThrows(Exception.class, () -> layout.deletePoint(point));
+
+        assertNotNull(layout.getPoint(point), point + " was deleted " + when);
     }
 
     /**
@@ -2143,7 +1951,7 @@ public class testHomeStaging
     @Test
     public void testTheModelSeesAStagingFlowAsAutonomyRunning() throws Exception
     {
-        Layout layout = load(ring(LOC_A, LOC_B, null));
+        Layout layout = ring(LOC_A, LOC_B, null);
 
         assertFalse(model.isAutonomyRunning(), "precondition: nothing is running or being planned");
 
@@ -2173,7 +1981,7 @@ public class testHomeStaging
     @Test
     public void testTheTimetableSnapshotIsACopyWhileTheGetterStaysLive() throws Exception
     {
-        Layout layout = load(ring(LOC_A, LOC_B, null));
+        Layout layout = ring(LOC_A, LOC_B, null);
 
         giveTimetable(layout, LOC_A);
 
@@ -2191,7 +1999,6 @@ public class testHomeStaging
             "while the getter stays live, which is what the editing surfaces depend on");
     }
 
-
     /**
      * A derived home is not an assignment, and the display must not treat them alike.
      *
@@ -2208,7 +2015,7 @@ public class testHomeStaging
     @Test
     public void testADerivedHomeIsNotAnAssignment() throws Exception
     {
-        Layout layout = load(ring(LOC_A, LOC_B, LOC_C));
+        Layout layout = ring(LOC_A, LOC_B, LOC_C);
 
         assertFalse(layout.hasHomeLocomotives(), "precondition: this graph assigns nothing");
 
@@ -2256,7 +2063,7 @@ public class testHomeStaging
     @Test
     public void testGetHomeStationsIsASnapshotRatherThanALiveView() throws Exception
     {
-        Layout layout = load(ring(LOC_A, LOC_B, null));
+        Layout layout = ring(LOC_A, LOC_B, null);
 
         Map<Locomotive, Point> taken = layout.getHomeStations();
         int before = taken.size();
@@ -2282,75 +2089,17 @@ public class testHomeStaging
     // non-station, exclusions and shared sensors, in the middle of a route rather than at the end.
 
     /**
-     * The four-station ring, with extra JSON spliced onto any of its stations.
-     *
-     * Named apart from ring(String, String, String) rather than overloading it: three nulls match both
-     * signatures and neither is more specific, so ring(null, null, null) stopped compiling.
-     */
-    private static String ringWith(String[] locs, String[] extras)
-    {
-        return ringWith(locs, extras, new int[]{0, 1, 2, 3});
-    }
-
-    /**
-     * The ring with explicit sensor offsets, so two stations can be given one address.
-     *
-     * A separate argument rather than another entry in extras: station() already emits an s88, and
-     * splicing a second one produced a duplicate key and a graph that would not parse at all.
-     */
-    private static String ringWith(String[] locs, String[] extras, int[] s88Offsets)
-    {
-        StringBuilder points = new StringBuilder();
-
-        for (int i = 0; i < 4; i++)
-        {
-            String raw = station("HS " + (char) ('A' + i), s88Offsets[i], locs[i]);
-
-            if (extras[i] != null)
-            {
-                // Splice before the closing brace, and assert it landed - a fixture that silently
-                // dropped the flag would make every test below pass while testing nothing
-                assertTrue(raw.endsWith("}"), "station JSON shape changed: " + raw);
-                raw = raw.substring(0, raw.length() - 1) + ", " + extras[i] + "}";
-            }
-
-            if (i > 0) points.append(",");
-
-            points.append(raw);
-        }
-
-        String config = json("{'points': [" + points + "],'edges': ["
-            + twoWay("HS A", "HS B", "HS B", "HS C", "HS C", "HS D", "HS D", "HS A")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
-
-        for (String extra : extras)
-        {
-            if (extra != null) assertTrue(config.contains(json(extra)), "fixture lost " + extra);
-        }
-
-        return config;
-    }
-
-    /**
      * Three mutually connected stations, the third a terminus.
      *
      * Used where the terminus has to be the ONLY place a train can step aside to.  Carving that out of
      * the ring with exclusions would have worked today and broken the moment exclusions start applying
      * to stations driven through - this says what it means instead.
      */
-    private static String triangleWithTerminus(String locAtA, String locAtB)
+    private static Layout triangleWithTerminus(String locAtA, String locAtB)
     {
-        String t = station("HS T", 2, null);
-
-        assertTrue(t.endsWith("}"), "station JSON shape changed: " + t);
-
-        return json("{'points': ["
-            + station("HS A", 0, locAtA) + ","
-            + station("HS B", 1, locAtB) + ","
-            + t.substring(0, t.length() - 1) + ", 'terminus': true}"
-            + "],'edges': ["
-            + twoWay("HS A", "HS B", "HS B", "HS T", "HS T", "HS A")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
+        return railway(points(station("HS A", 0, locAtA), station("HS B", 1, locAtB),
+                station("HS T", 2, null, "'terminus': true")),
+            twoWay("HS A", "HS B", "HS B", "HS T", "HS T", "HS A"));
     }
 
     /**
@@ -2363,16 +2112,10 @@ public class testHomeStaging
     @Test
     public void testABlockerWithAHomeOfItsOwnIsNotAProofOfImpossibility() throws Exception
     {
-        Layout layout = load(ring(LOC_A, LOC_B, null));
+        Layout layout = ring(LOC_A, LOC_B, null);
 
         // A wants HS B, which is held back while HS D is occupied.
-        layout.getPoint("HS B").setBlockedBy(
-            java.util.Arrays.asList(layout.getPoint("HS D")));
-
-        // Without this the fixture could stop taking and the test would pass vacuously, on a
-        // station nothing is watching.
-        assertEquals(layout.getPoint("HS B").getBlockedBy().size(), 1,
-            "the fixture did not take: with nothing watching HS B this tests nothing at all");
+        holdBack(layout, "HS B", "HS D");
 
         assign(layout, LOC_A, "HS B");
 
@@ -2397,7 +2140,7 @@ public class testHomeStaging
 
         // AND THE PLAN ACTUALLY MOVES BOTH, which READY alone does not promise: an empty plan is a
         // plan. Named rather than counted, so a plan that moves one train twice cannot pass.
-        java.util.Set<String> moved = new java.util.LinkedHashSet<>();
+        Set<String> moved = new LinkedHashSet<>();
 
         for (HomeStaging.Move move : plan.getMoves())
         {
@@ -2425,22 +2168,17 @@ public class testHomeStaging
     @Test
     public void testTwoHomesThatHoldEachOtherBackAreADeadlock() throws Exception
     {
-        Layout layout = load(ring(LOC_A, LOC_B, null));
+        Layout layout = ring(LOC_A, LOC_B, null);
 
         assign(layout, LOC_A, "HS C");
         assign(layout, LOC_B, "HS D");
 
-        layout.getPoint("HS C").setBlockedBy(Arrays.asList(layout.getPoint("HS D")));
-        layout.getPoint("HS D").setBlockedBy(Arrays.asList(layout.getPoint("HS C")));
+        holdBack(layout, "HS C", "HS D");
+        holdBack(layout, "HS D", "HS C");
 
-        assertEquals(layout.getPoint("HS C").getBlockedBy().size(), 1,
-            "the fixture did not take: with nothing watching HS C this tests nothing at all");
-        assertEquals(layout.getPoint("HS D").getBlockedBy().size(), 1,
-            "the fixture did not take: with nothing watching HS D this tests nothing at all");
-
-        assertNotEquals(layout.getPoint("HS C"), locationOfLoc(layout, LOC_A),
+        assertNotEquals(layout.getPoint("HS C"), layout.getLocomotiveLocation(loc(LOC_A)),
             "precondition: a train already on its home never arrives, and nothing would be checked");
-        assertNotEquals(layout.getPoint("HS D"), locationOfLoc(layout, LOC_B),
+        assertNotEquals(layout.getPoint("HS D"), layout.getLocomotiveLocation(loc(LOC_B)),
             "precondition: a train already on its home never arrives, and nothing would be checked");
 
         HomeStaging.Plan plan = HomeStaging.snapshot(layout).plan();
@@ -2454,7 +2192,7 @@ public class testHomeStaging
 
         // THE CONTROL: one hold instead of two, and the same ring stages perfectly well - so the
         // refusal above is the mutual hold rather than a fixture nothing can be staged on.
-        layout.getPoint("HS D").setBlockedBy(new java.util.LinkedList<Point>());
+        nothingHoldsBack(layout, "HS D");
 
         HomeStaging.Plan freed = HomeStaging.snapshot(layout).plan();
 
@@ -2475,16 +2213,16 @@ public class testHomeStaging
     @Test
     public void testASharedSensorDoesNotMakeAnOrdinaryLayoutImpossible() throws Exception
     {
-        Layout layout = load(twoHomesAndAGuardSharingASensor());
+        Layout layout = twoHomesAndAGuardSharingASensor();
 
         assign(layout, LOC_A, "HS C");
         assign(layout, LOC_B, "HS D");
 
         // One way: HS C waits for HS D to be clear.
-        layout.getPoint("HS C").setBlockedBy(Arrays.asList(layout.getPoint("HS D")));
+        holdBack(layout, "HS C", "HS D");
 
         // The other way is about the GUARD, not about HS C.
-        layout.getPoint("HS D").setBlockedBy(Arrays.asList(layout.getPoint("HS W2")));
+        holdBack(layout, "HS D", "HS W2");
 
         assertEquals(layout.getPoint("HS W2").getS88(), layout.getPoint("HS C").getS88(),
             "the fixture did not take: the guard has to share HS C's feedback for this to be the "
@@ -2518,13 +2256,13 @@ public class testHomeStaging
     @Test
     public void testACycleDoesNotNameATrainThatWasAlreadyStuck() throws Exception
     {
-        Layout layout = load(ring(LOC_A, LOC_B, null));
+        Layout layout = ring(LOC_A, LOC_B, null);
 
         assign(layout, LOC_A, "HS C");
         assign(layout, LOC_B, "HS D");
 
-        layout.getPoint("HS C").setBlockedBy(Arrays.asList(layout.getPoint("HS D")));
-        layout.getPoint("HS D").setBlockedBy(Arrays.asList(layout.getPoint("HS C")));
+        holdBack(layout, "HS C", "HS D");
+        holdBack(layout, "HS D", "HS C");
 
         // LOC_B cannot rest at HS D whatever anybody else does, so it never parks there - which means
         // HS C is never actually held back.
@@ -2555,13 +2293,13 @@ public class testHomeStaging
     @Test
     public void testAOneWayHoldIsJustAnOrdering() throws Exception
     {
-        Layout layout = load(ring(LOC_A, LOC_B, null));
+        Layout layout = ring(LOC_A, LOC_B, null);
 
         assign(layout, LOC_A, "HS C");
         assign(layout, LOC_B, "HS D");
 
         // One direction only.
-        layout.getPoint("HS C").setBlockedBy(Arrays.asList(layout.getPoint("HS D")));
+        holdBack(layout, "HS C", "HS D");
 
         assertTrue(layout.getPoint("HS D").getBlockedBy().isEmpty(),
             "the fixture did not take: this test is about there being NO cycle");
@@ -2583,7 +2321,7 @@ public class testHomeStaging
     @Test
     public void testTwoTrainsAlreadyAtHomeAreNotACycle() throws Exception
     {
-        Layout layout = load(ring(LOC_A, LOC_B, LOC_C));
+        Layout layout = ring(LOC_A, LOC_B, LOC_C);
 
         // Each of the two is standing on the home it is given.
         assign(layout, LOC_A, "HS A");
@@ -2592,12 +2330,12 @@ public class testHomeStaging
         // And a third that is not, so there is something for the planner to do.
         assign(layout, LOC_C, "HS D");
 
-        layout.getPoint("HS A").setBlockedBy(Arrays.asList(layout.getPoint("HS B")));
-        layout.getPoint("HS B").setBlockedBy(Arrays.asList(layout.getPoint("HS A")));
+        holdBack(layout, "HS A", "HS B");
+        holdBack(layout, "HS B", "HS A");
 
-        assertEquals(layout.getPoint("HS A"), locationOfLoc(layout, LOC_A),
+        assertEquals(layout.getPoint("HS A"), layout.getLocomotiveLocation(loc(LOC_A)),
             "the fixture did not take: this test is about trains that are ALREADY home");
-        assertEquals(layout.getPoint("HS B"), locationOfLoc(layout, LOC_B),
+        assertEquals(layout.getPoint("HS B"), layout.getLocomotiveLocation(loc(LOC_B)),
             "the fixture did not take: this test is about trains that are ALREADY home");
 
         HomeStaging.Plan plan = HomeStaging.snapshot(layout).plan();
@@ -2605,26 +2343,6 @@ public class testHomeStaging
         assertFalse(plan.getBlocked().contains(loc(LOC_A)) || plan.getBlocked().contains(loc(LOC_B)),
             "two trains already on their homes never arrive anywhere, so no restriction is ever "
             + "consulted and neither is unreachable.  Got: " + plan.getBlocked());
-    }
-
-    /**
-     * Where a locomotive is standing, by name, for the preconditions above.
-     *
-     * @param layout the layout
-     * @param locName the locomotive
-     * @return the point it stands on, or null
-     */
-    private static Point locationOfLoc(Layout layout, String locName)
-    {
-        for (Point p : layout.getPoints())
-        {
-            if (p.getCurrentLocomotive() != null && p.getCurrentLocomotive().equals(loc(locName)))
-            {
-                return p;
-            }
-        }
-
-        return null;
     }
 
     /**
@@ -2637,15 +2355,15 @@ public class testHomeStaging
     @Test
     public void testAnUnchangedLayoutSerialisesTheSameWayTwice() throws Exception
     {
-        Layout one = load(ring(LOC_A, LOC_B, LOC_C));
-        Layout two = load(ring(LOC_A, LOC_B, LOC_C));
+        Layout one = ring(LOC_A, LOC_B, LOC_C);
+        Layout two = ring(LOC_A, LOC_B, LOC_C);
 
-        java.util.List<String> names = Arrays.asList(LOC_A, LOC_B, LOC_C);
+        List<String> names = Arrays.asList(LOC_A, LOC_B, LOC_C);
 
         // The same three locomotives, added in opposite orders.
         // LinkedHashSet, NOT HashSet: see the javadoc.
-        java.util.Set<Locomotive> forward = new java.util.LinkedHashSet<>();
-        java.util.Set<Locomotive> backward = new java.util.LinkedHashSet<>();
+        Set<Locomotive> forward = new LinkedHashSet<>();
+        Set<Locomotive> backward = new LinkedHashSet<>();
 
         for (String name : names) forward.add(loc(name));
 
@@ -2676,7 +2394,7 @@ public class testHomeStaging
     public void testTheHomeRuleReachesTheDoorsHomesActuallyComeFrom() throws Exception
     {
         // The file door: a configuration naming a home on a square that is two graph Points.
-        Layout fromFile = load(blockAssigningItsWatchedSquare(LOC_A));
+        Layout fromFile = blockOfTwoWatching(null, null, "'home': '" + LOC_A + "'");
 
         Point copy = fromFile.getPoint("HS W2");
 
@@ -2692,7 +2410,7 @@ public class testHomeStaging
 
         // And the control: an ordinary square in the same file keeps the home it was given, so the
         // load is not simply dropping homes.
-        Layout ordinary = load(ring(LOC_A, LOC_B, LOC_C));
+        Layout ordinary = ring(LOC_A, LOC_B, LOC_C);
 
         Point plain = ordinary.getPoint("HS D");
 
@@ -2707,7 +2425,7 @@ public class testHomeStaging
 
         // The positional door: a train standing on such a square DOES derive a home from it (Adam: "unless there is an
         // explicit home, the home should be where the train started at startup"); main-line platforms are such squares.
-        Layout derived = load(blockOfTwoWatching(null, null));
+        Layout derived = blockOfTwoWatching(null, null);
 
         Point standing = derived.getPoint("HS W2");
 
@@ -2753,7 +2471,7 @@ public class testHomeStaging
     @Test
     public void testAHomeCanBeASquareThatIsSeveralPoints() throws Exception
     {
-        Layout layout = load(blockOfTwoWatching(null, null));
+        Layout layout = blockOfTwoWatching(null, null);
 
         Point copy = layout.getPoint("HS W2");
 
@@ -2793,29 +2511,35 @@ public class testHomeStaging
         layout.setHomeLocomotive(stationName, locName);
     }
 
-    /**
-     * Sets reversibility on both test locomotives and returns what they were.
-     *
-     * Locomotive state outlives load(), which re-parses the graph and not the database, so anything
-     * changed here has to be put back exactly - restoring a hardcoded "true" would hand every later
-     * test a locomotive this one had quietly made reversible.
-     */
-    private static boolean[] setReversible(boolean state, String... names)
+    private static void setReversible(boolean state, String... names)
     {
-        boolean[] was = new boolean[names.length];
-
-        for (int i = 0; i < names.length; i++)
-        {
-            was[i] = loc(names[i]).isReversible();
-            loc(names[i]).setReversible(state);
-        }
-
-        return was;
+        for (String name : names) loc(name).setReversible(state);
     }
 
-    private static void restoreReversible(boolean[] was, String... names)
+    /** Holds a station back while another point is occupied (FR-001). */
+    private static void holdBack(Layout layout, String station, String whileOccupied)
     {
-        for (int i = 0; i < names.length; i++) loc(names[i]).setReversible(was[i]);
+        layout.getPoint(station).setBlockedBy(Arrays.asList(layout.getPoint(whileOccupied)));
+
+        assertEquals(layout.getPoint(station).getBlockedBy().size(), 1,
+            "precondition: nothing holds " + station + " back while " + whileOccupied + " is occupied");
+    }
+
+    private static void nothingHoldsBack(Layout layout, String station)
+    {
+        layout.getPoint(station).setBlockedBy(new ArrayList<>());
+    }
+
+    /** The moves a plan makes of this train. */
+    private static List<HomeStaging.Move> movesOf(HomeStaging.Plan plan, String locName)
+    {
+        return plan.getMoves().stream().filter(move -> loc(locName).equals(move.getLocomotive())).collect(Collectors.toList());
+    }
+
+    /** Whether one of these moves ends at this station. */
+    private static boolean anyEndsAt(List<HomeStaging.Move> moves, String station)
+    {
+        return moves.stream().anyMatch(move -> move.getEnd().getName().equals(station));
     }
 
     // Terminus
@@ -2832,7 +2556,7 @@ public class testHomeStaging
     @Test
     public void testATerminusCanBeTheEndOfAnIntermediateMove() throws Exception
     {
-        Layout layout = load(triangleWithTerminus(LOC_A, LOC_B));
+        Layout layout = triangleWithTerminus(LOC_A, LOC_B);
 
         assertTrue(layout.getPoint("HS T").isTerminus(), "precondition: HS T is the terminus");
 
@@ -2840,30 +2564,16 @@ public class testHomeStaging
         assign(layout, LOC_B, "HS A");
 
         // Set rather than asserted: a locomotive is not reversible by default
-        boolean[] was = setReversible(true, LOC_A, LOC_B);
+        setReversible(true, LOC_A, LOC_B);
 
-        try
-        {
-            HomeStaging.Plan plan = HomeStaging.snapshot(layout).plan();
+        HomeStaging.Plan plan = HomeStaging.snapshot(layout).plan();
 
-            assertTrue(plan.isPossible(),
-                "a swap needs one train parked elsewhere, and the terminus is the only elsewhere: " + plan);
+        assertTrue(plan.isPossible(),
+            "a swap needs one train parked elsewhere, and the terminus is the only elsewhere: " + plan);
 
-            applyPlan(layout, plan);
+        applyPlan(layout, plan);
 
-            boolean usedTerminus = false;
-
-            for (HomeStaging.Move m : plan.getMoves())
-            {
-                if (m.getEnd().getName().equals("HS T")) usedTerminus = true;
-            }
-
-            assertTrue(usedTerminus, "the terminus has to be the station used: " + plan.getMoves());
-        }
-        finally
-        {
-            restoreReversible(was, LOC_A, LOC_B);
-        }
+        assertTrue(anyEndsAt(plan.getMoves(), "HS T"), "the terminus has to be the station used: " + plan.getMoves());
     }
 
     /**
@@ -2876,34 +2586,27 @@ public class testHomeStaging
     @Test
     public void testANonReversibleLocomotiveMayBeParkedAtATerminus() throws Exception
     {
-        Layout layout = load(triangleWithTerminus(LOC_A, LOC_B));
+        Layout layout = triangleWithTerminus(LOC_A, LOC_B);
 
         assign(layout, LOC_A, "HS B");
         assign(layout, LOC_B, "HS A");
 
-        boolean[] was = setReversible(false, LOC_A, LOC_B);
+        setReversible(false, LOC_A, LOC_B);
 
-        try
-        {
-            // SOMETHING HAS TO TURN THEM ROUND: Adam: "non-reversing trains have to back in", so a terminus is
-            // reachable for these two only if a reversing point lies on the way; without one the fixture asks a
-            // different question.
-            layout.getPoint("HS B").setReversing(true);
+        // SOMETHING HAS TO TURN THEM ROUND: Adam: "non-reversing trains have to back in", so a terminus is
+        // reachable for these two only if a reversing point lies on the way; without one the fixture asks a
+        // different question.
+        layout.getPoint("HS B").setReversing(true);
 
-            HomeStaging.Plan plan = HomeStaging.snapshot(layout).plan();
+        HomeStaging.Plan plan = HomeStaging.snapshot(layout).plan();
 
-            // POSSIBLE (Adam: "trains should be allowed to back into terminuses if they are not reversible (that's why
-            // we have the reversing point at feedback 2013)."): a terminus is not a reason a train cannot LIVE
-            // somewhere; whether it can get there is a route question, and Layout.isPathClear asks it.
-            assertTrue(plan.isPossible(),
-                "a terminus was treated as somewhere a non-reversible train can never rest, which is "
-                + "the rule Adam reversed: most parking berths are terminuses, and a train backs into "
-                + "one past a reversing point. " + plan);
-        }
-        finally
-        {
-            restoreReversible(was, LOC_A, LOC_B);
-        }
+        // POSSIBLE (Adam: "trains should be allowed to back into terminuses if they are not reversible (that's why
+        // we have the reversing point at feedback 2013)."): a terminus is not a reason a train cannot LIVE
+        // somewhere; whether it can get there is a route question, and Layout.isPathClear asks it.
+        assertTrue(plan.isPossible(),
+            "a terminus was treated as somewhere a non-reversible train can never rest, which is "
+            + "the rule Adam reversed: most parking berths are terminuses, and a train backs into "
+            + "one past a reversing point. " + plan);
     }
 
     /**
@@ -2914,38 +2617,31 @@ public class testHomeStaging
     @Test
     public void testATrainThatCannotReverseIsTurnedOnTheWayOnlyToGoHome() throws Exception
     {
-        Layout layout = load(twoTurnsBeforeHome());
+        Layout layout = twoTurnsBeforeHome();
 
         assign(layout, LOC_A, "HS R");
 
-        boolean[] was = setReversible(true, LOC_A);
+        setReversible(true, LOC_A);
 
-        try
-        {
-            HomeStaging.Plan reversible = HomeStaging.snapshot(layout).plan();
+        HomeStaging.Plan reversible = HomeStaging.snapshot(layout).plan();
 
-            assertEquals(reversible.getOutcome(), HomeStaging.Outcome.READY,
-                "control: a train that can reverse has no plan home on a railway with one way there: " + reversible);
+        assertEquals(reversible.getOutcome(), HomeStaging.Outcome.READY,
+            "control: a train that can reverse has no plan home on a railway with one way there: " + reversible);
 
-            assertNotNull(turnedAndNotSentHome(layout, reversible, true),
-                "precondition: the plan home does not rest the train on a square that turns it and then send it"
-                + " somewhere other than home, so this fixture cannot show the rule: " + reversible.getMoves());
+        assertNotNull(turnedAndNotSentHome(layout, reversible, true),
+            "precondition: the plan home does not rest the train on a square that turns it and then send it"
+            + " somewhere other than home, so this fixture cannot show the rule: " + reversible.getMoves());
 
-            loc(LOC_A).setReversible(false);
+        loc(LOC_A).setReversible(false);
 
-            HomeStaging.Plan plan = HomeStaging.snapshot(layout).plan();
+        HomeStaging.Plan plan = HomeStaging.snapshot(layout).plan();
 
-            String broken = turnedAndNotSentHome(layout, plan, false);
+        String broken = turnedAndNotSentHome(layout, plan, false);
 
-            assertNull(broken,
-                "Return Home rests " + LOC_A + ", which cannot reverse, on a square that turns it and then sends it on"
-                + " somewhere other than its home - " + broken + ".  Adam: only to reverse into its berth on the next"
-                + " turn (AMH-B1)");
-        }
-        finally
-        {
-            restoreReversible(was, LOC_A);
-        }
+        assertNull(broken,
+            "Return Home rests " + LOC_A + ", which cannot reverse, on a square that turns it and then sends it on"
+            + " somewhere other than its home - " + broken + ".  Adam: only to reverse into its berth on the next"
+            + " turn (AMH-B1)");
     }
 
     /**
@@ -2955,7 +2651,7 @@ public class testHomeStaging
     @Test
     public void testATrainThatCannotReverseIsNotTurnedMidMoveAndSentOn() throws Exception
     {
-        Layout layout = load(aReversingPointInTheMiddle());
+        Layout layout = aReversingPointInTheMiddle();
 
         Point spare = layout.getPoint("HS Y");
 
@@ -2966,59 +2662,38 @@ public class testHomeStaging
         assign(layout, LOC_A, "HS X");
         assign(layout, LOC_B, "HS H");
 
-        boolean[] was = setReversible(true, LOC_A, LOC_B);
+        setReversible(true, LOC_A, LOC_B);
 
-        try
-        {
-            // Only the train that cannot reverse may use the spare, so the plan has just one shape.
-            java.util.Set<org.traincontrol.base.Locomotive> keepOut = new java.util.HashSet<>();
-            keepOut.add(loc(LOC_A));
-            spare.setExcludedLocs(keepOut);
+        // Only the train that cannot reverse may use the spare, so the plan has just one shape.
+        Set<Locomotive> keepOut = Collections.singleton(loc(LOC_A));
+        spare.setExcludedLocs(keepOut);
 
-            HomeStaging.Plan reversible = HomeStaging.snapshot(layout).plan();
+        HomeStaging.Plan reversible = HomeStaging.snapshot(layout).plan();
 
-            assertEquals(reversible.getOutcome(), HomeStaging.Outcome.READY,
-                "control: the swap has no plan even for trains that can reverse: " + reversible);
+        assertEquals(reversible.getOutcome(), HomeStaging.Outcome.READY,
+            "control: the swap has no plan even for trains that can reverse: " + reversible);
 
-            // THE FIXTURE'S SHAPE, not a violation judged as if nobody can reverse: the oracle
-            // clears a turn whose next move goes home, which this plan's does.  What this claim needs is that
-            // the spare really is reached by a route that turns the train.
-            HomeStaging.Move ontoTheSpare = null;
+        // THE FIXTURE'S SHAPE, not a violation judged as if nobody can reverse: the oracle
+        // clears a turn whose next move goes home, which this plan's does.  What this claim needs is that
+        // the spare really is reached by a route that turns the train.
+        HomeStaging.Move ontoTheSpare = reversible.getMoves().stream()
+            .filter(move -> move.getEnd().getName().equals("HS Y")).findFirst().orElse(null);
 
-            for (HomeStaging.Move move : reversible.getMoves())
-            {
-                if (move.getEnd().getName().equals("HS Y")) ontoTheSpare = move;
-            }
+        assertNotNull(ontoTheSpare,
+            "precondition: no move of the plan uses the spare HS Y at all, so this fixture cannot show the rule: "
+            + reversible.getMoves());
 
-            assertNotNull(ontoTheSpare,
-                "precondition: no move of the plan uses the spare HS Y at all, so this fixture cannot show the rule: "
-                + reversible.getMoves());
+        assertTrue(turnsOnTheWay(ontoTheSpare),
+            "precondition: the way onto the spare turns nobody, so there is no mid-move turn here to rule on: "
+            + ontoTheSpare);
 
-            boolean turnsOnTheWayIn = false;
+        loc(LOC_B).setReversible(false);
 
-            for (int e = 0; e + 1 < ontoTheSpare.getPath().size(); e++)
-            {
-                if (ontoTheSpare.getPath().get(e).getEnd().isReversing()) turnsOnTheWayIn = true;
-            }
+        HomeStaging.Plan plan = HomeStaging.snapshot(layout).plan();
 
-            assertTrue(turnsOnTheWayIn,
-                "precondition: the way onto the spare turns nobody, so there is no mid-move turn here to rule on: "
-                + ontoTheSpare);
-
-            loc(LOC_B).setReversible(false);
-
-            HomeStaging.Plan plan = HomeStaging.snapshot(layout).plan();
-
-            assertNull(turnedAndNotSentHome(layout, plan, false),
-                "Return Home turns " + LOC_B + ", which cannot reverse, at a reversing point in the middle of a move and"
-                + " runs it on to a square that is neither its home nor a berth (AMV-B1)");
-        }
-        finally
-        {
-            spare.setExcludedLocs(new java.util.HashSet<org.traincontrol.base.Locomotive>());
-            layout.getPoint("HS R").setReversing(false);
-            restoreReversible(was, LOC_A, LOC_B);
-        }
+        assertNull(turnedAndNotSentHome(layout, plan, false),
+            "Return Home turns " + LOC_B + ", which cannot reverse, at a reversing point in the middle of a move and"
+            + " runs it on to a square that is neither its home nor a berth (AMV-B1)");
     }
 
     /**
@@ -3030,70 +2705,47 @@ public class testHomeStaging
     @Test
     public void testATrainTheRailwayHadOnATerminusMayStepAsideBeforeGoingHome() throws Exception
     {
-        Layout layout = load(ring(LOC_A, LOC_B, null));
+        Layout layout = ring(LOC_A, LOC_B, null);
 
         Point terminus = layout.getPoint("HS A");
 
-        boolean[] was = setReversible(true, LOC_A);
+        setReversible(true, LOC_A);
 
-        try
-        {
-            terminus.setTerminus(true);
+        terminus.setTerminus(true);
 
-            assign(layout, LOC_A, "HS B");
-            assign(layout, LOC_B, "HS A");
+        assign(layout, LOC_A, "HS B");
+        assign(layout, LOC_B, "HS A");
 
-            // LOC_B CANNOT STEP ASIDE, so the only way round is LOC_A stepping aside first.  Without this the
-            // arrangement LOC_B -> HS C, LOC_A -> HS B, LOC_B -> HS A exists and never asks anything of LOC_A.
-            java.util.Set<org.traincontrol.base.Locomotive> keepOut = new java.util.HashSet<>();
-            keepOut.add(loc(LOC_B));
+        // LOC_B CANNOT STEP ASIDE, so the only way round is LOC_A stepping aside first.  Without this the
+        // arrangement LOC_B -> HS C, LOC_A -> HS B, LOC_B -> HS A exists and never asks anything of LOC_A.
+        Set<Locomotive> keepOut = Collections.singleton(loc(LOC_B));
 
-            layout.getPoint("HS C").setExcludedLocs(keepOut);
-            layout.getPoint("HS D").setExcludedLocs(keepOut);
+        layout.getPoint("HS C").setExcludedLocs(keepOut);
+        layout.getPoint("HS D").setExcludedLocs(keepOut);
 
-            // THE CONTROL, with a train that may reverse: the arrangement exists and needs the step aside.
-            HomeStaging.Plan allowed = HomeStaging.snapshot(layout).plan();
+        // THE CONTROL, with a train that may reverse: the arrangement exists and needs the step aside.
+        HomeStaging.Plan allowed = HomeStaging.snapshot(layout).plan();
 
-            assertEquals(allowed.getOutcome(), HomeStaging.Outcome.READY,
-                "precondition: the fixture has no plan even for a train that can reverse, so it cannot show the rule: "
-                + allowed.getMoves());
+        assertEquals(allowed.getOutcome(), HomeStaging.Outcome.READY,
+            "precondition: the fixture has no plan even for a train that can reverse, so it cannot show the rule: "
+            + allowed.getMoves());
 
-            boolean stepsAside = false;
+        assertTrue(movesOf(allowed, LOC_A).stream().anyMatch(move -> !move.getEnd().getName().equals("HS B")),
+            "precondition: nothing steps aside in this arrangement, so the rule is not exercised: "
+            + allowed.getMoves());
 
-            for (HomeStaging.Move move : allowed.getMoves())
-            {
-                if (move.getLocomotive().getName().equals(LOC_A) && !move.getEnd().getName().equals("HS B"))
-                {
-                    stepsAside = true;
-                }
-            }
+        // AND NOW THE TRAIN THE RULE IS ABOUT.  It was not turned by this plan - the railway had it there.
+        setReversible(false, LOC_A);
 
-            assertTrue(stepsAside,
-                "precondition: nothing steps aside in this arrangement, so the rule is not exercised: "
-                + allowed.getMoves());
+        HomeStaging.Plan plan = HomeStaging.snapshot(layout).plan();
 
-            // AND NOW THE TRAIN THE RULE IS ABOUT.  It was not turned by this plan - the railway had it there.
-            restoreReversible(was, LOC_A);
-            was = setReversible(false, LOC_A);
+        assertEquals(plan.getOutcome(), HomeStaging.Outcome.READY,
+            "Return Home refuses to move a train that cannot reverse off the terminus the railway had it standing"
+            + " on, so nothing can come home: " + plan.getMoves());
 
-            HomeStaging.Plan plan = HomeStaging.snapshot(layout).plan();
-
-            assertEquals(plan.getOutcome(), HomeStaging.Outcome.READY,
-                "Return Home refuses to move a train that cannot reverse off the terminus the railway had it standing"
-                + " on, so nothing can come home: " + plan.getMoves());
-
-            assertNull(turnedAndNotSentHome(layout, plan, false),
-                "the plan turns a train that cannot reverse and then sends it somewhere other than home, which is the"
-                + " rule this must not break to satisfy the claim above");
-        }
-        finally
-        {
-            layout.getPoint("HS C").setExcludedLocs(new java.util.HashSet<org.traincontrol.base.Locomotive>());
-            layout.getPoint("HS D").setExcludedLocs(new java.util.HashSet<org.traincontrol.base.Locomotive>());
-
-            terminus.setTerminus(false);
-            restoreReversible(was, LOC_A);
-        }
+        assertNull(turnedAndNotSentHome(layout, plan, false),
+            "the plan turns a train that cannot reverse and then sends it somewhere other than home, which is the"
+            + " rule this must not break to satisfy the claim above");
     }
 
     /**
@@ -3104,51 +2756,36 @@ public class testHomeStaging
     @Test
     public void testATrainWithNoHomeTheRailwayHadOnATerminusCanBeMovedOffIt() throws Exception
     {
-        Layout layout = load(ring(LOC_C, LOC_A, null));
+        Layout layout = ring(LOC_C, LOC_A, null);
 
         Point terminus = layout.getPoint("HS A");
 
-        boolean[] was = setReversible(true, LOC_C);
+        setReversible(true, LOC_C);
 
-        try
-        {
-            terminus.setTerminus(true);
+        terminus.setTerminus(true);
 
-            layout.setHomeLocomotive("HS A", null);
-            assign(layout, LOC_A, "HS A");
+        layout.setHomeLocomotive("HS A", null);
+        assign(layout, LOC_A, "HS A");
 
-            assertNull(layout.getHomeStations().get(loc(LOC_C)), "precondition: LOC_C still has a home");
+        assertNull(layout.getHomeStations().get(loc(LOC_C)), "precondition: LOC_C still has a home");
 
-            HomeStaging.Plan allowed = HomeStaging.snapshot(layout).plan();
+        HomeStaging.Plan allowed = HomeStaging.snapshot(layout).plan();
 
-            assertEquals(allowed.getOutcome(), HomeStaging.Outcome.READY,
-                "precondition: no plan even for a train that can reverse: " + allowed.getMoves());
+        assertEquals(allowed.getOutcome(), HomeStaging.Outcome.READY,
+            "precondition: no plan even for a train that can reverse: " + allowed.getMoves());
 
-            boolean movesOff = false;
+        assertFalse(movesOf(allowed, LOC_C).isEmpty(),
+            "precondition: the free agent never moves in this arrangement: " + allowed.getMoves());
 
-            for (HomeStaging.Move move : allowed.getMoves())
-            {
-                if (move.getLocomotive().getName().equals(LOC_C)) movesOff = true;
-            }
+        setReversible(false, LOC_C);
 
-            assertTrue(movesOff, "precondition: the free agent never moves in this arrangement: " + allowed.getMoves());
+        HomeStaging.Plan plan = HomeStaging.snapshot(layout).plan();
 
-            restoreReversible(was, LOC_C);
-            was = setReversible(false, LOC_C);
+        assertEquals(plan.getOutcome(), HomeStaging.Outcome.READY,
+            "a train with no home that cannot reverse is refused every move off the terminus the railway had it"
+            + " standing on, so the train whose berth it is on can never come home: " + plan.getMoves());
 
-            HomeStaging.Plan plan = HomeStaging.snapshot(layout).plan();
-
-            assertEquals(plan.getOutcome(), HomeStaging.Outcome.READY,
-                "a train with no home that cannot reverse is refused every move off the terminus the railway had it"
-                + " standing on, so the train whose berth it is on can never come home: " + plan.getMoves());
-
-            assertNull(turnedAndNotSentHome(layout, plan, false), "the plan breaks AMH-B1 to satisfy the claim above");
-        }
-        finally
-        {
-            terminus.setTerminus(false);
-            restoreReversible(was, LOC_C);
-        }
+        assertNull(turnedAndNotSentHome(layout, plan, false), "the plan breaks AMH-B1 to satisfy the claim above");
     }
 
     /**
@@ -3159,67 +2796,41 @@ public class testHomeStaging
     @Test
     public void testATrainWithNoHomeThatCannotReverseIsNeverTurnedAside() throws Exception
     {
-        Layout layout = load(ring(LOC_C, LOC_A, null));
+        Layout layout = ring(LOC_C, LOC_A, null);
 
         Point terminus = layout.getPoint("HS D");
         Point otherSpare = layout.getPoint("HS C");
 
-        boolean[] was = setReversible(false, LOC_C);
+        terminus.setTerminus(true);
 
-        try
-        {
-            terminus.setTerminus(true);
+        // LOC_C keeps no home of its own, and LOC_A's home is the square LOC_C is standing on.
+        layout.setHomeLocomotive("HS A", null);
+        assign(layout, LOC_A, "HS A");
 
-            // LOC_C keeps no home of its own, and LOC_A's home is the square LOC_C is standing on.
-            layout.setHomeLocomotive("HS A", null);
-            assign(layout, LOC_A, "HS A");
+        assertNull(layout.getHomeStations().get(loc(LOC_C)), "precondition: LOC_C still has a home");
 
-            assertNull(layout.getHomeStations().get(loc(LOC_C)), "precondition: LOC_C still has a home");
+        // ...and the only square it may step aside to is the terminus.
+        Set<Locomotive> keepOut = Collections.singleton(loc(LOC_C));
+        otherSpare.setExcludedLocs(keepOut);
 
-            // ...and the only square it may step aside to is the terminus.
-            java.util.Set<org.traincontrol.base.Locomotive> keepOut = new java.util.HashSet<>();
-            keepOut.add(loc(LOC_C));
-            otherSpare.setExcludedLocs(keepOut);
+        // THE FIXTURE HAS TO STEP IT ASIDE AT ALL.  The assertion below is satisfied by an empty plan for
+        // any reason, so without this it would pass on a railway where nothing ever uses the terminus.  With a
+        // train that CAN reverse, the same arrangement does use it.
+        setReversible(true, LOC_C);
 
-            // THE FIXTURE HAS TO STEP IT ASIDE AT ALL.  The assertion below is satisfied by an empty plan for
-            // any reason, so without this it would pass on a railway where nothing ever uses the terminus.  With a
-            // train that CAN reverse, the same arrangement does use it.
-            boolean[] allowedToReverse = setReversible(true, LOC_C);
+        HomeStaging.Plan allowed = HomeStaging.snapshot(layout).plan();
 
-            HomeStaging.Plan allowed;
+        setReversible(false, LOC_C);
 
-            try
-            {
-                allowed = HomeStaging.snapshot(layout).plan();
-            }
-            finally
-            {
-                restoreReversible(allowedToReverse, LOC_C);
-            }
+        assertTrue(anyEndsAt(allowed.getMoves(), "HS D"),
+            "precondition: nothing steps aside onto the terminus even for a train that can reverse, so this fixture"
+            + " cannot show the rule: " + allowed.getOutcome() + " " + allowed.getMoves());
 
-            boolean stepsAside = false;
+        HomeStaging.Plan plan = HomeStaging.snapshot(layout).plan();
 
-            for (HomeStaging.Move move : allowed.getMoves())
-            {
-                if (move.getEnd().getName().equals("HS D")) stepsAside = true;
-            }
-
-            assertTrue(stepsAside,
-                "precondition: nothing steps aside onto the terminus even for a train that can reverse, so this fixture"
-                + " cannot show the rule: " + allowed.getOutcome() + " " + allowed.getMoves());
-
-            HomeStaging.Plan plan = HomeStaging.snapshot(layout).plan();
-
-            assertNull(turnedAndNotSentHome(layout, plan, false),
-                "Return Home steps " + LOC_C + " aside onto a terminus.  It cannot reverse and has no berth to be going"
-                + " to, so nothing can turn it back - Adam's ruling allows the turn only on the way home (AMV-C7)");
-        }
-        finally
-        {
-            otherSpare.setExcludedLocs(new java.util.HashSet<org.traincontrol.base.Locomotive>());
-            terminus.setTerminus(false);
-            restoreReversible(was, LOC_C);
-        }
+        assertNull(turnedAndNotSentHome(layout, plan, false),
+            "Return Home steps " + LOC_C + " aside onto a terminus.  It cannot reverse and has no berth to be going"
+            + " to, so nothing can turn it back - Adam's ruling allows the turn only on the way home (AMV-C7)");
     }
 
     /**
@@ -3231,98 +2842,70 @@ public class testHomeStaging
     @Test
     public void testAnEdgeTwoTailsLieAcrossWaitsForBoth() throws Exception
     {
-        Layout layout = load(twoTailsOverOneThroat());
+        Layout layout = twoTailsOverOneThroat();
 
-        Integer wasB = loc(LOC_B).getTrainLength();
-        Integer wasC = loc(LOC_C).getTrainLength();
+        loc(LOC_B).setTrainLength(2);
+        loc(LOC_C).setTrainLength(2);
 
-        try
+        for (String[] berth : new String[][] {{"TT_C1", "TT_B1"}, {"TT_C2", "TT_B2"}})
         {
-            loc(LOC_B).setTrainLength(2);
-            loc(LOC_C).setTrainLength(2);
+            Edge approach = layout.getEdge(berth[0], berth[1]);
+            Point at = layout.getPoint(berth[1]);
 
-            for (String[] berth : new String[][] {{"TT_C1", "TT_B1"}, {"TT_C2", "TT_B2"}})
-            {
-                Edge approach = layout.getEdge(berth[0], berth[1]);
-                Point at = layout.getPoint(berth[1]);
-
-                at.setArrivedFrom(layout.standingTrains().entrySideOf(approach, at));
-                at.setArrivedAlong(Arrays.asList(approach));
-            }
-
-            Map<String, Locomotive> claimed = layout.placesCoveredByStandingTrains();
-
-            assertEquals(claimed.get("TT:k1"), loc(LOC_B), "precondition: bravo's tail does not lie on TT:k1 - " + claimed);
-            assertEquals(claimed.get("TT:k2"), loc(LOC_C), "precondition: charlie's tail does not lie on TT:k2 - " + claimed);
-
-            HomeStaging staging = HomeStaging.snapshot(layout);
-
-            Method passes = Reflect.method(HomeStaging.class,
-                "passesTheTailsOfTrainsThatHaveNotMoved", Edge.class, Locomotive.class, Map.class);
-
-            Field startField = Reflect.field(HomeStaging.class, "start");
-
-            @SuppressWarnings("unchecked")
-            Map<Point, Locomotive> start = new LinkedHashMap<>((Map<Point, Locomotive>) startField.get(staging));
-
-            Edge throat = layout.getEdge("TT_X", "TT_Y");
-
-            assertNotNull(throat, "precondition: the fixture has no throat");
-
-            // THE CONTROLS: nobody has moved, and both have.
-            assertFalse((Boolean) passes.invoke(staging, throat, loc(LOC_A), start), "control: with both trains still"
-                + " standing, the planner lets alpha over the throat their tails lie across");
-
-            Map<Point, Locomotive> bothGone = new LinkedHashMap<>(start);
-
-            bothGone.remove(layout.getPoint("TT_B1"));
-            bothGone.remove(layout.getPoint("TT_B2"));
-
-            assertTrue((Boolean) passes.invoke(staging, throat, loc(LOC_A), bothGone), "control: with both trains gone,"
-                + " the planner still refuses the throat their tails no longer lie across");
-
-            // THE CASE: bravo, found first, has gone; charlie is still standing.
-            Map<Point, Locomotive> oneGone = new LinkedHashMap<>(start);
-
-            oneGone.remove(layout.getPoint("TT_B1"));
-
-            assertFalse((Boolean) passes.invoke(staging, throat, loc(LOC_A), oneGone), "the planner let alpha over the"
-                + " throat because bravo, the first train it found there, had moved - while charlie's tail still lies on"
-                + " TT:k2, so the runtime refuses the leg and the plan stops half way (AUT2-C2, OB-073)");
+            at.setArrivedFrom(layout.standingTrains().entrySideOf(approach, at));
+            at.setArrivedAlong(Arrays.asList(approach));
         }
-        finally
-        {
-            for (String berth : new String[] {"TT_B1", "TT_B2"})
-            {
-                layout.getPoint(berth).setArrivedFrom(null);
-                layout.getPoint(berth).setArrivedAlong(null);
-            }
 
-            loc(LOC_B).setTrainLength(wasB == null ? 0 : wasB);
-            loc(LOC_C).setTrainLength(wasC == null ? 0 : wasC);
-        }
+        Map<String, Locomotive> claimed = layout.placesCoveredByStandingTrains();
+
+        assertEquals(claimed.get("TT:k1"), loc(LOC_B), "precondition: bravo's tail does not lie on TT:k1 - " + claimed);
+        assertEquals(claimed.get("TT:k2"), loc(LOC_C), "precondition: charlie's tail does not lie on TT:k2 - " + claimed);
+
+        HomeStaging staging = HomeStaging.snapshot(layout);
+
+        Method passes = Reflect.method(HomeStaging.class,
+            "passesTheTailsOfTrainsThatHaveNotMoved", Edge.class, Locomotive.class, Map.class);
+
+        @SuppressWarnings("unchecked")
+        Map<Point, Locomotive> start = new LinkedHashMap<>((Map<Point, Locomotive>) Reflect.get(HomeStaging.class, staging, "start"));
+
+        Edge throat = layout.getEdge("TT_X", "TT_Y");
+
+        assertNotNull(throat, "precondition: the fixture has no throat");
+
+        // THE CONTROLS: nobody has moved, and both have.
+        assertFalse((Boolean) passes.invoke(staging, throat, loc(LOC_A), start), "control: with both trains still"
+            + " standing, the planner lets alpha over the throat their tails lie across");
+
+        Map<Point, Locomotive> bothGone = new LinkedHashMap<>(start);
+
+        bothGone.remove(layout.getPoint("TT_B1"));
+        bothGone.remove(layout.getPoint("TT_B2"));
+
+        assertTrue((Boolean) passes.invoke(staging, throat, loc(LOC_A), bothGone), "control: with both trains gone,"
+            + " the planner still refuses the throat their tails no longer lie across");
+
+        // THE CASE: bravo, found first, has gone; charlie is still standing.
+        Map<Point, Locomotive> oneGone = new LinkedHashMap<>(start);
+
+        oneGone.remove(layout.getPoint("TT_B1"));
+
+        assertFalse((Boolean) passes.invoke(staging, throat, loc(LOC_A), oneGone), "the planner let alpha over the"
+            + " throat because bravo, the first train it found there, had moved - while charlie's tail still lies on"
+            + " TT:k2, so the runtime refuses the leg and the plan stops half way (AUT2-C2, OB-073)");
     }
 
     /** A throat two trains' tails lie across, one place each; alpha stands short of it. */
-    private static String twoTailsOverOneThroat()
+    private static Layout twoTailsOverOneThroat()
     {
-        return json("{'points': ["
-            + square("TT_M", 70, null, true, LOC_A) + ","
-            + square("TT_X", 71, null, true, null) + ","
-            + square("TT_Y", 72, null, true, null) + ","
-            + square("TT_C1", 73, null, true, null) + ","
-            + square("TT_B1", 74, null, true, LOC_B) + ","
-            + square("TT_C2", 75, null, true, null) + ","
-            + square("TT_B2", 76, null, true, LOC_C)
-            + "],'edges': ["
-            + edge("TT_M", "TT_X") + ","
-            + "{'start': 'TT_X', 'end': 'TT_Y', 'length': 2,"
-            + " 'places': [{'at': 'TT:k1', 'length': 1}, {'at': 'TT:k2', 'length': 1}]},"
-            + "{'start': 'TT_C1', 'end': 'TT_B1', 'length': 2,"
-            + " 'places': [{'at': 'TT:k1', 'length': 1}, {'at': 'TT:b1', 'length': 1}]},"
-            + "{'start': 'TT_C2', 'end': 'TT_B2', 'length': 2,"
-            + " 'places': [{'at': 'TT:k2', 'length': 1}, {'at': 'TT:b2', 'length': 1}]}"
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
+        return railway(points(station("TT_M", 70, LOC_A), station("TT_X", 71, null),
+                station("TT_Y", 72, null), station("TT_C1", 73, null),
+                station("TT_B1", 74, LOC_B), station("TT_C2", 75, null),
+                station("TT_B2", 76, LOC_C)),
+            edge("TT_M", "TT_X"),
+            edgeWith("TT_X", "TT_Y", "'length': 2", "'places': [{'at': 'TT:k1', 'length': 1}, {'at': 'TT:k2', 'length': 1}]"),
+            edgeWith("TT_C1", "TT_B1", "'length': 2", "'places': [{'at': 'TT:k1', 'length': 1}, {'at': 'TT:b1', 'length': 1}]"),
+            edgeWith("TT_C2", "TT_B2", "'length': 2", "'places': [{'at': 'TT:k2', 'length': 1}, {'at': 'TT:b2', 'length': 1}]"));
     }
 
     /**
@@ -3332,56 +2915,43 @@ public class testHomeStaging
     @Test
     public void testASensorHeldByAStandingTrainsTailIsNotBlocked() throws Exception
     {
-        Layout layout = load(aTailOverTheApproach());
+        Layout layout = aTailOverTheApproach();
 
         Point approachFrom = layout.getPoint("TB_B");
         Point berth = layout.getPoint("TB_A");
 
-        Integer wasLength = loc(LOC_B).getTrainLength();
+        loc(LOC_B).setTrainLength(3);
 
-        try
-        {
-            loc(LOC_B).setTrainLength(3);
+        layout.setHomeLocomotive("TB_H", LOC_A);
+        layout.setHomeLocomotive("TB_P", LOC_B);
 
-            layout.setHomeLocomotive("TB_H", LOC_A);
-            layout.setHomeLocomotive("TB_P", LOC_B);
+        // The tail: it came in from TB_B, along that approach, which is how a run leaves a train.
+        Edge approach = layout.getEdge("TB_B", "TB_A");
 
-            // The tail: it came in from TB_B, along that approach, which is how a run leaves a train.
-            Edge approach = layout.getEdge("TB_B", "TB_A");
+        berth.setArrivedFrom(layout.standingTrains().entrySideOf(approach, berth));
+        berth.setArrivedAlong(Arrays.asList(approach));
 
-            berth.setArrivedFrom(layout.standingTrains().entrySideOf(approach, berth));
-            berth.setArrivedAlong(java.util.Arrays.asList(approach));
+        assertTrue(layout.edgesCoveredByStandingTrains().containsKey(approach),
+            "precondition: the standing train's tail does not cover its approach, so no sensor is held by a tail");
 
-            assertTrue(layout.edgesCoveredByStandingTrains().containsKey(approach),
-                "precondition: the standing train's tail does not cover its approach, so no sensor is held by a tail");
+        assertEquals(HomeStaging.snapshot(layout).plan().getOutcome(), HomeStaging.Outcome.READY,
+            "control: with every sensor clear there is no plan home, so the refusal below would not be the sensor");
 
-            assertEquals(HomeStaging.snapshot(layout).plan().getOutcome(), HomeStaging.Outcome.READY,
-                "control: with every sensor clear there is no plan home, so the refusal below would not be the sensor");
+        // Now the section under that tail reads occupied, as latching detection does.
+        model.setFeedbackState(approachFrom.getS88(), true);
 
-            // Now the section under that tail reads occupied, as latching detection does.
-            model.setFeedbackState(approachFrom.getS88(), true);
+        assertEquals(HomeStaging.snapshot(layout).plan().getOutcome(), HomeStaging.Outcome.READY,
+            "the sensor behind a standing train reads occupied because that train's tail is lying on it, and Return"
+            + " Home treated it as an obstruction nothing can clear - so TB_B was shut for the whole plan and no"
+            + " train could pass it (AMH-B2)");
 
-            assertEquals(HomeStaging.snapshot(layout).plan().getOutcome(), HomeStaging.Outcome.READY,
-                "the sensor behind a standing train reads occupied because that train's tail is lying on it, and Return"
-                + " Home treated it as an obstruction nothing can clear - so TB_B was shut for the whole plan and no"
-                + " train could pass it (AMH-B2)");
+        model.setFeedbackState(approachFrom.getS88(), false);
 
-            model.setFeedbackState(approachFrom.getS88(), false);
+        // AND THE RULE IT NARROWS still holds: a sensor no train accounts for blocks.
+        model.setFeedbackState(layout.getPoint("TB_H").getS88(), true);
 
-            // AND THE RULE IT NARROWS still holds: a sensor no train accounts for blocks.
-            model.setFeedbackState(layout.getPoint("TB_H").getS88(), true);
-
-            assertNotEquals(HomeStaging.snapshot(layout).plan().getOutcome(), HomeStaging.Outcome.READY,
-                "control: a sensor nothing on the graph accounts for no longer blocks, so the fix has swallowed the rule");
-        }
-        finally
-        {
-            model.setFeedbackState(approachFrom.getS88(), false);
-            model.setFeedbackState(layout.getPoint("TB_H").getS88(), false);
-            berth.setArrivedFrom(null);
-            berth.setArrivedAlong(null);
-            loc(LOC_B).setTrainLength(wasLength == null ? 0 : wasLength);
-        }
+        assertNotEquals(HomeStaging.snapshot(layout).plan().getOutcome(), HomeStaging.Outcome.READY,
+            "control: a sensor nothing on the graph accounts for no longer blocks, so the fix has swallowed the rule");
     }
 
     /**
@@ -3394,71 +2964,47 @@ public class testHomeStaging
     @Test
     public void testATrainMustFitTheRoomWhereARouteTurnsIt() throws Exception
     {
-        Integer wasLength = loc(LOC_A).getTrainLength();
-        boolean couldReverse = loc(LOC_A).isReversible();
+        loc(LOC_A).setReversible(true);
+        loc(LOC_A).setTrainLength(3);
 
-        try
-        {
-            loc(LOC_A).setReversible(true);
-            loc(LOC_A).setTrainLength(3);
+        Layout turning = aShortStretchBeforeATurn();
+        turning.getPoint("RN_R").setReversing(true);
+        assign(turning, LOC_A, "RN_H");
 
-            Layout turning = load(aShortStretchBeforeATurn("RN"));
-            turning.getPoint("RN_R").setReversing(true);
-            assign(turning, LOC_A, "RN_H");
+        // IMPOSSIBLE, NAMING IT, since OB-325: RN_H is the only other station, so a train refused the one road there
+        // has no move at all, and the plan says so with its name rather than searching and answering "no plan found"
+        assertEquals(HomeStaging.snapshot(turning).plan().getOutcome(), HomeStaging.Outcome.IMPOSSIBLE,
+            "the only road home turns the train at RN_R, where one unit of measured track lies behind it, and a"
+            + " three-unit train was sent there anyway - so it stands across the junction and the railway refuses"
+            + " the move (AMH-C2)");
 
-            // IMPOSSIBLE, NAMING IT, since OB-325: RN_H is the only other station, so a train refused the one road there
-            // has no move at all, and the plan says so with its name rather than searching and answering "no plan found"
-            assertEquals(HomeStaging.snapshot(turning).plan().getOutcome(), HomeStaging.Outcome.IMPOSSIBLE,
-                "the only road home turns the train at RN_R, where one unit of measured track lies behind it, and a"
-                + " three-unit train was sent there anyway - so it stands across the junction and the railway refuses"
-                + " the move (AMH-C2)");
+        // THE HALF ADAM RULED ON (MT-333): the same square, not a turning one, is not asked about at all.
+        Layout passing = aShortStretchBeforeATurn();
+        assign(passing, LOC_A, "RN_H");
 
-            // THE HALF ADAM RULED ON (MT-333): the same square, not a turning one, is not asked about at all.
-            Layout passing = load(aShortStretchBeforeATurn("RP"));
-            assign(passing, LOC_A, "RP_H");
+        assertEquals(HomeStaging.snapshot(passing).plan().getOutcome(), HomeStaging.Outcome.READY,
+            "a square the train only runs through was judged on the room behind it, which refuses trains the"
+            + " railway admits: it does not stand there (Adam, MT-333, 2026-09-14)");
 
-            assertEquals(HomeStaging.snapshot(passing).plan().getOutcome(), HomeStaging.Outcome.READY,
-                "a square the train only runs through was judged on the room behind it, which refuses trains the"
-                + " railway admits: it does not stand there (Adam, MT-333, 2026-09-14)");
+        // AND IT IS THE ROOM, NOT THE TURN: the same turning square takes a train that fits.
+        loc(LOC_A).setTrainLength(1);
 
-            // AND IT IS THE ROOM, NOT THE TURN: the same turning square takes a train that fits.
-            loc(LOC_A).setTrainLength(1);
+        Layout shortTrain = aShortStretchBeforeATurn();
+        shortTrain.getPoint("RN_R").setReversing(true);
+        assign(shortTrain, LOC_A, "RN_H");
 
-            Layout shortTrain = load(aShortStretchBeforeATurn("RQ"));
-            shortTrain.getPoint("RQ_R").setReversing(true);
-            assign(shortTrain, LOC_A, "RQ_H");
-
-            assertEquals(HomeStaging.snapshot(shortTrain).plan().getOutcome(), HomeStaging.Outcome.READY,
-                "control: a one-unit train is refused the same turn, so the refusal above is the reversing flag and"
-                + " not the room at all");
-        }
-        finally
-        {
-            loc(LOC_A).setTrainLength(wasLength == null ? 0 : wasLength);
-            loc(LOC_A).setReversible(couldReverse);
-        }
+        assertEquals(HomeStaging.snapshot(shortTrain).plan().getOutcome(), HomeStaging.Outcome.READY,
+            "control: a one-unit train is refused the same turn, so the refusal above is the reversing flag and"
+            + " not the room at all");
     }
 
     /**
      * X - R - H in both directions, one unit of track behind R and five behind H; only LOC_A stands (at X).
-     *
-     * @param tag a prefix of its own, so each copy is an independent railway
-     * @return the configuration
      */
-    private static String aShortStretchBeforeATurn(String tag)
+    private static Layout aShortStretchBeforeATurn()
     {
-        int base = "RN".equals(tag) ? 90 : ("RP".equals(tag) ? 94 : 98);
-
-        return json("{'points': ["
-            + square(tag + "_X", base, null, true, LOC_A) + ","
-            + square(tag + "_R", base + 1, null, false, null) + ","
-            + square(tag + "_H", base + 2, null, true, null)
-            + "],'edges': ["
-            + "{'start': '" + tag + "_X', 'end': '" + tag + "_R', 'length': 1},"
-            + "{'start': '" + tag + "_R', 'end': '" + tag + "_X', 'length': 1},"
-            + "{'start': '" + tag + "_R', 'end': '" + tag + "_H', 'length': 5},"
-            + "{'start': '" + tag + "_H', 'end': '" + tag + "_R', 'length': 5}"
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
+        return railway(points(station("RN_X", 90, LOC_A), plain("RN_R", 91, null), station("RN_H", 92, null)),
+            measured(1, "RN_X", "RN_R"), measured(5, "RN_R", "RN_H"));
     }
 
     // No claim for a sensor held by a tail: seven fixtures could not produce the case, since a sensor is "explained"
@@ -3468,7 +3014,7 @@ public class testHomeStaging
     @Test
     public void testATurnIsNotLaunderedThroughABerth() throws Exception
     {
-        Layout layout = load(aBerthBeyondAReversingPoint());
+        Layout layout = aBerthBeyondAReversingPoint();
 
         layout.getPoint("TD_R").setReversing(true);
 
@@ -3488,39 +3034,21 @@ public class testHomeStaging
             "precondition: LOC_C is homed in the berth, so it claims it before LOC_A ever needs it - which is what the"
             + " third version of this fixture did");
 
-        boolean[] was = setReversible(false, LOC_A);
+        setReversible(false, LOC_A);
 
-        try
-        {
-            HomeStaging.Plan plan = HomeStaging.snapshot(layout).plan();
+        HomeStaging.Plan plan = HomeStaging.snapshot(layout).plan();
 
-            // THE PLAN HAS TO PARK IT IN THE BERTH, and this says so by name rather than by counting moves; the
-            // precondition carries the whole plan into its message, so a plan that is not the one the claim is about
-            // can be seen.
-            boolean throughTheBerth = false;
+        // THE PLAN HAS TO PARK IT IN THE BERTH, and this says so by name rather than by counting moves; the
+        // precondition carries the whole plan into its message, so a plan that is not the one the claim is about
+        // can be seen.
+        assertTrue(anyEndsAt(movesOf(plan, LOC_A), "TD_P"),
+            "precondition: the plan never parks " + LOC_A + " in the berth TD_P, so this fixture cannot show the"
+            + " laundering.  Outcome " + plan.getOutcome() + ", moves: " + plan.getMoves());
 
-            for (HomeStaging.Move move : plan.getMoves())
-            {
-                if (move.getLocomotive().equals(loc(LOC_A)) && move.getEnd().getName().equals("TD_P"))
-                {
-                    throughTheBerth = true;
-                }
-            }
-
-            assertTrue(throughTheBerth,
-                "precondition: the plan never parks " + LOC_A + " in the berth TD_P, so this fixture cannot show the"
-                + " laundering.  Outcome " + plan.getOutcome() + ", moves: " + plan.getMoves());
-
-            assertNull(turnedAndNotSentHome(layout, plan, false),
-                "Return Home turns " + LOC_A + ", which cannot reverse, on its way into the berth and then takes it out"
-                + " of the berth to an ordinary station - so it arrives running the wrong way round, by two moves"
-                + " instead of one (AMW-B3): " + plan.getMoves());
-        }
-        finally
-        {
-            layout.getPoint("TD_R").setReversing(false);
-            restoreReversible(was, LOC_A);
-        }
+        assertNull(turnedAndNotSentHome(layout, plan, false),
+            "Return Home turns " + LOC_A + ", which cannot reverse, on its way into the berth and then takes it out"
+            + " of the berth to an ordinary station - so it arrives running the wrong way round, by two moves"
+            + " instead of one (AMW-B3): " + plan.getMoves());
     }
 
     /**
@@ -3530,7 +3058,7 @@ public class testHomeStaging
     @Test
     public void testThePlannerAnswersTheSameWayTwice() throws Exception
     {
-        Layout layout = load(twoEqualWaysRound());
+        Layout layout = twoEqualWaysRound();
 
         layout.setHomeLocomotive("TE_H", LOC_A);
 
@@ -3561,18 +3089,12 @@ public class testHomeStaging
         }
     }
 
-    private static String aBerthBeyondAReversingPoint()
+    private static Layout aBerthBeyondAReversingPoint()
     {
-        return json("{'points': ["
-            + square("TD_X", 75, null, true, LOC_B) + ","
-            + square("TD_R", 76, null, false, null) + ","
-            + "{'name': 'TD_P', 'station': true, 's88': " + (S88_BASE + 77) + ", 'autoDestination': false},"
-            + square("TD_Y", 78, null, true, LOC_A) + ","
-            + square("TD_W", 79, null, false, null) + ","
-            + square("TD_Z", 84, null, true, LOC_C)
-            + "],'edges': ["
-            + twoWay("TD_X", "TD_R", "TD_R", "TD_P", "TD_R", "TD_Y", "TD_P", "TD_W", "TD_W", "TD_Z", "TD_W", "TD_X")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
+        return railway(points(station("TD_X", 75, LOC_B), plain("TD_R", 76, null),
+                station("TD_P", 77, null, "'autoDestination': false"), station("TD_Y", 78, LOC_A),
+                plain("TD_W", 79, null), station("TD_Z", 84, LOC_C)),
+            twoWay("TD_X", "TD_R", "TD_R", "TD_P", "TD_R", "TD_Y", "TD_P", "TD_W", "TD_W", "TD_Z", "TD_W", "TD_X"));
     }
 
     /**
@@ -3580,16 +3102,11 @@ public class testHomeStaging
      * TE_H by TE_U or by TE_V, both one square long and clear.  A ring proves nothing, since every route there is
      * forced.  The claim asserts the ROUTE, not just the outcome.
      */
-    private static String twoEqualWaysRound()
+    private static Layout twoEqualWaysRound()
     {
-        return json("{'points': ["
-            + square("TE_S", 80, null, true, LOC_A) + ","
-            + square("TE_U", 81, null, false, null) + ","
-            + square("TE_V", 82, null, false, null) + ","
-            + square("TE_H", 83, null, true, null)
-            + "],'edges': ["
-            + twoWay("TE_S", "TE_U", "TE_U", "TE_H", "TE_S", "TE_V", "TE_V", "TE_H")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
+        return railway(points(station("TE_S", 80, LOC_A), plain("TE_U", 81, null),
+                plain("TE_V", 82, null), station("TE_H", 83, null)),
+            twoWay("TE_S", "TE_U", "TE_U", "TE_H", "TE_S", "TE_V", "TE_V", "TE_H"));
     }
 
     /**
@@ -3599,32 +3116,30 @@ public class testHomeStaging
      * is the berth train's own way home, a spur off its own square that never touches B, so that train can leave
      * without entering the section its tail holds.
      */
-    private static String aTailOverTheApproach()
+    private static Layout aTailOverTheApproach()
     {
-        return json("{'points': ["
-            + square("TB_S", 60, null, true, LOC_A) + ","
-            + square("TB_B", 61, null, true, null) + ","
-            + square("TB_H", 62, null, true, null) + ","
-            + square("TB_A", 63, null, true, LOC_B) + ","
-            + square("TB_P", 64, null, true, null)
-            + "],'edges': ["
-            + twoWay("TB_S", "TB_B", "TB_B", "TB_H", "TB_A", "TB_P") + ","
-            + "{'start': 'TB_B', 'end': 'TB_A', 'length': 3, 'places': [{'at': 'TB:approach', 'length': 3}]},"
-            + "{'start': 'TB_A', 'end': 'TB_B', 'length': 3, 'places': [{'at': 'TB:approach', 'length': 3}]}"
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
+        return railway(points(station("TB_S", 60, LOC_A), station("TB_B", 61, null),
+                station("TB_H", 62, null), station("TB_A", 63, LOC_B),
+                station("TB_P", 64, null)),
+            twoWay("TB_S", "TB_B", "TB_B", "TB_H", "TB_A", "TB_P"),
+            edgeWith("TB_B", "TB_A", "'length': 3", "'places': [{'at': 'TB:approach', 'length': 3}]"),
+            edgeWith("TB_A", "TB_B", "'length': 3", "'places': [{'at': 'TB:approach', 'length': 3}]"));
     }
 
     /** X and H either side of a square that can be made to reverse trains, with a spare Y beyond it. */
-    private static String aReversingPointInTheMiddle()
+    private static Layout aReversingPointInTheMiddle()
     {
-        return json("{'points': ["
-            + square("HS X", 50, null, true, LOC_B) + ","
-            + square("HS R", 51, null, false, null) + ","
-            + square("HS H", 52, null, true, LOC_A) + ","
-            + square("HS Y", 53, null, true, null)
-            + "],'edges': ["
-            + twoWay("HS X", "HS R", "HS R", "HS H", "HS R", "HS Y")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
+        return railway(points(station("HS X", 50, LOC_B), plain("HS R", 51, null),
+                station("HS H", 52, LOC_A), station("HS Y", 53, null)),
+            twoWay("HS X", "HS R", "HS R", "HS H", "HS R", "HS Y"));
+    }
+
+    /** Whether a move passes a reversing point before it ends. */
+    private static boolean turnsOnTheWay(HomeStaging.Move move)
+    {
+        List<Edge> path = move.getPath();
+
+        return path.subList(0, Math.max(0, path.size() - 1)).stream().anyMatch(edge -> edge.getEnd().isReversing());
     }
 
     /**
@@ -3641,11 +3156,11 @@ public class testHomeStaging
         // the berth over a route that turns nobody and ends nowhere turning, so neither breaks a rule of its own; the
         // PAIR does.  So once the plan has turned a train that cannot reverse, its very next move must end at its home;
         // reaching home clears it and nothing else does.
-        java.util.Set<org.traincontrol.base.Locomotive> owed = new java.util.LinkedHashSet<>();
+        Set<Locomotive> owed = new LinkedHashSet<>();
 
         for (HomeStaging.Move move : plan.getMoves())
         {
-            org.traincontrol.base.Locomotive train = move.getLocomotive();
+            Locomotive train = move.getLocomotive();
 
             if (train.isReversible() && !asIfItCannotReverse) continue;
 
@@ -3667,12 +3182,7 @@ public class testHomeStaging
                 continue;
             }
 
-            boolean turnedOnTheWay = end.isTerminus() || end.isReversing();
-
-            for (int e = 0; e + 1 < move.getPath().size(); e++)
-            {
-                if (move.getPath().get(e).getEnd().isReversing()) turnedOnTheWay = true;
-            }
+            boolean turnedOnTheWay = end.isTerminus() || end.isReversing() || turnsOnTheWay(move);
 
             // Turned, and not home: the next move it makes owes itself to its home.  A train with no home can never
             // satisfy that, so turning it at all is the violation.
@@ -3688,16 +3198,12 @@ public class testHomeStaging
     }
 
     /** P -> T1 -> T2 -> R, one way, T1 and T2 termini, a train at P: the only way to R turns it twice. */
-    private static String twoTurnsBeforeHome()
+    private static Layout twoTurnsBeforeHome()
     {
-        return json("{'points': ["
-            + station("HS P", 40, LOC_A) + ","
-            + terminus("HS T1", 41) + ","
-            + terminus("HS T2", 42) + ","
-            + station("HS R", 43, null)
-            + "],'edges': ["
-            + edge("HS P", "HS T1") + "," + edge("HS T1", "HS T2") + "," + edge("HS T2", "HS R")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
+        return railway(points(station("HS P", 40, LOC_A), station("HS T1", 41, null, "'terminus': true"),
+                station("HS T2", 42, null, "'terminus': true"),
+                station("HS R", 43, null)),
+            edge("HS P", "HS T1"), edge("HS T1", "HS T2"), edge("HS T2", "HS R"));
     }
 
     /**
@@ -3711,8 +3217,8 @@ public class testHomeStaging
     public void testAHomeReachableOnlyThroughATerminusIsNotProvedImpossible() throws Exception
     {
         // A line, not a ring: HS A - HS B - HS C, with the middle station a terminus
-        Layout layout = load(ringWith(new String[]{LOC_A, null, null, null},
-                                  new String[]{null, "'terminus': true", null, null}));
+        Layout layout = ringOf(station("HS A", 0, LOC_A), station("HS B", 1, null, "'terminus': true"),
+            station("HS C", 2, null), station("HS D", 3, null));
 
         assign(layout, LOC_A, "HS C");
 
@@ -3723,14 +3229,9 @@ public class testHomeStaging
         assertTrue(plan.isPossible(), "the long way round the ring is still open: " + plan);
 
         // Now close the other way round, leaving the terminus as the only route
-        Layout blocked = load(json("{'points': ["
-            + station("HS A", 0, LOC_A) + ","
-            + station("HS B", 1, null).substring(0, station("HS B", 1, null).length() - 1)
-                + ", 'terminus': true}" + ","
-            + station("HS C", 2, null)
-            + "],'edges': ["
-            + twoWay("HS A", "HS B", "HS B", "HS C")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}"));
+        Layout blocked = railway(points(station("HS A", 0, LOC_A), station("HS B", 1, null, "'terminus': true"),
+                station("HS C", 2, null)),
+            twoWay("HS A", "HS B", "HS B", "HS C"));
 
         assertTrue(blocked.getPoint("HS B").isTerminus(), "precondition: the only route is through HS B");
 
@@ -3767,8 +3268,8 @@ public class testHomeStaging
     @Test
     public void testALocomotiveStartingOnATerminusIsPlannedHome() throws Exception
     {
-        Layout layout = load(ringWith(new String[]{null, null, null, LOC_A},
-                                  new String[]{null, null, null, "'terminus': true"}));
+        Layout layout = ringOf(station("HS A", 0, null), station("HS B", 1, null),
+            station("HS C", 2, null), station("HS D", 3, LOC_A, "'terminus': true"));
 
         assign(layout, LOC_A, "HS B");
 
@@ -3792,26 +3293,20 @@ public class testHomeStaging
     @Test
     public void testARoadThatTurnedIsNotTheSameStateAsOneThatDidNot() throws Exception
     {
-        Layout layout = load(json("{'points': ["
-            + station("HS A", 0, LOC_A) + ","
-            + station("HS B", 1, null) + ","
-            + "{'name': 'HS R', 'station': true, 's88': " + (S88_BASE + 2) + ", 'reversing': true},"
-            + station("HS Z", 3, null)
-            + "],'edges': ["
-            + edge("HS A", "HS B") + "," + edge("HS B", "HS Z") + ","
-            + edge("HS A", "HS R") + "," + edge("HS R", "HS Z")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}"));
+        Layout layout = railway(points(station("HS A", 0, LOC_A), station("HS B", 1, null),
+                station("HS R", 2, null, "'reversing': true"), station("HS Z", 3, null)),
+            edge("HS A", "HS B"), edge("HS B", "HS Z"), edge("HS A", "HS R"), edge("HS R", "HS Z"));
 
         assertTrue(layout.getPoint("HS R").isReversing(), "precondition: HS R does not reverse");
 
-        java.lang.reflect.Method tailKey =
-            Reflect.method(HomeStaging.class, "tailKey", java.util.Map.class, java.util.Map.class);
+        Method tailKey =
+            Reflect.method(HomeStaging.class, "tailKey", Map.class, Map.class);
 
         HomeStaging staging = HomeStaging.snapshot(layout);
 
         MarklinLocomotive train = loc(LOC_A);
 
-        java.util.Map<Point, org.traincontrol.base.Locomotive> state = new java.util.LinkedHashMap<>();
+        Map<Point, Locomotive> state = new LinkedHashMap<>();
 
         state.put(layout.getPoint("HS Z"), train);
 
@@ -3836,25 +3331,12 @@ public class testHomeStaging
 
     /**
      * One train's route, as `astar` hands it to `tailKey`.
-     *
-     * @param train the train that moved
-     * @param legs the road it took
-     * @return the routes map
      */
-    private static java.util.Map<org.traincontrol.base.Locomotive, java.util.List<Edge>> oneRoute(
-        MarklinLocomotive train, Edge... legs)
+    private static Map<Locomotive, List<Edge>> oneRoute(MarklinLocomotive train, Edge... legs)
     {
-        java.util.Map<org.traincontrol.base.Locomotive, java.util.List<Edge>> out =
-            new java.util.LinkedHashMap<>();
+        for (Edge leg : legs) assertTrue(leg != null, "precondition: the fixture is missing one of its edges");
 
-        for (Edge leg : legs)
-        {
-            assertTrue(leg != null, "precondition: the fixture is missing one of its edges");
-        }
-
-        out.put(train, java.util.Arrays.asList(legs));
-
-        return out;
+        return Collections.singletonMap(train, Arrays.asList(legs));
     }
 
     /**
@@ -3866,8 +3348,8 @@ public class testHomeStaging
     @Test
     public void testAReversingStationIsAnOrdinaryStationToThePlanner() throws Exception
     {
-        Layout layout = load(ringWith(new String[]{LOC_A, null, null, null},
-                                  new String[]{null, "'reversing': true", null, null}));
+        Layout layout = ringOf(station("HS A", 0, LOC_A), station("HS B", 1, null, "'reversing': true"),
+            station("HS C", 2, null), station("HS D", 3, null));
 
         assertTrue(layout.getPoint("HS B").isReversing(), "precondition: HS B reverses");
 
@@ -3879,8 +3361,8 @@ public class testHomeStaging
         assertTrue(through.isPossible(), "a reversing station may be driven through: " + through);
 
         // And it may be a home in its own right
-        Layout resting = load(ringWith(new String[]{LOC_A, null, null, null},
-                                   new String[]{null, "'reversing': true", null, null}));
+        Layout resting = ringOf(station("HS A", 0, LOC_A), station("HS B", 1, null, "'reversing': true"),
+            station("HS C", 2, null), station("HS D", 3, null));
 
         assign(resting, LOC_A, "HS B");
 
@@ -3909,17 +3391,13 @@ public class testHomeStaging
     @Test
     public void testAStationExclusionStopsParkingNotPassing() throws Exception
     {
-        Layout line = load(json("{'points': ["
-            + station("HS A", 0, LOC_A) + ","
-            + station("HS B", 1, null) + ","
-            + station("HS C", 2, null)
-            + "],'edges': ["
-            + twoWay("HS A", "HS B", "HS B", "HS C")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}"));
+        Layout line = railway(points(station("HS A", 0, LOC_A), station("HS B", 1, null),
+                station("HS C", 2, null)),
+            twoWay("HS A", "HS B", "HS B", "HS C"));
 
         Point b = line.getPoint("HS B");
 
-        b.setExcludedLocs(new HashSet<Locomotive>(Arrays.asList((Locomotive) loc(LOC_A))));
+        b.setExcludedLocs(Collections.singleton(loc(LOC_A)));
 
         assertFalse(HomeStaging.canBeHome(loc(LOC_A), b),
             "the exclusion still forbids parking there");
@@ -3945,19 +3423,14 @@ public class testHomeStaging
     @Test
     public void testANonStationExclusionBlocksPassage() throws Exception
     {
-        Layout line = load(json("{'points': ["
-            + station("HS A", 0, LOC_A) + ","
-            + "{'name': 'Mid', 'station': false, 's88': " + (S88_BASE + 1) + "}" + ","
-            + station("HS C", 2, null)
-            + "],'edges': ["
-            + twoWay("HS A", "Mid", "Mid", "HS C")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}"));
+        Layout line = railway(points(station("HS A", 0, LOC_A), plain("Mid", 1, null), station("HS C", 2, null)),
+            twoWay("HS A", "Mid", "Mid", "HS C"));
 
         Point mid = line.getPoint("Mid");
 
         assertFalse(mid.isDestination(), "precondition: Mid is not a station");
 
-        mid.setExcludedLocs(new HashSet<Locomotive>(Arrays.asList((Locomotive) loc(LOC_A))));
+        mid.setExcludedLocs(Collections.singleton(loc(LOC_A)));
 
         assign(line, LOC_A, "HS C");
 
@@ -3966,7 +3439,6 @@ public class testHomeStaging
         assertFalse(plan.isPossible(),
             "the only route runs through a non-station this locomotive may not enter: " + plan);
     }
-
 
     /**
      * A train parked on a deactivated point still holds its detection section.
@@ -3980,9 +3452,8 @@ public class testHomeStaging
     public void testATrainOnAnInactivePointStillClosesItsSection() throws Exception
     {
         // HS A is out of service with LOC_B stored on it, and HS C reports HS A's sensor
-        Layout layout = load(ringWith(new String[]{LOC_B, LOC_A, null, null},
-                                      new String[]{"'active': false", null, null, null},
-                                      new int[]{0, 1, 0, 3}));
+        Layout layout = ringOf(station("HS A", 0, LOC_B, "'active': false"), station("HS B", 1, LOC_A),
+            station("HS C", 0, null), station("HS D", 3, null));
 
         assertFalse(layout.getPoint("HS A").isActive(), "precondition: HS A is out of service");
         assertEquals(layout.getPoint("HS C").getS88(), layout.getPoint("HS A").getS88(),
@@ -4006,8 +3477,8 @@ public class testHomeStaging
     @Test
     public void testALocomotiveOnAnInactivePointIsNotPlannedHome() throws Exception
     {
-        Layout layout = load(ringWith(new String[]{LOC_A, null, null, null},
-                                      new String[]{"'active': false", null, null, null}));
+        Layout layout = ringOf(station("HS A", 0, LOC_A, "'active': false"), station("HS B", 1, null),
+            station("HS C", 2, null), station("HS D", 3, null));
 
         assertFalse(layout.getPoint("HS A").isActive(), "precondition: HS A is out of service");
 
@@ -4039,7 +3510,7 @@ public class testHomeStaging
     @Test
     public void testALocomotiveOnANonStationIsNotPlannedHome() throws Exception
     {
-        Layout layout = load(nonStationOrigin(false));
+        Layout layout = nonStationOrigin(false);
 
         assertFalse(layout.getPoint("HS P").isDestination(),
             "precondition: HS P is not a station, which is the whole case");
@@ -4063,7 +3534,7 @@ public class testHomeStaging
             "and it is named, so the operator knows which train to move by hand: " + plan.getBlocked());
 
         // The control.  One flag different, and the plan is ordinary.
-        Layout station = load(nonStationOrigin(true));
+        Layout station = nonStationOrigin(true);
 
         assertTrue(station.getPoint("HS P").isDestination(),
             "the control did not take: HS P has to be a station in this one");
@@ -4091,11 +3562,11 @@ public class testHomeStaging
     @Test
     public void testTheParityAuditIsSilentWhenTheTwoAgree() throws Exception
     {
-        Layout layout = load(ring(LOC_A, null, null));
+        Layout layout = ring(LOC_A, null, null);
 
         // Free, reachable, a station, and excluded - the combination the oracle used to offer
         layout.getPoint("HS C").setExcludedLocs(
-            new HashSet<Locomotive>(Arrays.asList((Locomotive) loc(LOC_A))));
+            Collections.singleton(loc(LOC_A)));
 
         assign(layout, LOC_A, "HS B");
 
@@ -4115,8 +3586,8 @@ public class testHomeStaging
     @Test
     public void testTheParityAuditIsSilentAboutALocomotiveThatCannotDepart() throws Exception
     {
-        Layout layout = load(ringWith(new String[]{LOC_A, null, null, null},
-                                      new String[]{"'active': false", null, null, null}));
+        Layout layout = ringOf(station("HS A", 0, LOC_A, "'active': false"), station("HS B", 1, null),
+            station("HS C", 2, null), station("HS D", 3, null));
 
         assertFalse(layout.getPoint("HS A").isActive(), "precondition: HS A is out of service");
 
@@ -4143,9 +3614,8 @@ public class testHomeStaging
     public void testTwoActivePointsSharingASensorAreNeverBothOccupied() throws Exception
     {
         // HS C reports HS A's sensor, and each train is assigned to one of the pair
-        Layout layout = load(ringWith(new String[]{null, LOC_A, null, LOC_B},
-                                  new String[]{null, null, null, null},
-                                  new int[]{0, 1, 0, 3}));
+        Layout layout = ringOf(station("HS A", 0, null), station("HS B", 1, LOC_A),
+            station("HS C", 0, null), station("HS D", 3, LOC_B));
 
         assertEquals(layout.getPoint("HS C").getS88(), layout.getPoint("HS A").getS88(),
             "precondition: HS A and HS C report one sensor");
@@ -4173,7 +3643,6 @@ public class testHomeStaging
             + plan.getBlocked());
     }
 
-
     /**
      * Two trains already on their own homes are not told the arrangement is impossible: the pairwise goal scan proves
      * two homes on one detection section cannot both be occupied, but about an ARRIVAL, and its sibling scan carries
@@ -4186,9 +3655,8 @@ public class testHomeStaging
     {
         // HS A and HS B are one detection section, and each holds the train whose home it is.  HS C
         // holds a third, whose home is the empty HS D - so there IS something for the run to do.
-        Layout layout = load(ringWith(new String[]{LOC_A, LOC_B, LOC_C, null},
-                                  new String[]{null, null, null, null},
-                                  new int[]{0, 0, 2, 3}));
+        Layout layout = ringOf(station("HS A", 0, LOC_A), station("HS B", 0, LOC_B),
+            station("HS C", 2, LOC_C), station("HS D", 3, null));
 
         assertEquals(layout.getPoint("HS A").getS88(), layout.getPoint("HS B").getS88(),
             "precondition: HS A and HS B report one sensor, which is the whole case");
@@ -4230,9 +3698,8 @@ public class testHomeStaging
     @Test
     public void testASharedSensorOnlyClosesTheOtherPointWhileItIsHeld() throws Exception
     {
-        Layout layout = load(ringWith(new String[]{null, LOC_A, null, null},
-                                  new String[]{null, null, null, null},
-                                  new int[]{0, 1, 0, 3}));
+        Layout layout = ringOf(station("HS A", 0, null), station("HS B", 1, LOC_A),
+            station("HS C", 0, null), station("HS D", 3, null));
 
         assertEquals(layout.getPoint("HS C").getS88(), layout.getPoint("HS A").getS88(),
             "precondition: HS A and HS C report one sensor");
@@ -4262,24 +3729,24 @@ public class testHomeStaging
     @Test
     public void testExcludingALocomotiveFromItsOwnHomeIsRecognised() throws Exception
     {
-        Layout layout = load(ring(LOC_A, LOC_B, null));
+        Layout layout = ring(LOC_A, LOC_B, null);
 
         Point d = layout.getPoint("HS D");
 
         layout.setHomeLocomotive("HS D", LOC_A);
 
-        assertEquals(HomeStaging.homeBrokenByExcluding(d, Arrays.asList((Locomotive) loc(LOC_A))),
+        assertEquals(HomeStaging.homeBrokenByExcluding(d, Collections.singletonList(loc(LOC_A))),
             LOC_A, "HS D is the home of this locomotive, so excluding it there strands it");
 
-        assertNull(HomeStaging.homeBrokenByExcluding(d, Arrays.asList((Locomotive) loc(LOC_B))),
+        assertNull(HomeStaging.homeBrokenByExcluding(d, Collections.singletonList(loc(LOC_B))),
             "another locomotive being excluded from HS D breaks nothing");
 
         assertNull(HomeStaging.homeBrokenByExcluding(layout.getPoint("HS C"),
-            Arrays.asList((Locomotive) loc(LOC_A))),
+            Collections.singletonList(loc(LOC_A))),
             "and neither does excluding it from a station that is not its home");
 
         // The state the guard exists to prevent, confirmed to be as bad as claimed
-        d.setExcludedLocs(new HashSet<Locomotive>(Arrays.asList((Locomotive) loc(LOC_A))));
+        d.setExcludedLocs(Collections.singleton(loc(LOC_A)));
 
         HomeStaging.Plan plan = layout.planReturnToHome();
 
@@ -4287,7 +3754,7 @@ public class testHomeStaging
         assertTrue(plan.getMoves().isEmpty(),
             "and no locomotive moves at all, not even LOC_B which could have gone home");
 
-        d.setExcludedLocs(new HashSet<Locomotive>());
+        d.setExcludedLocs(Collections.emptySet());
     }
 
     /**
@@ -4311,15 +3778,9 @@ public class testHomeStaging
         // the plan exists only if the free agent has somewhere legitimate to step aside to - the
         // first version of this fixture had no siding, and its READY expectation was impossible
         // for any planner (the launch pad itself can never be re-entered).
-        Layout layout = load(json("{'points': ["
-            + station("HS A", 0, LOC_A) + ","
-            + station("HS B", 1, null) + ","
-            + station("HS C", 5, null) + ","
-            + station("Launch", 4, LOC_B)
-            + "],'edges': ["
-            + twoWay("HS A", "HS B", "HS B", "HS C") + ","
-            + edge("Launch", "HS A")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}"));
+        Layout layout = railway(points(station("HS A", 0, LOC_A), station("HS B", 1, null),
+                station("HS C", 5, null), station("Launch", 4, LOC_B)),
+            twoWay("HS A", "HS B", "HS B", "HS C"), edge("Launch", "HS A"));
 
         assertTrue(layout.getIncomingEdges(layout.getPoint("Launch")).isEmpty(),
             "precondition: nothing can reach the launch pad");
@@ -4330,41 +3791,27 @@ public class testHomeStaging
 
         assign(layout, LOC_A, "HS B");
 
-        try
-        {
-            HomeStaging.Plan plan = HomeStaging.snapshot(layout).plan();
+        HomeStaging.Plan plan = HomeStaging.snapshot(layout).plan();
 
-            assertEquals(plan.getOutcome(), HomeStaging.Outcome.READY,
-                "the launch-pad locomotive is homeless, not a blocker: " + plan);
+        assertEquals(plan.getOutcome(), HomeStaging.Outcome.READY,
+            "the launch-pad locomotive is homeless, not a blocker: " + plan);
 
-            assertTrue(plan.getBlocked().isEmpty(), "nothing is reported stuck: " + plan.getBlocked());
+        assertTrue(plan.getBlocked().isEmpty(), "nothing is reported stuck: " + plan.getBlocked());
 
-            boolean movesHomedLoc = false;
+        assertTrue(!movesOf(plan, LOC_A).isEmpty(), "and the locomotive with a real home still gets there: "
+            + plan.getMoves());
 
-            for (HomeStaging.Move m : plan.getMoves())
-            {
-                if (m.getLocomotive().equals(loc(LOC_A))) movesHomedLoc = true;
-            }
+        // The strict half: ASSIGN the unreachable station and the answer is IMPOSSIBLE again,
+        // because the operator explicitly asked for something the track cannot do
+        assign(layout, LOC_B, "Launch");
 
-            assertTrue(movesHomedLoc, "and the locomotive with a real home still gets there: "
-                + plan.getMoves());
+        HomeStaging.Plan strict = HomeStaging.snapshot(layout).plan();
 
-            // The strict half: ASSIGN the unreachable station and the answer is IMPOSSIBLE again,
-            // because the operator explicitly asked for something the track cannot do
-            assign(layout, LOC_B, "Launch");
+        assertEquals(strict.getOutcome(), HomeStaging.Outcome.IMPOSSIBLE,
+            "an assigned home is still honoured with an error: " + strict);
 
-            HomeStaging.Plan strict = HomeStaging.snapshot(layout).plan();
-
-            assertEquals(strict.getOutcome(), HomeStaging.Outcome.IMPOSSIBLE,
-                "an assigned home is still honoured with an error: " + strict);
-
-            assertTrue(strict.getBlocked().contains(loc(LOC_B)),
-                "and the locomotive concerned is named");
-        }
-        finally
-        {
-            layout.setHomeLocomotive("Launch", null);
-        }
+        assertTrue(strict.getBlocked().contains(loc(LOC_B)),
+            "and the locomotive concerned is named");
     }
 
     /**
@@ -4384,16 +3831,9 @@ public class testHomeStaging
         // X must travel HS A -> HS D -> HS B; the pad shares HS D's sensor, so the locomotive
         // parked on the pad closes HS D (two active points on one section are mutually exclusive).
         // Pre-fix, the search unwedges itself by shunting the pad locomotive to HS E.
-        Layout layout = load(json("{'points': ["
-            + station("HS A", 0, LOC_A) + ","
-            + station("HS B", 1, null) + ","
-            + station("HS D", 2, null) + ","
-            + station("HS E", 3, null) + ","
-            + station("Pad", 2, LOC_B)
-            + "],'edges': ["
-            + edge("HS A", "HS D") + "," + edge("HS D", "HS B") + ","
-            + edge("Pad", "HS E")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}"));
+        Layout layout = railway(points(station("HS A", 0, LOC_A), station("HS B", 1, null),
+                station("HS D", 2, null), station("HS E", 3, null), station("Pad", 2, LOC_B)),
+            edge("HS A", "HS D"), edge("HS D", "HS B"), edge("Pad", "HS E"));
 
         assertEquals(layout.getPoint("Pad").getS88(), layout.getPoint("HS D").getS88(),
             "precondition: the pad and HS D are one detection section");
@@ -4423,12 +3863,12 @@ public class testHomeStaging
     @Test
     public void testALaunchPadIsAPointNoEdgeEnters() throws Exception
     {
-        Layout layout = load(json("{'points': [" + station("HS A", 0, null) + "," + station("HS B", 1, null) + ","
-            + station("Launch", 4, null) + "],'edges': [" + edge("Launch", "HS A") + "," + edge("HS A", "HS B")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}"));
+        Layout layout = railway(points(station("HS A", 0, null), station("HS B", 1, null),
+                station("Launch", 4, null)),
+            edge("Launch", "HS A"), edge("HS A", "HS B"));
 
-        assertEquals((java.util.Set<?>) Reflect.get(HomeStaging.class, HomeStaging.snapshot(layout), "launchPads"),
-            java.util.Collections.singleton("Launch"), "only the exit-only station is a launch pad");
+        assertEquals((Set<?>) Reflect.get(HomeStaging.class, HomeStaging.snapshot(layout), "launchPads"),
+            Collections.singleton("Launch"), "only the exit-only station is a launch pad");
     }
 
     /**
@@ -4445,7 +3885,7 @@ public class testHomeStaging
     @Test
     public void testReturnHomeMayStillStageOntoAReversingStation() throws Exception
     {
-        Layout layout = load(ring(LOC_A, null, null));
+        Layout layout = ring(LOC_A, null, null);
 
         layout.getPoint("HS C").setReversing(true);
 
@@ -4473,14 +3913,10 @@ public class testHomeStaging
     @Test
     public void testAHomeHeldBackByAnOccupiedPointStillGetsAnExecutablePlan() throws Exception
     {
-        Layout layout = load(ring(LOC_A, LOC_B, null));
+        Layout layout = ring(LOC_A, LOC_B, null);
 
         // B is where A wants to go, and it is held back by D - where nobody is yet.
-        layout.getPoint("HS B").setBlockedBy(
-            java.util.Arrays.asList(layout.getPoint("HS D")));
-
-        assertEquals(layout.getPoint("HS B").getBlockedBy().size(), 1,
-            "the fixture did not take: with nothing watching HS B this tests nothing at all");
+        holdBack(layout, "HS B", "HS D");
 
         assign(layout, LOC_A, "HS B");
 
@@ -4514,25 +3950,6 @@ public class testHomeStaging
     // FR-001 written once, and the audit that grades it
 
     /**
-     * A square with everything about it optional, for the FR-001 tests.
-     *
-     * @param name the point name
-     * @param s88Offset the sensor offset from S88_BASE, or null for no feedback
-     * @param block the shared-square identity, or null for a single Point
-     * @param station whether a train may be sent there
-     * @param loc the locomotive standing on it, or null
-     * @return the point's JSON, in single quotes for json()
-     */
-    private static String square(String name, Integer s88Offset, String block, boolean station,
-        String loc)
-    {
-        return "{'name': '" + name + "', 'station': " + station
-            + (s88Offset == null ? "" : ", 's88': " + (S88_BASE + s88Offset))
-            + (block == null ? "" : ", 'block': '" + block + "'")
-            + (loc == null ? "" : ", 'loc': {'name': '" + loc + "'}") + "}";
-    }
-
-    /**
      * Two locomotives cannot be homed on two copies of one square, whichever door they arrive by: `claimHome` refuses a
      * square another home occupies, and so does the ASSIGNMENT loop (`parseAuto` writes a home straight onto the
      * Point).  Fixture: one square as two copies sharing a block, a different locomotive named home of each.
@@ -4542,7 +3959,7 @@ public class testHomeStaging
     @Test
     public void testTwoHomesOnOneSquareDoNotBothSurviveTheLoader() throws Exception
     {
-        Layout layout = load(twoHomesOnOneSquare());
+        Layout layout = twoHomesOnOneSquare();
 
         // The fixture really is one square in two copies, or there is nothing to refuse.
         assertTrue(layout.getPoint("HS W1").isSamePlaceAs(layout.getPoint("HS W2")),
@@ -4578,26 +3995,16 @@ public class testHomeStaging
             + "ignores");
     }
 
-    /**
-     * One square emitted as two copies, with a different locomotive homed on each.
-     *
-     * @return the graph JSON
-     */
-    private static String twoHomesOnOneSquare()
+    /** One square emitted as two copies, with a different locomotive homed on each. */
+    private static Layout twoHomesOnOneSquare()
     {
-        return json("{'points': ["
-            + station("HS A", 0, LOC_A) + ","
-            + station("HS B", 1, LOC_B) + ","
-            // ONE SENSOR AND ONE BLOCK, which is what makes them two copies of one platform rather
-            // than two platforms.  Both are stations, because the state being refused is two homes on
-            // one place a train may stop.
-            + "{'name': 'HS W1', 'station': true, 's88': " + (S88_BASE + 2)
-            + ", 'block': 'W', 'home': '" + LOC_A + "'},"
-            + "{'name': 'HS W2', 'station': true, 's88': " + (S88_BASE + 2)
-            + ", 'block': 'W', 'home': '" + LOC_B + "'}"
-            + "],'edges': ["
-            + twoWay("HS A", "HS B", "HS A", "HS W1", "HS B", "HS W2")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
+        return railway(points(station("HS A", 0, LOC_A), station("HS B", 1, LOC_B),
+                // ONE SENSOR AND ONE BLOCK, which is what makes them two copies of one platform rather
+                // than two platforms.  Both are stations, because the state being refused is two homes on
+                // one place a train may stop.
+                station("HS W1", 2, null, "'block': 'W'", "'home': '" + LOC_A + "'"),
+                station("HS W2", 2, null, "'block': 'W'", "'home': '" + LOC_B + "'")),
+            twoWay("HS A", "HS B", "HS A", "HS W1", "HS B", "HS W2"));
     }
 
     /**
@@ -4610,144 +4017,93 @@ public class testHomeStaging
     @Test
     public void testALongerApproachIsStillTriedWhenTheShortOneHasNoRoom() throws Exception
     {
-        Layout layout = load(twoWaysToOneBerth());
+        Layout layout = twoWaysToOneBerth();
 
         Locomotive loc = loc(LOC_A);
 
-        Integer lengthWas = loc.getTrainLength();
-        boolean reversibleWas = loc.isReversible();
+        loc.setTrainLength(8);
 
-        try
+        // Reversible, so mustBackIn does not refuse the terminus for its own reasons and leave
+        // this test passing for something other than room.
+        loc.setReversible(true);
+
+        assertTrue(layout.getPoint("HS D").isTerminus(),
+            "precondition: HS D must be a terminus, or the room rule never applies");
+
+        // The two approaches, and their measurements - a control for the fixture itself.
+        assertEquals(layout.getEdge("HS A", "HS D").getLength(), 5,
+            "precondition: the short way in must be too short for an eight-unit train");
+
+        assertEquals(layout.getEdge("HS B", "HS D").getLength(), 5,
+            "precondition: the long way's last leg");
+
+        assertEquals(layout.getEdge("HS A", "HS B").getLength(), 5,
+            "precondition: the long way's first leg - five and five is room for eight");
+
+        // TWENTY TIMES, though NOT because of the shuffle: the search's queue is FIFO and both ways into HS D leave
+        // the origin, so the direct one is recorded first whatever order the shuffle gives and the long way is
+        // pruned as dominated every time.  The repetition is kept because a guard that catches a regression only
+        // sometimes reads as protection.
+        int refused = 0;
+
+        HomeStaging.Outcome last = null;
+
+        for (int attempt = 0; attempt < 20; attempt++)
         {
-            loc.setTrainLength(8);
+            HomeStaging.Plan plan = layout.planReturnToHome();
 
-            // Reversible, so mustBackIn does not refuse the terminus for its own reasons and leave
-            // this test passing for something other than room.
-            loc.setReversible(true);
-
-            assertTrue(layout.getPoint("HS D").isTerminus(),
-                "precondition: HS D must be a terminus, or the room rule never applies");
-
-            // The two approaches, and their measurements - a control for the fixture itself.
-            assertEquals(layout.getEdge("HS A", "HS D").getLength(), 5,
-                "precondition: the short way in must be too short for an eight-unit train");
-
-            assertEquals(layout.getEdge("HS B", "HS D").getLength(), 5,
-                "precondition: the long way's last leg");
-
-            assertEquals(layout.getEdge("HS A", "HS B").getLength(), 5,
-                "precondition: the long way's first leg - five and five is room for eight");
-
-            // TWENTY TIMES, though NOT because of the shuffle: the search's queue is FIFO and both ways into HS D leave
-            // the origin, so the direct one is recorded first whatever order the shuffle gives and the long way is
-            // pruned as dominated every time.  The repetition is kept because a guard that catches a regression only
-            // sometimes reads as protection.
-            int refused = 0;
-
-            HomeStaging.Outcome last = null;
-
-            for (int attempt = 0; attempt < 20; attempt++)
+            if (!plan.isPossible())
             {
-                HomeStaging.Plan plan = layout.planReturnToHome();
-
-                if (!plan.isPossible())
-                {
-                    refused++;
-                    last = plan.getOutcome();
-                }
+                refused++;
+                last = plan.getOutcome();
             }
-
-            assertEquals(refused, 0,
-                "the planner gave up on a berth it can reach with room to spare, in " + refused
-                + " of 20 attempts (last outcome " + last + ").  The short way in is five units and "
-                + "the train is eight, so that approach is rightly refused - but the way round "
-                + "through HS B is ten, and the rule's own comment says another route may be longer.  "
-                + "It never got to try one: the refused arrival was already recorded as seen, and the "
-                + "longer route was then pruned as dominated before its room was ever measured");
-
-            // AND THE CONTROL: "a plan was found" is also what happens with the room rule deleted altogether (the short
-            // way is then acceptable).  So the pair is the test: a train that fits the LONG approach gets home, and one
-            // that fits NEITHER (twenty units) does not.
-            loc.setTrainLength(20);
-
-            assertFalse(layout.planReturnToHome().isPossible(),
-                "control: a train too long for either way into the berth was still given a plan, so "
-                + "the room rule is not being applied at all and the assertion above is satisfied by "
-                + "its absence.  Outcome: " + layout.planReturnToHome().getOutcome());
         }
-        finally
-        {
-            loc.setTrainLength(lengthWas);
-            loc.setReversible(reversibleWas);
-        }
+
+        assertEquals(refused, 0,
+            "the planner gave up on a berth it can reach with room to spare, in " + refused
+            + " of 20 attempts (last outcome " + last + ").  The short way in is five units and "
+            + "the train is eight, so that approach is rightly refused - but the way round "
+            + "through HS B is ten, and the rule's own comment says another route may be longer.  "
+            + "It never got to try one: the refused arrival was already recorded as seen, and the "
+            + "longer route was then pruned as dominated before its room was ever measured");
+
+        // AND THE CONTROL: "a plan was found" is also what happens with the room rule deleted altogether (the short
+        // way is then acceptable).  So the pair is the test: a train that fits the LONG approach gets home, and one
+        // that fits NEITHER (twenty units) does not.
+        loc.setTrainLength(20);
+
+        assertFalse(layout.planReturnToHome().isPossible(),
+            "control: a train too long for either way into the berth was still given a plan, so "
+            + "the room rule is not being applied at all and the assertion above is satisfied by "
+            + "its absence.  Outcome: " + layout.planReturnToHome().getOutcome());
     }
 
-    /**
-     * A terminus with two ways in, one too short for the train and one long enough.
-     *
-     * @return the graph JSON
-     */
-    private static String twoWaysToOneBerth()
+    /** A terminus with two ways in, one too short for the train and one long enough. */
+    private static Layout twoWaysToOneBerth()
     {
-        return json("{'points': ["
-            + station("HS A", 0, LOC_A) + ","
-            // HS B IS NOT A STATION, which is what makes this fixture show anything: with a station there the A* stages
-            // the train and reaches HS D in two moves each long enough, and cannot see the pruning.  Here the only
-            // choice is between two SINGLE moves: five units direct, or ten by way of a square nobody can stop at.
-            + square("HS B", 1, null, false, null) + ","
-            + "{'name': 'HS D', 'station': true, 's88': " + (S88_BASE + 3)
-            + ", 'terminus': true, 'home': '" + LOC_A + "'}"
-            + "],'edges': ["
-            + "{'start': 'HS A', 'end': 'HS B', 'length': 5},"
-            + "{'start': 'HS B', 'end': 'HS A', 'length': 5},"
+        return railway(points(station("HS A", 0, LOC_A),
+                // HS B IS NOT A STATION, which is what makes this fixture show anything: with a station there the A* stages
+                // the train and reaches HS D in two moves each long enough, and cannot see the pruning.  Here the only
+                // choice is between two SINGLE moves: five units direct, or ten by way of a square nobody can stop at.
+                plain("HS B", 1, null),
+                station("HS D", 3, null, "'terminus': true", "'home': '" + LOC_A + "'")),
+            measured(5, "HS A", "HS B"),
             // NO THIRD STATION AT ALL.  With one, the A* stages the train there and the leg back out is long
             // enough on its own, so the choice between the two ways into HS D is never the thing being decided.
             // THE TWO WAYS IN.  Direct from HS A is five; round by HS B is ten.
-            + "{'start': 'HS A', 'end': 'HS D', 'length': 5},"
-            + "{'start': 'HS D', 'end': 'HS A', 'length': 5},"
-            + "{'start': 'HS B', 'end': 'HS D', 'length': 5},"
-            + "{'start': 'HS D', 'end': 'HS B', 'length': 5}"
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
+            measured(5, "HS A", "HS D", "HS B", "HS D"));
     }
 
     /**
      * HS A - HS P - HS B in a line, with a locomotive parked on the middle square.
      *
      * @param pIsAStation whether the middle square is a station, which is the only variable
-     * @return the graph JSON
      */
-    private static String nonStationOrigin(boolean pIsAStation)
+    private static Layout nonStationOrigin(boolean pIsAStation)
     {
-        return json("{'points': ["
-            + square("HS A", 0, null, true, null) + ","
-            + square("HS P", 1, null, pIsAStation, LOC_A) + ","
-            + square("HS B", 2, null, true, null)
-            + "],'edges': ["
-            + twoWay("HS A", "HS P", "HS P", "HS B")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
-    }
-
-    /**
-     * The block fixture with a HOME assigned to the second copy of the watched square; asserts the rewrite landed.
-     *
-     * @param homeAtW2 the locomotive named as the home
-     * @return the graph JSON
-     */
-    private static String blockAssigningItsWatchedSquare(String homeAtW2)
-    {
-        // Through json() on both sides, like ringAssigning: the fixture emits single quotes and
-        // json() converts them, so a raw fragment never matches what blockOfTwoWatching returns.
-        String raw = square("HS W2", null, "HSW", false, null);
-        String plain = json(raw);
-        String assigned = json(raw.substring(0, raw.length() - 1)
-            + ", 'home': '" + homeAtW2 + "'}");
-
-        String config = blockOfTwoWatching(null, null);
-
-        assertTrue(config.contains(plain),
-            "precondition: the block fixture must still emit HS W2 plainly");
-
-        return config.replace(plain, assigned);
+        return railway(points(station("HS A", 0, null), point("HS P", pIsAStation, 1, LOC_A),
+                station("HS B", 2, null)),
+            twoWay("HS A", "HS P", "HS P", "HS B"));
     }
 
     /**
@@ -4759,7 +4115,7 @@ public class testHomeStaging
     @Test
     public void testASecondLocomotiveDoesNotHomeOnTheOtherCopyOfAPlatform() throws Exception
     {
-        Layout layout = load(twoStationCopiesAndASiding());
+        Layout layout = twoStationCopiesAndASiding();
 
         Point p1 = layout.getPoint("HS P1");
         Point p2 = layout.getPoint("HS P2");
@@ -4803,7 +4159,7 @@ public class testHomeStaging
     @Test
     public void testNoSquareIsNoHome() throws Exception
     {
-        load(twoStationCopiesAndASiding());
+        twoStationCopiesAndASiding();
 
         assertEquals(HomeStaging.whyNotAHome(loc(LOC_A), null), "autolayout.errorHomeCannotRestHere",
             "asked about no square, the home check threw or accepted it");
@@ -4819,7 +4175,7 @@ public class testHomeStaging
     @Test
     public void testAHomeIsTheSquareAndNotOneOfItsDirections() throws Exception
     {
-        Layout layout = load(twoStationCopiesAndASiding());
+        Layout layout = twoStationCopiesAndASiding();
 
         Point p1 = layout.getPoint("HS P1");
         Point p2 = layout.getPoint("HS P2");
@@ -4838,34 +4194,22 @@ public class testHomeStaging
         assertEquals(p2.getHomeLoc(), loc(LOC_A),
             "the model refused to record a home on a split square");
 
-        final boolean wasReversible = loc(LOC_A).isReversible();
+        // 3. And usability is asked of the SQUARE.  A station's exclusion list is a property of one graph Point, so
+        // one copy can bar a locomotive the other welcomes; the home is the square, so what matters is whether it
+        // can stand on any copy.  Exclusions are used rather than a turning berth, since a terminus disqualifies
+        // nobody.
+        p2.setExcludedLocs(Collections.singleton(loc(LOC_A)));
 
-        try
-        {
-            // 3. And usability is asked of the SQUARE.  A station's exclusion list is a property of one graph Point, so
-            // one copy can bar a locomotive the other welcomes; the home is the square, so what matters is whether it
-            // can stand on any copy.  Exclusions are used rather than a turning berth, since a terminus disqualifies
-            // nobody.
-            p2.setExcludedLocs(new HashSet<Locomotive>(Arrays.asList((Locomotive) loc(LOC_A))));
+        assertTrue(HomeStaging.canBeHome(loc(LOC_A), p2),
+            "a home was refused because the copy carrying it bars this locomotive - while the "
+            + "other copy of the same platform welcomes it perfectly well");
 
-            assertTrue(HomeStaging.canBeHome(loc(LOC_A), p2),
-                "a home was refused because the copy carrying it bars this locomotive - while the "
-                + "other copy of the same platform welcomes it perfectly well");
+        // And the control: when EVERY copy bars it, the refusal is real.
+        p1.setExcludedLocs(Collections.singleton(loc(LOC_A)));
 
-            // And the control: when EVERY copy bars it, the refusal is real.
-            p1.setExcludedLocs(new HashSet<Locomotive>(Arrays.asList((Locomotive) loc(LOC_A))));
-
-            assertFalse(HomeStaging.canBeHome(loc(LOC_A), p2),
-                "a platform every copy of which bars this locomotive was offered to it anyway, so "
-                + "the square rule has stopped refusing anything");
-        }
-        finally
-        {
-            p1.setExcludedLocs(new HashSet<Locomotive>());
-            p2.setExcludedLocs(new HashSet<Locomotive>());
-            loc(LOC_A).setReversible(wasReversible);
-            layout.setHomeLocomotive("HS P2", null);
-        }
+        assertFalse(HomeStaging.canBeHome(loc(LOC_A), p2),
+            "a platform every copy of which bars this locomotive was offered to it anyway, so "
+            + "the square rule has stopped refusing anything");
     }
 
     /**
@@ -4880,7 +4224,7 @@ public class testHomeStaging
     @Test
     public void testThePlannerAgreesWithTheDoorThatAcceptedTheHome() throws Exception
     {
-        Layout layout = load(twoStationCopiesAndASiding());
+        Layout layout = twoStationCopiesAndASiding();
 
         Point barred = layout.getPoint("HS P2");
         Point open = layout.getPoint("HS P1");
@@ -4888,41 +4232,31 @@ public class testHomeStaging
         assertEquals(barred.getBlock(), open.getBlock(),
             "the fixture did not take: these must be two copies of one platform");
 
-        try
-        {
-            // The home is on the copy that bars this locomotive; the other copy welcomes it.
-            barred.setExcludedLocs(new HashSet<Locomotive>(Arrays.asList((Locomotive) loc(LOC_A))));
+        // The home is on the copy that bars this locomotive; the other copy welcomes it.
+        barred.setExcludedLocs(Collections.singleton(loc(LOC_A)));
 
-            layout.setHomeLocomotive("HS P2", LOC_A);
+        layout.setHomeLocomotive("HS P2", LOC_A);
 
-            assertTrue(layout.moveLocomotive(LOC_A, "HS Q", false),
-                "could not place the locomotive away from its home");
+        assertTrue(layout.moveLocomotive(LOC_A, "HS Q", false),
+            "could not place the locomotive away from its home");
 
-            assertNull(HomeStaging.whyNotAHome(loc(LOC_A), barred),
-                "precondition: the editor must accept this home, or the planner agreeing with it "
-                + "proves nothing");
+        assertNull(HomeStaging.whyNotAHome(loc(LOC_A), barred),
+            "precondition: the editor must accept this home, or the planner agreeing with it "
+            + "proves nothing");
 
-            // plan(), not triage(): triage is the cheap pre-check - already home, no homes, nothing
-            // placed - and the reachability scan that decides IMPOSSIBLE lives in plan().
-            assertEquals(HomeStaging.snapshot(layout).plan().getOutcome(), HomeStaging.Outcome.READY,
-                "Return Home called a home impossible that the application had just accepted. The "
-                + "home is the platform, and the locomotive is welcome on its other copy");
+        // plan(), not triage(): triage is the cheap pre-check - already home, no homes, nothing
+        // placed - and the reachability scan that decides IMPOSSIBLE lives in plan().
+        assertEquals(HomeStaging.snapshot(layout).plan().getOutcome(), HomeStaging.Outcome.READY,
+            "Return Home called a home impossible that the application had just accepted. The "
+            + "home is the platform, and the locomotive is welcome on its other copy");
 
-            // AND THE CONTROL: when every copy bars it, it really is impossible.
-            open.setExcludedLocs(new HashSet<Locomotive>(Arrays.asList((Locomotive) loc(LOC_A))));
+        // AND THE CONTROL: when every copy bars it, it really is impossible.
+        open.setExcludedLocs(Collections.singleton(loc(LOC_A)));
 
-            assertEquals(HomeStaging.snapshot(layout).plan().getOutcome(),
-                HomeStaging.Outcome.IMPOSSIBLE,
-                "a platform every copy of which bars this locomotive was accepted for it, so the "
-                + "rule has stopped refusing anything");
-        }
-        finally
-        {
-            open.setExcludedLocs(new HashSet<Locomotive>());
-            barred.setExcludedLocs(new HashSet<Locomotive>());
-            layout.setHomeLocomotive("HS P2", null);
-            layout.moveLocomotive(null, "HS Q", false);
-        }
+        assertEquals(HomeStaging.snapshot(layout).plan().getOutcome(),
+            HomeStaging.Outcome.IMPOSSIBLE,
+            "a platform every copy of which bars this locomotive was accepted for it, so the "
+            + "rule has stopped refusing anything");
     }
 
     /**
@@ -4935,43 +4269,35 @@ public class testHomeStaging
     @Test
     public void testOnePlatformHoldsOneHomeAcrossItsCopies() throws Exception
     {
-        Layout layout = load(twoStationCopiesAndASiding());
+        Layout layout = twoStationCopiesAndASiding();
 
         Point p1 = layout.getPoint("HS P1");
         Point p2 = layout.getPoint("HS P2");
 
         assertEquals(p1.getBlock(), p2.getBlock(), "the fixture did not take: one square, two copies");
 
-        try
+        layout.setHomeLocomotive("HS P1", LOC_A);
+
+        assertEquals(p1.getHomeLoc(), loc(LOC_A), "precondition: the first assignment did not take");
+
+        // A second locomotive named at the OTHER copy of the same platform.
+        layout.setHomeLocomotive("HS P2", LOC_B);
+
+        assertEquals(p2.getHomeLoc(), loc(LOC_B), "the second assignment did not take");
+
+        assertNull(p1.getHomeLoc(),
+            "two locomotives are homed on two copies of one platform - which is one piece of "
+            + "track, so no arrangement puts both of them home, and Return Home answers "
+            + "IMPOSSIBLE naming both from now on");
+
+        int here = 0;
+
+        for (Point at : layout.getHomeStations().values())
         {
-            layout.setHomeLocomotive("HS P1", LOC_A);
-
-            assertEquals(p1.getHomeLoc(), loc(LOC_A), "precondition: the first assignment did not take");
-
-            // A second locomotive named at the OTHER copy of the same platform.
-            layout.setHomeLocomotive("HS P2", LOC_B);
-
-            assertEquals(p2.getHomeLoc(), loc(LOC_B), "the second assignment did not take");
-
-            assertNull(p1.getHomeLoc(),
-                "two locomotives are homed on two copies of one platform - which is one piece of "
-                + "track, so no arrangement puts both of them home, and Return Home answers "
-                + "IMPOSSIBLE naming both from now on");
-
-            int here = 0;
-
-            for (Point at : layout.getHomeStations().values())
-            {
-                if (at.isSamePlaceAs(p1)) here++;
-            }
-
-            assertEquals(here, 1, "the platform is recorded as the home of more than one locomotive");
+            if (at.isSamePlaceAs(p1)) here++;
         }
-        finally
-        {
-            layout.setHomeLocomotive("HS P1", null);
-            layout.setHomeLocomotive("HS P2", null);
-        }
+
+        assertEquals(here, 1, "the platform is recorded as the home of more than one locomotive");
     }
 
     /**
@@ -4984,28 +4310,18 @@ public class testHomeStaging
     @Test
     public void testATerminusCanBeAHomeForATrainThatCannotReverse() throws Exception
     {
-        Layout layout = load(ring(LOC_A, null, null));
+        Layout layout = ring(LOC_A, null, null);
 
         Point d = layout.getPoint("HS D");
 
-        final boolean wasReversible = loc(LOC_A).isReversible();
+        loc(LOC_A).setReversible(false);
 
-        try
-        {
-            loc(LOC_A).setReversible(false);
+        d.setTerminus(true);
 
-            d.setTerminus(true);
-
-            assertNull(HomeStaging.whyNotAHome(loc(LOC_A), d),
-                "a parking berth was refused as a home to a train that cannot reverse. It backs in "
-                + "past a reversing point and leaves forwards - and on Adam's railway that refusal "
-                + "covered most of the places a train is actually parked");
-        }
-        finally
-        {
-            d.setTerminus(false);
-            loc(LOC_A).setReversible(wasReversible);
-        }
+        assertNull(HomeStaging.whyNotAHome(loc(LOC_A), d),
+            "a parking berth was refused as a home to a train that cannot reverse. It backs in "
+            + "past a reversing point and leaves forwards - and on Adam's railway that refusal "
+            + "covered most of the places a train is actually parked");
     }
 
     /**
@@ -5018,86 +4334,55 @@ public class testHomeStaging
     @Test
     public void testATrainThatCannotReverseHasToBackIntoItsHome() throws Exception
     {
-        Layout layout = load(straightToATerminus());
+        Layout layout = straightToATerminus();
 
         Point berth = layout.getPoint("HS T");
         Point middle = layout.getPoint("HS M");
 
         assertTrue(berth.isTerminus(), "the fixture did not take: the home must be a terminus");
 
-        final boolean wasReversible = loc(LOC_A).isReversible();
+        loc(LOC_A).setReversible(false);
 
-        try
-        {
-            loc(LOC_A).setReversible(false);
+        layout.setHomeLocomotive("HS T", LOC_A);
 
-            layout.setHomeLocomotive("HS T", LOC_A);
+        assertTrue(layout.moveLocomotive(LOC_A, "HS S", false),
+            "could not place the locomotive away from its home");
 
-            assertTrue(layout.moveLocomotive(LOC_A, "HS S", false),
-                "could not place the locomotive away from its home");
+        // NOTHING TURNS IT ROUND on the way, so it would have to back out of the berth to leave -
+        // which is what "cannot reverse" forbids.
+        assertFalse(middle.isReversing(), "the fixture did not take: nothing may reverse it yet");
 
-            // NOTHING TURNS IT ROUND on the way, so it would have to back out of the berth to leave -
-            // which is what "cannot reverse" forbids.
-            assertFalse(middle.isReversing(), "the fixture did not take: nothing may reverse it yet");
+        assertEquals(HomeStaging.snapshot(layout).plan().getOutcome(),
+            HomeStaging.Outcome.READY,
+            "a train that cannot reverse was refused a plan home to its terminus because nothing "
+            + "on the way turns it round.  Adam took that rule out on 2026-09-04: Return Home is "
+            + "manual operation, and manual operation may back a train into a terminus - his own "
+            + "ruling of 2026-09-01, which isPathClear has followed since");
 
-            assertEquals(HomeStaging.snapshot(layout).plan().getOutcome(),
-                HomeStaging.Outcome.READY,
-                "a train that cannot reverse was refused a plan home to its terminus because nothing "
-                + "on the way turns it round.  Adam took that rule out on 2026-09-04: Return Home is "
-                + "manual operation, and manual operation may back a train into a terminus - his own "
-                + "ruling of 2026-09-01, which isPathClear has followed since");
+        // The same railway, with a reversing point on the way: it made the difference once and no longer does.
+        middle.setReversing(true);
 
-            // The same railway, with a reversing point on the way: it made the difference once and no longer does.
-            middle.setReversing(true);
-
-            assertEquals(HomeStaging.snapshot(layout).plan().getOutcome(), HomeStaging.Outcome.READY,
-                "and with a reversing point on the way, as it always did");
-        }
-        finally
-        {
-            middle.setReversing(false);
-            loc(LOC_A).setReversible(wasReversible);
-            layout.setHomeLocomotive("HS T", null);
-            layout.moveLocomotive(null, "HS S", false);
-        }
+        assertEquals(HomeStaging.snapshot(layout).plan().getOutcome(), HomeStaging.Outcome.READY,
+            "and with a reversing point on the way, as it always did");
     }
 
-    /**
-     * A start, a square in the middle that can be made to reverse trains, and a terminus beyond it.
-     */
-    private static String straightToATerminus()
+    /** A start, a square in the middle that can be made to reverse trains, and a terminus beyond it. */
+    private static Layout straightToATerminus()
     {
-        return json("{'points': ["
-            + square("HS S", 7, null, true, null) + ","
-            + square("HS M", 8, null, true, null) + ","
-            + terminus("HS T", 9)
-            + "],'edges': ["
-            + twoWay("HS S", "HS M", "HS M", "HS T")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
-    }
-
-    /**
-     * A station square a train can only leave by reversing.
-     */
-    private static String terminus(String name, int s88Offset)
-    {
-        return "{'name': '" + name + "', 'station': true, 's88': " + (S88_BASE + s88Offset)
-            + ", 'terminus': true}";
+        return railway(points(station("HS S", 7, null), station("HS M", 8, null),
+                station("HS T", 9, null, "'terminus': true")),
+            twoWay("HS S", "HS M", "HS M", "HS T"));
     }
 
     /**
      * One platform drawn as two Points, and a siding to send a train to.  Both copies are stations carrying the same
      * sensor, which is what a split platform IS on the derived graph (`Point` refuses a destination with no feedback).
      */
-    private static String twoStationCopiesAndASiding()
+    private static Layout twoStationCopiesAndASiding()
     {
-        return json("{'points': ["
-            + square("HS P1", 5, "HSP", true, null) + ","
-            + square("HS P2", 5, "HSP", true, null) + ","
-            + square("HS Q", 6, null, true, null)
-            + "],'edges': ["
-            + twoWay("HS P1", "HS Q", "HS P2", "HS Q")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
+        return railway(points(station("HS P1", 5, null, "'block': 'HSP'"), station("HS P2", 5, null, "'block': 'HSP'"),
+                station("HS Q", 6, null)),
+            twoWay("HS P1", "HS Q", "HS P2", "HS Q"));
     }
 
     /**
@@ -5107,57 +4392,37 @@ public class testHomeStaging
      *
      * @param locOnW2 a locomotive on the second copy of the watched square, or null
      * @param locOnC the same locomotive on HS C instead - the control - or null
-     * @return the graph JSON
      */
-    private static String blockOfTwoWatching(String locOnW2, String locOnC)
+    private static Layout blockOfTwoWatching(String locOnW2, String locOnC, String... moreOnW2)
     {
-        return json("{'points': ["
-            + square("HS A", 0, null, true, LOC_A) + ","
-            + square("HS B", 1, null, true, null) + ","
-            + square("HS C", 2, null, true, locOnC) + ","
-            + square("HS W1", null, "HSW", false, null) + ","
-            + square("HS W2", null, "HSW", false, locOnW2)
-            + "],'edges': ["
-            + twoWay("HS A", "HS B", "HS B", "HS C", "HS W1", "HS W2")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
+        return railway(points(station("HS A", 0, LOC_A), station("HS B", 1, null),
+                station("HS C", 2, locOnC), plain("HS W1", null, null, "'block': 'HSW'"),
+                plain("HS W2", null, locOnW2, "'block': 'HSW'")),
+            twoWay("HS A", "HS B", "HS B", "HS C", "HS W1", "HS W2"));
     }
 
     /**
      * Two homes, a one-way hold, and an approach guard that shares a feedback with the other home: the counterexample
      * to the OB-085 impossibility proof.  No block anywhere, deliberately: "shares a sensor" versus "is the same block"
      * is the point of the fixture.
-     *
-     * @return the graph JSON
      */
-    private static String twoHomesAndAGuardSharingASensor()
+    private static Layout twoHomesAndAGuardSharingASensor()
     {
-        return json("{'points': ["
-            + square("HS A", 0, null, true, LOC_A) + ","
-            + square("HS B", 1, null, true, LOC_B) + ","
-            + square("HS C", 2, null, true, null) + ","
-            + square("HS D", 3, null, true, null) + ","
-            + square("HS W2", 2, null, false, null)
-            + "],'edges': ["
-            + twoWay("HS A", "HS B", "HS B", "HS C", "HS C", "HS D", "HS D", "HS A", "HS W2", "HS D")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
+        return railway(points(station("HS A", 0, LOC_A), station("HS B", 1, LOC_B),
+                station("HS C", 2, null), station("HS D", 3, null),
+                plain("HS W2", 2, null)),
+            twoWay("HS A", "HS B", "HS B", "HS C", "HS C", "HS D", "HS D", "HS A", "HS W2", "HS D"));
     }
 
     /**
      * HS A - HS B, with HS B watched by an EMPTY square and sharing its feedback with an occupied one: the narrowness
      * fixture for the audit's FR-001 exemption.
-     *
-     * @return the graph JSON
      */
-    private static String watchedSquareEmptyButTheSensorIsNot()
+    private static Layout watchedSquareEmptyButTheSensorIsNot()
     {
-        return json("{'points': ["
-            + square("HS A", 0, null, true, LOC_A) + ","
-            + square("HS B", 1, null, true, null) + ","
-            + square("HS X", 1, null, false, LOC_B) + ","
-            + square("HS W", 2, null, false, null)
-            + "],'edges': ["
-            + twoWay("HS A", "HS B", "HS X", "HS W")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}");
+        return railway(points(station("HS A", 0, LOC_A), station("HS B", 1, null),
+                plain("HS X", 1, LOC_B), plain("HS W", 2, null)),
+            twoWay("HS A", "HS B", "HS X", "HS W"));
     }
 
     /**
@@ -5169,9 +4434,9 @@ public class testHomeStaging
     @Test
     public void testTheParityAuditStillReportsADivergenceOnAWatchedStation() throws Exception
     {
-        Layout layout = load(watchedSquareEmptyButTheSensorIsNot());
+        Layout layout = watchedSquareEmptyButTheSensorIsNot();
 
-        layout.getPoint("HS B").setBlockedBy(Arrays.asList(layout.getPoint("HS W")));
+        holdBack(layout, "HS B", "HS W");
 
         assertEquals(layout.getPoint("HS B").getBlockedBy().size(), 1,
             "the fixture did not take: without a blockedBy list the two exemption shapes behave "
@@ -5202,13 +4467,10 @@ public class testHomeStaging
     @Test
     public void testTheParityAuditIsSilentAboutAStationHeldBackByAnOccupiedSquare() throws Exception
     {
-        Layout layout = load(ring(LOC_A, LOC_B, null));
+        Layout layout = ring(LOC_A, LOC_B, null);
 
         // HS C is held back while HS B is occupied - and HS B is where LOC_B is standing
-        layout.getPoint("HS C").setBlockedBy(Arrays.asList(layout.getPoint("HS B")));
-
-        assertEquals(layout.getPoint("HS C").getBlockedBy().size(), 1,
-            "the fixture did not take: with nothing watching HS C this tests nothing at all");
+        holdBack(layout, "HS C", "HS B");
 
         assertEquals(layout.getPoint("HS B").getCurrentLocomotive(), loc(LOC_B),
             "precondition: somebody has to be standing on the watched square");
@@ -5232,13 +4494,10 @@ public class testHomeStaging
     @Test
     public void testAStationHeldBackByTheTrainThatIsLeavingItIsStillReachable() throws Exception
     {
-        Layout layout = load(ringWith(new String[]{null, null, null, LOC_A},
-                                      new String[]{null, null, null, null}));
+        Layout layout = ringOf(station("HS A", 0, null), station("HS B", 1, null),
+            station("HS C", 2, null), station("HS D", 3, LOC_A));
 
-        layout.getPoint("HS A").setBlockedBy(Arrays.asList(layout.getPoint("HS D")));
-
-        assertEquals(layout.getPoint("HS A").getBlockedBy().size(), 1,
-            "the fixture did not take: with nothing watching HS A this tests nothing at all");
+        holdBack(layout, "HS A", "HS D");
 
         assertEquals(layout.getPoint("HS D").getCurrentLocomotive(), loc(LOC_A),
             "precondition: the arriving train must be the one standing on the watched square - that "
@@ -5267,12 +4526,9 @@ public class testHomeStaging
     @Test
     public void testAHomeHeldBackByAnOccupiedSquareIsNotStaged() throws Exception
     {
-        Layout layout = load(blockOfTwoWatching(LOC_B, null));
+        Layout layout = blockOfTwoWatching(LOC_B, null);
 
-        layout.getPoint("HS B").setBlockedBy(Arrays.asList(layout.getPoint("HS W1")));
-
-        assertEquals(layout.getPoint("HS B").getBlockedBy().size(), 1,
-            "the fixture did not take: with nothing watching HS B this tests nothing at all");
+        holdBack(layout, "HS B", "HS W1");
 
         assertEquals(layout.getPoint("HS W2").getCurrentLocomotive(), loc(LOC_B),
             "precondition: somebody else must be standing on the watched block, and be stuck there");
@@ -5291,7 +4547,7 @@ public class testHomeStaging
 
         // THE CONTROL: the same fixture with the RESTRICTION removed rather than the train, or the refusal above is
         // satisfied by a layout nothing can be staged on; lifting the occupant would take LOC_B off its own home.
-        layout.getPoint("HS B").setBlockedBy(new java.util.LinkedList<Point>());
+        nothingHoldsBack(layout, "HS B");
 
         HomeStaging.Plan freed = layout.planReturnToHome();
 
@@ -5314,13 +4570,13 @@ public class testHomeStaging
     @Test
     public void testAHomeBeyondAHeldBackSquareIsNotStagedThroughIt() throws Exception
     {
-        Layout layout = load(blockOfTwoWatching(LOC_B, null));
+        Layout layout = blockOfTwoWatching(LOC_B, null);
 
-        layout.getPoint("HS B").setBlockedBy(Arrays.asList(layout.getPoint("HS W1")));
+        holdBack(layout, "HS B", "HS W1");
 
         assign(layout, LOC_A, "HS C");
 
-        List<Edge> through = new java.util.LinkedList<>();
+        List<Edge> through = new LinkedList<>();
 
         through.add(layout.getEdge("HS A", "HS B"));
         through.add(layout.getEdge("HS B", "HS C"));
@@ -5333,7 +4589,7 @@ public class testHomeStaging
             + layout.planReturnToHome());
 
         // THE CONTROL: the restriction removed, the same arrangement is staged.
-        layout.getPoint("HS B").setBlockedBy(new java.util.LinkedList<Point>());
+        nothingHoldsBack(layout, "HS B");
 
         HomeStaging.Plan freed = layout.planReturnToHome();
 
@@ -5349,9 +4605,9 @@ public class testHomeStaging
     @Test
     public void testEveryTierRefusesAHeldBackArrival() throws Exception
     {
-        Layout layout = load(blockOfTwoWatching(LOC_B, null));
+        Layout layout = blockOfTwoWatching(LOC_B, null);
 
-        layout.getPoint("HS B").setBlockedBy(Arrays.asList(layout.getPoint("HS W1")));
+        holdBack(layout, "HS B", "HS W1");
 
         assertEquals(Point.heldBackBy(layout.getPoint("HS B"), loc(LOC_A)), layout.getPoint("HS W1"),
             "precondition: FR-001 holds HS B back, or there is nothing for the fence to decide");
@@ -5360,7 +4616,7 @@ public class testHomeStaging
 
         // THE PATH IS TAKEN FROM THE RAILWAY, not from a plan: since the ruling the planner refuses
         // this arrival too, so there is no staged move to read it out of - which is the point.
-        List<Edge> path = new java.util.LinkedList<>();
+        List<Edge> path = new LinkedList<>();
 
         path.add(layout.getEdge("HS A", "HS B"));
 
@@ -5368,39 +4624,28 @@ public class testHomeStaging
 
         // The two flags set the way executeTimetable sets them, by reflection: runLocomotives dispatches trains, and
         // what is under test is the flag rather than the dispatch.
-        Field running = Layout.class.getDeclaredField("running");
-        Field executing = Layout.class.getDeclaredField("timetableExecuting");
+        // STOPPED, which is what a hand dispatch looks like to this rule.
+        assertFalse(layout.isPathClear(path, loc(LOC_A), false),
+            "a hand-driven send was allowed into a station held back by an occupied square. Since"
+            + " 2026-09-10 there is no fence on this rule at all");
 
-        running.setAccessible(true);
-        executing.setAccessible(true);
+        // RUNNING UNDER A TIMETABLE, which is what a Return Home staging run looks like.
+        Reflect.set(Layout.class, layout, "running", true);
+        Reflect.set(Layout.class, layout, "timetableExecuting", true);
 
-        try
-        {
-            // STOPPED, which is what a hand dispatch looks like to this rule.
-            assertFalse(layout.isPathClear(path, loc(LOC_A), false),
-                "a hand-driven send was allowed into a station held back by an occupied square. Since"
-                + " 2026-09-10 there is no fence on this rule at all");
+        assertFalse(layout.isPathClear(path, loc(LOC_A), false),
+            "a staging run was allowed into a station held back by an occupied square, so the"
+            + " `isFullAutonomyRunning` fence is back - and the planner, which now refuses this"
+            + " arrival, would be the stricter half");
 
-            // RUNNING UNDER A TIMETABLE, which is what a Return Home staging run looks like.
-            running.setBoolean(layout, true);
-            executing.setBoolean(layout, true);
+        // AND FULL AUTONOMY, which is the tier that always refused it.
+        Reflect.set(Layout.class, layout, "timetableExecuting", false);
 
-            assertFalse(layout.isPathClear(path, loc(LOC_A), false),
-                "a staging run was allowed into a station held back by an occupied square, so the"
-                + " `isFullAutonomyRunning` fence is back - and the planner, which now refuses this"
-                + " arrival, would be the stricter half");
+        assertFalse(layout.isPathClear(path, loc(LOC_A), false),
+            "full autonomy allowed it, which no version of this rule has ever done");
 
-            // AND FULL AUTONOMY, which is the tier that always refused it.
-            executing.setBoolean(layout, false);
-
-            assertFalse(layout.isPathClear(path, loc(LOC_A), false),
-                "full autonomy allowed it, which no version of this rule has ever done");
-        }
-        finally
-        {
-            running.setBoolean(layout, false);
-            executing.setBoolean(layout, false);
-        }
+        Reflect.set(Layout.class, layout, "running", false);
+        Reflect.set(Layout.class, layout, "timetableExecuting", false);
 
         // AND THE CONTROL: with the watched block empty every tier allows it, so the three refusals
         // above are the restriction rather than a path that does not exist.
@@ -5423,7 +4668,7 @@ public class testHomeStaging
     @Test
     public void testALocomotiveHeldOnTwoPointsIsReportedRatherThanGuessedAt() throws Exception
     {
-        Layout layout = load(ring(LOC_A, null, null));
+        Layout layout = ring(LOC_A, null, null);
 
         assign(layout, LOC_A, "HS C");
 
@@ -5463,10 +4708,7 @@ public class testHomeStaging
     private static void reserveAsAFailedPathWould(Layout layout, String pointName, String locName)
         throws Exception
     {
-        Method reserve =
-            Reflect.method(org.traincontrol.automation.Point.class, "reserve", org.traincontrol.base.Locomotive.class);
-
-        reserve.invoke(layout.getPoint(pointName), loc(locName));
+        Reflect.call(Point.class, layout.getPoint(pointName), "reserve", loc(locName));
     }
 
     /**
@@ -5480,13 +4722,9 @@ public class testHomeStaging
     @Test
     public void testATrainIsNotPlannedIntoItsOwnDetectionSection() throws Exception
     {
-        Layout layout = load(json("{'points': ["
-            + square("HS A", 0, null, true, LOC_A) + ","
-            + square("HS B", 0, null, true, null) + ","
-            + square("HS C", 2, null, true, null)
-            + "],'edges': ["
-            + twoWay("HS A", "HS B", "HS B", "HS C")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}"));
+        Layout layout = railway(points(station("HS A", 0, LOC_A), station("HS B", 0, null),
+                station("HS C", 2, null)),
+            twoWay("HS A", "HS B", "HS B", "HS C"));
 
         assertEquals(layout.getPoint("HS B").getS88(), layout.getPoint("HS A").getS88(),
             "precondition: HS A and HS B are one detection section, which is the whole case");
@@ -5500,31 +4738,21 @@ public class testHomeStaging
         assertTrue(model.setFeedbackState(sensor, true),
             "precondition: the feedback has to exist, or nothing below is testing anything");
 
-        try
-        {
-            assertTrue(layout.isFeedbackOccupied(sensor),
-                "precondition: the section the train is standing on reads occupied, which is what "
-                + "latching occupancy detection does and pulsed feedback does not");
+        assertTrue(layout.isFeedbackOccupied(sensor),
+            "precondition: the section the train is standing on reads occupied, which is what "
+            + "latching occupancy detection does and pulsed feedback does not");
 
-            // What the RUNTIME says, which is the half that does not move.
-            assertTrue(layout.getPossiblePaths(loc(LOC_A), true).isEmpty(),
-                "precondition: the runtime offers this train nowhere to go, because the only way out "
-                + "of HS A ends on a point reporting the sensor HS A is holding");
+        // What the RUNTIME says, which is the half that does not move.
+        assertTrue(layout.getPossiblePaths(loc(LOC_A), true).isEmpty(),
+            "precondition: the runtime offers this train nowhere to go, because the only way out "
+            + "of HS A ends on a point reporting the sensor HS A is holding");
 
-            HomeStaging.Plan plan = HomeStaging.snapshot(layout).plan();
+        HomeStaging.Plan plan = HomeStaging.snapshot(layout).plan();
 
-            assertNotEquals(plan.getOutcome(), HomeStaging.Outcome.READY,
-                "the planner readied a move the runtime has just refused, so the run would start, "
-                + "retry every two seconds and be abandoned: " + plan);
-        }
-        finally
-        {
-            // The model is shared by every test in this class, and a sensor left set is a fault that
-            // would surface somewhere else entirely.
-            model.setFeedbackState(sensor, false);
-        }
+        assertNotEquals(plan.getOutcome(), HomeStaging.Outcome.READY,
+            "the planner readied a move the runtime has just refused, so the run would start, "
+            + "retry every two seconds and be abandoned: " + plan);
     }
-
 
     /**
      * The record of where the railway turned a train follows a rename and goes when the train does:
@@ -5534,12 +4762,10 @@ public class testHomeStaging
     @Test
     public void testTheTurnRecordFollowsARenameAndGoesWithADelete() throws Exception
     {
-        Layout layout = load(ring(LOC_A, null, null));
-
-        java.lang.reflect.Field record = Reflect.field(Layout.class, "reversedOnArrival");
+        Layout layout = ring(LOC_A, null, null);
 
         @SuppressWarnings("unchecked")
-        java.util.Map<String, String> turns = (java.util.Map<String, String>) record.get(layout);
+        Map<String, String> turns = (Map<String, String>) Reflect.get(Layout.class, layout, "reversedOnArrival");
 
         turns.put(LOC_A, "HS A");
 
@@ -5575,14 +4801,8 @@ public class testHomeStaging
     @Test
     public void testANegativeMaximumStopsTheConfigurationLoading() throws Exception
     {
-        String config = ring(LOC_A, null, null);
-
-        String plain = json(station("HS B", 1, null));
-        String limited = json(station("HS B", 1, null).replace("}", ", 'maxTrainLength': -3}"));
-
-        assertTrue(config.contains(plain), "precondition: the ring fixture no longer emits HS B plainly");
-
-        model.parseAuto(config.replace(plain, limited));
+        model.parseAuto(ringText(station("HS A", 0, LOC_A), station("HS B", 1, null, "'maxTrainLength': -3"),
+            station("HS C", 2, null), station("HS D", 3, null)));
 
         Layout built = model.getAutoLayout();
 
@@ -5599,12 +4819,8 @@ public class testHomeStaging
             "the configuration was refused, but not for the train length: " + why + ".  A refusal for"
             + " some other reason would hide the maximum loading perfectly well");
 
-        // AND THE CONTROL: the same railway without the negative loads.
-        model.parseAuto(config);
-
-        assertTrue(model.getAutoLayout().isValid(),
-            "the plain fixture does not load either, so the claim above is about the fixture and not the maximum: "
-            + Layout.getLastError());
+        // AND THE CONTROL: the same railway without the negative loads, or this throws.
+        ring(LOC_A, null, null);
     }
 
     /**
@@ -5617,12 +4833,9 @@ public class testHomeStaging
     @Test
     public void testATrainThatCannotLeaveWhereItStandsIsNamed() throws Exception
     {
-        Layout layout = load(json("{'points': ["
-            + "{'name': 'HS A', 'station': true, 's88': " + S88_BASE + ", 'maxTrainLength': 9},"
-            + "{'name': 'HS T', 'station': true, 's88': " + (S88_BASE + 1) + ", 'loc': {'name': '" + LOC_A + "'}},"
-            + "{'name': 'HS U', 'station': true, 's88': " + (S88_BASE + 2) + ", 'terminus': true, 'maxTrainLength': 2}"
-            + "],'edges': [" + edge("HS T", "HS U") + "," + edge("HS U", "HS A")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}"));
+        Layout layout = railway(points(station("HS A", 0, null, "'maxTrainLength': 9"), station("HS T", 1, LOC_A),
+                station("HS U", 2, null, "'terminus': true", "'maxTrainLength': 2")),
+            edge("HS T", "HS U"), edge("HS U", "HS A"));
 
         assertTrue(layout.getPoint("HS U").isTerminus(), "precondition: HS U is not a terminus");
         assertEquals((int) layout.getPoint("HS U").getMaxTrainLength(), 2, "precondition: HS U does not take 2");
@@ -5631,40 +4844,31 @@ public class testHomeStaging
 
         MarklinLocomotive train = loc(LOC_A);
 
-        boolean[] wasReversible = setReversible(true, LOC_A);
-        Integer wasLength = train.getTrainLength();
+        setReversible(true, LOC_A);
 
-        try
-        {
-            train.setTrainLength(4);
+        train.setTrainLength(4);
 
-            HomeStaging.Plan plan = HomeStaging.snapshot(layout).plan();
+        HomeStaging.Plan plan = HomeStaging.snapshot(layout).plan();
 
-            assertEquals(plan.getOutcome(), HomeStaging.Outcome.IMPOSSIBLE, "a train of 4 on HS T, whose only way out is"
-                + " a terminus that takes 2, can never leave - Return Home searched for it and answered that nothing was"
-                + " found, naming nobody (OB-325).  Got: " + plan.getOutcome());
+        assertEquals(plan.getOutcome(), HomeStaging.Outcome.IMPOSSIBLE, "a train of 4 on HS T, whose only way out is"
+            + " a terminus that takes 2, can never leave - Return Home searched for it and answered that nothing was"
+            + " found, naming nobody (OB-325).  Got: " + plan.getOutcome());
 
-            assertEquals(plan.getBlocked(), java.util.Collections.singletonList(train), "the train that cannot leave was"
-                + " not the one named");
+        assertEquals(plan.getBlocked(), Collections.singletonList(train), "the train that cannot leave was"
+            + " not the one named");
 
-            List<String> why = plan.getReasons().get(train);
+        List<String> why = plan.getReasons().get(train);
 
-            assertTrue(why != null && why.stream().anyMatch(s -> s.contains("HS T")), "the reason does not say where the"
-                + " train is stuck: " + why);
+        assertTrue(why != null && why.stream().anyMatch(s -> s.contains("HS T")), "the reason does not say where the"
+            + " train is stuck: " + why);
 
-            // THE CONTROL: a train of 2 fits HS U, turns there and goes home
-            train.setTrainLength(2);
+        // THE CONTROL: a train of 2 fits HS U, turns there and goes home
+        train.setTrainLength(2);
 
-            HomeStaging.Plan control = HomeStaging.snapshot(layout).plan();
+        HomeStaging.Plan control = HomeStaging.snapshot(layout).plan();
 
-            assertEquals(control.getOutcome(), HomeStaging.Outcome.READY, "a train of 2, which fits HS U, was not planned"
-                + " home - the scan refuses a train that can leave.  Got: " + control);
-        }
-        finally
-        {
-            train.setTrainLength(wasLength);
-            restoreReversible(wasReversible, LOC_A);
-        }
+        assertEquals(control.getOutcome(), HomeStaging.Outcome.READY, "a train of 2, which fits HS U, was not planned"
+            + " home - the scan refuses a train that can leave.  Got: " + control);
     }
 
     /**
@@ -5676,18 +4880,14 @@ public class testHomeStaging
     @Test
     public void testATrainHeldInOnlyByAnotherIsPlannedNotNamed() throws Exception
     {
-        Layout layout = load(json("{'points': ["
-            + station("HS X", 0, LOC_A) + ","
-            + station("HS U", 1, LOC_B) + ","
-            + station("HS H", 2, null) + ","
-            + station("HS Y", 3, null)
-            + "],'edges': [" + edge("HS X", "HS U") + "," + edge("HS U", "HS H") + "," + edge("HS U", "HS Y")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}"));
+        Layout layout = railway(points(station("HS X", 0, LOC_A), station("HS U", 1, LOC_B),
+                station("HS H", 2, null), station("HS Y", 3, null)),
+            edge("HS X", "HS U"), edge("HS U", "HS H"), edge("HS U", "HS Y"));
 
         assign(layout, LOC_A, "HS H");
         assign(layout, LOC_B, "HS Y");
 
-        assertEquals(locationOfLoc(layout, LOC_B), layout.getPoint("HS U"),
+        assertEquals(layout.getLocomotiveLocation(loc(LOC_B)), layout.getPoint("HS U"),
             "precondition: HS bravo is not standing in HS alpha's way");
 
         HomeStaging.Plan plan = HomeStaging.snapshot(layout).plan();
@@ -5711,40 +4911,30 @@ public class testHomeStaging
     @Test
     public void testASensorOnTheOnlyWayOutIsNotAProof() throws Exception
     {
-        Layout layout = load(json("{'points': ["
-            + "{'name': 'HS T', 'station': true, 's88': " + S88_BASE + ", 'loc': {'name': '" + LOC_A + "'}},"
-            + "{'name': 'HS M', 'station': false, 's88': " + (S88_BASE + 1) + "},"
-            + "{'name': 'HS H', 'station': true, 's88': " + (S88_BASE + 2) + "}"
-            + "],'edges': [" + edge("HS T", "HS M") + "," + edge("HS M", "HS H")
-            + "],'minDelay': 0,'maxDelay': 0,'defaultLocSpeed': 30}"));
+        Layout layout = railway(points(station("HS T", 0, LOC_A), plain("HS M", 1, null),
+                station("HS H", 2, null)),
+            edge("HS T", "HS M"), edge("HS M", "HS H"));
 
         assign(layout, LOC_A, "HS H");
 
         String sensor = layout.getPoint("HS M").getS88();
 
-        try
-        {
-            model.setFeedbackState(sensor, true);
+        model.setFeedbackState(sensor, true);
 
-            HomeStaging.Plan plan = HomeStaging.snapshot(layout).plan();
+        HomeStaging.Plan plan = HomeStaging.snapshot(layout).plan();
 
-            assertFalse(plan.getBlocked().contains(loc(LOC_A)), "a train held only by a sensor that reads occupied with"
-                + " nothing known on it was named as one that can never get home (" + plan.getOutcome() + ", "
-                + plan.getReasons() + ") - the sensor goes when somebody clears it (RSA58-C1)");
+        assertFalse(plan.getBlocked().contains(loc(LOC_A)), "a train held only by a sensor that reads occupied with"
+            + " nothing known on it was named as one that can never get home (" + plan.getOutcome() + ", "
+            + plan.getReasons() + ") - the sensor goes when somebody clears it (RSA58-C1)");
 
-            assertEquals(plan.getOutcome(), HomeStaging.Outcome.NO_PLAN_FOUND, "a train held only by an occupied sensor"
-                + " is answered as before round 93: nothing found, it may still be possible");
+        assertEquals(plan.getOutcome(), HomeStaging.Outcome.NO_PLAN_FOUND, "a train held only by an occupied sensor"
+            + " is answered as before round 93: nothing found, it may still be possible");
 
-            // THE CONTROL: the sensor clear, the one road home is open
-            model.setFeedbackState(sensor, false);
+        // THE CONTROL: the sensor clear, the one road home is open
+        model.setFeedbackState(sensor, false);
 
-            assertEquals(HomeStaging.snapshot(layout).plan().getOutcome(), HomeStaging.Outcome.READY,
-                "control: with the sensor clear the train still cannot be planned home, so the answer above is not the"
-                + " sensor's");
-        }
-        finally
-        {
-            model.setFeedbackState(sensor, false);
-        }
+        assertEquals(HomeStaging.snapshot(layout).plan().getOutcome(), HomeStaging.Outcome.READY,
+            "control: with the sensor clear the train still cannot be planned home, so the answer above is not the"
+            + " sensor's");
     }
 }
