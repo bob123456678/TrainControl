@@ -1085,7 +1085,8 @@ public class testMassAssignLengths
      * Whatever a page is called, Mass Assign Lengths asks for the same 13 pieces, of the same squares: a leg that crosses
      * pages never takes a square from a leg on one page (OB-684).
      *
-     * MUTATION: key the legs by page name, or let the ones crossing pages come first, and this fails.
+     * MUTATION: in `SetupLengths.legKey`, let the legs crossing pages come first, and this fails.  Keyed by page name in
+     * `byPageId` alone, it does not.
      */
     @Test
     public void testRenamingAPageChangesNoPiece() throws Exception

@@ -277,8 +277,8 @@ public class testTheSyncAsksAboutRenamedLocomotives
      * and the file as they were and no summary.  Retry while held says it again; Retry once it is let go renames, writes
      * the new name and ends in the summary.  A record a rename made elsewhere left unsaid is not said at the next Sync.
      *
-     * MUTATION: in `ManualSync.apply`, leave out the `setupTakesLocomotiveEdits` line; or, there, the `forgetUnrepaired()`
-     * call; each fails its own assertion.
+     * MUTATION: in `ManualSync.apply`, leave out the `setupTakesLocomotiveEdits` line, and this fails.  Without its
+     * `forgetUnrepaired()` alone it does not: the rename writes the setup, so the record left has nothing to say.
      */
     @Test(timeOut = 240000)
     public void testARenameTheHeldSetupCannotTakeRejectsTheSync() throws Exception
@@ -1947,8 +1947,8 @@ public class testTheSyncAsksAboutRenamedLocomotives
      * watchers: the station the locomotive stands at names it by the new name, its card in the list names it, and the
      * layout told what watches it that something changed.
      *
-     * MUTATION: in `ManualSync.renamed`, leave out `ui.updateVisiblePoints()`, `ui.repaintAutoLocList(false)` or
-     * `model.getAutoLayout().refreshUI()`; each fails its own assertion.
+     * MUTATION: in `LocomotiveActions.refreshAfterEdit`, leave out `repaintAutoLocList(false)` or `refreshUI()`; each
+     * fails its own assertion.  Without `updateVisiblePoints()` alone it does not: the caption has other ways to redraw.
      */
     @Test(timeOut = 300000)
     public void testARenameFromTheTableReachesTheDiagramAndTheAutonomyList() throws Exception
