@@ -2,6 +2,7 @@ package regression;
 
 import java.io.File;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -11,6 +12,8 @@ import java.util.regex.Matcher;
 import java.util.regex.Pattern;
 import static org.testng.Assert.assertTrue;
 import org.testng.annotations.Test;
+import support.DiskState;
+import support.SourceOf;
 
 /**
  * Every door from a user-interface class onto the railway's monitor is written down here (OB-192): `Layout`'s
@@ -31,19 +34,11 @@ import org.testng.annotations.Test;
 public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
 {
     /** The railway, whose monitor this is about. */
-    private static final File LAYOUT = new File("src/org/traincontrol/automation/Layout.java");
+    private static final String LAYOUT = "public class Layout\n";
 
-    /** Layout's lock code, whose `synchronized (owner)` blocks take the same monitor. */
-    private static final File PATH_LOCKS = new File("src/org/traincontrol/automation/PathLocks.java");
-
-    /** Layout's journey code, whose `synchronized (owner)` blocks take the same monitor. */
-    private static final File JOURNEYS = new File("src/org/traincontrol/automation/Journeys.java");
-
-    /** Layout's timetable run, whose `synchronized (owner)` blocks take the same monitor. */
-    private static final File TIMETABLE_RUN = new File("src/org/traincontrol/automation/TimetableRun.java");
-
-    /** Layout's run control, whose `synchronized (owner)` blocks take the same monitor. */
-    private static final File RUN_CONTROL = new File("src/org/traincontrol/automation/RunControl.java");
+    /** Its parts: locks, journeys, timetable run and run control, whose `synchronized (owner)` takes the same monitor. */
+    private static final String[] ITS_PARTS = {"public final class PathLocks\n", "public final class Journeys\n",
+        "public final class TimetableRun\n", "public final class RunControl\n"};
 
     /**
      * The packages that draw the application: `gui` is where the event thread lives, and `automationui` is included
@@ -51,8 +46,8 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
      */
     private static final String[] SURFACES =
     {
-        "src/org/traincontrol/gui",
-        "src/org/traincontrol/automationui"
+        "src/org/traincontrol/gui/",
+        "src/org/traincontrol/automationui/"
     };
 
     /**
@@ -236,20 +231,18 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
     }
 
     /** Each call from a user-interface class to a door onto the monitor, as {`File.java#member`, the line it is on}. */
-    private static List<String[]> callsOntoTheMonitor() throws Exception
+    private static List<String[]> callsOntoTheMonitor()
     {
-        Set<String> guarded = doorsOntoTheMonitor();
+        List<String> doors = new ArrayList<>();
+
+        for (String door : doorsOntoTheMonitor()) doors.add("\\.\\s*" + door + "\\s*\\(");
+        for (String built : CONSTRUCTED_ON_THE_MONITOR) doors.add("\\bnew\\s+" + built + "\\s*\\(");
 
         List<String[]> found = new ArrayList<>();
 
-        for (File source : surfaceSources())
+        for (Map.Entry<String, String> source : surfaceSources().entrySet())
         {
-            String code = withoutComments(read(source));
-
-            List<String> doors = new ArrayList<>();
-
-            for (String door : guarded) doors.add("\\.\\s*" + door + "\\s*\\(");
-            for (String built : CONSTRUCTED_ON_THE_MONITOR) doors.add("\\bnew\\s+" + built + "\\s*\\(");
+            String code = source.getValue();
 
             for (String door : doors)
             {
@@ -257,8 +250,8 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
 
                 while (calls.find())
                 {
-                    found.add(new String[] {source.getName() + "#" + memberAround(code, calls.start()),
-                        lineAround(code, calls.start())});
+                    found.add(new String[] {SourceOf.nameOf(source.getKey()) + "#"
+                        + SourceOf.memberAround(code, calls.start()), SourceOf.lineAround(code, calls.start())});
                 }
             }
         }
@@ -268,7 +261,7 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
 
     /** Every call from a user-interface class to a method that takes the railway's monitor is listed. */
     @Test
-    public void testEveryDoorOntoTheRailwaysMonitorIsWrittenDown() throws Exception
+    public void testEveryDoorOntoTheRailwaysMonitorIsWrittenDown()
     {
         List<String> unlisted = new ArrayList<>();
 
@@ -295,13 +288,13 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
      * since a scanner that silently matches nothing reports clean about everything.
      */
     @Test
-    public void testTheGuardCanStillFindTheSynchronizedMethods() throws Exception
+    public void testTheGuardCanStillFindTheSynchronizedMethods()
     {
         Set<String> guarded = doorsOntoTheMonitor();
 
         assertTrue(guarded.size() >= 20,
             "only " + guarded.size() + " methods that take the railway's monitor were found in "
-            + LAYOUT + ", where there were twenty-four when this was written.  The declarations are"
+            + "Layout, where there were twenty-four when this was written.  The declarations are"
             + " written some way this no longer reads, and a guard that finds nothing passes"
             + " everything: " + guarded);
 
@@ -344,7 +337,7 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
      * licenses whatever is written into that member next.
      */
     @Test
-    public void testEveryAllowanceIsStillADoor() throws Exception
+    public void testEveryAllowanceIsStillADoor()
     {
         Set<String> found = new LinkedHashSet<>();
 
@@ -376,7 +369,7 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
             + " monitor actually held.  This class is the census; that one is the proof, and neither"
             + " replaces the other");
 
-        String code = read(was);
+        String code = DiskState.text(was);
 
         assertTrue(!code.contains("testNothingOnTheEventThreadAsksWhetherAnythingIsAwayFromHome"),
             "the one-method tripwire is back beside this class.  It greps for `triageReturnToHome`"
@@ -390,197 +383,47 @@ public class testNothingOnTheEventThreadTakesTheRailwaysMonitor
      * The methods whose call takes the railway's monitor: the `synchronized` ones of `Layout`, read out of its source,
      * plus the handful that reach one.
      */
-    private static Set<String> doorsOntoTheMonitor() throws Exception
+    private static Set<String> doorsOntoTheMonitor()
     {
         Set<String> out = new LinkedHashSet<>();
 
-        assertTrue(LAYOUT.isFile(),
-            "run this from the project root - " + LAYOUT.getAbsolutePath() + " is not there");
-
-        String code = withoutComments(read(LAYOUT));
-
         // A DECLARATION, never a `synchronized (x)` block: the modifier may come before or after the access one, and a
         // return type and a name follow it, which a block's parenthesis cannot be.
-        Matcher declared = Pattern.compile(
+        Pattern declared = Pattern.compile(
             "(?m)^[ \\t]*(?:(?:public|private|protected|static|final|abstract)[ \\t]+)*"
             + "synchronized[ \\t]+(?:(?:public|private|protected|static|final)[ \\t]+)*"
-            + "[\\w<>\\[\\],\\.\\? \\t]+?[ \\t]+(\\w+)[ \\t]*\\(").matcher(code);
+            + "[\\w<>\\[\\],\\.\\? \\t]+?[ \\t]+(\\w+)[ \\t]*\\(");
 
-        while (declared.find()) out.add(declared.group(1));
+        for (Matcher own = declared.matcher(SourceOf.codeOf(LAYOUT)); own.find(); ) out.add(own.group(1));
 
-        for (String reaches : REACHES_THE_MONITOR) out.add(reaches);
+        out.addAll(Arrays.asList(REACHES_THE_MONITOR));
 
         // The members of Layout's parts that take the railway's monitor, as a block on `owner` or as a declaration.
-        for (File part : new File[] {PATH_LOCKS, JOURNEYS, TIMETABLE_RUN, RUN_CONTROL})
+        for (String part : ITS_PARTS)
         {
-            String locks = withoutComments(read(part));
+            String code = SourceOf.codeOf(part);
 
-            Matcher owned = Pattern.compile("synchronized\\s*\\(\\s*owner\\s*\\)").matcher(locks);
+            Matcher owned = Pattern.compile("synchronized\\s*\\(\\s*owner\\s*\\)").matcher(code);
 
-            while (owned.find()) out.add(memberAround(locks, owned.start()));
+            while (owned.find()) out.add(SourceOf.memberAround(code, owned.start()));
 
-            Matcher declaredThere = declared.pattern().matcher(locks);
-
-            while (declaredThere.find()) out.add(declaredThere.group(1));
+            for (Matcher own = declared.matcher(code); own.find(); ) out.add(own.group(1));
         }
 
         return out;
     }
 
-    /** Every source file of the packages that draw the application. */
-    private static List<File> surfaceSources() throws java.io.IOException
+    /** The code of each source file of the packages that draw the application, by its path. */
+    private static Map<String, String> surfaceSources()
     {
-        List<File> out = new ArrayList<>();
+        Map<String, String> out = new LinkedHashMap<>(SourceOf.code());
 
-        for (String where : SURFACES)
-        {
-            File folder = new File(where);
-
-            assertTrue(folder.isDirectory(),
-                "run this from the project root - " + folder.getAbsolutePath() + " is not there");
-
-            // Walked, not listed: gui has sub-packages.
-            try (java.util.stream.Stream<java.nio.file.Path> walked = java.nio.file.Files.walk(folder.toPath()))
-            {
-                walked.filter(path -> path.toString().endsWith(".java")).forEach(path -> out.add(path.toFile()));
-            }
-        }
+        out.keySet().removeIf(path -> Arrays.stream(SURFACES).noneMatch(path::startsWith));
 
         assertTrue(out.size() > 40,
             "only " + out.size() + " user interface sources were found, which is far fewer than this"
             + " application has - the folders above have moved and this is scanning almost nothing");
 
         return out;
-    }
-
-    /**
-     * The class member a position in the source is inside: members are declared at exactly four spaces of indent, so
-     * the nearest such line above a call is its member; anonymous classes and lambdas are stepped over.  A call in a
-     * field initializer is attributed to the member above it: wrong, and harmless, since the message quotes the line.
-     */
-    static String memberAround(String code, int at)
-    {
-        int from = code.lastIndexOf('\n', at) + 1;
-
-        while (true)
-        {
-            int to = code.indexOf('\n', from);
-
-            String line = code.substring(from, to < 0 ? code.length() : to);
-
-            String named = declaredName(line);
-
-            if (named != null) return named;
-
-            if (from == 0) return "?";
-
-            from = code.lastIndexOf('\n', from - 2) + 1;
-        }
-    }
-
-    /** The name a class-member declaration declares, or null where this line is not one. */
-    static String declaredName(String line)
-    {
-        if (line.length() < 6) return null;
-
-        if (!line.startsWith("    ") || line.charAt(4) == ' ' || line.charAt(4) == '}'
-            || line.charAt(4) == '{' || line.charAt(4) == '@') return null;
-
-        int open = line.indexOf('(');
-
-        if (open < 0) return null;
-
-        String head = line.substring(0, open);
-
-        // A field whose value is built by a call is not a member declaration for this purpose.
-        if (head.indexOf('=') >= 0) return null;
-
-        Matcher last = Pattern.compile("(\\w+)\\s*$").matcher(head);
-
-        if (!last.find()) return null;
-
-        String name = last.group(1);
-
-        // Never a control word: none of these can begin a member at class indent, and reading one as a
-        // member name would put a nonsense key in the allowlist.
-        for (String keyword : new String[]{ "if", "for", "while", "switch", "catch", "return", "new",
-            "synchronized", "else", "do" })
-        {
-            if (keyword.equals(name)) return null;
-        }
-
-        return name;
-    }
-
-    /** The line a call is on, for a message somebody can act on. */
-    static String lineAround(String code, int at)
-    {
-        int from = code.lastIndexOf('\n', at) + 1;
-
-        int to = code.indexOf('\n', at);
-
-        return code.substring(from, to < 0 ? code.length() : to).trim();
-    }
-
-    /** A file, as text. */
-    private static String read(File source) throws Exception
-    {
-        return new String(java.nio.file.Files.readAllBytes(source.toPath()), "UTF-8");
-    }
-
-    /**
-     * The same source with its comments taken out, since the javadoc of the methods this rule is about names
-     * the very methods scanned for here.
-     */
-    private static String withoutComments(String code)
-    {
-        StringBuilder out = new StringBuilder(code.length());
-
-        boolean block = false;
-        boolean line = false;
-        boolean quoted = false;
-
-        for (int at = 0; at < code.length(); at++)
-        {
-            char here = code.charAt(at);
-            char next = at + 1 < code.length() ? code.charAt(at + 1) : '\0';
-
-            if (block)
-            {
-                if (here == '\n') out.append(here);
-
-                if (here == '*' && next == '/') { block = false; at++; }
-
-                continue;
-            }
-
-            if (line)
-            {
-                if (here == '\n') { line = false; out.append(here); }
-
-                continue;
-            }
-
-            if (quoted)
-            {
-                if (here == '\\') { at++; continue; }
-
-                if (here == '"' || here == '\n') quoted = false;
-
-                if (here == '\n') out.append(here);
-
-                continue;
-            }
-
-            if (here == '/' && next == '*') { block = true; at++; continue; }
-
-            if (here == '/' && next == '/') { line = true; at++; continue; }
-
-            if (here == '"') { quoted = true; continue; }
-
-            out.append(here);
-        }
-
-        return out.toString();
     }
 }

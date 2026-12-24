@@ -7,6 +7,8 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomyCompanionStore;
@@ -153,9 +155,9 @@ public class testStoreCollectionsAreHandledEverywhere
      * registered builds and does nothing.
      */
     @Test
-    public void testEveryKeptCollectionIsRegistered() throws Exception
+    public void testEveryKeptCollectionIsRegistered()
     {
-        String body = withoutComments(bodyOf(source(), "kept"));
+        String body = bodyOf("kept");
 
         assertNotNull(body, "no kept() in the store - if the registry was renamed, rename it here "
             + "too, because this test is the only thing checking every collection is in it");
@@ -175,13 +177,13 @@ public class testStoreCollectionsAreHandledEverywhere
 
     /** And every site that lists the collections walks the registry. */
     @Test
-    public void testEverySiteWalksTheRegistry() throws Exception
+    public void testEverySiteWalksTheRegistry()
     {
         List<String> notWalking = new ArrayList<>();
 
         for (String site : REGISTRY_SITES)
         {
-            String body = withoutComments(bodyOf(source(), site));
+            String body = bodyOf(site);
 
             assertNotNull(body, "no site called " + site + " in the store - if it was renamed, rename "
                 + "it in REGISTRY_SITES too, because this test is the only thing checking it still "
@@ -198,15 +200,13 @@ public class testStoreCollectionsAreHandledEverywhere
 
     /** And every kept collection is named at the sites still written by hand. */
     @Test
-    public void testEveryKeptCollectionIsHandledAtEverySite() throws Exception
+    public void testEveryKeptCollectionIsHandledAtEverySite()
     {
-        String source = source();
-
         List<String> missing = new ArrayList<>();
 
         for (String site : SITES)
         {
-            String body = withoutComments(bodyOf(source, site));
+            String body = bodyOf(site);
 
             assertNotNull(body, "no site called " + site + " in the store - if it was renamed, rename "
                 + "it in SITES too, because this test is the only thing checking it covers everything");
@@ -230,10 +230,8 @@ public class testStoreCollectionsAreHandledEverywhere
 
     /** An exemption that is no longer needed is removed rather than left to rot. */
     @Test
-    public void testNoExemptionIsStale() throws Exception
+    public void testNoExemptionIsStale()
     {
-        String source = source();
-
         List<String> stale = new ArrayList<>();
 
         for (String key : EXEMPT.keySet())
@@ -241,7 +239,7 @@ public class testStoreCollectionsAreHandledEverywhere
             String site = key.substring(0, key.indexOf(':'));
             String kept = key.substring(key.indexOf(':') + 1);
 
-            String body = withoutComments(bodyOf(source, site));
+            String body = bodyOf(site);
 
             if (body != null && body.contains(kept)) stale.add(key);
         }
@@ -256,65 +254,46 @@ public class testStoreCollectionsAreHandledEverywhere
      * The store's source, or a failure that says so: a test that reads the source cannot pass by not finding it, and
      * the store is looked for by its declaration, wherever the file is.
      */
-    private String source() throws Exception
+    private static String source()
     {
-        return SourceOf.fileDeclaring("public class AutonomyCompanionStore\n");
+        return SourceOf.withoutComments(SourceOf.fileDeclaring("public class AutonomyCompanionStore\n"));
     }
 
-    private String withoutComments(String body)
+    /**
+     * The code of the longest method of the store by this name, or the initializer of the constant, or null when it has
+     * neither.
+     */
+    private static String bodyOf(String name)
     {
-        if (body == null) return null;
+        String source = source();
 
-        StringBuilder out = new StringBuilder();
-
-        boolean inLine = false, inBlock = false;
-
-        for (int i = 0; i < body.length(); i++)
-        {
-            char c = body.charAt(i);
-            char next = i + 1 < body.length() ? body.charAt(i + 1) : ' ';
-
-            if (inLine)
-            {
-                if (c == '\n') { inLine = false; out.append(c); }
-            }
-            else if (inBlock)
-            {
-                if (c == '*' && next == '/') { inBlock = false; i++; }
-            }
-            else if (c == '/' && next == '/') inLine = true;
-            else if (c == '/' && next == '*') inBlock = true;
-            else out.append(c);
-        }
-
-        return out.toString();
-    }
-
-    private String bodyOf(String source, String name)
-    {
         String longest = null;
 
         // Anchored on a DECLARATION (start of line, a modifier, then the name), so a call elsewhere is not mistaken for
         // the method; a package-private member (one a part of the store calls) is a type at member indent instead.
-        java.util.regex.Matcher m = java.util.regex.Pattern.compile(
+        Matcher m = Pattern.compile(
             "^(?:[ \t]*(?:private|public|protected)[^\n=;]*|    (?!return\\b)\\w[\\w<>\\[\\], ?.]*\\s)\\b" + name + "\\s*\\(",
-            java.util.regex.Pattern.MULTILINE).matcher(source);
+            Pattern.MULTILINE).matcher(source);
 
         // The LONGEST of them: several are overloaded and the short one is a two-line delegate, which would report
         // every collection missing.
         while (m.find())
         {
-            String body = braced(source, m.end() - 1);
+            int open = source.indexOf('{', m.end());
 
-            if (body != null && (longest == null || body.length() > longest.length())) longest = body;
+            if (open < 0) continue;
+
+            String body = source.substring(open, SourceOf.closing(source, open) + 1);
+
+            if (longest == null || body.length() > longest.length()) longest = body;
         }
 
         if (longest != null) return longest;
 
         // Not a method - a constant, whose "body" is its initializer up to the semicolon
-        java.util.regex.Matcher constant = java.util.regex.Pattern.compile(
+        Matcher constant = Pattern.compile(
             "^[ \t]*(?:private|public|protected)[^\n]*\\b" + name + "\\s*=",
-            java.util.regex.Pattern.MULTILINE).matcher(source);
+            Pattern.MULTILINE).matcher(source);
 
         if (!constant.find()) return null;
 
@@ -322,27 +301,4 @@ public class testStoreCollectionsAreHandledEverywhere
 
         return end < 0 ? null : source.substring(constant.start(), end + 1);
     }
-
-    /**
-     * The braced block starting at or after {@code from}.
-     */
-    private String braced(String source, int from)
-    {
-        int open = source.indexOf('{', from);
-
-        if (open < 0) return null;
-
-        int depth = 0;
-
-        for (int i = open; i < source.length(); i++)
-        {
-            char c = source.charAt(i);
-
-            if (c == '{') depth++;
-            else if (c == '}' && --depth == 0) return source.substring(open, i + 1);
-        }
-
-        return null;
-    }
-
 }
