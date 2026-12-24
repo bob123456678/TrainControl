@@ -492,6 +492,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where track stayed locked when a program deleted a locomotive during its trip.
             - Fixed a bug where the trains kept running when a program asked autonomy to stop while it was starting, or when you pressed `Gracefully Stop Autonomy` after a program had started it.
             - Fixed a bug where each log line was printed several times when a program closed and reopened the connection.
+            - Fixed a bug where `Return Home` blamed a blocked path when a program had made the autonomy setup invalid.
         - Central Station
             - Fixed a bug where autonomy could send a train into an occupied station, or start new trips too soon, when a CS3's network connection was lost during a run.
             - Fixed a bug where your layout was gone when you chose `Switch to Central Station Layout` in the `Layouts` menu and pressed `Close` on the `Sync failed` message.
@@ -527,6 +528,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where the first route was shown and saved when you edited a square whose route had been deleted in the track diagram editor.
             - Fixed a bug where the track diagram jumped to another page when you synced after adding or removing one.
             - Fixed a bug where files of the sample layout were added to an existing layout when you chose its folder for `Create New Layout...` in the `Layouts` menu.
+            - Fixed a bug where a layout could not be created, opened or saved when its folder or a page had a character such as % or # in its name.
             - Fixed a bug where you were asked again about changes you had discarded when you closed the track diagram editor while another page was opening.
             - Fixed a bug where track directions and station settings changed, and trains were taken off the railway, when you canceled or discarded an edit that moved track in the track diagram editor.
             - Fixed a bug where elements TrainControl does not know were saved one square off when you had undone a shift in the track diagram editor.
