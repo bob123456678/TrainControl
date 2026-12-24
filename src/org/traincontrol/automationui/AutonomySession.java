@@ -568,11 +568,12 @@ public class AutonomySession
      */
     public boolean turnTiles(Map<TileKey, Integer> turns)
     {
+        // Set where nothing is kept of them too: track joined otherwise may hold a train the railway could not (OB-720)
         turned.addAll(turns.keySet());
+        squaresMoved = true;
 
         if (!store.turnTiles(turns)) return false;
 
-        squaresMoved = true;
         edits().turnTheRailway(turns);
         touched();
 
