@@ -199,7 +199,7 @@ public class testTheKeyboardPages
      * Delete Page, from the page menu, takes away an empty page: the pages after it move up with their trains and
      * their names, the page number that was deleted now shows what followed it, and the new count is what is stored.
      *
-     * MUTATION: loop `at < going` instead of `at < count` where `LocomotiveKeyboardPages.deleteCurrentLocMappingPage` moves
+     * MUTATION: take `renumber(going, count)` out of `LocomotiveKeyboardPages.deleteCurrentLocMappingPage`, which moves
      * the names up, and the names stay on the wrong pages.
      */
     @Test
@@ -242,7 +242,7 @@ public class testTheKeyboardPages
      * A copied locomotive moves from the page it was copied on when an earlier page was deleted (OB-646): the key of
      * the page now numbered as that one was keeps its train.  Copied on the last page, the keys' menus still open.
      *
-     * MUTATION: in `TrainControlUI.removePage`, take out `this.copyTargetPage--`.
+     * MUTATION: in `TrainControlUI.movePage`, take out the line on `copyTargetPage`.
      */
     @Test
     public void testACopiedLocomotiveMovesFromItsOwnPageAfterADeletion() throws Exception
@@ -278,7 +278,7 @@ public class testTheKeyboardPages
      * Copied mappings are pasted from the page they were copied on when an earlier page was deleted, and the question
      * names that page (OB-646).  The deleted page's own mappings are let go; a locomotive copied there is still pasted.
      *
-     * MUTATION: in `LocomotiveKeyboardPages.deleteCurrentLocMappingPage`, take out the line on `pageToCopy`; in
+     * MUTATION: in `LocomotiveKeyboardPages.renumber`, take out the line on `pageToCopy`; in
      * `TrainControlUI.removePage`, call `clearCopyTarget()` where the page is the copied locomotive's.
      */
     @Test
@@ -350,8 +350,8 @@ public class testTheKeyboardPages
      * The chosen key keeps its page when an earlier one is deleted: the row over the name has the page's new number, and
      * the key is marked there (OB-646).  A key chosen on the last page, deleted, is chosen on the page shown in its place.
      *
-     * MUTATION: in `TrainControlUI.removePage`, take out `this.currentButtonlocMappingNumber--`, and the row names a page
-     * that is not there; take out `redisplayCurrentKey()`, and the last page's key shows no train.
+     * MUTATION: in `TrainControlUI.movePage`, take out the line on `currentButtonlocMappingNumber`, and the row names a
+     * page that is not there; in `removePage`, take out `redisplayCurrentKey()`, and the last page's key shows no train.
      */
     @Test
     public void testTheChosenKeyKeepsItsPageAfterADeletion() throws Exception
@@ -406,7 +406,7 @@ public class testTheKeyboardPages
     /**
      * Deleting the last page leaves the others as they were, shows the page that is last now, and Next is grayed on it.
      *
-     * MUTATION: `this.locMapping.remove(0)` in place of `remove(number - 1)` in `TrainControlUI.removePage`, and the
+     * MUTATION: `this.locMapping.remove(0)` in place of `remove(last - 1)` in `TrainControlUI.removePage`, and the
      * trains move up a page.
      */
     @Test
@@ -535,7 +535,7 @@ public class testTheKeyboardPages
      * in between leaves the keys already visited visited (OB-653).
      *
      * MUTATION: delete the second `this.lastResults.clear();` in `jumpToLocomotive`, and the search stops after one
-     * round; leave `lastResults` as it is in `removePage`, and it goes back to B.
+     * round; leave `lastResults` as it is in `movePage`, and it goes back to B.
      */
     @Test
     public void testAskingAgainVisitsEachKeyInTurn() throws Exception

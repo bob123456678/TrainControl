@@ -284,7 +284,7 @@ public class testLocMappingPagesAlone
      * Deleting the page showing takes its name and its tab, moves the later names up by one (a page with no name
      * leaves its successor's gap), and shows the page now in its place, or the last when it was the last.
      *
-     * MUTATION: in `LocomotiveKeyboardPages.deleteCurrentLocMappingPage`, loop `at < going` in place of `at < count`, and
+     * MUTATION: in `LocomotiveKeyboardPages.deleteCurrentLocMappingPage`, take out `renumber(going, count)`, and
      * the names stay on the wrong pages; or show page `going` in place of `Math.min(going, count - 1)`, and deleting
      * the last page shows one that is gone.
      */
@@ -581,6 +581,12 @@ public class testLocMappingPagesAlone
         public void removePage(int number)
         {
             this.pages.remove(number - 1);
+        }
+
+        @Override
+        public void movePage(int from, int to)
+        {
+            this.pages.add(to - 1, this.pages.remove(from - 1));
         }
 
         @Override

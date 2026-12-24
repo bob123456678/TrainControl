@@ -1054,28 +1054,39 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     @Override
     public void removePage(int number)
     {
-        this.locMapping.remove(number - 1);
-
+        // To the end, and off it
+        int last = this.numLocMappings;
+        movePage(number, last);
+        this.locMapping.remove(last - 1);
         this.numLocMappings--;
-
         getPrefs().putInt(LOC_MAPPING_PAGES_PREF, this.numLocMappings);
 
-        if (this.copyTargetPage == number) this.copyTargetPage = 0;
-        else if (this.copyTargetPage > number) this.copyTargetPage--;
-
-        if (this.currentButtonlocMappingNumber > Math.min(number, this.numLocMappings)) this.currentButtonlocMappingNumber--;
-
-        // The keys Quick Find has shown
-        this.lastResults = this.lastResults.stream().filter(key -> key.getPage() != number)
-            .map(key -> key.getPage() < number ? key : new LocomotiveButtonSlot(key.getPage() - 1, key.getButton()))
-            .collect(Collectors.toCollection(LinkedHashSet::new));
+        if (this.copyTargetPage == last) this.copyTargetPage = 0;
+        if (this.currentButtonlocMappingNumber == last) this.currentButtonlocMappingNumber = Math.min(number, last - 1);
+        this.lastResults.removeIf(key -> key.getPage() == last);
 
         // Once the page in its place is shown
-        SwingUtilities.invokeLater(() ->
-        {
-            redisplayCurrentKey();
-            repaintLoc();
-        });
+        SwingUtilities.invokeLater(this::redisplayCurrentKey);
+    }
+
+    /** Puts page `from` in place `to`; a copied locomotive, the chosen key and Quick Find's keys follow (FR-351). */
+    @Override
+    public void movePage(int from, int to)
+    {
+        this.locMapping.add(to - 1, this.locMapping.remove(from - 1));
+
+        this.copyTargetPage = LocomotiveKeyboardPages.numberAfter(this.copyTargetPage, from, to);
+        this.currentButtonlocMappingNumber =
+            LocomotiveKeyboardPages.numberAfter(this.currentButtonlocMappingNumber, from, to);
+        // The keys Quick Find has shown
+        this.lastResults = this.lastResults.stream().map(key -> new LocomotiveButtonSlot(
+            LocomotiveKeyboardPages.numberAfter(key.getPage(), from, to), key.getButton()))
+            .collect(Collectors.toCollection(LinkedHashSet::new));
+
+        if (this.selector != null) this.selector.refreshToolTips();
+        // The pictures again: one still loading was asked for under the old number and is dropped
+        repaintMappings(null, true);
+        SwingUtilities.invokeLater(this::repaintLoc);
     }
 
     /**
