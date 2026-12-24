@@ -287,9 +287,7 @@ public final class StandingTrains
         Map<Edge, Locomotive> covered, Map<String, Locomotive> places, Map<String, Integer> reach)
     {
         Point into = copyItCameInto(standing, arrivedFrom);
-
         walkTailFrom(into, loc, arrivedFrom, arrivedAlong, covered, places, reach);
-
         if (into != standing) walkTailFrom(standing, loc, arrivedFrom, arrivedAlong, covered, places, reach);
     }
 
@@ -297,15 +295,11 @@ public final class StandingTrains
     private Point copyItCameInto(Point standing, String side)
     {
         Point into = standing;
-
         for (Edge rail : owner.edges.values())
         {
             Point end = rail.getEnd();
-
             if (side == null || !end.isSamePlaceAs(standing) || !side.equalsIgnoreCase(entrySideOf(rail, end))) continue;
-
             if (end == standing) return standing;
-
             into = end;
         }
         return into;
@@ -316,9 +310,7 @@ public final class StandingTrains
         Map<Edge, Locomotive> covered, Map<String, Locomotive> places, Map<String, Integer> reach)
     {
         int remaining = loc.getTrainLength();
-
         final Point standingHere = standing;
-
         Point here = standing;
 
         Set<String> walked = new LinkedHashSet<>();
