@@ -455,6 +455,36 @@ public class testTheKeyboardPages
     }
 
     /**
+     * A picture that a sync changed shows on every key once the sync ends, not on the chosen key alone (OB-724).
+     *
+     * MUTATION: in `TrainControlUI.repaintMappings`, leave the picture out of what was drawn.
+     */
+    @Test
+    public void testASyncedPictureShowsOnEveryKey() throws Exception
+    {
+        File picture = pictureFile();
+        try
+        {
+            put(1, KeyEvent.VK_S, one);
+            put(1, KeyEvent.VK_D, more);
+            choose(KeyEvent.VK_S);
+            Components.waitForTheLocRender(ui);
+            Components.settle();
+            assertNull(Components.onTheEventThread(key(KeyEvent.VK_D)::getIcon), "precondition: D shows a picture");
+
+            // What the station's answer does to a locomotive held, then how Sync ends
+            more.setImageURL(picture.toURI().toString());
+            ui.doSync(null);
+            assertTrue(Components.waitFor(() -> key(KeyEvent.VK_D).getIcon() != null, WAIT), "D keeps the old picture");
+        }
+        finally
+        {
+            more.setImageURL(null);
+            picture.delete();
+        }
+    }
+
+    /**
      * Two locomotives whose names begin alike, on the same letter of two pages: turning the page shows the second one's
      * picture, here none, not the first one's (OB-707).
      *
