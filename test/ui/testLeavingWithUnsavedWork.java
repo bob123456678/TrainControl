@@ -1,35 +1,94 @@
 package ui;
 
+import java.awt.Component;
 import java.awt.event.KeyEvent;
+import java.awt.event.MouseEvent;
+import java.awt.event.WindowEvent;
+import java.awt.Rectangle;
+import java.awt.Window;
 import java.io.File;
+import java.lang.reflect.Method;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
 import java.util.ArrayList;
+import java.util.Arrays;
 import java.util.Collections;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CountDownLatch;
+import java.util.concurrent.TimeUnit;
+import java.util.function.Consumer;
 import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.logging.Handler;
+import java.util.logging.Logger;
 import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.Set;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import java.util.TreeMap;
+import java.util.TreeSet;
+import javax.swing.AbstractButton;
+import javax.swing.JButton;
+import javax.swing.JCheckBox;
+import javax.swing.JComponent;
+import javax.swing.JList;
+import javax.swing.JMenu;
 import javax.swing.JMenuItem;
+import javax.swing.JPopupMenu;
+import javax.swing.JSlider;
+import javax.swing.JTable;
 import javax.swing.SwingUtilities;
+import org.json.JSONArray;
+import org.json.JSONObject;
+import org.testng.annotations.AfterClass;
+import org.testng.annotations.DataProvider;
+import org.testng.annotations.Test;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotEquals;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.annotations.DataProvider;
-import org.testng.annotations.Test;
+import org.traincontrol.automation.Edge;
+import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.Point;
+import org.traincontrol.automation.TimetablePath;
 import org.traincontrol.automationui.AutonomyCompanionStore;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.RailwayFold;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.automationui.TileGraph;
+import org.traincontrol.base.Accessory;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
-import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.base.Locomotive;
+import org.traincontrol.base.RemoteDeviceCollection;
+import org.traincontrol.gui.app.UpdateFlow;
+import org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus;
 import org.traincontrol.gui.autonomy.AutonomyMenu;
+import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
-import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
+import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
+import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
+import org.traincontrol.util.SelfUpdate;
 import support.Answering;
 import support.Components;
+import support.DiskState;
+import support.EditedPages;
+import support.EditorWindow;
+import support.LayoutSandbox;
+import support.LogTap;
+import support.MainWindow;
+import support.NoExit;
 import support.Reflect;
+import support.SavedData;
+import support.Scenario;
+import support.SettingsWindow;
+import support.StandingTrain;
 
 /**
  * FR-295: leaving or closing with unsaved work.  A Discard or Save that cannot be written, Cancel on the exit question,
@@ -40,31 +99,54 @@ import support.Reflect;
  *
  * Each claim has a window of its own over a fresh sandboxed copy of the five-page test layout.
  */
-public class testLeavingWithUnsavedWork extends support.EditedPages
+public class testLeavingWithUnsavedWork extends EditedPages
 {
     private static final String MAIN = "1 - Main";
+    /** A train the live layout has standing at a station of its first page. */
+    private static final String TRAIN = "EN57-947";
 
     /** The saved data as found: the exits these claims make save the window and the locomotives. */
-    private static final support.SavedData FOUND = support.SavedData.take();
+    private static final SavedData FOUND = SavedData.take();
 
-    @org.testng.annotations.AfterClass(alwaysRun = true)
+    @AfterClass(alwaysRun = true)
     public static void putTheDataBack() throws Exception
     {
         FOUND.putBack();
     }
 
-    /** The answer to the switch question (Save, Discard or Cancel); every other dialog is read and closed. */
-    private static java.util.function.Function<String, Answering.Answer> pressing(String question, String button)
+    private static final String SAVE = "layout.ui.switchSave";
+    private static final String DISCARD = "layout.ui.switchDiscard";
+    private static final String CANCEL = "layout.ui.switchCancel";
+
+    /** What an editor with unsaved work asks on the way out. */
+    private static String theQuestion()
     {
-        return message -> message.contains(question) ? Answering.press(button) : null;
+        return I18n.t("layout.ui.confirmSwitchWithUnsavedWork");
+    }
+
+    /** Answers `theQuestion` by this button, `SAVE`, `DISCARD` or `CANCEL`; every other dialog is read and closed. */
+    private static Answering answering(String button)
+    {
+        return answering(theQuestion(), button);
+    }
+
+    private static Answering answering(String question, String button)
+    {
+        return Answering.start(message -> message.contains(question) ? Answering.press(I18n.t(button)) : null);
+    }
+
+    /** Reads and closes whatever is asked. */
+    private static Answering onlyListening()
+    {
+        return Answering.start(message -> null);
     }
 
     /** Changes a station's longest train in the setup, so the editor holds unsaved work; returns that square. */
-    private org.traincontrol.automationui.TileGraph.TileKey editTheSetup() throws Exception
+    private TileGraph.TileKey editTheSetup() throws Exception
     {
-        final org.traincontrol.automationui.AutonomySession session = ui.getAutonomySession();
+        final AutonomySession session = ui.getAutonomySession();
 
-        final org.traincontrol.automationui.TileGraph.TileKey edited = session.getReducer().getPoints().keySet().stream()
+        final TileGraph.TileKey edited = session.getReducer().getPoints().keySet().stream()
             .filter(tile -> session.getStore().isStation(tile)).findFirst().orElse(null);
 
         assertNotNull(edited, "precondition: no station in the setup");
@@ -74,7 +156,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         final int length = longestTrainFound == 7 ? 6 : 7;
 
         // And the running layout rebuilt, as a gesture does, or the exit's fold of the railway would undo the edit itself
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
             session.stations().setPointProperty(edited, "maxTrainLength", length);
 
@@ -88,10 +170,17 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         return edited;
     }
 
+    /** Another edit of the setup, left unsaved. */
+    private void editThePriority(TileKey station, int priority)
+    {
+        Components.onTheEventThread(() ->
+            ui.getAutonomySession().stations().setPointNumber(station, "priority", priority, 0));
+    }
+
     /** The station's longest train as the setup held it before `editTheSetup`. */
     private int longestTrainFound;
 
-    private int longestTrainAt(org.traincontrol.automationui.TileGraph.TileKey station)
+    private int longestTrainAt(TileGraph.TileKey station)
     {
         Object value = ui.getAutonomySession().stations().getPointProperty(station, "maxTrainLength");
 
@@ -121,7 +210,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
      */
     private List<String> theExitIsRefusedAfter(Watched editor, File file, String button) throws Exception
     {
-        try (Answering answering = Answering.start(pressing(I18n.t("layout.ui.confirmSwitchWithUnsavedWork"), button)))
+        try (Answering answering = answering(button))
         {
             assertFalse(maySettle(editor), "the exit went ahead although " + file.getName() + " could not be written");
 
@@ -138,21 +227,14 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         return Components.onTheEventThread(editor.window::maySettleBeforeExit);
     }
 
-    private static void callOnTheEditor(Watched editor, String method, Class<?>[] types, Object... args) throws Exception
+    /** The close box; the exit it ends in is refused by `exitingWith`'s guard. */
+    private void closeTheMainWindow()
     {
-        final java.lang.reflect.Method call = Reflect.method(LayoutEditor.class, method, types);
-
-        Components.onTheEventThread(() -> call.invoke(editor.window, args));
-    }
-
-    /** The close box, on the event thread; the exit it ends in is refused by `guard`. */
-    private void closeTheMainWindow() throws Exception
-    {
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
             try
             {
-                ui.dispatchEvent(new java.awt.event.WindowEvent(ui, java.awt.event.WindowEvent.WINDOW_CLOSING));
+                ui.dispatchEvent(new WindowEvent(ui, WindowEvent.WINDOW_CLOSING));
             }
             catch (RuntimeException refused)
             {
@@ -181,7 +263,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
 
         editTheSetup();
 
-        List<String> asked = theExitIsRefusedAfter(editor, refuseTheSetupFile(), I18n.t("layout.ui.switchDiscard"));
+        List<String> asked = theExitIsRefusedAfter(editor, refuseTheSetupFile(), DISCARD);
 
         assertEquals(asked.size(), 2, "the failed discard did not say so: " + asked);
 
@@ -201,11 +283,11 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     {
         Watched editor = editPage(MAIN, true);
 
-        org.traincontrol.automationui.TileGraph.TileKey station = editTheSetup();
+        TileGraph.TileKey station = editTheSetup();
 
         int edited = longestTrainAt(station);
 
-        List<String> asked = theExitIsRefusedAfter(editor, refuseTheSetupFile(), I18n.t("layout.ui.switchSave"));
+        List<String> asked = theExitIsRefusedAfter(editor, refuseTheSetupFile(), SAVE);
 
         assertEquals(asked.size(), 2, "the failed save did not say so: " + asked);
 
@@ -224,12 +306,11 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     {
         Watched editor = editPage(MAIN, true);
 
-        org.traincontrol.automationui.TileGraph.TileKey station = editTheSetup();
+        TileGraph.TileKey station = editTheSetup();
 
         int edited = longestTrainAt(station);
 
-        try (Answering answering = Answering.start(pressing(I18n.t("layout.ui.confirmSwitchWithUnsavedWork"),
-            I18n.t("layout.ui.switchCancel"))))
+        try (Answering answering = answering(CANCEL))
         {
             assertFalse(maySettle(editor), "Cancel did not cancel the exit");
 
@@ -257,10 +338,9 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
 
         File refused = refuseTheSetupFile();
 
-        try (Answering answering = Answering.start(pressing(I18n.t("autosetup.ui.confirmExitWithoutSaving"),
-            String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[0]))))
+        try (Answering answering = answering(I18n.t("autosetup.ui.confirmExitWithoutSaving"), "ui.yes"))
         {
-            callOnTheEditor(editor, "confirmExit", new Class<?>[0]);
+            EditorWindow.askToLeave(editor.window);
 
             assertEquals(answering.asked().size(), 2, "the failed discard did not say so: " + answering.asked());
 
@@ -288,7 +368,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
 
         assertTrue(pageFile(MAIN).setReadOnly(), "precondition: the page could not be made read-only");
 
-        List<String> asked = theExitIsRefusedAfter(editor, pageFile(MAIN), I18n.t("layout.ui.switchSave"));
+        List<String> asked = theExitIsRefusedAfter(editor, pageFile(MAIN), SAVE);
 
         assertEquals(asked.size(), 2, "the failed save did not say so: " + asked);
 
@@ -308,18 +388,18 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     {
         Watched editor = editPage(MAIN, false);
 
-        final org.traincontrol.automationui.AutonomySession session = ui.getAutonomySession();
+        final AutonomySession session = ui.getAutonomySession();
 
         String active = session.getStore().getActiveConfiguration();
 
         assertNotNull(active, "precondition: the setup has no active configuration");
 
-        try (Answering answering = Answering.start(message -> null))
+        try (Answering answering = onlyListening())
         {
             // The setup chosen away while the switch was on its way
             session.getStore().setActiveConfiguration(null);
 
-            callOnTheEditor(editor, "arriveAt", new Class<?>[] {String.class, boolean.class}, MAIN, true);
+            EditorWindow.arriveAt(editor.window, MAIN, true);
 
             assertTrue(answering.awaitAsked(1, 10000), "the switch to a missing setup said nothing");
 
@@ -347,9 +427,9 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     {
         Watched editor = editPage(MAIN, false);
 
-        try (Answering answering = Answering.start(message -> null))
+        try (Answering answering = onlyListening())
         {
-            SwingUtilities.invokeAndWait(() -> ui.openLayoutEditor(MAIN, false, null));
+            Components.run(() -> ui.openLayoutEditor(MAIN, false, null));
 
             Components.settle();
 
@@ -368,13 +448,13 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     @Test
     public void testEditWithItsButtonGrayGivesOneMessageAndOpensNothing() throws Exception
     {
-        final javax.swing.JButton edit = (javax.swing.JButton) Reflect.get(TrainControlUI.class, ui, "editLayoutButton");
+        final JButton edit = MainWindow.part(ui, "editLayoutButton");
 
-        SwingUtilities.invokeAndWait(() -> edit.setEnabled(false));
+        Components.run(() -> edit.setEnabled(false));
 
-        try (Answering answering = Answering.start(message -> null))
+        try (Answering answering = onlyListening())
         {
-            SwingUtilities.invokeAndWait(() -> ui.openLayoutEditor(MAIN, false, null));
+            Components.run(() -> ui.openLayoutEditor(MAIN, false, null));
 
             Components.settle();
 
@@ -385,23 +465,29 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         assertEquals(editors().size(), 0, "an editor opened from a gray button: " + titles());
     }
 
-    /** Runs `exit` under a guard that refuses and records System.exit; returns the guard. */
-    private support.NoExit exitingWith(java.util.concurrent.Callable<Void> exit) throws Exception
+    /** Closes TrainControl by its close box, the exit it ends in refused; the statuses it would have ended with. */
+    private List<Integer> closingTrainControl() throws Exception
     {
-        support.NoExit guard = new support.NoExit();
+        return exitingWith(this::closeTheMainWindow);
+    }
+
+    /** Runs `exit` with System.exit refused; the statuses it was called with. */
+    private static List<Integer> exitingWith(Components.Action exit) throws Exception
+    {
+        NoExit guard = new NoExit();
 
         System.setSecurityManager(guard);
 
         try
         {
-            exit.call();
+            exit.run();
         }
         finally
         {
             System.setSecurityManager(null);
         }
 
-        return guard;
+        return guard.exits();
     }
 
     /**
@@ -419,30 +505,14 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
 
         final File jar = new File(sandbox.getFolder(), "TrainControl.jar");
 
-        final org.traincontrol.util.SelfUpdate.HandOver handOver =
-            ((org.traincontrol.gui.app.UpdateFlow) Reflect.get(TrainControlUI.class, ui, "updateFlow")).updateHandOver;
+        final SelfUpdate.HandOver handOver =
+            MainWindow.<UpdateFlow>part(ui, "updateFlow").updateHandOver;
 
-        support.NoExit guard;
+        List<Integer> exits;
 
-        try (Answering answering = Answering.start(message -> null))
+        try (Answering answering = onlyListening())
         {
-            guard = exitingWith(() ->
-            {
-                handOver.exitWith(new org.traincontrol.util.SelfUpdate.Pending(jar, download, "9.9.9"),
-                    () ->
-                    {
-                        try
-                        {
-                            closeTheMainWindow();
-                        }
-                        catch (Exception e)
-                        {
-                            throw new IllegalStateException(e);
-                        }
-                    });
-
-                return null;
-            });
+            exits = exitingWith(() -> handOver.exitWith(new SelfUpdate.Pending(jar, download, "9.9.9"), this::closeTheMainWindow));
 
             assertEquals(answering.asked().size(), 1, "the refused update did not say so once: " + answering.asked());
 
@@ -452,10 +522,10 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         }
         finally
         {
-            org.traincontrol.util.SelfUpdate.releaseTheExitLockForTests();
+            SelfUpdate.releaseTheExitLockForTests();
         }
 
-        assertEquals(guard.exits(), Collections.emptyList(), "TrainControl closed although the updater did not start");
+        assertEquals(exits, Collections.emptyList(), "TrainControl closed although the updater did not start");
 
         editor.wasNeverClosed();
 
@@ -473,26 +543,20 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     {
         Watched editor = editPage(MAIN, false);
 
-        org.traincontrol.automationui.TileGraph.TileKey station = editTheSetup();
+        TileGraph.TileKey station = editTheSetup();
 
         turnASquare(editor);
 
         assertTrue(preEditNote().isFile(), "precondition: the open editor left no pre-edit note");
 
-        support.NoExit guard;
+        List<Integer> exits;
 
-        try (Answering answering = Answering.start(pressing(I18n.t("layout.ui.confirmSwitchWithUnsavedWork"),
-            I18n.t("layout.ui.switchDiscard"))))
+        try (Answering answering = answering(DISCARD))
         {
-            guard = exitingWith(() ->
-            {
-                closeTheMainWindow();
-
-                return null;
-            });
+            exits = closingTrainControl();
         }
 
-        assertEquals(guard.exits(), Collections.singletonList(0), "TrainControl did not close");
+        assertEquals(exits, Collections.singletonList(0), "TrainControl did not close");
 
         assertFalse(editor.window.isDisplayable(), "the editor was left open by the exit");
 
@@ -505,18 +569,18 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     private static List<String> choicesIn(Answering answering)
     {
         return answering.questions().stream().filter(question -> question.buttons.size() > 1)
-            .map(question -> question.message).collect(java.util.stream.Collectors.toList());
+            .map(question -> question.message).collect(Collectors.toList());
     }
 
     /** Picks another page in the editor's list and closes `closed` in the same breath, before that page arrives. */
-    private static void pickAPageAndClose(Watched editor, String page, java.awt.Window closed) throws Exception
+    private static void pickAPageAndClose(Watched editor, String page, Window closed) throws Exception
     {
-        final javax.swing.JList<?> pages = Components.find(editor.window, javax.swing.JList.class,
+        final JList<?> pages = Components.find(editor.window, JList.class,
             list -> list.getModel().getSize() > 0 && MAIN.equals(list.getModel().getElementAt(0)));
 
         assertNotNull(pages, "the editor has no page list");
 
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
             int row = 0;
 
@@ -524,14 +588,14 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
 
             java.awt.Point at = pages.indexToLocation(row);
 
-            pages.dispatchEvent(new java.awt.event.MouseEvent(pages, java.awt.event.MouseEvent.MOUSE_CLICKED,
-                System.currentTimeMillis(), 0, at.x + 2, at.y + 2, 1, false, java.awt.event.MouseEvent.BUTTON1));
+            pages.dispatchEvent(new MouseEvent(pages, MouseEvent.MOUSE_CLICKED,
+                System.currentTimeMillis(), 0, at.x + 2, at.y + 2, 1, false, MouseEvent.BUTTON1));
 
             assertTrue(editor.shows(MAIN), "precondition: the other page has arrived already");
 
             try
             {
-                closed.dispatchEvent(new java.awt.event.WindowEvent(closed, java.awt.event.WindowEvent.WINDOW_CLOSING));
+                closed.dispatchEvent(new WindowEvent(closed, WindowEvent.WINDOW_CLOSING));
             }
             catch (SecurityException refused)
             {
@@ -554,27 +618,26 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     {
         final String other = model.getLayoutList().stream().filter(page -> !MAIN.equals(page)).findFirst().get();
 
-        final List<String> once = Collections.singletonList(I18n.t("layout.ui.confirmSwitchWithUnsavedWork"));
+        final List<String> once = Collections.singletonList(theQuestion());
 
         Watched editor = editPage(MAIN, false);
 
         turnASquare(editor);
 
-        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("layout.ui.switchDiscard"))))
+        try (Answering answering = Answering.start(message -> Answering.press(I18n.t(DISCARD))))
         {
-            SwingUtilities.invokeAndWait(() -> editor.window.stepOutFor(() -> editor.window.arriveOn(null)));
+            Components.run(() -> editor.window.stepOutFor(() -> editor.window.arriveOn(null)));
 
             Components.settle();
 
             assertEquals(answering.asked().size(), 1, "precondition: the page action asked: " + answering.asked());
         }
 
-        assertTrue(Components.waitFor(() -> Boolean.FALSE.equals(Components.onTheEventThread(() ->
-            Reflect.get(LayoutEditor.class, editor.window, "changingPage"))), 15000), "the page did not come back");
+        assertTrue(Components.waitFor(() -> !EditorWindow.isSwitching(editor.window), 15000), "the page did not come back");
 
         turnASquare(editor);
 
-        try (Answering answering = Answering.start(pressing(once.get(0), I18n.t("layout.ui.switchCancel"))))
+        try (Answering answering = answering(CANCEL))
         {
             assertFalse(maySettle(editor), "the exit went ahead over a turn made after a page action that failed");
 
@@ -584,7 +647,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         editor.isAsItWas(MAIN);
 
         // The editor's close box: a second question would be another sentence, and is closed unanswered
-        try (Answering answering = Answering.start(pressing(once.get(0), I18n.t("layout.ui.switchDiscard"))))
+        try (Answering answering = answering(DISCARD))
         {
             pickAPageAndClose(editor, other, editor.window);
 
@@ -593,29 +656,24 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
 
         assertFalse(editor.window.isDisplayable(), "the editor did not close");
 
-        assertTrue(Components.waitFor(() -> Components.onTheEventThread(() ->
-            ((javax.swing.JButton) Reflect.get(TrainControlUI.class, ui, "editLayoutButton")).isEnabled()), 15000),
+        assertTrue(Components.waitFor(() -> Components.onTheEventThread(
+            MainWindow.<JButton>part(ui, "editLayoutButton")::isEnabled), 15000),
             "Edit did not come back after the close");
 
         Watched again = editPage(MAIN, false);
 
         turnASquare(again);
 
-        support.NoExit guard;
+        List<Integer> exits;
 
-        try (Answering answering = Answering.start(pressing(once.get(0), I18n.t("layout.ui.switchDiscard"))))
+        try (Answering answering = answering(DISCARD))
         {
-            guard = exitingWith(() ->
-            {
-                pickAPageAndClose(again, other, ui);
-
-                return null;
-            });
+            exits = exitingWith(() -> pickAPageAndClose(again, other, ui));
 
             assertEquals(choicesIn(answering), once, "closing TrainControl asked again about discarded work");
         }
 
-        assertEquals(guard.exits(), Collections.singletonList(0), "TrainControl did not close");
+        assertEquals(exits, Collections.singletonList(0), "TrainControl did not close");
     }
 
     /**
@@ -633,15 +691,15 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         final Object shown = pageList().getSelectedItem();
 
         // Folded once, so the setup's files are as a fold of this railway leaves them
-        SwingUtilities.invokeAndWait(ui::captureRunningLayout);
+        Components.run(ui::captureRunningLayout);
 
-        final java.util.Map<String, String> files = fingerprint();
+        final Map<String, String> files = fingerprint();
 
         assertNotNull(running, "precondition: no configuration is running");
 
         final List<String> inBetween = new ArrayList<>();
 
-        try (Answering answering = Answering.start(message -> null))
+        try (Answering answering = onlyListening())
         {
             closeWithTheSecondReadHeld(() -> inBetween.addAll(model.getLayoutList()));
 
@@ -672,7 +730,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     {
         final String reading = "autosetup.ui.errorDiagramRefreshing";
 
-        try (Answering answering = Answering.start(message -> null))
+        try (Answering answering = onlyListening())
         {
             closeWithTheSecondReadHeld(() ->
             {
@@ -680,7 +738,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
 
                 assertEquals(ui.whyAutonomyEditorCannotOpen(), reading, "the menus do not say the pages are being read");
 
-                SwingUtilities.invokeAndWait(() ->
+                Components.run(() ->
                 {
                     ui.openLayoutEditor(MAIN, false, null);
                     ui.openAutonomyEditor(null);
@@ -710,11 +768,11 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
 
         final Watched editor = editPage(MAIN, true);
 
-        final org.traincontrol.automationui.TileGraph.TileKey station = editTheSetup();
+        final TileGraph.TileKey station = editTheSetup();
 
         final int saved = longestTrainAt(station);
 
-        SwingUtilities.invokeAndWait(Reflect.press(LayoutEditor.class, editor.window, "saveButtonActionPerformed"));
+        Components.press(EditorWindow.saveButton(editor.window));
 
         assertTrue(Components.waitFor(() -> !editor.window.isDisplayable() && !ui.diagramRefreshUnderWay(), 15000),
             "precondition: Save did not close the editor");
@@ -723,18 +781,13 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
 
         assertEquals(longestTrainAt(station), saved, "the setup lost the longest train saved");
 
-        final org.traincontrol.automationui.AutonomyCompanionStore file =
-            new org.traincontrol.automationui.AutonomyCompanionStore(sandbox.getFolder());
-
-        file.load();
-
-        assertEquals(file.getConfiguration(file.getActiveConfiguration()).getJSONObject("points")
+        assertEquals(theConfigurationOnDisk().getJSONObject("points")
             .getJSONObject(station.toString()).getInt("maxTrainLength"), saved, "the file lost the longest train saved");
     }
 
     /** The main window's buttons and menu that open an editor or change the pages. */
     private static final List<String> DOORS =
-        java.util.Arrays.asList("editLayoutButton", "editAutonomyFromSettings", "modifyLocalLayoutMenu");
+        Arrays.asList("editLayoutButton", "editAutonomyFromSettings", "modifyLocalLayoutMenu");
 
     /** Those of `DOORS` that can be pressed now. */
     private List<String> litDoors() throws Exception
@@ -743,7 +796,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
 
         for (String door : DOORS)
         {
-            final javax.swing.JComponent control = support.MainWindow.part(ui, door);
+            final JComponent control = MainWindow.part(ui, door);
 
             if (Components.onTheEventThread(control::isEnabled)) lit.add(door);
         }
@@ -751,25 +804,19 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         return lit;
     }
 
-    /** What a claim does while the second read is held. */
-    private interface Meanwhile
-    {
-        void run() throws Exception;
-    }
-
     /**
      * Closes the track editor before the page picked in it arrives, so the pages are read twice; holds the second read
      * at its first page, and once the first one's end has run runs `meanwhile`; then lets it go and waits for it.
      */
-    private void closeWithTheSecondReadHeld(Meanwhile meanwhile) throws Exception
+    private void closeWithTheSecondReadHeld(Components.Action meanwhile) throws Exception
     {
         final List<String> pages = model.getLayoutList();
 
-        final java.util.concurrent.atomic.AtomicInteger underWay = support.MainWindow.part(ui, "refreshesUnderWay");
+        final AtomicInteger underWay = MainWindow.part(ui, "refreshesUnderWay");
         final Thread inTheTest = Thread.currentThread();
-        final java.util.Set<Thread> reads = java.util.concurrent.ConcurrentHashMap.newKeySet();
-        final java.util.concurrent.CountDownLatch held = new java.util.concurrent.CountDownLatch(1);
-        final java.util.concurrent.CountDownLatch letGo = new java.util.concurrent.CountDownLatch(1);
+        final Set<Thread> reads = ConcurrentHashMap.newKeySet();
+        final CountDownLatch held = new CountDownLatch(1);
+        final CountDownLatch letGo = new CountDownLatch(1);
 
         final Runnable atAPage = () ->
         {
@@ -784,7 +831,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
             }
         };
 
-        final java.util.logging.Handler tap = support.LogTap.messagesInto(new ArrayList<String>()
+        final Handler tap = LogTap.messagesInto(new ArrayList<String>()
         {
             @Override
             public boolean add(String message)
@@ -796,11 +843,11 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         });
 
         // Pages read into the list in use are held before the first one is in it
-        final org.traincontrol.base.RemoteDeviceCollection<org.traincontrol.base.LayoutDiagram, String> inUse =
-            new org.traincontrol.base.RemoteDeviceCollection<org.traincontrol.base.LayoutDiagram, String>()
+        final RemoteDeviceCollection<LayoutDiagram, String> inUse =
+            new RemoteDeviceCollection<LayoutDiagram, String>()
         {
             @Override
-            public void add(org.traincontrol.base.LayoutDiagram page, String name, String id)
+            public void add(LayoutDiagram page, String name, String id)
             {
                 if (Thread.currentThread() != inTheTest) atAPage.run();
 
@@ -810,10 +857,10 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
 
         for (String page : pages) inUse.add(model.getLayout(page), page, page);
 
-        Reflect.set(org.traincontrol.marklin.MarklinControlStation.class, model, "layoutDB", inUse);
+        Reflect.set(MarklinControlStation.class, model, "layoutDB", inUse);
 
-        final java.util.logging.Logger log =
-            java.util.logging.Logger.getLogger(org.traincontrol.marklin.MarklinControlStation.class.getName());
+        final Logger log =
+            Logger.getLogger(MarklinControlStation.class.getName());
 
         final Watched editor = editPage(MAIN, false);
 
@@ -843,11 +890,11 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     }
 
     /** Waits at most 15 seconds for `latch`, so a claim that goes wrong ends by itself. */
-    private static void await(java.util.concurrent.CountDownLatch latch)
+    private static void await(CountDownLatch latch)
     {
         try
         {
-            latch.await(15, java.util.concurrent.TimeUnit.SECONDS);
+            latch.await(15, TimeUnit.SECONDS);
         }
         catch (InterruptedException stopped)
         {
@@ -868,14 +915,9 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
 
         assertTrue(preEditNote().isFile(), "precondition: the open editor left no pre-edit note");
 
-        support.NoExit guard = exitingWith(() ->
-        {
-            closeTheMainWindow();
+        List<Integer> exits = closingTrainControl();
 
-            return null;
-        });
-
-        assertEquals(guard.exits(), Collections.singletonList(0), "TrainControl did not close");
+        assertEquals(exits, Collections.singletonList(0), "TrainControl did not close");
 
         assertFalse(editor.window.isDisplayable(), "the editor was left open by the exit");
 
@@ -894,20 +936,14 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
 
         turnASquare(editor);
 
-        support.NoExit guard;
+        List<Integer> exits;
 
-        try (Answering answering = Answering.start(pressing(I18n.t("layout.ui.confirmSwitchWithUnsavedWork"),
-            I18n.t("layout.ui.switchCancel"))))
+        try (Answering answering = answering(CANCEL))
         {
-            guard = exitingWith(() ->
-            {
-                closeTheMainWindow();
-
-                return null;
-            });
+            exits = closingTrainControl();
         }
 
-        assertEquals(guard.exits(), Collections.emptyList(), "TrainControl closed although the user canceled");
+        assertEquals(exits, Collections.emptyList(), "TrainControl closed although the user canceled");
 
         editor.wasNeverClosed();
 
@@ -916,29 +952,23 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         assertTrue(ui.isDisplayable(), "the main window closed");
     }
 
-    /** One thing a user can press; what it throws counts as its refusal. */
-    private interface Door
-    {
-        void press() throws Exception;
-    }
-
     /** Every item of a menu, those below its submenus too, by its path. */
-    private static void itemsOf(java.awt.Component part, String at, Map<String, JMenuItem> into)
+    private static void itemsOf(Component part, String at, Map<String, JMenuItem> into)
     {
         String here = part instanceof JMenuItem ? at + " > " + ((JMenuItem) part).getText() : at;
 
-        if (!(part instanceof javax.swing.JMenu) && part instanceof JMenuItem) into.put(here, (JMenuItem) part);
+        if (!(part instanceof JMenu) && part instanceof JMenuItem) into.put(here, (JMenuItem) part);
 
-        java.awt.Component[] below = part instanceof javax.swing.JMenu ? ((javax.swing.JMenu) part).getMenuComponents()
-            : part instanceof javax.swing.JPopupMenu ? ((javax.swing.JPopupMenu) part).getComponents() : new java.awt.Component[0];
+        Component[] below = part instanceof JMenu ? ((JMenu) part).getMenuComponents()
+            : part instanceof JPopupMenu ? ((JPopupMenu) part).getComponents() : new Component[0];
 
-        for (java.awt.Component each : below) itemsOf(each, here, into);
+        for (Component each : below) itemsOf(each, here, into);
     }
 
-    /** The main window's doors that save the setup or read it again, by name. */
-    private Map<String, Door> setupDoors(TileKey held) throws Exception
+    /** The main window's doors that save the setup or read it again, by name; what one throws is its refusal. */
+    private Map<String, Components.Action> setupDoors(TileKey held) throws Exception
     {
-        final Map<String, Door> doors = new LinkedHashMap<>();
+        final Map<String, Components.Action> doors = new LinkedHashMap<>();
         final Map<String, JMenuItem> items = new LinkedHashMap<>();
         final AutonomyMenu menu = Components.find(ui.getJMenuBar(), AutonomyMenu.class, each -> true);
 
@@ -962,8 +992,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         for (String action : new String[] {"switchCSLayout", "initializeLocalLayout", "chooseLocalDataFolder", "downloadCSLayout",
             "duplicateLayout", "renameLayout", "deleteLayout"})
         {
-            doors.put(action, () -> Reflect.method(TrainControlUI.class, action + "MenuItemActionPerformed",
-                java.awt.event.ActionEvent.class).invoke(ui, (Object) null));
+            doors.put(action, () -> MainWindow.call(ui, action + "MenuItemActionPerformed", (Object) null));
         }
 
         doors.put("Add a Configuration", ui.getAutonomyViewerPanel()::initialize);
@@ -980,8 +1009,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
             doors.put(KeyEvent.getKeyText(key) + " over a train", () ->
             {
                 ui.diagramLocGestures().setHoveredDiagramTile(held.getPage(), held.getX(), held.getY());
-                Reflect.method(TrainControlUI.class, "locomotiveGestureOnDiagram", int.class, boolean.class)
-                    .invoke(ui, key, key != KeyEvent.VK_DELETE);
+                MainWindow.call(ui, "locomotiveGestureOnDiagram", key, key != KeyEvent.VK_DELETE);
             });
         }
 
@@ -1005,30 +1033,29 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         final AutonomySession session = ui.getAutonomySession();
         final TileKey held = aTrainStands(session);
         final Watched editor = editPage(MAIN, true);
-        final String opened = Components.onTheEventThread(() -> session.edits().snapshotSetup().toString());
+        final String opened = theSetup();
         final List<String> faults = new ArrayList<>();
         int edit = 60;
 
         assertTrue(ui.getActiveDiagramConfiguration() != null && !ui.aRunHoldsTheSetup(), "precondition: not loaded and idle");
 
-        for (Map.Entry<String, Door> door : setupDoors(held).entrySet())
+        for (Map.Entry<String, Components.Action> door : setupDoors(held).entrySet())
         {
             final int priority = ++edit;
 
-            Components.onTheEventThread(() -> session.stations().setPointNumber(held, "priority", priority, 0));
+            editThePriority(held, priority);
 
-            final Map<String, String> saved = support.DiskState.setup(sandbox.getFolder());
-            final Object setup = Components.onTheEventThread(() -> session.edits().snapshotSetup().toString());
+            final Map<String, String> saved = DiskState.setup(sandbox.getFolder());
+            final Object setup = theSetup();
             final Object railway = model.getAutoLayout();
 
-            try (Answering answering = Answering.start(pressing(I18n.t("layout.ui.confirmSwitchWithUnsavedWork"),
-                I18n.t("layout.ui.switchCancel"))))
+            try (Answering answering = answering(CANCEL))
             {
                 SwingUtilities.invokeLater(() ->
                 {
                     try
                     {
-                        door.getValue().press();
+                        door.getValue().run();
                     }
                     catch (Exception refused)
                     {
@@ -1039,16 +1066,15 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
                 answering.awaitAsked(1, 400);
                 Components.settle();
 
-                final String closing = I18n.t("layout.ui.confirmSwitchWithUnsavedWork");
-                final int asked = Collections.frequency(answering.asked(), closing);
+                final int asked = Collections.frequency(answering.asked(), theQuestion());
 
                 if (Components.onTheEventThread(ui::closeTheEditors)
-                    || Collections.frequency(answering.asked(), closing) != asked + 1) faults.add(door.getKey() + " left closing without its question");
+                    || Collections.frequency(answering.asked(), theQuestion()) != asked + 1) faults.add(door.getKey() + " left closing without its question");
             }
 
             final Object left = Components.onTheEventThread(() -> ui.getAutonomySession().edits().snapshotSetup().toString());
 
-            if (!support.DiskState.setup(sandbox.getFolder()).equals(saved)) faults.add(door.getKey() + " wrote the setup");
+            if (!DiskState.setup(sandbox.getFolder()).equals(saved)) faults.add(door.getKey() + " wrote the setup");
             if (!left.equals(setup)) faults.add(door.getKey() + " changed the edited setup");
             if (!ui.getAutonomySession().isDirty()) faults.add(door.getKey() + " cleared the unsaved mark");
             if (model.getAutoLayout() != railway) faults.add(door.getKey() + " built the railway again");
@@ -1060,10 +1086,10 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         assertEquals(String.join("; ", faults), "", "with an unsaved edit in the autonomy editor");
         editor.wasNeverClosed();
 
-        support.EditorWindow.closeAnsweringYes(ui, editor.window);
+        cancel(editor);
         Components.settle();
 
-        assertEquals(Components.onTheEventThread(() -> session.edits().snapshotSetup().toString()), opened,
+        assertEquals(theSetup(), opened,
             "Cancel did not restore the setup as the editor opened it");
     }
 
@@ -1073,17 +1099,35 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         final TileKey square = session.getReducer().getPoints().keySet().stream().filter(tile -> MAIN.equals(tile.getPage())
             && session.getStore().isStation(tile)).findFirst().orElseThrow(() -> new AssertionError("no station on " + MAIN));
 
-        support.StandingTrain.standOn(model, session, model.getLocList().get(0), square);
+        StandingTrain.standOn(model, session, model.getLocList().get(0), square);
 
         return square;
     }
 
     /** Waits for the setup's work and the window to come to rest, and answers which trains the setup on disk pauses. */
-    private java.util.Set<String> pausedOnDisk() throws Exception
+    private Set<String> pausedOnDisk() throws Exception
     {
         Components.settle();
 
         return theSetupOnDisk().fold().getPausedLocomotives();
+    }
+
+    /** The setup read from its files with the pages, as a start reads it. */
+    private AutonomySession theRailwayOnDisk() throws Exception
+    {
+        AutonomySession disk = new AutonomySession(sandbox.getFolder());
+
+        disk.open(LayoutSandbox.wiredPages(model));
+
+        return disk;
+    }
+
+    /** The active configuration as its file has it. */
+    private JSONObject theConfigurationOnDisk() throws Exception
+    {
+        AutonomyCompanionStore disk = theSetupOnDisk().getStore();
+
+        return disk.getConfiguration(disk.getActiveConfiguration());
     }
 
     private AutonomySession theSetupOnDisk() throws Exception
@@ -1095,9 +1139,15 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     }
 
     /** The locomotive the setup stands on this square. */
-    private org.traincontrol.base.Locomotive trainOn(TileKey held)
+    private Locomotive trainOn(TileKey held)
     {
         return model.getLocByName(ui.getAutonomySession().trains().getLocomotiveNameAt(held));
+    }
+
+    /** Closes the editor by its close box, throwing its work away; how many questions that took. */
+    private int cancel(Watched editor) throws Exception
+    {
+        return EditorWindow.closeAnsweringYes(ui, editor.window);
     }
 
     /** Presses the editor's Save and waits for the editor to close and Edit to be back. */
@@ -1114,41 +1164,40 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     }
 
     /** Presses Is Active on Locomotive Settings' Autonomy tab, and Save if asked; else the window stays open, unsaved. */
-    private void pressIsActiveInSettings(org.traincontrol.base.Locomotive train, boolean save) throws Exception
+    private void pressIsActiveInSettings(Locomotive train, boolean save) throws Exception
     {
-        assertTrue(support.SettingsWindow.open(ui, train,
-            org.traincontrol.gui.locomotive.LocomotiveSettingsWindow.Tab.AUTONOMY, null), "precondition: no Settings window");
-        support.SettingsWindow.awaited();
-        support.SettingsWindow.press(support.SettingsWindow.part("autonomy.active", javax.swing.JCheckBox.class));
+        assertTrue(SettingsWindow.open(ui, train,
+            LocomotiveSettingsWindow.Tab.AUTONOMY, null), "precondition: no Settings window");
+        SettingsWindow.awaited();
+        SettingsWindow.press(SettingsWindow.part("autonomy.active", JCheckBox.class));
 
         if (!save) return;
 
         final boolean was = train.isAutonomyPaused();
 
-        support.SettingsWindow.press(support.SettingsWindow.save());
-        support.SettingsWindow.closeIfOpen();
+        SettingsWindow.press(SettingsWindow.save());
+        SettingsWindow.closeIfOpen();
         assertEquals(train.isAutonomyPaused(), !was, "precondition: Save did not write Is Active");
     }
 
     /** Answers Save to the track editor on an exit that this train's Locomotive Settings, unsaved, then refuses. */
-    private void saveOnARefusedExit(org.traincontrol.base.Locomotive train) throws Exception
+    private void saveOnARefusedExit(Locomotive train) throws Exception
     {
         pressIsActiveInSettings(train, false);
 
-        org.traincontrol.gui.locomotive.LocomotiveSettingsWindow.unsavedAnswerForTest = 2;
+        LocomotiveSettingsWindow.unsavedAnswerForTest = 2;
 
-        try (Answering answering = Answering.start(pressing(I18n.t("layout.ui.confirmSwitchWithUnsavedWork"),
-            I18n.t("layout.ui.switchSave"))))
+        try (Answering answering = answering(SAVE))
         {
-            support.NoExit guard = exitingWith(() -> { closeTheMainWindow(); return null; });
+            List<Integer> exits = closingTrainControl();
 
             assertEquals(answering.asked().size(), 1, "precondition: the editor did not ask: " + answering.asked());
-            assertEquals(guard.exits(), Collections.emptyList(), "precondition: the exit was not refused");
+            assertEquals(exits, Collections.emptyList(), "precondition: the exit was not refused");
         }
         finally
         {
-            org.traincontrol.gui.locomotive.LocomotiveSettingsWindow.unsavedAnswerForTest = null;
-            support.SettingsWindow.closeIfOpen();
+            LocomotiveSettingsWindow.unsavedAnswerForTest = null;
+            SettingsWindow.closeIfOpen();
         }
     }
 
@@ -1168,19 +1217,17 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         final int[] turned = turnASquare(editor);
 
         // Before the Save, so Cancel must keep it
-        Components.onTheEventThread(() -> session.stations().setPointNumber(held, "priority", 77, 0));
+        editThePriority(held, 77);
         saveOnARefusedExit(model.getLocByName(train));
 
         assertFalse(Components.onTheEventThread(editor.window::canUndo), "Undo still has what was saved");
         assertTrue(session.edits().snapshotSetup().similar(session.getStore().editNote().unfinishedEdit()),
             "the crash note is not what was saved, so the next start after a crash would undo the Save");
 
-        SwingUtilities.invokeAndWait(() -> editor.window.delete(Components.find(editor.window,
-            org.traincontrol.gui.layout.LayoutLabel.class, each -> each.getComponent() != null
-            && each.getComponent().getX() == held.getX() && each.getComponent().getY() == held.getY())));
+        deleteTheSquare(editor, held);
         assertFalse(session.getStore().isStation(held), "precondition: the station was not deleted");
 
-        support.EditorWindow.closeAnsweringYes(ui, editor.window);
+        cancel(editor);
         Components.settle();
 
         final AutonomySession after = ui.getAutonomySession();
@@ -1204,7 +1251,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     public void testIsActiveSavedInLocomotiveSettingsOutlivesTheAutonomyEditor() throws Exception
     {
         final TileKey held = aTrainStands(ui.getAutonomySession());
-        final org.traincontrol.base.Locomotive train = trainOn(held);
+        final Locomotive train = trainOn(held);
         final String configuration = ui.getActiveDiagramConfiguration();
         final List<String> faults = new ArrayList<>();
         int edit = 60;
@@ -1220,11 +1267,11 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
                 final int priority = ++edit;
                 final Watched editor = editPage(MAIN, true);
 
-                Components.onTheEventThread(() -> ui.getAutonomySession().stations().setPointNumber(held, "priority", priority, 0));
+                editThePriority(held, priority);
                 pressIsActiveInSettings(train, true);
 
                 if (leave.equals("Save")) saveAndClose(editor);
-                else support.EditorWindow.closeAnsweringYes(ui, editor.window);
+                else cancel(editor);
 
                 String after = (paused ? "a pause" : "a going") + " after " + leave;
 
@@ -1237,7 +1284,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         final Watched editor = editPage(MAIN, true);
 
         pressIsActiveInSettings(train, true);
-        support.EditorWindow.closeAnsweringYes(ui, editor.window);
+        cancel(editor);
         Components.settle();
         Components.onTheEventThread(() -> ui.loadConfiguration(configuration));
         Components.settle();
@@ -1262,16 +1309,16 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
 
         final Watched editor = editPage(MAIN, true);
         final AutonomySession session = ui.getAutonomySession();
-        final org.traincontrol.base.Locomotive train = trainOn(held);
+        final Locomotive train = trainOn(held);
 
         pressIsActiveInSettings(train, true);
         assertFalse(session.isDirty(), "Is Active marked a setup with nothing unsaved as unsaved");
 
-        Components.onTheEventThread(() -> session.stations().setPointNumber(held, "priority", 77, 0));
+        editThePriority(held, 77);
         pressIsActiveInSettings(train, true);
         assertTrue(session.isDirty(), "Is Active cleared the unsaved mark of the editor's edit");
 
-        support.EditorWindow.closeAnsweringYes(ui, editor.window);
+        cancel(editor);
     }
 
     /**
@@ -1283,7 +1330,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     public void testATurnAndASavedSpeedLeaveTheEditorsEditMarkedUnsaved() throws Exception
     {
         final TileKey held = aTrainStands(ui.getAutonomySession());
-        final org.traincontrol.base.Locomotive train = trainOn(held);
+        final Locomotive train = trainOn(held);
         final List<String> faults = new ArrayList<>();
         int speed = 20;
 
@@ -1299,20 +1346,20 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
                 final int stored = speed;
                 final int saved = speed += 7;
 
-                SwingUtilities.invokeAndWait(() -> session.stations().setPointProperty(held, "loc",
-                    new org.json.JSONObject().put("name", train.getName()).put("speed", stored)));
+                Components.run(() -> session.stations().setPointProperty(held, "loc",
+                    new JSONObject().put("name", train.getName()).put("speed", stored)));
                 assertTrue(Components.onTheEventThread(session::saveQuietly), "precondition: the setup was not saved");
-                if (unsaved) Components.onTheEventThread(() -> session.stations().setPointNumber(held, "priority", 50 + stored, 0));
+                if (unsaved) editThePriority(held, 50 + stored);
 
                 assertNotNull(Components.onTheEventThread(() ->
                 {
                     if (door.equals("a turn"))
-                        return Reflect.<Object>call(TrainControlUI.class, ui, "followTheTurn", train.getName());
+                        return MainWindow.<Object>call(ui, "followTheTurn", train.getName());
 
                     train.setPreferredSpeed(saved);
                     ui.recordPresetSpeedInTheSetup(train);
 
-                    return ((org.json.JSONObject) session.stations().getPointProperty(held, "loc")).getInt("speed") == saved
+                    return ((JSONObject) session.stations().getPointProperty(held, "loc")).getInt("speed") == saved
                         ? door : null;
                 }), "precondition: " + door + " wrote nothing into the setup");
 
@@ -1320,7 +1367,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
             }
         }
 
-        support.EditorWindow.closeAnsweringYes(ui, editor.window);
+        cancel(editor);
 
         assertEquals(String.join("; ", faults), "", "the unsaved mark of the autonomy editor's edit");
     }
@@ -1329,17 +1376,17 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
      * Presses the pause button on the train's card of the Auto tab, in the turn of the event thread that finds it reading
      * as the train is: a card just built does not yet.
      */
-    private void pressPauseOnTheCard(org.traincontrol.base.Locomotive train, boolean paused)
+    private void pressPauseOnTheCard(Locomotive train, boolean paused)
     {
-        final Class<?> type = org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus.class;
+        final Class<?> type = AutonomyLocomotiveStatus.class;
 
         assertTrue(Components.waitFor(() -> Components.onTheEventThread(() ->
         {
-            for (java.awt.Component card : Components.all(ui, java.awt.Component.class, type::isInstance))
+            for (Component card : Components.all(ui, Component.class, type::isInstance))
             {
                 if (!train.equals(Reflect.get(type, card, "locomotive"))) continue;
 
-                javax.swing.AbstractButton button = (javax.swing.AbstractButton) Reflect.get(type, card, "pauseButton");
+                AbstractButton button = (AbstractButton) Reflect.get(type, card, "pauseButton");
 
                 if (button.isSelected() == paused) return false;
 
@@ -1356,7 +1403,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     /** Moves each slider and flips each box of the Auto tab, letting it go as the mouse does. */
     private void changeTheAutoTabsSettings() throws Exception
     {
-        final Object tab = Reflect.get(TrainControlUI.class, ui, "autonomySettingsTab");
+        final Object tab = MainWindow.part(ui, "autonomySettingsTab");
 
         for (String name : new String[] {"maxDelay", "minDelay", "maxActiveTrains", "defaultLocSpeed", "maxLocInactiveSeconds",
             "preArrivalSpeedReduction", "maximumLatency", "turnOnFunctionsOnDeparture", "turnOffFunctionsOnArrival",
@@ -1364,15 +1411,15 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         {
             Components.onTheEventThread(() ->
             {
-                Object control = Reflect.get(TrainControlUI.class, ui, name);
+                JComponent control = MainWindow.part(ui, name);
 
-                if (control instanceof javax.swing.JCheckBox)
+                if (control instanceof JCheckBox)
                 {
-                    ((javax.swing.JCheckBox) control).setSelected(!((javax.swing.JCheckBox) control).isSelected());
+                    ((JCheckBox) control).setSelected(!((JCheckBox) control).isSelected());
                 }
                 else
                 {
-                    javax.swing.JSlider slider = (javax.swing.JSlider) control;
+                    JSlider slider = (JSlider) control;
 
                     slider.setValue(slider.getValue() + (slider.getValue() < slider.getMaximum() ? 1 : -1));
                 }
@@ -1385,10 +1432,10 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     }
 
     /** The railway's settings by key, the timetable apart. */
-    private org.json.JSONObject settingsOfTheRailway() throws Exception
+    private JSONObject settingsOfTheRailway() throws Exception
     {
-        org.json.JSONObject settings = Components.onTheEventThread(() ->
-            org.traincontrol.automationui.RailwayFold.globalsOf(new org.json.JSONObject(model.getAutoLayout().toJSON())));
+        JSONObject settings = Components.onTheEventThread(() ->
+            RailwayFold.globalsOf(new JSONObject(model.getAutoLayout().toJSON())));
 
         settings.remove("timetable");
 
@@ -1398,8 +1445,8 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     /** In the track editor, deletes a text of the page, moves it to an empty square, or shifts the rows under the first. */
     private void changeTheSquares(Watched editor, String how) throws Exception
     {
-        final org.traincontrol.gui.layout.LayoutLabel text = Components.find(editor.window,
-            org.traincontrol.gui.layout.LayoutLabel.class, each -> each.getComponent() != null && each.getComponent().isText());
+        final LayoutLabel text = Components.find(editor.window,
+            LayoutLabel.class, each -> each.getComponent() != null && each.getComponent().isText());
 
         assertNotNull(text, "precondition: the page has no text left");
 
@@ -1409,12 +1456,12 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
             else if (how.equals("moved"))
             {
                 editor.window.initCopy(text, null, true);
-                editor.window.executeTool(Components.find(editor.window, org.traincontrol.gui.layout.LayoutLabel.class, each ->
-                    each.getComponent() == null && Reflect.<Integer>call(LayoutEditor.class, editor.window, "getX", each) == 3));
+                editor.window.executeTool(Components.find(editor.window, LayoutLabel.class, each ->
+                    each.getComponent() == null && editor.window.getGridX(each) == 3));
             }
             else
             {
-                Reflect.set(LayoutEditor.class, editor.window, "lastHoveredY", 1);
+                EditorWindow.setLastHovered(editor.window, EditorWindow.lastHovered(editor.window).x, 1);
                 editor.window.shiftDown();
             }
         });
@@ -1426,20 +1473,18 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     /** Leaves by Save, by Cancel, by closing TrainControl ("exit"), or for another page with this answer, then Cancel. */
     private void leaveTheTrackEditor(Watched editor, String leave) throws Exception
     {
-        final String question = I18n.t("layout.ui.confirmSwitchWithUnsavedWork");
-
         if (leave.equals("Save")) saveAndClose(editor);
         else if (leave.equals("exit"))
         {
-            try (Answering answering = Answering.start(pressing(question, I18n.t("layout.ui.switchDiscard"))))
+            try (Answering answering = answering(DISCARD))
             {
-                assertEquals(exitingWith(() -> { closeTheMainWindow(); return null; }).exits(),
+                assertEquals(closingTrainControl(),
                     Collections.singletonList(0), "TrainControl did not close: " + answering.asked());
             }
         }
         else if (leave.startsWith("layout"))
         {
-            try (Answering answering = Answering.start(pressing(question, I18n.t(leave))))
+            try (Answering answering = answering(leave))
             {
                 SwingUtilities.invokeLater(() -> leaveForAnotherPage(editor));
                 assertTrue(Components.waitFor(() -> editor.shows(anotherPage()), 15000), "the other page did not open: "
@@ -1447,7 +1492,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
             }
         }
 
-        if (editor.window.isDisplayable()) support.EditorWindow.closeAnsweringYes(ui, editor.window);
+        if (editor.window.isDisplayable()) cancel(editor);
     }
 
     private String anotherPage()
@@ -1457,37 +1502,41 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
 
     private void leaveForAnotherPage(Watched editor)
     {
-        Reflect.call(LayoutEditor.class, editor.window, "leaveFor", anotherPage(), false);
+        EditorWindow.switchTo(editor.window, anotherPage(), false);
+    }
+
+    private void goToAnotherPage(Watched editor)
+    {
+        leaveForAnotherPage(editor);
+        assertTrue(Components.waitFor(() -> editor.shows(anotherPage()), 15000), "the other page did not open");
     }
 
     /** Deletes the track of a square in the track editor. */
-    private static void deleteTheSquare(Watched editor, TileKey square) throws Exception
+    private static void deleteTheSquare(Watched editor, TileKey square)
     {
-        SwingUtilities.invokeAndWait(() -> editor.window.delete(Components.find(editor.window,
-            org.traincontrol.gui.layout.LayoutLabel.class, each -> each.getComponent() != null
-            && each.getComponent().getX() == square.getX() && each.getComponent().getY() == square.getY())));
+        Components.run(() -> editor.window.delete(labelAt(editor.window, square.getX(), square.getY())));
     }
 
     /** The square of a train the railway has standing. */
     private TileKey trainSquare() throws Exception
     {
-        return Components.onTheEventThread(() -> org.traincontrol.automationui.AutonomyCompanionStore.parseTileKey(
+        return Components.onTheEventThread(() -> AutonomyCompanionStore.parseTileKey(
             ui.whereTheTrainsAre().values().iterator().next()[3]));
     }
 
     /** Each part of the setup, each square its configuration says something of, and the railway's square of each train. */
-    private java.util.Set<String> setupAndTrains() throws Exception
+    private Set<String> setupAndTrains() throws Exception
     {
         return Components.onTheEventThread(() ->
         {
-            final org.json.JSONObject setup = ui.getAutonomySession().edits().snapshotSetup();
-            final org.json.JSONObject shared = setup.getJSONObject("shared");
-            final org.json.JSONObject points = setup.getJSONObject("configurations").getJSONObject(setup.getString("active"))
+            final JSONObject setup = ui.getAutonomySession().edits().snapshotSetup();
+            final JSONObject shared = setup.getJSONObject("shared");
+            final JSONObject points = setup.getJSONObject("configurations").getJSONObject(setup.getString("active"))
                 .getJSONObject("points");
-            final java.util.Set<String> parts = new java.util.TreeSet<>();
+            final Set<String> parts = new TreeSet<>();
 
-            shared.toMap().forEach((key, part) -> parts.add(key + "=" + (part instanceof Map ? new java.util.TreeMap<>((Map<?, ?>) part)
-                : part instanceof List ? new java.util.TreeSet<>((List<?>) part) : part)));
+            shared.toMap().forEach((key, part) -> parts.add(key + "=" + (part instanceof Map ? new TreeMap<>((Map<?, ?>) part)
+                : part instanceof List ? new TreeSet<>((List<?>) part) : part)));
             for (String key : points.keySet()) if (points.getJSONObject(key).length() > 0) parts.add(key + "=" + points.get(key));
             ui.whereTheTrainsAre().forEach((train, at) -> parts.add(train + " on " + (at == null ? null : at[3])));
 
@@ -1510,30 +1559,29 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
 
         Components.run(() -> ui.rebuildRunningLayoutFromSetup());
 
-        for (String way : new String[] {"layout.ui.switchDiscard, station", "layout.ui.switchSave, moved",
-            "layout.ui.switchSave, deleted", "layout.ui.switchSave, shifted", "layout.ui.switchSave, station"})
+        for (String way : new String[] {DISCARD + ", station", SAVE + ", moved",
+            SAVE + ", deleted", SAVE + ", shifted", SAVE + ", station"})
         {
             final boolean discarded = way.contains("Discard");
             final Watched editor = editPage(MAIN, false);
-            final java.util.Set<String> opened = setupAndTrains();
+            final Set<String> opened = setupAndTrains();
 
             final TileKey station = trainSquare();
 
             if (way.endsWith("station")) deleteTheSquare(editor, station);
             else changeTheSquares(editor, way.split(", ")[1]);
 
-            final java.util.Set<String> before = discarded ? opened : setupAndTrains();
-            final List<File> files = java.util.Arrays.asList(new File(sandbox.getFolder(), "config/autonomy").listFiles(
+            final Set<String> before = discarded ? opened : setupAndTrains();
+            final List<File> files = Arrays.asList(new File(sandbox.getFolder(), "config/autonomy").listFiles(
                 file -> file.getName().equals("setup.json") || file.getName().startsWith("configuration-")));
             final boolean[] written = {true};
 
             for (File file : files) assertTrue(file.setLastModified(1000000), "precondition: " + file + " would not be dated");
 
-            try (Answering answering = Answering.start(pressing(I18n.t("layout.ui.confirmSwitchWithUnsavedWork"),
-                I18n.t(way.split(", ")[0]))))
+            try (Answering answering = answering(way.split(", ")[0]))
             {
                 // Read in the same turn of the event thread, before the pages are read again
-                SwingUtilities.invokeAndWait(() ->
+                Components.run(() ->
                 {
                     leaveForAnotherPage(editor);
                     written[0] = files.stream().anyMatch(file -> file.lastModified() != 1000000);
@@ -1547,19 +1595,19 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
             Components.settle();
 
             // Off the railway with its square
-            if (way.equals("layout.ui.switchSave, station")) before.removeIf(part -> part.endsWith(" on " + station));
+            if (way.equals(SAVE + ", station")) before.removeIf(part -> part.endsWith(" on " + station));
 
             if (written[0] != discarded) faults.add(way + ": the setup was " + (discarded ? "not put back" : "written again"));
 
-            final java.util.Set<String> after = setupAndTrains();
-            final java.util.Set<String> lost = new java.util.TreeSet<>(before);
+            final Set<String> after = setupAndTrains();
+            final Set<String> lost = new TreeSet<>(before);
 
             lost.removeAll(after);
             after.removeAll(before);
 
             if (!lost.isEmpty() || !after.isEmpty()) faults.add(way + ": lost " + lost + ", new " + after);
 
-            support.EditorWindow.closeAnsweringYes(ui, editor.window);
+            cancel(editor);
 
             if (discarded) assertNotNull(model.getLayout(MAIN).getComponent(held.getX(), held.getY()),
                 "Discard did not put the track back");
@@ -1568,7 +1616,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         assertEquals(String.join("; ", faults), "", "on the way to another page");
     }
 
-    @org.testng.annotations.DataProvider(name = "waysOutOfMoreEditsThanUndoHolds")
+    @DataProvider(name = "waysOutOfMoreEditsThanUndoHolds")
     public static Object[][] waysOutOfMoreEditsThanUndoHolds()
     {
         return new Object[][] {{"exit", "Discard"}, {"exit", "Save"}, {"switch", "Discard"}, {"switch", "Save"},
@@ -1590,23 +1638,21 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         final Watched editor = editPage(MAIN, false);
         final String train = ui.getAutonomySession().trains().getLocomotiveNameAt(held);
         final String track = ".id=0x" + Integer.toHexString(held.getY() * 256 + held.getX()) + "\n";
-        final String question = I18n.t("layout.ui.confirmSwitchWithUnsavedWork");
-
         assertTrue(textOf(pageFile(MAIN)).contains(track), "precondition: no square " + track + " in the page file");
         deleteTheSquare(editor, held);
         for (int i = 0; i < LayoutEditor.MAX_UNDO_HISTORY; i++) turnASquare(editor);
-        for (int i = 0; i < LayoutEditor.MAX_UNDO_HISTORY; i++) SwingUtilities.invokeAndWait(editor.window::undo);
+        for (int i = 0; i < LayoutEditor.MAX_UNDO_HISTORY; i++) Components.run(editor.window::undo);
 
         assertFalse(Components.onTheEventThread(editor.window::canUndo), "precondition: there is more to undo");
         assertFalse(ui.getAutonomySession().getStore().isStation(held), "precondition: Undo brought the station back");
 
         // Stay first: the question is the only thing that comes of it
-        try (Answering answering = Answering.start(pressing(way.equals("Cancel") ? I18n.t("layout.ui.confirmExitWithoutSaving")
-            : question, I18n.t(way.equals("Cancel") ? "ui.no" : "layout.ui.switchCancel"))))
+        try (Answering answering = way.equals("Cancel")
+            ? answering(I18n.t("layout.ui.confirmExitWithoutSaving"), "ui.no") : answering(CANCEL))
         {
-            if (way.equals("exit")) assertEquals(exitingWith(() -> { closeTheMainWindow(); return null; }).exits(),
+            if (way.equals("exit")) assertEquals(closingTrainControl(),
                 Collections.emptyList(), "TrainControl closed: " + answering.asked());
-            else if (way.equals("switch")) SwingUtilities.invokeAndWait(() -> leaveForAnotherPage(editor));
+            else if (way.equals("switch")) leaveForAnotherPage(editor);
             else Components.press(Components.withText(editor.window, I18n.t("ui.cancel")));
 
             answering.awaitAsked(1, 10000);
@@ -1619,28 +1665,24 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         assertNull(Components.onTheEventThread(() -> editor.window.getMarklinLayout().getComponent(held.getX(), held.getY())),
             "staying brought the deleted square back");
 
-        if (!way.equals("Cancel")) try (Answering answering = Answering.start(pressing(question,
-            I18n.t("layout.ui.switch" + answer.split(",")[0]))))
+        if (!way.equals("Cancel")) try (Answering answering = answering("layout.ui.switch" + answer.split(",")[0]))
         {
-            if (answer.endsWith("refused")) assertEquals(Components.onTheEventThread(editor.window::maySettleBeforeExit),
-                Boolean.TRUE, "Save did not let the exit go on");
-            else if (way.equals("exit")) assertEquals(exitingWith(() -> { closeTheMainWindow(); return null; }).exits(),
+            if (answer.endsWith("refused")) assertTrue(maySettle(editor), "Save did not let the exit go on");
+            else if (way.equals("exit")) assertEquals(closingTrainControl(),
                 Collections.singletonList(0), "TrainControl did not close: " + answering.asked());
             else if (way.equals("switch"))
             {
-                SwingUtilities.invokeAndWait(() -> leaveForAnotherPage(editor));
-                assertTrue(Components.waitFor(() -> editor.shows(anotherPage()), 15000), "the other page did not open");
+                goToAnotherPage(editor);
             }
         }
 
         // Closing asks only on the way that has not settled the edit
-        if (editor.window.isDisplayable()) assertEquals(support.EditorWindow.closeAnsweringYes(ui, editor.window),
+        if (editor.window.isDisplayable()) assertEquals(cancel(editor),
             way.equals("Cancel") ? 1 : 0, "questions as the editor closed");
 
         final boolean saved = answer.startsWith("Save");
-        final AutonomySession disk = new AutonomySession(sandbox.getFolder());
+        final AutonomySession disk = theRailwayOnDisk();
 
-        disk.open(support.LayoutSandbox.wiredPages(model));
         assertEquals(textOf(pageFile(MAIN)).contains(track), !saved, "the square is in the page file");
         assertEquals(disk.getStore().isStation(held), !saved, "the station is in the setup on disk");
         assertEquals(disk.trains().getLocomotiveNameAt(held), saved ? null : train, "the train there on disk");
@@ -1648,7 +1690,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
 
     private static String textOf(File file) throws Exception
     {
-        return new String(java.nio.file.Files.readAllBytes(file.toPath()), java.nio.charset.StandardCharsets.UTF_8)
+        return new String(Files.readAllBytes(file.toPath()), StandardCharsets.UTF_8)
             .replace("\r", "");
     }
 
@@ -1669,17 +1711,17 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         while (model.getLayout(MAIN).getComponent(right, blank) != null) blank++;
 
         final TileKey caption = new TileKey(MAIN, right, blank);
-        SwingUtilities.invokeAndWait(() -> { session.getStore().setCaption(caption, held); session.saveQuietly(); });
+        Components.run(() -> { session.getStore().setCaption(caption, held); session.saveQuietly(); });
 
         final String page = textOf(pageFile(MAIN));
-        java.util.Set<String> setup = null;
+        Set<String> setup = null;
 
         // The first round edits nothing: the setup is then as any visit leaves it
         for (String way : new String[] {"untouched switch", "switch", "Cancel", "exit"})
         {
             final Watched editor = editPage(MAIN, false);
 
-            if (setup != null) SwingUtilities.invokeAndWait(() ->
+            if (setup != null) Components.run(() ->
             {
                 editor.window.selectRow(editor.window.getMarklinLayout().getSy() - 1);
                 editor.window.selectColumn(right);
@@ -1689,26 +1731,24 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
             Components.settle();
             if (setup != null) assertEquals(editor.window.getMarklinLayout().getSx(), right, "precondition: the page is no smaller");
 
-            while (Components.onTheEventThread(editor.window::canUndo)) SwingUtilities.invokeAndWait(editor.window::undo);
+            while (Components.onTheEventThread(editor.window::canUndo)) Components.run(editor.window::undo);
 
-            try (Answering answering = Answering.start(message -> null))
+            try (Answering answering = onlyListening())
             {
                 if (way.endsWith("switch"))
                 {
-                    SwingUtilities.invokeAndWait(() -> leaveForAnotherPage(editor));
-                    assertTrue(Components.waitFor(() -> editor.shows(anotherPage()), 15000), "the other page did not open");
+                    goToAnotherPage(editor);
                 }
 
-                if (way.equals("exit")) assertEquals(exitingWith(() -> { closeTheMainWindow(); return null; }).exits(),
+                if (way.equals("exit")) assertEquals(closingTrainControl(),
                     Collections.singletonList(0), "TrainControl did not close: " + answering.asked());
-                else support.EditorWindow.closeAnsweringYes(ui, editor.window);
+                else cancel(editor);
 
                 assertEquals(answering.asked(), Collections.emptyList(), "asked with everything undone: " + way);
             }
 
-            final AutonomySession disk = new AutonomySession(sandbox.getFolder());
+            final AutonomySession disk = theRailwayOnDisk();
 
-            disk.open(support.LayoutSandbox.wiredPages(model));
             assertEquals(textOf(pageFile(MAIN)), page, "the page file after " + way);
             assertEquals(disk.getStore().getCaptions().get(caption), held, "the caption on disk after " + way);
             if (setup != null) assertEquals(setupAndTrains(), setup, "the setup after " + way);
@@ -1740,16 +1780,16 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         final int[] blank = blankOn(MAIN), away = blankOn(anotherPage());
         final String page = way.equals("rename") ? "Another name" : MAIN;
 
-        SwingUtilities.invokeAndWait(() -> store.setBlockingPoints(other, java.util.Arrays.asList(held,
+        Components.run(() -> store.setBlockingPoints(other, Arrays.asList(held,
             new TileKey(MAIN, over.getX(), over.getY()))));
 
         final Watched editor = editPage(MAIN, false);
 
-        try (Answering answering = Answering.start(message -> message.startsWith(I18n.t("layout.ui.confirmSwitchWithUnsavedWork"))
+        try (Answering answering = Answering.start(message -> message.startsWith(theQuestion())
             || message.equals(I18n.t("layout.ui.confirmPageActionWithUnsavedWork")) ? Answering.press(I18n.t(answer))
             : Answering.type(page)))
         {
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
                 if (way.equals("newer")) ui.setupNewerThanTheRailway(true);
                 editor.window.clearSelection();
@@ -1761,7 +1801,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
             assertNull(store.getPointName(held), "precondition: the station was not built over");
 
             // A new name for the train reaches what is waiting too
-            SwingUtilities.invokeAndWait(() -> model.renameLoc(train, "Renamed"));
+            Components.run(() -> model.renameLoc(train, "Renamed"));
 
             if (way.equals("rename"))
             {
@@ -1770,9 +1810,9 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
             }
             else if (way.equals("setup"))
             {
-                SwingUtilities.invokeAndWait(() -> Reflect.call(LayoutEditor.class, editor.window, "leaveFor", MAIN, true));
+                EditorWindow.switchTo(editor.window, MAIN, true);
                 assertTrue(Components.waitFor(editor.window::isAutonomyMode, 15000), "the setup did not open");
-                SwingUtilities.invokeAndWait(() ->
+                Components.run(() ->
                 {
                     ui.getAutonomySession().getStore().setPointName(other, name);
                     ui.getAutonomySession().saveQuietly();
@@ -1780,20 +1820,19 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
             }
             else
             {
-                SwingUtilities.invokeAndWait(() -> leaveForAnotherPage(editor));
-                assertTrue(Components.waitFor(() -> editor.shows(anotherPage()), 15000), "the other page did not open");
+                goToAnotherPage(editor);
+
                 Components.settle();
                 assertFalse(theSetupSays("\\n:-"), "a square off the page in the setup");
-                SwingUtilities.invokeAndWait(() -> editor.window.pasteSelection(away[0], away[1]));
+                Components.run(() -> editor.window.pasteSelection(away[0], away[1]));
                 assertEquals(ui.getAutonomySession().getStore().getPointName(new TileKey(anotherPage(), away[0], away[1])),
                     carried ? name : null, "the name on another page");
-                if (carried) SwingUtilities.invokeAndWait(editor.window::undo);
+                if (carried) Components.run(editor.window::undo);
             }
 
-            if (page.equals(MAIN)) SwingUtilities.invokeAndWait(() ->
-                Reflect.call(LayoutEditor.class, editor.window, "leaveFor", MAIN, false));
+            if (page.equals(MAIN)) EditorWindow.switchTo(editor.window, MAIN, false);
             assertTrue(Components.waitFor(() -> editor.shows(page) && !editor.window.isAutonomyMode(), 15000), "no way back");
-            SwingUtilities.invokeAndWait(() -> editor.window.pasteSelection(blank[0], blank[1]));
+            Components.run(() -> editor.window.pasteSelection(blank[0], blank[1]));
         }
 
         final TileKey pasted = new TileKey(page, blank[0], blank[1]);
@@ -1805,7 +1844,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         assertEquals(now.getNamedTiles().stream().filter(tile -> name.equals(now.getPointName(tile))).count(), page.equals(MAIN) ? 1L : 0L,
             "named " + name);
         assertEquals(theSetupSays(MAIN + ":"), page.equals(MAIN), "squares of " + MAIN + " in the setup");
-        support.EditorWindow.closeAnsweringYes(ui, editor.window);
+        cancel(editor);
     }
 
     /** Whether these words are anywhere in the setup in memory, as it would be written. */
@@ -1817,9 +1856,9 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     @DataProvider(name = "waysToLeaveACutStation")
     public static Object[][] waysToLeaveACutStation()
     {
-        return new Object[][] {{"layout.ui.switchSave", "page", true}, {"layout.ui.switchDiscard", "page", false},
-            {"layout.ui.switchSave", "setup", false}, {"layout.ui.switchSave", "rename", false},
-            {"layout.ui.switchSave", "newer", true}};
+        return new Object[][] {{SAVE, "page", true}, {DISCARD, "page", false},
+            {SAVE, "setup", false}, {SAVE, "rename", false},
+            {SAVE, "newer", true}};
     }
 
     /** A square of a page with nothing on it. */
@@ -1848,15 +1887,15 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         deleteTheSquare(editor, held);
         for (int i = 1; i < LayoutEditor.MAX_UNDO_HISTORY; i++) turnASquare(editor);
 
-        SwingUtilities.invokeAndWait(editor.window::undo);
-        SwingUtilities.invokeAndWait(editor.window::redo);
-        for (int i = 0; i < LayoutEditor.MAX_UNDO_HISTORY; i++) SwingUtilities.invokeAndWait(editor.window::undo);
+        Components.run(editor.window::undo);
+        Components.run(editor.window::redo);
+        for (int i = 0; i < LayoutEditor.MAX_UNDO_HISTORY; i++) Components.run(editor.window::undo);
 
         assertFalse(Components.onTheEventThread(editor.window::canUndo), "there is more to undo");
         assertNotNull(Components.onTheEventThread(() -> editor.window.getMarklinLayout().getComponent(held.getX(), held.getY())),
             "Undo did not reach the first edit");
         assertTrue(ui.getAutonomySession().getStore().isStation(held), "the track is back without its station");
-        assertEquals(support.EditorWindow.closeAnsweringYes(ui, editor.window), 0, "asked with everything undone");
+        assertEquals(cancel(editor), 0, "asked with everything undone");
     }
 
     /**
@@ -1875,12 +1914,12 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
 
         for (boolean unsaved : new boolean[] {false, true})
         {
-            if (unsaved) Components.onTheEventThread(() -> session.stations().setPointNumber(held, "priority", 77, 0));
+            if (unsaved) editThePriority(held, 77);
 
             Components.run(() ->
             {
-                final org.traincontrol.automation.Layout railway = model.getAutoLayout();
-                final org.traincontrol.automation.Point at = railway.getLocomotiveLocation(model.getLocByName(train));
+                final Layout railway = model.getAutoLayout();
+                final Point at = railway.getLocomotiveLocation(model.getLocByName(train));
 
                 at.setArrivedFrom(session.trains().facingChoices(held).get(0).name());
                 railway.journeys().restoreReversalsOnArrival(Collections.singletonMap(train, at.getName()));
@@ -1892,15 +1931,15 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
             assertEquals(session.isDirty(), unsaved, "the unsaved mark after a turn owed");
         }
 
-        support.EditorWindow.closeAnsweringYes(ui, editor.window);
+        cancel(editor);
     }
 
     /** The timetable's entries by delay and by the squares they start and end on, which a move of the track changes. */
-    private static List<String> entriesOf(org.traincontrol.automation.Layout railway)
+    private static List<String> entriesOf(Layout railway)
     {
         final List<String> entries = new ArrayList<>();
 
-        for (org.traincontrol.automation.TimetablePath entry : railway.getTimetable())
+        for (TimetablePath entry : railway.getTimetable())
         {
             entries.add(entry.getSecondsToNext() + (entry.isRunnable() ? " " + entry.getStart().getSquare() + " to "
                 + entry.getEnd().getSquare() : " cannot run: " + entry.getStartName() + " to " + entry.getEndName()));
@@ -1912,17 +1951,17 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     /** Clear Timetable, or Delete Entry or Change Delay on the second row, answered. */
     private void changeTheTimetable(String door) throws Exception
     {
-        final javax.swing.JTable table = support.MainWindow.part(ui, "timetable");
+        final JTable table = MainWindow.part(ui, "timetable");
 
         try (Answering answering = Answering.start(message -> door.equals("delay") ? Answering.type("9")
             : Answering.press(I18n.t("ui.yes"))))
         {
             SwingUtilities.invokeLater(() ->
             {
-                final java.awt.Rectangle row = table.getCellRect(1, 1, true);
-                final java.awt.event.MouseEvent onIt = new java.awt.event.MouseEvent(table,
-                    java.awt.event.MouseEvent.MOUSE_RELEASED, System.currentTimeMillis(), 0, row.x + 1, (int) row.getCenterY(), 1,
-                    true, java.awt.event.MouseEvent.BUTTON3);
+                final Rectangle row = table.getCellRect(1, 1, true);
+                final MouseEvent onIt = new MouseEvent(table,
+                    MouseEvent.MOUSE_RELEASED, System.currentTimeMillis(), 0, row.x + 1, (int) row.getCenterY(), 1,
+                    true, MouseEvent.BUTTON3);
 
                 if (door.equals("clear")) ui.timetableTab().clearTimetable();
                 else if (door.equals("delete")) ui.timetableTab().deleteTimetableEntry(onIt);
@@ -1951,19 +1990,19 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         final List<String> faults = new ArrayList<>();
 
         for (String way : new String[] {"Cancel, deleted", "Cancel, shifted", "Save, deleted", "Save, shifted",
-            "layout.ui.switchDiscard, deleted", "layout.ui.switchSave, shifted"})
+            DISCARD + ", deleted", SAVE + ", shifted"})
         {
             for (String door : new String[] {"clear", "delete", "delay"})
             {
-                final org.traincontrol.automation.Layout railway = model.getAutoLayout();
-                final List<org.traincontrol.automation.TimetablePath> entries = new ArrayList<>();
+                final Layout railway = model.getAutoLayout();
+                final List<TimetablePath> entries = new ArrayList<>();
 
-                for (org.traincontrol.automation.Edge edge : railway.getEdges())
+                for (Edge edge : railway.getEdges())
                 {
                     // Below the row shifted in, so its track stays whole
                     if (entries.size() == 3 || !belowTheShift(edge.getStart()) || !belowTheShift(edge.getEnd())) continue;
 
-                    entries.add(new org.traincontrol.automation.TimetablePath(model.getLocByName(model.getLocList().get(0)),
+                    entries.add(new TimetablePath(model.getLocByName(model.getLocList().get(0)),
                         Collections.singletonList(edge), 0));
                     entries.get(entries.size() - 1).setSecondsToNext(1000 * entries.size());
                 }
@@ -1971,7 +2010,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
                 assertEquals(entries.size(), 3, "precondition: too few edges for a timetable");
                 railway.setTimetable(entries);
                 ui.timetableTab().repaintTimetable();
-                assertTrue(Components.waitFor(() -> support.MainWindow.<javax.swing.JTable>part(ui, "timetable").getRowCount() == 3,
+                assertTrue(Components.waitFor(() -> MainWindow.<JTable>part(ui, "timetable").getRowCount() == 3,
                     10000), "precondition: the tab does not show the timetable");
 
                 final Watched editor = editPage(MAIN, false);
@@ -1988,13 +2027,12 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
                 leaveTheTrackEditor(editor, way.split(", ")[0]);
                 Components.settle();
 
-                final org.traincontrol.automationui.AutonomyCompanionStore disk = theSetupOnDisk().getStore();
-                final org.json.JSONArray stored = disk.getConfiguration(disk.getActiveConfiguration()).getJSONObject("globals")
+                final JSONArray stored = theConfigurationOnDisk().getJSONObject("globals")
                     .getJSONArray("timetable");
 
                 if (!entriesOf(model.getAutoLayout()).equals(wanted)) faults.add(way + ", " + door + ": the railway has "
                     + entriesOf(model.getAutoLayout()) + ", not " + wanted);
-                if (!stored.similar(new org.json.JSONObject(model.getAutoLayout().toJSON()).getJSONArray("timetable"))
+                if (!stored.similar(new JSONObject(model.getAutoLayout().toJSON()).getJSONArray("timetable"))
                     || stored.length() != wanted.size()) faults.add(way + ", " + door + ": on disk " + stored);
             }
         }
@@ -2002,10 +2040,10 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         assertEquals(String.join("; ", faults), "", "the timetable changed with squares changed in the track editor");
     }
 
-    private static boolean belowTheShift(org.traincontrol.automation.Point point)
+    private static boolean belowTheShift(Point point)
     {
         final TileKey square = point.getSquare() == null ? null
-            : org.traincontrol.automationui.AutonomyCompanionStore.parseTileKey(point.getSquare());
+            : AutonomyCompanionStore.parseTileKey(point.getSquare());
 
         return square != null && MAIN.equals(square.getPage()) && square.getY() > 2;
     }
@@ -2020,14 +2058,14 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     public void testACardsPauseOutlivesATrackEditorThatChangedSquares() throws Exception
     {
         final TileKey held = aTrainStands(ui.getAutonomySession());
-        final org.traincontrol.base.Locomotive train = trainOn(held);
+        final Locomotive train = trainOn(held);
         final List<String> faults = new ArrayList<>();
         boolean paused = false;
 
         Components.run(() -> ui.rebuildRunningLayoutFromSetup());
 
-        for (String way : new String[] {"Cancel, deleted", "Cancel, moved", "Cancel, shifted", "layout.ui.switchDiscard, moved",
-            "layout.ui.switchSave, deleted", "layout.ui.switchSave, shifted", "Save, moved", "Save, deleted", "exit, deleted"})
+        for (String way : new String[] {"Cancel, deleted", "Cancel, moved", "Cancel, shifted", DISCARD + ", moved",
+            SAVE + ", deleted", SAVE + ", shifted", "Save, moved", "Save, deleted", "exit, deleted"})
         {
             final String leave = way.split(", ")[0];
 
@@ -2042,18 +2080,17 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
             pressPauseOnTheCard(train, paused);
             changeTheAutoTabsSettings();
 
-            final org.json.JSONObject settings = settingsOfTheRailway();
+            final JSONObject settings = settingsOfTheRailway();
 
             leaveTheTrackEditor(editor, leave);
 
-            final java.util.Set<String> onDisk = pausedOnDisk();
+            final Set<String> onDisk = pausedOnDisk();
 
             if (onDisk.contains(train.getName()) != paused) faults.add(way + ": paused " + paused + " is not on disk");
             if (train.isAutonomyPaused() != paused) faults.add(way + ": paused " + paused + " is lost on the train");
 
-            final org.traincontrol.automationui.AutonomyCompanionStore disk = theSetupOnDisk().getStore();
-            final org.json.JSONObject stored = disk.getConfiguration(disk.getActiveConfiguration()).getJSONObject("globals");
-            final org.json.JSONObject now = leave.equals("exit") ? settings : settingsOfTheRailway();
+            final JSONObject stored = theConfigurationOnDisk().getJSONObject("globals");
+            final JSONObject now = leave.equals("exit") ? settings : settingsOfTheRailway();
 
             for (String key : settings.keySet())
             {
@@ -2069,35 +2106,35 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
 
     /** The layout Shift then Cancel was found on, with trains, homes, guards and a timetable, for the claim that needs them. */
     @Override
-    protected File fixtureFor(java.lang.reflect.Method test)
+    protected File fixtureFor(Method test)
     {
-        return java.util.Arrays.asList("testATrackEditThrownAwayChangesNothing", "testUnknownElementsFollowUndoAndRedo",
+        return Arrays.asList("testATrackEditThrownAwayChangesNothing", "testUnknownElementsFollowUndoAndRedo",
             "testAStationTurnedWithItsTrainAndBackIsAsItWas", "testACutPastedOnAnotherPageBringsItsSettings",
             "testACutStationBuiltOnIsToldOnce", "testACutStationCoveredByADragIsToldOnceLetGoOf",
             "testCancelAfterAShiftSavedOnARefusedExitKeepsThatShift")
-                .contains(test.getName()) ? support.Scenario.folderFor("live-snapshot")
+                .contains(test.getName()) ? Scenario.folderFor("live-snapshot")
             : super.fixtureFor(test);
     }
 
     /** Every value of a JSON object by its path, so a claim names what differs. */
     private static void valuesOf(String at, Object value, Map<String, String> into)
     {
-        if (!(value instanceof org.json.JSONObject)) into.put(at, String.valueOf(value));
-        else for (String key : ((org.json.JSONObject) value).keySet())
-            valuesOf(at + "/" + key, ((org.json.JSONObject) value).get(key), into);
+        if (!(value instanceof JSONObject)) into.put(at, String.valueOf(value));
+        else for (String key : ((JSONObject) value).keySet())
+            valuesOf(at + "/" + key, ((JSONObject) value).get(key), into);
     }
 
     /** The layout's files, the setup, the running railway and each train's place, facing, side and road. */
     private Map<String, String> everything() throws Exception
     {
-        final Map<String, String> all = new java.util.TreeMap<>();
+        final Map<String, String> all = new TreeMap<>();
 
         for (String folder : new String[] {"config", "config/gleisbilder", "config/autonomy"})
         {
             for (File file : new File(sandbox.getFolder(), folder).listFiles())
             {
                 if (!file.isFile() || file.equals(preEditNote()) || file.getName().endsWith(".bak")) continue;
-                if (file.getName().endsWith(".json")) valuesOf(file.getName(), new org.json.JSONObject(textOf(file)), all);
+                if (file.getName().endsWith(".json")) valuesOf(file.getName(), new JSONObject(textOf(file)), all);
                 else all.put(file.getName(), textOf(file));
             }
         }
@@ -2105,8 +2142,8 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         return Components.onTheEventThread(() ->
         {
             valuesOf("setup", ui.getAutonomySession().edits().snapshotSetup(), all);
-            valuesOf("railway", new org.json.JSONObject(model.getAutoLayout().toJSON()), all);
-            ui.whereTheTrainsAre().forEach((train, at) -> all.put(train, java.util.Arrays.toString(at)));
+            valuesOf("railway", new JSONObject(model.getAutoLayout().toJSON()), all);
+            ui.whereTheTrainsAre().forEach((train, at) -> all.put(train, Arrays.toString(at)));
             return all;
         });
     }
@@ -2126,17 +2163,13 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     }
 
     /** Every edit of the track editor that moves, turns or takes away track, by name. */
-    private static Map<String, java.util.function.Consumer<LayoutEditor>> trackEdits()
+    private static Map<String, Consumer<LayoutEditor>> trackEdits()
     {
-        final Map<String, java.util.function.Consumer<LayoutEditor>> edits = new LinkedHashMap<>();
+        final Map<String, Consumer<LayoutEditor>> edits = new LinkedHashMap<>();
 
         for (int[] at : new int[][] {{0, 11}, {0, 3}, {13, 9}})
         {
-            final java.util.function.Consumer<LayoutEditor> there = editor -> Components.run(() ->
-            {
-                Reflect.set(LayoutEditor.class, editor, "lastHoveredX", at[0]);
-                Reflect.set(LayoutEditor.class, editor, "lastHoveredY", at[1]);
-            });
+            final Consumer<LayoutEditor> there = editor -> EditorWindow.setLastHovered(editor, at[0], at[1]);
             final String where = " at " + at[0] + "," + at[1];
 
             edits.put("shift left" + where, there.andThen(LayoutEditor::shiftLeft));
@@ -2145,7 +2178,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
             edits.put("shift down" + where, there.andThen(LayoutEditor::shiftDown));
         }
 
-        final java.util.function.Consumer<LayoutEditor> group = editor ->
+        final Consumer<LayoutEditor> group = editor ->
         {
             for (int x = 11; x < 16; x++) for (int y = 7; y < 11; y++) editor.getSelection().add(x, y);
         };
@@ -2168,7 +2201,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         edits.put("turnout turned", editor -> editor.rotate(aTurnoutOn(editor)));
         edits.put("turnout swapped", editor ->
         {
-            final org.traincontrol.gui.layout.LayoutLabel turnout = aTurnoutOn(editor);
+            final LayoutLabel turnout = aTurnoutOn(editor);
 
             editor.initCopy(null, labelAt(editor, 13, 9).getComponent(), false);
             editor.executeTool(turnout);
@@ -2177,13 +2210,13 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         return edits;
     }
 
-    private static org.traincontrol.gui.layout.LayoutLabel labelAt(LayoutEditor editor, int x, int y)
+    private static LayoutLabel labelAt(LayoutEditor editor, int x, int y)
     {
-        return Components.find(editor, org.traincontrol.gui.layout.LayoutLabel.class, each -> each.getComponent() != null
+        return Components.find(editor, LayoutLabel.class, each -> each.getComponent() != null
             && each.getComponent().getX() == x && each.getComponent().getY() == y);
     }
 
-    private static org.traincontrol.gui.layout.LayoutLabel aTurnoutOn(LayoutEditor editor)
+    private static LayoutLabel aTurnoutOn(LayoutEditor editor)
     {
         final LayoutDiagramComponent turnout = editor.getMarklinLayout().getAll().stream()
             .filter(LayoutDiagramComponent::isSwitch).findFirst().get();
@@ -2194,22 +2227,19 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     /** Throws the track editor's work away by this way out. */
     private void throwAwayBy(String way, Watched editor) throws Exception
     {
-        final String discard = I18n.t("layout.ui.switchDiscard");
-
         try (Answering answering = Answering.start(message -> message.contains(I18n.t("layout.ui.confirmExitWithoutSaving"))
-            ? Answering.press(I18n.t("ui.yes")) : message.contains(I18n.t("layout.ui.confirmSwitchWithUnsavedWork"))
-            || message.contains(I18n.t("layout.ui.confirmPageActionWithUnsavedWork")) ? Answering.press(discard) : null))
+            ? Answering.press(I18n.t("ui.yes")) : message.contains(theQuestion())
+            || message.contains(I18n.t("layout.ui.confirmPageActionWithUnsavedWork")) ? Answering.press(I18n.t(DISCARD)) : null))
         {
-            if (way.equals("exit")) assertEquals(exitingWith(() -> { closeTheMainWindow(); return null; }).exits(),
+            if (way.equals("exit")) assertEquals(closingTrainControl(),
                 Collections.singletonList(0), "TrainControl did not close: " + answering.asked());
             else SwingUtilities.invokeLater(() ->
             {
                 if (way.equals("Cancel")) Components.withText(editor.window, I18n.t("ui.cancel")).doClick();
-                else if (way.equals("X")) editor.window.dispatchEvent(new java.awt.event.WindowEvent(editor.window,
-                    java.awt.event.WindowEvent.WINDOW_CLOSING));
+                else if (way.equals("X")) editor.window.dispatchEvent(new WindowEvent(editor.window,
+                    WindowEvent.WINDOW_CLOSING));
                 else if (way.equals("page action")) editor.window.stepOutFor(() -> editor.window.arriveOn(null));
-                else Reflect.call(LayoutEditor.class, editor.window, "leaveFor", way.equals("page") ? anotherPage() : MAIN,
-                    way.equals("setup"));
+                else EditorWindow.switchTo(editor.window, way.equals("page") ? anotherPage() : MAIN, way.equals("setup"));
             });
 
             assertTrue(Components.waitFor(() -> way.equals("page") ? editor.shows(anotherPage())
@@ -2242,20 +2272,20 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         final List<String> faults = new ArrayList<>();
         Map<String, String> before = null;
 
-        assertNotNull(ui.whereTheTrainsAre().get("EN57-947"), "precondition: no train on the railway");
+        assertNotNull(ui.whereTheTrainsAre().get(TRAIN), "precondition: no train on the railway");
 
-        final Map<String, java.util.function.Consumer<LayoutEditor>> edits = new LinkedHashMap<>();
+        final Map<String, Consumer<LayoutEditor>> edits = new LinkedHashMap<>();
 
         // The first round edits nothing: the setup is then as any visit leaves it
         edits.put("nothing", editor -> { });
         edits.putAll(trackEdits());
         edits.keySet().removeIf(edit -> !edit.equals("nothing") && !edit.startsWith(only));
 
-        for (Map.Entry<String, java.util.function.Consumer<LayoutEditor>> edit : edits.entrySet())
+        for (Map.Entry<String, Consumer<LayoutEditor>> edit : edits.entrySet())
         {
             final Watched editor = editPage(MAIN, false);
 
-            SwingUtilities.invokeAndWait(() -> edit.getValue().accept(editor.window));
+            Components.run(() -> edit.getValue().accept(editor.window));
             assertEquals(Components.onTheEventThread(editor.window::canUndo).booleanValue(), before != null,
                 "precondition: " + edit.getKey() + " made an edit");
 
@@ -2273,7 +2303,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
             }
 
             before = after;
-            if (editor.window.isDisplayable()) support.EditorWindow.closeAnsweringYes(ui, editor.window);
+            if (editor.window.isDisplayable()) cancel(editor);
         }
 
         assertEquals(String.join("\n", faults), "", "after an edit thrown away by " + way);
@@ -2327,11 +2357,11 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         // Room for the cut, twice, right of all track
         for (Map.Entry<String, String> page : PAGES.entrySet()) Components.onTheEventThread(() ->
         {
-            final org.traincontrol.base.LayoutDiagram track = model.getLayout(page.getValue());
+            final LayoutDiagram track = model.getLayout(page.getValue());
 
             track.resize(44, 20);
             track.addComponent(LayoutDiagramComponent.componentType.STRAIGHT, 42, 18, 0, 0, 0, 0,
-                org.traincontrol.base.Accessory.accessoryDecoderType.MM2, "");
+                Accessory.accessoryDecoderType.MM2, "");
             track.saveChanges(null, false);
             places.put(page.getKey() + "1", new int[] {33, 2});
             return places.put(page.getKey() + "2", new int[] {33, 9});
@@ -2342,11 +2372,11 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         places.put("home", places.get("A0"));
 
         // The first visit edits nothing: the setup is then as any visit leaves it
-        support.EditorWindow.closeAnsweringYes(ui, editPage(MAIN, false).window);
+        cancel(editPage(MAIN, false));
         Components.settle();
 
         final String setup = theSetup();
-        final java.util.Set<String> before = allPieces();
+        final Set<String> before = allPieces();
         final Watched editor = editPage(MAIN, false);
 
         for (String step : steps.split(", ")) doStep(editor, step, places);
@@ -2364,7 +2394,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
 
         assertEquals(valuesOf(theSetupOnDisk().edits().snapshotSetup().toString()), valuesOf(theSetup()), "on disk");
 
-        final java.util.Set<String> after = new java.util.TreeSet<>(before);
+        final Set<String> after = new TreeSet<>(before);
         final List<String> group = new ArrayList<>();
 
         for (String piece : before) if (inTheCut(piece, MAIN, places.get("home"))) group.add(piece);
@@ -2384,7 +2414,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         {
             final AutonomySession next = new AutonomySession(sandbox.getFolder());
 
-            next.open(model.getLayoutList().stream().map(model::getLayout).collect(java.util.stream.Collectors.toList()));
+            next.open(model.getLayoutList().stream().map(model::getLayout).collect(Collectors.toList()));
             assertTrue(next.save().getDroppedTileProperties().contains(MAIN + ":13,9"), "not told at the next start");
             return;
         }
@@ -2392,7 +2422,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         // The Save loses nothing; forgotten, and told once, is only what no paste took along
         final Map<String, String> landed = valuesOf(theSetup());
 
-        try (Answering answering = Answering.start(message -> null))
+        try (Answering answering = onlyListening())
         {
             if (editor.window.isDisplayable()) saveAndClose(editor);
             Components.settle();
@@ -2409,7 +2439,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     @DataProvider(name = "acrossPages")
     public static Object[][] acrossPages()
     {
-        return java.util.stream.Stream.of(new String[]
+        return Stream.of(new String[]
         {
             "link: cut, go B: home: ",
             "loads: cut, go B: home: ",
@@ -2444,7 +2474,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
             "loads: cut, go B, paste 1, go A, paste 1: B1: B1 A1",
             "link: cut, throw B, paste 1: home: home B1",
             "loads: copy, go B, paste 1: home: home B1",
-        }).flatMap(java.util.Arrays::stream).map(row -> row.split(": ", -1)).toArray(Object[][]::new);
+        }).flatMap(Arrays::stream).map(row -> row.split(": ", -1)).toArray(Object[][]::new);
     }
 
     /**
@@ -2456,14 +2486,14 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     @Test(timeOut = 200000)
     public void testATrainTurnedWhileItsStationIsHeldFacesTheNewWay() throws Exception
     {
-        final TileKey station = AutonomyCompanionStore.parseTileKey(ui.whereTheTrainsAre().get("EN57-947")[3]);
+        final TileKey station = stationOf(TRAIN);
         final Object facing = atStation(station, "facing");
-        final Map<String, int[]> places = java.util.Collections.singletonMap("A0", new int[] {station.getX(), station.getY()});
+        final Map<String, int[]> places = Collections.singletonMap("A0", new int[] {station.getX(), station.getY()});
         final Watched editor = editPage(station.getPage(), false);
 
         cutTheStation(editor, station);
         doStep(editor, "go B", places);
-        SwingUtilities.invokeAndWait(() -> Reflect.call(TrainControlUI.class, ui, "followTheTurn", "EN57-947"));
+        Components.run(() -> MainWindow.call(ui, "followTheTurn", TRAIN));
         for (String step : new String[] {"go A", "paste 0"}) doStep(editor, step, places);
         saveAndClose(editor);
         Components.settle();
@@ -2487,25 +2517,23 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         cutTheStation(editor, station);
         for (String step : visit ? new String[] {"go B", "go A"} : new String[0]) doStep(editor, step, null);
 
-        try (Answering answering = Answering.start(message -> null))
+        try (Answering answering = onlyListening())
         {
             // Off the page, or off the palette, which has no square
-            final org.traincontrol.gui.layout.LayoutLabel piece = Components.find(editor.window,
-                org.traincontrol.gui.layout.LayoutLabel.class, each -> each.getComponent() != null
-                && each.getComponent().getType() == org.traincontrol.base.LayoutDiagramComponent.componentType.STRAIGHT
-                && Reflect.<Integer>call(LayoutEditor.class, editor.window, "getX", each) >= 0 == dragged);
+            final LayoutLabel piece = Components.find(editor.window,
+                LayoutLabel.class, each -> each.getComponent() != null
+                && each.getComponent().getType() == LayoutDiagramComponent.componentType.STRAIGHT
+                && editor.window.getGridX(each) >= 0 == dragged);
 
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
                 editor.window.initCopy(piece, dragged ? null : piece.getComponent(), dragged);
-                editor.window.executeTool(Components.find(editor.window, org.traincontrol.gui.layout.LayoutLabel.class, each ->
-                    each.getComponent() == null && Reflect.<Integer>call(LayoutEditor.class, editor.window, "getX", each) == 13
-                    && Reflect.<Integer>call(LayoutEditor.class, editor.window, "getY", each) == 9));
+                editor.window.executeTool(EditorWindow.square(editor.window, 13, 9));
             });
             answering.awaitAsked(1, 10000);
-            SwingUtilities.invokeAndWait(editor.window::undo);
+            Components.run(editor.window::undo);
             assertTrue(ui.getAutonomySession().getStore().isStation(station), "Undo did not bring the station back: " + answering.asked());
-            SwingUtilities.invokeAndWait(editor.window::redo);
+            Components.run(editor.window::redo);
             saveAndClose(editor);
             Components.settle();
 
@@ -2531,7 +2559,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     @Test(timeOut = 200000, dataProvider = "waysToLetGoOfACut")
     public void testACutStationCoveredByADragIsToldOnceLetGoOf(String way) throws Exception
     {
-        final int told = java.util.Arrays.asList("undo", "paste", "cancel").contains(way) ? 0 : 1;
+        final int told = Arrays.asList("undo", "paste", "cancel").contains(way) ? 0 : 1;
         final TileKey station = new TileKey(MAIN, 13, 9), blocked = new TileKey("2 - Bottom", 13, 14);
 
         ui.getAutonomySession().getStore().setBlockingPoints(blocked, Collections.singletonList(station));
@@ -2540,10 +2568,10 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
 
         cutTheStation(editor, station);
         try (Answering answering = Answering.start(message -> message.contains(I18n.t("layout.ui.confirmExitWithoutSaving"))
-            ? Answering.press(I18n.t("ui.yes")) : message.startsWith(I18n.t("layout.ui.confirmSwitchWithUnsavedWork"))
-            ? Answering.press(I18n.t("layout.ui.switchSave")) : null))
+            ? Answering.press(I18n.t("ui.yes")) : message.startsWith(theQuestion())
+            ? Answering.press(I18n.t(SAVE)) : null))
         {
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
                 window.getSelection().add(10, 13);
                 assertTrue(window.moveSelection(3, -4), "precondition: nothing dragged");
@@ -2553,7 +2581,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
             if (way.equals("press"))
             {
                 assertFalse(answering.awaitAsked(1, 600), "told under a press");
-                SwingUtilities.invokeAndWait(() -> window.endDrag(null, null));
+                Components.run(() -> window.endDrag(null, null));
             }
             if (way.equals("save")) saveAndClose(editor);
             assertTrue(Components.waitFor(() -> timesTold(answering) == told, 10000), "not told: " + answering.asked());
@@ -2575,31 +2603,31 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         if (way.equals("cancel")) closeBy(window, "ui.cancel");
         else if (way.equals("setup"))
         {
-            SwingUtilities.invokeLater(() -> Reflect.call(LayoutEditor.class, window, "leaveFor", MAIN, true));
+            SwingUtilities.invokeLater(() -> EditorWindow.switchTo(window, MAIN, true));
             assertTrue(Components.waitFor(window::isAutonomyMode, 15000), "the setup did not open");
         }
-        else SwingUtilities.invokeAndWait(() ->
+        else Components.run(() ->
         {
-            final org.traincontrol.gui.layout.LayoutLabel track = aTurnoutOn(window);
+            final LayoutLabel track = aTurnoutOn(window);
 
             if (way.equals("undo")) for (int i = 0; i < 2; i++) window.undo();
             else if (way.equals("paste")) assertTrue(window.pasteSelection(13, 8), "nothing pasted");
-            else if (way.equals("press")) window.beginDrag(new java.awt.event.MouseEvent(track,
-                java.awt.event.MouseEvent.MOUSE_PRESSED, 0, 0, 5, 5, 1, false), track);
+            else if (way.equals("press")) window.beginDrag(new MouseEvent(track,
+                MouseEvent.MOUSE_PRESSED, 0, 0, 5, 5, 1, false), track);
             else if (way.equals("copy") || way.equals("cut"))
             {
                 window.getSelection().add(10, 12);
                 assertTrue(way.equals("cut") ? window.cutSelection() : window.copySelection());
             }
             else if (way.equals("delete")) window.delete(track);
-            else if (way.equals("escape")) Reflect.call(LayoutEditor.class, window, "letGoOfWhateverIsHeld");
+            else if (way.equals("escape")) EditorWindow.escapeNow(window);
         });
     }
 
     @DataProvider(name = "waysToLetGoOfACut")
     public static Object[][] waysToLetGoOfACut()
     {
-        return java.util.stream.Stream.of("escape", "save", "setup", "copy", "cut", "delete", "press", "undo", "paste", "cancel")
+        return Stream.of("escape", "save", "setup", "copy", "cut", "delete", "press", "undo", "paste", "cancel")
             .map(way -> new Object[] {way}).toArray(Object[][]::new);
     }
 
@@ -2616,16 +2644,15 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         final String[] words = step.split(" ");
         final LayoutEditor window = editor.window;
 
-        if (java.util.Arrays.asList("go", "throw", "setup").contains(words[0]))
+        if (Arrays.asList("go", "throw", "setup").contains(words[0]))
         {
             final String page = PAGES.get(words[1]);
             final boolean setup = words[0].equals("setup");
 
-            try (Answering answering = Answering.start(message -> message.startsWith(I18n.t(
-                "layout.ui.confirmSwitchWithUnsavedWork")) ? Answering.press(I18n.t(words[0].equals("throw")
-                ? "layout.ui.switchDiscard" : "layout.ui.switchSave")) : null))
+            try (Answering answering = Answering.start(message -> message.startsWith(theQuestion()) ? Answering.press(I18n.t(words[0].equals("throw")
+                ? DISCARD : SAVE)) : null))
             {
-                SwingUtilities.invokeLater(() -> Reflect.call(LayoutEditor.class, window, "leaveFor", page, setup));
+                SwingUtilities.invokeLater(() -> EditorWindow.switchTo(window, page, setup));
                 assertTrue(Components.waitFor(() -> editor.shows(page) && window.isAutonomyMode() == setup, 15000), page + " did not open: " + answering.asked());
             }
             Components.settle();
@@ -2635,7 +2662,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
             final List<String> were = model.getLayoutList();
 
             try (Answering answering = Answering.start(message -> message.equals(I18n.t(
-                "layout.ui.confirmPageActionWithUnsavedWork")) ? Answering.press(I18n.t("layout.ui.switchSave")) : null))
+                "layout.ui.confirmPageActionWithUnsavedWork")) ? Answering.press(I18n.t(SAVE)) : null))
             {
                 SwingUtilities.invokeLater(() ->
                 {
@@ -2672,15 +2699,15 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
 
     private static Map<String, String> valuesOf(String json)
     {
-        final Map<String, String> values = new java.util.TreeMap<>();
+        final Map<String, String> values = new TreeMap<>();
 
-        valuesOf("setup", new org.json.JSONObject(json), values);
+        valuesOf("setup", new JSONObject(json), values);
         // The page a step adds
         values.remove("setup/shared/pages/6");
         // A list of squares or trains is in no order
         values.replaceAll((at, value) -> !value.startsWith("[\"") ? value
-            : new java.util.TreeSet<>(new org.json.JSONArray(value).toList().stream().map(String::valueOf)
-                .collect(java.util.stream.Collectors.toList())).toString());
+            : new TreeSet<>(new JSONArray(value).toList().stream().map(String::valueOf)
+                .collect(Collectors.toList())).toString());
 
         return values;
     }
@@ -2691,7 +2718,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         if (settings.equals("home")) return setup;
 
         // A page by its name, or by its number in the diagrams' list
-        final java.util.regex.Matcher squares = java.util.regex.Pattern.compile("(1 - Main|(?<=\")5)([: ])(\\d+),(\\d+)").matcher(setup);
+        final Matcher squares = Pattern.compile("(1 - Main|(?<=\")5)([: ])(\\d+),(\\d+)").matcher(setup);
         final String page = PAGES.get(settings.substring(0, 1)), number = settings.replaceAll("A.", "5").replaceAll("B.", "1")
             .replaceAll("C.", "3");
         final StringBuffer out = new StringBuffer();
@@ -2709,11 +2736,11 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     }
 
     /** Every piece of the three pages as "page|x,y|what", the shown page's as edited. */
-    private java.util.Set<String> allPieces()
+    private Set<String> allPieces()
     {
         return Components.onTheEventThread(() ->
         {
-            final java.util.Set<String> all = new java.util.TreeSet<>();
+            final Set<String> all = new TreeSet<>();
 
             for (String name : PAGES.values())
             {
@@ -2756,7 +2783,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     @Test(timeOut = 200000)
     public void testAStationTurnedWithItsTrainAndBackIsAsItWas() throws Exception
     {
-        final TileKey station = AutonomyCompanionStore.parseTileKey(ui.whereTheTrainsAre().get("EN57-947")[3]);
+        final TileKey station = stationOf(TRAIN);
         Map<String, String> before = null;
 
         for (String visit : new String[] {"nothing", "turned", "back"})
@@ -2767,18 +2794,18 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
             final String standing = visit.equals("back") ? null : theTrainAsRailwayAndSetupHaveIt(station);
             final int turns = visit.equals("nothing") ? 0 : visit.equals("back") ? 4 - turnsOf(editor, station) : 1;
 
-            for (int turn = 0; turn < Math.max(1, turns); turn++) SwingUtilities.invokeAndWait(() ->
+            for (int turn = 0; turn < Math.max(1, turns); turn++) Components.run(() ->
                 editor.window.rotate(labelAt(editor.window, station.getX(), station.getY())));
-            if (visit.equals("nothing")) SwingUtilities.invokeAndWait(editor.window::undo);
+            if (visit.equals("nothing")) Components.run(editor.window::undo);
 
             // The railway's copy turns with it, and back and forth again with an undo and a redo
             if (visit.equals("turned"))
             {
                 final String now = theTrainAsRailwayAndSetupHaveIt(station);
 
-                SwingUtilities.invokeAndWait(editor.window::undo);
+                Components.run(editor.window::undo);
                 assertEquals(theTrainAsRailwayAndSetupHaveIt(station), standing, "undone");
-                SwingUtilities.invokeAndWait(editor.window::redo);
+                Components.run(editor.window::redo);
                 assertEquals(theTrainAsRailwayAndSetupHaveIt(station), now, "redone");
             }
 
@@ -2799,12 +2826,12 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         final Object facing = atStation(station, "facing");
         String now = null;
 
-        SwingUtilities.invokeAndWait(turn);
-        SwingUtilities.invokeAndWait(() -> Reflect.call(TrainControlUI.class, ui, "followTheTurn", "EN57-947"));
+        Components.run(turn::run);
+        Components.run(() -> MainWindow.call(ui, "followTheTurn", TRAIN));
         for (Runnable step : new Runnable[] {editor.window::undo, editor.window::redo, turn, turn, turn})
         {
             now = theTrainAsRailwayAndSetupHaveIt(station);
-            SwingUtilities.invokeAndWait(step);
+            Components.run(step::run);
         }
         assertNotEquals(theTrainAsRailwayAndSetupHaveIt(station), now, "precondition: the last turn did nothing");
         assertNotEquals(atStation(station, "facing"), facing, "the throttle's turn is lost");
@@ -2814,7 +2841,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     /** The facing of the train here and the side it came in by, once the railway and the setup agree. */
     private String theTrainAsRailwayAndSetupHaveIt(TileKey station)
     {
-        final String[] at = ui.whereTheTrainsAre().get("EN57-947");
+        final String[] at = ui.whereTheTrainsAre().get(TRAIN);
         final String there = at[4] + " " + at[1];
 
         assertEquals(there, atStation(station, "facing") + " " + atStation(station, "arrivedFrom"), "railway and setup");
@@ -2839,30 +2866,35 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     @Test(timeOut = 120000)
     public void testATrainDeletedBeforeADiscardLeavesNothingAtItsStation() throws Exception
     {
-        deleteAndThrowAwayBy("Cancel", "EN57-947");
+        deleteAndThrowAwayBy("Cancel", TRAIN);
         deleteAndThrowAwayBy("page", "EN57-203");
     }
 
     private void deleteAndThrowAwayBy(String way, String train) throws Exception
     {
-        final TileKey station = org.traincontrol.automationui.AutonomyCompanionStore.parseTileKey(
-            ui.whereTheTrainsAre().get(train)[3]);
+        final TileKey station = stationOf(train);
         final Watched editor = editPage(MAIN, false);
 
         assertNotNull(atStation(station, "facing"), "precondition: the setup has no facing for " + train);
 
         try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.yes"))))
         {
-            SwingUtilities.invokeLater(() -> ui.locomotiveActions().deleteLoc(train, (java.awt.event.MouseEvent) null));
+            SwingUtilities.invokeLater(() -> ui.locomotiveActions().deleteLoc(train, (MouseEvent) null));
             assertTrue(Components.waitFor(() -> model.getLocByName(train) == null, 15000), "not deleted: " + answering.asked());
             Components.settle();
         }
 
-        SwingUtilities.invokeAndWait(() -> trackEdits().get("shift left at 0,3").accept(editor.window));
+        Components.run(() -> trackEdits().get("shift left at 0,3").accept(editor.window));
         throwAwayBy(way, editor);
 
         for (String left : new String[] {"loc", "facing", "arrivedFrom", "arrivedAlong"})
             assertEquals(atStation(station, left), null, "the station kept the deleted train's " + left);
+    }
+
+    /** The square the railway has this train on. */
+    private TileKey stationOf(String train)
+    {
+        return AutonomyCompanionStore.parseTileKey(ui.whereTheTrainsAre().get(train)[3]);
     }
 
     private Object atStation(TileKey station, String key)
@@ -2881,19 +2913,19 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     {
         final Watched editor = editPage(MAIN, false);
 
-        SwingUtilities.invokeAndWait(() -> trackEdits().get("shift left at 0,11").accept(editor.window));
-        saveOnARefusedExit(model.getLocByName("EN57-947"));
+        Components.run(() -> trackEdits().get("shift left at 0,11").accept(editor.window));
+        saveOnARefusedExit(model.getLocByName(TRAIN));
         Components.settle();
 
         final Map<String, String> saved = everything();
 
-        SwingUtilities.invokeAndWait(() -> trackEdits().get("shift right at 0,3").accept(editor.window));
+        Components.run(() -> trackEdits().get("shift right at 0,3").accept(editor.window));
         throwAwayBy("Cancel", editor);
 
         final Map<String, String> after = everything();
 
         // The railway follows the saved page only once the editor closes, so it is no part of what was saved
-        for (Map<String, String> each : java.util.Arrays.asList(saved, after))
+        for (Map<String, String> each : Arrays.asList(saved, after))
             each.keySet().removeIf(part -> !part.matches(".*\\.cs2|.*\\.json/.*|setup/.*"));
 
         assertTrue(saved.containsKey(MAIN + ".cs2"), "precondition: the pages were not compared");
@@ -2911,7 +2943,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     {
         final Watched editor = editPage(MAIN, false);
         final LayoutDiagram page = editor.window.getMarklinLayout();
-        final Map<String, java.util.function.Consumer<LayoutEditor>> edits = trackEdits();
+        final Map<String, Consumer<LayoutEditor>> edits = trackEdits();
         final List<String> pages = new ArrayList<>();
 
         edits.keySet().removeIf(edit -> !edit.startsWith("shift") && !edit.equals("larger"));
@@ -2928,9 +2960,9 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
 
         pages.add(page.exportToCS2TextFormat());
 
-        for (java.util.function.Consumer<LayoutEditor> edit : edits.values())
+        for (Consumer<LayoutEditor> edit : edits.values())
         {
-            SwingUtilities.invokeAndWait(() -> edit.accept(editor.window));
+            Components.run(() -> edit.accept(editor.window));
             pages.add(page.exportToCS2TextFormat());
         }
 
@@ -2944,7 +2976,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
             {
                 final int at = back ? pages.size() - 1 - step : step;
 
-                SwingUtilities.invokeAndWait(back ? editor.window::undo : editor.window::redo);
+                Components.run(back ? editor.window::undo : editor.window::redo);
 
                 if (!pages.get(at).equals(page.exportToCS2TextFormat())) faults.add((back ? "undo of " : "redo of ")
                     + new ArrayList<>(edits.keySet()).get(back ? at : at - 1));
