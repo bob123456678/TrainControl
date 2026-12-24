@@ -1,18 +1,25 @@
 package regression;
 
-import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import static org.testng.Assert.*;
+import javax.swing.JComboBox;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import static org.testng.Assert.*;
+import org.traincontrol.automationui.AutonomyChecks;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
-import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.layout.LayoutGrid;
 import org.traincontrol.gui.layout.StationCaption;
+import org.traincontrol.gui.layouteditor.LayoutEditor;
+import support.Components;
+import support.FrozenEditor;
+import support.FrozenWindowTest;
 
 /**
  * MT-337, second half: a station named twice draws its home locomotive twice.  The home appears once, on the caption
@@ -27,7 +34,7 @@ import org.traincontrol.gui.layout.StationCaption;
  *
  * @author Adam
  */
-public class testTheHomeLabelIsDrawnOnce extends support.FrozenWindowTest
+public class testTheHomeLabelIsDrawnOnce extends FrozenWindowTest
 {
     /** The page everything below is arranged on */
     private static final String PAGE = "1 - Main";
@@ -88,7 +95,7 @@ public class testTheHomeLabelIsDrawnOnce extends support.FrozenWindowTest
     {
         // The operator's own railway, COPIED: the frozen `live-snapshot` (OB-111), never written in place.  It carries
         // a doubly captioned station, and reading the live folder made a sibling class red when his trains moved.
-        use(support.FrozenEditor.window("live-snapshot"));
+        use(FrozenEditor.window("live-snapshot"));
 
         if (session == null || session.getStore().getActiveConfiguration() == null)
         {
@@ -183,32 +190,27 @@ public class testTheHomeLabelIsDrawnOnce extends support.FrozenWindowTest
             session.trains().setHome(twoBeside, twoBesideHome);
         }
 
-        final LayoutEditor[] built = new LayoutEditor[1];
+        editor = frozen.render(page, true);
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
-            built[0] = new LayoutEditor(page, 30, ui, 0);
-            built[0].render();
-            built[0].setAutonomyMode(session);
-            captionWas = captions(built[0], org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.CAPTIONS_HOMES);
-            AutonomyEditorPanel.of(built[0]).getShowHomeLocomotives().setSelected(true);
+            captionWas = captions(editor, AutonomyEditorPanel.CAPTIONS_HOMES);
+            AutonomyEditorPanel.of(editor).getShowHomeLocomotives().setSelected(true);
         });
-
-        editor = built[0];
 
         settleTheTiles();
 
         // StationCaption only: the window's other labels are ordinary JLabels, and counting those would test the sidebar
         drawn = new ArrayList<>();
 
-        for (StationCaption caption : support.Components.all(editor.getContentPane(), StationCaption.class,
+        for (StationCaption caption : Components.all(editor.getContentPane(), StationCaption.class,
             c -> c.getText() != null && !c.getText().trim().isEmpty())) drawn.add(caption.getText());
     }
 
     @AfterClass(alwaysRun = true)
     public void putTheCaptionsBack() throws Exception
     {
-        if (editor != null) javax.swing.SwingUtilities.invokeAndWait(() -> captions(editor, captionWas));
+        if (editor != null) Components.run(() -> captions(editor, captionWas));
     }
 
     /** The defect: one station, two captions, one home written on the diagram twice. */
@@ -343,23 +345,17 @@ public class testTheHomeLabelIsDrawnOnce extends support.FrozenWindowTest
             + session.captions().captionsFor(twoBeside));
 
         // WHAT THE CHECK SAYS: the station drawn twice, once, and nothing else
-        List<org.traincontrol.automationui.AutonomyChecks.Finding> reported = new ArrayList<>();
+        List<AutonomyChecks.Finding> reported = new ArrayList<>(session.checks().check());
 
-        for (org.traincontrol.automationui.AutonomyChecks.Finding finding : session.checks().check())
-        {
-            if (org.traincontrol.automationui.AutonomyChecks.STATION_NAMED_TWICE.equals(finding.getMessageKey()))
-            {
-                reported.add(finding);
-            }
-        }
+        reported.removeIf(finding -> !AutonomyChecks.STATION_NAMED_TWICE.equals(finding.getMessageKey()));
 
         assertEquals(reported.size(), 1, "the railway has one station drawn twice, and the check reports: " + reported);
 
         assertEquals(reported.get(0).getAbout(), twoBeside, "the check reports the wrong station");
         assertEquals(reported.get(0).getCount(), 2, "the check does not count two places");
 
-        assertEquals(new java.util.LinkedHashSet<>(reported.get(0).getRelated()),
-            new java.util.LinkedHashSet<>(java.util.Arrays.asList(twoBesideFirst, twoBesideSecond)),
+        assertEquals(new LinkedHashSet<>(reported.get(0).getRelated()),
+            new LinkedHashSet<>(Arrays.asList(twoBesideFirst, twoBesideSecond)),
             "the check does not name the two squares the name is drawn on");
 
         // and what the setup says is drawn is what the check counted, for the stations drawn once
@@ -423,7 +419,7 @@ public class testTheHomeLabelIsDrawnOnce extends support.FrozenWindowTest
      */
     private static int captions(LayoutEditor on, int mode)
     {
-        javax.swing.JComboBox<String> choice = AutonomyEditorPanel.of(on).getCaptionChoice();
+        JComboBox<String> choice = AutonomyEditorPanel.of(on).getCaptionChoice();
         int was = choice.getSelectedIndex();
         choice.setSelectedIndex(mode);
         return was;

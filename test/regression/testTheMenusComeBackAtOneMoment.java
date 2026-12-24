@@ -1,9 +1,32 @@
 package regression;
 
-import static org.testng.Assert.*;
+import java.awt.Component;
+import java.awt.Container;
+import java.io.File;
+import java.util.ArrayList;
+import java.util.LinkedHashSet;
+import java.util.List;
+import java.util.Set;
+import javax.swing.JComponent;
+import javax.swing.JMenu;
+import javax.swing.JMenuBar;
+import javax.swing.JMenuItem;
+import javax.swing.JSeparator;
 import org.testng.annotations.Test;
+import static org.testng.Assert.*;
+import org.traincontrol.gui.autonomy.AutonomyMenu;
+import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.util.TooltipText;
+import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.util.I18n;
+import support.Components;
 import support.Display;
+import support.LayoutSandbox;
+import support.MainWindow;
 import support.Reflect;
+import support.SandboxedWindow;
+import support.Teardown;
+import support.TestStation;
 
 /**
  * OB-187: the menus stopped being gray in stages as the connect finished.  The autonomy menu is not on the bar when
@@ -23,31 +46,9 @@ public class testTheMenusComeBackAtOneMoment
     @Test
     public void testAMenuMountedDuringTheConnectWaitsForTheOthers() throws Exception
     {
-        Display.needed("a menu bar is on a window");
-
-        support.LayoutSandbox sandbox = null;
-        org.traincontrol.marklin.MarklinControlStation model = null;
-        org.traincontrol.gui.TrainControlUI ui = null;
-
-        try
+        onAnUnconnectedWindow("a menu bar is on a window", (ui, model) ->
         {
-            // BEFORE the model (OB-111): `init` reads the machine-global layout preference and would
-            // otherwise open Adam's real railway.
-            sandbox = support.LayoutSandbox.open();
-
-            model = support.TestStation.simulated();
-
-            model.stop();
-
-            final org.traincontrol.gui.TrainControlUI[] made =
-                new org.traincontrol.gui.TrainControlUI[1];
-
-            javax.swing.SwingUtilities.invokeAndWait(
-                () -> made[0] = new org.traincontrol.gui.TrainControlUI());
-
-            ui = made[0];
-
-            javax.swing.JMenuBar bar = ui.getJMenuBar();
+            JMenuBar bar = ui.getJMenuBar();
 
             assertNotNull(bar, "the window has no menu bar, so this proves nothing");
 
@@ -63,7 +64,7 @@ public class testTheMenusComeBackAtOneMoment
             for (int i = 0; i < bar.getMenuCount(); i++)
             {
                 if (bar.getMenu(i) != null
-                    && org.traincontrol.util.I18n.t("autosetup.ui.menuAutonomy")
+                    && I18n.t("autosetup.ui.menuAutonomy")
                         .equals(bar.getMenu(i).getText()))
                 {
                     slot = i;
@@ -73,13 +74,13 @@ public class testTheMenusComeBackAtOneMoment
             assertTrue(slot >= 0, "no autonomy heading on the bar before the connect, so OB-202's"
                 + " placeholder is not holding the slot and this test cannot watch it being replaced");
 
-            javax.swing.JMenu placeholder = bar.getMenu(slot);
+            JMenu placeholder = bar.getMenu(slot);
 
             // THE NOTICE GOES UP: `greyTheMenus` is what `showConnecting` does to the bar, without a window on screen.
-            call(ui, "greyTheMenus");
+            onTheNotice(ui, "greyTheMenus");
 
             // AND THE CONNECT HAPPENS UNDER IT, which is where the autonomy menu is built and added.
-            support.SandboxedWindow.wire(ui, model);
+            SandboxedWindow.wire(ui, model);
 
             assertEquals(bar.getMenuCount(), before,
                 "the bar changed shape during the connect. OB-202's placeholder exists so that it"
@@ -97,7 +98,7 @@ public class testTheMenusComeBackAtOneMoment
 
             for (int i = 0; i < bar.getMenuCount(); i++)
             {
-                javax.swing.JMenu menu = bar.getMenu(i);
+                JMenu menu = bar.getMenu(i);
 
                 if (menu == null) continue;
 
@@ -108,9 +109,9 @@ public class testTheMenusComeBackAtOneMoment
             }
 
             // AND THE ONE MOMENT.
-            call(ui, "ungreyTheMenus");
+            onTheNotice(ui, "ungreyTheMenus");
 
-            javax.swing.JMenu autonomy = named(bar, org.traincontrol.gui.autonomy.AutonomyMenu.class);
+            JMenu autonomy = named(bar, AutonomyMenu.class);
 
             assertNotNull(autonomy, "the autonomy menu is not on the bar after the connect");
 
@@ -120,18 +121,14 @@ public class testTheMenusComeBackAtOneMoment
 
             for (int i = 0; i < bar.getMenuCount(); i++)
             {
-                javax.swing.JMenu menu = bar.getMenu(i);
+                JMenu menu = bar.getMenu(i);
 
                 if (menu == null || menu == autonomy) continue;
 
                 assertTrue(menu.isEnabled(),
                     "the " + menu.getText() + " menu did not come back when the notice came off");
             }
-        }
-        finally
-        {
-            closeDown(ui, model, sandbox);
-        }
+        });
     }
 
     /**
@@ -148,36 +145,15 @@ public class testTheMenusComeBackAtOneMoment
     @Test
     public void testCombineSitsRightAfterDuplicateCurrentPage() throws Exception
     {
-        Display.needed("a menu is on a window");
-
-        support.LayoutSandbox sandbox = null;
-        org.traincontrol.marklin.MarklinControlStation model = null;
-        org.traincontrol.gui.TrainControlUI ui = null;
-
-        try
+        onAnUnconnectedWindow("a menu is on a window", (ui, model) ->
         {
-            // BEFORE the model (OB-111).
-            sandbox = support.LayoutSandbox.open();
-
-            model = support.TestStation.simulated();
-
-            model.stop();
-
-            final org.traincontrol.gui.TrainControlUI[] made =
-                new org.traincontrol.gui.TrainControlUI[1];
-
-            javax.swing.SwingUtilities.invokeAndWait(
-                () -> made[0] = new org.traincontrol.gui.TrainControlUI());
-
-            ui = made[0];
-
             // The real start-up, the menu as the user sees it.
-            support.SandboxedWindow.wire(ui, model);
+            SandboxedWindow.wire(ui, model);
 
-            javax.swing.JMenu manage = field(ui, "modifyLocalLayoutMenu", javax.swing.JMenu.class);
+            JMenu manage = MainWindow.part(ui, "modifyLocalLayoutMenu");
 
-            Object duplicate = field(ui, "duplicateLayoutMenuItem", Object.class);
-            Object combine = field(ui, "combineLinkedPagesMenuItem", Object.class);
+            JMenuItem duplicate = MainWindow.part(ui, "duplicateLayoutMenuItem");
+            JMenuItem combine = MainWindow.part(ui, "combineLinkedPagesMenuItem");
 
             assertNotNull(manage, "the Manage Pages menu is not there, so this proves nothing");
             assertNotNull(duplicate, "Duplicate Current Page is not there");
@@ -200,36 +176,49 @@ public class testTheMenusComeBackAtOneMoment
             // is Duplicate.
             assertTrue(at < manage.getMenuComponentCount() - 1,
                 "Combine linked pages is the last entry on the menu: " + shapeOf(manage));
+        });
+    }
+
+    /** What a claim does with its window, which has not been given its model yet. */
+    private interface BeforeTheConnect
+    {
+        void run(TrainControlUI ui, MarklinControlStation model) throws Exception;
+    }
+
+    /**
+     * A claim on a window of its own, before `SandboxedWindow.wire` connects it to its model; closed after it whatever
+     * it does.  Skipped, saying `why`, where there is no display.
+     */
+    private static void onAnUnconnectedWindow(String why, BeforeTheConnect claim) throws Exception
+    {
+        Display.needed(why);
+
+        LayoutSandbox sandbox = null;
+        MarklinControlStation model = null;
+        TrainControlUI ui = null;
+
+        try
+        {
+            // BEFORE the model (OB-111): `init` reads the machine-global layout preference and would otherwise open
+            // Adam's real railway.
+            sandbox = LayoutSandbox.open();
+
+            model = TestStation.simulated();
+
+            model.stop();
+
+            ui = Components.onTheEventThread(() -> new TrainControlUI());
+
+            claim.run(ui, model);
         }
         finally
         {
-            closeDown(ui, null, sandbox);
+            Teardown.close(sandbox, model, ui);
         }
-    }
-
-    /** Disposes the window on the event thread, stops the model if there is one, and closes the sandbox, in that order. */
-    private static void closeDown(org.traincontrol.gui.TrainControlUI ui,
-        org.traincontrol.marklin.MarklinControlStation model, support.LayoutSandbox sandbox) throws Exception
-    {
-        if (ui != null)
-        {
-            javax.swing.SwingUtilities.invokeAndWait(() -> ui.dispose());
-        }
-
-        if (model != null) model.stop();
-
-        if (sandbox != null) sandbox.close();
-    }
-
-    /** A private field of the window, by name. */
-    private static <T> T field(org.traincontrol.gui.TrainControlUI on, String name, Class<T> kind)
-        throws Exception
-    {
-        return kind.cast(Reflect.get(org.traincontrol.gui.TrainControlUI.class, on, name));
     }
 
     /** Where a component sits on a menu, or -1. */
-    private static int indexOf(javax.swing.JMenu menu, Object what)
+    private static int indexOf(JMenu menu, Object what)
     {
         for (int i = 0; i < menu.getMenuComponentCount(); i++)
         {
@@ -240,18 +229,18 @@ public class testTheMenusComeBackAtOneMoment
     }
 
     /** The menu's entries in order, for a failure message somebody can act on. */
-    private static String shapeOf(javax.swing.JMenu menu)
+    private static String shapeOf(JMenu menu)
     {
         StringBuilder out = new StringBuilder();
 
         for (int i = 0; i < menu.getMenuComponentCount(); i++)
         {
-            java.awt.Component c = menu.getMenuComponent(i);
+            Component c = menu.getMenuComponent(i);
 
             if (out.length() > 0) out.append(" | ");
 
-            if (c instanceof javax.swing.JSeparator) out.append("----");
-            else if (c instanceof javax.swing.JMenuItem) out.append(((javax.swing.JMenuItem) c).getText());
+            if (c instanceof JSeparator) out.append("----");
+            else if (c instanceof JMenuItem) out.append(((JMenuItem) c).getText());
             else out.append(c.getClass().getSimpleName());
         }
 
@@ -259,7 +248,7 @@ public class testTheMenusComeBackAtOneMoment
     }
 
     /** The first menu on the bar of the given kind: by type, because the menu's text is translated. */
-    private static javax.swing.JMenu named(javax.swing.JMenuBar bar, Class<?> kind)
+    private static JMenu named(JMenuBar bar, Class<?> kind)
     {
         for (int i = 0; i < bar.getMenuCount(); i++)
         {
@@ -270,12 +259,11 @@ public class testTheMenusComeBackAtOneMoment
     }
 
     /** A no-argument method of the window's `ConnectingNotice`, by name, on the event thread. */
-    private static void call(org.traincontrol.gui.TrainControlUI on, String name) throws Exception
+    private static void onTheNotice(TrainControlUI on, String name)
     {
-        final Object notice = Reflect.get(org.traincontrol.gui.TrainControlUI.class, on, "connectingNotice");
-        final java.lang.reflect.Method m = Reflect.method(notice.getClass(), name);
+        final Object notice = MainWindow.part(on, "connectingNotice");
 
-        support.Components.run(() -> m.invoke(notice));
+        Components.run(() -> Reflect.call(notice.getClass(), notice, name));
     }
 
     /**
@@ -288,44 +276,23 @@ public class testTheMenusComeBackAtOneMoment
     @Test
     public void testTheMenuBarsTooltipsAreShortAndWrapped() throws Exception
     {
-        Display.needed("a menu bar is on a window");
-
-        support.LayoutSandbox sandbox = null;
-        org.traincontrol.marklin.MarklinControlStation model = null;
-        org.traincontrol.gui.TrainControlUI ui = null;
-
-        try
+        onAnUnconnectedWindow("a menu bar is on a window", (ui, model) ->
         {
-            // BEFORE the model (OB-111)
-            sandbox = support.LayoutSandbox.open();
+            SandboxedWindow.wire(ui, model);
 
-            model = support.TestStation.simulated();
+            final Set<String> tips = new LinkedHashSet<>();
 
-            model.stop();
-
-            final org.traincontrol.gui.TrainControlUI[] made = new org.traincontrol.gui.TrainControlUI[1];
-
-            javax.swing.SwingUtilities.invokeAndWait(() -> made[0] = new org.traincontrol.gui.TrainControlUI());
-
-            ui = made[0];
-
-            support.SandboxedWindow.wire(ui, model);
-
-            final org.traincontrol.gui.TrainControlUI window = ui;
-
-            final java.util.Set<String> tips = new java.util.LinkedHashSet<>();
-
-            javax.swing.SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
-                for (int i = 0; i < window.getJMenuBar().getMenuCount(); i++) tipsIn(window.getJMenuBar().getMenu(i), tips);
+                for (int i = 0; i < ui.getJMenuBar().getMenuCount(); i++) tipsIn(ui.getJMenuBar().getMenu(i), tips);
             });
 
             assertTrue(tips.size() > 10, "precondition: the menu bar carries only " + tips.size() + " tooltips, so the walk"
                 + " did not reach its items");
 
-            int limit = "en".equals(org.traincontrol.util.I18n.getLocale().getLanguage()) ? 100 : 130;
+            int limit = "en".equals(I18n.getLocale().getLanguage()) ? 100 : 130;
 
-            java.util.List<String> wrong = new java.util.ArrayList<>();
+            List<String> wrong = new ArrayList<>();
 
             for (String tip : tips)
             {
@@ -333,7 +300,7 @@ public class testTheMenusComeBackAtOneMoment
                     .replace("&amp;", "&").replaceAll("\\s+", " ").trim();
 
                 // A Recent Layouts item's tip is its folder's path: the user's data, not wording, so only its wrap counts
-                boolean aPath = new java.io.File(said).isAbsolute();
+                boolean aPath = new File(said).isAbsolute();
 
                 if (said.length() > limit && !aPath) wrong.add("(" + said.length() + "): " + said);
                 else if (!tip.contains("width") && !fitsOnALine(said)) wrong.add("(unwrapped): " + said);
@@ -341,32 +308,28 @@ public class testTheMenusComeBackAtOneMoment
 
             assertTrue(wrong.isEmpty(), wrong.size() + " tooltips on the menu bar are too long or too wide (FR-112): "
                 + wrong);
-        }
-        finally
-        {
-            closeDown(ui, model, sandbox);
-        }
+        });
     }
 
     /** Every tooltip on a menu, its items and its submenus. */
-    private static void tipsIn(java.awt.Container menu, java.util.Set<String> into)
+    private static void tipsIn(Container menu, Set<String> into)
     {
         if (menu == null) return;
 
-        if (menu instanceof javax.swing.JComponent && ((javax.swing.JComponent) menu).getToolTipText() != null)
+        if (menu instanceof JComponent && ((JComponent) menu).getToolTipText() != null)
         {
-            into.add(((javax.swing.JComponent) menu).getToolTipText());
+            into.add(((JComponent) menu).getToolTipText());
         }
 
-        java.awt.Component[] items = menu instanceof javax.swing.JMenu
-            ? ((javax.swing.JMenu) menu).getMenuComponents() : menu.getComponents();
+        Component[] items = menu instanceof JMenu
+            ? ((JMenu) menu).getMenuComponents() : menu.getComponents();
 
-        for (java.awt.Component item : items)
+        for (Component item : items)
         {
-            if (item instanceof javax.swing.JMenu) tipsIn((javax.swing.JMenu) item, into);
-            else if (item instanceof javax.swing.JComponent && ((javax.swing.JComponent) item).getToolTipText() != null)
+            if (item instanceof JMenu) tipsIn((JMenu) item, into);
+            else if (item instanceof JComponent && ((JComponent) item).getToolTipText() != null)
             {
-                into.add(((javax.swing.JComponent) item).getToolTipText());
+                into.add(((JComponent) item).getToolTipText());
             }
         }
     }
@@ -377,17 +340,6 @@ public class testTheMenusComeBackAtOneMoment
      */
     private static boolean fitsOnALine(String text)
     {
-        try
-        {
-            java.lang.reflect.Method rule =
-                Reflect.method(org.traincontrol.gui.util.TooltipText.class,
-                    "fitsOnOneLine", String.class);
-
-            return (Boolean) rule.invoke(null, text);
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new AssertionError("the editor's one-line rule is not where this claim looks for it", e);
-        }
+        return Reflect.<Boolean>call(TooltipText.class, null, "fitsOnOneLine", text);
     }
 }

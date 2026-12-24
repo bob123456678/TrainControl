@@ -1,16 +1,41 @@
 package regression;
 
-import javax.swing.SwingUtilities;
-import static org.testng.Assert.*;
+import java.awt.Component;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
+import java.util.Set;
+import org.json.JSONObject;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import static org.testng.Assert.*;
+import org.traincontrol.automation.Edge;
+import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.Point;
+import org.traincontrol.automation.RouteSearch;
+import org.traincontrol.automationui.StationIndex;
+import org.traincontrol.automationui.TileAnnotation.ToolMark;
 import org.traincontrol.automationui.TileAnnotation;
 import org.traincontrol.automationui.TileGraph.TileKey;
-import org.traincontrol.base.LayoutDiagram;
-import org.traincontrol.gui.autonomy.DestinationTable;
+import org.traincontrol.automationui.TilePorts;
+import org.traincontrol.base.LayoutDiagramComponent;
+import org.traincontrol.base.Locomotive;
+import org.traincontrol.gui.autonomy.DestinationTable.Status;
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.Tool;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.util.I18n;
+import static support.AutonomyPanel.toolMark;
+import static support.AutonomyPanel.whyMarks;
+import support.AutonomyPanel;
 import support.Components;
+import support.DestinationRows;
+import support.FrozenEditor;
+import support.FrozenWindowTest;
 import support.Reflect;
 
 /**
@@ -22,14 +47,14 @@ import support.Reflect;
  *
  * @author Adam
  */
-public class testPathTypeRedrawsTheTestInTheEditor extends support.FrozenWindowTest
+public class testPathTypeRedrawsTheTestInTheEditor extends FrozenWindowTest
 {
     private static final String PAGE = "1 - Main";
 
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        use(support.FrozenEditor.window("live-snapshot"), "no autonomy configuration on the snapshot");
+        use(FrozenEditor.window("live-snapshot"), "no autonomy configuration on the snapshot");
     }
 
     /**
@@ -41,10 +66,6 @@ public class testPathTypeRedrawsTheTestInTheEditor extends support.FrozenWindowT
     @Test
     public void testTestAPathShowsBothTiersInTheEditor() throws Exception
     {
-        final LayoutDiagram page = model.getLayout(PAGE);
-
-        assertNotNull(page, "precondition: no page " + PAGE);
-
         TileKey[] pair = aConnectedPairOfStations();
 
         assertNotNull(pair, "precondition: no two stations on " + PAGE + " with autonomy's route between them");
@@ -52,63 +73,47 @@ public class testPathTypeRedrawsTheTestInTheEditor extends support.FrozenWindowT
         final TileKey from = pair[0];
         final TileKey to = pair[1];
 
-        org.json.JSONObject asFound = session.edits().snapshotSetup();
-
-        final LayoutEditor[] built = new LayoutEditor[1];
+        JSONObject asFound = session.edits().snapshotSetup();
 
         try
         {
             session.stations().setAutoDestination(to, false);
 
-            built[0] = frozen.render(page, true);
-
-            Components.drain(8);
-
-            final AutonomyEditorPanel panel = AutonomyEditorPanel.of(built[0]);
-
-            // ARMED AS A PERSON ARMS IT, and the squares clicked through the door the grid uses.
-            final javax.swing.AbstractButton test = (javax.swing.AbstractButton) field(panel, "testButton");
-
-            SwingUtilities.invokeAndWait(() ->
+            inTheEditor(panel ->
             {
-                test.doClick();
-                panel.tileClicked(from, page.getComponent(from.getX(), from.getY()), false);
-                panel.tileClicked(to, page.getComponent(to.getX(), to.getY()), false);
-            });
+                press(panel, Tool.TEST);
+                click(panel, from);
+                click(panel, to);
 
-            Components.drain(8);
+                String said = shown(panel);
 
-            String said = shown(panel);
+                assertTrue(said.contains(named(to)), "the tested route is not named on screen: " + said);
 
-            assertTrue(said.contains(describe(panel, to)), "the tested route is not named on screen: " + said);
-
-            for (String note : new String[] {org.traincontrol.util.I18n.t("autosetup.ui.testColorLegend"),
-                org.traincontrol.util.I18n.f("autosetup.ui.testNotAnAutoDestination", session.stations().describeTile(to))})
-            {
-                assertTrue(said.contains(note.replace("&", "&amp;").replace("<", "&lt;")), "the strip does not say \""
-                    + note + "\" of a route only a hand send takes, to a station autonomy leaves alone: " + said);
-            }
-
-            @SuppressWarnings("unchecked")
-            final java.util.Map<TileKey, java.util.List<TileAnnotation.Trace>> drawn =
-                (java.util.Map<TileKey, java.util.List<TileAnnotation.Trace>>) field(panel, "traces");
-            final int[] lines = new int[2];
-
-            SwingUtilities.invokeAndWait(() ->
-            {
-                for (java.util.List<TileAnnotation.Trace> here : drawn.values())
+                for (String note : new String[] {I18n.t("autosetup.ui.testColorLegend"),
+                    I18n.f("autosetup.ui.testNotAnAutoDestination", session.stations().describeTile(to))})
                 {
-                    for (TileAnnotation.Trace line : here) lines[line.isManualOnly() ? 0 : 1]++;
+                    assertTrue(said.contains(escaped(note)), "the strip does not say \"" + note + "\" of a route only a"
+                        + " hand send takes, to a station autonomy leaves alone: " + said);
                 }
-            });
 
-            assertTrue(lines[0] > 0, "the leg to a station autonomy leaves alone is not drawn purple");
-            assertTrue(lines[1] > 0, "the leg back, which autonomy takes, is drawn purple too");
+                int purple = 0;
+                int autonomys = 0;
+
+                for (List<TileAnnotation.Trace> here : AutonomyPanel.routesDrawn(panel).values())
+                {
+                    for (TileAnnotation.Trace line : here)
+                    {
+                        if (line.isManualOnly()) purple++;
+                        else autonomys++;
+                    }
+                }
+
+                assertTrue(purple > 0, "the leg to a station autonomy leaves alone is not drawn purple");
+                assertTrue(autonomys > 0, "the leg back, which autonomy takes, is drawn purple too");
+            });
         }
         finally
         {
-            support.FrozenEditor.dispose(built[0]);
-
             session.edits().restoreSetup(asFound);
         }
     }
@@ -125,8 +130,6 @@ public class testPathTypeRedrawsTheTestInTheEditor extends support.FrozenWindowT
     @Test
     public void testTestAPathMarksTheStationsInBlue() throws Exception
     {
-        final LayoutDiagram page = model.getLayout(PAGE);
-
         TileKey[] pair = aConnectedPairOfStations();
 
         assertNotNull(pair, "precondition: no two stations on " + PAGE + " with a route between them");
@@ -134,57 +137,37 @@ public class testPathTypeRedrawsTheTestInTheEditor extends support.FrozenWindowT
         final TileKey from = pair[0];
         final TileKey to = pair[1];
 
-        final LayoutEditor[] built = new LayoutEditor[1];
-
-        try
+        inTheEditor(panel ->
         {
-            built[0] = frozen.render(page, true);
+            assertNull(toolMark(panel, to), "precondition: a station is marked before Test a Path is pressed");
 
-            Components.drain(8);
-
-            final AutonomyEditorPanel panel = AutonomyEditorPanel.of(built[0]);
-            final javax.swing.AbstractButton test = (javax.swing.AbstractButton) field(panel, "testButton");
-
-            assertNull(mark(panel, to), "precondition: a station is marked before Test a Path is pressed");
-
-            SwingUtilities.invokeAndWait(test::doClick);
-            Components.drain(8);
+            press(panel, Tool.TEST);
 
             everyStationIs(panel, null, null, "armed, with no start chosen");
 
-            SwingUtilities.invokeAndWait(() -> panel.tileClicked(from, page.getComponent(from.getX(), from.getY()),
-                false));
-            Components.drain(8);
+            click(panel, from);
 
-            assertEquals(mark(panel, from), TileAnnotation.ToolMark.PICKED, "the start is not marked as the square"
-                + " clicked");
+            assertEquals(toolMark(panel, from), ToolMark.PICKED, "the start is not marked as the square clicked");
 
             assertFalse(panel.isOutlined(from), "the start still has the selection's outline");
 
             everyStationIs(panel, from, null, "with the start chosen");
 
-            SwingUtilities.invokeAndWait(() -> panel.tileClicked(to, page.getComponent(to.getX(), to.getY()), false));
-            Components.drain(8);
+            click(panel, to);
 
-            assertEquals(mark(panel, from), TileAnnotation.ToolMark.PICKED, "with the answer shown, the start is not"
-                + " marked as clicked");
-            assertEquals(mark(panel, to), TileAnnotation.ToolMark.PICKED, "with the answer shown, the end is not"
-                + " marked as clicked");
+            assertEquals(toolMark(panel, from), ToolMark.PICKED, "with the answer shown, the start is not marked as"
+                + " clicked");
+            assertEquals(toolMark(panel, to), ToolMark.PICKED, "with the answer shown, the end is not marked as clicked");
 
             everyStationIs(panel, from, to, "with the answer shown, when the next click starts a new test,");
 
             assertFalse(fading(panel), "the Test a Path answer fades on a timer (MT-864)");
 
-            SwingUtilities.invokeAndWait(test::doClick);
-            Components.drain(8);
+            press(panel, Tool.TEST);
 
-            assertNull(mark(panel, to), "putting Test a Path down left the station marked");
-            assertNull(mark(panel, from), "putting Test a Path down left the start marked");
-        }
-        finally
-        {
-            support.FrozenEditor.dispose(built[0]);
-        }
+            assertNull(toolMark(panel, to), "putting Test a Path down left the station marked");
+            assertNull(toolMark(panel, from), "putting Test a Path down left the start marked");
+        });
     }
 
     /**
@@ -203,139 +186,86 @@ public class testPathTypeRedrawsTheTestInTheEditor extends support.FrozenWindowT
     @Test
     public void testWhyNotMovingMarksTheStationsByItsAnswer() throws Exception
     {
-        final LayoutDiagram page = model.getLayout(PAGE);
-
-        final LayoutEditor[] built = new LayoutEditor[1];
-
-        org.traincontrol.base.Locomotive train = null;
-        Integer lengthWas = null;
-
-        try
+        inTheEditor(panel -> withNoLength(aSquareATrainStandsOn(), standing ->
         {
-            // The editor first: opening it builds the railway the trains stand on, which this claim run alone has not.
-            built[0] = frozen.render(page, true);
+            press(panel, Tool.WHY);
 
-            Components.drain(8);
-
-            final TileKey standing = aSquareATrainStandsOn();
-
-            assertNotNull(standing, "precondition: no train stands on a station square of " + PAGE);
-
-            // No length while it is asked, as in testWhyNotMovingShowsBothTiersInATable: a long one fits nowhere.
-            train = trainOn(standing);
-            lengthWas = train == null ? null : train.getTrainLength();
-
-            if (train != null) train.setTrainLength(0);
-
-            final AutonomyEditorPanel panel = AutonomyEditorPanel.of(built[0]);
-            final javax.swing.AbstractButton why = (javax.swing.AbstractButton) field(panel, "whyButton");
-
-            SwingUtilities.invokeAndWait(why::doClick);
-            Components.drain(8);
-
-            assertEquals(mark(panel, standing), TileAnnotation.ToolMark.CLICKABLE, "while Why Not Moving? waits, the"
-                + " square with a train is not marked as one to click");
+            assertEquals(toolMark(panel, standing), ToolMark.CLICKABLE, "while Why Not Moving? waits, the square with a"
+                + " train is not marked as one to click");
 
             assertFalse(panel.isOutlined(standing), "while Why Not Moving? waits, the square with a train still has"
                 + " the selection's outline");
 
-            SwingUtilities.invokeAndWait(() -> panel.tileClicked(standing,
-                page.getComponent(standing.getX(), standing.getY()), false));
-
+            click(panel, standing);
             answered(panel);
 
-            assertEquals(mark(panel, standing), TileAnnotation.ToolMark.PICKED, "the train asked about is not marked as"
-                + " the square clicked");
+            assertEquals(toolMark(panel, standing), ToolMark.PICKED, "the train asked about is not marked as the square"
+                + " clicked");
 
             String said = shown(panel);
 
-            assertEquals(marked(panel, TileAnnotation.ToolMark.CAN_GO), placesItCanGo(said), "the stations marked"
+            assertEquals(markedAs(panel, ToolMark.CAN_GO).size(), placesItCanGo(said), "the stations marked"
                 + " green are not the stations the answer says it can go to: " + said);
 
-            assertTrue(marked(panel, TileAnnotation.ToolMark.BY_HAND) > 0, "no station only a hand send can reach is"
+            assertTrue(markedAs(panel, ToolMark.BY_HAND).size() > 0, "no station only a hand send can reach is"
                 + " marked purple: " + said);
 
             // The other trains standing in the snapshot hold stations it cannot go to right now
-            assertTrue(marked(panel, TileAnnotation.ToolMark.NOT_NOW) > 0, "no station it cannot go to right now is"
+            assertTrue(markedAs(panel, ToolMark.NOT_NOW).size() > 0, "no station it cannot go to right now is"
                 + " marked gray: " + said);
 
             rowsSayTheMarks(panel, said);
 
-            SwingUtilities.invokeAndWait(why::doClick);
-            Components.drain(8);
+            press(panel, Tool.WHY);
 
-            assertNull(mark(panel, standing), "putting Why Not Moving? down left the train's square marked");
+            assertNull(toolMark(panel, standing), "putting Why Not Moving? down left the train's square marked");
 
-            assertEquals(markedAtAll(panel), 0, "putting Why Not Moving? down kept the answer's marks");
+            assertEquals(whyMarks(panel).size(), 0, "putting Why Not Moving? down kept the answer's marks");
 
-            SwingUtilities.invokeAndWait(why::doClick);
-            SwingUtilities.invokeAndWait(() -> panel.tileClicked(standing,
-                page.getComponent(standing.getX(), standing.getY()), false));
-
+            press(panel, Tool.WHY);
+            click(panel, standing);
             answered(panel);
 
-            assertTrue(markedAtAll(panel) > 0, "precondition: asked again, the answer marks nothing");
+            assertTrue(whyMarks(panel).size() > 0, "precondition: asked again, the answer marks nothing");
 
             final TileKey free = aStationWithNoTrain();
 
             assertNotNull(free, "precondition: every station square of " + PAGE + " has a train");
 
-            SwingUtilities.invokeAndWait(() -> panel.tileClicked(free, page.getComponent(free.getX(), free.getY()),
-                false));
-
+            click(panel, free);
             answered(panel);
 
-            assertEquals(markedAtAll(panel), 0, "asked about " + free + ", where no train stands, the previous train's"
+            assertEquals(whyMarks(panel).size(), 0, "asked about " + free + ", where no train stands, the previous train's"
                 + " marks stay: " + shown(panel));
 
-            final java.util.Map<?, ?> lines = (java.util.Map<?, ?>) field(panel, "traces");
-            final int[] drawn = new int[1];
-
-            SwingUtilities.invokeAndWait(() -> drawn[0] = lines.size());
-
-            assertEquals(drawn[0], 0, "asked about " + free + ", where no train stands, the previous train's lines stay");
+            assertEquals(AutonomyPanel.routesDrawn(panel).size(), 0, "asked about " + free + ", where no train stands, the"
+                + " previous train's lines stay");
 
             // Asked, then the tool put down and armed again before the answer can paint: it lands on the event thread
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
-                panel.tileClicked(standing, page.getComponent(standing.getX(), standing.getY()), false);
-                why.doClick();
-                why.doClick();
+                panel.tileClicked(standing, on(standing), false);
+                AutonomyPanel.toolButton(panel, Tool.WHY).doClick();
+                AutonomyPanel.toolButton(panel, Tool.WHY).doClick();
             });
 
             answered(panel);
 
-            assertEquals(markedAtAll(panel), 0, "an answer asked before the tool was put down and armed again marked the"
+            assertEquals(whyMarks(panel).size(), 0, "an answer asked before the tool was put down and armed again marked the"
                 + " stations");
 
             // And let go by a right-click's menu before the answer can paint
-            final java.lang.reflect.Method cancel = Reflect.method(AutonomyEditorPanel.class, "cancelPendingGesture");
-
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
-                panel.tileClicked(standing, page.getComponent(standing.getX(), standing.getY()), false);
-
-                try
-                {
-                    cancel.invoke(panel);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new AssertionError(e);
-                }
+                panel.tileClicked(standing, on(standing), false);
+                AutonomyPanel.letGo(panel);
             });
 
             answered(panel);
 
-            assertEquals(markedAtAll(panel), 0, "an answer asked before a right-click let go of the tool marked the"
+            assertEquals(whyMarks(panel).size(), 0, "an answer asked before a right-click let go of the tool marked the"
                 + " stations");
-        }
-        finally
-        {
-            if (train != null) train.setTrainLength(lengthWas == null ? 0 : lengthWas);
-
-            support.FrozenEditor.dispose(built[0]);
-        }
+        }));
     }
 
     /**
@@ -354,259 +284,231 @@ public class testPathTypeRedrawsTheTestInTheEditor extends support.FrozenWindowT
     @Test
     public void testWhyNotMovingAgreesWithTheRoutesOffered() throws Exception
     {
-        final LayoutDiagram page = model.getLayout(PAGE);
-
-        final LayoutEditor[] built = new LayoutEditor[1];
-
-        try
+        inTheEditor(panel ->
         {
-            built[0] = frozen.render(page, true);
-
-            Components.drain(8);
-
-            final AutonomyEditorPanel panel = AutonomyEditorPanel.of(built[0]);
-            final javax.swing.AbstractButton why = (javax.swing.AbstractButton) field(panel, "whyButton");
-
-            org.traincontrol.automation.Layout layout = model.getAutoLayout();
-
-            java.lang.reflect.Method turns =
-                Reflect.method(org.traincontrol.automation.RouteSearch.class, "reversesAlongTheWay", java.util.List.class);
+            Layout layout = model.getAutoLayout();
 
             int trains = 0;
             int purple = 0;
             int gray = 0;
 
-            SwingUtilities.invokeAndWait(why::doClick);
-            Components.drain(8);
+            press(panel, Tool.WHY);
 
-            for (org.traincontrol.automation.Point at : layout.getPoints())
+            for (Point at : layout.getPoints())
             {
-                final org.traincontrol.base.Locomotive train = at.getCurrentLocomotive();
+                final Locomotive train = at.getCurrentLocomotive();
                 final TileKey standing = session.getStationIndex().squareOf(at.getName());
 
                 if (train == null || standing == null || !PAGE.equals(standing.getPage())) continue;
 
                 trains++;
 
-                // The routes the menu offers, then the ones autonomy would take, from Layout's route list alone
-                java.util.Set<String> byHand = new java.util.HashSet<>();
-                java.util.Set<String> byAutonomy = new java.util.HashSet<>();
-                java.util.Map<String, java.util.List<org.traincontrol.automation.Edge>> firstByHand =
-                    new java.util.HashMap<>();
-                java.util.Map<String, java.util.List<org.traincontrol.automation.Edge>> firstByAutonomy =
-                    new java.util.HashMap<>();
-                java.util.Set<String> barred = layout.destinationsBarredFromAutonomy(train);
+                // The routes the menu offers, and the ones autonomy would take, from Layout's route list alone
+                Map<String, List<Edge>> byHand = firstRoutes(layout, train, false);
+                Map<String, List<Edge>> byAutonomy = firstRoutes(layout, train, true);
+                Map<TileKey, ToolMark> expected = colors(layout, at, byAutonomy.keySet(), byHand.keySet());
 
-                for (java.util.List<org.traincontrol.automation.Edge> route : layout.getPossiblePaths(train, false))
-                {
-                    org.traincontrol.automation.Point end = route.get(route.size() - 1).getEnd();
-
-                    if (!layout.isOfferableToOperator(end, train)) continue;
-
-                    byHand.add(end.getName());
-                    firstByHand.putIfAbsent(end.getName(), route);
-
-                    if (!barred.contains(end.getName()) && !(Boolean) turns.invoke(layout.routes(), route))
-                    {
-                        byAutonomy.add(end.getName());
-                        firstByAutonomy.putIfAbsent(end.getName(), route);
-                    }
-                }
-
-                SwingUtilities.invokeAndWait(() -> panel.tileClicked(standing,
-                    page.getComponent(standing.getX(), standing.getY()), false));
-
+                click(panel, standing);
                 answered(panel);
 
                 String when = train.getName() + " at " + at.getName();
 
-                // Each square's copies, then the square's color from all of them
-                java.util.Set<TileKey> squares = new java.util.LinkedHashSet<>();
-                java.util.Set<TileKey> anyGreen = new java.util.HashSet<>();
-                java.util.Set<TileKey> anyByHand = new java.util.HashSet<>();
+                Map<TileKey, ToolMark> marks = whyMarks(panel);
+                Map<TileKey, List<TileAnnotation.Trace>> lines = AutonomyPanel.routesDrawn(panel);
 
-                for (org.traincontrol.automation.Point end : layout.getPoints())
+                for (Map.Entry<TileKey, ToolMark> e : expected.entrySet())
                 {
-                    TileKey square = session.getStationIndex().squareOf(end.getName());
+                    TileKey square = e.getKey();
 
-                    if (square == null || square.equals(standing) || !end.isDestination()) continue;
-
-                    if (at.getBlock() != null && at.getBlock().equals(end.getBlock())) continue;
-
-                    squares.add(square);
-
-                    if (byAutonomy.contains(end.getName())) anyGreen.add(square);
-                    if (byHand.contains(end.getName())) anyByHand.add(square);
-                }
-
-                java.util.Map<TileKey, TileAnnotation.ToolMark> expected = new java.util.HashMap<>();
-
-                for (TileKey square : squares)
-                {
-                    expected.put(square, anyGreen.contains(square) ? TileAnnotation.ToolMark.CAN_GO
-                        : anyByHand.contains(square) ? TileAnnotation.ToolMark.BY_HAND : TileAnnotation.ToolMark.NOT_NOW);
-                }
-
-                final java.util.Map<TileKey, TileAnnotation.ToolMark> shownMarks = new java.util.HashMap<>();
-                final java.util.Map<TileKey, java.util.List<TileAnnotation.Trace>> lines =
-                    new java.util.HashMap<>();
-
-                @SuppressWarnings("unchecked")
-                final java.util.Map<TileKey, TileAnnotation.ToolMark> live =
-                    (java.util.Map<TileKey, TileAnnotation.ToolMark>) field(panel, "whyMarks");
-
-                @SuppressWarnings("unchecked")
-                final java.util.Map<TileKey, java.util.List<TileAnnotation.Trace>> drawn =
-                    (java.util.Map<TileKey, java.util.List<TileAnnotation.Trace>>) field(panel, "traces");
-
-                SwingUtilities.invokeAndWait(() ->
-                {
-                    shownMarks.putAll(live);
-
-                    for (java.util.Map.Entry<TileKey, java.util.List<TileAnnotation.Trace>> e : drawn.entrySet())
-                    {
-                        lines.put(e.getKey(), new java.util.ArrayList<>(e.getValue()));
-                    }
-                });
-
-                for (java.util.Map.Entry<TileKey, TileAnnotation.ToolMark> e : expected.entrySet())
-                {
-                    assertEquals(shownMarks.get(e.getKey()), e.getValue(), when + ", " + describe(panel, e.getKey())
+                    assertEquals(marks.get(square), e.getValue(), when + ", " + named(square)
                         + " is not colored as the routes offered say");
 
-                    if (e.getValue() == TileAnnotation.ToolMark.BY_HAND) purple++;
-                    if (e.getValue() == TileAnnotation.ToolMark.NOT_NOW) gray++;
+                    if (e.getValue() == ToolMark.BY_HAND) purple++;
 
-                    if (e.getValue() == TileAnnotation.ToolMark.NOT_NOW) continue;
-
-                    assertTrue(lines.containsKey(e.getKey()), when + ", no line reaches " + describe(panel,
-                        e.getKey()));
-
-                    if (e.getValue() != TileAnnotation.ToolMark.CAN_GO) continue;
-
-                    boolean ownLine = false;
-
-                    for (TileAnnotation.Trace line : lines.get(e.getKey())) ownLine |= !line.isManualOnly();
-
-                    assertTrue(ownLine, when + ", " + describe(panel, e.getKey()) + " is reached only by a hand"
-                        + " send's line: " + lines.get(e.getKey()));
-                }
-
-                // Each colored square's line follows a route the menu offers to one of its copies, through every
-                // station on it: autonomy's first for green, the first by hand for purple
-                for (java.util.Map.Entry<TileKey, TileAnnotation.ToolMark> e : expected.entrySet())
-                {
-                    if (e.getValue() == TileAnnotation.ToolMark.NOT_NOW) continue;
-
-                    java.util.Map<String, java.util.List<org.traincontrol.automation.Edge>> first =
-                        e.getValue() == TileAnnotation.ToolMark.CAN_GO ? firstByAutonomy : firstByHand;
-
-                    boolean followed = false;
-                    String missed = "";
-
-                    for (String copy : session.getStationIndex().pointNamesAt(e.getKey()))
+                    if (e.getValue() == ToolMark.NOT_NOW)
                     {
-                        java.util.List<org.traincontrol.automation.Edge> route = first.get(copy);
-
-                        if (route == null) continue;
-
-                        String gap = null;
-
-                        for (org.traincontrol.automation.Edge edge : route)
-                        {
-                            TileKey via = session.getStationIndex().squareOf(edge.getEnd().getName());
-
-                            if (via != null && PAGE.equals(via.getPage()) && !lines.containsKey(via))
-                            {
-                                gap = describe(panel, via);
-                            }
-                        }
-
-                        if (gap == null) followed = true;
-                        else missed += " " + copy + " misses " + gap + ";";
+                        gray++;
+                        continue;
                     }
 
-                    assertTrue(followed, when + ", the line to " + describe(panel, e.getKey()) + " follows no"
-                        + " route offered to it:" + missed);
+                    assertTrue(lines.containsKey(square), when + ", no line reaches " + named(square));
+
+                    if (e.getValue() == ToolMark.CAN_GO) assertTrue(hasAutonomysLine(lines.get(square)), when + ", "
+                        + named(square) + " is reached only by a hand send's line: " + lines.get(square));
                 }
 
-                // No stretch of track twice: the same two sides once, and no end of a line where another runs on
-                for (java.util.Map.Entry<TileKey, java.util.List<TileAnnotation.Trace>> square : lines.entrySet())
+                for (Map.Entry<TileKey, ToolMark> e : expected.entrySet())
                 {
-                    java.util.List<TileAnnotation.Trace> here = square.getValue();
+                    if (e.getValue() != ToolMark.NOT_NOW) assertTheLineFollowsARoute(e.getKey(),
+                        e.getValue() == ToolMark.CAN_GO ? byAutonomy : byHand, lines, when);
+                }
 
-                    for (int i = 0; i < here.size(); i++)
-                    {
-                        for (int j = i + 1; j < here.size(); j++)
-                        {
-                            assertFalse(sameStretch(here.get(i), here.get(j)), when + ", "
-                                + describe(panel, square.getKey()) + " draws one stretch twice: " + here);
-                        }
-                    }
+                for (Map.Entry<TileKey, List<TileAnnotation.Trace>> square : lines.entrySet())
+                {
+                    assertNoStretchTwice(square.getValue(), when + ", " + named(square.getKey())
+                        + " draws one stretch twice: ");
                 }
             }
+
             assertTrue(trains > 0, "precondition: no train stands on " + PAGE);
             assertTrue(purple > 0, "precondition: no train has a station only a person could send it to");
             assertTrue(gray > 0, "precondition: no train has a station it cannot go to");
 
-            // UNDER A RANKED ROUTING LOGIC the route drawn is the one autonomy would run: fewest stations on the way
-            org.traincontrol.automation.Layout.PathPreference preferenceWas = layout.getPathPreference();
-            int ranked = 0;
+            assertTheRankedRouteIsDrawn(layout);
+        });
+    }
 
-            try
+    /**
+     * The first route the right-click menu offers this train to each station, by its name; or, with `byAutonomy`, the
+     * first of them autonomy would take.
+     */
+    private static Map<String, List<Edge>> firstRoutes(Layout layout, Locomotive train, boolean byAutonomy)
+    {
+        Set<String> barred = layout.destinationsBarredFromAutonomy(train);
+        Map<String, List<Edge>> first = new HashMap<>();
+
+        for (List<Edge> route : layout.getPossiblePaths(train, false))
+        {
+            Point end = end(route);
+
+            if (!layout.isOfferableToOperator(end, train)) continue;
+            if (byAutonomy && (barred.contains(end.getName()) || reverses(layout, route))) continue;
+
+            first.putIfAbsent(end.getName(), route);
+        }
+
+        return first;
+    }
+
+    /** The color each other station's square should have, from all of its copies: green over purple over gray. */
+    private static Map<TileKey, ToolMark> colors(Layout layout, Point at, Set<String> byAutonomy, Set<String> byHand)
+    {
+        TileKey standing = session.getStationIndex().squareOf(at.getName());
+
+        Map<TileKey, ToolMark> out = new HashMap<>();
+
+        for (Point end : layout.getPoints())
+        {
+            TileKey square = session.getStationIndex().squareOf(end.getName());
+
+            if (square == null || square.equals(standing) || !end.isDestination()) continue;
+
+            if (at.getBlock() != null && at.getBlock().equals(end.getBlock())) continue;
+
+            ToolMark was = out.get(square);
+
+            if (was == ToolMark.CAN_GO || byAutonomy.contains(end.getName())) out.put(square, ToolMark.CAN_GO);
+            else if (was == ToolMark.BY_HAND || byHand.contains(end.getName())) out.put(square, ToolMark.BY_HAND);
+            else out.put(square, ToolMark.NOT_NOW);
+        }
+
+        return out;
+    }
+
+    /** The lines pass every station on the first of these routes to one of the square's copies. */
+    private static void assertTheLineFollowsARoute(TileKey square, Map<String, List<Edge>> first,
+        Map<TileKey, List<TileAnnotation.Trace>> lines, String when)
+    {
+        boolean followed = false;
+        String missed = "";
+
+        for (String copy : session.getStationIndex().pointNamesAt(square))
+        {
+            if (!first.containsKey(copy)) continue;
+
+            String gap = null;
+
+            for (Edge edge : first.get(copy))
             {
-                layout.setPathPreference(org.traincontrol.automation.Layout.PathPreference.FEWEST_STATIONS);
+                TileKey via = session.getStationIndex().squareOf(edge.getEnd().getName());
 
-                for (org.traincontrol.automation.Point at : layout.getPoints())
+                if (via != null && PAGE.equals(via.getPage()) && !lines.containsKey(via)) gap = named(via);
+            }
+
+            if (gap == null) followed = true;
+            else missed += " " + copy + " misses " + gap + ";";
+        }
+
+        assertTrue(followed, when + ", the line to " + named(square) + " follows no route offered to it:" + missed);
+    }
+
+    /** Under a ranked Routing Logic the route drawn is the one autonomy would run: fewest stations on the way. */
+    private static void assertTheRankedRouteIsDrawn(Layout layout)
+    {
+        Layout.PathPreference preferenceWas = layout.getPathPreference();
+        int ranked = 0;
+
+        try
+        {
+            layout.setPathPreference(Layout.PathPreference.FEWEST_STATIONS);
+
+            for (Point at : layout.getPoints())
+            {
+                final Locomotive train = at.getCurrentLocomotive();
+
+                if (train == null) continue;
+
+                Set<String> barred = layout.destinationsBarredFromAutonomy(train);
+                Map<String, Integer> fewest = new HashMap<>();
+                Map<String, Integer> most = new HashMap<>();
+
+                for (List<Edge> route : layout.getPossiblePaths(train, false))
                 {
-                    final org.traincontrol.base.Locomotive train = at.getCurrentLocomotive();
+                    Point end = end(route);
 
-                    if (train == null) continue;
+                    if (barred.contains(end.getName()) || !layout.isOfferableToOperator(end, train)
+                        || reverses(layout, route) || !layout.isPathClear(route, train, false)) continue;
 
-                    java.util.Set<String> barred = layout.destinationsBarredFromAutonomy(train);
-                    java.util.Map<String, Integer> fewest = new java.util.HashMap<>();
-                    java.util.Map<String, Integer> most = new java.util.HashMap<>();
+                    fewest.merge(end.getName(), stationsOn(route), Math::min);
+                    most.merge(end.getName(), stationsOn(route), Math::max);
+                }
 
-                    for (java.util.List<org.traincontrol.automation.Edge> route : layout.getPossiblePaths(train, false))
-                    {
-                        org.traincontrol.automation.Point end = route.get(route.size() - 1).getEnd();
+                Map<String, List<Edge>> drawnBy = layout.explainDestinationsGrouped(train).getRoutes();
 
-                        if (barred.contains(end.getName()) || !layout.isOfferableToOperator(end, train)
-                            || (Boolean) turns.invoke(layout.routes(), route) || !layout.isPathClear(route, train, false))
-                        {
-                            continue;
-                        }
+                for (Map.Entry<String, Integer> end : fewest.entrySet())
+                {
+                    List<Edge> route = drawnBy.get(end.getKey());
 
-                        fewest.merge(end.getName(), stationsOn(route), Math::min);
-                        most.merge(end.getName(), stationsOn(route), Math::max);
-                    }
+                    assertTrue(route != null, train.getName() + " at " + at.getName() + " has no route to "
+                        + end.getKey() + ", which autonomy could choose");
+                    assertEquals(stationsOn(route), (int) end.getValue(), train.getName() + " at " + at.getName()
+                        + ": the route to " + end.getKey() + " is not the one with the fewest stations on the way");
 
-                    java.util.Map<String, java.util.List<org.traincontrol.automation.Edge>> drawnBy =
-                        layout.explainDestinationsGrouped(train).getRoutes();
-
-                    for (java.util.Map.Entry<String, Integer> end : fewest.entrySet())
-                    {
-                        java.util.List<org.traincontrol.automation.Edge> route = drawnBy.get(end.getKey());
-
-                        assertTrue(route != null, train.getName() + " at " + at.getName() + " has no route to "
-                            + end.getKey() + ", which autonomy could choose");
-                        assertEquals(stationsOn(route), (int) end.getValue(), train.getName() + " at " + at.getName()
-                            + ": the route to " + end.getKey() + " is not the one with the fewest stations on the way");
-
-                        if (!most.get(end.getKey()).equals(end.getValue())) ranked++;
-                    }
+                    if (!most.get(end.getKey()).equals(end.getValue())) ranked++;
                 }
             }
-            finally
-            {
-                layout.setPathPreference(preferenceWas);
-            }
-
-            assertTrue(ranked > 0, "precondition: no station has two clear routes with different stations on the way");
         }
         finally
         {
-            support.FrozenEditor.dispose(built[0]);
+            layout.setPathPreference(preferenceWas);
+        }
+
+        assertTrue(ranked > 0, "precondition: no station has two clear routes with different stations on the way");
+    }
+
+    private static Point end(List<Edge> route)
+    {
+        return route.get(route.size() - 1).getEnd();
+    }
+
+    /** Whether a train would turn round on this route, which autonomy never does. */
+    private static boolean reverses(Layout layout, List<Edge> route)
+    {
+        return Reflect.<Boolean>call(RouteSearch.class, layout.routes(), "reversesAlongTheWay", route);
+    }
+
+    /** Whether one of these lines is autonomy's own, not a hand send's. */
+    private static boolean hasAutonomysLine(List<TileAnnotation.Trace> lines)
+    {
+        return lines.stream().anyMatch(line -> !line.isManualOnly());
+    }
+
+    /** No stretch of track twice in one square: the same two sides once, and no end of a line where another runs on. */
+    private static void assertNoStretchTwice(List<TileAnnotation.Trace> here, String failure)
+    {
+        for (int i = 0; i < here.size(); i++)
+        {
+            for (int j = i + 1; j < here.size(); j++) assertFalse(sameStretch(here.get(i), here.get(j)), failure + here);
         }
     }
 
@@ -621,58 +523,53 @@ public class testPathTypeRedrawsTheTestInTheEditor extends support.FrozenWindowT
     @Test
     public void testAWhySquareTakesAllItsCopiesAndAGreenLineStays() throws Exception
     {
-        Class<?> why = Class.forName("org.traincontrol.gui.autonomyeditor.EditorWhy");
+        Status[][] copies = {{Status.BY_HAND, Status.NOT_NOW}, {Status.NOT_NOW, Status.BY_HAND}};
 
-        java.lang.reflect.Method settle = why.getDeclaredMethod("settle", java.util.Map.class, TileKey.class,
-            DestinationTable.Status.class);
-        java.lang.reflect.Method addLine = why.getDeclaredMethod("addLine", java.util.List.class,
-            TileAnnotation.Trace.class);
-
-        settle.setAccessible(true);
-        addLine.setAccessible(true);
-
-        TileKey square = new TileKey("Main", 4, 4);
-
-        DestinationTable.Status[][] copies = {
-            {DestinationTable.Status.BY_HAND, DestinationTable.Status.NOT_NOW},
-            {DestinationTable.Status.NOT_NOW, DestinationTable.Status.BY_HAND}};
-
-        for (DestinationTable.Status[] order : copies)
+        for (Status[] order : copies)
         {
-            java.util.Map<TileKey, DestinationTable.Status> best = new java.util.HashMap<>();
-
-            for (DestinationTable.Status copy : order) settle.invoke(null, best, square, copy);
-
-            assertEquals(best.get(square), DestinationTable.Status.BY_HAND, "a square a hand send reaches by one copy, "
-                + java.util.Arrays.toString(order) + ", is not purple");
+            assertEquals(settled(order), Status.BY_HAND, "a square a hand send reaches by one copy, "
+                + Arrays.toString(order) + ", is not purple");
         }
 
         // The green station's own line ends here from the west; a purple route runs on through to the east
-        java.util.List<TileAnnotation.Trace> here = new java.util.ArrayList<>();
+        List<TileAnnotation.Trace> here = new ArrayList<>();
 
-        addLine.invoke(null, here, new TileAnnotation.Trace(org.traincontrol.automationui.TilePorts.Side.W, null, true,
-            false));
-        addLine.invoke(null, here, new TileAnnotation.Trace(org.traincontrol.automationui.TilePorts.Side.W,
-            org.traincontrol.automationui.TilePorts.Side.E, true, true));
+        inTheAnswer("addLine", here, new TileAnnotation.Trace(TilePorts.Side.W, null, true, false));
+        inTheAnswer("addLine", here, new TileAnnotation.Trace(TilePorts.Side.W, TilePorts.Side.E, true, true));
 
-        boolean ownLine = false;
-
-        for (TileAnnotation.Trace line : here) ownLine |= !line.isManualOnly();
-
-        assertTrue(ownLine, "a purple route through a green station took over its line: " + here);
+        assertTrue(hasAutonomysLine(here), "a purple route through a green station took over its line: " + here);
         assertEquals(here.size(), 2, "the purple route did not add its half beyond the station: " + here);
 
-        for (int i = 0; i < here.size(); i++)
+        assertNoStretchTwice(here, "one stretch is drawn twice: ");
+    }
+
+    /** What a square answers whose copies are found in this order. */
+    private static Status settled(Status... copies)
+    {
+        TileKey square = new TileKey(PAGE, 1, 1);
+
+        Map<TileKey, Status> answers = new HashMap<>();
+
+        for (Status copy : copies) inTheAnswer("settle", answers, square, copy);
+
+        return answers.get(square);
+    }
+
+    /** Calls the rule of this name that puts Why Not Moving?'s answer together (`EditorWhy`). */
+    private static void inTheAnswer(String rule, Object... with)
+    {
+        try
         {
-            for (int j = i + 1; j < here.size(); j++)
-            {
-                assertFalse(sameStretch(here.get(i), here.get(j)), "one stretch is drawn twice: " + here);
-            }
+            Reflect.call(Class.forName("org.traincontrol.gui.autonomyeditor.EditorWhy"), null, rule, with);
+        }
+        catch (ClassNotFoundException moved)
+        {
+            throw new AssertionError(moved);
         }
     }
 
     /** The stations a route passes on its way, not counting where it ends. */
-    private static int stationsOn(java.util.List<org.traincontrol.automation.Edge> route)
+    private static int stationsOn(List<Edge> route)
     {
         int stations = 0;
 
@@ -701,7 +598,7 @@ public class testPathTypeRedrawsTheTestInTheEditor extends support.FrozenWindowT
         TileAnnotation.Trace stub = aEnds ? a : b;
         TileAnnotation.Trace through = aEnds ? b : a;
 
-        org.traincontrol.automationui.TilePorts.Side side = stub.getFrom() != null ? stub.getFrom() : stub.getTo();
+        TilePorts.Side side = stub.getFrom() != null ? stub.getFrom() : stub.getTo();
 
         return side == through.getFrom() || side == through.getTo();
     }
@@ -714,26 +611,9 @@ public class testPathTypeRedrawsTheTestInTheEditor extends support.FrozenWindowT
         {
             if (!PAGE.equals(tile.getPage()) || tile.equals(picked) || tile.equals(alsoPicked)) continue;
 
-            assertEquals(mark(panel, tile), session.getStore().isStation(tile) ? TileAnnotation.ToolMark.CLICKABLE
-                : null, when + ", " + describe(panel, tile) + " is marked wrongly");
+            assertEquals(toolMark(panel, tile), session.getStore().isStation(tile) ? ToolMark.CLICKABLE : null,
+                when + ", " + named(tile) + " is marked wrongly");
         }
-    }
-
-    /** How many squares the Why answer gives this mark, on any page. */
-    @SuppressWarnings("unchecked")
-    private static int marked(AutonomyEditorPanel panel, TileAnnotation.ToolMark which) throws Exception
-    {
-        final java.util.Map<TileKey, TileAnnotation.ToolMark> marks =
-            (java.util.Map<TileKey, TileAnnotation.ToolMark>) field(panel, "whyMarks");
-
-        final int[] count = new int[1];
-
-        SwingUtilities.invokeAndWait(() ->
-        {
-            for (TileAnnotation.ToolMark mark : marks.values()) if (mark == which) count[0]++;
-        });
-
-        return count[0];
     }
 
     /**
@@ -741,35 +621,20 @@ public class testPathTypeRedrawsTheTestInTheEditor extends support.FrozenWindowT
      * FR-221), as the table files a station.
      *
      * MUTATION: let a later answer replace an earlier one in `EditorWhy.settle`, or put BY_HAND after NOT_NOW in
-     * `DestinationTable.Status`, and this fails.
+     * `Status`, and this fails.
      */
     @Test
     public void testASquareTakesTheBestOfItsCopies() throws Exception
     {
-        java.lang.reflect.Method settle = Class.forName("org.traincontrol.gui.autonomyeditor.EditorWhy")
-            .getDeclaredMethod("settle", java.util.Map.class, TileKey.class, DestinationTable.Status.class);
+        assertBest(Status.CAN_GO, Status.BY_HAND, Status.CAN_GO, Status.NOT_NOW);
+        assertBest(Status.CAN_GO, Status.CAN_GO, Status.NOT_NOW, Status.BY_HAND);
+        assertBest(Status.BY_HAND, Status.NOT_NOW, Status.BY_HAND);
+    }
 
-        settle.setAccessible(true);
-
-        DestinationTable.Status[][] orders = {
-            {DestinationTable.Status.BY_HAND, DestinationTable.Status.CAN_GO, DestinationTable.Status.NOT_NOW},
-            {DestinationTable.Status.CAN_GO, DestinationTable.Status.NOT_NOW, DestinationTable.Status.BY_HAND},
-            {DestinationTable.Status.NOT_NOW, DestinationTable.Status.BY_HAND}};
-
-        DestinationTable.Status[] best = {DestinationTable.Status.CAN_GO, DestinationTable.Status.CAN_GO,
-            DestinationTable.Status.BY_HAND};
-
-        TileKey square = new TileKey(PAGE, 1, 1);
-
-        for (int i = 0; i < orders.length; i++)
-        {
-            java.util.Map<TileKey, DestinationTable.Status> answers = new java.util.HashMap<>();
-
-            for (DestinationTable.Status answer : orders[i]) settle.invoke(null, answers, square, answer);
-
-            assertEquals(answers.get(square), best[i], "copies answering " + java.util.Arrays.toString(orders[i])
-                + " leave the square answering " + answers.get(square));
-        }
+    private static void assertBest(Status best, Status... copies)
+    {
+        assertEquals(settled(copies), best, "copies answering " + Arrays.toString(copies) + " leave the square answering "
+            + settled(copies));
     }
 
     /**
@@ -778,9 +643,9 @@ public class testPathTypeRedrawsTheTestInTheEditor extends support.FrozenWindowT
      */
     private static void rowsSayTheMarks(AutonomyEditorPanel panel, String answer) throws Exception
     {
-        java.util.Map<String, String> rows = new java.util.HashMap<>();
+        Map<String, String> rows = new HashMap<>();
 
-        for (String[] row : support.DestinationRows.of(answer)) rows.put(row[0], row[1]);
+        for (String[] row : DestinationRows.of(answer)) rows.put(row[0], row[1]);
 
         assertFalse(rows.isEmpty(), "the answer has no table of destinations: " + answer);
 
@@ -788,52 +653,34 @@ public class testPathTypeRedrawsTheTestInTheEditor extends support.FrozenWindowT
         String[][] words = {{"CAN_GO", "autolayout.ui.whyCanGoNow"}, {"BY_HAND", "autolayout.ui.whyByHandOnly"},
             {"NOT_NOW", "autolayout.ui.whyNotRightNow"}};
 
-        java.util.Map<String, String> best = new java.util.HashMap<>();
+        Map<String, String> best = new HashMap<>();
 
         for (String[] word : words)
         {
-            for (TileKey square : markedAs(panel, TileAnnotation.ToolMark.valueOf(word[0])))
+            for (TileKey square : markedAs(panel, ToolMark.valueOf(word[0])))
             {
-                if (PAGE.equals(square.getPage())) best.putIfAbsent(describe(panel, square), word[1]);
+                if (PAGE.equals(square.getPage())) best.putIfAbsent(named(square), word[1]);
             }
         }
 
-        for (java.util.Map.Entry<String, String> station : best.entrySet())
+        for (Map.Entry<String, String> station : best.entrySet())
         {
-            assertEquals(rows.get(station.getKey()), org.traincontrol.util.I18n.t(station.getValue()), station.getKey()
+            assertEquals(rows.get(station.getKey()), I18n.t(station.getValue()), station.getKey()
                 + " is not shown in the table as it is colored: " + answer);
         }
     }
 
-    /** The squares the answer marks this way, read on the event thread. */
-    @SuppressWarnings("unchecked")
-    private static java.util.List<TileKey> markedAs(AutonomyEditorPanel panel, TileAnnotation.ToolMark which)
-        throws Exception
+    /** The squares the answer marks this way, on any page. */
+    private static List<TileKey> markedAs(AutonomyEditorPanel panel, ToolMark which)
     {
-        final java.util.Map<TileKey, TileAnnotation.ToolMark> marks =
-            (java.util.Map<TileKey, TileAnnotation.ToolMark>) field(panel, "whyMarks");
+        List<TileKey> out = new ArrayList<>();
 
-        final java.util.List<TileKey> out = new java.util.ArrayList<>();
-
-        SwingUtilities.invokeAndWait(() ->
+        whyMarks(panel).forEach((square, mark) ->
         {
-            for (java.util.Map.Entry<TileKey, TileAnnotation.ToolMark> e : marks.entrySet())
-            {
-                if (e.getValue() == which) out.add(e.getKey());
-            }
+            if (mark == which) out.add(square);
         });
 
         return out;
-    }
-
-    /** How many squares the Why answer marks at all. */
-    private static int markedAtAll(AutonomyEditorPanel panel) throws Exception
-    {
-        int all = 0;
-
-        for (TileAnnotation.ToolMark which : TileAnnotation.ToolMark.values()) all += marked(panel, which);
-
-        return all;
     }
 
     /** A station square of the page with no train on it, or null. */
@@ -846,16 +693,6 @@ public class testPathTypeRedrawsTheTestInTheEditor extends support.FrozenWindowT
         }
 
         return null;
-    }
-
-    /** How the editor marks a square for its tools, asked on the event thread. */
-    private static TileAnnotation.ToolMark mark(final AutonomyEditorPanel panel, final TileKey tile) throws Exception
-    {
-        final TileAnnotation.ToolMark[] out = new TileAnnotation.ToolMark[1];
-
-        SwingUtilities.invokeAndWait(() -> out[0] = panel.annotationFor(tile).getToolMark());
-
-        return out[0];
     }
 
     /**
@@ -871,39 +708,10 @@ public class testPathTypeRedrawsTheTestInTheEditor extends support.FrozenWindowT
     @Test
     public void testWhyNotMovingShowsBothTiersInATable() throws Exception
     {
-        final LayoutDiagram page = model.getLayout(PAGE);
-
-        assertNotNull(page, "precondition: no page " + PAGE);
-
-        final TileKey standing = aSquareATrainStandsOn();
-
-        assertNotNull(standing, "precondition: no train stands on a station square of " + PAGE);
-
-        // NOT THE LENGTH THE REAL DATABASE GIVES IT: the frozen railway's train lengths are read from the locomotive
-        // database on this machine, and a long one fits nowhere ("0 against 0").  So the train asked about has no
-        // length while it is asked, and has its own back afterwards.
-        final org.traincontrol.base.Locomotive train = trainOn(standing);
-        final Integer lengthWas = train == null ? null : train.getTrainLength();
-
-        if (train != null) train.setTrainLength(0);
-
-        final LayoutEditor[] built = new LayoutEditor[1];
-
-        try
+        inTheEditor(panel -> withNoLength(aSquareATrainStandsOn(), standing ->
         {
-            built[0] = frozen.render(page, true);
-
-            Components.drain(8);
-
-            final AutonomyEditorPanel panel = AutonomyEditorPanel.of(built[0]);
-            final javax.swing.AbstractButton why = (javax.swing.AbstractButton) field(panel, "whyButton");
-
-            SwingUtilities.invokeAndWait(() ->
-            {
-                why.doClick();
-                panel.tileClicked(standing, page.getComponent(standing.getX(), standing.getY()), false);
-            });
-
+            press(panel, Tool.WHY);
+            click(panel, standing);
             answered(panel);
 
             String said = shown(panel);
@@ -913,17 +721,17 @@ public class testPathTypeRedrawsTheTestInTheEditor extends support.FrozenWindowT
             for (String heading : new String[] {"autolayout.ui.whyColumnStation", "autolayout.ui.whyColumnStatus",
                 "autolayout.ui.whyColumnReason"})
             {
-                assertTrue(said.contains(">" + org.traincontrol.util.I18n.t(heading) + "</th>"),
+                assertTrue(said.contains(">" + I18n.t(heading) + "</th>"),
                     "the answer's table has no " + heading + " column: " + said);
             }
 
-            String notChosen = org.traincontrol.util.I18n.t("autolayout.why.notAutoDestination");
-            String byHand = org.traincontrol.util.I18n.t("autolayout.ui.whyByHandOnly");
-            String canGo = org.traincontrol.util.I18n.t("autolayout.ui.whyCanGoNow");
+            String notChosen = I18n.t("autolayout.why.notAutoDestination");
+            String byHand = I18n.t("autolayout.ui.whyByHandOnly");
+            String canGo = I18n.t("autolayout.ui.whyCanGoNow");
 
             int leftAlone = 0;
 
-            for (String[] row : support.DestinationRows.of(said))
+            for (String[] row : DestinationRows.of(said))
             {
                 if (row[1].equals(canGo)) assertEquals(row[2], "", row[0] + " can go now and is given a reason: " + said);
 
@@ -940,58 +748,110 @@ public class testPathTypeRedrawsTheTestInTheEditor extends support.FrozenWindowT
                 + " with autonomy's reason: " + said);
 
             // BACK TO EDITING CLOSES THE ANSWER: the tool's button pressed again, or Escape putting the tools down.
-            final java.awt.Component strip = (java.awt.Component) field(panel, "messageBanner");
+            final Component strip = panel.notice();
 
-            assertTrue(support.Components.onTheEventThread(strip::isVisible), "precondition: the strip is not showing the answer");
+            assertTrue(Components.onTheEventThread(strip::isVisible), "precondition: the strip is not showing the answer");
 
-            SwingUtilities.invokeAndWait(why::doClick);
+            press(panel, Tool.WHY);
 
-            assertFalse(support.Components.onTheEventThread(strip::isVisible),
+            assertFalse(Components.onTheEventThread(strip::isVisible),
                 "Why Not Moving? pressed again leaves its answer on the strip: " + shown(panel));
 
-            SwingUtilities.invokeAndWait(() ->
-            {
-                why.doClick();
-                panel.tileClicked(standing, page.getComponent(standing.getX(), standing.getY()), false);
-            });
-
+            press(panel, Tool.WHY);
+            click(panel, standing);
             answered(panel);
 
-            assertTrue(support.Components.onTheEventThread(strip::isVisible), "precondition: the second answer is not on the strip");
+            assertTrue(Components.onTheEventThread(strip::isVisible), "precondition: the second answer is not on the strip");
 
-            SwingUtilities.invokeAndWait(panel::putToolsDown);
+            Components.run(panel::putToolsDown);
 
-            assertFalse(support.Components.onTheEventThread(strip::isVisible),
+            assertFalse(Components.onTheEventThread(strip::isVisible),
                 "Escape putting the tools down leaves the answer on the strip: " + shown(panel));
+        }));
+    }
+
+    /** What a claim does with the autonomy editor's panel, or with the square of a train. */
+    private interface With<T>
+    {
+        void run(T it) throws Exception;
+    }
+
+    /** A claim on the autonomy editor of the main page, opened for it and closed after it. */
+    private static void inTheEditor(With<AutonomyEditorPanel> claim) throws Exception
+    {
+        final LayoutEditor built = frozen.render(frozen.pageOrFail(PAGE), true);
+
+        try
+        {
+            Components.drain(8);
+
+            claim.run(AutonomyEditorPanel.of(built));
         }
         finally
         {
-            if (train != null) train.setTrainLength(lengthWas == null ? 0 : lengthWas);
-
-            support.FrozenEditor.dispose(built[0]);
+            FrozenEditor.dispose(built);
         }
     }
 
-    /** Whether the banner's message is timed to fade. */
-    private static boolean fading(AutonomyEditorPanel panel) throws Exception
+    /**
+     * A claim about the train on this square, which has no length meanwhile: the frozen railway's lengths are read from
+     * the locomotive database on this machine, and a long train fits nowhere ("0 against 0").
+     */
+    private static void withNoLength(TileKey standing, With<TileKey> claim) throws Exception
     {
-        Object banner = field(panel, "messageBanner");
+        assertNotNull(standing, "precondition: no train stands on a station square of " + PAGE);
 
-        assertNotNull(banner, "precondition: the editor has no banner");
+        final Locomotive train = trainOn(standing);
+        final Integer lengthWas = train.getTrainLength();
 
-        return ((javax.swing.Timer) field(banner, "clear")).isRunning();
+        train.setTrainLength(0);
+
+        try
+        {
+            claim.run(standing);
+        }
+        finally
+        {
+            train.setTrainLength(lengthWas == null ? 0 : lengthWas);
+        }
+    }
+
+    /** Arms this tool, or puts it down again, with its button as a person does. */
+    private static void press(AutonomyEditorPanel panel, Tool tool) throws Exception
+    {
+        Components.run(AutonomyPanel.toolButton(panel, tool)::doClick);
+        Components.drain(8);
+    }
+
+    /** Clicks a square of the page through the door its grid uses. */
+    private static void click(AutonomyEditorPanel panel, TileKey square) throws Exception
+    {
+        Components.run(() -> panel.tileClicked(square, on(square), false));
+        Components.drain(8);
+    }
+
+    /** What the page has on this square. */
+    private static LayoutDiagramComponent on(TileKey square)
+    {
+        return model.getLayout(PAGE).getComponent(square.getX(), square.getY());
+    }
+
+    /** Whether the strip's message is timed to fade. */
+    private static boolean fading(AutonomyEditorPanel panel)
+    {
+        return AutonomyPanel.stripClock(panel).isRunning();
     }
 
     /** A station square on the page a train is standing on, as the railway sees it. */
     private static TileKey aSquareATrainStandsOn()
     {
-        org.traincontrol.automation.Layout layout = model.getAutoLayout();
+        Layout layout = model.getAutoLayout();
 
         if (layout == null) return null;
 
-        org.traincontrol.automationui.StationIndex index = session.getStationIndex();
+        StationIndex index = session.getStationIndex();
 
-        for (org.traincontrol.automation.Point point : layout.getPoints())
+        for (Point point : layout.getPoints())
         {
             if (point.getCurrentLocomotive() == null) continue;
 
@@ -1004,13 +864,13 @@ public class testPathTypeRedrawsTheTestInTheEditor extends support.FrozenWindowT
     }
 
     /** The train the railway has standing on this square, or null. */
-    private static org.traincontrol.base.Locomotive trainOn(TileKey square)
+    private static Locomotive trainOn(TileKey square)
     {
-        org.traincontrol.automation.Layout layout = model.getAutoLayout();
+        Layout layout = model.getAutoLayout();
 
         if (layout == null) return null;
 
-        for (org.traincontrol.automation.Point point : layout.getPoints())
+        for (Point point : layout.getPoints())
         {
             if (point.getCurrentLocomotive() != null && square.equals(session.getStationIndex().squareOf(point.getName())))
             {
@@ -1024,9 +884,7 @@ public class testPathTypeRedrawsTheTestInTheEditor extends support.FrozenWindowT
     /** Waits for the worker to finish the answer, then for the event thread to paint it. */
     private static void answered(AutonomyEditorPanel panel) throws Exception
     {
-        java.lang.reflect.Method await = Reflect.method(Class.forName("org.traincontrol.gui.autonomyeditor.EditorWhy"), "awaitWhy", long.class);
-
-        assertTrue((Boolean) await.invoke(Reflect.get(AutonomyEditorPanel.class, panel, "whyAnswers"), 120000L), "the Why answer was not worked out within two minutes");
+        assertTrue(AutonomyPanel.awaitWhy(panel, 120000), "the Why answer was not worked out within two minutes");
 
         Components.drain(8);
     }
@@ -1034,67 +892,36 @@ public class testPathTypeRedrawsTheTestInTheEditor extends support.FrozenWindowT
     /** The count in "can go to N stations now", or 0 where the answer says it can go nowhere. */
     private static int placesItCanGo(String shown)
     {
-        String pattern = org.traincontrol.util.I18n.t("autosetup.ui.whyCanGo");
+        String pattern = I18n.t("autosetup.ui.whyCanGo");
         String before = pattern.substring(pattern.indexOf("{0}") + 3, pattern.indexOf("{1}"));
 
-        java.util.regex.Matcher count = java.util.regex.Pattern.compile(java.util.regex.Pattern.quote(before) + "(\\d+)")
+        Matcher count = Pattern.compile(Pattern.quote(before) + "(\\d+)")
             .matcher(shown);
 
         return count.find() ? Integer.parseInt(count.group(1)) : 0;
     }
 
-    /** What the editor shows the operator: the hint line and the banner across the top, together. */
-    private static String shown(AutonomyEditorPanel panel) throws Exception
+    /** What the editor shows the operator: its message line and the strip across the top, together. */
+    private static String shown(AutonomyEditorPanel panel)
     {
-        StringBuilder out = new StringBuilder();
-
-        Object hint = field(panel, "hint");
-
-        if (hint instanceof javax.swing.JLabel && ((javax.swing.JLabel) hint).getText() != null)
-        {
-            out.append(((javax.swing.JLabel) hint).getText());
-        }
-
-        // THE BANNER KEEPS WHAT IT IS SAYING AS TEXT (AutonomyBanner.saying), not in child labels: every message the
-        // panel says goes there when the editor has one, which Adam's editor does.
-        Object banner = field(panel, "messageBanner");
-
-        if (banner != null)
-        {
-            Object saying = field(banner, "saying");
-
-            if (saying != null) out.append(" | ").append(saying);
-        }
-
-        return out.toString();
+        return AutonomyPanel.hintMarkup(panel) + " | " + AutonomyPanel.strip(panel);
     }
 
-    private static void collectText(java.awt.Container container, StringBuilder out)
+    /** A square as the editor names it, as it stands in its messages. */
+    private static String named(TileKey tile)
     {
-        for (java.awt.Component child : container.getComponents())
-        {
-            if (child instanceof javax.swing.JLabel && ((javax.swing.JLabel) child).getText() != null)
-            {
-                out.append(" | ").append(((javax.swing.JLabel) child).getText());
-            }
-
-            if (child instanceof java.awt.Container) collectText((java.awt.Container) child, out);
-        }
+        return escaped(session.stations().describeTile(tile));
     }
 
-    private static String describe(AutonomyEditorPanel panel, TileKey tile) throws Exception
+    private static String escaped(String text)
     {
-        java.lang.reflect.Method describe = Reflect.method(AutonomyEditorPanel.class, "describeTile", TileKey.class);
-
-        String text = String.valueOf(describe.invoke(panel, tile));
-
         return text.replace("&", "&amp;").replace("<", "&lt;");
     }
 
     /** Two stations on the page, joined both ways by autonomy's route, the second one autonomy may choose today. */
     private static TileKey[] aConnectedPairOfStations()
     {
-        java.util.List<TileKey> stations = new java.util.ArrayList<>();
+        List<TileKey> stations = new ArrayList<>();
 
         for (TileKey tile : session.getReducer().getPoints().keySet())
         {
@@ -1119,24 +946,5 @@ public class testPathTypeRedrawsTheTestInTheEditor extends support.FrozenWindowT
         }
 
         return null;
-    }
-
-    private static Object field(Object on, String name) throws Exception
-    {
-        Class<?> type = on.getClass();
-
-        while (type != null)
-        {
-            try
-            {
-                return Reflect.get(type, on, name);
-            }
-            catch (NoSuchFieldException notHere)
-            {
-                type = type.getSuperclass();
-            }
-        }
-
-        throw new NoSuchFieldException(name);
     }
 }

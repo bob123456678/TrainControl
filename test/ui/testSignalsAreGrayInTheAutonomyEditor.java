@@ -1,23 +1,50 @@
 package ui;
 
+import java.awt.Color;
+import java.awt.Component;
+import java.awt.Container;
+import java.awt.Dimension;
+import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
+import java.awt.Rectangle;
+import java.awt.Window;
+import java.util.Collections;
 import java.util.List;
+import java.util.Map;
+import java.util.prefs.Preferences;
+import javax.swing.AbstractButton;
 import javax.swing.ImageIcon;
-import static org.testng.Assert.*;
+import javax.swing.JCheckBox;
+import javax.swing.JComponent;
+import javax.swing.JScrollPane;
+import javax.swing.SwingUtilities;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import static org.testng.Assert.*;
+import org.traincontrol.automationui.TileAnnotation;
 import org.traincontrol.automationui.TileGraph.TileKey;
-import org.traincontrol.base.LayoutDiagramComponent;
+import org.traincontrol.automationui.TilePorts;
 import static org.traincontrol.base.LayoutDiagramComponent.componentType.LAMP;
 import static org.traincontrol.base.LayoutDiagramComponent.componentType.SIGNAL;
+import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
+import org.traincontrol.gui.autonomyeditor.StationSettingsWindow;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinAccessory;
+import org.traincontrol.util.I18n;
+import org.traincontrol.util.Util;
+import support.AutonomyPanel;
 import support.Components;
+import support.EditorWindow;
+import support.FrozenEditor;
 import support.Pixels;
+import support.Questions;
 import support.Reflect;
+import support.Rendered;
+import support.StationDoors;
 
 /**
  * The autonomy editor draws signals and lamps in gray, and the signals that can be picked in color again while a guard
@@ -27,7 +54,7 @@ public class testSignalsAreGrayInTheAutonomyEditor
 {
     private static final String PAGE = "1 - Main";
 
-    private static support.FrozenEditor frozen;
+    private static FrozenEditor frozen;
 
     @AfterClass(alwaysRun = true)
     public static void close() throws Exception
@@ -38,7 +65,7 @@ public class testSignalsAreGrayInTheAutonomyEditor
     @BeforeClass
     public static void open() throws Exception
     {
-        frozen = support.FrozenEditor.open();
+        frozen = FrozenEditor.open();
     }
 
     /**
@@ -68,10 +95,7 @@ public class testSignalsAreGrayInTheAutonomyEditor
     private static void allGrayInTheAutonomyEditor(LayoutDiagramComponent.componentType type, boolean whilePicking)
         throws Exception
     {
-        LayoutEditor editor = frozen.editorOn(PAGE);
-        AutonomyEditorPanel panel = Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor));
-
-        try
+        onTheEditor(editor ->
         {
             List<LayoutLabel> squares = squaresIn(editor, type);
 
@@ -79,7 +103,7 @@ public class testSignalsAreGrayInTheAutonomyEditor
 
             for (boolean picked : whilePicking ? new boolean[] {false, true} : new boolean[] {false})
             {
-                if (picked) picking(panel, aStation());
+                if (picked) picking(editor, aStation());
 
                 for (LayoutLabel square : squares)
                 {
@@ -88,13 +112,7 @@ public class testSignalsAreGrayInTheAutonomyEditor
                         + (picked ? " while a guard signal is picked" : ""));
                 }
             }
-        }
-        finally
-        {
-            picking(panel, null);
-
-            support.FrozenEditor.dispose(editor);
-        }
+        });
     }
 
     /**
@@ -106,10 +124,7 @@ public class testSignalsAreGrayInTheAutonomyEditor
     @Test(timeOut = 120000)
     public void testThePickPromptSitsAtTheDiagramsBottom() throws Exception
     {
-        LayoutEditor editor = frozen.editorOn(PAGE);
-        AutonomyEditorPanel panel = Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor));
-
-        try
+        onTheEditor(editor ->
         {
             TileKey station = aStation();
 
@@ -119,38 +134,31 @@ public class testSignalsAreGrayInTheAutonomyEditor
                 editor.setBounds(0, 0, 1900, 1050);
                 editor.validate();
             });
-            picking(panel, station);
-            Components.onTheEventThread(() -> Reflect.method(AutonomyEditorPanel.class, "waitFor", String.class).invoke(panel,
-                org.traincontrol.util.I18n.f("autosetup.ui.promptClickSignal", station.toString())));
+            picking(editor, station);
+            AutonomyPanel.waitFor(AutonomyEditorPanel.of(editor), I18n.f("autosetup.ui.promptClickSignal", station.toString()));
             Components.settle();
 
             int[] at = Components.onTheEventThread(() ->
             {
-                javax.swing.JComponent band = (javax.swing.JComponent) Reflect.get(LayoutEditor.class, editor, "autonomyBanner");
-                java.awt.Component view = ((javax.swing.JScrollPane) Reflect.get(LayoutEditor.class, editor, "jScrollPane1")).getViewport();
+                JComponent band = AutonomyEditorPanel.of(editor).notice();
+                Component view = diagramArea(editor);
                 int rows = 0;
 
                 for (LayoutLabel square : Components.all(editor, LayoutLabel.class, l -> l.isShowing()))
                 {
-                    rows = Math.max(rows, javax.swing.SwingUtilities.convertPoint(square, 0, square.getHeight(), editor).y);
+                    rows = Math.max(rows, SwingUtilities.convertPoint(square, 0, square.getHeight(), editor).y);
                 }
 
-                return new int[] {band.isShowing() ? javax.swing.SwingUtilities.convertPoint(band, 0, 0, editor).y : -1, rows,
-                    javax.swing.SwingUtilities.convertPoint(band, 0, band.getHeight(), editor).y,
-                    javax.swing.SwingUtilities.convertPoint(view, 0, view.getHeight(), editor).y};
+                return new int[] {band.isShowing() ? SwingUtilities.convertPoint(band, 0, 0, editor).y : -1, rows,
+                    SwingUtilities.convertPoint(band, 0, band.getHeight(), editor).y,
+                    SwingUtilities.convertPoint(view, 0, view.getHeight(), editor).y};
             });
 
             assertTrue(at[0] >= 0, "the pick's prompt is not on show");
             assertTrue(at[0] >= at[1], "the pick's prompt covers the diagram's last row: its top " + at[0] + ", the row's"
                 + " bottom " + at[1]);
             assertEquals(at[2], at[3], "the pick's prompt does not end at the bottom of the diagram's area");
-        }
-        finally
-        {
-            picking(panel, null);
-
-            support.FrozenEditor.dispose(editor);
-        }
+        });
     }
 
     /**
@@ -162,12 +170,10 @@ public class testSignalsAreGrayInTheAutonomyEditor
     @Test(timeOut = 120000)
     public void testANoticeAfterAPickIsNotHiddenByTheWindows() throws Exception
     {
-        LayoutEditor editor = frozen.editorOn(PAGE);
-        AutonomyEditorPanel panel = Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor));
-
-        try
+        onTheEditor(editor ->
         {
-            java.awt.Rectangle screen = Components.onTheEventThread(() -> editor.getGraphicsConfiguration().getBounds());
+            AutonomyEditorPanel panel = AutonomyEditorPanel.of(editor);
+            Rectangle screen = Components.onTheEventThread(() -> editor.getGraphicsConfiguration().getBounds());
 
             Components.run(() ->
             {
@@ -177,36 +183,33 @@ public class testSignalsAreGrayInTheAutonomyEditor
             TileKey station = Components.onTheEventThread(() -> frozen.session.getStore().getNamedTiles().stream()
                 .filter(k -> frozen.session.getStore().isStation(k) && "TopMainR1Inter".equals(frozen.session.stations().describeTile(k)))
                 .findFirst().get());
-            java.util.Map.Entry<TileKey, LayoutDiagramComponent> signal = Components.onTheEventThread(() -> frozen.session
+            Map.Entry<TileKey, LayoutDiagramComponent> signal = Components.onTheEventThread(() -> frozen.session
                 .getGraph().getTiles().entrySet().stream().filter(e -> e.getKey().getPage().equals(station.getPage())
                 && e.getValue() != null && e.getValue().getType() == SIGNAL && e.getValue().getAddress() == 63).findFirst().get());
-            org.traincontrol.gui.autonomyeditor.StationSettingsWindow settings = support.StationDoors.open(panel, station);
+            StationSettingsWindow settings = StationDoors.open(panel, station);
 
-            Components.press(support.StationDoors.part(settings, "station.entryGuardChange", javax.swing.AbstractButton.class));
-            assertTrue(Components.waitFor(() -> support.StationDoors.guardWindow() != null, 8000), "no guard window");
-            Components.run(() ->
-            {
-                Components.withText(support.StationDoors.guardWindow(), org.traincontrol.util.I18n.t("autosetup.ui.optionClickSignal")).doClick();
-            });
+            Components.press(StationDoors.part(settings, "station.entryGuardChange", AbstractButton.class));
+            assertTrue(Components.waitFor(() -> StationDoors.guardWindow() != null, 8000), "no guard window");
+            Components.run(Components.withText(StationDoors.guardWindow(), I18n.t("autosetup.ui.optionClickSignal"))::doClick);
             Components.settle();
-            javax.swing.SwingUtilities.invokeLater(() -> panel.tileClicked(signal.getKey(), signal.getValue(), false));
-            assertTrue(Components.waitFor(() -> support.StationDoors.guardWindow() != null, 8000), "the guard window is not back");
+            SwingUtilities.invokeLater(() -> panel.tileClicked(signal.getKey(), signal.getValue(), false));
+            assertTrue(Components.waitFor(() -> StationDoors.guardWindow() != null, 8000), "the guard window is not back");
             Components.drain(4);
 
             String hidden = Components.onTheEventThread(() ->
             {
-                javax.swing.JComponent band = (javax.swing.JComponent) Reflect.get(LayoutEditor.class, editor, "autonomyBanner");
+                JComponent band = panel.notice();
 
                 if (!band.isShowing()) return "the notice is not on show";
 
-                java.awt.Rectangle at = new java.awt.Rectangle(band.getLocationOnScreen(), band.getSize());
-                java.awt.Component view = ((javax.swing.JScrollPane) Reflect.get(LayoutEditor.class, editor, "jScrollPane1")).getViewport();
+                Rectangle at = new Rectangle(band.getLocationOnScreen(), band.getSize());
+                Component view = diagramArea(editor);
                 int bottom = view.getLocationOnScreen().y + view.getHeight();
 
                 if (Math.abs(at.y + at.height - bottom) > 1) return "the notice at " + at + " is not at the diagram's bottom " + bottom;
 
                 // A window as tall as the screen covers the bottom too (Java 21 at 125%): only one that ends above it
-                for (java.awt.Window over : new java.awt.Window[] {settings, support.StationDoors.guardWindow()})
+                for (Window over : new Window[] {settings, StationDoors.guardWindow()})
                 {
                     if (over.getBounds().intersects(at) && over.getY() + over.getHeight() < bottom)
                     {
@@ -218,19 +221,11 @@ public class testSignalsAreGrayInTheAutonomyEditor
             });
 
             assertNull(hidden, hidden);
-        }
-        finally
+        }, () ->
         {
-            for (java.awt.Window window : java.awt.Window.getWindows())
-            {
-                if (window instanceof javax.swing.JDialog && window.isShowing()) javax.swing.SwingUtilities.invokeLater(window::dispose);
-            }
-            Components.drain(4);
-            picking(panel, null);
+            Questions.closeAll();
             frozen.putBack();
-
-            support.FrozenEditor.dispose(editor);
-        }
+        });
     }
 
     /**
@@ -241,10 +236,7 @@ public class testSignalsAreGrayInTheAutonomyEditor
     @Test(timeOut = 120000)
     public void testAPickableSignalIsInColorWhilePicking() throws Exception
     {
-        LayoutEditor editor = frozen.editorOn(PAGE);
-        AutonomyEditorPanel panel = Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor));
-
-        try
+        onTheEditor(editor ->
         {
             LayoutLabel pickable = signalsIn(editor).stream()
                 .filter(l -> l.getComponent().getAccessory() != null).findFirst().orElse(null);
@@ -252,20 +244,14 @@ public class testSignalsAreGrayInTheAutonomyEditor
             assertNotNull(pickable, "precondition: no signal with an address on " + PAGE);
             assertEquals(coloredArt(pickable), 0, "the signal is not gray before the pick");
 
-            picking(panel, aStation());
+            picking(editor, aStation());
 
             assertTrue(colored(pickable) > 20, "a signal that can be picked is not in color while picking");
 
-            picking(panel, null);
+            picking(editor, null);
 
             assertEquals(coloredArt(pickable), 0, "the signal is not gray again after the pick");
-        }
-        finally
-        {
-            picking(panel, null);
-
-            support.FrozenEditor.dispose(editor);
-        }
+        });
     }
 
     /**
@@ -307,17 +293,10 @@ public class testSignalsAreGrayInTheAutonomyEditor
         }
         finally
         {
-            support.FrozenEditor.dispose(autonomy);
+            FrozenEditor.dispose(autonomy);
         }
 
-        LayoutEditor layoutEditor = Components.onTheEventThread(() ->
-        {
-            LayoutEditor built = new LayoutEditor(frozen.model.getLayout(PAGE), 30, frozen.ui, 0);
-
-            built.render();
-
-            return built;
-        });
+        LayoutEditor layoutEditor = frozen.render(frozen.model.getLayout(PAGE), false);
 
         try
         {
@@ -329,7 +308,7 @@ public class testSignalsAreGrayInTheAutonomyEditor
         }
         finally
         {
-            support.FrozenEditor.dispose(layoutEditor);
+            FrozenEditor.dispose(layoutEditor);
         }
 
         MarklinAccessory accessory = (MarklinAccessory) square.getAccessory();
@@ -343,7 +322,7 @@ public class testSignalsAreGrayInTheAutonomyEditor
 
         try
         {
-            support.Rendered diagram = support.Rendered.open(frozen.model.getLayout(PAGE), frozen.ui);
+            Rendered diagram = Rendered.open(frozen.model.getLayout(PAGE), frozen.ui);
 
             diagram.settle();
 
@@ -370,9 +349,7 @@ public class testSignalsAreGrayInTheAutonomyEditor
     @Test(timeOut = 120000)
     public void testBackOnTrackDiagramTheSameEditorIsInColor() throws Exception
     {
-        LayoutEditor editor = frozen.editorOn(PAGE);
-
-        try
+        onTheEditor(editor ->
         {
             LayoutLabel grayed = signalsIn(editor).get(0);
 
@@ -383,11 +360,7 @@ public class testSignalsAreGrayInTheAutonomyEditor
 
             assertTrue(green(same(signalsIn(editor), grayed.getComponent())) > 20, "the signal is still gray once the"
                 + " editor is back on Track Diagram");
-        }
-        finally
-        {
-            support.FrozenEditor.dispose(editor);
-        }
+        });
     }
 
     /**
@@ -401,34 +374,24 @@ public class testSignalsAreGrayInTheAutonomyEditor
     @Test(timeOut = 180000)
     public void testGrayedOutIconsUntickedLeavesTheIgnoredSquaresEmpty() throws Exception
     {
-        java.util.prefs.Preferences prefs = org.traincontrol.util.Util.preferencesFor(org.traincontrol.gui.TrainControlUI.class);
-        String was = prefs.get(PREF_IGNORED, null);
+        Dimension[] asDefault = new Dimension[1];
 
-        LayoutEditor editor = null;
-
-        try
+        withGrayedOutIcons(null, PAGE, editor ->
         {
-            prefs.remove(PREF_IGNORED);
+            assertTrue(Components.onTheEventThread(grayedOutIcons(editor)::isSelected),
+                "a default start opens with Grayed-out Icons ticked");
 
-            editor = frozen.editorOn(PAGE);
-
-            javax.swing.JCheckBox box = grayedOutIcons(editor);
-
-            assertTrue(Components.onTheEventThread(box::isSelected), "a default start opens with Grayed-out Icons ticked");
-
-            java.awt.Dimension asDefault = Components.onTheEventThread(editor::getSize);
+            asDefault[0] = Components.onTheEventThread(editor::getSize);
 
             for (LayoutLabel lamp : drawnSquares(editor, LAMP)) assertTrue(ink(lamp) > 0, "precondition: a lamp is not drawn");
+        });
 
-            support.FrozenEditor.dispose(editor);
-
-            prefs.putBoolean(PREF_IGNORED, false);
-
-            editor = frozen.editorOn(PAGE);
-            box = grayedOutIcons(editor);
+        withGrayedOutIcons(false, PAGE, editor ->
+        {
+            JCheckBox box = grayedOutIcons(editor);
 
             assertFalse(Components.onTheEventThread(box::isSelected), "a start with it remembered unticked opens it unticked");
-            assertEquals(Components.onTheEventThread(editor::getSize), asDefault,
+            assertEquals(Components.onTheEventThread(editor::getSize), asDefault[0],
                 "the editor started with Grayed-out Icons unticked is not the size of a default start");
 
             assertLeftEmpty(editor, drawnSquares(editor, LAMP), "unticked");
@@ -439,7 +402,7 @@ public class testSignalsAreGrayInTheAutonomyEditor
                 assertEquals(coloredArt(signal), 0, "unticked, a signal is not gray");
             }
 
-            support.Rendered diagram = support.Rendered.open(frozen.model.getLayout(PAGE), frozen.ui);
+            Rendered diagram = Rendered.open(frozen.model.getLayout(PAGE), frozen.ui);
 
             diagram.settle();
 
@@ -448,22 +411,14 @@ public class testSignalsAreGrayInTheAutonomyEditor
                 assertTrue(ink(lamp) > 0, "with the editor's box unticked, the track diagram leaves a lamp empty");
             }
 
-            final javax.swing.JCheckBox ticked = box;
-
-            Components.run(() -> ticked.doClick());
+            Components.run(box::doClick);
             Components.settle();
 
             for (LayoutLabel lamp : drawnSquares(editor, LAMP)) assertTrue(ink(lamp) > 0, "ticked again, a lamp is not drawn");
 
-            assertTrue(prefs.getBoolean(PREF_IGNORED, false), "the tick was not remembered");
-        }
-        finally
-        {
-            support.FrozenEditor.dispose(editor);
-
-            if (was == null) prefs.remove(PREF_IGNORED);
-            else prefs.put(PREF_IGNORED, was);
-        }
+            assertTrue(Util.preferencesFor(TrainControlUI.class).getBoolean(PREF_IGNORED, false),
+                "the tick was not remembered");
+        });
     }
 
     /**
@@ -477,17 +432,17 @@ public class testSignalsAreGrayInTheAutonomyEditor
     {
         withGrayedOutIcons(null, PAGE, editor ->
         {
-            javax.swing.JCheckBox box = grayedOutIcons(editor);
+            JCheckBox box = grayedOutIcons(editor);
             List<LayoutLabel> lamps = drawnSquares(editor, LAMP);
 
             for (LayoutLabel lamp : lamps) assertTrue(ink(lamp) > 0, "precondition: a lamp is not drawn");
 
-            Components.run(() -> box.doClick());
+            Components.run(box::doClick);
             Components.settle();
 
             assertLeftEmpty(editor, lamps, "unticked on an open editor");
 
-            Components.run(() -> box.doClick());
+            Components.run(box::doClick);
             Components.settle();
 
             for (LayoutLabel lamp : lamps)
@@ -511,10 +466,10 @@ public class testSignalsAreGrayInTheAutonomyEditor
         {
             LayoutLabel lamp = drawnSquares(editor, LAMP).get(0);
 
-            assertLeftEmpty(editor, java.util.Collections.singletonList(lamp), "precondition: unticked");
+            assertLeftEmpty(editor, Collections.singletonList(lamp), "precondition: unticked");
 
             // A flash held for 3 seconds, so the picture is taken while it is up
-            Components.run(() -> lamp.flashHighlight(java.awt.Color.YELLOW, 3000));
+            Components.run(() -> lamp.flashHighlight(Color.YELLOW, 3000));
 
             assertTrue(Pixels.differing(Pixels.paint(lamp, 30), emptySquare(editor)) > 0,
                 "a flash on a lamp left empty shows nothing");
@@ -534,7 +489,7 @@ public class testSignalsAreGrayInTheAutonomyEditor
     public void testASwitchedOffLinkStaysDrawnUnticked() throws Exception
     {
         TileKey link = Components.onTheEventThread(() -> frozen.session.getGraph().getTiles().entrySet().stream()
-            .filter(e -> org.traincontrol.automationui.TilePorts.hasPortal(e.getValue().getType())).map(e -> e.getKey())
+            .filter(e -> TilePorts.hasPortal(e.getValue().getType())).map(e -> e.getKey())
             .findFirst().orElse(null));
 
         assertNotNull(link, "precondition: the railway has no link");
@@ -548,7 +503,7 @@ public class testSignalsAreGrayInTheAutonomyEditor
                 LayoutLabel shown = Components.all(editor, LayoutLabel.class, l -> l.getComponent() != null
                     && l.getComponent().getX() == link.getX() && l.getComponent().getY() == link.getY()).get(0);
 
-                same(java.util.Collections.singletonList(shown), shown.getComponent());
+                same(Collections.singletonList(shown), shown.getComponent());
 
                 assertTrue(Pixels.differing(Pixels.paint(shown, 30), emptySquare(editor)) > 0, "unticked, the switched-off"
                     + " link at " + link + " is left empty");
@@ -595,8 +550,7 @@ public class testSignalsAreGrayInTheAutonomyEditor
                         assertEquals(coloredArt(square), 0, "the square at " + at + " of a page left out is not gray");
 
                         // Shaded, the flag that paints the graying: full-strength art also passes the pixel checks
-                        org.traincontrol.automationui.TileAnnotation annotation = (org.traincontrol.automationui.TileAnnotation)
-                            Reflect.get(LayoutLabel.class, square, "autonomyAnnotation");
+                        TileAnnotation annotation = marksOver(square);
 
                         assertTrue(annotation != null && annotation.isIgnored() && !annotation.isLeftEmpty(),
                             (ticked ? "ticked" : "unticked") + ", the square at " + at + " of a page left out is not shaded");
@@ -616,10 +570,35 @@ public class testSignalsAreGrayInTheAutonomyEditor
         void check(LayoutEditor editor) throws Exception;
     }
 
+    /** A claim on the main page's autonomy editor, opened for it; any guard pick is let go of and the editor closed. */
+    private static void onTheEditor(OnTheEditor claim) throws Exception
+    {
+        onTheEditor(claim, () -> { });
+    }
+
+    /** The same, with the claim's own cleanup, run first whatever it does. */
+    private static void onTheEditor(OnTheEditor claim, Components.Action cleanup) throws Exception
+    {
+        LayoutEditor editor = frozen.editorOn(PAGE);
+
+        try
+        {
+            claim.check(editor);
+        }
+        finally
+        {
+            cleanup.run();
+
+            if (editor.isAutonomyMode()) picking(editor, null);
+
+            FrozenEditor.dispose(editor);
+        }
+    }
+
     /** A claim on a page's editor opened with Grayed-out Icons remembered so (null: never set); the preference put back. */
     private static void withGrayedOutIcons(Boolean remembered, String page, OnTheEditor claim) throws Exception
     {
-        java.util.prefs.Preferences prefs = org.traincontrol.util.Util.preferencesFor(org.traincontrol.gui.TrainControlUI.class);
+        Preferences prefs = Util.preferencesFor(TrainControlUI.class);
         String was = prefs.get(PREF_IGNORED, null);
 
         LayoutEditor editor = null;
@@ -635,7 +614,7 @@ public class testSignalsAreGrayInTheAutonomyEditor
         }
         finally
         {
-            support.FrozenEditor.dispose(editor);
+            FrozenEditor.dispose(editor);
 
             if (was == null) prefs.remove(PREF_IGNORED);
             else prefs.put(PREF_IGNORED, was);
@@ -662,9 +641,9 @@ public class testSignalsAreGrayInTheAutonomyEditor
     private static final String PREF_IGNORED = "autonomyEditorIgnoredSquares";
 
     /** The autonomy editor's Grayed-out Icons box, by its words. */
-    private static javax.swing.JCheckBox grayedOutIcons(LayoutEditor editor)
+    private static JCheckBox grayedOutIcons(LayoutEditor editor)
     {
-        javax.swing.JCheckBox box = Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor).getShowIgnored());
+        JCheckBox box = Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor).getShowIgnored());
 
         assertEquals(Components.onTheEventThread(box::getText), "Grayed-out Icons",
             "the box is not Grayed-out Icons");
@@ -674,7 +653,7 @@ public class testSignalsAreGrayInTheAutonomyEditor
     }
 
     /** Every square of this type on the page, each once its picture has arrived, so an empty one is left empty. */
-    private static List<LayoutLabel> drawnSquares(java.awt.Container window, LayoutDiagramComponent.componentType type)
+    private static List<LayoutLabel> drawnSquares(Container window, LayoutDiagramComponent.componentType type)
     {
         List<LayoutLabel> squares = squaresIn(window, type);
 
@@ -692,15 +671,27 @@ public class testSignalsAreGrayInTheAutonomyEditor
     }
 
     /** Sets or clears the station a guard signal is being picked for, as "click it on the diagram" does. */
-    private static void picking(AutonomyEditorPanel panel, TileKey station) throws Exception
+    private static void picking(LayoutEditor editor, TileKey station)
     {
         Components.run(() ->
         {
-            Reflect.set(AutonomyEditorPanel.class, panel, "signalFor", station);
-            panel.refresh();
+            AutonomyPanel.pickAGuardFor(AutonomyEditorPanel.of(editor), station);
+            AutonomyEditorPanel.of(editor).refresh();
         });
 
         Components.settle();
+    }
+
+    /** The part of the editor's window its diagram is seen through. */
+    private static Component diagramArea(LayoutEditor editor)
+    {
+        return EditorWindow.<JScrollPane>part(editor, "jScrollPane1").getViewport();
+    }
+
+    /** What the autonomy editor drew over this square, or null. */
+    private static TileAnnotation marksOver(LayoutLabel square) throws Exception
+    {
+        return (TileAnnotation) Reflect.get(LayoutLabel.class, square, "autonomyAnnotation");
     }
 
     private static TileKey aStation()
@@ -709,12 +700,12 @@ public class testSignalsAreGrayInTheAutonomyEditor
             .stream().filter(k -> frozen.session.getStore().isStation(k)).findFirst().get());
     }
 
-    private static List<LayoutLabel> signalsIn(java.awt.Container window)
+    private static List<LayoutLabel> signalsIn(Container window)
     {
         return squaresIn(window, SIGNAL);
     }
 
-    private static List<LayoutLabel> squaresIn(java.awt.Container window, LayoutDiagramComponent.componentType type)
+    private static List<LayoutLabel> squaresIn(Container window, LayoutDiagramComponent.componentType type)
     {
         return Components.all(window, LayoutLabel.class, l -> l.getComponent() != null && l.getComponent().getType() == type);
     }
@@ -744,17 +735,17 @@ public class testSignalsAreGrayInTheAutonomyEditor
         BufferedImage painted = Pixels.paint(tile, 30);
         BufferedImage marks = new BufferedImage(30, 30, BufferedImage.TYPE_INT_RGB);
 
-        Object annotation = Reflect.get(LayoutLabel.class, tile, "autonomyAnnotation");
+        TileAnnotation annotation = marksOver(tile);
 
-        java.awt.Graphics2D g = marks.createGraphics();
+        Graphics2D g = marks.createGraphics();
 
-        g.setColor(java.awt.Color.WHITE);
+        g.setColor(Color.WHITE);
         g.fillRect(0, 0, 30, 30);
 
         // In the tile's font, as the tile paints them, or a length's digits land on other pixels
         g.setFont(tile.getFont());
 
-        if (annotation != null) ((org.traincontrol.automationui.TileAnnotation) annotation).paint(g, 30, 30);
+        if (annotation != null) annotation.paint(g, 30, 30);
 
         g.dispose();
 

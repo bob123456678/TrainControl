@@ -1,28 +1,65 @@
 package ui;
 
-import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
+import java.awt.Component;
+import java.awt.event.InputEvent;
+import java.awt.event.KeyEvent;
+import java.awt.event.MouseEvent;
+import java.awt.Frame;
+import java.awt.KeyboardFocusManager;
+import java.awt.Window;
 import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.Predicate;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.logging.Handler;
+import java.util.logging.Logger;
+import java.util.Map;
+import java.util.Objects;
+import java.util.Set;
+import javax.swing.AbstractButton;
+import javax.swing.JDialog;
+import javax.swing.JLabel;
+import javax.swing.JMenu;
+import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
+import javax.swing.JPopupMenu;
+import javax.swing.JTextField;
+import javax.swing.MenuElement;
+import javax.swing.MenuSelectionManager;
 import javax.swing.SwingUtilities;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertNotNull;
-import static org.testng.Assert.assertTrue;
-import static org.testng.Assert.fail;
-import org.testng.SkipException;
+import org.json.JSONObject;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertNotNull;
+import static org.testng.Assert.assertTrue;
+import org.testng.SkipException;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagram;
+import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.base.Locomotive;
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
+import support.Answering;
+import support.AutonomyPanel;
+import support.Components;
 import support.Display;
+import support.LayoutSandbox;
+import support.LogTap;
+import support.Menus;
+import support.Questions;
+import support.Scenario;
 import support.Teardown;
+import support.TestStation;
 
 /**
  * Mass Assign Locomotive Train Lengths' prompt has the keyboard in the real editor window - on the first train, after a
@@ -38,9 +75,12 @@ import support.Teardown;
 public class testTheLengthPromptHasTheKeyboard
 {
     private static final String PAGE = "1 - Main";
-    private static final String TRAINS = "autosetup.ui.menuMassAssignTrainLengths";
 
-    private static support.LayoutSandbox sandbox;
+    /** The walks, each by the key of its Bulk Tools item, which is its prompt's title too. */
+    private static final String TRAINS = "autosetup.ui.menuMassAssignTrainLengths";
+    private static final String NAMES = "autosetup.ui.btnNameEverything";
+
+    private static LayoutSandbox sandbox;
     private static MarklinControlStation model;
     private static TrainControlUI ui;
     private static AutonomySession session;
@@ -54,11 +94,11 @@ public class testTheLengthPromptHasTheKeyboard
     {
         Display.needed("the autonomy editor and its prompts need a display");
 
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
+        sandbox = LayoutSandbox.open(Scenario.folderFor("live-snapshot"));
 
         // THE WHOLE APPLICATION, as testNonAtomicRoutesNeedTheirLengths starts it: only its own start-up puts the
         // setup's trains on the running railway, and the walk is about those.
-        model = support.TestStation.simulatedWithWindowInDebug();
+        model = TestStation.simulatedWithWindowInDebug();
 
         model.setNetworkCommState(false);
 
@@ -66,8 +106,7 @@ public class testTheLengthPromptHasTheKeyboard
 
         assertNotNull(ui, "precondition: there is no main window");
 
-        SwingUtilities.invokeAndWait(() -> { });
-        SwingUtilities.invokeAndWait(() -> { });
+        Components.drain(2);
 
         session = ui.getAutonomySession();
 
@@ -78,10 +117,9 @@ public class testTheLengthPromptHasTheKeyboard
 
         // TWO TRAINS WITH NO LENGTH, the walk's subject - standing on the page on screen, so each is outlined and
         // scrolled to before it is asked about, as it is when the operator is looking at his trains.
-        java.util.Set<String> onThisPage = new java.util.HashSet<>();
+        Set<String> onThisPage = new HashSet<>();
 
-        for (java.util.Map.Entry<org.traincontrol.automationui.TileGraph.TileKey, String> placed
-            : session.trains().placementsAutonomyWillWrite().entrySet())
+        for (Map.Entry<TileKey, String> placed : session.trains().placementsAutonomyWillWrite().entrySet())
         {
             if (PAGE.equals(placed.getKey().getPage())) onThisPage.add(placed.getValue());
         }
@@ -104,18 +142,15 @@ public class testTheLengthPromptHasTheKeyboard
 
         if (page == null) throw new AssertionError("no page " + PAGE);
 
-        final LayoutEditor[] built = new LayoutEditor[1];
+        editor = Components.onTheEventThread(() -> new LayoutEditor(page, 30, ui, 0));
 
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
-            built[0] = new LayoutEditor(page, 30, ui, 0);
-            built[0].render();
-            built[0].setAutonomyMode(session);
-            built[0].setVisible(true);
-            built[0].toFront();
+            editor.render();
+            editor.setAutonomyMode(session);
+            editor.setVisible(true);
+            editor.toFront();
         });
-
-        editor = built[0];
     }
 
     @AfterClass(alwaysRun = true)
@@ -142,31 +177,22 @@ public class testTheLengthPromptHasTheKeyboard
     {
         awaitTheEditorFocused();
 
-        final javax.swing.JMenuItem item = bulkItem(TRAINS);
+        JDialog first = startedFrom(TRAINS);
 
-        assertNotNull(item, "precondition: Bulk Tools has no Mass Assign Locomotive Train Lengths item");
-        assertTrue(item.isEnabled(), "precondition: the item is greyed with two trains made unmeasured");
-
-        SwingUtilities.invokeLater(item::doClick);
-
-        javax.swing.JDialog first = awaitPrompt(null);
-
-        javax.swing.JTextField field = focusedField(first, "the first train's prompt");
+        JTextField field = focusedField(first, "the first train's prompt");
 
         // A REFUSED LENGTH: 0 is not a train length, and the same prompt comes back after the sentence saying so.
         type(field, "0");
 
-        javax.swing.JDialog refusal = awaitMessage(first);
+        closeMessage(awaitMessage(first, TRAINS, "0 was typed and no refusal appeared"));
 
-        closeMessage(refusal);
-
-        javax.swing.JDialog again = awaitPrompt(first);
+        JDialog again = awaitPrompt(first, TRAINS);
 
         field = focusedField(again, "the prompt asked again after 0 was refused");
 
         type(field, "3");
 
-        javax.swing.JDialog second = awaitPrompt(again);
+        JDialog second = awaitPrompt(again, TRAINS);
 
         focusedField(second, "the second train's prompt, after the first was answered");
 
@@ -186,70 +212,26 @@ public class testTheLengthPromptHasTheKeyboard
     {
         awaitTheEditorFocused();
 
-        // A SQUARE OF TRACK ON THE PAGE, whose menu ends with Bulk Tools.
-        final org.traincontrol.automationui.TileGraph.TileKey[] track = new org.traincontrol.automationui.TileGraph.TileKey[1];
+        final TileKey track = aSquareOfTrack();
 
-        SwingUtilities.invokeAndWait(() ->
+        final JMenuItem item = Components.onTheEventThread(() ->
         {
-            LayoutDiagram page = model.getLayout(PAGE);
+            AutonomyEditorPanel.of(editor).tileRightClicked(track, null, editor.getContentPane(), 40, 40);
 
-            for (int x = 0; x < 60 && track[0] == null; x++)
-            {
-                for (int y = 0; y < 60 && track[0] == null; y++)
-                {
-                    org.traincontrol.base.LayoutDiagramComponent c = page.getComponent(x, y);
+            JPopupMenu shown = Components.popupShowing();
+            JMenu bulk = (JMenu) Menus.find(shown, I18n.t("autosetup.ui.menuBulkTools"));
 
-                    if (c != null && !c.isText()) track[0] = new org.traincontrol.automationui.TileGraph.TileKey(PAGE, x, y);
-                }
-            }
+            if (bulk == null) return null;
+
+            // OPEN, as hovering it opens it.
+            MenuSelectionManager.defaultManager().setSelectedPath(
+                new MenuElement[] { shown, bulk, bulk.getPopupMenu() });
+
+            return trainWalkIn(bulk);
         });
 
-        assertNotNull(track[0], "precondition: " + PAGE + " has no square of track");
-
-        final javax.swing.JMenuItem[] walk = new javax.swing.JMenuItem[1];
-
-        SwingUtilities.invokeAndWait(() ->
-        {
-            AutonomyEditorPanel.of(editor).tileRightClicked(track[0], null, editor.getContentPane(), 40, 40);
-
-            javax.swing.JPopupMenu shown = null;
-
-            for (javax.swing.MenuElement element : javax.swing.MenuSelectionManager.defaultManager().getSelectedPath())
-            {
-                if (element instanceof javax.swing.JPopupMenu) shown = (javax.swing.JPopupMenu) element;
-            }
-
-            if (shown == null) return;
-
-            for (java.awt.Component item : shown.getComponents())
-            {
-                if (!(item instanceof javax.swing.JMenu)) continue;
-
-                javax.swing.JMenu bulk = (javax.swing.JMenu) item;
-
-                if (!I18n.t("autosetup.ui.menuBulkTools").equals(bulk.getText())) continue;
-
-                // OPEN, as hovering it opens it.
-                javax.swing.MenuSelectionManager.defaultManager().setSelectedPath(
-                    new javax.swing.MenuElement[] { shown, bulk, bulk.getPopupMenu() });
-
-                for (java.awt.Component inner : bulk.getPopupMenu().getComponents())
-                {
-                    // BY ITS NAME, since its text carries the count (MT-533) - or by the text it had before.
-                    if (inner instanceof javax.swing.JMenuItem
-                        && ("massAssignTrainLengths".equals(inner.getName())
-                            || I18n.t(TRAINS).equals(((javax.swing.JMenuItem) inner).getText())))
-                    {
-                        walk[0] = (javax.swing.JMenuItem) inner;
-                    }
-                }
-            }
-        });
-
-        assertNotNull(walk[0], "precondition: the square's right-click menu has no Bulk Tools holding Mass Assign Train"
+        assertNotNull(item, "precondition: the square's right-click menu has no Bulk Tools holding Mass Assign Train"
             + " Lengths");
-
-        final javax.swing.JMenuItem item = walk[0];
 
         // THE RELEASE, as a button let go over the middle of the item.
         SwingUtilities.invokeLater(() ->
@@ -258,14 +240,14 @@ public class testTheLengthPromptHasTheKeyboard
             int x = item.getWidth() / 2;
             int y = item.getHeight() / 2;
 
-            item.dispatchEvent(new java.awt.event.MouseEvent(item, java.awt.event.MouseEvent.MOUSE_PRESSED, now,
-                java.awt.event.InputEvent.BUTTON1_DOWN_MASK, x, y, 1, false, java.awt.event.MouseEvent.BUTTON1));
+            item.dispatchEvent(new MouseEvent(item, MouseEvent.MOUSE_PRESSED, now,
+                InputEvent.BUTTON1_DOWN_MASK, x, y, 1, false, MouseEvent.BUTTON1));
 
-            item.dispatchEvent(new java.awt.event.MouseEvent(item, java.awt.event.MouseEvent.MOUSE_RELEASED, now,
-                0, x, y, 1, false, java.awt.event.MouseEvent.BUTTON1));
+            item.dispatchEvent(new MouseEvent(item, MouseEvent.MOUSE_RELEASED, now,
+                0, x, y, 1, false, MouseEvent.BUTTON1));
         });
 
-        javax.swing.JDialog first = awaitPrompt(null);
+        JDialog first = awaitPrompt(null, TRAINS);
 
         focusedField(first, "the first train's prompt, opened from the right-click menu");
 
@@ -282,64 +264,29 @@ public class testTheLengthPromptHasTheKeyboard
     {
         awaitTheEditorFocused();
 
-        // A SENSOR ON THE PAGE MADE UNNAMED, so the walk has one to ask about; its name is given back afterwards.
-        final org.traincontrol.automationui.TileGraph.TileKey[] sensor = new org.traincontrol.automationui.TileGraph.TileKey[1];
-        final String[] itsName = new String[1];
+        final Map<TileKey, String> before = namesOnThePage();
 
-        SwingUtilities.invokeAndWait(() ->
-        {
-            for (org.traincontrol.automationui.GraphReducer.ReducedPoint point : session.getReducer().getPoints().values())
-            {
-                if (sensor[0] == null && PAGE.equals(point.getTile().getPage())) sensor[0] = point.getTile();
-            }
-
-            if (sensor[0] == null) return;
-
-            itsName[0] = session.getStore().getPointName(sensor[0]);
-            session.stations().setPointName(sensor[0], "");
-            AutonomyEditorPanel.of(editor).refresh();
-        });
-
-        assertNotNull(sensor[0], "precondition: " + PAGE + " has no sensor to name");
+        // The walk needs one to ask about
+        unname(before.keySet().iterator().next());
 
         try
         {
-            final String title = I18n.t("autosetup.ui.btnNameEverything");
-            final javax.swing.JMenuItem item = bulkItem("autosetup.ui.btnNameEverything");
+            JDialog prompt = startedFrom(NAMES);
 
-            assertNotNull(item, "precondition: Bulk Tools has no Name Everything item");
-            assertTrue(item.isEnabled(), "precondition: Name Everything is grayed with a sensor made unnamed");
-
-            SwingUtilities.invokeLater(item::doClick);
-
-            javax.swing.JDialog prompt = awaitPrompt(null, title);
-
-            final String[] question = new String[1];
-
-            SwingUtilities.invokeAndWait(() ->
-            {
-                Object message = findPane(prompt.getContentPane()).getMessage();
-
-                for (java.awt.Component c : ((java.awt.Container) message).getComponents())
-                {
-                    if (c instanceof javax.swing.JLabel) question[0] = ((javax.swing.JLabel) c).getText();
-                }
-            });
+            final List<JLabel> labels = Components.all((Component) Questions.pane(prompt).getMessage(), JLabel.class, null);
 
             focusedField(prompt, "Name Everything's prompt");
 
             answer(prompt, I18n.t("ui.cancel"));
 
-            assertTrue(question[0] != null && question[0].startsWith("<html><body style='width"),
-                "Name Everything's question runs on one line instead of wrapping: " + question[0]);
+            String question = labels.isEmpty() ? null : labels.get(labels.size() - 1).getText();
+
+            assertTrue(question != null && question.startsWith("<html><body style='width"),
+                "Name Everything's question runs on one line instead of wrapping: " + question);
         }
         finally
         {
-            SwingUtilities.invokeAndWait(() ->
-            {
-                session.stations().setPointName(sensor[0], itsName[0] == null ? "" : itsName[0]);
-                AutonomyEditorPanel.of(editor).refresh();
-            });
+            putBack(before);
         }
     }
 
@@ -352,75 +299,31 @@ public class testTheLengthPromptHasTheKeyboard
     @Test
     public void testNameEverythingRefusesATakenName() throws Exception
     {
-        // A SENSOR ON THE PAGE MADE UNNAMED, and A NAME ANOTHER SQUARE HAS, plain text so the refusal's markup is not
-        // in the way.
-        final org.traincontrol.automationui.TileGraph.TileKey[] sensor = new org.traincontrol.automationui.TileGraph.TileKey[1];
-        final String[] itsName = new String[1];
-        final String[] taken = new String[1];
-        final List<org.traincontrol.automationui.TileGraph.TileKey> unnamed = new ArrayList<>();
-
-        SwingUtilities.invokeAndWait(() ->
-        {
-            for (org.traincontrol.automationui.GraphReducer.ReducedPoint point : session.getReducer().getPoints().values())
-            {
-                if (sensor[0] == null && PAGE.equals(point.getTile().getPage())) sensor[0] = point.getTile();
-            }
-
-            if (sensor[0] == null) return;
-
-            for (org.traincontrol.automationui.TileGraph.TileKey other : session.getStore().getNamedTiles())
-            {
-                String name = session.getStore().getPointName(other);
-
-                if (taken[0] == null && !other.equals(sensor[0]) && name != null && name.trim().matches("[A-Za-z0-9 ]+"))
-                {
-                    taken[0] = name.trim();
-                }
-            }
-
-            itsName[0] = session.getStore().getPointName(sensor[0]);
-            session.stations().setPointName(sensor[0], "");
-            AutonomyEditorPanel.of(editor).refresh();
-
-            // Every square the walk can ask about, any of which may come first
-            for (org.traincontrol.automationui.GraphReducer.ReducedPoint point : session.getReducer().getPoints().values())
-            {
-                String name = session.getStore().getPointName(point.getTile());
-
-                if (PAGE.equals(point.getTile().getPage()) && (name == null || name.trim().isEmpty()))
-                {
-                    unnamed.add(point.getTile());
-                }
-            }
-        });
-
-        assertNotNull(sensor[0], "precondition: " + PAGE + " has no sensor to name");
-        assertNotNull(taken[0], "precondition: no other square has a plain name to reuse");
-
+        final Map<TileKey, String> before = namesOnThePage();
+        final TileKey sensor = before.keySet().iterator().next();
+        final String taken = aPlainNameNotOn(sensor);
         final String free = "OB376 Free Name";
-        final String title = I18n.t("autosetup.ui.btnNameEverything");
+
+        unname(sensor);
+
+        // Every square the walk can ask about, any of which may come first
+        final Map<TileKey, String> askedAbout = namesOnTheEventThread();
+
+        askedAbout.values().removeIf(name -> name != null && !name.trim().isEmpty());
 
         try
         {
-            final javax.swing.JMenuItem item = bulkItem("autosetup.ui.btnNameEverything");
+            JDialog prompt = startedFrom(NAMES);
 
-            assertNotNull(item, "precondition: Bulk Tools has no Name Everything item");
+            type(fieldIn(prompt), taken);
 
-            SwingUtilities.invokeLater(item::doClick);
+            final String said = readAndClose(awaitMessage(prompt, NAMES, "\"" + taken + "\", another square's name,"
+                + " was typed into Name Everything and no refusal appeared"));
 
-            javax.swing.JDialog prompt = awaitPrompt(null, title);
-
-            type(fieldIn(prompt), taken[0]);
-
-            javax.swing.JDialog refusal = awaitMessage(prompt, title, "\"" + taken[0] + "\", another square's name,"
-                + " was typed into Name Everything and no refusal appeared");
-
-            final String said = readAndClose(refusal);
-
-            assertTrue(said.contains(I18n.f("autosetup.ui.errorPointNameTaken", taken[0])),
+            assertTrue(said.contains(I18n.f("autosetup.ui.errorPointNameTaken", taken)),
                 "Name Everything's refusal of a taken name does not say it is taken: " + said);
 
-            javax.swing.JDialog again = awaitPrompt(prompt, title);
+            JDialog again = awaitPrompt(prompt, NAMES);
 
             type(fieldIn(again), free);
 
@@ -428,36 +331,18 @@ public class testTheLengthPromptHasTheKeyboard
             Thread.sleep(500);
             closeEveryPrompt();
 
-            final List<org.traincontrol.automationui.TileGraph.TileKey> holdingTaken = new ArrayList<>();
-            final List<org.traincontrol.automationui.TileGraph.TileKey> holdingFree = new ArrayList<>();
-
-            SwingUtilities.invokeAndWait(() ->
-            {
-                for (org.traincontrol.automationui.TileGraph.TileKey tile : session.getStore().getNamedTiles())
-                {
-                    String name = session.getStore().getPointName(tile);
-
-                    if (taken[0].equalsIgnoreCase(name == null ? null : name.trim())) holdingTaken.add(tile);
-                    if (free.equals(name)) holdingFree.add(tile);
-                }
-            });
+            final List<TileKey> holdingTaken = squaresWhoseName(name -> taken.equalsIgnoreCase(name.trim()));
+            final List<TileKey> holdingFree = squaresWhoseName(free::equals);
 
             assertEquals(holdingTaken.size(), 1, "the taken name was stored by Name Everything as well: " + holdingTaken);
             assertEquals(holdingFree.size(), 1, "the free name typed after the refusal was not stored: " + holdingFree);
-            assertTrue(unnamed.contains(holdingFree.get(0)), "the free name went on a square the walk does not ask"
+            assertTrue(askedAbout.containsKey(holdingFree.get(0)), "the free name went on a square the walk does not ask"
                 + " about: " + holdingFree);
         }
         finally
         {
             closeEveryPrompt();
-
-            SwingUtilities.invokeAndWait(() ->
-            {
-                for (org.traincontrol.automationui.TileGraph.TileKey tile : unnamed) session.stations().setPointName(tile, "");
-
-                session.stations().setPointName(sensor[0], itsName[0] == null ? "" : itsName[0]);
-                AutonomyEditorPanel.of(editor).refresh();
-            });
+            putBack(before);
         }
     }
 
@@ -470,22 +355,18 @@ public class testTheLengthPromptHasTheKeyboard
     @Test
     public void testNameEverythingTakesOutQuotes() throws Exception
     {
-        final java.util.Map<TileKey, String> before = namesOnThePage();
-        final java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
+        final Map<TileKey, String> before = namesOnThePage();
+        final AtomicInteger asked = new AtomicInteger();
 
         // The first question named, the walk stopped at the next
-        try (support.Answering answering = support.Answering.start(message -> asked.getAndIncrement() == 0
-            ? support.Answering.type("OB578 \"Quoted\" Name") : support.Answering.press(I18n.t("ui.cancel"))))
+        try (Answering answering = Answering.start(message -> asked.getAndIncrement() == 0
+            ? Answering.type("OB578 \"Quoted\" Name") : Answering.press(I18n.t("ui.cancel"))))
         {
-            SwingUtilities.invokeAndWait(() ->
-            {
-                session.stations().setPointName(before.keySet().iterator().next(), "");
-                AutonomyEditorPanel.of(editor).refresh();
-            });
+            unname(before.keySet().iterator().next());
 
-            SwingUtilities.invokeLater(bulkItem("autosetup.ui.btnNameEverything")::doClick);
+            Components.press(bulkItem(NAMES));
 
-            assertTrue(support.Components.waitFor(() -> namesOnTheEventThread().toString().contains("OB578"), 10000),
+            assertTrue(Components.waitFor(() -> namesOnTheEventThread().toString().contains("OB578"), 10000),
                 "Name Everything named nothing: " + answering.asked());
 
             assertTrue(namesOnTheEventThread().containsValue("OB578 Quoted Name"), "Name Everything stored the quotes"
@@ -506,12 +387,12 @@ public class testTheLengthPromptHasTheKeyboard
     @Test
     public void testSetNameTakesOutQuotesAndSaysSo() throws Exception
     {
-        final java.util.Map<TileKey, String> before = namesOnThePage();
+        final Map<TileKey, String> before = namesOnThePage();
         final TileKey sensor = before.keySet().iterator().next();
         final String prompt = I18n.t("autosetup.ui.promptPointName");
 
-        try (support.Answering answering = support.Answering.start(
-            message -> prompt.equals(message) ? support.Answering.type("OB578 \"Typed\" Name") : null))
+        try (Answering answering = Answering.start(
+            message -> prompt.equals(message) ? Answering.type("OB578 \"Typed\" Name") : null))
         {
             SwingUtilities.invokeLater(() -> AutonomyEditorPanel.of(editor).promptNameFor(sensor));
 
@@ -520,7 +401,7 @@ public class testTheLengthPromptHasTheKeyboard
             assertEquals(answering.asked().get(1), I18n.t("autosetup.ui.warnQuotesStrippedFromName"),
                 "Set Name did not say the quotes are taken out");
 
-            assertTrue(support.Components.waitFor(() -> "OB578 Typed Name".equals(namesOnTheEventThread().get(sensor)),
+            assertTrue(Components.waitFor(() -> "OB578 Typed Name".equals(namesOnTheEventThread().get(sensor)),
                 10000), "Set Name did not store the name without its quotes: " + namesOnTheEventThread().get(sensor));
         }
         finally
@@ -539,40 +420,36 @@ public class testTheLengthPromptHasTheKeyboard
     @Test(timeOut = 120000)
     public void testNameEverythingRebuildsTheRailwayOnce() throws Exception
     {
-        final java.util.Map<TileKey, String> before = namesOnThePage();
+        final Map<TileKey, String> before = namesOnThePage();
         final List<TileKey> blanked = new ArrayList<>(before.keySet());
 
         assertTrue(blanked.size() >= 3, "precondition: " + PAGE + " has fewer than three sensors to name");
 
-        final List<String> said = java.util.Collections.synchronizedList(new ArrayList<>());
-        final java.util.logging.Handler tap = support.LogTap.messagesInto(said);
-        final java.util.logging.Logger at = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
-        final java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
+        final List<String> said = Collections.synchronizedList(new ArrayList<>());
+        final Handler tap = LogTap.messagesInto(said);
+        final Logger at = Logger.getLogger(MarklinControlStation.class.getName());
+        final AtomicInteger asked = new AtomicInteger();
 
         // Three names, then the walk stopped at the next square if there is one
-        try (support.Answering answering = support.Answering.start(message -> asked.get() < 3
-            ? support.Answering.type("OB578 Walk " + asked.incrementAndGet()) : support.Answering.press(I18n.t("ui.cancel"))))
+        try (Answering answering = Answering.start(message -> asked.get() < 3
+            ? Answering.type("OB578 Walk " + asked.incrementAndGet()) : Answering.press(I18n.t("ui.cancel"))))
         {
-            SwingUtilities.invokeAndWait(() ->
-            {
-                for (TileKey tile : blanked.subList(0, 3)) session.stations().setPointName(tile, "");
-                AutonomyEditorPanel.of(editor).refresh();
-            });
-            support.Components.settle();
+            unname(blanked.get(0), blanked.get(1), blanked.get(2));
+            Components.settle();
             at.addHandler(tap);
 
-            SwingUtilities.invokeLater(bulkItem("autosetup.ui.btnNameEverything")::doClick);
+            Components.press(bulkItem(NAMES));
 
-            assertTrue(support.Components.waitFor(() -> namesOnTheEventThread().values().containsAll(java.util.Arrays.asList(
+            assertTrue(Components.waitFor(() -> namesOnTheEventThread().values().containsAll(Arrays.asList(
                 "OB578 Walk 1", "OB578 Walk 2", "OB578 Walk 3")), 20000), "Name Everything did not store the three names: "
                 + answering.asked());
 
             // The page has more unnamed sensors, so the walk ends at a fourth prompt the answering thread cancels in
             // its own time; the walk's rebuild follows that
             String loaded = I18n.f("autosetup.ui.infoLoadedConfiguration", ui.getActiveDiagramConfiguration());
-            support.Components.waitFor(() -> new ArrayList<>(said).stream().anyMatch(line -> line.contains(loaded)),
+            Components.waitFor(() -> new ArrayList<>(said).stream().anyMatch(line -> line.contains(loaded)),
                 20000);
-            support.Components.settle();
+            Components.settle();
 
             List<String> rebuilds = new ArrayList<>(said);
             rebuilds.removeIf(line -> !line.contains(loaded));
@@ -587,21 +464,84 @@ public class testTheLengthPromptHasTheKeyboard
         }
     }
 
-    /** Every sensor on the page and its name; a precondition that there is one. */
-    private static java.util.Map<TileKey, String> namesOnThePage() throws Exception
+    /** A square of track on the page. */
+    private static TileKey aSquareOfTrack()
     {
-        java.util.Map<TileKey, String> names = namesOnTheEventThread();
+        final LayoutDiagram page = model.getLayout(PAGE);
+
+        for (int x = 0; x < 60; x++)
+        {
+            for (int y = 0; y < 60; y++)
+            {
+                LayoutDiagramComponent c = page.getComponent(x, y);
+
+                if (c != null && !c.isText()) return new TileKey(PAGE, x, y);
+            }
+        }
+
+        throw new AssertionError("precondition: " + PAGE + " has no square of track");
+    }
+
+    /** A name another square than this one has, plain text so that a refusal's markup is not in the way. */
+    private static String aPlainNameNotOn(TileKey square)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            for (TileKey other : session.getStore().getNamedTiles())
+            {
+                String name = session.getStore().getPointName(other);
+
+                if (!other.equals(square) && name != null && name.trim().matches("[A-Za-z0-9 ]+")) return name.trim();
+            }
+
+            throw new AssertionError("precondition: no other square has a plain name to reuse");
+        });
+    }
+
+    /** The squares, on any page, with such a name. */
+    private static List<TileKey> squaresWhoseName(Predicate<String> which)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            List<TileKey> holding = new ArrayList<>();
+
+            for (TileKey tile : session.getStore().getNamedTiles())
+            {
+                String name = session.getStore().getPointName(tile);
+
+                if (name != null && which.test(name)) holding.add(tile);
+            }
+
+            return holding;
+        });
+    }
+
+    /** Takes the names off these sensors, so that Name Everything has something to ask; `putBack` gives them back. */
+    private static void unname(TileKey... sensors)
+    {
+        Components.run(() ->
+        {
+            for (TileKey sensor : sensors) session.stations().setPointName(sensor, "");
+
+            AutonomyEditorPanel.of(editor).refresh();
+        });
+    }
+
+    /** Every sensor on the page and its name; a precondition that there is one. */
+    private static Map<TileKey, String> namesOnThePage() throws Exception
+    {
+        Map<TileKey, String> names = namesOnTheEventThread();
 
         assertTrue(!names.isEmpty(), "precondition: " + PAGE + " has no sensor to name");
 
         return names;
     }
 
-    private static java.util.Map<TileKey, String> namesOnTheEventThread()
+    private static Map<TileKey, String> namesOnTheEventThread()
     {
-        return support.Components.onTheEventThread(() ->
+        return Components.onTheEventThread(() ->
         {
-            java.util.Map<TileKey, String> names = new java.util.LinkedHashMap<>();
+            Map<TileKey, String> names = new LinkedHashMap<>();
 
             for (TileKey tile : session.getReducer().getPoints().keySet())
             {
@@ -613,15 +553,15 @@ public class testTheLengthPromptHasTheKeyboard
     }
 
     /** Gives every sensor on the page back the name it had. */
-    private static void putBack(java.util.Map<TileKey, String> names) throws Exception
+    private static void putBack(Map<TileKey, String> names) throws Exception
     {
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
-            for (java.util.Map.Entry<TileKey, String> each : names.entrySet())
+            for (Map.Entry<TileKey, String> each : names.entrySet())
             {
                 String was = each.getValue() == null ? "" : each.getValue();
 
-                if (!java.util.Objects.equals(session.getStore().getPointName(each.getKey()), each.getValue()))
+                if (!Objects.equals(session.getStore().getPointName(each.getKey()), each.getValue()))
                 {
                     session.stations().setPointName(each.getKey(), was);
                 }
@@ -646,29 +586,30 @@ public class testTheLengthPromptHasTheKeyboard
     {
         awaitTheEditorFocused();
 
-        final org.json.JSONObject was = session.edits().snapshotSetup();
+        final JSONObject was = session.edits().snapshotSetup();
 
         try
         {
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
                 session.lengths().clearEveryTileLength();
                 session.lengths().clearEveryMaxTrainLength();
             });
 
-            for (String key : new String[] {"autosetup.ui.menuMassAssignLengths", "autosetup.ui.menuMassAssignMaxTrainLengths"})
+            for (String key : new String[] {"autosetup.ui.menuMassAssignLengths",
+                "autosetup.ui.menuMassAssignMaxTrainLengths"})
             {
-                javax.swing.JDialog first = startedFrom(bulkItem(key), key);
+                JDialog first = startedFrom(key);
 
                 type(focusedField(first, "the first prompt of " + I18n.t(key)), "3");
 
-                final javax.swing.JDialog second = awaitPrompt(first, I18n.t(key));
+                final JDialog second = awaitPrompt(first, key);
 
-                final javax.swing.JTextField next = focusedField(second, "the prompt after Enter in " + I18n.t(key));
+                final JTextField next = focusedField(second, "the prompt after Enter in " + I18n.t(key));
 
-                SwingUtilities.invokeAndWait(() -> press(next, java.awt.event.KeyEvent.VK_ESCAPE));
+                Components.run(() -> press(next, KeyEvent.VK_ESCAPE));
 
-                assertTrue(support.Components.waitFor(() -> !support.Components.onTheEventThread(second::isShowing), 5000),
+                assertTrue(Components.waitFor(() -> !Components.onTheEventThread(second::isShowing), 5000),
                     "Escape did not close the " + I18n.t(key) + " prompt");
             }
         }
@@ -676,7 +617,7 @@ public class testTheLengthPromptHasTheKeyboard
         {
             closeEveryPrompt();
 
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
                 session.edits().restoreSetup(was);
                 AutonomyEditorPanel.of(editor).refresh();
@@ -685,194 +626,150 @@ public class testTheLengthPromptHasTheKeyboard
     }
 
     /** Clicks the Bulk Tools item and waits for the walk's first prompt, titled by the item's key. */
-    private static javax.swing.JDialog startedFrom(javax.swing.JMenuItem item, String key) throws Exception
+    private static JDialog startedFrom(String key)
     {
-        assertNotNull(item, "precondition: Bulk Tools has no " + I18n.t(key) + " item");
-        assertTrue(item.isEnabled(), "precondition: " + I18n.t(key) + " is grayed with everything cleared");
+        final AbstractButton item = bulkItem(key);
 
-        SwingUtilities.invokeLater(item::doClick);
+        assertTrue(item.isEnabled(), "precondition: " + I18n.t(key) + " is grayed with something to ask about");
 
-        return awaitPrompt(null, I18n.t(key));
+        Components.press(item);
+
+        return awaitPrompt(null, key);
     }
 
-    private static javax.swing.JTextField fieldIn(javax.swing.JDialog prompt) throws Exception
+    private static JTextField fieldIn(JDialog prompt)
     {
         return focusedField(prompt, "the prompt that is typed into");
     }
 
-    private static void awaitTheEditorFocused() throws Exception
+    private static void awaitTheEditorFocused()
     {
-        long giveUp = System.currentTimeMillis() + 5000;
-
-        while (System.currentTimeMillis() < giveUp)
+        if (!Components.waitFor(() ->
         {
-            final boolean[] focused = new boolean[1];
+            if (Components.onTheEventThread(editor::isFocused)) return true;
 
-            SwingUtilities.invokeAndWait(() -> focused[0] = editor.isFocused());
+            Components.run(() ->
+            {
+                editor.toFront();
+                editor.requestFocus();
+            });
 
-            if (focused[0]) return;
-
-            SwingUtilities.invokeAndWait(() -> { editor.toFront(); editor.requestFocus(); });
-
-            Thread.sleep(100);
-        }
-
-        throw new SkipException("this desktop did not give the autonomy editor the keyboard, so where it goes inside a"
-            + " prompt cannot be seen");
+            return false;
+        }, 5000)) throw new SkipException("this desktop did not give the autonomy editor the keyboard, so where it goes"
+            + " inside a prompt cannot be seen");
     }
 
     /**
      * The prompt's number field, once it has the keyboard - waited for, because the focus arrives after the window is
      * shown.  Fails naming where the keyboard went instead.
      */
-    private static javax.swing.JTextField focusedField(javax.swing.JDialog prompt, String which) throws Exception
+    private static JTextField focusedField(JDialog prompt, String which)
     {
-        final java.awt.Component[] owner = new java.awt.Component[1];
-        final java.awt.Window[] active = new java.awt.Window[1];
+        final KeyboardFocusManager keyboard = KeyboardFocusManager.getCurrentKeyboardFocusManager();
+        final Component[] owner = new Component[1];
 
-        long giveUp = System.currentTimeMillis() + 3000;
-
-        while (System.currentTimeMillis() < giveUp)
+        if (Components.waitFor(() ->
         {
-            SwingUtilities.invokeAndWait(() ->
-            {
-                owner[0] = java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusOwner();
-                active[0] = java.awt.KeyboardFocusManager.getCurrentKeyboardFocusManager().getFocusedWindow();
-            });
+            owner[0] = Components.onTheEventThread(keyboard::getFocusOwner);
 
-            if (owner[0] instanceof javax.swing.JTextField
-                && SwingUtilities.getWindowAncestor(owner[0]) == prompt) return (javax.swing.JTextField) owner[0];
+            return owner[0] instanceof JTextField && SwingUtilities.getWindowAncestor(owner[0]) == prompt;
+        }, 3000)) return (JTextField) owner[0];
 
-            Thread.sleep(50);
-        }
+        final Window active = Components.onTheEventThread(keyboard::getFocusedWindow);
 
         answer(prompt, I18n.t("ui.cancel"));
 
-        fail("on " + which + " the keyboard is not in the number field - it is on "
+        throw new AssertionError("on " + which + " the keyboard is not in the number field - it is on "
             + (owner[0] == null ? "nothing" : owner[0].getClass().getSimpleName()) + " in "
-            + (active[0] == null ? "no window" : describe(active[0])) + ", so what is typed goes nowhere.  Adam, MT-474:"
+            + (active == null ? "no window" : describe(active)) + ", so what is typed goes nowhere.  Adam, MT-474:"
             + " \"make sure the text field is focused by default\"");
-
-        return null;
     }
 
     /** Types into the field and presses Enter on it, as a person does. */
-    private static void type(javax.swing.JTextField field, String text) throws Exception
+    private static void type(JTextField field, String text)
     {
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
             field.setText(text);
 
-            press(field, java.awt.event.KeyEvent.VK_ENTER);
+            press(field, KeyEvent.VK_ENTER);
         });
     }
 
     /** One key pressed on the field, as the keyboard presses it; on the event thread. */
-    private static void press(javax.swing.JTextField field, int key)
+    private static void press(JTextField field, int key)
     {
-        field.dispatchEvent(new java.awt.event.KeyEvent(field, java.awt.event.KeyEvent.KEY_PRESSED,
-            System.currentTimeMillis(), 0, key, java.awt.event.KeyEvent.CHAR_UNDEFINED));
+        field.dispatchEvent(new KeyEvent(field, KeyEvent.KEY_PRESSED,
+            System.currentTimeMillis(), 0, key, KeyEvent.CHAR_UNDEFINED));
     }
 
-    private static javax.swing.JMenuItem bulkItem(String key) throws Exception
+    private static AbstractButton bulkItem(String key)
     {
-        final javax.swing.JMenuItem[] found = new javax.swing.JMenuItem[1];
+        final AutonomyEditorPanel panel = AutonomyEditorPanel.of(editor);
 
-        SwingUtilities.invokeAndWait(() ->
+        if (!TRAINS.equals(key)) return AutonomyPanel.bulkItem(panel, I18n.t(key));
+
+        AbstractButton item = trainWalkIn(Components.onTheEventThread(panel::buildBulkMenuForTest));
+
+        assertNotNull(item, "precondition: Bulk Tools has no Mass Assign Locomotive Train Lengths item");
+
+        return item;
+    }
+
+    /** The train walk's item, by its name: its text carries the count (MT-533). */
+    private static JMenuItem trainWalkIn(JMenu bulk)
+    {
+        return Components.named(bulk, "massAssignTrainLengths", JMenuItem.class);
+    }
+
+    /** The prompt of the walk with this key, once it shows, another window than the one given. */
+    private static JDialog awaitPrompt(JDialog notThisOne, String key)
+    {
+        return awaitDialog(dialog -> dialog != notThisOne && I18n.t(key).equals(dialog.getTitle()),
+            "no " + I18n.t(key) + " prompt appeared");
+    }
+
+    /** The refusal: a dialog on screen that is neither the prompt it answers nor titled as one. */
+    private static JDialog awaitMessage(JDialog prompt, String key, String failure)
+    {
+        return awaitDialog(dialog -> dialog != prompt && !I18n.t(key).equals(dialog.getTitle()), failure);
+    }
+
+    private static JDialog awaitDialog(Predicate<JDialog> which, String failure)
+    {
+        final JDialog[] found = new JDialog[1];
+
+        if (!Components.waitFor(() ->
         {
-            javax.swing.JMenu bulk = AutonomyEditorPanel.of(editor).buildBulkMenuForTest();
-
-            for (int i = 0; i < bulk.getItemCount(); i++)
+            for (Window window : Window.getWindows())
             {
-                javax.swing.JMenuItem item = bulk.getItem(i);
-
-                // The train walk BY ITS NAME, since its text carries the count (MT-533), as the menu lookup below does.
-                if (item != null && (I18n.t(key).equals(item.getText())
-                    || TRAINS.equals(key) && "massAssignTrainLengths".equals(item.getName())))
+                if (window instanceof JDialog && window.isShowing() && which.test((JDialog) window))
                 {
-                    found[0] = item;
+                    found[0] = (JDialog) window;
                 }
             }
-        });
+
+            return found[0] != null;
+        }, 10000)) throw new AssertionError(failure + ".  Showing now: " + showing());
 
         return found[0];
     }
 
-    private static javax.swing.JDialog awaitPrompt(javax.swing.JDialog notThisOne) throws Exception
-    {
-        return awaitPrompt(notThisOne, I18n.t(TRAINS));
-    }
-
-    private static javax.swing.JDialog awaitPrompt(javax.swing.JDialog notThisOne, String title) throws Exception
-    {
-        long giveUp = System.currentTimeMillis() + 10000;
-
-        while (System.currentTimeMillis() < giveUp)
-        {
-            for (java.awt.Window window : java.awt.Window.getWindows())
-            {
-                if (window instanceof javax.swing.JDialog && window != notThisOne && window.isShowing()
-                    && title.equals(((javax.swing.JDialog) window).getTitle()))
-                {
-                    return (javax.swing.JDialog) window;
-                }
-            }
-
-            Thread.sleep(50);
-        }
-
-        fail("no " + title + " prompt appeared.  Showing now: " + showing());
-
-        return null;
-    }
-
-    /** The refusal: a dialog on screen that is neither the prompt it answers nor a window of the application. */
-    private static javax.swing.JDialog awaitMessage(javax.swing.JDialog prompt) throws Exception
-    {
-        return awaitMessage(prompt, I18n.t(TRAINS), "0 was typed and no refusal appeared");
-    }
-
-    private static javax.swing.JDialog awaitMessage(javax.swing.JDialog prompt, String title, String failure)
-        throws Exception
-    {
-        long giveUp = System.currentTimeMillis() + 10000;
-
-        while (System.currentTimeMillis() < giveUp)
-        {
-            for (java.awt.Window window : java.awt.Window.getWindows())
-            {
-                if (window instanceof javax.swing.JDialog && window != prompt && window.isShowing()
-                    && !title.equals(((javax.swing.JDialog) window).getTitle()))
-                {
-                    return (javax.swing.JDialog) window;
-                }
-            }
-
-            Thread.sleep(50);
-        }
-
-        fail(failure + ".  Showing now: " + showing());
-
-        return null;
-    }
-
     /** The message a refusal shows, read before the refusal is closed. */
-    private static String readAndClose(javax.swing.JDialog refusal) throws Exception
+    private static String readAndClose(JDialog refusal)
     {
-        final String[] said = new String[1];
-
-        SwingUtilities.invokeAndWait(() -> said[0] = String.valueOf(findPane(refusal.getContentPane()).getMessage()));
+        String said = Components.onTheEventThread(() -> String.valueOf(Questions.pane(refusal).getMessage()));
 
         closeMessage(refusal);
 
-        return said[0];
+        return said;
     }
 
-    private static void closeMessage(javax.swing.JDialog message) throws Exception
+    private static void closeMessage(JDialog message)
     {
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
-            JOptionPane pane = findPane(message.getContentPane());
+            JOptionPane pane = Questions.pane(message);
 
             if (pane != null) pane.setValue(JOptionPane.OK_OPTION);
             else message.dispose();
@@ -880,11 +777,11 @@ public class testTheLengthPromptHasTheKeyboard
     }
 
     /** Presses one of the prompt's buttons, the way a click does: by giving the option pane that value. */
-    private static void answer(javax.swing.JDialog dialog, String button) throws Exception
+    private static void answer(JDialog dialog, String button)
     {
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
-            JOptionPane pane = findPane(dialog.getContentPane());
+            JOptionPane pane = Questions.pane(dialog);
 
             if (pane == null) return;
 
@@ -901,14 +798,14 @@ public class testTheLengthPromptHasTheKeyboard
         {
             boolean any = false;
 
-            for (java.awt.Window window : java.awt.Window.getWindows())
+            for (Window window : Window.getWindows())
             {
-                if (window instanceof javax.swing.JDialog && window.isShowing())
+                if (window instanceof JDialog && window.isShowing())
                 {
                     any = true;
 
-                    answer((javax.swing.JDialog) window, I18n.t("ui.cancel"));
-                    closeMessage((javax.swing.JDialog) window);
+                    answer((JDialog) window, I18n.t("ui.cancel"));
+                    closeMessage((JDialog) window);
                 }
             }
 
@@ -918,28 +815,11 @@ public class testTheLengthPromptHasTheKeyboard
         }
     }
 
-    private static JOptionPane findPane(java.awt.Container container)
-    {
-        for (java.awt.Component child : container.getComponents())
-        {
-            if (child instanceof JOptionPane) return (JOptionPane) child;
-
-            if (child instanceof java.awt.Container)
-            {
-                JOptionPane found = findPane((java.awt.Container) child);
-
-                if (found != null) return found;
-            }
-        }
-
-        return null;
-    }
-
     private static String showing()
     {
         StringBuilder open = new StringBuilder();
 
-        for (java.awt.Window window : java.awt.Window.getWindows())
+        for (Window window : Window.getWindows())
         {
             if (window.isShowing()) open.append(open.length() > 0 ? ", " : "").append(describe(window));
         }
@@ -947,10 +827,10 @@ public class testTheLengthPromptHasTheKeyboard
         return open.length() == 0 ? "nothing" : open.toString();
     }
 
-    private static String describe(java.awt.Window window)
+    private static String describe(Window window)
     {
-        String title = window instanceof javax.swing.JDialog ? ((javax.swing.JDialog) window).getTitle()
-            : window instanceof java.awt.Frame ? ((java.awt.Frame) window).getTitle() : "";
+        String title = window instanceof JDialog ? ((JDialog) window).getTitle()
+            : window instanceof Frame ? ((Frame) window).getTitle() : "";
 
         return window.getClass().getSimpleName() + " \"" + title + "\"";
     }
