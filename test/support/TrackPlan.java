@@ -137,6 +137,15 @@ public final class TrackPlan
         return out.toString();
     }
 
+    /** The finished railway, simulating its trains by itself and with no pauses. */
+    public Layout simulated() throws Exception
+    {
+        Settle.simulate(layout);
+        layout.setSimulate(true);
+
+        return layout;
+    }
+
     public Layout layout()
     {
         return layout;

@@ -129,14 +129,11 @@ public class testAutonomySimulationSanity
         return model.newMM2Locomotive(name, address);
     }
 
-    /** The plan's railway, simulating its trains by itself: without that a run waits for its sensors for ever. */
+    /** The plan's railway, stopped when the claim ends. */
     private Layout simulated(TrackPlan plan) throws Exception
     {
-        Layout layout = plan.layout();
+        Layout layout = plan.simulated();
         simulations.add(layout);
-
-        Settle.simulate(layout);
-        layout.setSimulate(true);
 
         return layout;
     }
@@ -423,7 +420,7 @@ public class testAutonomySimulationSanity
         model.parseAuto(DiskState.text(new File("test/autonomy_sanity_forks.json")));
     }
 
-    @AfterMethod(alwaysRun = true)
+    @AfterMethod
     public void putAwayAndRestoreSanityFixture() throws Exception
     {
         for (Layout layout : simulations) layout.stopLocomotives();
