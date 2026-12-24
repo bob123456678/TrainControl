@@ -1,17 +1,33 @@
 package ui;
 
+import java.awt.Component;
 import java.io.File;
+import java.io.RandomAccessFile;
+import java.lang.reflect.Method;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.nio.file.StandardOpenOption;
+import java.nio.file.attribute.FileTime;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.concurrent.Callable;
+import java.util.function.Function;
+import java.util.function.Predicate;
+import java.util.logging.Handler;
+import java.util.logging.Logger;
 import static org.testng.Assert.*;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
+import org.traincontrol.automationui.SetupRepairs;
+import org.traincontrol.gui.autonomy.AutonomyLifecycle;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.util.I18n;
 import support.Answering;
+import support.ChangeRouteIdWindow;
 import support.Components;
+import support.LogTap;
 import support.Questions;
 import support.Railway;
 import support.Reflect;
@@ -20,7 +36,7 @@ import support.Reflect;
  * What Change Route ID could not write: said once, naming the file, logged, and paid at the next read, save or exit
  * (OB-579).
  */
-public class testChangeRouteIdPaysWhatItCouldNotWrite extends support.ChangeRouteIdWindow
+public class testChangeRouteIdPaysWhatItCouldNotWrite extends ChangeRouteIdWindow
 {
     @BeforeMethod
     public void openTheWindow() throws Exception
@@ -76,17 +92,44 @@ public class testChangeRouteIdPaysWhatItCouldNotWrite extends support.ChangeRout
     /** Change Route ID from `id` to `to` through the route list while the main page's file is read-only; the asked. */
     private List<String> renumberedWithThePageReadOnly(int id, int to) throws Exception
     {
-        File page = mainPage();
+        return whileReadOnly(mainPage(), "page", () -> renumber(model.getRoute(id).getName(), to, 2, PATIENCE_MS));
+    }
 
-        assertTrue(page.setReadOnly(), "precondition: the page file could not be made read-only");
+    /** What this answers, done while the file cannot be written. */
+    private static <T> T whileReadOnly(File file, String what, Callable<T> doing) throws Exception
+    {
+        assertTrue(file.setReadOnly(), "precondition: the " + what + " file could not be made read-only");
         try
         {
-            return renumber(model.getRoute(id).getName(), to, 2, PATIENCE_MS);
+            return doing.call();
         }
         finally
         {
-            page.setWritable(true);
+            file.setWritable(true);
         }
+    }
+
+    private File setupFolder()
+    {
+        return new File(ui.localLayoutPath(), "config/autonomy");
+    }
+
+    /** The file of the one configuration these claims change. */
+    private File setupFile()
+    {
+        return new File(setupFolder(), "configuration-Main.json");
+    }
+
+    /** The setup as it stood before the open autonomy editor's edit. */
+    private File preEditNote()
+    {
+        return new File(setupFolder(), "setup-before-edit.json");
+    }
+
+    /** Lets the window's setup go, so the next one to ask builds it from the files; on the event thread. */
+    private void letTheSetupGo() throws ReflectiveOperationException
+    {
+        Reflect.setRun(ui, "autonomySession", null);
     }
 
     /**
@@ -99,24 +142,14 @@ public class testChangeRouteIdPaysWhatItCouldNotWrite extends support.ChangeRout
     {
         int id = aRoutedSquareId();
         int to = aFreeLocalRouteId();
-        File setup = new File(ui.localLayoutPath(), "config/autonomy");
-        File configuration = new File(setup, "configuration-Main.json");
-        List<String> asked;
 
         activate(id);
-        assertTrue(configuration.setReadOnly(), "precondition: the setup file could not be made read-only");
-        try
-        {
-            asked = renumber(model.getRoute(id).getName(), to, 2, PATIENCE_MS);
-        }
-        finally
-        {
-            configuration.setWritable(true);
-        }
+        List<String> asked = whileReadOnly(setupFile(), "setup", () -> renumber(model.getRoute(id).getName(), to, 2,
+            PATIENCE_MS));
 
         assertTrue(asked.size() == 2 && asked.get(1).contains(I18n.f("route.ui.idNotWritten", to))
-            && asked.get(1).contains(setup.getPath()), "Change Route ID did not say once that the setup kept " + id
-            + ": " + asked);
+            && asked.get(1).contains(setupFolder().getPath()), "Change Route ID did not say once that the setup kept "
+            + id + ": " + asked);
         assertEquals(activatedOnDisk(), Collections.singletonList(id), "precondition: the setup was written");
     }
 
@@ -140,13 +173,13 @@ public class testChangeRouteIdPaysWhatItCouldNotWrite extends support.ChangeRout
         int to = aFreeLocalRouteId(), last[] = { 0 };
         Object note = ui.getAutonomySession().getStore().editNote();
         // The writer of a locomotive's saved value, of a turn and of a held folder's debt, with a change that applies
-        java.lang.reflect.Method rewrite = Reflect.method(note.getClass(), "rewriteTheUnfinishedEditNote",
-            java.util.function.Predicate.class);
+        Method rewrite = Reflect.method(note.getClass(), "rewriteTheUnfinishedEditNote",
+            Predicate.class);
         List<String> said = loggedWithTheNoteReadOnly(() ->
         {
             renumber(name, to);
             return Components.onTheEventThread(() -> rewrite.invoke(note,
-                (java.util.function.Predicate<?>) n -> true));
+                (Predicate<?>) n -> true));
         }, () ->
         {
             renumber(name, last[0] = aFreeLocalRouteId());
@@ -211,14 +244,14 @@ public class testChangeRouteIdPaysWhatItCouldNotWrite extends support.ChangeRout
         String name = model.getRoute(id).getName();
 
         activate(id);
-        java.nio.file.Files.write(heldPage(), aPageWithASquareAt(id));
+        Files.write(heldPage(), aPageWithASquareAt(id));
 
         int to = aFreeLocalRouteId();
         int last = to + 1;
         List<String> asked;
 
         whileHeld(ui.localLayoutPath(), () -> model.changeRouteId(name, to) && model.changeRouteId(name, last));
-        try (java.io.RandomAccessFile holding = new java.io.RandomAccessFile(heldPage().toFile(), "r"))
+        try (RandomAccessFile holding = new RandomAccessFile(heldPage().toFile(), "r"))
         {
             asked = askedAsItReads(2, 5000);
         }
@@ -241,23 +274,23 @@ public class testChangeRouteIdPaysWhatItCouldNotWrite extends support.ChangeRout
     {
         int id = aRoutedSquareId();
         String name = model.getRoute(id).getName();
-        java.nio.file.Path second = heldPage().resolveSibling("OB579 held two.cs2");
+        Path second = heldPage().resolveSibling("OB579 held two.cs2");
 
         activate(id);
-        java.nio.file.Files.write(heldPage(), aPageWithASquareAt(id));
-        java.nio.file.Files.write(second, aPageWithASquareAt(id));
+        Files.write(heldPage(), aPageWithASquareAt(id));
+        Files.write(second, aPageWithASquareAt(id));
 
         int to = aFreeLocalRouteId();
         int last = to + 1;
         List<String> asked;
 
         whileHeld(ui.localLayoutPath(), () -> model.changeRouteId(name, to));
-        try (java.io.RandomAccessFile holdingOne = new java.io.RandomAccessFile(heldPage().toFile(), "r"))
+        try (RandomAccessFile holdingOne = new RandomAccessFile(heldPage().toFile(), "r"))
         {
             assertEquals(askedAsItReads(1, PATIENCE_MS).size(), 1, "precondition: the first read said once");
             assertTrue(textOf(second).contains(".artikel=" + to + "\r\n"), "precondition: the second page was paid");
             whileHeld(ui.localLayoutPath(), () -> model.changeRouteId(name, last));
-            try (java.io.RandomAccessFile holdingTwo = new java.io.RandomAccessFile(second.toFile(), "r"))
+            try (RandomAccessFile holdingTwo = new RandomAccessFile(second.toFile(), "r"))
             {
                 asked = askedAsItReads(2, 5000);
             }
@@ -282,7 +315,7 @@ public class testChangeRouteIdPaysWhatItCouldNotWrite extends support.ChangeRout
         int to = aFreeLocalRouteId();
 
         activate(id);
-        Components.run(() -> Reflect.setRun(ui, "autonomySession", null));
+        Components.run(this::letTheSetupGo);
         renumberedWithTheSetupReadOnly(id, to);
 
         assertEquals(savedAgain(), Collections.singletonList(to), "the setup's next save did not write " + to);
@@ -303,16 +336,12 @@ public class testChangeRouteIdPaysWhatItCouldNotWrite extends support.ChangeRout
         File page = mainPage();
 
         renumberedWithThePageReadOnly(id, to);
-        assertTrue(page.setReadOnly(), "precondition: the page file could not be made read-only");
-        try
+        whileReadOnly(page, "page", () ->
         {
             askedAsItReads(1, PATIENCE_MS);
             assertEquals(squaresOf(id), Collections.<String>emptyList(), "the page read again shows the old id");
-        }
-        finally
-        {
-            page.setWritable(true);
-        }
+            return null;
+        });
 
         askedAsItReads(1, 3000);
 
@@ -330,18 +359,9 @@ public class testChangeRouteIdPaysWhatItCouldNotWrite extends support.ChangeRout
     {
         int id = aRoutedSquareId();
         int to = aFreeLocalRouteId();
-        File page = mainPage();
 
         renumberedWithThePageReadOnly(id, to);
-        assertTrue(page.setReadOnly(), "precondition: the page file could not be made read-only");
-        try
-        {
-            askedAsItReads(1, PATIENCE_MS);
-        }
-        finally
-        {
-            page.setWritable(true);
-        }
+        whileReadOnly(mainPage(), "page", () -> askedAsItReads(1, PATIENCE_MS));
 
         List<String> squares = squaresOf(to);
 
@@ -365,15 +385,7 @@ public class testChangeRouteIdPaysWhatItCouldNotWrite extends support.ChangeRout
         File page = mainPage();
 
         renumberedWithThePageReadOnly(id, to);
-        assertTrue(page.setReadOnly(), "precondition: the page file could not be made read-only");
-        try
-        {
-            renumber(name, to + 1, 2, 3000);
-        }
-        finally
-        {
-            page.setWritable(true);
-        }
+        whileReadOnly(page, "page", () -> renumber(name, to + 1, 2, 3000));
         askedAsItReads(1, 3000);
 
         assertTrue(textOf(page.toPath()).contains(".artikel=" + (to + 1) + "\r\n"),
@@ -391,16 +403,16 @@ public class testChangeRouteIdPaysWhatItCouldNotWrite extends support.ChangeRout
     {
         int id = aRoutedSquareId();
         int to = aFreeLocalRouteId();
-        java.nio.file.Path page = mainPage().toPath();
+        Path page = mainPage().toPath();
 
         renumberedWithThePageReadOnly(id, to);
         model.getLayout(PAGE).saveChanges(null, false);
         aListedRoute("OB-579 newcomer", id, 43);
 
         // Its square, as that save would have written it
-        java.nio.file.attribute.FileTime saved = java.nio.file.Files.getLastModifiedTime(page);
-        java.nio.file.Files.write(page, aPageWithASquareAt(id), java.nio.file.StandardOpenOption.APPEND);
-        java.nio.file.Files.setLastModifiedTime(page, saved);
+        FileTime saved = Files.getLastModifiedTime(page);
+        Files.write(page, aPageWithASquareAt(id), StandardOpenOption.APPEND);
+        Files.setLastModifiedTime(page, saved);
         askedAsItReads(1, 3000);
 
         assertTrue(textOf(page).endsWith(".artikel=" + id + "\r\n"), "the read moved the new route's square");
@@ -437,8 +449,7 @@ public class testChangeRouteIdPaysWhatItCouldNotWrite extends support.ChangeRout
     {
         int id = aRoutedSquareId();
         int to = aFreeLocalRouteId();
-        File page = mainPage();
-        File configuration = new File(ui.localLayoutPath(), "config/autonomy/configuration-Main.json");
+        File page = mainPage(), configuration = setupFile();
         List<Answering.Question> asked = leftReadOnlyThenRetriedAtExit(id, to, null);
 
         assertTrue(asked.size() == 1 && asked.get(0).message.startsWith(I18n.t("route.ui.exitIdsNotWritten") + "  "
@@ -471,8 +482,7 @@ public class testChangeRouteIdPaysWhatItCouldNotWrite extends support.ChangeRout
      */
     private List<Answering.Question> leftReadOnlyThenRetriedAtExit(int id, int to, String renamed) throws Exception
     {
-        File page = mainPage();
-        File configuration = new File(ui.localLayoutPath(), "config/autonomy/configuration-Main.json");
+        File page = mainPage(), configuration = setupFile();
 
         activate(id);
         assertTrue(page.setReadOnly() && configuration.setReadOnly(), "precondition: the files are not read-only");
@@ -553,7 +563,7 @@ public class testChangeRouteIdPaysWhatItCouldNotWrite extends support.ChangeRout
         List<Answering.Question> asked;
 
         activate(id);
-        java.nio.file.Files.write(heldPage(), aPageWithASquareAt(id));
+        Files.write(heldPage(), aPageWithASquareAt(id));
 
         int to = aFreeLocalRouteId();
 
@@ -609,7 +619,7 @@ public class testChangeRouteIdPaysWhatItCouldNotWrite extends support.ChangeRout
     {
         int id = aRoutedSquareId();
         String name = model.getRoute(id).getName();
-        File note = new File(ui.localLayoutPath(), "config/autonomy/setup-before-edit.json");
+        File note = preEditNote();
 
         activate(id);
         assertTrue(Components.onTheEventThread(() -> ui.getAutonomySession().getStore()
@@ -622,11 +632,11 @@ public class testChangeRouteIdPaysWhatItCouldNotWrite extends support.ChangeRout
             if (held) whileHeld(ui.localLayoutPath(), () -> model.changeRouteId(name, to));
             else Components.onTheEventThread(() ->
             {
-                Reflect.setRun(ui, "autonomySession", null);
+                letTheSetupGo();
                 return model.changeRouteId(name, to);
             });
             askedAsItReads(1, 3000);
-            Components.run(() -> Reflect.setRun(ui, "autonomySession", null));
+            Components.run(this::letTheSetupGo);
 
             assertEquals(activatedInTheSession(), Collections.singletonList(to), "the setup built since");
             assertFalse(note.isFile(), "precondition: the note was not put back");
@@ -642,11 +652,11 @@ public class testChangeRouteIdPaysWhatItCouldNotWrite extends support.ChangeRout
      * The log while `readOnly` runs with the open autonomy editor's pre-edit note read-only, then `writable` with it
      * writable again; neither may answer false.
      */
-    private List<String> loggedWithTheNoteReadOnly(java.util.concurrent.Callable<Object> readOnly,
-        java.util.concurrent.Callable<Object> writable) throws Exception
+    private List<String> loggedWithTheNoteReadOnly(Callable<Object> readOnly,
+        Callable<Object> writable) throws Exception
     {
         List<String> logged = Collections.synchronizedList(new ArrayList<>());
-        File note = new File(ui.localLayoutPath(), "config/autonomy/setup-before-edit.json");
+        File note = preEditNote();
 
         assertTrue(note.isFile() && note.setReadOnly(), "precondition: no pre-edit note to make read-only");
         try (AutoCloseable tap = logInto(logged))
@@ -669,8 +679,8 @@ public class testChangeRouteIdPaysWhatItCouldNotWrite extends support.ChangeRout
     /** The model's log read into `into` until closed. */
     private static AutoCloseable logInto(List<String> into)
     {
-        java.util.logging.Handler tap = support.LogTap.messagesInto(into);
-        java.util.logging.Logger log = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
+        Handler tap = LogTap.messagesInto(into);
+        Logger log = Logger.getLogger(MarklinControlStation.class.getName());
 
         log.addHandler(tap);
 
@@ -685,11 +695,11 @@ public class testChangeRouteIdPaysWhatItCouldNotWrite extends support.ChangeRout
     }
 
     /** The exit with the database saved; its questions, each answered by `rule`. */
-    private List<Answering.Question> atExit(java.util.function.Function<String, Answering.Answer> rule)
+    private List<Answering.Question> atExit(Function<String, Answering.Answer> rule)
         throws Exception
     {
-        java.lang.reflect.Method exit = Reflect.method(org.traincontrol.gui.autonomy.AutonomyLifecycle.class,
-            "writeRenamesBeforeExit", java.awt.Component.class, boolean.class);
+        Method exit = Reflect.method(AutonomyLifecycle.class,
+            "writeRenamesBeforeExit", Component.class, boolean.class);
 
         try (Answering answering = Answering.start(rule))
         {
@@ -702,27 +712,18 @@ public class testChangeRouteIdPaysWhatItCouldNotWrite extends support.ChangeRout
     }
 
     /** The window's record of what its setups' files lack. */
-    private org.traincontrol.automationui.SetupRepairs.Lacking lacking() throws Exception
+    private SetupRepairs.Lacking lacking() throws Exception
     {
-        return (org.traincontrol.automationui.SetupRepairs.Lacking) Reflect.get(
-            org.traincontrol.gui.autonomy.AutonomyLifecycle.class, ui.autonomyLifecycle(), "lacking");
+        return (SetupRepairs.Lacking) Reflect.get(
+            AutonomyLifecycle.class, ui.autonomyLifecycle(), "lacking");
     }
 
     /** Change Route ID from `id` to `to` through the route list while the setup's file is read-only, said once. */
     private void renumberedWithTheSetupReadOnly(int id, int to) throws Exception
     {
-        File configuration = new File(ui.localLayoutPath(), "config/autonomy/configuration-Main.json");
+        assertEquals(whileReadOnly(setupFile(), "setup", () -> renumber(model.getRoute(id).getName(), to, 2, PATIENCE_MS))
+            .size(), 2, "precondition: Change Route ID did not say the setup kept " + id);
 
-        assertTrue(configuration.setReadOnly(), "precondition: the setup file could not be made read-only");
-        try
-        {
-            assertEquals(renumber(model.getRoute(id).getName(), to, 2, PATIENCE_MS).size(), 2,
-                "precondition: Change Route ID did not say the setup kept " + id);
-        }
-        finally
-        {
-            configuration.setWritable(true);
-        }
         assertEquals(activatedOnDisk(), Collections.singletonList(id), "precondition: the setup was written");
     }
 }
