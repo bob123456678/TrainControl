@@ -263,15 +263,52 @@ public class testAutonomyRidesOutADroppedConnection
     }
 
     /**
-     * Once TCP is back the hold ends though there is no sensor to ask, one never answers, or the questions fail with an
-     * error (OB-627).
+     * The hold ends only once the last answer has set its sensor, over TCP and UDP, though the thread that hands the
+     * answers on or the one that sets the sensors is held up meanwhile (OB-629).
      *
-     * MUTATION: in `NetworkProxy.resync`, end the hold after the `ask` instead of in its `finally`.
+     * MUTATION: in `NetworkProxy.deliver`, count the answer before `receiveMessage`.  And: take `awaitSensorsApplied()`
+     * out of `resync`, or out of `awaitAnAnswerAndAsk`.
+     */
+    @Test(timeOut = 240000)
+    public void testTheHoldLastsUntilTheLastAnswerHasSetItsSensor() throws Exception
+    {
+        for (boolean handingOn : new boolean[] {true, false})
+        {
+            onTcpWithATrain((model, station, layout, train) ->
+            {
+                layout.setLocomotivesToRun(Arrays.asList(train));
+                cableOut(station);
+                layout.runLocomotives();
+                station.sensorUnseen(UNSEEN, true);
+                holdUp(model, handingOn);
+                station.reopen(STATION);
+                awaitTheHoldsEnd(model, train);
+            });
+
+            onUdpWithATrain((model, station, layout, train) ->
+            {
+                layout.setLocomotivesToRun(Arrays.asList(train));
+                layout.runLocomotives();
+                station.sensorUnseen(UNSEEN, true);
+                holdUp(model, handingOn);
+                this.onUdp = station;
+                fromTheStation(PING_ANSWER);
+                awaitTheHoldsEnd(model, train);
+            });
+        }
+    }
+
+    /**
+     * Once TCP is back the hold ends though there is no sensor to ask, one never answers, the questions fail with an
+     * error (OB-627), or the thread that sets the sensors is stuck (OB-629).
+     *
+     * MUTATION: in `NetworkProxy.resync`, end the hold after the `ask` instead of in its `finally`.  And: in
+     * `MarklinControlStation.awaitSensorsApplied`, `get()` without a limit.
      */
     @Test(timeOut = 240000)
     public void testTheHoldEndsWithTheQuestionsWhateverComesOfThem() throws Exception
     {
-        for (String sensors : new String[] {"none", "silent", "failing"})
+        for (String sensors : new String[] {"none", "silent", "failing", "stuck"})
         {
             onTcp(!sensors.equals("none"), (model, station) ->
             {
@@ -289,10 +326,12 @@ public class testAutonomyRidesOutADroppedConnection
                     throw new IllegalStateException("a fault injected into the sensors' questions");
                 });
 
+                if (sensors.equals("stuck")) keepBusy(model, 20000);
+
                 cableOut(station);
                 station.reopen(STATION);
                 awaitLine("network.tcpReconnected", 10000);
-                assertTrue(until(() -> !model.isReplacingConnection(), 5000), "the hold never ended, sensors " + sensors
+                assertTrue(until(() -> !model.isReplacingConnection(), 10000), "the hold never ended, sensors " + sensors
                     + ": " + texts());
                 assertTrue(until(() -> !proxy.isConfirming(), 5000), "S88 routes stayed held, sensors " + sensors);
                 assertTrue(proxy.isOnTcp(), "precondition: not on TCP");
@@ -596,6 +635,31 @@ public class testAutonomyRidesOutADroppedConnection
         assertTrue(model.getFeedbackState(Integer.toString(UNSEEN)), "new routes resumed on the sensor's old state: "
             + texts());
         assertFalse(until(() -> train.getSpeed() > 0, 2000), "a train was sent into an occupied station: " + texts());
+    }
+
+    /** Holds up the next sensor answer on its way: where it is handed on, or on the thread that sets the sensor. */
+    private static void holdUp(MarklinControlStation model, boolean handingOn) throws Exception
+    {
+        java.util.concurrent.atomic.AtomicBoolean first = new java.util.concurrent.atomic.AtomicBoolean(true);
+
+        intercept(proxyOf(model), "receiveMessage", null, () ->
+        {
+            if (!proxyOf(model).isAsking()) return;
+            if (handingOn) pauseFor(400);
+            else if (first.getAndSet(false)) keepBusy(model, 2000);
+        });
+    }
+
+    /** Keeps the thread that sets the sensors busy, as a long log line or a slow window would. */
+    private static void keepBusy(MarklinControlStation model, long ms) throws Exception
+    {
+        ((java.util.concurrent.ExecutorService) Reflect.get(MarklinControlStation.class, model,
+            "feedbackMessageProcessor")).submit(() -> pauseFor(ms));
+    }
+
+    private static boolean pauseFor(long ms) throws InterruptedException
+    {
+        return new java.util.concurrent.CountDownLatch(1).await(ms, java.util.concurrent.TimeUnit.MILLISECONDS);
     }
 
     private void awaitDeparture(Locomotive train)

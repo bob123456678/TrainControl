@@ -20,6 +20,11 @@ public interface ModelListener
     // The s88 contacts the model knows, for the network to ask their state after a lost connection
     public java.util.List<Integer> knownSensors();
 
+    // Waits, not for ever, until every sensor frame received so far has set its sensor (OB-629)
+    public default void awaitSensorsApplied()
+    {
+    }
+
     // Logging methods
     public void logf(String key, Object... args);
     public default void logf(java.util.logging.Level level, String key, Object... args)

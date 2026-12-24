@@ -319,6 +319,9 @@ public class MarklinControlStation implements ViewListener, ModelListener
 
     private static final long DUPLICATE_WINDOW_NS = 250L * 1000000L;
 
+    /** How long new trips wait at most for the sensor frames already received to be applied. */
+    private static final long SENSORS_APPLIED_LIMIT_MS = 5000;
+
     /**
      * How long the Central Station may take to acknowledge a power command: the echo takes milliseconds or never
      * comes, so two seconds never trips on a busy station and costs only a pause when it is off.
@@ -3219,6 +3222,25 @@ public class MarklinControlStation implements ViewListener, ModelListener
     public List<Integer> knownSensors()
     {
         return this.feedbackDB.getItemIds();
+    }
+
+    @Override
+    public void awaitSensorsApplied()
+    {
+        try
+        {
+            this.feedbackMessageProcessor.submit(() -> {}).get(SENSORS_APPLIED_LIMIT_MS,
+                java.util.concurrent.TimeUnit.MILLISECONDS);
+        }
+        catch (InterruptedException e)
+        {
+            Thread.currentThread().interrupt();
+        }
+        catch (java.util.concurrent.ExecutionException | java.util.concurrent.TimeoutException
+            | java.util.concurrent.RejectedExecutionException e)
+        {
+            // Shut down, or stuck: waiting longer would hold new trips for ever
+        }
     }
 
     /**
