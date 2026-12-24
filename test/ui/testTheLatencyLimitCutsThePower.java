@@ -87,7 +87,7 @@ public class testTheLatencyLimitCutsThePower
 
         assertEquals(out.asked.size(), 1, "the user was not told once that the power was cut: " + out.asked);
 
-        assertTrue(out.asked.get(0).contains(LIMIT + "ms"), "the dialog does not name the limit: " + out.asked);
+        assertTrue(out.asked.get(0).contains(LIMIT + " ms"), "the dialog does not name the limit: " + out.asked);
     }
 
     /** Over the limit, power already off: it is still cut, but nothing is logged and nobody is bothered. */

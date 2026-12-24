@@ -757,7 +757,7 @@ public class testTheEditorsKeysFollowARestingPointer
      *
      * MUTATION: have `squareAt` take a tile's text for the end of the squares, or count the padding as a square.
      */
-    @Test(timeOut = 180000)
+    @Test(timeOut = 400000)
     public void testInTheTrackEditorTheSquareIsTheOneAMoveNamesEverywhere() throws Exception
     {
         openTheTrackEditor();

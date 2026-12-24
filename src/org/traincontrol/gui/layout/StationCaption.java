@@ -173,7 +173,7 @@ public class StationCaption extends JLabel
         if (text == null || text.isEmpty() || getFont() == null) return;
 
         // Writing set as HTML too (MT-716): `<html><br>` and the words, which the plain-text path below would skip.
-        if (BasicHTML.isHTMLString(text))
+        if (isSetAsHtml(text))
         {
             paintHtmlHalo(g, text);
 
@@ -222,6 +222,12 @@ public class StationCaption extends JLabel
         g2.setColor(AddressLabel.HALO);
         g2.setStroke(new BasicStroke(haloWidth(), BasicStroke.CAP_ROUND, BasicStroke.JOIN_ROUND));
         g2.draw(letters);
+    }
+
+    /** Whether this is writing `LayoutGrid` set as HTML, a line under its square. */
+    private static boolean isSetAsHtml(String text)
+    {
+        return text != null && text.startsWith("<html><br>");
     }
 
     /** The halo round writing set as HTML: each line outlined where the HTML view draws it. */
@@ -402,6 +408,8 @@ public class StationCaption extends JLabel
     @Override
     public void setText(String text)
     {
+        // Anything else is drawn as it is, a train named `<html>Big` too (OB-651)
+        putClientProperty("html.disable", !isSetAsHtml(text));
         super.setText(text);
         if (given != null && !fitting(given, text).equals(getFont())) super.setFont(fitting(given, text));
 
@@ -667,7 +675,7 @@ public class StationCaption extends JLabel
     {
         Font font = getFont();
         int most = 0;
-        if (font == null || text == null || text.isEmpty() || BasicHTML.isHTMLString(text)) return 0;
+        if (font == null || text == null || text.isEmpty() || isSetAsHtml(text)) return 0;
         Object[] smoothing = {RenderingHints.VALUE_TEXT_ANTIALIAS_ON, RenderingHints.VALUE_TEXT_ANTIALIAS_OFF,
             RenderingHints.VALUE_TEXT_ANTIALIAS_LCD_HRGB, RenderingHints.VALUE_TEXT_ANTIALIAS_GASP};
         for (double scale : new double[] {1, 1.25, 1.5, 1.75, 2, 2.25})

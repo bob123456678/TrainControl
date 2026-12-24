@@ -23,6 +23,7 @@ import javax.swing.table.TableCellEditor;
 import javax.swing.table.TableColumn;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.CommandRow;
+import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.util.I18n;
 import org.traincontrol.gui.route.RouteEditorWindow.Entry;
 import org.traincontrol.gui.route.RouteEditorWindow.History;
@@ -348,6 +349,8 @@ final class CommandTable extends HandledTable
                 return c;
             }
         });
+
+        UiStyle.plain((JComponent) getDefaultRenderer(Object.class));
 
         // Wrapped around the renderer above, after it, because setDefaultRenderer replaces what was set: gray text
         // in an empty cell shows nothing, so it adds a wash.

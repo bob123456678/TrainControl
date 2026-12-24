@@ -11,6 +11,7 @@ import javax.swing.JMenuItem;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertNotEquals;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
@@ -1103,9 +1104,14 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     /** Presses the editor's Save and waits for the editor to close and Edit to be back. */
     private void saveAndClose(Watched editor)
     {
-        SwingUtilities.invokeLater(Components.withText(editor.window, I18n.t("layout.ui.saveChanges"))::doClick);
-        assertTrue(Components.waitFor(() -> !editor.window.isDisplayable()
-            && ui.editorWindows().whyLayoutCannotBeEdited() == null, 15000), "Save did not close the editor");
+        closeBy(editor.window, "layout.ui.saveChanges");
+    }
+
+    private void closeBy(LayoutEditor window, String button)
+    {
+        SwingUtilities.invokeLater(Components.withText(window, I18n.t(button))::doClick);
+        assertTrue(Components.waitFor(() -> !window.isDisplayable()
+            && ui.editorWindows().whyLayoutCannotBeEdited() == null, 15000), button + " did not close the editor");
     }
 
     /** Presses Is Active on Locomotive Settings' Autonomy tab, and Save if asked; else the window stays open, unsaved. */
@@ -1718,12 +1724,12 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     }
 
     /**
-     * A cut station a drag has built over keeps its setup for the paste while another page is shown, and only its own page
-     * gets it.  Discarded, or with the setup opened between, where its name and train can go to another station, or its
-     * page renamed, it is pasted bare: no name and no train is ever in two places, and the setup names no square off the
-     * page, even where it is newer than the railway, and none of the page's old name (OB-665).
+     * A cut station a drag has built over keeps its setup for the paste while another page is shown, which gets it too, and
+     * gives it back undone.  Discarded, or with the setup opened between, where its name and train can go to another
+     * station, or its page renamed, it is pasted bare: no name and no train is ever in two places, and the setup names no
+     * square off the page, even where it is newer than the railway, and none of the page's old name (OB-665).
      *
-     * MUTATION: in `LayoutEditorSelection.emptyCutOrigins`, take every square off the page, in `pasteSelection`, clear the
+     * MUTATION: in `LayoutEditorSelection.emptyCutOrigins`, take no square off the page, in `pasteSelection`, clear the
      * group's `cut` at every paste, or leave `waiting` out of `LayoutEditorUndo.snapshots` (fails the first row); in `LayoutEditor.leaveFor`, keep what is waiting (the others but
      * the newer setup's; for the rename, where `pageAction` is set); in `RunningLayoutSync.recordTheTrainsNotPutBack`,
      * record a train off the page too (the newer setup's).
@@ -1786,8 +1792,9 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
                 Components.settle();
                 assertFalse(theSetupSays("\\n:-"), "a square off the page in the setup");
                 SwingUtilities.invokeAndWait(() -> editor.window.pasteSelection(away[0], away[1]));
-                assertNull(ui.getAutonomySession().getStore().getPointName(new TileKey(anotherPage(), away[0], away[1])),
-                    "carried to another page");
+                assertEquals(ui.getAutonomySession().getStore().getPointName(new TileKey(anotherPage(), away[0], away[1])),
+                    carried ? name : null, "the name on another page");
+                if (carried) SwingUtilities.invokeAndWait(editor.window::undo);
             }
 
             if (page.equals(MAIN)) SwingUtilities.invokeAndWait(() ->
@@ -2077,7 +2084,10 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
     protected File fixtureFor(java.lang.reflect.Method test)
     {
         return java.util.Arrays.asList("testATrackEditThrownAwayChangesNothing", "testUnknownElementsFollowUndoAndRedo",
-            "testCancelAfterAShiftSavedOnARefusedExitKeepsThatShift").contains(test.getName()) ? support.Scenario.folderFor("live-snapshot")
+            "testAStationTurnedWithItsTrainAndBackIsAsItWas", "testACutPastedOnAnotherPageBringsItsSettings",
+            "testACutStationBuiltOnIsToldOnce", "testACutStationCoveredByADragIsToldOnceLetGoOf",
+            "testCancelAfterAShiftSavedOnARefusedExitKeepsThatShift")
+                .contains(test.getName()) ? support.Scenario.folderFor("live-snapshot")
             : super.fixtureFor(test);
     }
 
@@ -2167,6 +2177,7 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         edits.put("group cut and pasted", group.andThen(LayoutEditor::cutSelection).andThen(e -> e.pasteSelection(2, 1)));
         edits.put("group dragged", group.andThen(editor -> editor.moveSelection(1, 2)));
         edits.put("station deleted", editor -> editor.delete(labelAt(editor, 13, 9)));
+        edits.put("station turned", editor -> editor.rotate(labelAt(editor, 13, 9)));
         edits.put("turnout turned", editor -> editor.rotate(aTurnoutOn(editor)));
         edits.put("turnout swapped", editor ->
         {
@@ -2279,6 +2290,558 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         }
 
         assertEquals(String.join("\n", faults), "", "after an edit thrown away by " + way);
+    }
+
+    /** The squares cut below: with BottomInner, its train and one of two links, without which no railway is built; or not. */
+    private static final int[] WITH_A_LINK = {11, 5, 5, 5}, STILL_LOADS = {12, 8, 5, 4};
+
+    private int cutX, cutY, cutWide, cutHigh;
+
+    /** The pages of the steps. */
+    private static final Map<String, String> PAGES = new LinkedHashMap<>();
+
+    static
+    {
+        PAGES.put("A", MAIN);
+        PAGES.put("B", "2 - Bottom");
+        PAGES.put("C", "4 - Combined");
+    }
+
+    /**
+     * Track cut on one page and pasted on another brings all its settings, as on one page: names, stations, lengths,
+     * directions, labels, closed sides, links, trains, homes and what other squares say of it, and on a page left out of
+     * autonomy (C) too.  The setup is compared whole, with the squares cut written where they were pasted; until then they
+     * are kept at the squares emptied whoever saves, and once the cut is let go of a save tells what it forgets, once.
+     * One Undo and one Redo take both pages' settings; Cancel and Discard put them back, and what was cut on a page saved
+     * is then still held.  A copy, and a second paste, bring none (FR-352).
+     *
+     * Each row: the squares cut, and whether autonomy is unloaded; what is done; where the settings are after it (page and
+     * place, or home); where the pieces are.  go and throw show another page by Save and by Discard, setup its setup by
+     * Save, add a new page; paste 0 is over a station on B, and in place on A.
+     *
+     * MUTATION: in `LayoutEditorSelection.emptyCutOrigins`, skip squares of another page (the rows that paste a cut on B or
+     * C); in `LayoutEditorUndo.restoreSetup`, leave out the other pages (those that undo); in `LayoutEditor.leaveFor`, leave
+     * out `holdAsBeforeTheEdits` (throw C); in `AutonomySession.squaresThere`, leave out the cut's (the rows that load); in
+     * `RailwayFold.capture`, ask the graph's squares instead (those pasted in place).
+     */
+    @Test(dataProvider = "acrossPages", timeOut = 200000)
+    public void testACutPastedOnAnotherPageBringsItsSettings(String cut, String steps, String settings, String pieces) throws Exception
+    {
+        final int[] box = cut.startsWith("loads") ? STILL_LOADS : WITH_A_LINK;
+
+        cutX = box[0];
+        cutY = box[1];
+        cutWide = box[2];
+        cutHigh = box[3];
+        if (cut.endsWith("unloaded")) Components.onTheEventThread(() -> { ui.autonomyLifecycle().unloadAutonomy(); return null; });
+
+        final Map<String, int[]> places = new LinkedHashMap<>();
+
+        // Room for the cut, twice, right of all track
+        for (Map.Entry<String, String> page : PAGES.entrySet()) Components.onTheEventThread(() ->
+        {
+            final org.traincontrol.base.LayoutDiagram track = model.getLayout(page.getValue());
+
+            track.resize(44, 20);
+            track.addComponent(LayoutDiagramComponent.componentType.STRAIGHT, 42, 18, 0, 0, 0, 0,
+                org.traincontrol.base.Accessory.accessoryDecoderType.MM2, "");
+            track.saveChanges(null, false);
+            places.put(page.getKey() + "1", new int[] {33, 2});
+            return places.put(page.getKey() + "2", new int[] {33, 9});
+        });
+        // LowerFrontPre lies in it
+        places.put("B0", new int[] {7, 10});
+        places.put("A0", new int[] {cutX, cutY});
+        places.put("home", places.get("A0"));
+
+        // The first visit edits nothing: the setup is then as any visit leaves it
+        support.WindowRailway.closeEditor(ui, editPage(MAIN, false).window);
+        Components.settle();
+
+        final String setup = theSetup();
+        final java.util.Set<String> before = allPieces();
+        final Watched editor = editPage(MAIN, false);
+
+        for (String step : steps.split(", ")) doStep(editor, step, places);
+        Components.settle();
+
+        if (!settings.equals("B0")) assertEquals(String.join("\n", whatChanged(valuesOf(setupMovedTo(setup, settings, places)),
+            valuesOf(theSetup()))), "", "the setup after " + steps);
+        else
+        {
+            final String said = theSetup();
+
+            assertTrue(said.contains("\"1:9,14\":\"BottomInner\""), "the station did not land");
+            assertFalse(said.contains("LowerFrontPre"), "the station built over is still named");
+        }
+
+        assertEquals(valuesOf(theSetupOnDisk().edits().snapshotSetup().toString()), valuesOf(theSetup()), "on disk");
+
+        final java.util.Set<String> after = new java.util.TreeSet<>(before);
+        final List<String> group = new ArrayList<>();
+
+        for (String piece : before) if (inTheCut(piece, MAIN, places.get("home"))) group.add(piece);
+        assertTrue(group.size() > 5, "precondition: little was cut: " + group);
+        after.removeAll(group);
+        for (String at : pieces.isEmpty() ? new String[0] : pieces.split(" "))
+        {
+            final String page = at.equals("home") ? MAIN : PAGES.get(at.substring(0, 1));
+
+            after.removeIf(piece -> inTheCut(piece, page, places.get(at)));
+            for (String piece : group) after.add(moved(piece, page, places.get(at)));
+        }
+        assertEquals(allPieces(), after, "the pieces after " + steps);
+
+        // The program ends with the cut held: the next start's save tells it
+        if (pieces.isEmpty() && box == WITH_A_LINK)
+        {
+            final AutonomySession next = new AutonomySession(sandbox.getFolder());
+
+            next.open(model.getLayoutList().stream().map(model::getLayout).collect(java.util.stream.Collectors.toList()));
+            assertTrue(next.save().getDroppedTileProperties().contains(MAIN + ":13,9"), "not told at the next start");
+            return;
+        }
+
+        // The Save loses nothing; forgotten, and told once, is only what no paste took along
+        final Map<String, String> landed = valuesOf(theSetup());
+
+        try (Answering answering = Answering.start(message -> null))
+        {
+            if (editor.window.isDisplayable()) saveAndClose(editor);
+            Components.settle();
+
+            final List<String> told = answering.asked();
+
+            told.add(Components.onTheEventThread(() -> ui.getAutonomySession().save().getDroppedTileProperties().toString()));
+            told.removeIf(each -> !each.contains(MAIN + ":13,9"));
+            assertEquals(told.size(), pieces.isEmpty() ? 1 : 0, "told after " + steps + ": " + told);
+            if (!pieces.isEmpty()) assertEquals(String.join("\n", whatChanged(landed, valuesOf(theSetup()))), "", "saved after " + steps);
+        }
+    }
+
+    @DataProvider(name = "acrossPages")
+    public static Object[][] acrossPages()
+    {
+        return java.util.stream.Stream.of(new String[]
+        {
+            "link: cut, go B: home: ",
+            "loads: cut, go B: home: ",
+            "link: cut, go B, paste 1: B1: B1",
+            "loads: cut, go B, paste 1: B1: B1",
+            "loads, unloaded: cut, go B, paste 1: B1: B1",
+            "loads: cut, go B, paste 1, undo: home: ",
+            "link: cut, go B, paste 1, undo, redo: B1: B1",
+            "link: cut, undo, redo, go B, paste 1: B1: B1",
+            "loads: cut, setup A, go B, paste 1: B1: B1",
+            "loads, unloaded: cut, setup A, go B, paste 1: B1: B1",
+            "link: cut, setup B, go B, paste 1: B1: B1",
+            "loads: cut, add, go B, paste 1: B1: B1",
+            "loads: cut, go B, move 1, move -1, paste 1: B1: B1",
+        }, new String[]
+        {
+            "link: cut, go B, turn, paste 1, turn, undo, undo, undo: home: ",
+            "loads: cut, go B, paste 1, paste 2: B1: B1 B2",
+            "link: cut, go B, paste 1, undo, paste 2: B2: B2",
+            "link: cut, go B, paste 0: B0: B0",
+            "link: cut, go B, paste 0, undo: home: ",
+            "link: cut, go B, paste 1, cancel: home: ",
+            "loads: cut, go B, paste 1, go C, go B: B1: B1",
+            "loads: cut, go B, paste 1, throw C: home: ",
+            "link: cut, go B, paste 1, throw C, paste 1: C1: C1",
+            "loads: cut, go B, go C, paste 1: C1: C1",
+            "loads: cut, go C, paste 1, go A: C1: C1",
+            "loads: cut, go B, go A, paste 0: home: home",
+            "loads, unloaded: cut, go B, go A, paste 0: home: home",
+            "link: cut, go B, go A, paste 1: A1: A1",
+            "loads: cut, go B, paste 1, undo, go A, paste 1: A1: A1",
+            "loads: cut, go B, paste 1, go A, paste 1: B1: B1 A1",
+            "link: cut, throw B, paste 1: home: home B1",
+            "loads: copy, go B, paste 1: home: home B1",
+        }).flatMap(java.util.Arrays::stream).map(row -> row.split(": ", -1)).toArray(Object[][]::new);
+    }
+
+    /**
+     * A train whose direction changes while its station is held by a cut, another page on screen, faces the new way once the
+     * station is pasted, in the setup and on the railway (OB-728).
+     *
+     * MUTATION: in `SetupTrains.facingChoices`, leave out the held piece's ways, and the change is lost.
+     */
+    @Test(timeOut = 200000)
+    public void testATrainTurnedWhileItsStationIsHeldFacesTheNewWay() throws Exception
+    {
+        final TileKey station = AutonomyCompanionStore.parseTileKey(ui.whereTheTrainsAre().get("EN57-947")[3]);
+        final Object facing = atStation(station, "facing");
+        final Map<String, int[]> places = java.util.Collections.singletonMap("A0", new int[] {station.getX(), station.getY()});
+        final Watched editor = editPage(station.getPage(), false);
+
+        cutTheStation(editor, station);
+        doStep(editor, "go B", places);
+        SwingUtilities.invokeAndWait(() -> Reflect.call(TrainControlUI.class, ui, "followTheTurn", "EN57-947"));
+        for (String step : new String[] {"go A", "paste 0"}) doStep(editor, step, places);
+        saveAndClose(editor);
+        Components.settle();
+
+        assertNotEquals(atStation(station, "facing"), facing, "the change of direction is lost");
+        theTrainAsRailwayAndSetupHaveIt(station);
+    }
+
+    /**
+     * A piece put down or dragged onto the empty square of a station cut takes the station's settings, and that is told
+     * once, also after a visit to another page; Undo brings it back (OB-729).
+     *
+     * MUTATION: in `LayoutEditorUndo.tellTheSetup`, say nothing of the names lost, and this fails.
+     */
+    @Test(timeOut = 200000, dataProvider = "waysToBuildOnACut")
+    public void testACutStationBuiltOnIsToldOnce(boolean dragged, boolean visit) throws Exception
+    {
+        final Watched editor = editPage(MAIN, false);
+        final TileKey station = new TileKey(MAIN, 13, 9);
+
+        cutTheStation(editor, station);
+        for (String step : visit ? new String[] {"go B", "go A"} : new String[0]) doStep(editor, step, null);
+
+        try (Answering answering = Answering.start(message -> null))
+        {
+            // Off the page, or off the palette, which has no square
+            final org.traincontrol.gui.layout.LayoutLabel piece = Components.find(editor.window,
+                org.traincontrol.gui.layout.LayoutLabel.class, each -> each.getComponent() != null
+                && each.getComponent().getType() == org.traincontrol.base.LayoutDiagramComponent.componentType.STRAIGHT
+                && Reflect.<Integer>call(LayoutEditor.class, editor.window, "getX", each) >= 0 == dragged);
+
+            SwingUtilities.invokeAndWait(() ->
+            {
+                editor.window.initCopy(piece, dragged ? null : piece.getComponent(), dragged);
+                editor.window.executeTool(Components.find(editor.window, org.traincontrol.gui.layout.LayoutLabel.class, each ->
+                    each.getComponent() == null && Reflect.<Integer>call(LayoutEditor.class, editor.window, "getX", each) == 13
+                    && Reflect.<Integer>call(LayoutEditor.class, editor.window, "getY", each) == 9));
+            });
+            answering.awaitAsked(1, 10000);
+            SwingUtilities.invokeAndWait(editor.window::undo);
+            assertTrue(ui.getAutonomySession().getStore().isStation(station), "Undo did not bring the station back: " + answering.asked());
+            SwingUtilities.invokeAndWait(editor.window::redo);
+            saveAndClose(editor);
+            Components.settle();
+
+            assertEquals(timesTold(answering), 1, "told: " + answering.asked());
+        }
+    }
+
+    @DataProvider(name = "waysToBuildOnACut")
+    public static Object[][] waysToBuildOnACut()
+    {
+        return new Object[][] {{false, false}, {false, true}, {true, true}};
+    }
+
+    /**
+     * A selection dragged onto the empty square of a station cut says nothing while a paste or an undo can bring the
+     * station back; letting go of the cut, whichever way, tells it once, and never during a press.  Cancel puts the
+     * station back, and what other squares keep of it, and says nothing (OB-736).
+     *
+     * MUTATION: in `LayoutEditorUndo.namesOnEmptySquares`, leave out the names off the page, and no row is told; in
+     * `tellTheSetup`, do not ask for `dragWindow` (press); in `LayoutEditor.dispose`, leave out `holdInstead` (save);
+     * in `LayoutEditor.confirmExit`, leave out `holdAsBeforeTheEdits` (cancel).
+     */
+    @Test(timeOut = 200000, dataProvider = "waysToLetGoOfACut")
+    public void testACutStationCoveredByADragIsToldOnceLetGoOf(String way) throws Exception
+    {
+        final int told = java.util.Arrays.asList("undo", "paste", "cancel").contains(way) ? 0 : 1;
+        final TileKey station = new TileKey(MAIN, 13, 9), blocked = new TileKey("2 - Bottom", 13, 14);
+
+        ui.getAutonomySession().getStore().setBlockingPoints(blocked, Collections.singletonList(station));
+        final Watched editor = editPage(MAIN, false);
+        final LayoutEditor window = editor.window;
+
+        cutTheStation(editor, station);
+        try (Answering answering = Answering.start(message -> message.contains(I18n.t("layout.ui.confirmExitWithoutSaving"))
+            ? Answering.press(I18n.t("ui.yes")) : message.startsWith(I18n.t("layout.ui.confirmSwitchWithUnsavedWork"))
+            ? Answering.press(I18n.t("layout.ui.switchSave")) : null))
+        {
+            SwingUtilities.invokeAndWait(() ->
+            {
+                window.getSelection().add(10, 13);
+                assertTrue(window.moveSelection(3, -4), "precondition: nothing dragged");
+                window.clearSelection();
+            });
+            letGoOfTheCut(window, way);
+            if (way.equals("press"))
+            {
+                assertFalse(answering.awaitAsked(1, 600), "told under a press");
+                SwingUtilities.invokeAndWait(() -> window.endDrag(null, null));
+            }
+            if (way.equals("save")) saveAndClose(editor);
+            assertTrue(Components.waitFor(() -> timesTold(answering) == told, 10000), "not told: " + answering.asked());
+            if (window.isDisplayable()) saveAndClose(editor);
+            Components.settle();
+            assertFalse(Components.waitFor(() -> timesTold(answering) > told, 600), "told: " + answering.asked());
+        }
+        if (way.equals("cancel")) assertEquals(ui.getAutonomySession().getStore().getBlockingPoints(blocked),
+            Collections.singletonList(station), "Cancel did not put back what another square keeps of the station");
+    }
+
+    private static long timesTold(Answering answering)
+    {
+        return answering.asked().stream().filter(each -> each.contains("BottomInner")).count();
+    }
+
+    private void letGoOfTheCut(LayoutEditor window, String way) throws Exception
+    {
+        if (way.equals("cancel")) closeBy(window, "ui.cancel");
+        else if (way.equals("setup"))
+        {
+            SwingUtilities.invokeLater(() -> Reflect.call(LayoutEditor.class, window, "leaveFor", MAIN, true));
+            assertTrue(Components.waitFor(window::isAutonomyMode, 15000), "the setup did not open");
+        }
+        else SwingUtilities.invokeAndWait(() ->
+        {
+            final org.traincontrol.gui.layout.LayoutLabel track = aTurnoutOn(window);
+
+            if (way.equals("undo")) for (int i = 0; i < 2; i++) window.undo();
+            else if (way.equals("paste")) assertTrue(window.pasteSelection(13, 8), "nothing pasted");
+            else if (way.equals("press")) window.beginDrag(new java.awt.event.MouseEvent(track,
+                java.awt.event.MouseEvent.MOUSE_PRESSED, 0, 0, 5, 5, 1, false), track);
+            else if (way.equals("copy") || way.equals("cut"))
+            {
+                window.getSelection().add(10, 12);
+                assertTrue(way.equals("cut") ? window.cutSelection() : window.copySelection());
+            }
+            else if (way.equals("delete")) window.delete(track);
+            else if (way.equals("escape")) Reflect.call(LayoutEditor.class, window, "letGoOfWhateverIsHeld");
+        });
+    }
+
+    @DataProvider(name = "waysToLetGoOfACut")
+    public static Object[][] waysToLetGoOfACut()
+    {
+        return java.util.stream.Stream.of("escape", "save", "setup", "copy", "cut", "delete", "press", "undo", "paste", "cancel")
+            .map(way -> new Object[] {way}).toArray(Object[][]::new);
+    }
+
+    private void cutTheStation(Watched editor, TileKey station) throws Exception
+    {
+        cutX = station.getX();
+        cutY = station.getY();
+        cutWide = cutHigh = 1;
+        doStep(editor, "cut", null);
+    }
+
+    private void doStep(Watched editor, String step, Map<String, int[]> places) throws Exception
+    {
+        final String[] words = step.split(" ");
+        final LayoutEditor window = editor.window;
+
+        if (java.util.Arrays.asList("go", "throw", "setup").contains(words[0]))
+        {
+            final String page = PAGES.get(words[1]);
+            final boolean setup = words[0].equals("setup");
+
+            try (Answering answering = Answering.start(message -> message.startsWith(I18n.t(
+                "layout.ui.confirmSwitchWithUnsavedWork")) ? Answering.press(I18n.t(words[0].equals("throw")
+                ? "layout.ui.switchDiscard" : "layout.ui.switchSave")) : null))
+            {
+                SwingUtilities.invokeLater(() -> Reflect.call(LayoutEditor.class, window, "leaveFor", page, setup));
+                assertTrue(Components.waitFor(() -> editor.shows(page) && window.isAutonomyMode() == setup, 15000), page + " did not open: " + answering.asked());
+            }
+            Components.settle();
+        }
+        else if (words[0].equals("add") || words[0].equals("move"))
+        {
+            final List<String> were = model.getLayoutList();
+
+            try (Answering answering = Answering.start(message -> message.equals(I18n.t(
+                "layout.ui.confirmPageActionWithUnsavedWork")) ? Answering.press(I18n.t("layout.ui.switchSave")) : null))
+            {
+                SwingUtilities.invokeLater(() ->
+                {
+                    if (words[0].equals("add")) ui.addBlankPageFromTheEditor(window);
+                    else ui.movePage(Integer.parseInt(words[1]), window);
+                });
+                assertTrue(Components.waitFor(() -> !model.getLayoutList().equals(were) && editor.page() != null
+                    && (words[0].equals("move") || !were.contains(editor.page())), 15000), step + ": " + answering.asked());
+            }
+            Components.settle();
+        }
+        else if (words[0].equals("cancel")) throwAwayBy("Cancel", editor);
+        else Components.onTheEventThread(() ->
+        {
+            final String page = PAGES.entrySet().stream().filter(each -> editor.shows(each.getValue())).findFirst().get().getKey();
+            final int[] at = words.length < 2 ? null : places.get(page + words[1]);
+
+            if (words[0].equals("undo")) window.undo();
+            else if (words[0].equals("redo")) window.redo();
+            else if (words[0].equals("turn")) window.rotate(aTurnoutOn(window));
+            else if (words[0].equals("paste")) assertTrue(window.pasteSelection(at[0], at[1]), "nothing pasted");
+            else
+            {
+                window.getSelection().addRectangle(cutX, cutY, cutX + cutWide - 1, cutY + cutHigh - 1);
+                assertTrue(words[0].equals("cut") ? window.cutSelection() : window.copySelection());
+            }
+            return null;
+        });
+    }
+
+    private String theSetup()
+    {
+        return Components.onTheEventThread(() -> ui.getAutonomySession().edits().snapshotSetup().toString());
+    }
+
+    private static Map<String, String> valuesOf(String json)
+    {
+        final Map<String, String> values = new java.util.TreeMap<>();
+
+        valuesOf("setup", new org.json.JSONObject(json), values);
+        // The page a step adds
+        values.remove("setup/shared/pages/6");
+        // A list of squares or trains is in no order
+        values.replaceAll((at, value) -> !value.startsWith("[\"") ? value
+            : new java.util.TreeSet<>(new org.json.JSONArray(value).toList().stream().map(String::valueOf)
+                .collect(java.util.stream.Collectors.toList())).toString());
+
+        return values;
+    }
+
+    /** The setup with the squares of the cut, and the names made from them, written where they were pasted. */
+    private String setupMovedTo(String setup, String settings, Map<String, int[]> places)
+    {
+        if (settings.equals("home")) return setup;
+
+        // A page by its name, or by its number in the diagrams' list
+        final java.util.regex.Matcher squares = java.util.regex.Pattern.compile("(1 - Main|(?<=\")5)([: ])(\\d+),(\\d+)").matcher(setup);
+        final String page = PAGES.get(settings.substring(0, 1)), number = settings.replaceAll("A.", "5").replaceAll("B.", "1")
+            .replaceAll("C.", "3");
+        final StringBuffer out = new StringBuffer();
+
+        while (squares.find())
+        {
+            final int x = Integer.parseInt(squares.group(3)) - cutX, y = Integer.parseInt(squares.group(4)) - cutY;
+            final int[] to = places.get(settings);
+
+            squares.appendReplacement(out, x < 0 || y < 0 || x >= cutWide || y >= cutHigh ? squares.group()
+                : (squares.group(1).equals("5") ? number : page) + squares.group(2) + (to[0] + x) + "," + (to[1] + y));
+        }
+
+        return squares.appendTail(out).toString();
+    }
+
+    /** Every piece of the three pages as "page|x,y|what", the shown page's as edited. */
+    private java.util.Set<String> allPieces()
+    {
+        return Components.onTheEventThread(() ->
+        {
+            final java.util.Set<String> all = new java.util.TreeSet<>();
+
+            for (String name : PAGES.values())
+            {
+                final LayoutEditor open = editorOn(name);
+
+                for (LayoutDiagramComponent each : (open != null ? open.getMarklinLayout() : model.getLayout(name)).getAll())
+                    all.add(name + "|" + each.getX() + "," + each.getY() + "|" + each.getType() + " " + each.getRawAddress() + " "
+                        + each.getOrientation());
+            }
+
+            return all;
+        });
+    }
+
+    /** Whether a piece lies in the cut, as it lies at `to` on this page. */
+    private boolean inTheCut(String piece, String page, int[] to)
+    {
+        final String[] at = piece.split("[|,]");
+        final int x = Integer.parseInt(at[1]) - to[0], y = Integer.parseInt(at[2]) - to[1];
+
+        return at[0].equals(page) && x >= 0 && y >= 0 && x < cutWide && y < cutHigh;
+    }
+
+    private String moved(String piece, String page, int[] to)
+    {
+        final String[] at = piece.split("[|,]");
+
+        return page + "|" + (Integer.parseInt(at[1]) - cutX + to[0]) + "," + (Integer.parseInt(at[2]) - cutY + to[1]) + "|" + at[3];
+    }
+
+    /**
+     * A station turned with its train on it, saved, faces the train and closes the side the turned track says, on the
+     * railway and with nothing in the log; turned back and saved, everything is as it was.  A train turned on the throttle
+     * half way round stays turned, in both, through an undo, a redo and the way back (OB-689).
+     *
+     * MUTATION: in `AutonomySession.turnTiles`, tell the setup nothing, and the train keeps the side the square no longer
+     * has; leave out `turnTheRailway`, or the turns in `SessionEdits.putBack`, and railway and setup disagree; in
+     * `SetupStations.facingsFor`, answer the index's always, and the train turned half way round is not.
+     */
+    @Test(timeOut = 200000)
+    public void testAStationTurnedWithItsTrainAndBackIsAsItWas() throws Exception
+    {
+        final TileKey station = AutonomyCompanionStore.parseTileKey(ui.whereTheTrainsAre().get("EN57-947")[3]);
+        Map<String, String> before = null;
+
+        for (String visit : new String[] {"nothing", "turned", "back"})
+        {
+            final Watched editor = editPage(station.getPage(), false);
+            final String facing = String.valueOf(atStation(station, "facing"));
+            // Turned, the station is off the track, so only the setup has its train on the last visit
+            final String standing = visit.equals("back") ? null : theTrainAsRailwayAndSetupHaveIt(station);
+            final int turns = visit.equals("nothing") ? 0 : visit.equals("back") ? 4 - turnsOf(editor, station) : 1;
+
+            for (int turn = 0; turn < Math.max(1, turns); turn++) SwingUtilities.invokeAndWait(() ->
+                editor.window.rotate(labelAt(editor.window, station.getX(), station.getY())));
+            if (visit.equals("nothing")) SwingUtilities.invokeAndWait(editor.window::undo);
+
+            // The railway's copy turns with it, and back and forth again with an undo and a redo
+            if (visit.equals("turned"))
+            {
+                final String now = theTrainAsRailwayAndSetupHaveIt(station);
+
+                SwingUtilities.invokeAndWait(editor.window::undo);
+                assertEquals(theTrainAsRailwayAndSetupHaveIt(station), standing, "undone");
+                SwingUtilities.invokeAndWait(editor.window::redo);
+                assertEquals(theTrainAsRailwayAndSetupHaveIt(station), now, "redone");
+            }
+
+            saveAndClose(editor);
+            Components.settle();
+
+            if (visit.equals("turned"))
+            {
+                assertNotEquals(String.valueOf(atStation(station, "facing")), facing, "the train did not turn with its station");
+                assertNotNull(trainOn(station), "the train is gone");
+            }
+            else if (before == null) before = everything();
+            else assertEquals(String.join("\n", whatChanged(before, everything())), "", "turned and back");
+        }
+
+        final Watched editor = editPage(station.getPage(), false);
+        final Runnable turn = () -> editor.window.rotate(labelAt(editor.window, station.getX(), station.getY()));
+        final Object facing = atStation(station, "facing");
+        String now = null;
+
+        SwingUtilities.invokeAndWait(turn);
+        SwingUtilities.invokeAndWait(() -> Reflect.call(TrainControlUI.class, ui, "followTheTurn", "EN57-947"));
+        for (Runnable step : new Runnable[] {editor.window::undo, editor.window::redo, turn, turn, turn})
+        {
+            now = theTrainAsRailwayAndSetupHaveIt(station);
+            SwingUtilities.invokeAndWait(step);
+        }
+        assertNotEquals(theTrainAsRailwayAndSetupHaveIt(station), now, "precondition: the last turn did nothing");
+        assertNotEquals(atStation(station, "facing"), facing, "the throttle's turn is lost");
+        saveAndClose(editor);
+    }
+
+    /** The facing of the train here and the side it came in by, once the railway and the setup agree. */
+    private String theTrainAsRailwayAndSetupHaveIt(TileKey station)
+    {
+        final String[] at = ui.whereTheTrainsAre().get("EN57-947");
+        final String there = at[4] + " " + at[1];
+
+        assertEquals(there, atStation(station, "facing") + " " + atStation(station, "arrivedFrom"), "railway and setup");
+
+        return there;
+    }
+
+    /** How many turns bring this square's piece back to its first visit's from the one it has. */
+    private static int turnsOf(Watched editor, TileKey at)
+    {
+        final LayoutDiagramComponent piece = editor.window.getMarklinLayout().getComponent(at.getX(), at.getY());
+
+        return piece.getNumOrientations() == 2 ? 3 : 1;
     }
 
     /**

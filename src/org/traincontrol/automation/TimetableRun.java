@@ -323,7 +323,8 @@ public final class TimetableRun
                                         ttp.getLoc().getName());
 
                                     // Stamped, or the next entry would wait forever on "the previous route has not
-                                    // started yet".
+                                    // started yet"; playing it all again, and naming the entry a run stops at, need
+                                    // it too.
                                     ttp.setExecutionTime(System.currentTimeMillis());
 
                                     break;

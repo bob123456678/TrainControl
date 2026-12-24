@@ -131,6 +131,26 @@ public class testLocMappingPagesAlone
     }
 
     /**
+     * "Page 4" typed as the name of another page is shown with that page's number, so no two tabs read the same; on page
+     * 4 itself it reads as it did (OB-725).
+     *
+     * MUTATION: in `CurrentKeyRow.pageWords`, leave out `anothers`, and pages 2 and 4 both read "Page 4".
+     */
+    @Test
+    public void testAPageNamedAsAnotherPagesNumberShowsItsOwn()
+    {
+        Fake ui = new Fake(4);
+        ui.names.put(2, I18n.f("page.ui.pageNo", 4));
+
+        assertEquals(words(ui.pages()).subList(0, 3), Arrays.asList("2. " + I18n.f("page.ui.pageNo", 4),
+            I18n.f("page.ui.pageNo", 3), I18n.f("page.ui.pageNo", 4)), "page 2 named so");
+
+        ui.names.put(4, ui.names.remove(2));
+
+        assertEquals(words(ui.pages()).get(2), I18n.f("page.ui.pageNo", 4), "page 4 named so");
+    }
+
+    /**
      * Naming the page showing keeps the name trimmed, words the label by it and redraws the locomotive's controls in
      * full; a blank name takes the name away.
      *
@@ -284,7 +304,7 @@ public class testLocMappingPagesAlone
      * Deleting the page showing takes its name and its tab, moves the later names up by one (a page with no name
      * leaves its successor's gap), and shows the page now in its place, or the last when it was the last.
      *
-     * MUTATION: in `LocomotiveKeyboardPages.deleteCurrentLocMappingPage`, loop `at < going` in place of `at < count`, and
+     * MUTATION: in `LocomotiveKeyboardPages.deleteCurrentLocMappingPage`, take out `renumber(going, count)`, and
      * the names stay on the wrong pages; or show page `going` in place of `Math.min(going, count - 1)`, and deleting
      * the last page shows one that is gone.
      */
@@ -429,6 +449,24 @@ public class testLocMappingPagesAlone
     private static String name(Locomotive l)
     {
         return l == null ? "null" : l.getName();
+    }
+
+    /**
+     * A page named `<html>Big` has that name on its tab, no wider for what keeps it from being read as HTML (OB-651).
+     *
+     * MUTATION: in `LocomotiveKeyboardPages.getLocMappingPageTabTitle`, return the title as it is.
+     */
+    @Test
+    public void testATabShowsANameThatLooksLikeHtml()
+    {
+        Fake ui = new Fake(2);
+        ui.names.put(1, "<html>Big");
+        String title = ui.pages().getLocMappingPageTabTitle(1);
+        java.awt.FontMetrics font = ui.tabs.getFontMetrics(new java.awt.Font("Segoe UI Semibold", java.awt.Font.BOLD, 13));
+
+        assertTrue(title.endsWith("<html>Big"), "the tab's name is " + title);
+        assertFalse(javax.swing.plaf.basic.BasicHTML.isHTMLString(title), "the tab's name is drawn as HTML");
+        assertEquals(font.stringWidth(title), font.stringWidth("<html>Big"), "something shows before the name");
     }
 
     /** Pages 2, 3 and 4's tab titles, then page 4's label, as the pages word them now. */
@@ -581,6 +619,12 @@ public class testLocMappingPagesAlone
         public void removePage(int number)
         {
             this.pages.remove(number - 1);
+        }
+
+        @Override
+        public void movePage(int from, int to)
+        {
+            this.pages.add(to - 1, this.pages.remove(from - 1));
         }
 
         @Override

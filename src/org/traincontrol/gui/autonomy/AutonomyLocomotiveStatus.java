@@ -32,6 +32,7 @@ import org.traincontrol.model.ViewListener;
 import org.traincontrol.util.I18n;
 import org.traincontrol.util.Util;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.gui.util.UiStyle;
 
 /**
  * Displays the status of a locomotive in autonomous operation
@@ -70,7 +71,7 @@ public final class AutonomyLocomotiveStatus extends javax.swing.JPanel
         this.locomotive = loc;
         initComponents();
         
-        this.locName.setText(locomotive.getName());
+        UiStyle.plain(this.locName).setText(locomotive.getName());
         
         colorBadge(TAB_BLUE);
 

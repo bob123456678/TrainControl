@@ -517,6 +517,7 @@ final class LocomotivePicker extends JPanel
         names.setName(prefix + ".anotherList");
         names.setVisibleRowCount(8);
         names.setFont(UiStyle.TEXT_FONT);
+        UiStyle.plain((JComponent) names.getCellRenderer());
         typed.setName(prefix + ".anotherFind");
         Set<String> kept = new LinkedHashSet<>();
         Runnable keep = () ->

@@ -93,7 +93,7 @@ neither holds Java.
   `LayoutEditorSelection` 907, `LayoutEditorAddressPopup` 469, `LayoutEditorContextMenu` 418.
 - `gui.route` (7 files, 7,161 lines): the Routes tab and the route editor.  `RouteEditorWindow` 3,130,
   `ConditionTable` 1,420, `RouteListPanel` 1,084, `CommandTable` 754.
-- `gui.locomotive` (25 files, 12,448 lines): locomotive settings, functions, pictures, the keyboard pages, the
+- `gui.locomotive` (26 files, 12,721 lines): locomotive settings, functions, pictures, the keyboard pages, the
   selector, the sync windows.  `LocomotiveSettingsWindow` 1,917, `LocomotiveFunctionsTab` 1,397,
   `LocomotiveIconCropDialog` 1,105, `LocomotiveIconActions` 832.
 - `gui.accessory` (2 files, 550 lines): the accessory keyboard and its counts export.  `AccessoryKeyboard` 500,

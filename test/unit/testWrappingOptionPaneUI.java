@@ -198,6 +198,33 @@ public class testWrappingOptionPaneUI
             + " px, not between the " + cap + " px cap and one and a half times it");
     }
 
+    /**
+     * A message that starts a line with a name such as `<html>Big` shows it as it is, whole or in a list; a label the
+     * application passes as HTML stays HTML (OB-651).
+     *
+     * MUTATION: in `createUI`, leave out `UiStyle.plain`, or drop `internallyCreated` beside it.
+     */
+    @Test
+    public void testANameThatLooksLikeHtmlIsShownAsItIs()
+    {
+        List<String> drawn = onTheEventThread(() ->
+        {
+            Object[] message = {"<html>Big is moving.\n<html>Small", new JLabel("<html>Own")};
+            JOptionPane pane = new JOptionPane(message, JOptionPane.PLAIN_MESSAGE);
+            pane.setUI((javax.swing.plaf.OptionPaneUI) WrappingOptionPaneUI.createUI(pane));
+            List<String> out = new ArrayList<>();
+            for (JLabel each : support.Components.all(pane, JLabel.class, l -> l.getText() != null))
+            {
+                boolean html = each.getClientProperty(javax.swing.plaf.basic.BasicHTML.propertyKey) != null;
+                out.add((html ? "as HTML: " : "as it is: ") + each.getText());
+            }
+            return out;
+        });
+
+        assertEquals(drawn, java.util.Arrays.asList("as it is: <html>Big is moving.", "as it is: <html>Small",
+            "as HTML: <html>Own"));
+    }
+
     /** The widest line of text's popup at this interface scale and how many lines it has; the look is put back. */
     private static int[] widestAndLines(String text, String scale) throws Exception
     {

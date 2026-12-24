@@ -81,7 +81,17 @@ public final class LayoutFile
 
             if (standing == null && keptHere.containsKey(p)) standing = keptHere.get(p);
 
-            pointJson.add(p.toJSON(standing));
+            JSONObject json = p.toJSON(standing);
+
+            // A train under way with the side and road it has there, which no point records yet (OB-718)
+            if (standing != null && keptAt.get(standing) == p)
+            {
+                Entry<String, List<Edge>> tail = layout.standingTrains().tailAt(standing, p);
+                String road = StandingTrains.namesOfRoad(tail.getValue());
+                json.put("arrivedFrom", tail.getKey()).put("arrivedAlong", road == null ? null : new JSONArray(road));
+            }
+
+            pointJson.add(json);
         }
         
         for (Edge e : edgeList)
@@ -1095,7 +1105,7 @@ public final class LayoutFile
                 if (landed != null && landed.getCurrentLocomotive() != null) landed.setArrivedFrom(entry.getValue());
             }
 
-            // And the roads, likewise; a road naming a missing edge is dropped whole (see roadNamed).
+            // And the roads, likewise; a road naming a missing edge keeps the part after it (see roadNamed).
             for (java.util.Map.Entry<String, Object> entry : arrivalRoadByPoint.entrySet())
             {
                 Point landed = layout.getPoint(entry.getKey());

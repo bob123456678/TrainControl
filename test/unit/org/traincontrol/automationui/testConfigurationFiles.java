@@ -24,8 +24,8 @@ import static org.testng.Assert.*;
  */
 public class testConfigurationFiles
 {
-    /** Short enough for a file of its own, too long for the staging file beside it: a write of it fails. */
-    private static final String UNWRITABLE = String.join("", Collections.nCopies(230, "n"));
+    /** A name whose file cannot be written, as on a full disk. */
+    private static final String UNWRITABLE = "Unwritable";
 
     private File layout;
     private AutonomyCompanionStore store;
@@ -35,7 +35,15 @@ public class testConfigurationFiles
     public void setUp() throws Exception
     {
         layout = Files.createTempDirectory("configurationfiles").toFile();
-        store = new AutonomyCompanionStore(layout);
+        store = new AutonomyCompanionStore(layout)
+        {
+            @Override
+            void writeJson(File target, JSONObject json) throws IOException
+            {
+                if (target.equals(configurationFile(UNWRITABLE))) throw new IOException("full");
+                super.writeJson(target, json);
+            }
+        };
         files = store.configurationFiles();
 
         // "Main" and "Spare", both on disk, "Main" with a train and all it carries
@@ -172,6 +180,30 @@ public class testConfigurationFiles
         assertEquals(store.getConfigurationNames(), Arrays.asList("Main", "Spare", "Night: Yard"));
         assertFalse(store.getConfiguration("Spare").has("points"));
         assertEquals(nameOnDisk("Main"), "Main");
+    }
+
+    /**
+     * A name too long for a file is refused at every door with nothing changed (OB-651); the longest one taken is saved.
+     *
+     * MUTATION: in `ConfigurationFiles.refuseASharedFile`, leave out the length, or let 210 characters pass.
+     */
+    @Test
+    public void testANameTooLongForAFileIsRefused() throws IOException
+    {
+        final String longest = String.join("", Collections.nCopies(200, "n"));
+
+        for (IOException refused : Arrays.asList(refusal(() -> files.createConfiguration(longest + "n", null)),
+            refusal(() -> files.importConfiguration(longest + "n", new JSONObject())),
+            refusal(() -> files.renameConfiguration("Main", longest + "n"))))
+        {
+            assertEquals(ConfigurationFiles.nameRefused(refused, longest + "n", "else"),
+                I18n.f("autosetup.ui.errorNameTooLong", 200));
+        }
+
+        assertEquals(store.getConfigurationNames(), Arrays.asList("Main", "Spare"));
+
+        files.renameConfiguration("Main", longest);
+        assertEquals(nameOnDisk(longest), longest);
     }
 
     /**

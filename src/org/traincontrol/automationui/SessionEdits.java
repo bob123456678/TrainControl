@@ -37,15 +37,17 @@ public final class SessionEdits
         private final Map<String, Side> facings;
         private final Map<Point, String> railway;
         private final Map<String, Map<String, String[]>> legs;
+        private final Map<Point, Integer> turned;
 
         Remembered(Map<String, TileKey> squares, Map<String, String> bases, Map<String, Side> facings,
-            Map<Point, String> railway, Map<String, Map<String, String[]>> legs)
+            Map<Point, String> railway, Map<String, Map<String, String[]>> legs, Map<Point, Integer> turned)
         {
             this.squares = squares;
             this.bases = bases;
             this.facings = facings;
             this.railway = railway;
             this.legs = legs;
+            this.turned = turned;
         }
     }
 
@@ -91,7 +93,47 @@ public final class SessionEdits
         }
 
         return new Remembered(new HashMap<>(squareOfNameSeen), new HashMap<>(baseOfNameSeen),
-            new HashMap<>(facingOfNameSeen), railway, legs);
+            new HashMap<>(facingOfNameSeen), railway, legs, new IdentityHashMap<>(turned));
+    }
+
+    /** How far each Point of the railway was turned with its square, in quarters clockwise. */
+    private final Map<Point, Integer> turned = Collections.synchronizedMap(new IdentityHashMap<>());
+
+    /** Turns the railway's copies of squares turned in the setup, and the way their trains came in. */
+    void turnTheRailway(Map<TileKey, Integer> turns)
+    {
+        Layout running = owner.runningLayout == null ? null : owner.runningLayout.get();
+        if (running == null) return;
+
+        for (Point point : running.getPoints())
+        {
+            Integer by = point.getSquare() == null ? null : turns.get(AutonomyCompanionStore.parseTileKey(point.getSquare()));
+            if (by != null) turn(point, by);
+        }
+    }
+
+    /** The railway's copies of a square whose piece lies turned, with their facings now; none for any other square. */
+    Map<String, Side> copiesTurned(TileKey square)
+    {
+        Map<String, Side> copies = new LinkedHashMap<>();
+
+        synchronized (turned)
+        {
+            turned.forEach((copy, by) ->
+            {
+                if (by % 4 != 0 && copy.getCopyFacing() != null && String.valueOf(square).equals(copy.getSquare()))
+                    copies.put(copy.getName(), sideNamed(copy.getCopyFacing()));
+            });
+        }
+
+        return copies;
+    }
+
+    private void turn(Point point, int by)
+    {
+        point.setCopyFacing(TilePorts.turned(point.getCopyFacing(), by));
+        point.setArrivedFrom(TilePorts.turned(point.getArrivedFrom(), by));
+        turned.merge(point, by, Integer::sum);
     }
 
     /**
@@ -112,6 +154,11 @@ public final class SessionEdits
         for (Map.Entry<Point, String> said : was.railway.entrySet())
         {
             said.getKey().setSquare(said.getValue());
+        }
+
+        for (Point point : new ArrayList<>(turned.keySet()))
+        {
+            turn(point, was.turned.getOrDefault(point, 0) - turned.get(point));
         }
 
         if (!legsToo) return;
@@ -617,7 +664,6 @@ public final class SessionEdits
         takenFromTheRailway = new LinkedHashMap<>();
 
         pausesTakenFromTheRailway = new LinkedHashMap<>();
-
         return owner.store.editNote().rememberBeforeEdit(owner.store.snapshotSetup());
     }
 
@@ -635,7 +681,6 @@ public final class SessionEdits
         pausesTakenFromTheRailway = null;
 
         forgetTheNamesKept();
-
         return owner.store.editNote().forgetBeforeEdit();
     }
 
@@ -822,12 +867,10 @@ public final class SessionEdits
         catch (RuntimeException noteWillNotRead)
         {
             editNoteWouldNotRead = true;
-
             return false;
         }
 
         owner.store.editNote().forgetBeforeEdit();
-
         return true;
     }
 
@@ -938,7 +981,6 @@ public final class SessionEdits
         snapshot.put(REMEMBERED, remembered());
 
         snapshot.put(TURNS, owner.trains().turnsSoFar());
-
         return snapshot;
     }
 
@@ -1071,7 +1113,6 @@ public final class SessionEdits
         if (value instanceof JSONObject) return new JSONObject(value.toString());
 
         if (value instanceof JSONArray) return new JSONArray(value.toString());
-
         return value;
     }
 }
