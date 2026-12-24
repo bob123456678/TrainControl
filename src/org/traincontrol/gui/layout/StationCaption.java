@@ -403,7 +403,7 @@ public class StationCaption extends JLabel
     public void setText(String text)
     {
         super.setText(text);
-        if (given != null && !fitting(text).equals(getFont())) super.setFont(fitting(text));
+        if (given != null && !fitting(given, text).equals(getFont())) super.setFont(fitting(given, text));
 
         // Every caller goes through here, so this is the one place that puts the caption back.
         place();
@@ -416,11 +416,11 @@ public class StationCaption extends JLabel
     public void setFont(Font font)
     {
         given = font;
-        super.setFont(font == null ? null : fitting(getText()));
+        super.setFont(font == null ? null : fitting(font, getText()));
     }
 
     /** The font given, or Segoe UI for a letter `Segoe UI Symbol` has not got (a Czech or Polish name), an empty box. */
-    private Font fitting(String text)
+    private static Font fitting(Font given, String text)
     {
         return text == null || !SYMBOL_FONT.equals(given.getName())
             || text.chars().allMatch(c -> !Character.isLetter(c) || given.canDisplay((char) c)) ? given
