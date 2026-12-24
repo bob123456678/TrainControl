@@ -269,33 +269,6 @@ public final class StandingTrains
     }
 
     /**
-     * The copy of its square a train's cars run back from, as a turn moves the train to another copy and not its cars
-     * (OB-711): the one its road ends at; with no road its own, or one that rails reach by its side where none there does.
-     */
-    private Point copyItCameInto(Point standing, String side, List<Edge> road)
-    {
-        if (side == null) return standing;
-
-        Edge last = road == null || road.isEmpty() ? null : road.get(road.size() - 1);
-        Point into = standing;
-
-        if (last != null && last.getEnd().isSamePlaceAs(standing)
-            && side.equalsIgnoreCase(entrySideOf(last, last.getEnd()))) return last.getEnd();
-
-        for (Edge rail : owner.edges.values())
-        {
-            Point at = rail.getStart() == standing ? standing : rail.getEnd();
-
-            if (!at.isSamePlaceAs(standing) || !side.equalsIgnoreCase(entrySideOf(rail, at))) continue;
-
-            if (at == standing) return standing;
-
-            into = at;
-        }
-        return into;
-    }
-
-    /**
      * One standing train's tail, walked (OB-228): the body `walkStandingTrains` runs for each train.  The side and road
      * are handed in so the Return Home planner can ask about an imagined train without writing onto the running layout.
      */
@@ -307,16 +280,46 @@ public final class StandingTrains
 
     /**
      * One standing train's tail walk, also recording how far behind the head each claimed place begins (OB-294), for
-     * whyItWouldMeetItsOwnTail.
+     * whyItWouldMeetItsOwnTail.  A turn moves the train to another copy of its square and not its cars, so it is walked
+     * from the copy it came into first, and from its own for the squares only the rail out names (OB-711).
      */
     void walkOneTail(Point standing, Locomotive loc, String arrivedFrom, List<Edge> arrivedAlong,
         Map<Edge, Locomotive> covered, Map<String, Locomotive> places, Map<String, Integer> reach)
     {
+        Point into = copyItCameInto(standing, arrivedFrom);
+
+        walkTailFrom(into, loc, arrivedFrom, arrivedAlong, covered, places, reach);
+
+        if (into != standing) walkTailFrom(standing, loc, arrivedFrom, arrivedAlong, covered, places, reach);
+    }
+
+    /** The copy of this square that rails reach by this side: itself where one does, or where none does. */
+    private Point copyItCameInto(Point standing, String side)
+    {
+        Point into = standing;
+
+        for (Edge rail : owner.edges.values())
+        {
+            Point end = rail.getEnd();
+
+            if (side == null || !end.isSamePlaceAs(standing) || !side.equalsIgnoreCase(entrySideOf(rail, end))) continue;
+
+            if (end == standing) return standing;
+
+            into = end;
+        }
+        return into;
+    }
+
+    /** The walk from one copy of the square. */
+    private void walkTailFrom(Point standing, Locomotive loc, String arrivedFrom, List<Edge> arrivedAlong,
+        Map<Edge, Locomotive> covered, Map<String, Locomotive> places, Map<String, Integer> reach)
+    {
         int remaining = loc.getTrainLength();
 
-        final Point standingHere = copyItCameInto(standing, arrivedFrom, arrivedAlong);
+        final Point standingHere = standing;
 
-        Point here = standingHere;
+        Point here = standing;
 
         Set<String> walked = new LinkedHashSet<>();
 
@@ -611,19 +614,6 @@ public final class StandingTrains
             if (next == null || !walked.add(next.getName())) break;
 
             here = next;
-        }
-
-        if (remaining <= 0 || standingHere == standing) return;
-
-        // A turned train keeps the square its walk ends at, which the rail it leaves by names and the one it came in by
-        // does not.
-        for (Edge arriving : owner.getIncomingEdges(here))
-        {
-            List<String> in = arriving.getPlaceIds();
-            if (in.isEmpty()) continue;
-
-            reachedAt(reach, in.get(in.size() - 1), loc.getTrainLength() - remaining);
-            places.put(in.get(in.size() - 1), loc);
         }
     }
 

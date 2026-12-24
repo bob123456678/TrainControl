@@ -4,6 +4,7 @@ import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
 import java.util.List;
+import java.util.TreeSet;
 import org.testng.annotations.Test;
 import static org.testng.Assert.*;
 import org.traincontrol.base.Locomotive;
@@ -120,6 +121,50 @@ public class testStandingTrains
 
         b.setArrivedFrom("E");
         assertNull(railway.standingTrains().roadRecordedAt(b, train), "the side was changed since, and the road still used");
+    }
+
+    /**
+     * A train turned to another copy of its square covers what it covered there, and what the rail out on its side names
+     * (OB-711).  Where no rail comes in by its side it is walked from its own copy alone.
+     *
+     * MUTATION: in `StandingTrains.walkOneTail` drop either walk, and this fails.
+     */
+    @Test
+    public void testATurnedTrainIsWalkedFromTheCopyItCameInto() throws Exception
+    {
+        Layout railway = Layout.forSettings();
+
+        for (String name : new String[] {"P in", "P out", "J", "A", "B"}) railway.createPoint(name, false, null);
+        for (String copy : new String[] {"P in", "P out"}) railway.getPoint(copy).setBlock("1:5,5");
+
+        testLaterSensors.rail(railway, "P out", "J", "1:5,4 1:0,4", 1, 1);
+        testLaterSensors.rail(railway, "J", "P in", "1:5,4 1:5,5", 1, 1).setEntrySide("N");
+        testLaterSensors.rail(railway, "A", "J", "1:1,4 1:0,4", 1, 1).setEntrySide("N");
+        testLaterSensors.rail(railway, "B", "J", "1:1,3 1:0,4", 1, 1);
+
+        Locomotive train = new MarklinLocomotive(null, 1, Locomotive.decoderType.MM2, "Road A");
+        train.setTrainLength(3);
+
+        railway.getPoint("P in").reserve(train).setArrivedFrom("N");
+        assertEquals(covered(railway), "[1:5,4, 1:5,5]", "where it came in, up to the fork");
+        railway.getPoint("P in").setLocomotive(null);
+
+        Point out = railway.getPoint("P out");
+        out.reserve(train).setArrivedFrom("N");
+        assertEquals(covered(railway), "[1:5,4, 1:5,5]", "turned there");
+
+        out.setY(5);
+        assertEquals(covered(railway), "[1:0,4, 1:5,4, 1:5,5]", "turned, and the rail out reads north");
+
+        out.setY(0);
+        out.setX(5);
+        out.setArrivedFrom("W");
+        assertEquals(covered(railway), "[1:0,4, 1:5,4]", "no rail comes in by the west, the rail out leaves by it");
+    }
+
+    private static String covered(Layout railway)
+    {
+        return new TreeSet<>(railway.placesCoveredByStandingTrains().keySet()).toString();
     }
 
     /** The points a train of this length has behind it, having come `before` and driven `driven`. */

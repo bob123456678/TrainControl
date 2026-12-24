@@ -361,7 +361,7 @@ public class testLaterSensors
     }
 
     /** A rail over these squares, each with its length. */
-    private static Edge rail(Layout railway, String from, String to, String squares, Integer... lengths) throws Exception
+    static Edge rail(Layout railway, String from, String to, String squares, Integer... lengths) throws Exception
     {
         Edge e = railway.createEdge(from, to);
         e.setLength(Arrays.stream(lengths).mapToInt(n -> n).sum());

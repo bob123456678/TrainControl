@@ -199,7 +199,7 @@ public class testATurnedTrainIsNotSentIntoAnotherTail
      * Turned where it stands, on the throttle or with Change Direction and the Train tab, a train covers the track it
      * covered before, saved and loaded too, and no other train is let onto it (OB-711).
      *
-     * MUTATION: in `StandingTrains.copyItCameInto` return `standing`, and every case fails.
+     * MUTATION: in `StandingTrains.walkOneTail` walk from `standing` alone, and every case fails.
      */
     @Test(dataProvider = "besideACurve")
     public void testATurnedTrainCoversTheTrackItCoveredBefore(String square, String side, boolean drove) throws Exception
