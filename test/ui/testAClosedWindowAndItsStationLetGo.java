@@ -29,6 +29,7 @@ import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
+import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layout.LayoutLabel;
@@ -339,7 +340,17 @@ public class testAClosedWindowAndItsStationLetGo
             closed.put("track", openAndCloseAnEditor(railway.ui, page, false, null));
             closed.put("track, page changed", openAndCloseAnEditor(railway.ui, page, false, "2 - Bottom"));
             closed.put("autonomy", openAndCloseAnEditor(railway.ui, page, true, null));
-            openAndCloseAnEditor(railway.ui, page, false, null);
+
+            final LayoutEditor last = openAnEditor(railway.ui, page, true);
+
+            // In one event, before a picture of the trains is published, which clears the registry too
+            assertTrue(Components.onTheEventThread(() ->
+            {
+                last.dispose();
+
+                return railway.model.getLayout(page).getAll().stream().flatMap(each -> railway.ui.getDiagramTileRegistry()
+                    .labelsFor(new TileKey(page, each.getX(), each.getY())).stream()).allMatch(LayoutLabel::isParentVisible);
+            }), "the registry still holds squares of a closed editor");
 
             Components.waitFor(() ->
             {
@@ -365,11 +376,7 @@ public class testAClosedWindowAndItsStationLetGo
     private static WeakReference<LayoutEditor> openAndCloseAnEditor(TrainControlUI ui, String page, boolean autonomy,
         String then) throws Exception
     {
-        SwingUtilities.invokeAndWait(() -> ui.openLayoutEditor(page, autonomy, null));
-        assertTrue(Components.waitFor(() -> support.EditorsOpen.editorOn(page) != null, PATIENCE_MS), "no editor opened");
-        Components.settle();
-
-        final LayoutEditor editor = support.EditorsOpen.editorOn(page);
+        final LayoutEditor editor = openAnEditor(ui, page, autonomy);
 
         if (then != null)
         {
@@ -382,6 +389,15 @@ public class testAClosedWindowAndItsStationLetGo
         Components.settle();
 
         return new WeakReference<>(editor);
+    }
+
+    private static LayoutEditor openAnEditor(TrainControlUI ui, String page, boolean autonomy) throws Exception
+    {
+        SwingUtilities.invokeAndWait(() -> ui.openLayoutEditor(page, autonomy, null));
+        assertTrue(Components.waitFor(() -> support.EditorsOpen.editorOn(page) != null, PATIENCE_MS), "no editor opened");
+        Components.settle();
+
+        return support.EditorsOpen.editorOn(page);
     }
 
     private static void followsASensor(java.awt.Window window) throws Exception
