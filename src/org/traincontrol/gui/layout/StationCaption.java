@@ -311,31 +311,28 @@ public class StationCaption extends JLabel
     }
 
     /**
-     * The text as DRAWN, arrows turned to match the caption (north is drawn with the east glyph); `getText` is
-     * unchanged.  One pass, because sequential replacements would send north to east and on to south.
-     *
-     * @return what to draw
+     * The text as DRAWN, arrows turned to match the caption (north is drawn with the east glyph) and the pointers where
+     * the font has no matched arrows; `getText` is unchanged.  One pass: north would go to east and on to south.
      */
     private String drawnText()
     {
         String text = getText();
 
-        if (!rotated || text == null || text.isEmpty()) return text;
+        if (text == null || text.isEmpty() || getFont() == null) return text;
 
         StringBuilder out = new StringBuilder(text.length());
-
         for (int at = 0; at < text.length(); at++)
         {
             String one = text.substring(at, at + 1);
-
-            if (ARROW_N.equals(one)) out.append(ARROW_E);
+            if (!rotated) out.append(one);
+            else if (ARROW_N.equals(one)) out.append(ARROW_E);
             else if (ARROW_E.equals(one)) out.append(ARROW_S);
             else if (ARROW_S.equals(one)) out.append(ARROW_W);
             else if (ARROW_W.equals(one)) out.append(ARROW_N);
             else out.append(one);
         }
-
-        return out.toString();
+        return getFont().canDisplay('\u25B6') ? out.toString()
+            : out.toString().replace('\u25B6', '\u25BA').replace('\u25C0', '\u25C4');
     }
 
     /**
@@ -406,9 +403,28 @@ public class StationCaption extends JLabel
     public void setText(String text)
     {
         super.setText(text);
+        if (given != null && !fitting(text).equals(getFont())) super.setFont(fitting(text));
 
         // Every caller goes through here, so this is the one place that puts the caption back.
         place();
+    }
+
+    /** The font asked for, which `fitting` may change for a text. */
+    private Font given;
+
+    @Override
+    public void setFont(Font font)
+    {
+        given = font;
+        super.setFont(font == null ? null : fitting(getText()));
+    }
+
+    /** The font given, or Segoe UI for a letter `Segoe UI Symbol` has not got (a Czech or Polish name), an empty box. */
+    private Font fitting(String text)
+    {
+        return text == null || !SYMBOL_FONT.equals(given.getName())
+            || text.chars().allMatch(c -> !Character.isLetter(c) || given.canDisplay((char) c)) ? given
+            : new Font("Segoe UI", given.getStyle(), 1).deriveFont(given.getSize2D());
     }
 
     /**
@@ -638,6 +654,8 @@ public class StationCaption extends JLabel
                 width() + (pad == null ? 0 : pad.top + pad.bottom));
         }
 
+        String drawn = drawnText();
+        if (drawn != null) was.width += getFontMetrics(getFont()).stringWidth(drawn) - getFontMetrics(getFont()).stringWidth(getText());
         // Room at the ends measured from the LINE height, not the component height, which includes the top border.
         was.width += (int) Math.round(lineHeight() * SIDE_PADDING * 2);
 

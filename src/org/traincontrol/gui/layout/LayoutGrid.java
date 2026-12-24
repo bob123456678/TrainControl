@@ -1042,8 +1042,8 @@ public class LayoutGrid
                         text.setForeground(
                             StationCaption.onPill(StationCaption.restingFill(), labelColour));
 
-                        text.setFont(text.getFont().deriveFont(
-                            text.getFont().getSize2D() * StationCaption.FONT_SCALE));
+                        text.setFont(new Font(StationCaption.LABEL_FONT, Font.PLAIN, size / 2).deriveFont(
+                            (size / 2) * StationCaption.FONT_SCALE));
                     }
 
                     // A halo round every label that is not a pill, so it shows against black tracks.

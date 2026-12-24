@@ -53,6 +53,109 @@ public class testStationLabelDrag
     }
 
     /**
+     * A Czech or Polish name is drawn on the diagram with its own letters, and its arrows, not as empty boxes: two names a
+     * letter apart look different, east looks different from west, flat and on end, and the whole pill has its room.  A
+     * name without such letters keeps the label font, also on a caption that had one.
+     *
+     * MUTATION: have `StationCaption.fitting` return `given`, and \u0158 and \u010c are the same box; drop the pointers
+     * from `drawnText`, and the flat arrows are; measure `getText` in `getPreferredSize`, and the pill is narrower.
+     */
+    @Test
+    public void testACaptionDrawsCzechAndPolishLetters()
+    {
+        for (boolean onEnd : new boolean[] {false, true})
+        {
+            StationCaption caption = new StationCaption();
+            caption.setPill(true);
+            caption.setBackground(StationCaption.PILL);
+            caption.setForeground(java.awt.Color.WHITE);
+            caption.setFont(new java.awt.Font(StationCaption.LABEL_FONT, java.awt.Font.PLAIN, 1).deriveFont(24.3f));
+            caption.setRotated(onEnd);
+
+            for (String[] pair : new String[][] {{"\u0158", "\u010c"}, {"\u016f", "\u011b"}, {"\u0142", "\u017c"},
+                {"\u010c\u00e1slav " + StationCaption.ARROW_E, "\u010c\u00e1slav " + StationCaption.ARROW_W},
+                {"\u010c\u00e1slav " + StationCaption.ARROW_N, "\u010c\u00e1slav " + StationCaption.ARROW_S}})
+            {
+                assertFalse(java.util.Arrays.equals(drawn(caption, pair[0]), drawn(caption, pair[1])), pair[0] + " and "
+                    + pair[1] + " are drawn the same" + (onEnd ? " on end" : "") + ", as empty boxes");
+
+                assertEquals(caption.getFont().getSize2D(), 24.3f, "the size changed for " + pair[1]);
+            }
+
+            drawn(caption, "Bahnhof " + StationCaption.ARROW_E);
+            assertEquals(caption.getFont().getName(), StationCaption.LABEL_FONT, "a plain name lost the label font");
+        }
+
+        // As wide as with the pointer written out: the box in the matched arrow's place is narrower, and squeezed the pill
+        int[] wide = new int[2];
+        for (int i = 0; i < 2; i++)
+        {
+            StationCaption caption = new StationCaption();
+            caption.setPill(true);
+            caption.setFont(new java.awt.Font("Segoe UI", java.awt.Font.PLAIN, 24));
+            drawn(caption, "\u010c\u00e1slav " + (i == 0 ? "\u25B6" : "\u25BA"));
+            wide[i] = caption.getPreferredSize().width;
+        }
+        assertEquals(wide[0], wide[1], "the pill has no room for its arrow");
+    }
+
+    /**
+     * Every font the source names draws the Czech letters, small and capital, in each style, as it is drawn here: the
+     * labels on the diagram, the key pictures and the exported pictures take theirs from these.  `Segoe UI Symbol` has not
+     * got them, so a caption changes to Segoe UI for such a name (the claim above).
+     *
+     * MUTATION: name a font without them, `new Font("Wingdings", Font.PLAIN, 12)`, anywhere in src, and this fails.
+     */
+    @Test
+    public void testEveryFontTheSourceNamesDrawsTheCzechLetters()
+    {
+        String small = "\u00e1\u010d\u010f\u00e9\u011b\u00ed\u0148\u00f3\u0159\u0161\u0165\u00fa\u016f\u00fd\u017e";
+        String letters = small + small.toUpperCase(java.util.Locale.ROOT) + "\u201e\u201c";
+        java.util.regex.Matcher named = java.util.regex.Pattern.compile("(?:\\bFont\\(|_FONT = )\"([^\"]+)\"").matcher(SourceOf.allCode());
+        java.util.Set<String> families = new java.util.TreeSet<>(), without = new java.util.TreeSet<>();
+
+        while (named.find()) families.add(named.group(1));
+
+        assertTrue(families.contains("Segoe UI") && families.contains("Segoe UI Symbol") && families.contains("Monospaced"),
+            "precondition: the fonts the source names were not found: " + families);
+
+        families.remove("Segoe UI Symbol");
+
+        for (String family : families)
+        {
+            for (int style = java.awt.Font.PLAIN; style <= (java.awt.Font.BOLD | java.awt.Font.ITALIC); style++)
+            {
+                java.awt.Font drawn = org.traincontrol.gui.util.FallbackFonts.replacement(new java.awt.Font(family, style, 12));
+                int at = drawn.canDisplayUpTo(letters);
+
+                if (at >= 0) without.add(family + " has no " + letters.charAt(at));
+            }
+        }
+
+        assertTrue(without.isEmpty(), "a font the program draws with has no Czech letters: " + without);
+    }
+
+    /** The caption's pixels with this text on it, at the size it asks for, which must hold its whole pill. */
+    private static int[] drawn(StationCaption caption, String text)
+    {
+        caption.setText(text);
+        caption.setTileGeometry(60, 0, 0, 0);
+
+        java.awt.Dimension size = caption.getPreferredSize();
+        caption.setBounds(0, 0, size.width, size.height);
+
+        java.awt.Rectangle pill = caption.drawnBounds();
+        assertTrue(new java.awt.Rectangle(size).contains(pill), text + ": the pill " + pill + " is cut off at " + size);
+
+        java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(200, 200, java.awt.image.BufferedImage.TYPE_INT_RGB);
+        java.awt.Graphics2D g = image.createGraphics();
+        caption.paint(g);
+        g.dispose();
+
+        return image.getRGB(0, 0, 200, 200, null, 0, 200);
+    }
+
+    /**
      * Both places that join a name to an arrow go through the one rule: the caption showing one train, and the crowded
      * caption showing two.  Joining with `+` in different files would be two spellings of one rule, which is two rules.
      *
