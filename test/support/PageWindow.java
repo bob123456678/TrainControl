@@ -6,6 +6,7 @@ import java.util.Arrays;
 import java.util.HashSet;
 import java.util.Set;
 import org.testng.Assert;
+import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layout.LayoutPopupWindow;
 
@@ -26,11 +27,35 @@ public final class PageWindow
      */
     public static LayoutPopupWindow open(TrainControlUI ui) throws Exception
     {
+        return pressed(ui, "smallButton", "the Small button opened no window");
+    }
+
+    /** The same with the Medium button. */
+    public static LayoutPopupWindow openMedium(TrainControlUI ui) throws Exception
+    {
+        return pressed(ui, "mediumButton", "precondition: the Medium button opened no pop-up window");
+    }
+
+    private static LayoutPopupWindow pressed(TrainControlUI ui, String button, String failure) throws Exception
+    {
         final Set<Window> before = new HashSet<>(Arrays.asList(Window.getWindows()));
 
-        Components.press(MainWindow.part(ui, "smallButton"));
+        Components.press(MainWindow.part(ui, button));
 
-        return opened(before, "the Small button opened no window");
+        return opened(before, failure);
+    }
+
+    /** The page the window shows. */
+    public static LayoutDiagram shows(LayoutPopupWindow page)
+    {
+        try
+        {
+            return (LayoutDiagram) Reflect.get(LayoutPopupWindow.class, page, "layout");
+        }
+        catch (ReflectiveOperationException missing)
+        {
+            throw new AssertionError("precondition: a page's window has no page: " + missing, missing);
+        }
     }
 
     /**

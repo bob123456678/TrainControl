@@ -8,14 +8,25 @@ import java.awt.Graphics2D;
 import java.awt.image.BufferedImage;
 import java.io.File;
 import java.io.IOException;
+import java.util.ArrayList;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import javax.imageio.ImageIO;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
+import org.traincontrol.automationui.TileAnnotation;
+import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.automationui.TileOverlay;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.layout.DiagramTileRegistry;
 import org.traincontrol.gui.layout.LayoutGrid;
+import org.traincontrol.gui.layout.LayoutLabel;
 
 /**
  * A page of the track diagram, held open, so a test can look at what is actually drawn (OB-180).  Held open is the
@@ -139,11 +150,87 @@ public final class Rendered
     /** Waits until no tile image is being decoded, once everything posted before is done; whether so in 30 seconds. */
     public static boolean tilesSettled(TrainControlUI ui) throws Exception
     {
+        return tilesSettled(ui, 30000);
+    }
+
+    /** The same, with a patience of its own. */
+    public static boolean tilesSettled(TrainControlUI ui, long millis) throws Exception
+    {
         final CountDownLatch settled = new CountDownLatch(1);
 
         SwingUtilities.invokeLater(() -> ui.whenTilesSettled(settled::countDown));
 
-        return settled.await(30, TimeUnit.SECONDS);
+        return settled.await(millis, TimeUnit.MILLISECONDS);
+    }
+
+    /** The page the main window's Layout tab shows now, as the container its squares are in; null when it shows none. */
+    public static Container shownPage(TrainControlUI ui)
+    {
+        final JPanel around = MainWindow.part(ui, "InnerLayoutPanel");
+
+        return Components.onTheEventThread(() ->
+            around.getComponentCount() == 0 ? null : (Container) around.getComponent(0));
+    }
+
+    /** The pages the main window keeps drawn, as they are now, by "<page> <size>". */
+    public static Map<String, JPanel> cachedPages(TrainControlUI ui)
+    {
+        return Components.onTheEventThread(() -> new HashMap<>(MainWindow.<Map<String, JPanel>>part(ui, "layoutCache")));
+    }
+
+    /** Whether the diagram has been told something moved on the railway and has not looked yet. */
+    public static boolean owesALook(TrainControlUI ui)
+    {
+        Object driver = ui.getDiagramMonitorDriver();
+        Object monitor = field(driver.getClass(), driver, "monitor");
+
+        return Rendered.<AtomicBoolean>field(monitor.getClass(), monitor, "dirty").get();
+    }
+
+    /** Every tile the window's registry knows, in whichever window it is drawn. */
+    public static List<LayoutLabel> registered(TrainControlUI ui)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            List<LayoutLabel> out = new ArrayList<>();
+
+            Rendered.<Map<TileKey, Collection<LayoutLabel>>>field(DiagramTileRegistry.class, ui.getDiagramTileRegistry(),
+                "tiles").values().forEach(out::addAll);
+
+            return out;
+        });
+    }
+
+    /** What the setup last had the window mark on each square. */
+    public static Map<TileKey, TileAnnotation> marks(TrainControlUI ui)
+    {
+        return new HashMap<>(Rendered.<Map<TileKey, TileAnnotation>>field(DiagramTileRegistry.class,
+            ui.getDiagramTileRegistry(), "lastAnnotated"));
+    }
+
+    /** What the setup has this tile mark, or null. */
+    public static TileAnnotation annotation(LayoutLabel tile)
+    {
+        return field(LayoutLabel.class, tile, "autonomyAnnotation");
+    }
+
+    /** What the running railway has this tile show, or null. */
+    public static TileOverlay overlay(LayoutLabel tile)
+    {
+        return field(LayoutLabel.class, tile, "autonomyOverlay");
+    }
+
+    @SuppressWarnings("unchecked")
+    private static <T> T field(Class<?> owner, Object target, String name)
+    {
+        try
+        {
+            return (T) Reflect.get(owner, target, name);
+        }
+        catch (ReflectiveOperationException missing)
+        {
+            throw new AssertionError("precondition: " + owner.getSimpleName() + " has no " + name + ": " + missing, missing);
+        }
     }
 
     /**
