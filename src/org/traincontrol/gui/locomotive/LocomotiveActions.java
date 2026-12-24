@@ -43,7 +43,6 @@ public final class LocomotiveActions
         java.awt.Window dialogParent();
         java.awt.Window stillShowing(java.awt.Window asked);
         void jumpToLocomotive(String s);
-        void clearCopyTarget();
         void repaintLoc();
         void repaintLoc(boolean force, List<Locomotive> updatedLocs);
         void repaintMappings();
@@ -218,7 +217,6 @@ public final class LocomotiveActions
     /** Redraws every window that names locomotives, after any door's rename or new address; checks `changed`'s units. */
     void refreshAfterEdit(List<? extends Locomotive> changed)
     {
-        this.ui.clearCopyTarget();
         this.ui.repaintLoc(true, null);
         this.ui.repaintMappings(null, false);
         this.ui.refreshRouteList();
@@ -710,7 +708,6 @@ public final class LocomotiveActions
             {
                 this.ui.forgetDeletedLocomotive(l);
                 this.ui.getModel().deleteLoc(value);
-                this.ui.clearCopyTarget();
                 this.ui.repaintLoc();
                 this.ui.repaintMappings();
                 this.ui.getLocSelector().refreshLocSelectorList();

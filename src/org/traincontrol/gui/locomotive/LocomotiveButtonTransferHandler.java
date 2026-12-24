@@ -35,7 +35,7 @@ public class LocomotiveButtonTransferHandler extends TransferHandler
     private static final DataFlavor FLAVOR = createFlavor();
 
     // Pixels the mouse must travel before a click turns into a drag
-    private static final int DRAG_THRESHOLD = 5;
+    static final int DRAG_THRESHOLD = 5;
 
     // Milliseconds the cursor must rest on a page control before the page is turned
     private static final int PAGE_HOVER_DELAY = 600;
