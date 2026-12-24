@@ -5,6 +5,7 @@ import java.awt.Component;
 import java.awt.Container;
 import java.awt.Graphics;
 import java.awt.Image;
+import java.awt.Window;
 import java.awt.event.MouseAdapter;
 import java.awt.event.MouseEvent;
 import java.awt.event.MouseMotionAdapter;
@@ -70,7 +71,7 @@ public final class LayoutLabel extends JLabel implements DeviceTile
     {
         return imageCache;
     }
-    private String imageName;
+    private volatile String imageName;
     private final int size;
     private final DiagramHost tcUI;
     
@@ -587,15 +588,13 @@ public final class LayoutLabel extends JLabel implements DeviceTile
     }
     
     /**
-     * Checks if the parent window is visible
-     * Used for pruning old label references
+     * False once its window is closed, or with none (an export): what holds it then drops it.  Not asked by visibility:
+     * a window is displayable from its constructor's `pack` until it is disposed, shown yet or not (OB-690).
      */
     @Override
     public boolean isParentVisible()
     {
-        // No parent counts as not visible, which removes the label from the accessory or feedback that holds it.  A
-        // grid built for an export has a null master, and a throw here would abandon every tile after it.
-        return this.parent != null && this.parent.isVisible();
+        return this.parent != null && (!(this.parent instanceof Window) || this.parent.isDisplayable());
     }
 
     /**
@@ -851,8 +850,11 @@ public final class LayoutLabel extends JLabel implements DeviceTile
                 }
                 else
                 {
-                    // One reading of the state names the key, the picture and what `updateImage` compares with
+                    // One reading of the state names the key, the picture and what `updateImage` compares with, which
+                    // is forgotten first: a change during the reading or the drawing is drawn after it (OB-699)
+                    this.imageName = null;
                     final String shown = this.component.getImageName(size, ignoresState());
+                    this.imageName = shown;
 
                     try
                     {
@@ -943,8 +945,6 @@ public final class LayoutLabel extends JLabel implements DeviceTile
                     {
                         this.tcUI.getModel().log(ex.getMessage());
                     }
-
-                    this.imageName = shown;
                 }
                 
                 if (update)

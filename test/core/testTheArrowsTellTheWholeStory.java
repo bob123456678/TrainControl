@@ -591,10 +591,14 @@ public class testTheArrowsTellTheWholeStory
         }
     }
 
-    /** A bundle import whose track decisions shut a road its arrows show open says so as well.  MUTATION: as above. */
+    /**
+     * A bundle import whose track decisions shut a road its arrows show open says so as well, with the sides in the
+     * language on show (OB-701).  MUTATION: as above; or write the side itself in `TileGraph.armsInWords`.
+     */
     @Test
     public void testABundleImportSaysWhichSquaresItBroughtToTheirArrows() throws Exception
     {
+        java.util.Locale spoken = I18n.getLocale();
         org.json.JSONObject was = session.edits().snapshotSetup();
 
         try
@@ -619,6 +623,7 @@ public class testTheArrowsTellTheWholeStory
             session.rebuild();
             session.migration().takeSquaresBroughtToTheirArrows();
 
+            I18n.setLocale(new java.util.Locale("sv"));
             session.imports().importBundle("imported for the arrows", bundle);
 
             List<String> said = session.migration().takeSquaresBroughtToTheirArrows();
@@ -627,10 +632,13 @@ public class testTheArrowsTellTheWholeStory
 
             assertTrue(said.get(0).contains("5,3"), "what is said does not name the switch: " + said);
 
+            assertTrue(alone(said.get(0), (char) 0xD6) || alone(said.get(0), 'V'), "no east or west side in Swedish: " + said);
+
             assertTrue(session.isDirty(), "the setup is not marked unsaved though the import opened a road in it");
         }
         finally
         {
+            I18n.setLocale(spoken);
             session.edits().restoreSetup(was);
 
             session.migration().takeSquaresBroughtToTheirArrows();

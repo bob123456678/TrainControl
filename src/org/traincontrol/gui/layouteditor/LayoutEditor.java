@@ -3715,7 +3715,6 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
 
             requestFocus();
 
-            // Hide the window on close so that LayoutLabels know they can be deleted
             addWindowListener(new WindowAdapter()
             {
                 @Override

@@ -488,11 +488,11 @@ final class EditorClicks
 
             boolean nearFirst = near.contains("N") || !far.contains("N") && near.contains("W");
 
-            said[2 * i] = AutonomyEditorPanel.compass(nearFirst ? near + "-" + far : far + "-" + near);
+            said[2 * i] = TileGraph.compass(nearFirst ? near + "-" + far : far + "-" + near);
 
             said[2 * i + 1] = next[i] == Direction.BOTH ? I18n.t("autosetup.ui.dirBoth")
                 : next[i] == Direction.NONE ? I18n.t("autosetup.ui.dirNone")
-                : I18n.f("autosetup.ui.dirToward", AutonomyEditorPanel.compass(next[i] == onto[i] ? far : near));
+                : I18n.f("autosetup.ui.dirToward", TileGraph.compass(next[i] == onto[i] ? far : near));
         }
 
         panel.say(panel.hint, I18n.f("autosetup.ui.cycledCrossing", panel.describeTile(clicked), said[0], said[1], said[2], said[3]));
@@ -631,7 +631,7 @@ final class EditorClicks
 
         if (mask == (1 << sides.size()) - 1) return I18n.t("autosetup.ui.dirBoth");
 
-        return I18n.f("autosetup.ui.dirOpenArms", AutonomyEditorPanel.compass(TileGraph.armsInWords(mask, sides)));
+        return I18n.f("autosetup.ui.dirOpenArms", TileGraph.armsInWords(mask, sides));
     }
 
     /** The next state: both ways, one way, the other way, closed. */
@@ -651,8 +651,8 @@ final class EditorClicks
     {
         switch (direction)
         {
-            case TOWARD_A: return I18n.f("autosetup.ui.dirToward", AutonomyEditorPanel.compass(route.getA()));
-            case TOWARD_B: return I18n.f("autosetup.ui.dirToward", AutonomyEditorPanel.compass(route.getB()));
+            case TOWARD_A: return I18n.f("autosetup.ui.dirToward", TileGraph.compass(route.getA()));
+            case TOWARD_B: return I18n.f("autosetup.ui.dirToward", TileGraph.compass(route.getB()));
             case NONE: return I18n.t("autosetup.ui.dirNone");
             default: return I18n.t("autosetup.ui.dirBoth");
         }

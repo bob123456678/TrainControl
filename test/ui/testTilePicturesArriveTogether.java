@@ -11,6 +11,7 @@ import java.util.concurrent.AbstractExecutorService;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.TimeUnit;
+import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import javax.swing.JComboBox;
 import javax.swing.JComponent;
@@ -29,6 +30,7 @@ import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layout.LayoutGrid;
 import org.traincontrol.gui.layout.LayoutLabel;
+import org.traincontrol.marklin.MarklinFeedback;
 import support.Components;
 import support.FrozenEditor;
 import support.Reflect;
@@ -477,6 +479,85 @@ public class testTilePicturesArriveTogether
             cache.remove(occupiedKey);
             cache.remove(clearKey);
         }
+    }
+
+    /**
+     * A sensor reported occupied and free again while its square is drawn occupied, as a contact track under a wheel is,
+     * is shown free once both reports are drawn (OB-699): when the drawing has only read which picture it draws, and
+     * when it has put the picture up.
+     *
+     * MUTATION: in `LayoutLabel.setImageOnEDT`, leave out `this.imageName = null` and the first moment fails; write the
+     * name at the end of the drawing as well and both do.
+     */
+    @Test(timeOut = 60000)
+    public void testASensorFreeAgainWhileItsSquareIsDrawnIsShownFree() throws Exception
+    {
+        final List<String> stillOccupied = new java.util.ArrayList<>();
+
+        for (String moment : new String[] {"the picture's name was read", "the picture was put up"})
+        {
+            final MarklinFeedback sensor = new MarklinFeedback(frozen.model, 8904, null);
+            final AtomicBoolean report = new AtomicBoolean();
+            final LayoutDiagramComponent square = new LayoutDiagramComponent(LayoutDiagramComponent.componentType.FEEDBACK,
+                0, 0, 0, 0, 0, 0, Accessory.accessoryDecoderType.MM2)
+            {
+                @Override
+                public String getImageName(int size, boolean ignoreState)
+                {
+                    return held(super.getImageName(size, ignoreState), "the picture's name was read");
+                }
+
+                // The tooltip, which the drawing sets after the picture
+                @Override
+                public String toSimpleString()
+                {
+                    return held(super.toSimpleString(), "the picture was put up");
+                }
+
+                // Holds the drawing at this moment until the sensor's next report has been taken in on its own thread
+                private String held(String read, String at)
+                {
+                    if (at.equals(moment) && SwingUtilities.isEventDispatchThread() && report.getAndSet(false))
+                    {
+                        Thread station = new Thread(() -> sensor.setState(false), "the station");
+
+                        station.start();
+
+                        try
+                        {
+                            station.join();
+                        }
+                        catch (InterruptedException e)
+                        {
+                            throw new IllegalStateException(e);
+                        }
+                    }
+
+                    return read;
+                }
+            };
+
+            square.setFeedback(sensor);
+
+            final LayoutLabel shown = Components.onTheEventThread(() ->
+                new LayoutLabel(square, new JPanel(), 30, frozen.ui, false));
+
+            Components.settle();
+            sensor.addTile(shown);
+
+            report.set(true);
+            sensor.setState(true);
+
+            assertTrue(Components.waitFor(() -> !report.get(), 20000), "precondition: the square was not drawn occupied");
+            Components.settle();
+
+            assertFalse(sensor.isSet(), "precondition: the sensor was not reported free during the drawing");
+            if (((javax.swing.ImageIcon) shown.getIcon()).getImage()
+                != LayoutLabel.imageCache().get(square.getImageKey(30, false))) stillOccupied.add(moment);
+        }
+
+        assertTrue(stillOccupied.isEmpty(), "a sensor free again during its square's drawing, once " + stillOccupied
+            + ", is still shown occupied: the square stays red until the sensor's next change");
     }
 
     /**

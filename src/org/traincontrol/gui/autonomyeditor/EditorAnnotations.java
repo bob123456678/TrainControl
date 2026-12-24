@@ -227,13 +227,13 @@ final class EditorAnnotations
         if (TileGraph.directionIsPossible(Direction.TOWARD_A, route))
         {
             items.add(directionItem(tile, routeId, Direction.TOWARD_A,
-                I18n.f("autosetup.ui.menuRouteToward", AutonomyEditorPanel.compass(route.getA())), current));
+                I18n.f("autosetup.ui.menuRouteToward", TileGraph.compass(route.getA())), current));
         }
 
         if (TileGraph.directionIsPossible(Direction.TOWARD_B, route))
         {
             items.add(directionItem(tile, routeId, Direction.TOWARD_B,
-                I18n.f("autosetup.ui.menuRouteToward", AutonomyEditorPanel.compass(route.getB())), current));
+                I18n.f("autosetup.ui.menuRouteToward", TileGraph.compass(route.getB())), current));
         }
 
         items.add(directionItem(tile, routeId, Direction.NONE,
