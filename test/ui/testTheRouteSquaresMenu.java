@@ -1,10 +1,12 @@
 package ui;
 
+import java.util.function.BooleanSupplier;
+import javax.swing.AbstractButton;
+import javax.swing.JMenuItem;
 import javax.swing.JPopupMenu;
 import static org.testng.Assert.*;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.util.I18n;
 import support.Answering;
@@ -15,12 +17,13 @@ import support.Railway;
 import support.Reflect;
 import support.RouteEditing;
 import support.RouteListDoors;
+import support.WindowPerClaimTest;
 
 /**
  * A route square's right-click menu on the main window's track diagram: its Edit Route opens the square's route in the
  * route editor, with or without an autonomy setup and Autonomy Controls (FR-336).
  */
-public class testTheRouteSquaresMenu extends support.WindowPerClaimTest
+public class testTheRouteSquaresMenu extends WindowPerClaimTest
 {
     @BeforeMethod
     public void openTheWindow() throws Exception
@@ -50,7 +53,7 @@ public class testTheRouteSquaresMenu extends support.WindowPerClaimTest
     public void testEditRouteIsGrayedWithWhyOnASquareWithNoRoute() throws Exception
     {
         LayoutLabel square = aRouteSquareOnTheMainWindow(false);
-        javax.swing.JMenuItem edit = editRouteOn(square);
+        JMenuItem edit = editRouteOn(square);
 
         assertFalse(edit.isEnabled(), "Edit Route is offered on a square whose ID no route has");
 
@@ -165,10 +168,7 @@ public class testTheRouteSquaresMenu extends support.WindowPerClaimTest
     /** Unticks Autonomy Controls above the track diagram, as the user does. */
     private void untickTheAutonomyControls() throws Exception
     {
-        org.traincontrol.gui.autonomy.AutonomyOverlayToggle strip = (org.traincontrol.gui.autonomy.AutonomyOverlayToggle)
-            Reflect.get(TrainControlUI.class, ui, "autonomyOverlayToggle");
-        javax.swing.JCheckBox box = (javax.swing.JCheckBox)
-            Reflect.get(org.traincontrol.gui.autonomy.AutonomyOverlayToggle.class, strip, "show");
+        AbstractButton box = Components.withText(ui, I18n.t("autosetup.ui.chkShowAutonomy"));
 
         Components.press(box);
         Components.settle();
@@ -184,7 +184,7 @@ public class testTheRouteSquaresMenu extends support.WindowPerClaimTest
     }
 
     /** Edit Route on the square's right-click menu. */
-    private static javax.swing.JMenuItem editRouteOn(LayoutLabel square)
+    private static JMenuItem editRouteOn(LayoutLabel square)
     {
         JPopupMenu menu = Mouse.rightClick(square, PATIENCE_MS);
 
@@ -197,7 +197,7 @@ public class testTheRouteSquaresMenu extends support.WindowPerClaimTest
     private LayoutLabel aRouteSquareOnTheMainWindow(boolean routed) throws Exception
     {
         final LayoutLabel[] tile = new LayoutLabel[1];
-        final java.util.function.BooleanSupplier found = () ->
+        final BooleanSupplier found = () ->
         {
             tile[0] = Components.find(ui, LayoutLabel.class, label -> label.isShowing() && label.getComponent() != null
                 && label.getComponent().isRoute());
