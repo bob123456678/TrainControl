@@ -433,17 +433,7 @@ public class testNoSetupEditWhileARouteRuns
 
                 int from = answering.count();
 
-                SwingUtilities.invokeAndWait(() ->
-                {
-                    try
-                    {
-                        save.invoke(editor[0], (Object) null);
-                    }
-                    catch (ReflectiveOperationException failed)
-                    {
-                        throw new IllegalStateException(failed);
-                    }
-                });
+                Components.run(() -> save.invoke(editor[0], (Object) null));
 
                 Components.drain(6);
 
@@ -1478,17 +1468,7 @@ public class testNoSetupEditWhileARouteRuns
 
                 final String train = standing.getCurrentLocomotive().getName();
 
-                SwingUtilities.invokeAndWait(() ->
-                {
-                    try
-                    {
-                        followed[0] = follow.invoke(window, train);
-                    }
-                    catch (ReflectiveOperationException failed)
-                    {
-                        throw new IllegalStateException(failed);
-                    }
-                });
+                Components.run(() -> followed[0] = follow.invoke(window, train));
 
                 assertNull(followed[0], "a train turned around by hand was followed into the setup while a route runs");
 
@@ -1512,17 +1492,7 @@ public class testNoSetupEditWhileARouteRuns
 
             final Object[] turned = new Object[1];
 
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    turned[0] = turn.invoke(window, trainTurned);
-                }
-                catch (ReflectiveOperationException failed)
-                {
-                    throw new IllegalStateException(failed);
-                }
-            });
+            Components.run(() -> turned[0] = turn.invoke(window, trainTurned));
 
             assertNotNull(turned[0], "precondition: a turn was not followed at rest, so its refusal while a route runs shows"
                 + " nothing");
@@ -2084,21 +2054,14 @@ public class testNoSetupEditWhileARouteRuns
 
         make.setAccessible(true);
 
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
-            try
-            {
-                javax.swing.JPopupMenu menu = (javax.swing.JPopupMenu) make.newInstance(
-                    new org.traincontrol.gui.autonomy.TimetableContextMenu(ui), ui, null);
+            javax.swing.JPopupMenu menu = (javax.swing.JPopupMenu) make.newInstance(
+                new org.traincontrol.gui.autonomy.TimetableContextMenu(ui), ui, null);
 
-                for (Component child : menu.getComponents())
-                {
-                    if (child instanceof javax.swing.JMenuItem) out.add((javax.swing.JMenuItem) child);
-                }
-            }
-            catch (ReflectiveOperationException failed)
+            for (Component child : menu.getComponents())
             {
-                throw new IllegalStateException(failed);
+                if (child instanceof javax.swing.JMenuItem) out.add((javax.swing.JMenuItem) child);
             }
         });
 

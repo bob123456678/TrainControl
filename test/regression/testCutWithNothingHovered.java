@@ -10,7 +10,6 @@ import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Display;
 import support.Reflect;
 import support.Teardown;
@@ -103,46 +102,39 @@ public class testCutWithNothingHovered
         // The arming flag is disarmed between the claims, because `initCopy` refusing does not CLEAR what is armed.
         final java.lang.reflect.Field toolField = Reflect.field(LayoutEditor.class, "toolFlag");
 
-        SwingUtilities.invokeAndWait(() ->
+        support.Components.run(() ->
         {
-            try
-            {
-                editor.clearSelection();
+            editor.clearSelection();
 
-                org.traincontrol.gui.layout.LayoutGrid grid =
-                    (org.traincontrol.gui.layout.LayoutGrid) gridField.get(editor);
+            org.traincontrol.gui.layout.LayoutGrid grid =
+                (org.traincontrol.gui.layout.LayoutGrid) gridField.get(editor);
 
-                toolField.set(editor, null);
+            toolField.set(editor, null);
 
-                editor.initCopy(null, null, true);
+            editor.initCopy(null, null, true);
 
-                answer[0] = editor.hasToolFlag();
+            answer[0] = editor.hasToolFlag();
 
-                // THE CONTROL, the shape the palette uses: a component handed over directly, with no label and
-                // coordinates of -1.
-                toolField.set(editor, null);
+            // THE CONTROL, the shape the palette uses: a component handed over directly, with no label and
+            // coordinates of -1.
+            toolField.set(editor, null);
 
-                int[] square = squareWithAComponent();
+            int[] square = squareWithAComponent();
 
-                editor.initCopy(null, page.getComponent(square[0], square[1]), false);
+            editor.initCopy(null, page.getComponent(square[0], square[1]), false);
 
-                answer[1] = editor.hasToolFlag();
+            answer[1] = editor.hasToolFlag();
 
-                // A real grid label on a square with no track picks nothing up either (OB-667)
-                toolField.set(editor, null);
+            // A real grid label on a square with no track picks nothing up either (OB-667)
+            toolField.set(editor, null);
 
-                int[] blank = blankSquare(grid);
+            int[] blank = blankSquare(grid);
 
-                if (blank == null) throw new AssertionError("the fixture page has no blank square");
+            if (blank == null) throw new AssertionError("the fixture page has no blank square");
 
-                editor.initCopy(grid.getValueAt(blank[0], blank[1]), null, true);
+            editor.initCopy(grid.getValueAt(blank[0], blank[1]), null, true);
 
-                answer[2] = editor.hasToolFlag();
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new RuntimeException(e);
-            }
+            answer[2] = editor.hasToolFlag();
         });
 
         assertFalse(answer[0], "cutting with the pointer off the grid armed the paste tool with no "

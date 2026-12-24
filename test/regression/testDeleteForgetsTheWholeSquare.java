@@ -108,19 +108,12 @@ public class testDeleteForgetsTheWholeSquare extends support.FrozenWindowTest
 
         // The label is re-fetched here, not reused: `render()` and every repaint rebuild the grid, so a label held
         // across two EDT blocks is one the editor no longer recognizes and `delete` quietly does nothing.
-        SwingUtilities.invokeAndWait(() ->
+        support.Components.run(() ->
         {
-            try
-            {
-                org.traincontrol.gui.layout.LayoutGrid grid =
-                    (org.traincontrol.gui.layout.LayoutGrid) gridField.get(editor);
+            org.traincontrol.gui.layout.LayoutGrid grid =
+                (org.traincontrol.gui.layout.LayoutGrid) gridField.get(editor);
 
-                editor.delete(grid.getValueAt(square.getX(), square.getY()));
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new RuntimeException(e);
-            }
+            editor.delete(grid.getValueAt(square.getX(), square.getY()));
         });
 
         assertTrue(page.getComponent(square.getX(), square.getY()) == null,

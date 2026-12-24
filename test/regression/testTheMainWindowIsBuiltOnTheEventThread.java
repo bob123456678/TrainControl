@@ -11,9 +11,7 @@ import javax.swing.RepaintManager;
 import javax.swing.SwingUtilities;
 import org.testng.annotations.Test;
 import org.traincontrol.gui.TrainControlUI;
-import org.traincontrol.marklin.MarklinControlStation;
 import support.Display;
-import support.Reflect;
 
 /**
  * OB-444: start-up built the main window on its own thread, but the window is realized part way through its build

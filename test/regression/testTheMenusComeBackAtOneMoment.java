@@ -275,17 +275,7 @@ public class testTheMenusComeBackAtOneMoment
         final Object notice = Reflect.get(org.traincontrol.gui.TrainControlUI.class, on, "connectingNotice");
         final java.lang.reflect.Method m = Reflect.method(notice.getClass(), name);
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                m.invoke(notice);
-            }
-            catch (Exception e)
-            {
-                throw new RuntimeException(e);
-            }
-        });
+        support.Components.run(() -> m.invoke(notice));
     }
 
     /**

@@ -227,20 +227,13 @@ public class testTheToolbarButtonsHonourTheirTooltips
         final TrainControlUI ui = up.ui;
         final MarklinLocomotive loc = up.loc;
 
-        SwingUtilities.invokeAndWait(() ->
+        support.Components.run(() ->
         {
-            try
-            {
-                // The throttle is set in the same runnable as the press: start-up puts the locomotive it remembers back
-                // on the throttle on the event thread some time after `setViewListener` returns.
-                active.set(ui, loc);
+            // The throttle is set in the same runnable as the press: start-up puts the locomotive it remembers back
+            // on the throttle on the event thread some time after `setViewListener` returns.
+            active.set(ui, loc);
 
-                door.invoke(ui, event);
-            }
-            catch (Exception e)
-            {
-                throw new RuntimeException(e);
-            }
+            door.invoke(ui, event);
         });
     }
 

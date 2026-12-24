@@ -63,13 +63,11 @@ public class testTheWindowTakesTheKeyboard
             final org.traincontrol.marklin.MarklinControlStation model = up.model;
             final org.traincontrol.gui.TrainControlUI[] made = new org.traincontrol.gui.TrainControlUI[1];
 
-            support.Components.onTheEventThread(() ->
+            support.Components.run(() ->
             {
                 made[0] = new org.traincontrol.gui.TrainControlUI();
                 support.SandboxedWindow.wire(made[0], model);
                 made[0].display();
-
-                return null;
             });
 
             up.ui = made[0];
@@ -431,17 +429,7 @@ public class testTheWindowTakesTheKeyboard
                     "precondition: the window would not take the always-on-top setting at all, so "
                     + "the restore below could pass without restoring anything");
 
-                javax.swing.SwingUtilities.invokeAndWait(() ->
-                {
-                    try
-                    {
-                        raise.invoke(notice);
-                    }
-                    catch (ReflectiveOperationException e)
-                    {
-                        throw new RuntimeException(e);
-                    }
-                });
+                Components.run(() -> raise.invoke(notice));
 
                 // Bounded, because the restore is posted: up to two attempts at FOREGROUND_SETTLE_MS plus slack.
                 for (int waited = 0; waited < 4000 && up.ui.isAlwaysOnTop() != onTop; waited += 100)
@@ -666,17 +654,7 @@ public class testTheWindowTakesTheKeyboard
                 "precondition: the window would not take the iconified state at all, so nothing below "
                 + "is a statement about un-minimising it");
 
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    raise.invoke(notice);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new RuntimeException(e);
-                }
-            });
+            Components.run(() -> raise.invoke(notice));
 
             Components.drain(5);
 
@@ -819,17 +797,7 @@ public class testTheWindowTakesTheKeyboard
     /** Puts `pane` in the window's `KeyboardTab` field on the event thread, where the window reads it. */
     private static void keyboardTabIs(org.traincontrol.gui.TrainControlUI ui, java.awt.Component pane) throws Exception
     {
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                Reflect.set(org.traincontrol.gui.TrainControlUI.class, ui, "KeyboardTab", pane);
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
-        });
+        Components.run(() -> Reflect.set(org.traincontrol.gui.TrainControlUI.class, ui, "KeyboardTab", pane));
     }
     /**
      * `display()` does not take the topmost flag off after showing the window (OB-170): showing is asynchronous, so a
@@ -958,17 +926,7 @@ public class testTheWindowTakesTheKeyboard
         final Object notice = noticeOf(on);
         final java.lang.reflect.Method m = Reflect.method(notice.getClass(), name);
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                m.invoke(notice);
-            }
-            catch (Exception e)
-            {
-                throw new RuntimeException(e);
-            }
-        });
+        Components.run(() -> m.invoke(notice));
     }
 
     /**

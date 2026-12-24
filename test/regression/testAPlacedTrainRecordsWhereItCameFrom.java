@@ -16,7 +16,6 @@ import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.autonomy.ArrivalSidePrompt;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Display;
 
 /**
@@ -279,11 +278,10 @@ public class testAPlacedTrainRecordsWhereItCameFrom
                 null), "the Locomotive Settings window did not open");
             assertNotNull(support.SettingsWindow.awaited(), "the Locomotive Settings window is not on screen");
 
-            support.Components.onTheEventThread(() ->
+            support.Components.run(() ->
             {
                 support.SettingsWindow.part("autonomy.length", javax.swing.JSpinner.class)
                     .setValue(AutonomySession.ROUTE_TRAIN_LENGTH_MAX);
-                return null;
             });
 
             support.SettingsWindow.press(support.SettingsWindow.save());

@@ -323,23 +323,16 @@ public class testDiagramShiftKeepsSetup
             java.lang.reflect.Field hoveredY =
                 Reflect.field(org.traincontrol.gui.layouteditor.LayoutEditor.class, "lastHoveredY");
 
-            javax.swing.SwingUtilities.invokeAndWait(() ->
+            support.Components.run(() ->
             {
-                try
-                {
-                    // Builds the grid the constructor leaves for the first paint to ask for.
-                    drawGrid.invoke(editor[0]);
+                // Builds the grid the constructor leaves for the first paint to ask for.
+                drawGrid.invoke(editor[0]);
 
-                    // What hovering row 5 before the drag would have set.
-                    hoveredY.setInt(editor[0], hoverRow);
+                // What hovering row 5 before the drag would have set.
+                hoveredY.setInt(editor[0], hoverRow);
 
-                    // The real gesture.
-                    editor[0].shiftDown();
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new RuntimeException(e);
-                }
+                // The real gesture.
+                editor[0].shiftDown();
             });
 
             assertTrue(session.getStore().isStation(at(diagram.getName(), farColumn, hoverRow + 1)),

@@ -1338,17 +1338,7 @@ public class testTheImportDoorReadsAnOldFile
 
             Answering.startAnsweringYes(asked, going);
 
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    save.invoke(editor[0]);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+            support.Components.run(() -> save.invoke(editor[0]));
 
             long until = System.currentTimeMillis() + 180000;
 
@@ -3326,19 +3316,12 @@ public class testTheImportDoorReadsAnOldFile
             arrow.setAccessible(true);
             labels.setAccessible(true);
 
-            SwingUtilities.invokeAndWait(() ->
+            support.Components.run(() ->
             {
-                try
-                {
-                    labels.invoke(captions, at);
-                    arrow.invoke(captions, at, square);
-                    ui.stationCaptions().getAutonomyPointForTile(square);
-                    ui.stationCaptions().getAutonomyOccupantsForTile(square);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
+                labels.invoke(captions, at);
+                arrow.invoke(captions, at, square);
+                ui.stationCaptions().getAutonomyPointForTile(square);
+                ui.stationCaptions().getAutonomyOccupantsForTile(square);
             });
 
             for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
@@ -4438,17 +4421,7 @@ public class testTheImportDoorReadsAnOldFile
 
             answers = Answering.startAnsweringYes(asked, answering);
 
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    delete.invoke(ui[0], (Object) null);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+            support.Components.run(() -> delete.invoke(ui[0], (Object) null));
 
             long until = System.currentTimeMillis() + 30000;
 

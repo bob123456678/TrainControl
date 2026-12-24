@@ -1,6 +1,5 @@
 package regression;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -695,15 +694,6 @@ public class testTheWashIsNoLongerThanTheTrain
             + "seen and nothing to assert about");
 
         return out;
-    }
-
-    /**
-     * Whether this tile is drawing the mark that says a train is lying across it: painted and looked at, as the mark is
-     * a line over the icon.
-     */
-    private static boolean isWashed(LayoutLabel label) throws Exception
-    {
-        return support.Rendered.showsTheTrainMark(label);
     }
 
     private static Icon bareIconOf(LayoutLabel label) throws Exception

@@ -38,17 +38,7 @@ public class testTheAutonomyMenuHoldsItsSlot
         // The window follows a saved preference and would otherwise open the operator's own railway.
         sandbox = support.LayoutSandbox.open();
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                ui = new TrainControlUI();
-            }
-            catch (Exception cannotStart)
-            {
-                throw new RuntimeException(cannotStart);
-            }
-        });
+        support.Components.run(() -> ui = new TrainControlUI());
     }
 
     @AfterClass(alwaysRun = true)

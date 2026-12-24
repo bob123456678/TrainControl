@@ -439,18 +439,11 @@ public class testARememberedNoneOpensWithTheCaptionsOff extends support.FrozenWi
 
         for (int i = 0; i < 5; i++)
         {
-            javax.swing.SwingUtilities.invokeAndWait(() ->
+            support.Components.run(() ->
             {
-                try
-                {
-                    press.invoke(built[0], new java.awt.event.KeyEvent(built[0], java.awt.event.KeyEvent.KEY_PRESSED,
-                        System.currentTimeMillis(), java.awt.event.InputEvent.CTRL_DOWN_MASK,
-                        java.awt.event.KeyEvent.VK_L, 'L'));
-                }
-                catch (Exception e)
-                {
-                    throw new RuntimeException(e);
-                }
+                press.invoke(built[0], new java.awt.event.KeyEvent(built[0], java.awt.event.KeyEvent.KEY_PRESSED,
+                    System.currentTimeMillis(), java.awt.event.InputEvent.CTRL_DOWN_MASK,
+                    java.awt.event.KeyEvent.VK_L, 'L'));
             });
 
             // READ AFTER THE HANDLER'S OWN POSTED WORK: `formKeyPressed` does everything in an `invokeLater`, so

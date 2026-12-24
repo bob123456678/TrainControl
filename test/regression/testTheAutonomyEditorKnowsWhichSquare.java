@@ -111,20 +111,13 @@ public class testTheAutonomyEditorKnowsWhichSquare
             java.lang.reflect.Field gridField =
                 Reflect.field(org.traincontrol.gui.layouteditor.LayoutEditor.class, "grid");
 
-            javax.swing.SwingUtilities.invokeAndWait(() ->
+            support.Components.run(() ->
             {
-                try
-                {
-                    if (autonomy) built[0].setAutonomyMode(session);
+                if (autonomy) built[0].setAutonomyMode(session);
 
-                    drawGrid.invoke(built[0]);
+                drawGrid.invoke(built[0]);
 
-                    open.grid = (org.traincontrol.gui.layout.LayoutGrid) gridField.get(built[0]);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new RuntimeException(e);
-                }
+                open.grid = (org.traincontrol.gui.layout.LayoutGrid) gridField.get(built[0]);
             });
 
             return open;
@@ -164,21 +157,14 @@ public class testTheAutonomyEditorKnowsWhichSquare
 
         final org.traincontrol.gui.layout.LayoutLabel[] moved = new org.traincontrol.gui.layout.LayoutLabel[1];
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
+        support.Components.run(() ->
         {
-            try
-            {
-                org.traincontrol.gui.layout.LayoutGrid grid =
-                    (org.traincontrol.gui.layout.LayoutGrid) gridField.get(on);
+            org.traincontrol.gui.layout.LayoutGrid grid =
+                (org.traincontrol.gui.layout.LayoutGrid) gridField.get(on);
 
-                moved[0] = grid.getValueAt(x, y);
+            moved[0] = grid.getValueAt(x, y);
 
-                if (moved[0] != null) on.receiveMoveEvent(over(moved[0]), moved[0]);
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new RuntimeException(e);
-            }
+            if (moved[0] != null) on.receiveMoveEvent(over(moved[0]), moved[0]);
         });
 
         return moved[0];

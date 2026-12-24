@@ -95,17 +95,7 @@ public class testTheRunDoorsShareOneStart
                 assertTrue(Settle.until(() -> !ui.getModel().getPowerState(), 5000), "precondition: the power did not"
                     + " go off");
 
-                SwingUtilities.invokeAndWait(() ->
-                {
-                    try
-                    {
-                        Reflect.method(TrainControlUI.class, "forceEndAutonomy").invoke(ui);
-                    }
-                    catch (ReflectiveOperationException e)
-                    {
-                        throw new IllegalStateException(e);
-                    }
-                });
+                support.Components.run(() -> Reflect.method(TrainControlUI.class, "forceEndAutonomy").invoke(ui));
 
                 assertTrue(asked.contains(I18n.t("autosetup.ui.confirmForceEnd")), "precondition: Force End did not ask: "
                     + asked);

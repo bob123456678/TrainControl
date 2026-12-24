@@ -564,17 +564,7 @@ public class testTheAutoTabWaitsForTheTrains
 
             final boolean[] waiting = new boolean[1];
 
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    waiting[0] = (Boolean) unsaved.invoke(editor);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+            support.Components.run(() -> waiting[0] = (Boolean) unsaved.invoke(editor));
 
             assertTrue(waiting[0], "precondition: the edit is not unsaved work");
 

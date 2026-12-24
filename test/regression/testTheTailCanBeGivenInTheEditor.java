@@ -450,18 +450,17 @@ public class testTheTailCanBeGivenInTheEditor extends support.FrozenWindowTest
             javax.swing.JComponent band = (javax.swing.JComponent) support.Reflect.get(LayoutEditor.class, f.editor, "autonomyBanner");
 
             // Short, so the diagram scrolls under the prompt
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 f.editor.setSize(f.editor.getWidth(), 480);
                 f.editor.validate();
-                return null;
             });
             pressPick(f, window);
             List<TileKey> outlined = new ArrayList<>(f.panel.tailPickSquares());
             pressPick(f, window);
 
             // The lowest outlined sensor at the diagram's bottom edge, where the prompt floats
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 int bottom = 0;
                 for (TileKey each : outlined)
@@ -474,7 +473,6 @@ public class testTheTailCanBeGivenInTheEditor extends support.FrozenWindowTest
                 }
                 scroll.getViewport().setViewPosition(new java.awt.Point(scroll.getViewport().getViewPosition().x,
                     Math.max(0, bottom - scroll.getViewport().getHeight())));
-                return null;
             });
             pressPick(f, window);
             Components.drain(8);
@@ -650,11 +648,7 @@ public class testTheTailCanBeGivenInTheEditor extends support.FrozenWindowTest
         // A bare dispose does not give Edit back as closing the editor does
         SwingUtilities.invokeAndWait(() -> ui.editorWindows().setEditLayoutEnabled(true));
         // The track diagram menu's item for the train
-        Components.onTheEventThread(() ->
-        {
-            ui.trainWindowItem(f.tile).doClick();
-            return null;
-        });
+        Components.run(() -> ui.trainWindowItem(f.tile).doClick());
         return support.StationDoors.showing(org.traincontrol.gui.autonomyeditor.StationSettingsWindow.class);
     }
 

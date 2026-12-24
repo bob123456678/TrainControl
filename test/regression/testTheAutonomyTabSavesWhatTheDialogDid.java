@@ -107,15 +107,13 @@ public class testTheAutonomyTabSavesWhatTheDialogDid
 
         startFromTheSame();
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             train.setTrainLength((Integer) SET[0]);
             train.setReversible((Boolean) SET[1]);
             train.setDepartureFunc((Integer) SET[2]);
             train.setArrivalFunc((Integer) SET[3]);
             model.getAutoLayout().applyDefaultLocCallbacks(train);
-
-            return null;
         });
 
         java.util.Map<String, String> plain = savedSetup();
@@ -139,14 +137,12 @@ public class testTheAutonomyTabSavesWhatTheDialogDid
         assertTrue(support.SettingsWindow.open(ui, train, LocomotiveSettingsWindow.Tab.AUTONOMY, null), "the window did not open");
         assertNotNull(support.SettingsWindow.awaited(), "the window is not on screen");
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             support.SettingsWindow.part("autonomy.length", javax.swing.JSpinner.class).setValue(SET[0]);
             support.SettingsWindow.part("autonomy.reversible", javax.swing.JCheckBox.class).setSelected((Boolean) SET[1]);
             support.SettingsWindow.part("autonomy.departure", javax.swing.JComboBox.class).setSelectedIndex((Integer) SET[2] + 1);
             support.SettingsWindow.part("autonomy.arrival", javax.swing.JComboBox.class).setSelectedIndex((Integer) SET[3] + 1);
-
-            return null;
         });
 
         support.SettingsWindow.press(support.SettingsWindow.save());
@@ -157,15 +153,13 @@ public class testTheAutonomyTabSavesWhatTheDialogDid
     /** The train back at the starting values, and the setup saved, twice, so the next save writes only what changed. */
     private static void startFromTheSame() throws Exception
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             train.setTrainLength(2);
             train.setReversible(false);
             train.setDepartureFunc(null);
             train.setArrivalFunc(null);
             train.setPreferredSpeed(40);
-
-            return null;
         });
 
         savedSetup();

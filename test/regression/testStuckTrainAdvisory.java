@@ -17,7 +17,6 @@ import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinFeedback;
 import org.traincontrol.marklin.MarklinLocomotive;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 
 /**
  * A train that was sent somewhere and has not arrived says so.  A route waiting on its sensor does not (MT-037).

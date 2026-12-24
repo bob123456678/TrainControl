@@ -1,8 +1,5 @@
 package regression;
 
-import java.io.File;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
 import java.util.ArrayList;
 import java.util.List;
 import javax.swing.JDialog;
@@ -171,17 +168,7 @@ public class testARouteDrivenLocomotiveIsNotEdited
 
             final javax.swing.JPopupMenu[] keyboard = new javax.swing.JPopupMenu[1];
 
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    keyboard[0] = (javax.swing.JPopupMenu) make.newInstance(listener, window);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+            support.Components.run(() -> keyboard[0] = (javax.swing.JPopupMenu) make.newInstance(listener, window));
 
             final javax.swing.JMenuItem fromTheKeyboard = multiUnitItemIn(keyboard[0]);
 

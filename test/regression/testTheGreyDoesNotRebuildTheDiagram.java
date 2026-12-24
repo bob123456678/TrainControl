@@ -1,6 +1,5 @@
 package regression;
 
-import java.io.File;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -379,17 +378,7 @@ public class testTheGreyDoesNotRebuildTheDiagram
 
             counter.clear();
 
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    setImage.invoke(changing, true);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+            Components.run(() -> setImage.invoke(changing, true));
 
             // POSTED, so the work it posts is waited for
             settle();

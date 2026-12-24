@@ -1022,16 +1022,9 @@ public class testCancelUndoesAutonomyEdits extends support.FrozenWindowTest
         final java.lang.reflect.Method clear =
             Reflect.method(Class.forName("org.traincontrol.gui.autonomyeditor.EditorBulkTools"), "clearAllPlacements");
 
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
-            try
-            {
-                clear.invoke(Reflect.get(AutonomyEditorPanel.of(editor).getClass(), AutonomyEditorPanel.of(editor), "bulk"));
-            }
-            catch (Exception failed)
-            {
-                throw new RuntimeException(failed);
-            }
+            clear.invoke(Reflect.get(AutonomyEditorPanel.of(editor).getClass(), AutonomyEditorPanel.of(editor), "bulk"));
         });
     }
 
@@ -1154,16 +1147,9 @@ public class testCancelUndoesAutonomyEdits extends support.FrozenWindowTest
         final java.lang.reflect.Method cycle =
             Reflect.method(Class.forName("org.traincontrol.gui.autonomyeditor.EditorClicks"), "cycle", TileKey.class);
 
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
-            try
-            {
-                cycle.invoke(Reflect.get(AutonomyEditorPanel.of(editor).getClass(), AutonomyEditorPanel.of(editor), "clicks"), square);
-            }
-            catch (Exception failed)
-            {
-                throw new RuntimeException(failed);
-            }
+            cycle.invoke(Reflect.get(AutonomyEditorPanel.of(editor).getClass(), AutonomyEditorPanel.of(editor), "clicks"), square);
         });
 
         // The rebuild of the running layout is posted, and so is anything it posts
@@ -1182,17 +1168,7 @@ public class testCancelUndoesAutonomyEdits extends support.FrozenWindowTest
         final java.lang.reflect.Method pressed =
             Reflect.method(LayoutEditor.class, "saveButtonActionPerformed", java.awt.event.ActionEvent.class);
 
-        SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                pressed.invoke(editor, new Object[] { null });
-            }
-            catch (Exception failed)
-            {
-                throw new RuntimeException(failed);
-            }
-        });
+        Components.run(() -> pressed.invoke(editor, new Object[] { null }));
 
         Components.drain(8);
     }
@@ -1201,17 +1177,7 @@ public class testCancelUndoesAutonomyEdits extends support.FrozenWindowTest
     {
         final java.lang.reflect.Method pressed = Reflect.method(LayoutEditor.class, method);
 
-        SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                pressed.invoke(editor);
-            }
-            catch (Exception failed)
-            {
-                throw new RuntimeException(failed);
-            }
-        });
+        Components.run(() -> pressed.invoke(editor));
 
         Components.drain(8);
     }

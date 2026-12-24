@@ -90,7 +90,7 @@ public class testTheLocomotiveFeaturesHoldTheirWindow
                 (java.util.List<java.util.HashMap<javax.swing.JButton, Locomotive>>)
                 Reflect.get(TrainControlUI.class, ui, "locMapping");
 
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 assertTrue(pages.size() > 1, "precondition: the window has more than one page");
 
@@ -101,7 +101,6 @@ public class testTheLocomotiveFeaturesHoldTheirWindow
                 }
 
                 Reflect.set(TrainControlUI.class, ui, "activeLoc", l);
-                return null;
             });
             // As Control+X on the diagram leaves it
             Reflect.set(DiagramTrainKeys.class, ui.diagramLocGestures(), "cutLocomotive", l);
@@ -147,12 +146,7 @@ public class testTheLocomotiveFeaturesHoldTheirWindow
             Locomotive other = ui.getModel().getLocomotives().stream().filter(l -> l != held).findFirst().get();
 
             // The key the keyboard last chose
-            Components.onTheEventThread(() ->
-            {
-                Reflect.set(TrainControlUI.class, ui, "currentButton", keyA);
-
-                return null;
-            });
+            Components.run(() -> Reflect.set(TrainControlUI.class, ui, "currentButton", keyA));
 
             javax.swing.JPopupMenu menu = Components.onTheEventThread(() ->
                 new LocomotiveSelectorContextMenu(ui.getLocSelector().getUI(), null, other));
@@ -160,12 +154,7 @@ public class testTheLocomotiveFeaturesHoldTheirWindow
 
             assertNotNull(assign, "the locomotive database offers no Assign to the active key A");
 
-            Components.onTheEventThread(() ->
-            {
-                assign.doClick(0);
-
-                return null;
-            });
+            Components.run(() -> assign.doClick(0));
 
             assertSame(Components.onTheEventThread(() -> ui.getButtonLocomotive(keyA)), other,
                 "Assign did not put the locomotive on the active key");

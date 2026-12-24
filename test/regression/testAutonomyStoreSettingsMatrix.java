@@ -19,7 +19,6 @@ import org.json.JSONObject;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomyBuilder;
 import org.traincontrol.automationui.AutonomyCompanionStore;
-import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.RailwayFold;
 import org.traincontrol.automationui.TileGraph.Direction;
 import org.traincontrol.automationui.TileGraph.RouteId;

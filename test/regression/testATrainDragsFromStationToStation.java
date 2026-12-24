@@ -2139,18 +2139,11 @@ public class testATrainDragsFromStationToStation
 
         final java.lang.reflect.Field box = Reflect.field(panel.getClass(), "showTrains");
 
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
-            try
-            {
-                ((javax.swing.JCheckBox) box.get(panel)).setSelected(true);
+            ((javax.swing.JCheckBox) box.get(panel)).setSelected(true);
 
-                AutonomyEditorPanel.of(editor).refresh();
-            }
-            catch (Exception failed)
-            {
-                throw new RuntimeException(failed);
-            }
+            AutonomyEditorPanel.of(editor).refresh();
         });
 
         Components.drain(8);
@@ -2371,24 +2364,17 @@ public class testATrainDragsFromStationToStation
     /** Scrolls the diagram away from its corner, shrinking the window first if everything fits. */
     private static void scrollTheDiagram() throws Exception
     {
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
-            try
-            {
-                java.lang.reflect.Field field = Reflect.field(LayoutEditor.class, "jScrollPane1");
+            java.lang.reflect.Field field = Reflect.field(LayoutEditor.class, "jScrollPane1");
 
-                javax.swing.JScrollPane pane = (javax.swing.JScrollPane) field.get(editor);
+            javax.swing.JScrollPane pane = (javax.swing.JScrollPane) field.get(editor);
 
-                javax.swing.JViewport view = pane.getViewport();
+            javax.swing.JViewport view = pane.getViewport();
 
-                view.setViewPosition(new Point(
-                    Math.max(0, view.getViewSize().width - view.getExtentSize().width),
-                    Math.max(0, view.getViewSize().height - view.getExtentSize().height)));
-            }
-            catch (Exception failed)
-            {
-                throw new RuntimeException(failed);
-            }
+            view.setViewPosition(new Point(
+                Math.max(0, view.getViewSize().width - view.getExtentSize().width),
+                Math.max(0, view.getViewSize().height - view.getExtentSize().height)));
         });
 
         Components.drain(8);

@@ -1338,17 +1338,7 @@ public class testAPendingTurnSurvivesTheRebuild
         Object captions = Reflect.get(TrainControlUI.class, ui, "captionVisibility");
         java.lang.reflect.Method ask = Reflect.method(captions.getClass(), "refreshCaptionVisibility");
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                ask.invoke(captions);
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
-        });
+        Components.run(() -> ask.invoke(captions));
 
         java.util.concurrent.atomic.AtomicBoolean busy =
             (java.util.concurrent.atomic.AtomicBoolean) Reflect.get(captions.getClass(), captions, "captionVisibilityInFlight");

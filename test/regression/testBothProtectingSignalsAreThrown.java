@@ -17,7 +17,6 @@ import org.traincontrol.base.Locomotive;
 import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.udp.CS2Message;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Reflect;
 import static support.Fixtures.underTurkish;
 

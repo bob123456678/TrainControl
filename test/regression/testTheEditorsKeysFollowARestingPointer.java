@@ -185,12 +185,11 @@ public class testTheEditorsKeysFollowARestingPointer
 
         restOn(square);
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             Reflect.call(LayoutEditor.class, editor, "refreshGrid");
             editor.dispatchEvent(new KeyEvent(editor, KeyEvent.KEY_PRESSED, 0L, 0, KeyEvent.VK_DELETE,
                 KeyEvent.CHAR_UNDEFINED));
-            return null;
         });
 
         Components.settle();
@@ -211,13 +210,9 @@ public class testTheEditorsKeysFollowARestingPointer
         TileKey square = inView(tile -> session.getStore().isStation(tile));
         TileKey other = inView(tile -> session.getStore().isStation(tile) && !tile.equals(square));
 
-        Components.onTheEventThread(() ->
-        {
-            Reflect.set(AutonomyEditorPanel.class, panel, "chosenFinding", other);
-            return null;
-        });
+        Components.run(() -> Reflect.set(AutonomyEditorPanel.class, panel, "chosenFinding", other));
 
-        Components.onTheEventThread(() -> { EditorWindow.pointAway(editor); return null; });
+        Components.run(() -> EditorWindow.pointAway(editor));
         redraw();
 
         assertEquals(settingsOpenedBy(KeyEvent.VK_O), other, "precondition: Control+O off the squares");
@@ -240,11 +235,7 @@ public class testTheEditorsKeysFollowARestingPointer
 
         restOn(square);
 
-        Components.onTheEventThread(() ->
-        {
-            Reflect.set(LayoutEditor.class, editor, "size", 45);
-            return null;
-        });
+        Components.run(() -> Reflect.set(LayoutEditor.class, editor, "size", 45));
 
         redraw();
 
@@ -307,7 +298,7 @@ public class testTheEditorsKeysFollowARestingPointer
 
         restOn(square);
 
-        Components.onTheEventThread(() -> { EditorWindow.pointAway(editor); return null; });
+        Components.run(() -> EditorWindow.pointAway(editor));
 
         scroll();
         press(KeyEvent.VK_DELETE, false);
@@ -357,7 +348,7 @@ public class testTheEditorsKeysFollowARestingPointer
 
         restOn(square);
 
-        Components.onTheEventThread(() -> { EditorWindow.pointAway(editor); return null; });
+        Components.run(() -> EditorWindow.pointAway(editor));
 
         redraw();
 
@@ -520,11 +511,10 @@ public class testTheEditorsKeysFollowARestingPointer
             "Control+V after a scroll pasted elsewhere");
         assertEquals(drawn().get(right(blank)), before.get(first), "Control+V after a scroll pasted something else");
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             Object ops = Reflect.get(LayoutEditor.class, editor, "selectionOps");
             Reflect.call(ops.getClass(), ops, "selectAll");
-            return null;
         });
 
         int all = editor.getSelection().size();
@@ -536,11 +526,10 @@ public class testTheEditorsKeysFollowARestingPointer
         // What each square wears, forgotten: drawing any outline fills it again
         Map<?, ?> worn = (Map<?, ?>) Reflect.get(LayoutEditor.class, editor, "borderState");
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             worn.clear();
             view.setViewPosition(new Point(view.getViewPosition().x + 2, view.getViewPosition().y));
-            return null;
         });
         Components.settle();
 
@@ -684,12 +673,11 @@ public class testTheEditorsKeysFollowARestingPointer
         assertNotEquals(editor.findComponentAt(resting).getParent(), grid().getContainer(), "precondition: the text's"
             + " picture is not under the pointer");
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             Point from = view.getViewPosition();
             view.setViewPosition(new Point(from.x + (from.x < 5 ? 5 : -5), from.y));
             assertNotEquals(view.getViewPosition(), from, "precondition: the page did not scroll");
-            return null;
         });
         Components.settle();
 
@@ -723,14 +711,13 @@ public class testTheEditorsKeysFollowARestingPointer
 
             LayoutLabel left = Components.onTheEventThread(() -> grid().getValueAt(square.getX(), square.getY()));
 
-            Components.onTheEventThread(() -> { EditorWindow.pointAway(editor); return null; });
+            Components.run(() -> EditorWindow.pointAway(editor));
 
             if ("a redraw".equals(how)) redraw();
             else if ("a scroll".equals(how)) scroll();
-            else Components.onTheEventThread(() ->
+            else Components.run(() ->
             {
                 editor.receiveExitEvent(new MouseEvent(left, MouseEvent.MOUSE_EXITED, 0L, 0, -5000, 0, 0, false), left);
-                return null;
             });
 
             Components.settle();
@@ -762,13 +749,13 @@ public class testTheEditorsKeysFollowARestingPointer
     {
         openTheTrackEditor();
         showTheTexts();
-        Components.onTheEventThread(() -> { editor.toggleAddresses(); return null; });
+        Components.run(() -> editor.toggleAddresses());
 
         try
         {
             for (int size : new int[] {30, 60})
             {
-                Components.onTheEventThread(() -> { Reflect.set(LayoutEditor.class, editor, "size", size); return null; });
+                Components.run(() -> Reflect.set(LayoutEditor.class, editor, "size", size));
                 redraw();
 
                 Set<TileKey> named = Components.onTheEventThread(this::namedAsAMoveDoes);
@@ -778,7 +765,7 @@ public class testTheEditorsKeysFollowARestingPointer
         }
         finally
         {
-            Components.onTheEventThread(() -> { editor.toggleAddresses(); return null; });
+            Components.run(() -> editor.toggleAddresses());
         }
     }
 
@@ -819,7 +806,7 @@ public class testTheEditorsKeysFollowARestingPointer
     /** Text Labels on, or no text is drawn over the squares. */
     private void showTheTexts()
     {
-        if (editor.getMarklinLayout().getEditHideText()) Components.onTheEventThread(() -> { editor.toggleText(); return null; });
+        if (editor.getMarklinLayout().getEditHideText()) Components.run(() -> editor.toggleText());
 
         Components.settle();
     }
@@ -866,10 +853,9 @@ public class testTheEditorsKeysFollowARestingPointer
 
     private void pick(TileKey... squares)
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             for (TileKey each : squares) editor.getSelection().toggle(each.getX(), each.getY());
-            return null;
         });
     }
 
@@ -880,9 +866,9 @@ public class testTheEditorsKeysFollowARestingPointer
 
         LayoutLabel pressed = Components.onTheEventThread(() -> grid().getValueAt(from.getX(), from.getY()));
 
-        Components.onTheEventThread(() -> { editor.beginDrag(button(pressed, MouseEvent.MOUSE_PRESSED, modifiers), pressed); return null; });
+        Components.run(() -> editor.beginDrag(button(pressed, MouseEvent.MOUSE_PRESSED, modifiers), pressed));
         restOn(to);
-        Components.onTheEventThread(() -> { editor.updateDrag(button(pressed, MouseEvent.MOUSE_DRAGGED, modifiers), pressed); return null; });
+        Components.run(() -> editor.updateDrag(button(pressed, MouseEvent.MOUSE_DRAGGED, modifiers), pressed));
         Components.settle();
 
         return pressed;
@@ -891,7 +877,7 @@ public class testTheEditorsKeysFollowARestingPointer
     /** The button let go of where the pointer rests: the release goes to the square pressed. */
     private void release(LayoutLabel pressed)
     {
-        Components.onTheEventThread(() -> { editor.endDrag(button(pressed, MouseEvent.MOUSE_RELEASED, 0), pressed); return null; });
+        Components.run(() -> editor.endDrag(button(pressed, MouseEvent.MOUSE_RELEASED, 0), pressed));
         Components.settle();
     }
 
@@ -949,7 +935,7 @@ public class testTheEditorsKeysFollowARestingPointer
     private void scrollBack()
     {
         restAt(new Point(1, 1));
-        Components.onTheEventThread(() -> { view.setViewPosition(new Point(0, 0)); return null; });
+        Components.run(() -> view.setViewPosition(new Point(0, 0)));
         Components.settle();
     }
 
@@ -996,7 +982,7 @@ public class testTheEditorsKeysFollowARestingPointer
     private void restAt(Point place)
     {
         resting = place;
-        Components.onTheEventThread(() -> { EditorWindow.pointAt(editor, place); return null; });
+        Components.run(() -> EditorWindow.pointAt(editor, place));
         Components.settle();
     }
 

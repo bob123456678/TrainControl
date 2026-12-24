@@ -24,7 +24,6 @@ import org.traincontrol.gui.autonomy.AutonomyLifecycle;
 import org.traincontrol.gui.autonomy.TailCrossedPrompt;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Display;
 import support.Menus;
 import support.Reflect;
@@ -1653,17 +1652,7 @@ public class testTheTailIsPickedOnTheDiagram
 
         final javax.swing.JPopupMenu[] menu = new javax.swing.JPopupMenu[1];
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                menu[0] = (javax.swing.JPopupMenu) make.newInstance(ui, square, square, options);
-            }
-            catch (ReflectiveOperationException failed)
-            {
-                throw new IllegalStateException(failed);
-            }
-        });
+        support.Components.run(() -> menu[0] = (javax.swing.JPopupMenu) make.newInstance(ui, square, square, options));
 
         return menu[0];
     }

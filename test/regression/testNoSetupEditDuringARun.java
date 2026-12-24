@@ -295,11 +295,9 @@ public class testNoSetupEditDuringARun
             assertEquals(support.SettingsWindow.tabShowing(), org.traincontrol.gui.locomotive.LocomotiveSettingsWindow.Tab.AUTONOMY.ordinal(),
                 "the diagram's Edit Locomotive did not open the Autonomy tab");
 
-            support.Components.onTheEventThread(() ->
+            support.Components.run(() ->
             {
                 support.SettingsWindow.part("autonomy.length", javax.swing.JSpinner.class).setValue(length + 1);
-
-                return null;
             });
 
             assertEquals(support.Components.onTheEventThread(support.SettingsWindow.part("settings.strip",
@@ -454,17 +452,7 @@ public class testNoSetupEditDuringARun
 
             final Object[] moved = new Object[1];
 
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    moved[0] = follow.invoke(ui, train.getName());
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+            Components.run(() -> moved[0] = follow.invoke(ui, train.getName()));
 
             assertEquals(moved[0], null, "a direction change followed while " + train.getName() + " was under way wrote its"
                 + " facing on " + moved[0] + " into the setup - no setup edit is made during a run (RLV12-C4)");
@@ -873,17 +861,7 @@ public class testNoSetupEditDuringARun
 
                 final javax.swing.JPopupMenu[] menu = new javax.swing.JPopupMenu[1];
 
-                SwingUtilities.invokeAndWait(() ->
-                {
-                    try
-                    {
-                        menu[0] = (javax.swing.JPopupMenu) make.newInstance(ui, null, here, options);
-                    }
-                    catch (ReflectiveOperationException e)
-                    {
-                        throw new IllegalStateException(e);
-                    }
-                });
+                Components.run(() -> menu[0] = (javax.swing.JPopupMenu) make.newInstance(ui, null, here, options));
 
                 javax.swing.JMenuItem found = firstDestination(menu[0]);
 
@@ -1364,17 +1342,7 @@ public class testNoSetupEditDuringARun
         final java.lang.reflect.Constructor<?> make = theStationMenusConstructor();
         final javax.swing.JPopupMenu[] menu = new javax.swing.JPopupMenu[1];
 
-        SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                menu[0] = (javax.swing.JPopupMenu) make.newInstance(ui, null, square, null);
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
-        });
+        Components.run(() -> menu[0] = (javax.swing.JPopupMenu) make.newInstance(ui, null, square, null));
 
         final javax.swing.JMenuItem edit = Menus.find(menu[0],
             I18n.f("autolayout.ui.menuEditLocomotive", at.getCurrentLocomotive().getName()));
@@ -3201,17 +3169,7 @@ public class testNoSetupEditDuringARun
 
             final TrainControlUI window = ui[0];
 
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    close.invoke(window, (Object) null);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new RuntimeException(e);
-                }
-            });
+            Components.run(() -> close.invoke(window, (Object) null));
 
             assertTrue(asked.contains(I18n.t("autolayout.ui.confirmExitAutonomyRunning")), "closing while trains run"
                 + " did not warn in its own words: asked " + asked);
@@ -3539,17 +3497,7 @@ public class testNoSetupEditDuringARun
 
             // SIMULATE TURNED OFF IN CODE, where the old question asked; the power on, which a simulation answers only
             // where it echoes
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    ui.getModel().getAutoLayout().setSimulate(false);
-                }
-                catch (Exception e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+            Components.run(() -> ui.getModel().getAutoLayout().setSimulate(false));
 
             org.traincontrol.marklin.MarklinControlStation.DEBUG_SIMULATE_PACKETS = true;
             ui.getModel().go();
@@ -3568,17 +3516,7 @@ public class testNoSetupEditDuringARun
                 final java.lang.reflect.Method press = Reflect.method(TrainControlUI.class, "startAutonomyActionPerformed",
                     java.awt.event.ActionEvent.class);
 
-                SwingUtilities.invokeAndWait(() ->
-                {
-                    try
-                    {
-                        press.invoke(ui, new Object[] {null});
-                    }
-                    catch (Exception e)
-                    {
-                        throw new IllegalStateException(e);
-                    }
-                });
+                Components.run(() -> press.invoke(ui, new Object[] {null}));
 
                 for (int turn = 0; turn < 6; turn++) SwingUtilities.invokeAndWait(() -> { });
 
@@ -3638,17 +3576,7 @@ public class testNoSetupEditDuringARun
 
             final java.lang.reflect.Method mount = Reflect.method(menus.getClass(), "mountDebugMenu");
 
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    mount.invoke(menus);
-                }
-                catch (Exception e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+            Components.run(() -> mount.invoke(menus));
 
             long until = System.currentTimeMillis() + 5000;
 
@@ -3750,17 +3678,7 @@ public class testNoSetupEditDuringARun
             final java.lang.reflect.Method press = Reflect.method(TrainControlUI.class,
                 "executeTimetableActionPerformed", java.awt.event.ActionEvent.class);
 
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    press.invoke(ui, new Object[] {null});
-                }
-                catch (Exception e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+            Components.run(() -> press.invoke(ui, new Object[] {null}));
 
             String said = I18n.f("autolayout.ui.errorTimetableStoppedBecause", 1, why);
 
@@ -3938,20 +3856,13 @@ public class testNoSetupEditDuringARun
     {
         final java.lang.reflect.Field menu = Reflect.field(TrainControlUI.class, "layoutMenu");
 
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
-            try
-            {
-                javax.swing.JMenu layout = (javax.swing.JMenu) menu.get(ui);
+            javax.swing.JMenu layout = (javax.swing.JMenu) menu.get(ui);
 
-                // OPENED, so the guard runs as it does for the operator
-                layout.setSelected(true);
-                layout.setSelected(false);
-            }
-            catch (IllegalAccessException e)
-            {
-                throw new IllegalStateException(e);
-            }
+            // OPENED, so the guard runs as it does for the operator
+            layout.setSelected(true);
+            layout.setSelected(false);
         });
 
         // The Central Station items' owner answers on the event thread, a beat later
@@ -4115,17 +4026,7 @@ public class testNoSetupEditDuringARun
             final java.lang.reflect.Method press = Reflect.method(TrainControlUI.class,
                 "executeTimetableActionPerformed", java.awt.event.ActionEvent.class);
 
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    press.invoke(ui, new Object[] {null});
-                }
-                catch (Exception e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+            Components.run(() -> press.invoke(ui, new Object[] {null}));
 
             // THE REFUSAL, shown by the press's posted task: its dialog pumps the event thread, so a flush behind it
             // returns while it is still up - waited for, and then the task's end
@@ -4253,17 +4154,7 @@ public class testNoSetupEditDuringARun
             final java.lang.reflect.Method press = Reflect.method(TrainControlUI.class,
                 "initializeLocalLayoutMenuItemActionPerformed", java.awt.event.ActionEvent.class);
 
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    press.invoke(ui, new Object[] {null});
-                }
-                catch (Exception e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+            Components.run(() -> press.invoke(ui, new Object[] {null}));
 
             // WHATEVER IT SHOWS, from a task it posts too: waited for, then flushed
             Settle.until(() -> !(asked.isEmpty() && choosers.isEmpty()), 5000);
@@ -4849,18 +4740,11 @@ public class testNoSetupEditDuringARun
             final java.lang.reflect.Method combine = Reflect.method(ui.layoutFileActions().getClass(), "combineLinkedPages",
                 org.traincontrol.gui.layout.DiagramEditing.class);
 
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
-                try
-                {
-                    combine.invoke(ui.layoutFileActions(), (Object) null);
+                combine.invoke(ui.layoutFileActions(), (Object) null);
 
-                    said[0] = gate.invoke(ui, true);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
+                said[0] = gate.invoke(ui, true);
             });
 
             assertEquals(said[0], refreshing, "a train could be sent while Combine Linked Pages wrote the combined page,"
@@ -5146,17 +5030,7 @@ public class testNoSetupEditDuringARun
             final Object tab = Reflect.get(TrainControlUI.class, ui, "autonomySettingsTab");
             final java.lang.reflect.Method rule = Reflect.method(tab.getClass(), "refreshRoutingLogicTooltip");
 
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    rule.invoke(tab);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+            Components.run(() -> rule.invoke(tab));
 
             assertEquals(MainWindow.control(ui, "algorithmType").getToolTipText(), edits, "the routing rule's tooltip, set again"
                 + " while it is greyed, stopped saying why");
@@ -5353,17 +5227,7 @@ public class testNoSetupEditDuringARun
             final java.lang.reflect.Method graceful =
                 Reflect.method(TrainControlUI.class, "gracefulStopActionPerformed", java.awt.event.ActionEvent.class);
 
-            SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    graceful.invoke(ui, new Object[] {null});
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+            Components.run(() -> graceful.invoke(ui, new Object[] {null}));
 
             final javax.swing.JComponent startButton = MainWindow.control(ui, "startAutonomy");
 

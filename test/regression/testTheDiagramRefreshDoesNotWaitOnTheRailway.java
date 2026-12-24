@@ -437,11 +437,7 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
         }
         finally
         {
-            Components.onTheEventThread(() ->
-            {
-                built.set(ui, session);
-                return null;
-            });
+            Components.run(() -> built.set(ui, session));
         }
     }
 
@@ -733,16 +729,9 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
 
         final java.lang.reflect.Method why = theWhyTool();
 
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
-            try
-            {
-                why.invoke(Reflect.get(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, panel, "whyAnswers"), occupied, drawn);
-            }
-            catch (Exception failed)
-            {
-                throw new RuntimeException(failed);
-            }
+            why.invoke(Reflect.get(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, panel, "whyAnswers"), occupied, drawn);
         });
 
         assertTrue(awaitWhy(panel), "the why answer never landed");

@@ -77,34 +77,27 @@ public class testTheOldAutonomyTabIsGone
         // puts the real value back.
         TrainControlUI.getPrefs().put(TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF, "");
 
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
-            try
+            // AS A WINDOW THAT STARTED THERE HAS IT: the form's placeholder in the Autonomy slot, and no menu built.
+            // Started on the sandbox, the real menu replaced the placeholder; this puts it back.
+            JMenuBar bar = (JMenuBar) MainWindow.part(ui, "mainMenuBar");
+            JMenu built = (JMenu) MainWindow.part(ui, "autonomyMenu");
+            JMenu placeholder = (JMenu) MainWindow.part(ui, "autonomyTopMenu");
+
+            if (built != null)
             {
-                // AS A WINDOW THAT STARTED THERE HAS IT: the form's placeholder in the Autonomy slot, and no menu built.
-                // Started on the sandbox, the real menu replaced the placeholder; this puts it back.
-                JMenuBar bar = (JMenuBar) MainWindow.part(ui, "mainMenuBar");
-                JMenu built = (JMenu) MainWindow.part(ui, "autonomyMenu");
-                JMenu placeholder = (JMenu) MainWindow.part(ui, "autonomyTopMenu");
+                int at = bar.getComponentIndex(built);
 
-                if (built != null)
-                {
-                    int at = bar.getComponentIndex(built);
+                bar.remove(built);
+                bar.add(placeholder, at);
 
-                    bar.remove(built);
-                    bar.add(placeholder, at);
-
-                    Reflect.set(TrainControlUI.class, ui, "autonomyMenu", null);
-                }
-
-                // What the switch does to the autonomy controls, and what the end of start-up asks of the slot.
-                ui.autonomyLifecycle().resetAutonomySession();
-                ui.refreshAutonomyAnchor();
+                Reflect.set(TrainControlUI.class, ui, "autonomyMenu", null);
             }
-            catch (ReflectiveOperationException e)
-            {
-                throw new RuntimeException(e);
-            }
+
+            // What the switch does to the autonomy controls, and what the end of start-up asks of the slot.
+            ui.autonomyLifecycle().resetAutonomySession();
+            ui.refreshAutonomyAnchor();
         });
 
         Components.drain(8);

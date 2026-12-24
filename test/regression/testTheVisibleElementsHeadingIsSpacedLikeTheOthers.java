@@ -18,7 +18,6 @@ import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Display;
 import support.Reflect;
 
@@ -808,26 +807,19 @@ public class testTheVisibleElementsHeadingIsSpacedLikeTheOthers
     {
         final StringBuilder out = new StringBuilder();
 
-        SwingUtilities.invokeAndWait(() ->
+        support.Components.run(() ->
         {
-            try
+            java.awt.Rectangle content = new java.awt.Rectangle(editor.getContentPane().getSize());
+
+            for (String name : new String[] {"saveButton", "cancelButton"})
             {
-                java.awt.Rectangle content = new java.awt.Rectangle(editor.getContentPane().getSize());
+                Component button = (Component) field(editor, name);
 
-                for (String name : new String[] {"saveButton", "cancelButton"})
-                {
-                    Component button = (Component) field(editor, name);
+                java.awt.Rectangle at = SwingUtilities.convertRectangle(button.getParent(), button.getBounds(),
+                    editor.getContentPane());
 
-                    java.awt.Rectangle at = SwingUtilities.convertRectangle(button.getParent(), button.getBounds(),
-                        editor.getContentPane());
-
-                    if (!content.contains(at)) out.append(name).append(' ').append(at).append(" outside the content ")
-                        .append(content).append("; ");
-                }
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new RuntimeException(e);
+                if (!content.contains(at)) out.append(name).append(' ').append(at).append(" outside the content ")
+                    .append(content).append("; ");
             }
         });
 
@@ -1163,40 +1155,33 @@ public class testTheVisibleElementsHeadingIsSpacedLikeTheOthers
         {
             for (int pass = 0; pass < 6; pass++) SwingUtilities.invokeAndWait(() -> { });
 
-            SwingUtilities.invokeAndWait(() ->
+            support.Components.run(() ->
             {
-                try
+                LayoutEditor editor = built;
+
+                // The words are the railway's and the language's; the window is asked about the longest there could be
+                if (autonomy) AutonomyEditorPanel.of(editor).getBanner().setText(A_STATUS_LONGER_THAN_ANY_LANGUAGES);
+
+                java.awt.GraphicsConfiguration screen = editor.getGraphicsConfiguration();
+
+                java.awt.Insets taskbar = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(screen);
+
+                floor[0] = editor.getMinimumSize().width;
+                floor[1] = editor.getMinimumSize().height;
+
+                heldDown[0] = floor[0] >= screen.getBounds().width - taskbar.left - taskbar.right
+                    || floor[1] >= screen.getBounds().height - taskbar.top - taskbar.bottom;
+
+                editor.setSize(editor.getMinimumSize());
+
+                editor.validate();
+
+                if (!((javax.swing.JButton) field(editor, "cancelButton")).isShowing())
                 {
-                    LayoutEditor editor = built;
-
-                    // The words are the railway's and the language's; the window is asked about the longest there could be
-                    if (autonomy) AutonomyEditorPanel.of(editor).getBanner().setText(A_STATUS_LONGER_THAN_ANY_LANGUAGES);
-
-                    java.awt.GraphicsConfiguration screen = editor.getGraphicsConfiguration();
-
-                    java.awt.Insets taskbar = java.awt.Toolkit.getDefaultToolkit().getScreenInsets(screen);
-
-                    floor[0] = editor.getMinimumSize().width;
-                    floor[1] = editor.getMinimumSize().height;
-
-                    heldDown[0] = floor[0] >= screen.getBounds().width - taskbar.left - taskbar.right
-                        || floor[1] >= screen.getBounds().height - taskbar.top - taskbar.bottom;
-
-                    editor.setSize(editor.getMinimumSize());
-
-                    editor.validate();
-
-                    if (!((javax.swing.JButton) field(editor, "cancelButton")).isShowing())
-                    {
-                        out.add("precondition: Cancel is not showing, so nothing is asked of the controls");
-                    }
-
-                    cutOff(editor.getRootPane(), out);
+                    out.add("precondition: Cancel is not showing, so nothing is asked of the controls");
                 }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new RuntimeException(e);
-                }
+
+                cutOff(editor.getRootPane(), out);
             });
         }
         finally
@@ -1261,38 +1246,31 @@ public class testTheVisibleElementsHeadingIsSpacedLikeTheOthers
         {
             for (int pass = 0; pass < 6; pass++) SwingUtilities.invokeAndWait(() -> { });
 
-            SwingUtilities.invokeAndWait(() ->
+            support.Components.run(() ->
             {
-                try
+                Container pane = (Container) field(built, "formPane");
+                JLabel heading = (JLabel) field(built, "toggleVisibility");
+                Point at = SwingUtilities.convertPoint(heading.getParent(), heading.getLocation(), pane);
+
+                java.util.List<javax.swing.JCheckBox> boxes = new java.util.ArrayList<>();
+
+                checkboxes(pane, pane, at.x, at.y + heading.getHeight(), boxes);
+
+                boxes.sort((a, b) -> Integer.compare(SwingUtilities.convertPoint(a.getParent(), a.getLocation(), pane).y,
+                    SwingUtilities.convertPoint(b.getParent(), b.getLocation(), pane).y));
+
+                for (int i = 1; i < boxes.size(); i++)
                 {
-                    Container pane = (Container) field(built, "formPane");
-                    JLabel heading = (JLabel) field(built, "toggleVisibility");
-                    Point at = SwingUtilities.convertPoint(heading.getParent(), heading.getLocation(), pane);
+                    javax.swing.JCheckBox above = boxes.get(i - 1);
+                    javax.swing.JCheckBox below = boxes.get(i);
 
-                    java.util.List<javax.swing.JCheckBox> boxes = new java.util.ArrayList<>();
+                    int gap = SwingUtilities.convertPoint(below.getParent(), below.getLocation(), pane).y
+                        - (SwingUtilities.convertPoint(above.getParent(), above.getLocation(), pane).y + above.getHeight());
 
-                    checkboxes(pane, pane, at.x, at.y + heading.getHeight(), boxes);
+                    // The column ends where the next control is far below it
+                    if (gap > 30) break;
 
-                    boxes.sort((a, b) -> Integer.compare(SwingUtilities.convertPoint(a.getParent(), a.getLocation(), pane).y,
-                        SwingUtilities.convertPoint(b.getParent(), b.getLocation(), pane).y));
-
-                    for (int i = 1; i < boxes.size(); i++)
-                    {
-                        javax.swing.JCheckBox above = boxes.get(i - 1);
-                        javax.swing.JCheckBox below = boxes.get(i);
-
-                        int gap = SwingUtilities.convertPoint(below.getParent(), below.getLocation(), pane).y
-                            - (SwingUtilities.convertPoint(above.getParent(), above.getLocation(), pane).y + above.getHeight());
-
-                        // The column ends where the next control is far below it
-                        if (gap > 30) break;
-
-                        out.add(above.getText() + " - " + below.getText() + ": " + gap);
-                    }
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new RuntimeException(e);
+                    out.add(above.getText() + " - " + below.getText() + ": " + gap);
                 }
             });
         }
@@ -1336,21 +1314,14 @@ public class testTheVisibleElementsHeadingIsSpacedLikeTheOthers
         {
             for (int pass = 0; pass < 6; pass++) SwingUtilities.invokeAndWait(() -> { });
 
-            SwingUtilities.invokeAndWait(() ->
+            support.Components.run(() ->
             {
-                try
-                {
-                    Container pane = (Container) field(built, "formPane");
+                Container pane = (Container) field(built, "formPane");
 
-                    JLabel size = (JLabel) field(built, "diagramSize");
+                JLabel size = (JLabel) field(built, "diagramSize");
 
-                    out[0] = size.isShowing() ? gapUnder(pane, size) : -1;
-                    out[1] = gapUnder(pane, (JLabel) field(built, "toggleVisibility"));
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new RuntimeException(e);
-                }
+                out[0] = size.isShowing() ? gapUnder(pane, size) : -1;
+                out[1] = gapUnder(pane, (JLabel) field(built, "toggleVisibility"));
             });
         }
         finally

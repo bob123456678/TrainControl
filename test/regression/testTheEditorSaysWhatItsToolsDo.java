@@ -628,18 +628,11 @@ public class testTheEditorSaysWhatItsToolsDo
     /** Fires the banner's fade timer as its linger would. */
     private static void fadeTheNotice(org.traincontrol.gui.autonomy.AutonomyBanner banner) throws Exception
     {
-        javax.swing.SwingUtilities.invokeAndWait(() ->
+        support.Components.run(() ->
         {
-            try
-            {
-                javax.swing.Timer clear = (javax.swing.Timer) Reflect.get(banner.getClass(), banner, "clear");
+            javax.swing.Timer clear = (javax.swing.Timer) Reflect.get(banner.getClass(), banner, "clear");
 
-                clear.getActionListeners()[0].actionPerformed(null);
-            }
-            catch (ReflectiveOperationException cannot)
-            {
-                throw new AssertionError(cannot);
-            }
+            clear.getActionListeners()[0].actionPerformed(null);
         });
     }
 
@@ -1276,15 +1269,6 @@ public class testTheEditorSaysWhatItsToolsDo
         {
             throw new IllegalStateException(cannot);
         }
-    }
-
-    /** The addresses of these signals, as the station's menu lists them in its guard items' labels. */
-    private static String addressesOf(AutonomyEditorPanel panel, java.util.List<TileKey> signals) throws Exception
-    {
-        java.lang.reflect.Method describe =
-            Reflect.method(AutonomyEditorPanel.class, "signalAddresses", java.util.List.class);
-
-        return (String) describe.invoke(panel, signals);
     }
 
     /** One of the panel's private one-square describers, as its sentences use them. */

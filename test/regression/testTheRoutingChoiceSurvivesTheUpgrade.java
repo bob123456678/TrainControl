@@ -729,21 +729,14 @@ public class testTheRoutingChoiceSurvivesTheUpgrade
                 }
             });
 
-            javax.swing.SwingUtilities.invokeAndWait(() ->
+            support.Components.run(() ->
             {
-                try
-                {
-                    flag.set(ui.autonomySettingsTab(), true);
-                    dropdown.setSelectedIndex(0);
-                    flag.set(ui.autonomySettingsTab(), false);
-                    flagSeen.clear();
+                flag.set(ui.autonomySettingsTab(), true);
+                dropdown.setSelectedIndex(0);
+                flag.set(ui.autonomySettingsTab(), false);
+                flagSeen.clear();
 
-                    Reflect.method(org.traincontrol.gui.TrainControlUI.class, "restoreRoutingLogicSelection").invoke(ui);
-                }
-                catch (ReflectiveOperationException x)
-                {
-                    throw new IllegalStateException(x);
-                }
+                Reflect.method(org.traincontrol.gui.TrainControlUI.class, "restoreRoutingLogicSelection").invoke(ui);
             });
 
             assertEquals(flagSeen, java.util.Arrays.asList(true), "the selection event was not delivered under the flag");

@@ -1,6 +1,5 @@
 package regression;
 
-import java.awt.Container;
 import java.io.File;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
@@ -109,7 +108,7 @@ public class testLocomotiveCsvImportDoor
     {
         final int[] gaps = new int[2];
 
-        press(ui, file, CANCEL, s -> s.answered, () -> support.Components.onTheEventThread(() ->
+        press(ui, file, CANCEL, s -> s.answered, () -> support.Components.run(() ->
         {
             List<javax.swing.JTextArea> sentence = support.Components.all(asking, javax.swing.JTextArea.class, a -> true);
             javax.swing.JLabel heading = support.Components.all(asking, javax.swing.JLabel.class,
@@ -128,8 +127,6 @@ public class testLocomotiveCsvImportDoor
                 gaps[0] = head.y - (text.y + text.height);
             }
             gaps[1] = grid.y - (head.y + head.height);
-
-            return null;
         }));
 
         return gaps;
@@ -179,29 +176,25 @@ public class testLocomotiveCsvImportDoor
 
         try
         {
-            support.Components.onTheEventThread(() ->
+            support.Components.run(() ->
             {
                 ui.setMinimumSize(new java.awt.Dimension(300, 300));
                 ui.setSize(width, was.height);
                 ui.setVisible(true);
-                return null;
             });
-            press(ui, file, CANCEL, s -> s.answered, () -> support.Components.onTheEventThread(() ->
+            press(ui, file, CANCEL, s -> s.answered, () -> support.Components.run(() ->
             {
                 shown[0] = SwingUtilities.getWindowAncestor(asking).getWidth();
                 shown[1] = ui.getWidth();
-
-                return null;
             }));
         }
         finally
         {
-            support.Components.onTheEventThread(() ->
+            support.Components.run(() ->
             {
                 ui.setMinimumSize(least);
                 ui.setVisible(false);
                 ui.setSize(was);
-                return null;
             });
         }
 
@@ -1444,11 +1437,7 @@ public class testLocomotiveCsvImportDoor
         javax.swing.AbstractButton b = name != null ? support.Components.named(asking, name,
             javax.swing.AbstractButton.class) : support.Components.withText(asking, text);
 
-        support.Components.onTheEventThread(() ->
-        {
-            b.doClick();
-            return null;
-        });
+        support.Components.run(() -> b.doClick());
     }
 
     /** What the question says of the new and the merged counts: a count of 0 is left out, and 1 reads in the singular. */

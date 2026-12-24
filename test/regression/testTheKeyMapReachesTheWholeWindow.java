@@ -49,13 +49,11 @@ public class testTheKeyMapReachesTheWholeWindow
 
         model = support.TestStation.simulated();
 
-        support.Components.onTheEventThread(() ->
+        support.Components.run(() ->
         {
             ui = new TrainControlUI();
             support.SandboxedWindow.wire(ui, model);
             ui.display();
-
-            return null;
         });
 
         Components.drain(5);
