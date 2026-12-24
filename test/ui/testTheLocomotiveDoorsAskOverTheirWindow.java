@@ -1,43 +1,43 @@
 package ui;
-
 import java.awt.Component;
-import java.awt.Window;
 import java.awt.event.InputEvent;
 import java.awt.event.KeyEvent;
-import java.lang.reflect.Field;
+import java.awt.Window;
 import java.util.ArrayList;
 import java.util.Collections;
+import java.util.function.Function;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.Function;
 import javax.swing.JButton;
+import javax.swing.JLabel;
 import javax.swing.JMenuItem;
 import javax.swing.JOptionPane;
 import javax.swing.JPopupMenu;
+import javax.swing.JTextPane;
 import javax.swing.UIManager;
-import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
+import static org.testng.Assert.*;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.base.RouteCommand;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.app.AboutPanel;
 import org.traincontrol.gui.layout.LayoutPopupWindow;
 import org.traincontrol.gui.locomotive.LocomotiveSelector;
 import org.traincontrol.gui.locomotive.LocomotiveSelectorItem;
 import org.traincontrol.gui.locomotive.LocomotiveSettingsWindow;
+import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.util.HandPointer;
-import org.traincontrol.gui.widgets.WrappingOptionPaneUI;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
 import support.Keys;
+import support.LayoutSandbox;
 import support.MainWindow;
 import support.Menus;
 import support.Mouse;
@@ -46,6 +46,7 @@ import support.Questions;
 import support.Railway;
 import support.Reflect;
 import support.SettingsWindow;
+import support.Teardown;
 
 /**
  * Multi-Unit from the locomotive database's menu, and the locomotive shortcuts pressed in the database or a page's own
@@ -67,7 +68,7 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
 
     private static TrainControlUI ui;
     private static MarklinControlStation model;
-    private static support.LayoutSandbox sandbox;
+    private static LayoutSandbox sandbox;
 
     @BeforeClass
     public static void setUpClass() throws Exception
@@ -107,7 +108,7 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
         }
         finally
         {
-            if (sandbox != null) sandbox.close();
+            Teardown.close(sandbox, model, ui);
         }
     }
 
@@ -119,7 +120,7 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
         {
             database.refreshLocSelectorList();
 
-            Reflect.call(TrainControlUI.class, ui, "showLocSelector", false);
+            MainWindow.call(ui, "showLocSelector", false);
         });
 
         assertTrue(Components.waitFor(() -> database.isShowing() && tile(ONE) != null && tile(TWO) != null, PATIENCE_MS),
@@ -147,19 +148,25 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
         Components.settle();
     }
 
+    private static void putOnTheActiveKey(String name)
+    {
+        Components.run(() -> ui.mapLocToCurrentButton(name));
+        Components.settle();
+    }
+
     private static LocomotiveSelectorItem tile(String name)
     {
         return Components.find(database, LocomotiveSelectorItem.class, item -> name.equals(item.getText()));
     }
 
     /** The main window's keyboard, which hears the shortcuts there. */
-    private static Component keyboard() throws Exception
+    private static Component keyboard()
     {
-        return (Component) Reflect.get(TrainControlUI.class, ui, "KeyboardTab");
+        return MainWindow.part(ui, "KeyboardTab");
     }
 
     /** Where a key goes in this window. */
-    private static Component whereKeysGo(Window window) throws Exception
+    private static Component whereKeysGo(Window window)
     {
         return window == ui ? keyboard() : window;
     }
@@ -172,7 +179,7 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
     private static final int[] LOCOMOTIVE_KEYS_TABS = {0, 0, 2, 3};
 
     /** Presses a shortcut in this window, posted so that a question it asks cannot hold this thread. */
-    private static void pressKey(Window window, int key) throws Exception
+    private static void pressKey(Window window, int key)
     {
         Keys.hear(whereKeysGo(window), key, CTRL);
     }
@@ -204,16 +211,19 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
         Mouse.choose(keyMenuItem(name));
     }
 
+    /** The key the window has chosen. */
+    private static JButton currentButton()
+    {
+        return MainWindow.part(ui, "currentButton");
+    }
+
     /** The active button's multi-unit entry, with its menu open. */
     private static JMenuItem keyMenuItem(String name) throws Exception
     {
-        Field current = Reflect.field(TrainControlUI.class, "currentButton");
-
-        Components.select((JButton) current.get(ui));
-
+        Components.select(currentButton());
         Components.settle();
 
-        JPopupMenu menu = Mouse.rightClick((JButton) current.get(ui), PATIENCE_MS);
+        JPopupMenu menu = Mouse.rightClick(currentButton(), PATIENCE_MS);
 
         assertNotNull(menu, "no menu opened");
 
@@ -240,17 +250,7 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
 
     private static Runnable key(Window window, int key)
     {
-        return () ->
-        {
-            try
-            {
-                pressKey(window, key);
-            }
-            catch (Exception e)
-            {
-                throw new IllegalStateException(e);
-            }
-        };
+        return () -> pressKey(window, key);
     }
 
     /** What a door says, in a plain message, over this window. */
@@ -266,23 +266,24 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
 
     // ---------------------------------------------------------------- Multi-Unit
 
-    /**
-     * Presses a locomotive shortcut in a window and returns the Locomotive Settings window it opened, on this tab and for
-     * this locomotive.
-     */
+    /** The Locomotive Settings window this door must have opened: for this locomotive, and on this tab. */
+    private static LocomotiveSettingsWindow theDoorOpened(String door, Locomotive loc, int tab) throws Exception
+    {
+        LocomotiveSettingsWindow opened = SettingsWindow.awaited();
+
+        assertNotNull(opened, door + " opened no Locomotive Settings window");
+        assertSame(Components.onTheEventThread(opened::getLocomotive), loc, door + " opened the window for another locomotive");
+        assertEquals(SettingsWindow.tabShowing(), tab, door + " opened the window on another tab");
+
+        return opened;
+    }
+
+    /** Presses a locomotive shortcut in a window; the window it opened. */
     private static LocomotiveSettingsWindow theKeyOpened(Window window, int key, Locomotive loc, int tab) throws Exception
     {
         pressKey(window, key);
 
-        LocomotiveSettingsWindow opened = SettingsWindow.awaited();
-
-        String name = "Control+" + KeyEvent.getKeyText(key);
-
-        assertNotNull(opened, name + " opened no Locomotive Settings window");
-        assertSame(Components.onTheEventThread(opened::getLocomotive), loc, name + " opened the window for another locomotive");
-        assertEquals(SettingsWindow.tabShowing(), tab, name + " opened the window on another tab");
-
-        return opened;
+        return theDoorOpened("Control+" + KeyEvent.getKeyText(key), loc, tab);
     }
 
     /**
@@ -307,13 +308,7 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
     /** The window the multi-unit door opened, on its Multi-Unit tab and for this locomotive. */
     private static LocomotiveSettingsWindow theWindowFor(Locomotive loc) throws Exception
     {
-        LocomotiveSettingsWindow window = SettingsWindow.awaited();
-
-        assertNotNull(window, "the door opened no Locomotive Settings window");
-        assertSame(Components.onTheEventThread(window::getLocomotive), loc, "the window is for another locomotive");
-        assertEquals(SettingsWindow.tabShowing(), 3, "the window did not open on the Multi-Unit tab");
-
-        return window;
+        return theDoorOpened("the multi-unit door", loc, 3);
     }
 
     /**
@@ -403,9 +398,7 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
 
         SettingsWindow.press(SettingsWindow.cancel());
 
-        Components.run(() -> ui.mapLocToCurrentButton(TWO));
-
-        Components.settle();
+        putOnTheActiveKey(TWO);
 
         try
         {
@@ -421,9 +414,7 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
         }
         finally
         {
-            Components.run(() -> ui.mapLocToCurrentButton(ONE));
-
-            Components.settle();
+            putOnTheActiveKey(ONE);
         }
     }
 
@@ -457,12 +448,7 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
     /** What a door must have opened: the window for the first locomotive on this tab, with the strip up and Save gray. */
     private static void assertOpenedLocked(String strip, int tab, String door) throws Exception
     {
-        LocomotiveSettingsWindow window = SettingsWindow.awaited();
-
-        assertNotNull(window, door + " opened no window");
-        assertSame(Components.onTheEventThread(window::getLocomotive), one, door + " opened the window for another locomotive");
-        assertEquals(SettingsWindow.tabShowing(), tab, door + " opened on another tab");
-
+        theDoorOpened(door, one, tab);
         SettingsWindow.assertLocked(door, strip);
     }
 
@@ -483,9 +469,9 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
     /** The window shows this sentence once. */
     private static void assertTheTabSays(LocomotiveSettingsWindow window, String sentence, String message)
     {
-        assertEquals(Components.all(window.getContentPane(), javax.swing.JLabel.class,
+        assertEquals(Components.all(window.getContentPane(), JLabel.class,
             label -> sentence.equals(label.getText())).size()
-            + Components.all(window.getContentPane(), javax.swing.JTextPane.class,
+            + Components.all(window.getContentPane(), JTextPane.class,
             note -> "settings.multiUnitNote".equals(note.getName()) && sentence.equals(note.getText())).size(), 1, message);
     }
 
@@ -804,14 +790,11 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
     @Test
     public void testDeleteAsksOverTheWindowItWasPressedIn() throws Exception
     {
-        String no = String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[1]);
-        String yes = String.valueOf(WrappingOptionPaneUI.YES_NO_OPTS[0]);
-
         for (Window window : new Window[] {page, database, ui})
         {
-            Questions.assertAsked(asked(message -> Answering.press(no), key(window, KeyEvent.VK_DELETE),
+            Questions.assertAsked(asked(message -> Answering.press(Questions.NO), key(window, KeyEvent.VK_DELETE),
                 "Control+Delete asked nothing"), window, I18n.t("layout.ui.dialogPleaseConfirm"),
-                I18n.f("ui.confirmDeleteFromDatabase", ONE), JOptionPane.PLAIN_MESSAGE, no, yes, no);
+                I18n.f("ui.confirmDeleteFromDatabase", ONE), JOptionPane.PLAIN_MESSAGE, Questions.NO, Questions.YES, Questions.NO);
         }
 
         assertNotNull(model.getLocByName(ONE), "No deleted it");
@@ -820,22 +803,18 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
 
         model.newMM2Locomotive(going, 73);
 
-        Components.run(() -> ui.mapLocToCurrentButton(going));
-
-        Components.settle();
+        putOnTheActiveKey(going);
 
         try
         {
-            assertSame(asked(message -> Answering.press(yes), key(page, KeyEvent.VK_DELETE),
+            assertSame(asked(message -> Answering.press(Questions.YES), key(page, KeyEvent.VK_DELETE),
                 "Control+Delete asked nothing").owner, page, "the question is not the page's");
 
             assertTrue(Components.waitFor(() -> model.getLocByName(going) == null, PATIENCE_MS), "Yes did not delete it");
         }
         finally
         {
-            Components.run(() -> ui.mapLocToCurrentButton(ONE));
-
-            Components.settle();
+            putOnTheActiveKey(ONE);
         }
     }
 
@@ -886,14 +865,14 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
 
             assertTrue(Components.waitFor(() -> database.isShowing(), PATIENCE_MS), "the database did not open");
             assertTrue(Components.onTheEventThread(() -> database.getClickToAssign().isSelected()), "it does not assign");
-            assertSame(Reflect.get(TrainControlUI.class, ui, "currentButton"), button, "the key was not selected");
+            assertSame(currentButton(), button, "the key was not selected");
         }
     }
 
     /** Change Locomotive... from the menu of this key, which is not the active one unless it says so. */
     private static JButton changeLocomotiveOn(int key) throws Exception
     {
-        JButton button = ((Map<Integer, JButton>) Reflect.get(TrainControlUI.class, ui, "buttonMapping")).get(key);
+        JButton button = MainWindow.key(ui, key);
 
         Components.select(button);
         Components.settle();
@@ -906,11 +885,10 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
     /** The key on the page shown that holds this locomotive. */
     private static int keyOf(String name) throws Exception
     {
-        for (Map.Entry<Integer, JButton> each
-            : ((Map<Integer, JButton>) Reflect.get(TrainControlUI.class, ui, "buttonMapping")).entrySet())
+        for (Map.Entry<Integer, JButton> each : MainWindow.<Map<Integer, JButton>>part(ui, "buttonMapping").entrySet())
         {
-            Locomotive on = Components.onTheEventThread(() -> ((Map<JButton, Locomotive>)
-                Reflect.call(TrainControlUI.class, ui, "currentLocMapping")).get(each.getValue()));
+            Locomotive on = Components.onTheEventThread(() ->
+                MainWindow.<Map<JButton, Locomotive>>call(ui, "currentLocMapping").get(each.getValue()));
 
             if (on != null && name.equals(on.getName())) return each.getKey();
         }
@@ -936,7 +914,7 @@ public class testTheLocomotiveDoorsAskOverTheirWindow
 
             for (String item : new String[] {"quickFindMenuItem", "syncFullLocStateMenuItem"})
             {
-                JMenuItem door = (JMenuItem) Reflect.get(TrainControlUI.class, ui, item);
+                JMenuItem door = MainWindow.part(ui, item);
 
                 assertSaidBy(() -> Components.press(door), ui, said);
             }
