@@ -338,9 +338,11 @@ public class testTheLocomotiveUsageStats
     }
 
     /**
-     * The filter keeps the rows containing what is typed, whatever its case, and typing nothing shows them all.
+     * The filter keeps the rows containing what is typed, whatever its case, after Refresh too (OB-653), and typing
+     * nothing shows them all.
      *
-     * MUTATION: drop the `(?i)` from `filterTable` in `LocomotiveStats`, and the capital letters match nothing.
+     * MUTATION: drop the `(?i)` from `filterTable` in `LocomotiveStats`, and the capital letters match nothing; or its
+     * call from `refresh`.
      */
     @Test
     public void testTheFilterNarrowsTheRows() throws Exception
@@ -362,6 +364,10 @@ public class testTheLocomotiveUsageStats
         type(filter, "stats b");
 
         assertEquals((int) Components.onTheEventThread(table::getRowCount), 1, "\"stats b\" did not narrow to bravo");
+
+        pressRefresh();
+
+        assertEquals((int) Components.onTheEventThread(table::getRowCount), 1, "Refresh showed the rows the filter hides");
 
         type(filter, "  ");
 

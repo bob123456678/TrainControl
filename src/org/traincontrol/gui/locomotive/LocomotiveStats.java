@@ -184,6 +184,7 @@ public class LocomotiveStats extends javax.swing.JPanel
 
                 this.statsTable.setModel(tableModel);
                 this.statsTable.setAutoCreateRowSorter(true);
+                filterTable();
                 
                 // Widen locomotive name column
                 TableColumn locCol = statsTable.getColumnModel().getColumn(0);
