@@ -44,7 +44,7 @@ TrainControl connects to a Central Station 2, 3, or 3 Plus over your network.  I
 * The lower right of the main window shows how quickly the Central Station answers.
 * You can search and filter the `Log` tab, and see on the accessory keyboard how often each accessory was switched.
 * In an emergency, `Force End Autonomy...` in the `Autonomy` menu stops every train and turns the track power off.  It records each moving train at the station it was heading to, so check where your trains are afterwards.
-* TrainControl is now also in Swedish.
+* TrainControl is now also in Swedish and Czech.
 
 See the [Changelog](#changelog) for everything else.
 
@@ -463,6 +463,7 @@ Tab icons provided by Freepik.
         - Interface
             - You can rearrange the pages of the locomotive keyboard: drag a page's tab, or right-click it and choose `Move Page Left` or `Move Page Right`.
             - Messages are shorter and clearer in every language.  Some options have new names: `Blacklist` and `Whitelist` are now `All except` and `Only`, `Unavailable while` is now `Closed while occupied`, and `Path Debugging` is now `Check Paths`.
+            - TrainControl is now available in Czech.
     - Bug Fixes
         - Autonomy
             - Fixed a bug where another train could be sent over a train's cars when that train had gone on to its next station, come through a station where trains may turn, been turned where it stands, or been placed by hand in autonomy.
@@ -557,6 +558,7 @@ Tab icons provided by Freepik.
             - Fixed a bug where `Save` and `Cancel` were cut off or hidden behind the taskbar when you opened a route on a small screen in the route editor.
             - Improved input validation on route IDs.
         - Track Diagram
+            - Fixed a bug where Czech and Polish letters in station names were shown as empty boxes on the track diagram.
             - Fixed a bug where a sensor could stay red when it was occupied and free again within a moment in the track diagram.
             - Fixed a bug where the page changed when you right-clicked a page link in the track diagram.
             - Fixed a bug where some squares stopped updating when a switch, signal, sensor or route changed while the page was opening in its own window in the track diagram.
