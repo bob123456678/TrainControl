@@ -4,7 +4,7 @@
 [![License: GPL v3](https://img.shields.io/badge/license-GPL%20v3-blue)](https://www.gnu.org/licenses/gpl-3.0)
 ![Java 8 or 21](https://img.shields.io/badge/Java-8%20%7C%2021-orange)
 
-**Run your Märklin (Marklin), Trix, or DCC model railroad from your computer, by hand or fully automatically.** TrainControl is a free, open-source program for Windows, macOS, and Linux. It works together with your Central Station 2, 3, or 3 Plus. If your existing controller is taking the fun out of running your trains, consider trying TrainControl!
+**Run your Märklin (Marklin), Trix, or DCC model railroad from your computer: easily run large layouts yourself, or let your trains run fully automatically.** TrainControl is a free, open-source program for Windows, macOS, and Linux. It works together with your Central Station 2, 3, or 3 Plus. If your existing controller is taking the fun out of running your trains, consider trying TrainControl!
 
 Available in 🇬🇧 English · 🇩🇪 Deutsch · 🇩🇰 Dansk · 🇵🇱 Polski · 🇫🇷 Français · 🇮🇹 Italiano · 🇪🇸 Español · 🇳🇱 Nederlands · 🇸🇪 Svenska
 
@@ -14,9 +14,9 @@ Available in 🇬🇧 English · 🇩🇪 Deutsch · 🇩🇰 Dansk · 🇵🇱 
 
 <a id="features"></a>**What you can do with it**
 
-* **Drive any locomotive from your keyboard.** Each letter key picks a locomotive, so you change trains with one press.
-* **Use what you already have.** Your locomotives, their pictures and your track diagram are read from the Central Station.
-* **See your whole layout on screen.** Click a switch, signal or route on the track diagram to change it.
+* **Easily run large layouts yourself.** Map each locomotive to a specific letter on the keyboard so you can instantly switch between them, and maintain dozens of presets.
+* **Automatically import your Central Station data.** Your locomotives, their pictures and your track diagram are ready to use.
+* **Control your whole layout from one place.** Click a switch, signal or route on the track diagram to change it.
 * **Let trains run by themselves.** They drive from station to station using the sensors in your track.
 * **Set up routes** that switch the track for you, or act when a train passes a sensor.
 * **Keep your Central Station.** It still runs the track. TrainControl is made for layouts with many locomotives, where changing trains or switching functions on the Central Station takes too many steps.
@@ -143,7 +143,7 @@ Still stuck? Write to [traincontrol@adamoest.com](mailto:traincontrol@adamoest.c
 
 ### Driving trains
 
-Put a locomotive on each letter key, then press the letter to drive it. One page holds 26 locomotives. You can have up to 50 pages, for 1,300 locomotives, and more than one computer can drive the same layout at once.
+Map each locomotive to a letter key, then press the letter to drive it. One page holds 26 locomotives. You can have up to 50 pages, for 1,300 locomotives, so you can keep a page for each era, yard or operating session. More than one computer can drive the same layout at once.
 
 ![TrainControl locomotive selector, used to assign a locomotive from the database to a keyboard button](assets/ui_sel_loc.png?raw=true)
 
