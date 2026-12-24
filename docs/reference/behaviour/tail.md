@@ -24,9 +24,9 @@ Part of the behavior reference: [`../behaviour.md`](../behaviour.md) is the inde
   - **The road is walked rail by rail, over the copies of each square the train drove** (OB-714): a station where trains may
     turn has a copy no rail leads on from. Where the road ends or the train turned, the fork rule goes on.
     `core.testATailFollowsTheRouteItCameIn.testTheTailRunsBackPastAStationWhereTrainsMayTurn`.
-  - **A train put down with its side and no road keeps under way what it covered at rest** (OB-715): the walk goes on from
-    the square it set out from as it did there, and a trip that fails leaves it the rails that walk was sure of, never one
-    picked at a fork. `core.testATailFollowsTheRouteItCameIn.testATrainPutDownKeepsTheTrackBehindItUnderWay`.
+  - **A train put down with its side and no road keeps under way what it covered at rest** (OB-715): the rails that walk was
+    sure of go in front of its road, never one picked at a fork; and at a fork past the first rail the squares every way in
+    shares are covered, the fork's own sensor among them, as right behind the platform (MT-477). `core.testATailFollowsTheRouteItCameIn.testATrainPutDownKeepsTheTrackBehindItUnderWay`.
   - **The road runs back over its trips** (OB-695): under way, arrived or failed, it is what the train drove on this trip
     and, in front, the whole road it came to the start along, back to a turn, after which its cars lie ahead, or to a place
     met twice, so it never grows past the railway. How far the cars reach is asked at each walk, so a length raised later
