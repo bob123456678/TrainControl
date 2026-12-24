@@ -311,7 +311,7 @@ public class testBusyDialogInteraction
 
     private void openAWindow() throws Exception
     {
-        ui = Components.onTheEventThread(TrainControlUI::new);
+        ui = Components.onTheEventThread(() -> new TrainControlUI());
         SandboxedWindow.wire(ui, model);
     }
 
