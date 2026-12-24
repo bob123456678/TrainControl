@@ -2,18 +2,37 @@ package ui;
 
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Point;
+import java.awt.event.InputEvent;
+import java.awt.event.MouseEvent;
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.HashSet;
+import java.util.List;
+import java.util.Set;
+import java.util.TreeSet;
+import java.util.prefs.Preferences;
+import javax.swing.JLabel;
+import javax.swing.JList;
+import javax.swing.JScrollPane;
 import javax.swing.SwingUtilities;
-import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertTrue;
+import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
-import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.LayoutDiagram;
+import org.traincontrol.base.LayoutDiagramComponent;
+import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
-import org.traincontrol.gui.TrainControlUI;
-import support.Reflect;
+import org.traincontrol.util.I18n;
+import org.traincontrol.util.Util;
+import support.AutonomyPanel;
+import support.Components;
+import support.EditorWindow;
+import support.FrozenEditor;
+import support.FrozenWindowTest;
 
 /**
  * The autonomy editor's Test a Path button sits right under the window's heading, with only the form's own gap between,
@@ -23,19 +42,28 @@ import support.Reflect;
  *
  * @author Adam
  */
-public class testTheToolsSitUnderTheHeading extends support.FrozenWindowTest
+public class testTheToolsSitUnderTheHeading extends FrozenWindowTest
 {
-    private static LayoutDiagram page;
-
     private static final String PAGE = "1 - Main";
+
+    /** The height of a row of the page list. */
+    private static final int ROW = 24;
+
+    private static LayoutDiagram page;
 
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        use(support.FrozenEditor.window("live-snapshot"),
-            "no autonomy configuration, so there is no autonomy editor to open");
+        use(FrozenEditor.window("live-snapshot"), "no autonomy configuration, so there is no autonomy editor to open");
 
         page = frozen.pageOrFail(PAGE);
+    }
+
+    @AfterMethod(alwaysRun = true)
+    public void closeTheEditor() throws Exception
+    {
+        FrozenEditor.dispose(editor);
+        editor = null;
     }
 
     /**
@@ -48,38 +76,42 @@ public class testTheToolsSitUnderTheHeading extends support.FrozenWindowTest
     @Test
     public void testTestAPathSitsRightUnderTheHeading() throws Exception
     {
-        editor = shown(null);
+        show(false);
 
-        final int[] palette = new int[2];
+        assertTrue(!EditorWindow.palette(editor).isEmpty(), "precondition: the ordinary editor's palette is empty");
 
-        SwingUtilities.invokeAndWait(() ->
-        {
-            palette[0] = formGap(editor);
-            palette[1] = below(editor, firstPiece(editor));
-        });
+        int paletteForm = belowTheHeading(EditorWindow.column(editor));
+        int palette = belowTheHeading(EditorWindow.palette(editor).get(0));
 
-        support.FrozenEditor.dispose(editor);
+        show(true);
 
-        editor = shown(session);
+        int form = belowTheHeading(EditorWindow.column(editor));
+        int testAPath = belowTheHeading(AutonomyPanel.part(AutonomyPanel.in(editor), "testButton"));
 
-        final int[] autonomy = new int[2];
+        System.out.println("Heading gaps: form " + form + " px, Test a Path " + testAPath + " px; ordinary editor: form "
+            + paletteForm + " px, first palette piece " + palette + " px");
 
-        SwingUtilities.invokeAndWait(() ->
-        {
-            autonomy[0] = formGap(editor);
-            autonomy[1] = below(editor, testButton(AutonomyEditorPanel.of(editor)));
-        });
-
-        System.out.println("Heading gaps: form " + autonomy[0] + " px, Test a Path " + autonomy[1]
-            + " px; ordinary editor: form " + palette[0] + " px, first palette piece " + palette[1] + " px");
-
-        assertTrue(autonomy[0] >= 0, "precondition: the column starts above the heading's bottom (" + autonomy[0]
+        assertTrue(form >= 0, "precondition: the column starts above the heading's bottom (" + form
             + " px), so the window is not laid out as the form lays it out");
 
-        assertTrue(autonomy[1] <= autonomy[0], "Test a Path sits " + autonomy[1] + " px under the autonomy editor's"
-            + " heading, more than the form's own " + autonomy[0] + " px gap (the ordinary editor's first palette piece"
-            + " sits " + palette[1] + " px under its heading).  Adam: *just remove the gap between the label and the"
-            + " \"test path\" \"why isn't it moving\" buttons in the autonomy editor.*");
+        assertTrue(testAPath <= form, "Test a Path sits " + testAPath + " px under the autonomy editor's heading, more than"
+            + " the form's own " + form + " px gap (the ordinary editor's first palette piece sits " + palette
+            + " px under its heading).  Adam: *just remove the gap between the label and the \"test path\" \"why isn't it"
+            + " moving\" buttons in the autonomy editor.*");
+    }
+
+    /** How far a component's top is below the bottom of the heading over the column. */
+    private static int belowTheHeading(Component c)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            Component heading = EditorWindow.columnHeading(editor);
+
+            assertTrue(c.isShowing(), "precondition: " + c.getClass().getSimpleName() + " is not on the screen");
+
+            return SwingUtilities.convertPoint(c.getParent(), c.getLocation(), heading.getParent()).y
+                - (heading.getY() + heading.getHeight());
+        });
     }
 
     /**
@@ -92,65 +124,53 @@ public class testTheToolsSitUnderTheHeading extends support.FrozenWindowTest
     @Test
     public void testPageSettingsSitUnderTheModeButtonsInAutonomySetupOnly() throws Exception
     {
-        final String heading = org.traincontrol.util.I18n.t("autosetup.ui.labelPageSettings");
+        show(false);
 
-        editor = shown(null);
+        assertTrue(pageSettingsHeadings().isEmpty(), "Layout mode shows a Page Settings heading");
 
-        SwingUtilities.invokeAndWait(() -> assertTrue(showingLabels(editor, heading).isEmpty(),
-            "Layout mode shows a Page Settings heading"));
+        show(true);
 
-        support.FrozenEditor.dispose(editor);
+        Component box = AutonomyPanel.in(editor).getExcludePage();
 
-        editor = shown(session);
+        assertTrue(box.isShowing(), "Autonomy Setup does not show Exclude Page");
 
-        final LayoutEditor autonomyEditor = editor;
+        assertTrue(SwingUtilities.isDescendingFrom(box, EditorWindow.sidebar(editor)),
+            "Exclude Page is not in the side strip with the mode buttons");
 
-        SwingUtilities.invokeAndWait(() ->
-        {
-            Component box = AutonomyEditorPanel.of(autonomyEditor).getExcludePage();
-            Component sidebar = field(autonomyEditor, LayoutEditor.class, "sidebar");
-            Component modeButton = field(autonomyEditor, LayoutEditor.class, "autonomyModeButton");
+        List<JLabel> headings = pageSettingsHeadings();
 
-            assertTrue(box.isShowing(), "Autonomy Setup does not show Exclude Page");
+        assertTrue(headings.size() == 1, "Autonomy Setup shows " + headings.size() + " Page Settings headings, not one");
 
-            assertTrue(SwingUtilities.isDescendingFrom(box, (Container) sidebar),
-                "Exclude Page is not in the side strip with the mode buttons");
+        int buttonBottom = bottom(EditorWindow.modeButton(editor, true));
 
-            java.util.List<Component> labels = showingLabels(autonomyEditor, heading);
+        assertTrue(top(headings.get(0)) >= buttonBottom, "the Page Settings heading (top " + top(headings.get(0))
+            + ") is not below the Autonomy Setup button (bottom " + buttonBottom + ")");
 
-            assertTrue(labels.size() == 1, "Autonomy Setup shows " + labels.size() + " Page Settings headings, not one");
-
-            int buttonBottom = top(modeButton) + modeButton.getHeight();
-            int headingTop = top(labels.get(0));
-            int headingBottom = headingTop + labels.get(0).getHeight();
-
-            assertTrue(headingTop >= buttonBottom, "the Page Settings heading (top " + headingTop
-                + ") is not below the Autonomy Setup button (bottom " + buttonBottom + ")");
-
-            assertTrue(top(box) >= headingBottom, "Exclude Page (top " + top(box)
-                + ") is not below its heading (bottom " + headingBottom + ")");
-        });
+        assertTrue(top(box) >= bottom(headings.get(0)), "Exclude Page (top " + top(box)
+            + ") is not below its heading (bottom " + bottom(headings.get(0)) + ")");
 
         // Back to Layout by its own button: the setup is unchanged, so nothing is asked.
-        final javax.swing.AbstractButton toLayout = field(editor, LayoutEditor.class, "trackModeButton");
+        switchTo(false);
 
-        SwingUtilities.invokeLater(() -> toLayout.doClick());
+        assertTrue(pageSettingsHeadings().isEmpty(), "Page Settings still shows after switching to Layout");
+    }
 
-        for (long end = System.currentTimeMillis() + 15000; editor.isAutonomyMode() && System.currentTimeMillis() < end; )
-        {
-            Thread.sleep(50);
-        }
+    private static List<JLabel> pageSettingsHeadings()
+    {
+        String heading = I18n.t("autosetup.ui.labelPageSettings");
 
-        SwingUtilities.invokeAndWait(() -> { });
+        return Components.all(editor, JLabel.class, label -> label.isShowing() && heading.equals(label.getText()));
+    }
 
-        assertTrue(!editor.isAutonomyMode(), "precondition: the Layout button did not leave Autonomy Setup in 15 s");
+    /** A component's top, in screen pixels, so two in different panels compare. */
+    private static int top(Component c)
+    {
+        return Components.onTheEventThread(() -> c.getLocationOnScreen().y);
+    }
 
-        SwingUtilities.invokeAndWait(() -> assertTrue(showingLabels(autonomyEditor, heading).isEmpty(),
-            "Page Settings still shows after switching to Layout"));
-
-        support.FrozenEditor.dispose(editor);
-
-        editor = null;
+    private static int bottom(Component c)
+    {
+        return top(c) + c.getHeight();
     }
 
     /**
@@ -162,17 +182,17 @@ public class testTheToolsSitUnderTheHeading extends support.FrozenWindowTest
     @Test
     public void testThePageListKeepsItsHeightAcrossModes() throws Exception
     {
-        editor = shown(null);
+        show(false);
 
-        final int[] track = bounds(editor);
+        int[] track = topAndHeightOfThePageList();
 
-        switchTo(editor, "autonomyModeButton", true);
+        switchTo(true);
 
-        final int[] autonomy = bounds(editor);
+        int[] autonomy = topAndHeightOfThePageList();
 
-        switchTo(editor, "trackModeButton", false);
+        switchTo(false);
 
-        final int[] back = bounds(editor);
+        int[] back = topAndHeightOfThePageList();
 
         System.out.println("Page list (top, height): track diagram " + track[0] + ", " + track[1] + "; Autonomy Setup "
             + autonomy[0] + ", " + autonomy[1] + "; track diagram again " + back[0] + ", " + back[1]);
@@ -182,10 +202,24 @@ public class testTheToolsSitUnderTheHeading extends support.FrozenWindowTest
 
         assertTrue(autonomy[0] == track[0] && back[0] == track[0], "the page list moves between modes: top at "
             + track[0] + ", " + autonomy[0] + ", " + back[0]);
+    }
 
-        support.FrozenEditor.dispose(editor);
+    /** The top in the window and the height of the page list's showing part (its scroll pane's viewport), laid out. */
+    private static int[] topAndHeightOfThePageList()
+    {
+        return Components.onTheEventThread(() ->
+        {
+            editor.validate();
 
-        editor = null;
+            Component list = EditorWindow.pageList(editor);
+
+            assertTrue(list.isShowing(), "precondition: the page list is not on the screen");
+
+            Component viewport = list.getParent();
+
+            return new int[] {SwingUtilities.convertPoint(viewport.getParent(), viewport.getLocation(),
+                editor.getContentPane()).y, viewport.getHeight()};
+        });
     }
 
     /**
@@ -198,38 +232,31 @@ public class testTheToolsSitUnderTheHeading extends support.FrozenWindowTest
     @Test
     public void testOnePageStillShowsEmptyRows() throws Exception
     {
-        editor = shown(null);
+        show(false);
 
-        final LayoutEditor on = editor;
+        JScrollPane scroll = aPageListOf(Collections.singletonList(PAGE));
+        int rows = LayoutEditor.SIDEBAR_ROWS_AT_LEAST * ROW;
 
-        support.Components.run(() ->
+        assertEquals(scroll.getPreferredSize().height, rows, "the one-page list's height");
+        assertEquals(scroll.getViewport().getView().getHeight(), scroll.getViewport().getHeight(),
+            "the list does not fill its rows");
+        assertEquals(EditorWindow.pageRowAt(editor, new Point(10, ROW / 2)), 0, "the page's own row");
+        assertEquals(EditorWindow.pageRowAt(editor, new Point(10, rows - ROW / 2)), -1, "an empty row names a page");
+    }
+
+    /** The page list the editor would show for these pages, at the size it asks for. */
+    private static JScrollPane aPageListOf(List<String> pages)
+    {
+        JScrollPane scroll = EditorWindow.pageListOf(editor, pages);
+
+        Components.run(() ->
         {
-            java.lang.reflect.Method build = LayoutEditor.class.getDeclaredMethod("buildPageControl", java.util.List.class);
-            java.lang.reflect.Method wrap = LayoutEditor.class.getDeclaredMethod("scrollable", javax.swing.JComponent.class);
-            java.lang.reflect.Method rowAt = LayoutEditor.class.getDeclaredMethod("pageRowAt", java.awt.Point.class);
-
-            build.setAccessible(true);
-            wrap.setAccessible(true);
-            rowAt.setAccessible(true);
-
-            javax.swing.JList<?> list = (javax.swing.JList<?>) build.invoke(on, java.util.Collections.singletonList(PAGE));
-            javax.swing.JScrollPane scroll = (javax.swing.JScrollPane) wrap.invoke(on, list);
-
             scroll.setSize(scroll.getPreferredSize());
             scroll.doLayout();
             scroll.getViewport().doLayout();
-
-            int rows = LayoutEditor.SIDEBAR_ROWS_AT_LEAST * 24;
-
-            assertEquals(scroll.getPreferredSize().height, rows, "the one-page list's height");
-            assertEquals(list.getHeight(), scroll.getViewport().getHeight(), "the list does not fill its rows");
-            assertEquals(rowAt.invoke(on, new java.awt.Point(10, 12)), 0, "the page's own row");
-            assertEquals(rowAt.invoke(on, new java.awt.Point(10, rows - 12)), -1, "an empty row names a page");
         });
 
-        support.FrozenEditor.dispose(editor);
-
-        editor = null;
+        return scroll;
     }
 
     /**
@@ -242,95 +269,66 @@ public class testTheToolsSitUnderTheHeading extends support.FrozenWindowTest
     @Test
     public void testAPressInAnEmptyRowSelectsNoPage() throws Exception
     {
-        for (AutonomySession mode : new AutonomySession[] { null, session })
+        for (boolean autonomy : new boolean[] {false, true})
         {
-            final String where = mode == null ? "the track diagram" : "Autonomy Setup";
+            String where = autonomy ? "Autonomy Setup" : "the track diagram";
 
-            editor = shown(mode);
+            show(autonomy);
 
-            final LayoutEditor on = editor;
-            final javax.swing.JList<?> list = field(on, LayoutEditor.class, "pageList");
+            JList<?> list = EditorWindow.pageList(editor);
+            int below = middleOfRow(list.getModel().getSize());
 
-            SwingUtilities.invokeAndWait(() ->
-            {
-                int below = list.getModel().getSize() * 24 + 12;
+            assertTrue(below < list.getHeight(), "precondition: " + where + "'s page list has no empty row");
 
-                assertTrue(below < list.getHeight(), "precondition: " + where + "'s page list has no empty row");
+            press(list, below);
+            Components.run(() -> list.dispatchEvent(on(list, MouseEvent.MOUSE_CLICKED, 0, below)));
+            Components.settle();
 
-                press(list, below, true);
-            });
-
-            support.Components.settle();
-
-            SwingUtilities.invokeAndWait(() ->
-            {
-                assertEquals(list.getSelectedValue(), PAGE, "a press in " + where + "'s empty rows selected another page");
-                assertEquals(((LayoutDiagram) field(on, LayoutEditor.class, "layout")).getName(), PAGE,
-                    "a press in " + where + "'s empty rows left the page");
-            });
-
-            support.FrozenEditor.dispose(editor);
-
-            editor = null;
+            assertEquals(list.getSelectedValue(), PAGE, "a press in " + where + "'s empty rows selected another page");
+            assertEquals(editor.getMarklinLayout().getName(), PAGE, "a press in " + where + "'s empty rows left the page");
         }
 
-        editor = shown(null);
+        List<String> pages = new ArrayList<>();
 
-        final LayoutEditor on = editor;
+        for (int at = 1; at <= 40; at++) pages.add(at + " - Page");
 
-        support.Components.run(() ->
-        {
-            java.lang.reflect.Method build = LayoutEditor.class.getDeclaredMethod("buildPageControl", java.util.List.class);
-            java.lang.reflect.Method wrap = LayoutEditor.class.getDeclaredMethod("scrollable", javax.swing.JComponent.class);
+        show(false);
 
-            build.setAccessible(true);
-            wrap.setAccessible(true);
+        JScrollPane scroll = aPageListOf(pages);
+        JList<?> list = (JList<?>) scroll.getViewport().getView();
 
-            java.util.List<String> pages = new java.util.ArrayList<>();
+        Components.run(() -> list.scrollRectToVisible(list.getCellBounds(39, 39)));
 
-            for (int at = 1; at <= 40; at++) pages.add(at + " - Page");
+        assertTrue(scroll.getViewport().getViewPosition().y > 0, "precondition: the long list did not scroll");
 
-            javax.swing.JList<?> list = (javax.swing.JList<?>) build.invoke(on, pages);
-            javax.swing.JScrollPane scroll = (javax.swing.JScrollPane) wrap.invoke(on, list);
+        // Not clicked: a click would switch to a page the editor does not have
+        press(list, middleOfRow(39));
 
-            scroll.setSize(scroll.getPreferredSize());
-            scroll.doLayout();
-            scroll.getViewport().doLayout();
+        assertEquals(list.getSelectedIndex(), 39, "a press on the scrolled list's last row did not select it");
 
-            list.scrollRectToVisible(list.getCellBounds(39, 39));
+        press(list, middleOfRow(30));
 
-            assertTrue(scroll.getViewport().getViewPosition().y > 0, "precondition: the long list did not scroll");
-
-            // Not clicked: a click would switch to a page the editor does not have
-            press(list, 39 * 24 + 12, false);
-
-            assertEquals(list.getSelectedIndex(), 39, "a press on the scrolled list's last row did not select it");
-
-            press(list, 30 * 24 + 12, false);
-
-            assertEquals(list.getSelectedIndex(), 30, "a press on a scrolled list's row did not select it");
-        });
-
-        support.FrozenEditor.dispose(editor);
-
-        editor = null;
+        assertEquals(list.getSelectedIndex(), 30, "a press on a scrolled list's row did not select it");
     }
 
-    /** A left press and release at this height in the list, and the click when asked, as the pointer delivers them. */
-    private static void press(javax.swing.JList<?> list, int y, boolean click)
+    private static int middleOfRow(int row)
     {
-        long when = System.currentTimeMillis();
+        return row * ROW + ROW / 2;
+    }
 
-        list.dispatchEvent(new java.awt.event.MouseEvent(list, java.awt.event.MouseEvent.MOUSE_PRESSED, when,
-            java.awt.event.InputEvent.BUTTON1_DOWN_MASK, 20, y, 1, false, java.awt.event.MouseEvent.BUTTON1));
-        list.dispatchEvent(new java.awt.event.MouseEvent(list, java.awt.event.MouseEvent.MOUSE_RELEASED, when, 0, 20, y, 1,
-            false, java.awt.event.MouseEvent.BUTTON1));
-
-        if (click)
+    /** A left press and release at this height in the list, as the pointer delivers them. */
+    private static void press(JList<?> list, int y)
+    {
+        Components.run(() ->
         {
-            list.dispatchEvent(new java.awt.event.MouseEvent(list, java.awt.event.MouseEvent.MOUSE_CLICKED, when, 0, 20, y,
-                1, false, java.awt.event.MouseEvent.BUTTON1));
-        }
+            list.dispatchEvent(on(list, MouseEvent.MOUSE_PRESSED, InputEvent.BUTTON1_DOWN_MASK, y));
+            list.dispatchEvent(on(list, MouseEvent.MOUSE_RELEASED, 0, y));
+        });
+    }
+
+    private static MouseEvent on(JList<?> list, int id, int modifiers, int y)
+    {
+        return new MouseEvent(list, id, System.currentTimeMillis(), modifiers, 20, y, 1, false, MouseEvent.BUTTON1);
     }
 
     /**
@@ -342,38 +340,30 @@ public class testTheToolsSitUnderTheHeading extends support.FrozenWindowTest
     @Test
     public void testAShortStripKeepsExcludePageInside() throws Exception
     {
-        editor = shown(session);
+        show(true);
 
-        final LayoutEditor on = editor;
+        Container sidebar = EditorWindow.sidebar(editor);
+        Component box = AutonomyPanel.in(editor).getExcludePage();
+        int rows = EditorWindow.pageList(editor).getPreferredSize().height;
 
-        SwingUtilities.invokeAndWait(() ->
+        assertTrue(rows > 4 * ROW, "precondition: the page list has only " + rows + " px of rows, too few to give any up");
+
+        // Every part at its full height, less all but three of the list's rows.
+        int height = Components.onTheEventThread(() -> sidebar.getLayout().preferredLayoutSize(sidebar).height)
+            - (rows - 3 * ROW);
+
+        int bottom = Components.onTheEventThread(() ->
         {
-            javax.swing.JComponent sidebar = field(on, LayoutEditor.class, "sidebar");
-            Component list = field(on, LayoutEditor.class, "pageList");
-            Component box = AutonomyEditorPanel.of(on).getExcludePage();
-
-            int rows = list.getPreferredSize().height;
-
-            assertTrue(rows > 4 * 24, "precondition: the page list has only " + rows + " px of rows, too few to give any up");
-
-            // Every part at its full height, less all but three of the list's rows.
-            int height = sidebar.getLayout().preferredLayoutSize(sidebar).height - (rows - 3 * 24);
-
             sidebar.setSize(sidebar.getWidth(), height);
             sidebar.doLayout();
 
-            int bottom = SwingUtilities.convertPoint(box.getParent(), 0, box.getY() + box.getHeight(), sidebar).y;
-            int inside = height - sidebar.getInsets().bottom;
-
-            on.getContentPane().revalidate();
-
-            assertTrue(bottom <= inside, "in a " + height + " px strip, Exclude Page ends at " + bottom
-                + " px, below the strip's " + inside + " px");
+            return SwingUtilities.convertPoint(box.getParent(), 0, box.getY() + box.getHeight(), sidebar).y;
         });
 
-        support.FrozenEditor.dispose(editor);
+        int inside = height - sidebar.getInsets().bottom;
 
-        editor = null;
+        assertTrue(bottom <= inside, "in a " + height + " px strip, Exclude Page ends at " + bottom
+            + " px, below the strip's " + inside + " px");
     }
 
     /**
@@ -382,23 +372,23 @@ public class testTheToolsSitUnderTheHeading extends support.FrozenWindowTest
      * editor in Autonomy Setup: the probe looks between every event.  Captions are set to Hide for the claim, so any
      * writing on the diagram is the page's own.
      *
-     * MUTATION: drop `takeTheSetupsTextLabels` from `arriveAt` (the switch) or from `setAutonomyMode` (the opening),
-     * and this fails.
+     * MUTATION: in `setAutonomyMode`, drop `takeTheSetupsTextLabels` and post `applyRememberedCaptionMode` to a later
+     * event, and this fails; either one alone keeps the text away.
      */
     @Test
     public void testAutonomySetupNeverFlashesTheTextLabels() throws Exception
     {
-        java.util.prefs.Preferences prefs = org.traincontrol.util.Util.preferencesFor(TrainControlUI.class);
+        Preferences prefs = Util.preferencesFor(TrainControlUI.class);
 
-        final String captionKey = "autonomyEditorCaptionMode";
-        final String textKey = "autonomyEditorTextLabels";
+        String captionKey = "autonomyEditorCaptionMode";
+        String textKey = "autonomyEditorTextLabels";
 
-        final String captionWas = prefs.get(captionKey, null);
-        final String textWas = prefs.get(textKey, null);
+        String captionWas = prefs.get(captionKey, null);
+        String textWas = prefs.get(textKey, null);
 
-        final java.util.Set<String> own = new java.util.HashSet<>();
+        Set<String> own = new HashSet<>();
 
-        for (org.traincontrol.base.LayoutDiagramComponent c : page.getAll())
+        for (LayoutDiagramComponent c : page.getAll())
         {
             if (c != null && c.getLabel() != null && !c.getLabel().trim().isEmpty()) own.add(c.getLabel());
         }
@@ -410,226 +400,93 @@ public class testTheToolsSitUnderTheHeading extends support.FrozenWindowTest
             prefs.putInt(captionKey, AutonomyEditorPanel.CAPTIONS_NONE);
             prefs.putBoolean(textKey, false);
 
-            editor = shown(null);
+            show(false);
 
-            final LayoutEditor on = editor;
+            Components.press(EditorWindow.modeButton(editor, true));
 
-            final java.util.List<String> seen = new java.util.ArrayList<>();
+            Set<String> seen = textShownBetweenEvents(own, 3000);
 
-            final javax.swing.AbstractButton b = field(on, LayoutEditor.class, "autonomyModeButton");
-
-            SwingUtilities.invokeLater(() -> b.doClick());
-
-            // Probes queued back to back, so one runs between each event the switch posts.
-            for (long end = System.currentTimeMillis() + 15000; System.currentTimeMillis() < end; )
-            {
-                SwingUtilities.invokeAndWait(() ->
-                {
-                    if (on.isAutonomyMode()) seen.addAll(showingText(field(on, LayoutEditor.class, "ExtLayoutPanel"),
-                        own));
-                });
-
-                if (on.isAutonomyMode() && System.currentTimeMillis() > end - 12000) break;
-            }
-
-            assertTrue(on.isAutonomyMode(), "precondition: the Autonomy Setup button did not switch mode in 15 s");
+            assertTrue(editor.isAutonomyMode(), "precondition: the Autonomy Setup button did not switch mode in 15 s");
 
             assertTrue(seen.isEmpty(), "Autonomy Setup, with Text Labels off, showed the page's own text on the way in: "
-                + new java.util.TreeSet<>(seen));
+                + seen);
 
-            support.FrozenEditor.dispose(editor);
-
-            editor = null;
+            closeTheEditor();
 
             // Opened straight into the setup over a page whose text the track diagram last showed.
             page.setEditHideText(false);
 
             editor = frozen.render(page, true);
-
-            for (long end = System.currentTimeMillis() + 3000; System.currentTimeMillis() < end; )
-            {
-                SwingUtilities.invokeAndWait(() -> seen.addAll(showingText(field(editor, LayoutEditor.class,
-                    "ExtLayoutPanel"), own)));
-            }
+            seen = textShownBetweenEvents(own, 3000);
 
             assertTrue(editor.isShowing(), "precondition: the editor opened in Autonomy Setup did not show in 3 s");
 
             assertTrue(seen.isEmpty(), "Autonomy Setup, opened with Text Labels off, showed the page's own text first: "
-                + new java.util.TreeSet<>(seen));
-
-            support.FrozenEditor.dispose(editor);
-
-            editor = null;
+                + seen);
         }
         finally
         {
-            if (captionWas == null) prefs.remove(captionKey); else prefs.put(captionKey, captionWas);
-            if (textWas == null) prefs.remove(textKey); else prefs.put(textKey, textWas);
+            putBack(prefs, captionKey, captionWas);
+            putBack(prefs, textKey, textWas);
         }
     }
 
-    /** The texts among `own` that a label in the panel shows on the screen. */
-    private static java.util.List<String> showingText(Container in, java.util.Set<String> own)
+    private static void putBack(Preferences prefs, String key, String was)
     {
-        java.util.List<String> out = new java.util.ArrayList<>();
+        if (was == null) prefs.remove(key);
+        else prefs.put(key, was);
+    }
 
-        for (Component c : in.getComponents())
+    /**
+     * The texts among `own` that a label around the page shows in Autonomy Setup, looked for this long at least and until
+     * the editor is in that mode, 15 s at most.  The looks are queued back to back and nothing sleeps between them, so
+     * one runs between each event a switch posts.
+     */
+    private static Set<String> textShownBetweenEvents(Set<String> own, long millis)
+    {
+        Set<String> seen = new TreeSet<>();
+        long from = System.currentTimeMillis();
+
+        while (System.currentTimeMillis() < from + millis
+            || !editor.isAutonomyMode() && System.currentTimeMillis() < from + 15000)
         {
-            if (c instanceof javax.swing.JLabel && c.isShowing() && own.contains(((javax.swing.JLabel) c).getText()))
+            Components.run(() ->
             {
-                out.add(((javax.swing.JLabel) c).getText());
-            }
+                if (!editor.isAutonomyMode()) return;
 
-            if (c instanceof Container) out.addAll(showingText((Container) c, own));
+                for (JLabel label : Components.all(EditorWindow.surround(editor), JLabel.class,
+                    label -> label.isShowing() && own.contains(label.getText()))) seen.add(label.getText());
+            });
         }
 
-        return out;
+        return seen;
     }
 
-    /** The top in the window and the height of the page list's showing part (its scroll pane's viewport), laid out. */
-    private static int[] bounds(final LayoutEditor on) throws Exception
+    /** Opens the editor on the page in this mode, in place of the one open, shown and laid out. */
+    private static void show(boolean autonomy) throws Exception
     {
-        final int[] out = new int[2];
+        FrozenEditor.dispose(editor);
 
-        SwingUtilities.invokeAndWait(() ->
-        {
-            on.validate();
+        editor = frozen.render(page, autonomy);
 
-            Component list = field(on, LayoutEditor.class, "pageList");
+        // render() queues the showing.
+        assertTrue(Components.waitFor(() -> editor.isShowing(), 15000), "precondition: the editor window did not show within"
+            + " 15 s");
 
-            assertTrue(list.isShowing(), "precondition: the page list is not on the screen");
-
-            Component viewport = list.getParent();
-
-            out[0] = SwingUtilities.convertPoint(viewport.getParent(), viewport.getLocation(), on.getContentPane()).y;
-            out[1] = viewport.getHeight();
-        });
-
-        return out;
+        Components.run(editor::validate);
+        Components.drain(1);
     }
 
     /** Presses a mode button, as a click does, and waits for the mode to change. */
-    private static void switchTo(final LayoutEditor on, String button, boolean autonomy) throws Exception
+    private static void switchTo(boolean autonomy) throws Exception
     {
-        final javax.swing.AbstractButton b = field(on, LayoutEditor.class, button);
+        Components.press(EditorWindow.modeButton(editor, autonomy));
 
-        SwingUtilities.invokeLater(() -> b.doClick());
+        boolean switched = Components.waitFor(() -> editor.isAutonomyMode() == autonomy, 15000);
 
-        for (long end = System.currentTimeMillis() + 15000; on.isAutonomyMode() != autonomy
-            && System.currentTimeMillis() < end; )
-        {
-            Thread.sleep(50);
-        }
+        Components.drain(2);
 
-        SwingUtilities.invokeAndWait(() -> { });
-        SwingUtilities.invokeAndWait(() -> { });
-
-        assertTrue(on.isAutonomyMode() == autonomy, "precondition: " + button + " did not switch mode in 15 s");
-    }
-
-    /** Every label on the screen in the window that reads the text. */
-    private static java.util.List<Component> showingLabels(Container in, String text)
-    {
-        java.util.List<Component> out = new java.util.ArrayList<>();
-
-        for (Component c : in.getComponents())
-        {
-            if (c instanceof javax.swing.JLabel && c.isShowing() && text.equals(((javax.swing.JLabel) c).getText()))
-            {
-                out.add(c);
-            }
-
-            if (c instanceof Container) out.addAll(showingLabels((Container) c, text));
-        }
-
-        return out;
-    }
-
-    /** A component's top, in screen pixels, so two in different panels compare. */
-    private static int top(Component c)
-    {
-        return c.getLocationOnScreen().y;
-    }
-
-    /** An editor on the page, shown and laid out: the ordinary one for a null session. */
-    private static LayoutEditor shown(final AutonomySession autonomy) throws Exception
-    {
-        final LayoutEditor[] built = new LayoutEditor[1];
-
-        SwingUtilities.invokeAndWait(() ->
-        {
-            built[0] = new LayoutEditor(page, 30, ui, 0);
-            built[0].render();
-
-            if (autonomy != null) built[0].setAutonomyMode(autonomy);
-        });
-
-        // render() queues the showing.
-        for (long end = System.currentTimeMillis() + 15000; !built[0].isShowing() && System.currentTimeMillis() < end; )
-        {
-            SwingUtilities.invokeAndWait(() -> { });
-            Thread.sleep(50);
-        }
-
-        assertTrue(built[0].isShowing(), "precondition: the editor window did not show within 15 s");
-
-        SwingUtilities.invokeAndWait(() -> built[0].validate());
-        SwingUtilities.invokeAndWait(() -> { });
-
-        return built[0];
-    }
-
-    /** The form's own gap between the heading and the column under it. */
-    private static int formGap(LayoutEditor on)
-    {
-        Component heading = field(on, LayoutEditor.class, "jLabel1");
-        Component column = field(on, LayoutEditor.class, "newComponents");
-
-        return SwingUtilities.convertPoint(column.getParent(), column.getLocation(), heading.getParent()).y
-            - (heading.getY() + heading.getHeight());
-    }
-
-    /** How far a component's top is below the bottom of the heading. */
-    private static int below(LayoutEditor on, Component c)
-    {
-        Component heading = field(on, LayoutEditor.class, "jLabel1");
-
-        assertTrue(c.isShowing(), "precondition: " + c.getClass().getSimpleName() + " is not on the screen");
-
-        return SwingUtilities.convertPoint(c.getParent(), c.getLocation(), heading.getParent()).y
-            - (heading.getY() + heading.getHeight());
-    }
-
-    private static Component firstPiece(LayoutEditor on)
-    {
-        Container palette = field(on, LayoutEditor.class, "newComponents");
-
-        assertTrue(palette.getComponentCount() > 0, "precondition: the ordinary editor's palette is empty");
-
-        return palette.getComponent(0);
-    }
-
-    private static Component testButton(AutonomyEditorPanel panel)
-    {
-        assertNotNull(panel, "precondition: the autonomy editor has no tools panel");
-
-        return field(panel, AutonomyEditorPanel.class, "testButton");
-    }
-
-    @SuppressWarnings("unchecked")
-    private static <T> T field(Object of, Class<?> in, String name)
-    {
-        try
-        {
-            T value = (T) Reflect.get(in, of, name);
-
-            assertNotNull(value, "precondition: " + in.getSimpleName() + "." + name + " is null");
-
-            return value;
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new AssertionError("there is no " + in.getSimpleName() + "." + name, e);
-        }
+        assertTrue(switched, "precondition: the " + (autonomy ? "Autonomy Setup" : "Layout") + " button did not switch mode in"
+            + " 15 s");
     }
 }
