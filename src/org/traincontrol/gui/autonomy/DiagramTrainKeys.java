@@ -38,9 +38,6 @@ public final class DiagramTrainKeys
     /** The Point the cut locomotive stood on when taken off the railway; the paste walks from here (OB-270). */
     private String cutFrom;
 
-    /** The square it was cut from; read only while `cutLocomotive` is set. */
-    private TileGraph.TileKey cutSquare;
-
     /** Which way the cut locomotive pointed when taken off the railway (MT-368); a train off it cannot be asked. */
     private TilePorts.Side cutFacing;
 
@@ -378,10 +375,6 @@ public final class DiagramTrainKeys
         // Nothing for the key to take, as when it repeats: the train cut before stays the one Control+V puts down (OB-639)
         if (!byMenu && point.getCurrentLocomotive() == null) return true;
 
-        // Nor another train there, while the one cut there waits for Control+V: the held key took that one too (OB-651)
-        if (cut && this.cutLocomotive != null && aimed.equals(this.cutSquare)
-            && ui.getModel().getAutoLayout().getLocomotiveLocation(this.cutLocomotive) == null) return true;
-
         if (!byMenu)
         {
             // Remembered before the move, which clears the square.
@@ -390,7 +383,6 @@ public final class DiagramTrainKeys
             // Control+X takes the train off the layout, so its facing is read from the railway, which alone knows
             // where a run left the trains (MT-368); where it stood is kept so the paste can walk from there (OB-270).
             this.cutFrom = cut ? point.getName() : null;
-            this.cutSquare = cut ? aimed : null;
 
             this.cutFacing = !cut || ui.getAutonomySession() == null ? null
                 : ui.getAutonomySession().facingOf(point.getCurrentLocomotive().getName(),

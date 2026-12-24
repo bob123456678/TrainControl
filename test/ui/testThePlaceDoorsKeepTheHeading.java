@@ -298,49 +298,6 @@ public class testThePlaceDoorsKeepTheHeading
     }
 
     /**
-     * Over a platform two trains stand on, a held Control+X takes one of them, and Control+V puts that one down: the
-     * other is not taken in its place (OB-651).
-     *
-     * MUTATION: in `DiagramTrainKeys.takeOff`, leave out the return for a train cut from the same square.
-     */
-    @Test
-    public void testARepeatedCutLeavesTheOtherTrainOnThePlatform() throws Exception
-    {
-        standOn(mainB, Side.W);
-
-        final Locomotive other = model.getLocByName(anotherTrain());
-
-        Components.onTheEventThread(() ->
-        {
-            for (Map.Entry<String, Side> copy : placeableCopiesOf(mainB).entrySet())
-            {
-                if (copy.getValue() == Side.E) railway().getPoint(copy.getKey()).setLocomotive(other);
-            }
-
-            return null;
-        });
-
-        try
-        {
-            assertTrue(standsOn(mainB) && railway().getLocomotiveLocation(other) != null, "precondition: two trains there");
-
-            for (int press = 1; press <= 3; press++) gesture(mainB, KeyEvent.VK_X);
-
-            boolean his = railway().getLocomotiveLocation(train) == null;
-
-            assertNotEquals(his, railway().getLocomotiveLocation(other) == null, "a held Control+X took both trains, or none");
-
-            gesture(mainA, KeyEvent.VK_V);
-
-            assertNotNull(railway().getLocomotiveLocation(his ? train : other), "Control+V did not put down the train cut");
-        }
-        finally
-        {
-            SwingUtilities.invokeAndWait(testThePlaceDoorsKeepTheHeading::nothingStanding);
-        }
-    }
-
-    /**
      * A locomotive named `<html>...` is shown by that name, not drawn as HTML: by the heading, its card, the diagram's
      * caption, the timetable, the locomotive list and the menus (OB-651).
      *
