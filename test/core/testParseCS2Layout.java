@@ -716,7 +716,7 @@ public class testParseCS2Layout
     /** An empty folder, deleted after the claim. */
     private File aFolder() throws IOException
     {
-        folders.add(Files.createTempDirectory("tc-parse").toFile());
+        folders.add(Files.createTempDirectory("tc-layout").toFile());
 
         return folders.get(folders.size() - 1);
     }
