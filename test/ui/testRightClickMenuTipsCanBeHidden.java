@@ -24,6 +24,7 @@ import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.util.I18n;
+import org.traincontrol.util.Preference;
 import support.Components;
 import support.EditorWindow;
 import support.MainWindow;
@@ -53,6 +54,7 @@ public class testRightClickMenuTipsCanBeHidden
     private static LayoutPopupWindow page;
     private static TileKey mainB;
     private static String wasStored;
+    private static boolean lastEditorWasAutonomy;
 
     @BeforeClass
     public static void setUpClass() throws Exception
@@ -72,6 +74,7 @@ public class testRightClickMenuTipsCanBeHidden
         page = PageWindow.open(ui);
 
         wasStored = TrainControlUI.getPrefs().get(HoverTooltips.PREF, null);
+        lastEditorWasAutonomy = Preference.EDIT_OPENS_AUTONOMY.flag();
     }
 
     @AfterClass(alwaysRun = true)
@@ -80,6 +83,7 @@ public class testRightClickMenuTipsCanBeHidden
         try
         {
             putBack();
+            TrainControlUI.getPrefs().putBoolean(Preference.EDIT_OPENS_AUTONOMY.key, lastEditorWasAutonomy);
 
             EditorWindow.closeAll();
 
@@ -194,6 +198,9 @@ public class testRightClickMenuTipsCanBeHidden
     {
         if (EditorWindow.editors().isEmpty())
         {
+            // Manage Pages opens the kind of editor used last, whichever claim or class that was (OB-727)
+            TrainControlUI.getPrefs().putBoolean(Preference.EDIT_OPENS_AUTONOMY.key, false);
+
             Components.press(Components.withText(ui, I18n.t("ui.main.toolbar.managePages")));
 
             assertTrue(Components.waitFor(() -> !EditorWindow.editors().isEmpty(), PATIENCE_MS),
@@ -203,6 +210,8 @@ public class testRightClickMenuTipsCanBeHidden
         }
 
         LayoutEditor editor = EditorWindow.editors().get(0);
+
+        assertFalse(editor.isAutonomyMode(), "precondition: Manage Pages opened the autonomy editor, not the track editor");
 
         assertTrue(Components.waitFor(() -> Components.find(editor, LayoutLabel.class, Component::isShowing) != null,
             PATIENCE_MS), "precondition: the editor draws no squares");
