@@ -291,6 +291,11 @@ public final class DiagramTrainKeys
 
         // Where its tail is, asked BEFORE anything moves: a dismissed prompt refuses the placement and leaves the
         // train on the clipboard, unlike the other two nulls `forPlacement` answers.
+        boolean asksTheSide = !dropping && ArrivalSidePrompt.wouldAsk(
+            ui.getModel() == null ? null : ui.getModel().getAutoLayout(), point,
+            mayTurnHere(aimed), ui.getAutonomySession() == null
+                ? null : ui.getAutonomySession().stations().unbarredArrivalSides(aimed));
+        if (asksTheSide) ui.closeOpenMenu();
         this.tailAtTheLanding = ArrivalSidePrompt.forPlacement(
             ui.getModel() == null ? null : ui.getModel().getAutoLayout(), point,
             this.facingAtTheLanding == null ? null : this.facingAtTheLanding.name(),
@@ -299,13 +304,7 @@ public final class DiagramTrainKeys
             mayTurnHere(aimed) && !dropping, ui.dialogParent(),
             ui.getAutonomySession() == null ? null : ui.getAutonomySession().stations().unbarredArrivalSides(aimed));
 
-        if (!dropping && this.tailAtTheLanding == null && ArrivalSidePrompt.wouldAsk(
-            ui.getModel() == null ? null : ui.getModel().getAutoLayout(), point,
-            mayTurnHere(aimed), ui.getAutonomySession() == null
-                ? null : ui.getAutonomySession().stations().unbarredArrivalSides(aimed)))
-        {
-            return true;
-        }
+        if (asksTheSide && this.tailAtTheLanding == null) return true;
 
         // A second question, the way it points (Adam: "If pasting at a 'may reverse' square, ask what direction
         // the train should face."): both headings are reachable there.  Asked before the move.
@@ -317,6 +316,7 @@ public final class DiagramTrainKeys
 
             if (!dropping && !keepHeading && FacingPrompt.wouldAsk(canHold))
             {
+                ui.closeOpenMenu();
                 // Named as the square: a copy's name states a heading, which is what this asks.
                 this.facingChosenAtTheLanding = FacingPrompt.forPlacement(
                     canHold, this.facingAtTheLanding, ui.getAutonomySession().stations().baseNameOf(point.getName()),
