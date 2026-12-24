@@ -321,6 +321,40 @@ public class testStartingAutonomyFromTheWindow
     }
 
     /**
+     * A program that makes the railway invalid at rest: Return Home, still offered, says the reason when pressed and
+     * grays; and an answer worked out before does not offer it again.
+     *
+     * MUTATION: drop the validity check of `ReturnHomeController.requestReturnToHome`, or that of
+     * `paintReturnHomeFromTheAnswer`.
+     */
+    @Test
+    public void testReturnHomeOnARailwayMadeInvalidAtRestSaysWhy() throws Exception
+    {
+        final JButton button = field("returnHomeButton");
+        final Object home = home();
+
+        offerReturnHome();
+        model.getAutoLayout().invalidate("a program said so");
+
+        assertEquals(said(press(button, message -> null, 1)), java.util.Collections.singletonList(
+            I18n.f("autolayout.ui.errorLayoutStateInvalidRevalidateJson", "a program said so")), "Return Home, pressed");
+        assertFalse(button.isEnabled(), "Return Home is still offered");
+
+        atRest();
+        Components.onTheEventThread(() ->
+        {
+            Reflect.set(home.getClass(), home, "returnHomeTriage", null);
+            model.getAutoLayout().invalidate("a program said so");
+            Reflect.method(home.getClass(), "paintReturnHomeFromTheAnswer", Layout.class).invoke(home, model.getAutoLayout());
+
+            return null;
+        });
+
+        assertFalse(button.isEnabled(), "an answer from before offers Return Home again");
+        assertTrue(button.getToolTipText().contains("a program said so"), "no reason: " + button.getToolTipText());
+    }
+
+    /**
      * Start, then Graceful Stop: every train finishes its journey and the railway comes to rest with no track held, and
      * Start is offered again.  The press is recorded on the run's state, which Return Home's worker reads.
      *

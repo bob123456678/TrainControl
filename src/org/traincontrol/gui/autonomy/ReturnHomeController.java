@@ -135,10 +135,12 @@ public final class ReturnHomeController extends SettledQuestion
         final int stopsAtPress = layout.runs().stopsOrdered();
         final int gracefulAtPress = layout.runs().gracefulStops();
         // Claimed on the Layout in one step with its check, for the other doors and the guards that ask the model
-        if (this.ui.isAutonomyBusy() || layout.runs().claimTheRun(true) == 0)
+        final boolean busy = this.ui.isAutonomyBusy();
+        if (busy || !layout.isValid() || layout.runs().claimTheRun(true) == 0)
         {
-            JOptionPane.showMessageDialog(asked,
-                describeStagingOutcome(HomeStaging.Outcome.LOCOMOTIVES_RUNNING, null));
+            refreshReturnHomeButton();
+            JOptionPane.showMessageDialog(asked, busy || layout.isValid()
+                ? describeStagingOutcome(HomeStaging.Outcome.LOCOMOTIVES_RUNNING, null) : whyTheRailwayIsInvalid(layout));
             return;
         }
 
@@ -385,6 +387,12 @@ public final class ReturnHomeController extends SettledQuestion
         if (this.ui.isAutonomyBusy() || run().startPending)
         {
             disable(describeStagingOutcome(HomeStaging.Outcome.LOCOMOTIVES_RUNNING, null));
+            return;
+        }
+
+        if (!asked.isValid())
+        {
+            disable(whyTheRailwayIsInvalid(asked));
             return;
         }
 
