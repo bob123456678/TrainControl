@@ -570,10 +570,8 @@ public class testAutonomySimulationSanity
 
         for (int i = 1; i <= 6; i++)
         {
-            TrackPlan plan = TrackPlan.on(model, 47401).stations("SR A").plain("SR M1").stations("SR B");
-            plan.layout().createPoint("SR M2", false, plan.layout().getPoint("SR M1").getS88());
-
-            Layout layout = simulated(plan.line("SR A", "SR M1", "SR M2", "SR B"));
+            Layout layout = simulated(TrackPlan.on(model, 47401).stations("SR A").plain("SR M1").stations("SR B")
+                .onTheSensorOf("SR M1", false, "SR M2").line("SR A", "SR M1", "SR M2", "SR B"));
 
             assertTrue(layout.moveLocomotive("Sim race loc", "SR A", false),
                 "iteration " + i + ": precondition - the locomotive must be placed");

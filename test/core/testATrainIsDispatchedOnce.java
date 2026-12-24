@@ -1,31 +1,63 @@
 package core;
 
-import org.traincontrol.gui.autonomy.RunningLayoutSync;
+import java.lang.reflect.Proxy;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.HashSet;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.Callable;
+import java.util.concurrent.ConcurrentHashMap;
+import java.util.concurrent.CopyOnWriteArrayList;
+import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import static org.testng.Assert.assertEquals;
-import static org.testng.Assert.assertFalse;
-import static org.testng.Assert.assertTrue;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BiConsumer;
+import java.util.function.BooleanSupplier;
+import java.util.function.Consumer;
+import java.util.logging.Handler;
+import java.util.logging.LogRecord;
+import java.util.logging.Logger;
+import java.util.stream.Collectors;
+import org.json.JSONObject;
 import org.testng.annotations.AfterClass;
+import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Edge;
-import org.traincontrol.automation.Journeys;
 import org.traincontrol.automation.Layout;
+import org.traincontrol.automation.Point;
 import org.traincontrol.automation.RunControl;
-import org.traincontrol.automation.PathLocks;
+import org.traincontrol.automation.TimetablePath;
+import org.traincontrol.base.Accessory;
 import org.traincontrol.base.Locomotive;
+import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.autonomy.RunningLayoutSync;
+import org.traincontrol.gui.autonomy.TailCrossedPrompt;
+import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.model.ViewListener;
+import org.traincontrol.util.I18n;
+import support.Components;
+import support.LayoutSandbox;
+import support.LogTap;
 import support.Reflect;
 import support.SourceOf;
-import static org.traincontrol.marklin.MarklinControlStation.init;
+import support.TestStation;
+import support.TrackPlan;
+import support.Trips;
+import static org.testng.Assert.assertEquals;
+import static org.testng.Assert.assertFalse;
+import static org.testng.Assert.assertTrue;
 import static support.Settle.until;
 
 /**
@@ -46,26 +78,37 @@ import static support.Settle.until;
  */
 public class testATrainIsDispatchedOnce
 {
-    private static support.LayoutSandbox sandbox;
+    private static LayoutSandbox sandbox;
     private static MarklinControlStation model;
     private static ExecutorService dispatcher;
 
     /** Long enough that a slow machine is not the reason, short enough not to hold the battery. */
     private static final int DEADLINE_SECONDS = 20;
 
+    /** The program's settings, as they were before a claim changed them */
+    private static boolean validationWas;
+    private static long stuckMsWas;
+    private static long advisoryMsWas;
+
+    /** What the claim under way has made or borrowed, for `putEverythingBack` */
+    private static final List<Layout> RAILWAYS = new ArrayList<>();
+    private static final List<Thread> THREADS = new CopyOnWriteArrayList<>();
+    private static final List<CountDownLatch> HOLDS = new ArrayList<>();
+    private static final List<Handler> TAPS = new ArrayList<>();
+    private static final Map<Locomotive, Runnable> TRAINS = new LinkedHashMap<>();
+
     @BeforeClass
     public static void setUpClass() throws Exception
     {
         // THE SANDBOX FIRST, BEFORE THE MODEL, because init reads the layout preference
         // (regression.testSwitchingToACentralStationLayout).
-        sandbox = support.LayoutSandbox.open();
+        sandbox = LayoutSandbox.open();
 
-        model = support.TestStation.simulated();
+        model = TestStation.simulated();
 
-        for (int sensor = 194; sensor <= 198; sensor++)
-        {
-            model.newFeedback(sensor, null);
-        }
+        validationWas = Layout.PATH_INTEGRITY_VALIDATION;
+        stuckMsWas = Layout.TIMETABLE_STUCK_MS;
+        advisoryMsWas = Locomotive.FEEDBACK_ADVISORY_MS;
 
         dispatcher = Executors.newSingleThreadExecutor(runnable ->
         {
@@ -87,6 +130,209 @@ public class testATrainIsDispatchedOnce
     }
 
     /**
+     * Ends whatever a claim left: what it held is let go, a newer railway retires its journeys, every sensor reads
+     * occupied until its threads have ended, and the trains, the power, the connection and the settings are as before.
+     */
+    @AfterMethod
+    public void putEverythingBack() throws Exception
+    {
+        model.setSentMessageObserver(null);
+        replacing(false);
+        powerBackOn();
+
+        for (CountDownLatch hold : HOLDS) hold.countDown();
+        for (Layout rail : RAILWAYS) rail.stopLocomotives();
+
+        new Layout(model).runs().makeCurrent();
+
+        everySensorReads(true);
+        for (Thread thread : THREADS) thread.join(10000);
+        everySensorReads(false);
+
+        for (Runnable back : TRAINS.values()) back.run();
+        for (Handler tap : TAPS) Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
+
+        Layout.PATH_INTEGRITY_VALIDATION = validationWas;
+        Layout.TIMETABLE_STUCK_MS = stuckMsWas;
+        Locomotive.FEEDBACK_ADVISORY_MS = advisoryMsWas;
+
+        HOLDS.clear();
+        RAILWAYS.clear();
+        THREADS.clear();
+        TRAINS.clear();
+        TAPS.clear();
+    }
+
+    private static void everySensorReads(boolean occupied)
+    {
+        for (Layout rail : RAILWAYS)
+        {
+            for (Point point : rail.getPoints()) if (point.hasS88()) model.setFeedbackState(point.getS88(), occupied);
+        }
+    }
+
+    /** One of the station's locomotives by its place in the list, stopped, and given back as it was when the claim ends. */
+    private static Locomotive train(int place)
+    {
+        Locomotive train = model.getLocByName(model.getLocList().get(place));
+
+        if (!TRAINS.containsKey(train))
+        {
+            int preferred = train.getPreferredSpeed();
+            Integer length = train.getTrainLength();
+            boolean reversible = train.isReversible();
+
+            TRAINS.put(train, () ->
+            {
+                train.setSpeed(0);
+                train.setPreferredSpeed(preferred);
+                train.setTrainLength(length);
+                train.setReversible(reversible);
+            });
+
+            train.setSpeed(0);
+        }
+
+        return train;
+    }
+
+    /** The plan's railway, made current; the claim reports the sensors, which a simulation would otherwise do (FR-267). */
+    private static Layout railway(TrackPlan plan) throws Exception
+    {
+        Layout rail = plan.layout();
+        rail.setSimulate(false);
+        rail.runs().makeCurrent();
+        RAILWAYS.add(rail);
+
+        return rail;
+    }
+
+    /** One line through the points named, on sensors from `first`, its two ends stations. */
+    private static Layout aLine(int first, String... names) throws Exception
+    {
+        return aLine(model, first, names);
+    }
+
+    /** The same, on a control of the test's own. */
+    private static Layout aLine(ViewListener control, int first, String... names) throws Exception
+    {
+        int last = names.length - 1;
+
+        return railway(TrackPlan.on(new Layout(control), model, first).stations(names[0])
+            .plain(Arrays.copyOfRange(names, 1, last)).stations(names[last]).line(names));
+    }
+
+    /** Has the sensor of one of the railway's points read occupied or clear. */
+    private static void sensor(Layout rail, String point, boolean occupied)
+    {
+        model.setFeedbackState(rail.getPoint(point).getS88(), occupied);
+    }
+
+    /** Does this on a thread of its own. */
+    private static Thread started(String name, Components.Action work)
+    {
+        Thread thread = new Thread(() ->
+        {
+            try
+            {
+                work.run();
+            }
+            catch (Exception e)
+            {
+                throw new RuntimeException(e);
+            }
+        }, name);
+
+        thread.setDaemon(true);
+        thread.start();
+        THREADS.add(thread);
+
+        return thread;
+    }
+
+    /** Sends a train along these points on its own thread, as a door does. */
+    private static Thread sendOn(Layout rail, Locomotive train, String... points)
+    {
+        return started("claim-journey-" + train.getName(),
+            () -> rail.executePath(TrackPlan.path(rail, points), train, 30, null));
+    }
+
+    /** Given its speed, on a journey that is counted. */
+    private static boolean isUnderWay(Layout rail, Locomotive train)
+    {
+        return train.getSpeed() > 0 && rail.getActiveLocomotives().containsKey(train);
+    }
+
+    /** Given its speed, or still claiming its route. */
+    private static boolean isSetGoing(Layout rail, Locomotive train)
+    {
+        return train.getSpeed() > 0 || rail.runs().isAlreadyUnderway(train);
+    }
+
+    private static boolean hasReached(Layout rail, Locomotive train, String point)
+    {
+        return rail.getReachedMilestones(train) != null
+            && rail.getReachedMilestones(train).contains(rail.getPoint(point));
+    }
+
+    /** What the model says from here to the end of the claim. */
+    private static List<String> tapped()
+    {
+        List<String> said = Collections.synchronizedList(new ArrayList<>());
+        tap(LogTap.messagesInto(said));
+
+        return said;
+    }
+
+    private static void tap(Handler tap)
+    {
+        Logger.getLogger(MarklinControlStation.class.getName()).addHandler(tap);
+        TAPS.add(tap);
+    }
+
+    /** A latch for something to wait on, let go at the end of the claim at the latest. */
+    private static CountDownLatch aHold()
+    {
+        CountDownLatch hold = new CountDownLatch(1);
+        HOLDS.add(hold);
+
+        return hold;
+    }
+
+    /** A timetable of one entry: the train along these two points. */
+    private static TimetablePath timetable(Layout rail, Locomotive train, String... points)
+    {
+        TimetablePath entry = new TimetablePath(train, TrackPlan.path(rail, points), 0);
+        rail.setTimetable(Arrays.asList(entry));
+
+        return entry;
+    }
+
+    /** What the model reads the track power as, without the change being counted. */
+    private static void thePowerReads(boolean on) throws Exception
+    {
+        Reflect.set(MarklinControlStation.class, model, "powerState", on);
+    }
+
+    /** Takes in the Central Station's GO or STOP. */
+    private static void thePowerGoes(boolean on)
+    {
+        Reflect.call(MarklinControlStation.class, model, "setPowerState", on);
+    }
+
+    /** The count of the power's cuts and returns, odd while it is off. */
+    private static AtomicInteger powerEpoch() throws Exception
+    {
+        return (AtomicInteger) Reflect.get(MarklinControlStation.class, model, "powerEpoch");
+    }
+
+    private static void powerBackOn() throws Exception
+    {
+        thePowerReads(true);
+        if (powerEpoch().get() % 2 == 1) powerEpoch().incrementAndGet();
+    }
+
+    /**
      * A reader that finds a train's route finds the run's own reversal answer with it: `copyItWillStandOn` reads both
      * from the trip at once, so a trip that ends just after it was read does not leave the route without its answer.
      *
@@ -102,7 +348,7 @@ public class testATrainIsDispatchedOnce
         final Layout.ReversalPolicy thisRuns = new Layout.ReversalPolicy()
         {
             @Override
-            public boolean shouldReverse(Locomotive t, org.traincontrol.automation.Point at)
+            public boolean shouldReverse(Locomotive t, Point at)
             {
                 asked[0] = true;
 
@@ -110,14 +356,14 @@ public class testATrainIsDispatchedOnce
             }
 
             @Override
-            public boolean asksAbout(org.traincontrol.automation.Point at)
+            public boolean asksAbout(Point at)
             {
                 return true;
             }
         };
 
         // THE TRIPS, one of which ends the moment it has been read
-        swap(layout, "trips", new java.util.concurrent.ConcurrentHashMap<Locomotive, Object>()
+        Reflect.set(Layout.class, layout, "trips", new ConcurrentHashMap<Locomotive, Object>()
         {
             @Override
             public Object get(Object key)
@@ -126,22 +372,13 @@ public class testATrainIsDispatchedOnce
             }
         });
 
-        support.Trips.claim(layout, train, theRoute(layout), thisRuns);
-
-        final boolean reversibleWas = train.isReversible();
+        Trips.claim(layout, train, theRoute(layout), thisRuns);
 
         // One that cannot turn is not asked about
         train.setReversible(true);
 
-        try
-        {
-            assertEquals(layout.standingTrains().copyItWillStandOn(train), layout.getPoint("DSP_b"), "precondition: the"
-                + " train's route was not read");
-        }
-        finally
-        {
-            train.setReversible(reversibleWas);
-        }
+        assertEquals(layout.standingTrains().copyItWillStandOn(train), layout.getPoint("DSP_b"), "precondition: the"
+            + " train's route was not read");
 
         assertTrue(asked[0], "a train's route was read without the reversal answer it was sent with, so its label would"
             + " face as if nobody had been asked (RSA31-C1)");
@@ -166,24 +403,17 @@ public class testATrainIsDispatchedOnce
         assertTrue(layout.configureAndLockPath(theRoute(layout), train),
             "the route would not lock, so the state this test is about was never reached");
 
-        try
-        {
-            assertTrue(layout.runs().isAlreadyUnderway(train),
-                "a locomotive that has locked a route and not yet set off is not counted as under "
-                + "way. It joins activeLocomotives only after configureAndLockPath returns, and that "
-                + "is seconds of throwing accessories - the whole window a second dispatch fits in");
+        assertTrue(layout.runs().isAlreadyUnderway(train),
+            "a locomotive that has locked a route and not yet set off is not counted as under "
+            + "way. It joins activeLocomotives only after configureAndLockPath returns, and that "
+            + "is seconds of throwing accessories - the whole window a second dispatch fits in");
+        assertEquals(layout.getReachedMilestones(train), null, "a train still locking its route has reached a milestone");
+        assertRefusedPromptly(layout, train,
+            "a locomotive already claiming a route was dispatched onto it a second time. Two "
+            + "threads then drive one physical train, and each one's completion unlocks points "
+            + "the other is still relying on (REG9-A2)");
 
-            assertEquals(layout.getReachedMilestones(train), null, "a train still locking its route has reached a milestone");
-
-            assertRefusedPromptly(layout, train,
-                "a locomotive already claiming a route was dispatched onto it a second time. Two "
-                + "threads then drive one physical train, and each one's completion unlocks points "
-                + "the other is still relying on (REG9-A2)");
-        }
-        finally
-        {
-            layout.unlockPath(theRoute(layout), train);
-        }
+        layout.unlockPath(theRoute(layout), train);
 
         assertFalse(layout.runs().isAlreadyUnderway(train),
             "the claim outlived the path it was for. A predicate stuck at true refuses every dispatch "
@@ -207,26 +437,16 @@ public class testATrainIsDispatchedOnce
 
         Locomotive train = aTrainAtTheStart(layout);
 
-        List<Edge> other = Arrays.asList(layout.getEdge("DSP_a", "DSP_c"));
+        List<Edge> other = TrackPlan.path(layout, "DSP_a", "DSP_c");
 
         assertTrue(layout.configureAndLockPath(theRoute(layout), train),
             "the first route would not lock, so the state this test is about was never reached");
 
-        try
-        {
-            // THE SECOND DISPATCH, arrived at the lock as a race delivers it: past the outer check.
-            boolean second = layout.configureAndLockPath(other, train);
-
-            if (second) layout.unlockPath(other, train);
-
-            assertFalse(second, "a locomotive already claiming one route locked a second one, sharing no track with the"
-                + " first - two threads would drive one train.  The outer check had been passed in the window the claim"
-                + " is taken in, and the lock did not ask again (AUT-C1)");
-        }
-        finally
-        {
-            layout.unlockPath(theRoute(layout), train);
-        }
+        // THE SECOND DISPATCH, arrived at the lock as a race delivers it: past the outer check.
+        assertFalse(layout.configureAndLockPath(other, train), "a locomotive already claiming one route locked a second one,"
+            + " sharing no track with the"
+            + " first - two threads would drive one train.  The outer check had been passed in the window the claim"
+            + " is taken in, and the lock did not ask again (AUT-C1)");
     }
 
     /**
@@ -246,21 +466,15 @@ public class testATrainIsDispatchedOnce
         // locked, and reaching that for real means running a train this fixture cannot finish.
         layout.getActiveLocomotives().put(train, route);
 
-        try
-        {
-            assertTrue(layout.runs().isAlreadyUnderway(train),
-                "a registered, running locomotive is not counted as under way");
+        assertTrue(layout.runs().isAlreadyUnderway(train),
+            "a registered, running locomotive is not counted as under way");
+        assertRefusedPromptly(layout, train,
+            "a locomotive already running was dispatched onto a second path. The diagram's "
+            + "right-click items do not re-check when they are clicked, so a menu opened while "
+            + "the train was idle and clicked after it set off reaches this with one gesture "
+            + "(REG9V-B2)");
 
-            assertRefusedPromptly(layout, train,
-                "a locomotive already running was dispatched onto a second path. The diagram's "
-                + "right-click items do not re-check when they are clicked, so a menu opened while "
-                + "the train was idle and clicked after it set off reaches this with one gesture "
-                + "(REG9V-B2)");
-        }
-        finally
-        {
-            layout.getActiveLocomotives().remove(train);
-        }
+        layout.getActiveLocomotives().remove(train);
 
         assertFalse(layout.runs().isAlreadyUnderway(train),
             "the locomotive still counts as under way after it stopped running");
@@ -281,69 +495,34 @@ public class testATrainIsDispatchedOnce
 
         Locomotive train = aTrainAtTheStart(layout);
 
-        Object runList = field(layout, "activeLocomotives");
-
         final Boolean[] answered = new Boolean[2];
         final Thread[] dispatch = new Thread[2];
 
-        int winner = -1;
-
-        try
+        synchronized (layout.getActiveLocomotives())
         {
-            synchronized (runList)
+            synchronized (layout)
             {
-                synchronized (layout)
+                for (int i = 0; i < 2; i++)
                 {
-                    for (int i = 0; i < 2; i++)
-                    {
-                        final int which = i;
-
-                        dispatch[i] = new Thread(() ->
-                        {
-                            try
-                            {
-                                answered[which] = layout.executePath(new ArrayList<>(theRoute(layout)), train, 30, null);
-                            }
-                            catch (Exception e)
-                            {
-                                answered[which] = null;
-                            }
-                        }, "duplicate-dispatch-" + i);
-
-                        dispatch[i].setDaemon(true);
-                        dispatch[i].start();
-                    }
-
-                    // BOTH PAST THE OUTER CHECK, parked on the lock's monitor, which this thread holds.
-                    waitUntil(() -> dispatch[0].getState() == Thread.State.BLOCKED
-                        && dispatch[1].getState() == Thread.State.BLOCKED, "both dispatches to reach the lock");
+                    final int which = i;
+                    dispatch[i] = started("duplicate-dispatch-" + i,
+                        () -> answered[which] = layout.executePath(theRoute(layout), train, 30, null));
                 }
 
-                // ONE REFUSED INSIDE THE LOCK, the other claimed and waiting on the run list, which this thread holds.
-                waitUntil(() -> !dispatch[0].isAlive() || !dispatch[1].isAlive(), "one dispatch to be refused");
-
-                int loser = dispatch[0].isAlive() ? 1 : 0;
-
-                winner = 1 - loser;
-
-                assertEquals(answered[loser], Boolean.FALSE, "precondition: the duplicate was not refused - it answered "
-                    + answered[loser]);
-
-                assertTrue(support.Trips.isClaimed(layout, train), "a duplicate dispatch of the same route was refused inside the lock,"
-                    + " and its clean-up removed the winner's claim while the winner was still locking - the train is"
-                    + " in neither map, so a third dispatch could pass and the cap undercounts (AUT2-C1, TDY2-C6)");
+                // BOTH PAST THE OUTER CHECK, parked on the lock's monitor, which this thread holds.
+                waitUntil(() -> dispatch[0].getState() == Thread.State.BLOCKED
+                    && dispatch[1].getState() == Thread.State.BLOCKED, "both dispatches to reach the lock");
             }
-        }
-        finally
-        {
-            // THE WINNER'S RUN, finished: it waits for the route's end sensor, which nothing else here sets.
-            model.setFeedbackState("195", true);
 
-            if (winner >= 0) dispatch[winner].join(DEADLINE_SECONDS * 1000L);
+            // ONE REFUSED INSIDE THE LOCK, the other claimed and waiting on the run list, which this thread holds.
+            waitUntil(() -> !dispatch[0].isAlive() || !dispatch[1].isAlive(), "one dispatch to be refused");
 
-            model.setFeedbackState("195", false);
-
-            if (layout.runs().isAlreadyUnderway(train)) layout.unlockPath(theRoute(layout), train);
+            int loser = dispatch[0].isAlive() ? 1 : 0;
+            assertEquals(answered[loser], Boolean.FALSE, "precondition: the duplicate was not refused - it answered "
+                + answered[loser]);
+            assertTrue(Trips.isClaimed(layout, train), "a duplicate dispatch of the same route was refused inside the lock,"
+                + " and its clean-up removed the winner's claim while the winner was still locking - the train is"
+                + " in neither map, so a third dispatch could pass and the cap undercounts (AUT2-C1, TDY2-C6)");
         }
     }
 
@@ -356,76 +535,28 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testATrainUnderWayIsWhereItWasLastSeen() throws Exception
     {
-        Layout layout = new Layout(model);
-
-        layout.createPoint("LS_a", true, "194");
-        layout.createPoint("LS_j", false, null);
-        layout.createPoint("LS_m", false, "196");
-        layout.createPoint("LS_c", true, "197");
-        layout.createPoint("LS_b", true, "198");
-
-        layout.createEdge("LS_a", "LS_j");
-        layout.createEdge("LS_j", "LS_m");
-        layout.createEdge("LS_m", "LS_c");
-        layout.createEdge("LS_c", "LS_b");
-
-        final Locomotive train = model.getLocByName(model.getLocList().get(0));
-
+        final Layout layout = railway(TrackPlan.on(model, 194).stations("LS_a").unsensed("LS_j").plain("LS_m")
+            .stations("LS_c", "LS_b").line("LS_a", "LS_j", "LS_m", "LS_c", "LS_b"));
+        final Locomotive train = train(0);
         layout.getPoint("LS_a").setLocomotive(train);
+        sendOn(layout, train, "LS_a", "LS_j", "LS_m", "LS_c", "LS_b");
 
-        final List<Edge> path = Arrays.asList(layout.getEdge("LS_a", "LS_j"), layout.getEdge("LS_j", "LS_m"),
-            layout.getEdge("LS_m", "LS_c"), layout.getEdge("LS_c", "LS_b"));
+        // PAST LS_j, which has no sensor, and waiting on LS_m's
+        waitUntil(() -> hasReached(layout, train, "LS_j"), "the train to pass LS_j");
+        assertEquals(layout.standingTrains().getLastPointsReached().get(train), layout.getPoint("LS_a"), "a train that has only passed"
+            + " into LS_j, which has no sensor, is last known there rather than at LS_a, where it set off (RLV7-C1)");
 
-        Future<Boolean> run = dispatcher.submit((Callable<Boolean>) () -> layout.executePath(path, train, 30, null));
+        // AND PAST LS_m, whose sensor it trips but which is no station
+        sensor(layout, "LS_m", true);
+        waitUntil(() -> hasReached(layout, train, "LS_m"), "the train to trip LS_m's sensor");
+        assertEquals(layout.standingTrains().getLastPointsReached().get(train), layout.getPoint("LS_a"), "a train past LS_m, a sensor"
+            + " that is no station, is last known there - nothing could put it back on it (RLV7-C1)");
 
-        try
-        {
-            // PAST LS_j, which has no sensor, and waiting on LS_m's
-            waitUntil(() -> layout.getReachedMilestones(train) != null
-                && layout.getReachedMilestones(train).contains(layout.getPoint("LS_j")), "the train to pass LS_j");
-
-            assertEquals(layout.standingTrains().getLastPointsReached().get(train), layout.getPoint("LS_a"), "a train that has only passed"
-                + " into LS_j, which has no sensor, is last known there rather than at LS_a, where it set off (RLV7-C1)");
-
-            // AND PAST LS_m, whose sensor it trips but which is no station
-            model.setFeedbackState("196", true);
-
-            waitUntil(() -> layout.getReachedMilestones(train).contains(layout.getPoint("LS_m")),
-                "the train to trip LS_m's sensor");
-
-            assertEquals(layout.standingTrains().getLastPointsReached().get(train), layout.getPoint("LS_a"), "a train past LS_m, a sensor"
-                + " that is no station, is last known there - nothing could put it back on it (RLV7-C1)");
-
-            // AND AT LS_c, a station whose sensor it trips: last known there
-            model.setFeedbackState("197", true);
-
-            waitUntil(() -> layout.getReachedMilestones(train).contains(layout.getPoint("LS_c")),
-                "the train to trip LS_c's sensor");
-
-            assertEquals(layout.standingTrains().getLastPointsReached().get(train), layout.getPoint("LS_c"), "a train that has tripped the"
-                + " sensor of LS_c, a station on its way, is not last known there (RLV7-C1)");
-        }
-        finally
-        {
-            // ITS RUN, finished: it waits for LS_b's sensor, which nothing else here sets
-            model.setFeedbackState("197", true);
-            model.setFeedbackState("198", true);
-
-            try
-            {
-                run.get(DEADLINE_SECONDS, TimeUnit.SECONDS);
-            }
-            catch (Exception notFinished)
-            {
-                run.cancel(true);
-            }
-
-            model.setFeedbackState("196", false);
-            model.setFeedbackState("197", false);
-            model.setFeedbackState("198", false);
-
-            if (layout.runs().isAlreadyUnderway(train)) layout.unlockPath(path, train);
-        }
+        // AND AT LS_c, a station whose sensor it trips: last known there
+        sensor(layout, "LS_c", true);
+        waitUntil(() -> hasReached(layout, train, "LS_c"), "the train to trip LS_c's sensor");
+        assertEquals(layout.standingTrains().getLastPointsReached().get(train), layout.getPoint("LS_c"), "a train that has tripped the"
+            + " sensor of LS_c, a station on its way, is not last known there (RLV7-C1)");
     }
 
     /**
@@ -443,11 +574,8 @@ public class testATrainIsDispatchedOnce
 
         final String json = built.toJSON();
 
-        java.lang.reflect.Field seam = MarklinControlStation.class.getField("whileParsingForTest");
-
         model.clearAutoLayout();
-
-        seam.set(null, (Runnable) () -> model.getAutoLayout());
+        MarklinControlStation.whileParsingForTest = () -> model.getAutoLayout();
 
         try
         {
@@ -455,7 +583,7 @@ public class testATrainIsDispatchedOnce
         }
         finally
         {
-            seam.set(null, null);
+            MarklinControlStation.whileParsingForTest = null;
         }
 
         Layout loaded = model.getAutoLayout();
@@ -480,23 +608,13 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testATrainIsReadWhereItWasLastSeenThoughAnotherPassesThere() throws Exception
     {
-        Layout layout = new Layout(model);
-
-        layout.createPoint("RC_a", true, "194");
-        layout.createPoint("RC_x", true, "195");
-        layout.createPoint("RC_b", true, "196");
-        layout.createPoint("RC_c", true, "197");
-        layout.createPoint("RC_d", true, "198");
-
-        layout.createEdge("RC_a", "RC_x");
-        layout.createEdge("RC_x", "RC_b");
-        layout.createEdge("RC_c", "RC_x");
-        layout.createEdge("RC_x", "RC_d");
+        Layout layout = TrackPlan.on(model, 194).stations("RC_a", "RC_x", "RC_b", "RC_c", "RC_d").line("RC_a", "RC_x", "RC_b")
+            .line("RC_c", "RC_x", "RC_d").layout();
 
         layout.setDefaultLocSpeed(30);
 
-        Locomotive first = model.getLocByName(model.getLocList().get(0));
-        Locomotive second = model.getLocByName(model.getLocList().get(1));
+        Locomotive first = train(0);
+        Locomotive second = train(1);
 
         // RESERVED, as locking a path records a train on every point of it - `setLocomotive` would take it off the others
         // FIRST: set off from RC_a, tripped RC_x, and the release behind it has cleared RC_a and RC_x; it holds RC_b
@@ -511,61 +629,38 @@ public class testATrainIsDispatchedOnce
         // A SIDE RECORDED FOR ITS OCCUPANT
         layout.getPoint("RC_x").setArrivedFrom("N");
 
-        setOff(layout, first, through(layout, "RC_a", "RC_x", "RC_b"), "RC_a", "RC_x");
+        setOff(layout, first, TrackPlan.path(layout, "RC_a", "RC_x", "RC_b"), "RC_a", "RC_x");
 
-        setOff(layout, second, through(layout, "RC_c", "RC_x", "RC_d"), "RC_c");
+        setOff(layout, second, TrackPlan.path(layout, "RC_c", "RC_x", "RC_d"), "RC_c");
 
-        try
+        assertEquals(layout.standingTrains().getLastPointsReached().get(first), layout.getPoint("RC_x"), "precondition: the first"
+            + " train is not last known at RC_x, the station whose sensor it tripped");
+
+        assertEquals(new Whereabouts(layout).carried(first), "RC_x", "the first train, last seen at RC_x, is not read there"
+            + " because the second train's path runs through it - the carry leaves it where it set off (RLV8-C4)");
+
+        Map<Locomotive, Point> keptAt = layout.standingTrains().getLastPointsReached();
+        Map<String, String> standing = standingAfterAFold(layout, keptAt);
+
+        assertEquals(standing.get("RC_x"), first.getName(), "a fold writes the train passing through RC_x there, not"
+            + " the one last seen there (RLV8-C4): " + standing);
+
+        for (JSONObject p : foldedPoints(layout, keptAt))
         {
-            assertEquals(layout.standingTrains().getLastPointsReached().get(first), layout.getPoint("RC_x"), "precondition: the first"
-                + " train is not last known at RC_x, the station whose sensor it tripped");
+            if (!"RC_x".equals(p.getString("name"))) continue;
 
-            String[] read = org.traincontrol.gui.TrainControlUI.whereTheTrainsAre(layout).get(first.getName());
-
-            assertEquals(read == null ? null : read[0], "RC_x", "the first train, last seen at RC_x, is not read there"
-                + " because the second train's path runs through it - the carry leaves it where it set off (RLV8-C4)");
-
-            java.lang.reflect.Method kept = Layout.class.getMethod("toJSON", java.util.Map.class);
-
-            org.json.JSONObject written = new org.json.JSONObject((String) kept.invoke(layout,
-                layout.standingTrains().getLastPointsReached()));
-
-            java.util.Map<String, String> standing = new java.util.HashMap<>();
-
-            for (Object point : written.getJSONArray("points"))
-            {
-                org.json.JSONObject p = (org.json.JSONObject) point;
-
-                if (p.has("loc")) standing.put(p.getString("name"), p.getJSONObject("loc").getString("name"));
-            }
-
-            assertEquals(standing.get("RC_x"), first.getName(), "a fold writes the train passing through RC_x there, not"
-                + " the one last seen there (RLV8-C4): " + standing);
-
-            for (Object point : written.getJSONArray("points"))
-            {
-                org.json.JSONObject p = (org.json.JSONObject) point;
-
-                if ("RC_x".equals(p.getString("name")))
-                {
-                    assertFalse(p.has("arrivedFrom"), "a fold writes the side RC_x records for the train passing through"
-                        + " it as the side of the train kept there (RLV9-C7): " + p);
-                }
-            }
-
-            assertEquals(standing.get("RC_c"), second.getName(), "a fold does not write the second train where it set"
-                + " off: " + standing);
-
-            assertEquals(java.util.Collections.frequency(standing.values(), first.getName()), 1, "a fold writes the"
-                + " first train on other than one point: " + standing);
-
-            assertEquals(java.util.Collections.frequency(standing.values(), second.getName()), 1, "a fold writes the"
-                + " second train on other than one point: " + standing);
+            assertFalse(p.has("arrivedFrom"), "a fold writes the side RC_x records for the train passing through"
+                + " it as the side of the train kept there (RLV9-C7): " + p);
         }
-        finally
-        {
-            clearUnderWay(layout);
-        }
+
+        assertEquals(standing.get("RC_c"), second.getName(), "a fold does not write the second train where it set"
+            + " off: " + standing);
+
+        assertEquals(Collections.frequency(standing.values(), first.getName()), 1, "a fold writes the"
+            + " first train on other than one point: " + standing);
+
+        assertEquals(Collections.frequency(standing.values(), second.getName()), 1, "a fold writes the"
+            + " second train on other than one point: " + standing);
     }
 
     /**
@@ -578,21 +673,13 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testATrainWhoseLastStationAnotherHasStoppedOnIsKeptOnTheStationAheadItHolds() throws Exception
     {
-        Layout layout = new Layout(model);
-
-        layout.createPoint("RK_a", true, "194");
-        layout.createPoint("RK_x", true, "195");
-        layout.createPoint("RK_b", true, "196");
-        layout.createPoint("RK_e", true, "197");
-
-        layout.createEdge("RK_a", "RK_x");
-        layout.createEdge("RK_x", "RK_b");
+        Layout layout = TrackPlan.on(model, 194).stations("RK_a", "RK_x", "RK_b", "RK_e").line("RK_a", "RK_x", "RK_b").layout();
 
         layout.setDefaultLocSpeed(30);
 
-        Locomotive first = model.getLocByName(model.getLocList().get(0));
-        Locomotive second = model.getLocByName(model.getLocList().get(1));
-        Locomotive third = model.getLocByName(model.getLocList().get(2));
+        Locomotive first = train(0);
+        Locomotive second = train(1);
+        Locomotive third = train(2);
 
         // FIRST: set off from RK_a, no sensor tripped yet; the release behind it has cleared RK_a, and it holds RK_x and
         // RK_b ahead
@@ -601,57 +688,34 @@ public class testATrainIsDispatchedOnce
         // SECOND: has since stopped on RK_a, as an arrival stands it there
         layout.getPoint("RK_a").setLocomotive(second);
 
-        setOff(layout, first, through(layout, "RK_a", "RK_x", "RK_b"), "RK_a");
+        setOff(layout, first, TrackPlan.path(layout, "RK_a", "RK_x", "RK_b"), "RK_a");
 
-        try
-        {
-            assertEquals(layout.standingTrains().getLastPointsReached().get(first), layout.getPoint("RK_x"), "the first train, last seen"
-                + " where it set off - where the second has since stopped - is not kept on RK_x, the first station ahead"
-                + " it holds (RLV9-C4)");
+        assertEquals(layout.standingTrains().getLastPointsReached().get(first), layout.getPoint("RK_x"), "the first train, last seen"
+            + " where it set off - where the second has since stopped - is not kept on RK_x, the first station ahead"
+            + " it holds (RLV9-C4)");
 
-            java.util.Map<String, String[]> read = org.traincontrol.gui.TrainControlUI.whereTheTrainsAre(layout);
+        Whereabouts seen = new Whereabouts(layout);
+        assertEquals(seen.carried(first), "RK_x", "the carry"
+            + " reads the first train on no point, or not on RK_x (RLV9-C4)");
+        assertEquals(seen.carried(second), "RK_a", "the carry"
+            + " does not read the second train where it stands");
 
-            assertEquals(read.get(first.getName()) == null ? null : read.get(first.getName())[0], "RK_x", "the carry"
-                + " reads the first train on no point, or not on RK_x (RLV9-C4)");
+        // A TRAIN THE RAILWAY SHOWS NOWHERE, kept at an empty station
+        Map<Locomotive, Point> keptAt = new HashMap<>(layout.standingTrains().getLastPointsReached());
+        keptAt.put(third, layout.getPoint("RK_e"));
+        Map<String, String> standing = standingAfterAFold(layout, keptAt);
 
-            assertEquals(read.get(second.getName()) == null ? null : read.get(second.getName())[0], "RK_a", "the carry"
-                + " does not read the second train where it stands");
+        assertEquals(standing.get("RK_x"), first.getName(), "a fold does not write the first train on RK_x, the"
+            + " station ahead it holds (RLV9-C4): " + standing);
 
-            java.lang.reflect.Method kept = Layout.class.getMethod("toJSON", java.util.Map.class);
+        assertEquals(Collections.frequency(standing.values(), first.getName()), 1, "a fold writes the"
+            + " first train on other than one point (RLV9-C4): " + standing);
 
-            java.util.Map<Locomotive, org.traincontrol.automation.Point> keptAt =
-                new java.util.HashMap<>(layout.standingTrains().getLastPointsReached());
+        assertEquals(standing.get("RK_a"), second.getName(), "a fold does not write the second train where it"
+            + " stands: " + standing);
 
-            // A TRAIN THE RAILWAY SHOWS NOWHERE, kept at an empty station
-            keptAt.put(third, layout.getPoint("RK_e"));
-
-            org.json.JSONObject written = new org.json.JSONObject((String) kept.invoke(layout, keptAt));
-
-            java.util.Map<String, String> standing = new java.util.HashMap<>();
-
-            for (Object point : written.getJSONArray("points"))
-            {
-                org.json.JSONObject p = (org.json.JSONObject) point;
-
-                if (p.has("loc")) standing.put(p.getString("name"), p.getJSONObject("loc").getString("name"));
-            }
-
-            assertEquals(standing.get("RK_x"), first.getName(), "a fold does not write the first train on RK_x, the"
-                + " station ahead it holds (RLV9-C4): " + standing);
-
-            assertEquals(java.util.Collections.frequency(standing.values(), first.getName()), 1, "a fold writes the"
-                + " first train on other than one point (RLV9-C4): " + standing);
-
-            assertEquals(standing.get("RK_a"), second.getName(), "a fold does not write the second train where it"
-                + " stands: " + standing);
-
-            assertFalse(standing.containsKey("RK_e"), "a fold writes a train the railway shows nowhere, because it was"
-                + " kept there (RLV9-C7): " + standing);
-        }
-        finally
-        {
-            clearUnderWay(layout);
-        }
+        assertFalse(standing.containsKey("RK_e"), "a fold writes a train the railway shows nowhere, because it was"
+            + " kept there (RLV9-C7): " + standing);
     }
 
     /**
@@ -666,89 +730,31 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testTheStationAheadIsNotAnotherTrainsKeptPoint() throws Exception
     {
-        java.lang.reflect.Method kept = Layout.class.getMethod("toJSON", java.util.Map.class);
-
         List<String> wrong = new ArrayList<>();
+        List<List<Locomotive>> orders = orders(7, 2);
 
-        int pairs = 0;
-
-        List<String> names = model.getLocList().subList(0, Math.min(7, model.getLocList().size()));
-
-        for (String nameA : names)
+        for (List<Locomotive> order : orders)
         {
-            for (String nameC : names)
-            {
-                if (nameA.equals(nameC)) continue;
+            Locomotive a = order.get(0);
+            Locomotive c = order.get(1);
+            Locomotive b = aTrainBut(a, c);
 
-                String nameB = null;
+            Layout layout = TrackPlan.on(model, 194).stations("TA").unsensed("TJ").stations("TS", "TB", "TC")
+                .line("TA", "TJ", "TS", "TB").line("TS", "TC").layout();
+            reserve(layout, c, "TC");
+            reserve(layout, a, "TJ", "TS", "TB");
+            layout.getPoint("TA").setLocomotive(b);
+            setOff(layout, a, TrackPlan.path(layout, "TA", "TJ", "TS", "TB"), "TA");
+            setOff(layout, c, TrackPlan.path(layout, "TS", "TC"), "TS");
 
-                for (String other : names)
-                {
-                    if (nameB == null && !other.equals(nameA) && !other.equals(nameC)) nameB = other;
-                }
-
-                Locomotive a = model.getLocByName(nameA);
-                Locomotive b = model.getLocByName(nameB);
-                Locomotive c = model.getLocByName(nameC);
-
-                Layout layout = new Layout(model);
-
-                layout.createPoint("TA", true, "194");
-                layout.createPoint("TJ", false, null);
-                layout.createPoint("TS", true, "195");
-                layout.createPoint("TB", true, "196");
-                layout.createPoint("TC", true, "197");
-
-                layout.createEdge("TA", "TJ");
-                layout.createEdge("TJ", "TS");
-                layout.createEdge("TS", "TB");
-                layout.createEdge("TS", "TC");
-
-                reserve(layout, c, "TC");
-                reserve(layout, a, "TJ", "TS", "TB");
-
-                layout.getPoint("TA").setLocomotive(b);
-
-                setOff(layout, a, through(layout, "TA", "TJ", "TS", "TB"), "TA");
-
-                setOff(layout, c, through(layout, "TS", "TC"), "TS");
-
-                pairs++;
-
-                java.util.Map<Locomotive, org.traincontrol.automation.Point> keptAt = layout.standingTrains().getLastPointsReached();
-
-                java.util.Map<String, String[]> read = org.traincontrol.gui.TrainControlUI.whereTheTrainsAre(layout);
-
-                java.util.Map<String, String> written = new java.util.HashMap<>();
-
-                for (Object point : new org.json.JSONObject((String) kept.invoke(layout, keptAt)).getJSONArray("points"))
-                {
-                    org.json.JSONObject p = (org.json.JSONObject) point;
-
-                    if (p.has("loc")) written.put(p.getJSONObject("loc").getString("name"), p.getString("name"));
-                }
-
-                String said = "A=" + nameA + " kept at " + (keptAt.get(a) == null ? null : keptAt.get(a).getName())
-                    + ", C=" + nameC + " kept at " + (keptAt.get(c) == null ? null : keptAt.get(c).getName())
-                    + "; the carry reads A at " + (read.get(nameA) == null ? null : read.get(nameA)[0]) + ", C at "
-                    + (read.get(nameC) == null ? null : read.get(nameC)[0]) + "; the fold writes " + written;
-
-                if (keptAt.get(a) != layout.getPoint("TB") || keptAt.get(c) != layout.getPoint("TS")
-                    || read.get(nameA) == null || !"TB".equals(read.get(nameA)[0])
-                    || read.get(nameC) == null || !"TS".equals(read.get(nameC)[0])
-                    || !"TB".equals(written.get(nameA)) || !"TS".equals(written.get(nameC))
-                    || !"TA".equals(written.get(nameB)))
-                {
-                    wrong.add(said);
-                }
-
-                clearUnderWay(layout);
-            }
+            Whereabouts seen = new Whereabouts(layout);
+            String said = seen.ofTheThree(a, b, c);
+            if (!said.equals("A@TB C@TS | carry A@TB C@TS | fold A@TB B@TA C@TS")) wrong.add(a.getName() + "/" + c.getName() + ": " + said);
         }
 
-        assertTrue(pairs >= 6, "precondition: fewer than three locomotives to pair");
+        assertTrue(orders.size() >= 6, "precondition: fewer than three locomotives to pair");
 
-        assertTrue(wrong.isEmpty(), wrong.size() + " of " + pairs + " orders keep A on TS, where C is kept, or on TJ,"
+        assertTrue(wrong.isEmpty(), wrong.size() + " of " + orders.size() + " orders keep A on TS, where C is kept, or on TJ,"
             + " which is no station, or read or write one of them on no point (RLV10-C2, RLV10-C5): " + wrong);
     }
 
@@ -762,64 +768,31 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testATrainBoundForAnothersKeptStationTakesItAndTheOtherGoesOn() throws Exception
     {
-        java.lang.reflect.Method kept = Layout.class.getMethod("toJSON", java.util.Map.class);
-
         List<String> wrong = new ArrayList<>();
+        List<List<Locomotive>> orders = orders(7, 2);
 
-        int pairs = 0;
-
-        List<String> names = model.getLocList().subList(0, Math.min(7, model.getLocList().size()));
-
-        for (String nameA : names)
+        for (List<Locomotive> order : orders)
         {
-            for (String nameC : names)
-            {
-                if (nameA.equals(nameC)) continue;
+            Locomotive a = order.get(0);
+            Locomotive c = order.get(1);
+            Locomotive b = aTrainBut(a, c);
 
-                String nameB = null;
+            Layout layout = TrackPlan.on(model, 194).stations("TA").unsensed("TJ").stations("TS", "TC")
+                .line("TA", "TJ", "TS", "TC").layout();
+            reserve(layout, c, "TC");
+            reserve(layout, a, "TJ", "TS");
+            layout.getPoint("TA").setLocomotive(b);
+            setOff(layout, a, TrackPlan.path(layout, "TA", "TJ", "TS"), "TA");
+            setOff(layout, c, TrackPlan.path(layout, "TS", "TC"), "TS");
 
-                for (String other : names)
-                {
-                    if (nameB == null && !other.equals(nameA) && !other.equals(nameC)) nameB = other;
-                }
-
-                Locomotive a = model.getLocByName(nameA);
-                Locomotive b = model.getLocByName(nameB);
-                Locomotive c = model.getLocByName(nameC);
-
-                Layout layout = new Layout(model);
-
-                layout.createPoint("TA", true, "194");
-                layout.createPoint("TJ", false, null);
-                layout.createPoint("TS", true, "195");
-                layout.createPoint("TC", true, "197");
-
-                layout.createEdge("TA", "TJ");
-                layout.createEdge("TJ", "TS");
-                layout.createEdge("TS", "TC");
-
-                reserve(layout, c, "TC");
-                reserve(layout, a, "TJ", "TS");
-
-                layout.getPoint("TA").setLocomotive(b);
-
-                setOff(layout, a, through(layout, "TA", "TJ", "TS"), "TA");
-
-                setOff(layout, c, through(layout, "TS", "TC"), "TS");
-
-                pairs++;
-
-                String said = keptReadAndWritten(layout, kept, nameA, nameB, nameC);
-
-                if (!said.equals("A@TS C@TC | carry A@TS C@TC | fold A@TS B@TA C@TC")) wrong.add(nameA + "/" + nameC + ": " + said);
-
-                clearUnderWay(layout);
-            }
+            String said = new Whereabouts(layout).ofTheThree(a, b, c);
+            if (!said.equals("A@TS C@TC | carry A@TS C@TC | fold A@TS B@TA C@TC")) wrong.add(a.getName() + "/" + c.getName() + ": " + said);
         }
 
-        assertTrue(pairs >= 6, "precondition: fewer than three locomotives to pair");
+        assertTrue(orders.size() >= 6, "precondition: fewer than three locomotives to pair");
 
-        assertTrue(wrong.isEmpty(), wrong.size() + " of " + pairs + " orders do not keep A on TS, its destination, and"
+        assertTrue(wrong.isEmpty(), wrong.size() + " of " + orders.size() + " orders"
+            + " do not keep A on TS, its destination, and"
             + " C on TC ahead of it - one of them is kept, read or written nowhere (RLV11-C1): " + wrong);
     }
 
@@ -832,82 +805,31 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testTwoTrainsLastSeenAtOneStationAreBothKept() throws Exception
     {
-        java.lang.reflect.Method kept = Layout.class.getMethod("toJSON", java.util.Map.class);
-
         List<String> wrong = new ArrayList<>();
+        List<List<Locomotive>> orders = orders(7, 2);
 
-        int pairs = 0;
-
-        List<String> names = model.getLocList().subList(0, Math.min(7, model.getLocList().size()));
-
-        for (String name1 : names)
+        for (List<Locomotive> order : orders)
         {
-            for (String name2 : names)
-            {
-                if (name1.equals(name2)) continue;
+            Locomotive k1 = order.get(0);
+            Locomotive k2 = order.get(1);
 
-                Locomotive k1 = model.getLocByName(name1);
-                Locomotive k2 = model.getLocByName(name2);
+            Layout layout = TrackPlan.on(model, 194).stations("KP").unsensed("KJ1", "KJ2").stations("KS1", "KS2")
+                .line("KP", "KJ1", "KS1").line("KP", "KJ2", "KS2").layout();
+            reserve(layout, k1, "KJ1", "KS1");
+            reserve(layout, k2, "KJ2", "KS2");
+            setOff(layout, k1, TrackPlan.path(layout, "KP", "KJ1", "KS1"), "KP");
+            setOff(layout, k2, TrackPlan.path(layout, "KP", "KJ2", "KS2"), "KP");
 
-                Layout layout = new Layout(model);
+            Whereabouts seen = new Whereabouts(layout);
+            boolean apart = !seen.kept(k1).equals(seen.kept(k2));
+            boolean eachOwn = Arrays.asList("KP", "KS1").contains(seen.kept(k1)) && Arrays.asList("KP", "KS2").contains(seen.kept(k2));
 
-                layout.createPoint("KP", true, "194");
-                layout.createPoint("KJ1", false, null);
-                layout.createPoint("KJ2", false, null);
-                layout.createPoint("KS1", true, "195");
-                layout.createPoint("KS2", true, "196");
-
-                layout.createEdge("KP", "KJ1");
-                layout.createEdge("KJ1", "KS1");
-                layout.createEdge("KP", "KJ2");
-                layout.createEdge("KJ2", "KS2");
-
-                reserve(layout, k1, "KJ1", "KS1");
-                reserve(layout, k2, "KJ2", "KS2");
-
-                setOff(layout, k1, through(layout, "KP", "KJ1", "KS1"), "KP");
-
-                setOff(layout, k2, through(layout, "KP", "KJ2", "KS2"), "KP");
-
-                pairs++;
-
-                java.util.Map<Locomotive, org.traincontrol.automation.Point> keptAt = layout.standingTrains().getLastPointsReached();
-
-                java.util.Map<String, String[]> read = org.traincontrol.gui.TrainControlUI.whereTheTrainsAre(layout);
-
-                java.util.Map<String, String> written = new java.util.HashMap<>();
-
-                for (Object point : new org.json.JSONObject((String) kept.invoke(layout, keptAt)).getJSONArray("points"))
-                {
-                    org.json.JSONObject p = (org.json.JSONObject) point;
-
-                    if (p.has("loc")) written.put(p.getJSONObject("loc").getString("name"), p.getString("name"));
-                }
-
-                String at1 = keptAt.get(k1) == null ? null : keptAt.get(k1).getName();
-                String at2 = keptAt.get(k2) == null ? null : keptAt.get(k2).getName();
-
-                boolean apart = at1 != null && at2 != null && !at1.equals(at2);
-                boolean eachOwn = ("KP".equals(at1) || "KS1".equals(at1)) && ("KP".equals(at2) || "KS2".equals(at2));
-                boolean readSo = read.get(name1) != null && at1 != null && at1.equals(read.get(name1)[0])
-                    && read.get(name2) != null && at2 != null && at2.equals(read.get(name2)[0]);
-                boolean writtenSo = at1 != null && at1.equals(written.get(name1)) && at2 != null
-                    && at2.equals(written.get(name2));
-
-                if (!apart || !eachOwn || !readSo || !writtenSo)
-                {
-                    wrong.add(name1 + "@" + at1 + ", " + name2 + "@" + at2 + "; read " + (read.get(name1) == null ? null
-                        : read.get(name1)[0]) + "/" + (read.get(name2) == null ? null : read.get(name2)[0])
-                        + "; written " + written);
-                }
-
-                clearUnderWay(layout);
-            }
+            if (!apart || !eachOwn || !seen.agreeOn(k1) || !seen.agreeOn(k2)) wrong.add(seen.of(k1) + ", " + seen.of(k2));
         }
 
-        assertTrue(pairs >= 6, "precondition: fewer than two locomotives to pair");
+        assertTrue(orders.size() >= 6, "precondition: fewer than two locomotives to pair");
 
-        assertTrue(wrong.isEmpty(), wrong.size() + " of " + pairs + " orders keep two trains last seen at KP on one"
+        assertTrue(wrong.isEmpty(), wrong.size() + " of " + orders.size() + " orders keep two trains last seen at KP on one"
             + " point, or read and write them differently (RLV11-C2): " + wrong);
     }
 
@@ -921,69 +843,38 @@ public class testATrainIsDispatchedOnce
     public void testAChainOfTrainsUnderWayIsMovedOnAlongIt() throws Exception
     {
         List<String> wrong = new ArrayList<>();
+        List<List<Locomotive>> orders = orders(5, 4);
 
-        int orders = 0;
-
-        List<String> names = model.getLocList().subList(0, Math.min(5, model.getLocList().size()));
-
-        for (String nA : names) for (String nB : names) for (String nC : names) for (String nZ : names)
+        for (List<Locomotive> order : orders)
         {
-            if (new java.util.HashSet<>(Arrays.asList(nA, nB, nC, nZ)).size() < 4) continue;
+            Locomotive a = order.get(0);
+            Locomotive b = order.get(1);
+            Locomotive c = order.get(2);
+            Locomotive z = order.get(3);
 
-            Locomotive a = model.getLocByName(nA);
-            Locomotive b = model.getLocByName(nB);
-            Locomotive c = model.getLocByName(nC);
-            Locomotive z = model.getLocByName(nZ);
-
-            Layout layout = new Layout(model);
-
-            layout.createPoint("CP1", true, "194");
-            layout.createPoint("CJ1", false, null);
-            layout.createPoint("CP2", true, "195");
-            layout.createPoint("CJ2", false, null);
-            layout.createPoint("CP3", true, "196");
-            layout.createPoint("CJ3", false, null);
-            layout.createPoint("CP4", true, "197");
-
-            layout.createEdge("CP1", "CJ1");
-            layout.createEdge("CJ1", "CP2");
-            layout.createEdge("CP2", "CJ2");
-            layout.createEdge("CJ2", "CP3");
-            layout.createEdge("CP3", "CJ3");
-            layout.createEdge("CJ3", "CP4");
-
+            Layout layout = TrackPlan.on(model, 194).stations("CP1", "CP2", "CP3", "CP4").unsensed("CJ1", "CJ2", "CJ3")
+                .line("CP1", "CJ1", "CP2", "CJ2", "CP3", "CJ3", "CP4").layout();
             reserve(layout, a, "CJ1", "CP2");
             reserve(layout, b, "CJ2", "CP3");
             reserve(layout, c, "CJ3", "CP4");
-
             layout.getPoint("CP1").setLocomotive(z);
+            setOff(layout, a, TrackPlan.path(layout, "CP1", "CJ1", "CP2"), "CP1");
+            setOff(layout, b, TrackPlan.path(layout, "CP2", "CJ2", "CP3"), "CP2");
+            setOff(layout, c, TrackPlan.path(layout, "CP3", "CJ3", "CP4"), "CP3");
 
-            setOff(layout, a, through(layout, "CP1", "CJ1", "CP2"), "CP1");
-            setOff(layout, b, through(layout, "CP2", "CJ2", "CP3"), "CP2");
-            setOff(layout, c, through(layout, "CP3", "CJ3", "CP4"), "CP3");
+            Whereabouts seen = new Whereabouts(layout);
+            boolean movedOn = seen.kept(a).equals("CP2") && seen.kept(b).equals("CP3") && seen.kept(c).equals("CP4");
+            boolean standing = seen.carried(z).equals("CP1") && seen.folded(z).equals("CP1");
 
-            orders++;
-
-            java.util.Map<Locomotive, org.traincontrol.automation.Point> keptAt = layout.standingTrains().getLastPointsReached();
-            java.util.Map<String, String[]> read = org.traincontrol.gui.TrainControlUI.whereTheTrainsAre(layout);
-            java.util.Map<String, String> written = foldOf(layout, keptAt);
-
-            String said = "kept A@" + nameOf(keptAt.get(a)) + " B@" + nameOf(keptAt.get(b)) + " C@" + nameOf(keptAt.get(c))
-                + " | carry A@" + at(read, nA) + " B@" + at(read, nB) + " C@" + at(read, nC) + " Z@" + at(read, nZ)
-                + " | fold A@" + written.get(nA) + " B@" + written.get(nB) + " C@" + written.get(nC) + " Z@"
-                + written.get(nZ);
-
-            if (!said.equals("kept A@CP2 B@CP3 C@CP4 | carry A@CP2 B@CP3 C@CP4 Z@CP1 | fold A@CP2 B@CP3 C@CP4 Z@CP1"))
+            if (!movedOn || !standing || !seen.agreeOn(a) || !seen.agreeOn(b) || !seen.agreeOn(c))
             {
-                wrong.add(nA + "/" + nB + "/" + nC + "/" + nZ + ": " + said);
+                wrong.add(seen.of(a) + ", " + seen.of(b) + ", " + seen.of(c) + ", " + seen.of(z));
             }
-
-            clearUnderWay(layout);
         }
 
-        assertTrue(orders >= 24, "precondition: fewer than four locomotives to order");
+        assertTrue(orders.size() >= 24, "precondition: fewer than four locomotives to order");
 
-        assertTrue(wrong.isEmpty(), wrong.size() + " of " + orders + " orders do not move the chain on - A left on Z's"
+        assertTrue(wrong.isEmpty(), wrong.size() + " of " + orders.size() + " orders do not move the chain on - A left on Z's"
             + " station is kept, read and written nowhere (RLV12-C1): " + wrong);
     }
 
@@ -997,52 +888,35 @@ public class testATrainIsDispatchedOnce
     public void testATrainUnderWayIsNotKeptOnTheSquareAStandingTrainStandsOn() throws Exception
     {
         List<String> wrong = new ArrayList<>();
+        List<List<Locomotive>> orders = orders(7, 2);
 
-        int pairs = 0;
-
-        List<String> names = model.getLocList().subList(0, Math.min(7, model.getLocList().size()));
-
-        for (String nA : names) for (String nZ : names)
+        for (List<Locomotive> order : orders)
         {
-            if (nA.equals(nZ)) continue;
+            Locomotive a = order.get(0);
+            Locomotive z = order.get(1);
 
-            Locomotive a = model.getLocByName(nA);
-            Locomotive z = model.getLocByName(nZ);
-
-            Layout layout = aSplitSquare();
-
+            Layout layout = aSplitSquare().layout();
             reserve(layout, a, "SJ", "ST");
-
             layout.getPoint("SW").setLocomotive(z);
+            setOff(layout, a, TrackPlan.path(layout, "SE", "SJ", "ST"), "SE");
 
-            setOff(layout, a, through(layout, "SE", "SJ", "ST"), "SE");
-
-            pairs++;
-
-            java.util.Map<Locomotive, org.traincontrol.automation.Point> keptAt = layout.standingTrains().getLastPointsReached();
-            java.util.Map<String, String[]> read = org.traincontrol.gui.TrainControlUI.whereTheTrainsAre(layout);
-            java.util.Map<String, String> written = foldOf(layout, keptAt);
+            Whereabouts seen = new Whereabouts(layout);
 
             // THE CARRY onto a railway rebuilt with the same squares
-            Layout built = aSplitSquare();
+            Layout built = seen.carriedOnto(aSplitSquare().layout());
+            boolean carried = "ST".equals(nameOf(built.getLocomotiveLocation(a))) && "SW".equals(nameOf(built.getLocomotiveLocation(z)));
+            boolean standing = seen.carried(z).equals("SW") && seen.folded(z).equals("SW");
 
-            RunningLayoutSync.putTheTrainsBack(built, read, line -> { }, null);
-
-            String said = "kept A@" + nameOf(keptAt.get(a)) + " | carry A@" + at(read, nA) + " Z@" + at(read, nZ)
-                + " | fold A@" + written.get(nA) + " Z@" + written.get(nZ) + " | after the carry A@"
-                + nameOf(built.getLocomotiveLocation(a)) + " Z@" + nameOf(built.getLocomotiveLocation(z));
-
-            if (!said.equals("kept A@ST | carry A@ST Z@SW | fold A@ST Z@SW | after the carry A@ST Z@SW"))
+            if (!seen.kept(a).equals("ST") || !seen.agreeOn(a) || !standing || !carried)
             {
-                wrong.add(nA + "/" + nZ + ": " + said);
+                wrong.add(seen.of(a) + ", " + seen.of(z) + "; after the carry " + nameOf(built.getLocomotiveLocation(a)) + "/"
+                    + nameOf(built.getLocomotiveLocation(z)));
             }
-
-            clearUnderWay(layout);
         }
 
-        assertTrue(pairs >= 6, "precondition: fewer than two locomotives to pair");
+        assertTrue(orders.size() >= 6, "precondition: fewer than two locomotives to pair");
 
-        assertTrue(wrong.isEmpty(), wrong.size() + " of " + pairs + " orders keep A on the square Z stands on, and a fold"
+        assertTrue(wrong.isEmpty(), wrong.size() + " of " + orders.size() + " orders keep A on the square Z stands on, and a fold"
             + " or the carry then loses one of them (RLV12-C2): " + wrong);
     }
 
@@ -1056,60 +930,37 @@ public class testATrainIsDispatchedOnce
     public void testTwoTrainsUnderWayAreNotKeptOnOneSquare() throws Exception
     {
         List<String> wrong = new ArrayList<>();
+        List<List<Locomotive>> orders = orders(7, 2);
 
-        int pairs = 0;
-
-        List<String> names = model.getLocList().subList(0, Math.min(7, model.getLocList().size()));
-
-        for (String nA : names) for (String nB : names)
+        for (List<Locomotive> order : orders)
         {
-            if (nA.equals(nB)) continue;
-
-            Locomotive a = model.getLocByName(nA);
-            Locomotive b = model.getLocByName(nB);
+            Locomotive a = order.get(0);
+            Locomotive b = order.get(1);
 
             Layout layout = aSplitSquareWithTwoWaysOut();
-
             reserve(layout, a, "SJ", "ST");
             reserve(layout, b, "SK", "SU");
+            setOff(layout, a, TrackPlan.path(layout, "SE", "SJ", "ST"), "SE");
+            setOff(layout, b, TrackPlan.path(layout, "SW", "SK", "SU"), "SW");
 
-            setOff(layout, a, through(layout, "SE", "SJ", "ST"), "SE");
-            setOff(layout, b, through(layout, "SW", "SK", "SU"), "SW");
+            Whereabouts seen = new Whereabouts(layout);
+            Layout built = seen.carriedOnto(aSplitSquareWithTwoWaysOut());
 
-            pairs++;
+            boolean eachOwn = Arrays.asList("SE", "ST").contains(seen.kept(a)) && Arrays.asList("SW", "SU").contains(seen.kept(b));
+            boolean apart = eachOwn && !layout.getPoint(seen.kept(a)).isSamePlaceAs(layout.getPoint(seen.kept(b)));
+            boolean carried = seen.kept(a).equals(nameOf(built.getLocomotiveLocation(a)))
+                && seen.kept(b).equals(nameOf(built.getLocomotiveLocation(b)));
 
-            java.util.Map<Locomotive, org.traincontrol.automation.Point> keptAt = layout.standingTrains().getLastPointsReached();
-            java.util.Map<String, String[]> read = org.traincontrol.gui.TrainControlUI.whereTheTrainsAre(layout);
-            java.util.Map<String, String> written = foldOf(layout, keptAt);
-
-            Layout built = aSplitSquareWithTwoWaysOut();
-
-            RunningLayoutSync.putTheTrainsBack(built, read, line -> { }, null);
-
-            org.traincontrol.automation.Point keptA = keptAt.get(a);
-            org.traincontrol.automation.Point keptB = keptAt.get(b);
-
-            boolean apart = keptA != null && keptB != null && !keptA.isSamePlaceAs(keptB);
-            boolean each = ("SE".equals(nameOf(keptA)) || "ST".equals(nameOf(keptA)))
-                && ("SW".equals(nameOf(keptB)) || "SU".equals(nameOf(keptB)));
-            boolean readSo = nameOf(keptA).equals(at(read, nA)) && nameOf(keptB).equals(at(read, nB));
-            boolean writtenSo = nameOf(keptA).equals(written.get(nA)) && nameOf(keptB).equals(written.get(nB));
-            boolean carried = nameOf(keptA).equals(nameOf(built.getLocomotiveLocation(a)))
-                && nameOf(keptB).equals(nameOf(built.getLocomotiveLocation(b)));
-
-            if (!apart || !each || !readSo || !writtenSo || !carried)
+            if (!apart || !seen.agreeOn(a) || !seen.agreeOn(b) || !carried)
             {
-                wrong.add(nA + "@" + nameOf(keptA) + ", " + nB + "@" + nameOf(keptB) + "; read " + at(read, nA) + "/"
-                    + at(read, nB) + "; written " + written + "; after the carry " + nameOf(built.getLocomotiveLocation(a))
-                    + "/" + nameOf(built.getLocomotiveLocation(b)));
+                wrong.add(seen.of(a) + ", " + seen.of(b) + "; after the carry " + nameOf(built.getLocomotiveLocation(a)) + "/"
+                    + nameOf(built.getLocomotiveLocation(b)));
             }
-
-            clearUnderWay(layout);
         }
 
-        assertTrue(pairs >= 6, "precondition: fewer than two locomotives to pair");
+        assertTrue(orders.size() >= 6, "precondition: fewer than two locomotives to pair");
 
-        assertTrue(wrong.isEmpty(), wrong.size() + " of " + pairs + " orders keep two trains on the two copies of one"
+        assertTrue(wrong.isEmpty(), wrong.size() + " of " + orders.size() + " orders keep two trains on the two copies of one"
             + " square, and a fold or the carry then loses one of them (RLV12-C2): " + wrong);
     }
 
@@ -1123,206 +974,189 @@ public class testATrainIsDispatchedOnce
     public void testTheTrainItsStationStillRecordsKeepsIt() throws Exception
     {
         List<String> wrong = new ArrayList<>();
+        List<List<Locomotive>> orders = orders(7, 2);
 
-        int pairs = 0;
-
-        List<String> names = model.getLocList().subList(0, Math.min(7, model.getLocList().size()));
-
-        for (String nX : names) for (String nY : names)
+        for (List<Locomotive> order : orders)
         {
-            if (nX.equals(nY)) continue;
+            Locomotive x = order.get(0);
+            Locomotive y = order.get(1);
 
-            Locomotive x = model.getLocByName(nX);
-            Locomotive y = model.getLocByName(nY);
-
-            Layout layout = new Layout(model);
-
-            layout.createPoint("OX", true, "194");
-            layout.createPoint("OP", true, "195");
-            layout.createPoint("OJ", false, null);
-            layout.createPoint("OT", true, "196");
-            layout.createPoint("OK", false, null);
-            layout.createPoint("OU", true, "197");
-
-            layout.createEdge("OX", "OP");
-            layout.createEdge("OP", "OJ");
-            layout.createEdge("OJ", "OT");
-            layout.createEdge("OP", "OK");
-            layout.createEdge("OK", "OU");
-
+            Layout layout = TrackPlan.on(model, 194).stations("OX", "OP", "OT", "OU").unsensed("OJ", "OK")
+                .line("OX", "OP", "OJ", "OT").line("OP", "OK", "OU").layout();
             reserve(layout, x, "OP", "OJ", "OT");
             reserve(layout, y, "OK", "OU");
+            setOff(layout, x, TrackPlan.path(layout, "OX", "OP", "OJ", "OT"), "OX", "OP");
+            setOff(layout, y, TrackPlan.path(layout, "OP", "OK", "OU"), "OP");
 
-            setOff(layout, x, through(layout, "OX", "OP", "OJ", "OT"), "OX", "OP");
-            setOff(layout, y, through(layout, "OP", "OK", "OU"), "OP");
-
-            pairs++;
-
-            java.util.Map<Locomotive, org.traincontrol.automation.Point> keptAt = layout.standingTrains().getLastPointsReached();
-
-            if (!"OP".equals(nameOf(keptAt.get(x))) || !"OU".equals(nameOf(keptAt.get(y))))
-            {
-                wrong.add(nX + "@" + nameOf(keptAt.get(x)) + ", " + nY + "@" + nameOf(keptAt.get(y)));
-            }
-
-            clearUnderWay(layout);
+            Whereabouts seen = new Whereabouts(layout);
+            if (!seen.kept(x).equals("OP") || !seen.kept(y).equals("OU")) wrong.add(seen.of(x) + ", " + seen.of(y));
         }
 
-        assertTrue(pairs >= 6, "precondition: fewer than two locomotives to pair");
+        assertTrue(orders.size() >= 6, "precondition: fewer than two locomotives to pair");
 
-        assertTrue(wrong.isEmpty(), wrong.size() + " of " + pairs + " orders do not keep X, which OP still records, at OP"
+        assertTrue(wrong.isEmpty(), wrong.size() + " of " + orders.size() + " orders do not keep X, which OP still records, at OP"
             + " and Y on the station ahead it holds (RLV12-C7): " + wrong);
     }
 
     /** SE and SW, two copies of one square; SE leads on to ST through SJ, and SW is reached from SX. */
-    private static Layout aSplitSquare() throws Exception
+    private static TrackPlan aSplitSquare() throws Exception
     {
-        Layout layout = new Layout(model);
-
-        layout.createPoint("SE", true, "194");
-        layout.createPoint("SW", true, "194");
-        layout.createPoint("SJ", false, null);
-        layout.createPoint("ST", true, "195");
-        layout.createPoint("SX", false, null);
-
-        layout.getPoint("SE").setBlock("S");
-        layout.getPoint("SW").setBlock("S");
-
-        layout.createEdge("SE", "SJ");
-        layout.createEdge("SJ", "ST");
-        layout.createEdge("SX", "SW");
-
-        return layout;
+        return TrackPlan.on(model, 194).square("S", "SE", "SW").unsensed("SJ", "SX").stations("ST").line("SE", "SJ", "ST")
+            .rail("SX", "SW");
     }
 
     /** The same, with SW leading on to SU through SK. */
     private static Layout aSplitSquareWithTwoWaysOut() throws Exception
     {
-        Layout layout = aSplitSquare();
-
-        layout.createPoint("SK", false, null);
-        layout.createPoint("SU", true, "196");
-
-        layout.createEdge("SW", "SK");
-        layout.createEdge("SK", "SU");
-
-        return layout;
+        return aSplitSquare().unsensed("SK").stations("SU").line("SW", "SK", "SU").layout();
     }
 
-    /** Each train a fold writes, against the point it writes it on. */
-    private static java.util.Map<String, String> foldOf(Layout layout,
-        java.util.Map<Locomotive, org.traincontrol.automation.Point> keptAt) throws Exception
+    /** Every order of this many of the station's first locomotives. */
+    private static List<List<Locomotive>> orders(int of, int size)
     {
-        java.util.Map<String, String> written = new java.util.TreeMap<>();
+        List<List<Locomotive>> orders = Collections.singletonList(Collections.emptyList());
 
-        for (Object point : new org.json.JSONObject(layout.toJSON(keptAt)).getJSONArray("points"))
+        for (int length = 0; length < size; length++)
         {
-            org.json.JSONObject p = (org.json.JSONObject) point;
+            List<List<Locomotive>> longer = new ArrayList<>();
 
-            if (p.has("loc")) written.put(p.getJSONObject("loc").getString("name"), p.getString("name"));
+            for (List<Locomotive> order : orders)
+            {
+                for (int place = 0; place < Math.min(of, model.getLocList().size()); place++)
+                {
+                    if (order.contains(train(place))) continue;
+
+                    List<Locomotive> next = new ArrayList<>(order);
+                    next.add(train(place));
+                    longer.add(next);
+                }
+            }
+
+            orders = longer;
         }
 
-        return written;
+        return orders;
+    }
+
+    /** The first of the station's locomotives that is neither of these. */
+    private static Locomotive aTrainBut(Locomotive one, Locomotive other)
+    {
+        int place = 0;
+        while (train(place) == one || train(place) == other) place++;
+
+        return train(place);
+    }
+
+    /** The points as a fold writes them, with the trains kept where this says. */
+    private static List<JSONObject> foldedPoints(Layout layout, Map<Locomotive, Point> keptAt) throws Exception
+    {
+        List<JSONObject> points = new ArrayList<>();
+        for (Object point : new JSONObject(layout.toJSON(keptAt)).getJSONArray("points")) points.add((JSONObject) point);
+
+        return points;
+    }
+
+    /** Each point a fold writes a train on, against the train. */
+    private static Map<String, String> standingAfterAFold(Layout layout, Map<Locomotive, Point> keptAt) throws Exception
+    {
+        Map<String, String> standing = new HashMap<>();
+
+        for (JSONObject point : foldedPoints(layout, keptAt))
+        {
+            if (point.has("loc")) standing.put(point.getString("name"), point.getJSONObject("loc").getString("name"));
+        }
+
+        return standing;
+    }
+
+    /** Where a railway's trains are: kept while under way, read by the carry, and written by a fold. */
+    private static final class Whereabouts
+    {
+        private final Map<Locomotive, Point> kept;
+        private final Map<String, String[]> read;
+        private final Map<String, String> written;
+
+        Whereabouts(Layout layout) throws Exception
+        {
+            kept = layout.standingTrains().getLastPointsReached();
+            read = TrainControlUI.whereTheTrainsAre(layout);
+            written = standingAfterAFold(layout, kept);
+        }
+
+        String kept(Locomotive train)
+        {
+            return nameOf(kept.get(train));
+        }
+
+        String carried(Locomotive train)
+        {
+            return read.get(train.getName()) == null ? "null" : read.get(train.getName())[0];
+        }
+
+        /** The one point a fold writes the train on; several, or none, read as no point's name. */
+        String folded(Locomotive train)
+        {
+            return written.entrySet().stream().filter(point -> point.getValue().equals(train.getName()))
+                .map(Map.Entry::getKey).sorted().collect(Collectors.joining("+"));
+        }
+
+        /** The three ways of asking agree on where the train is. */
+        boolean agreeOn(Locomotive train)
+        {
+            return kept(train).equals(carried(train)) && kept(train).equals(folded(train));
+        }
+
+        String of(Locomotive train)
+        {
+            return train.getName() + ": kept " + kept(train) + ", carry " + carried(train) + ", fold " + folded(train);
+        }
+
+        /** A and C under way and B standing, as one line. */
+        String ofTheThree(Locomotive a, Locomotive b, Locomotive c)
+        {
+            return "A@" + kept(a) + " C@" + kept(c) + " | carry A@" + carried(a) + " C@" + carried(c) + " | fold A@" + folded(a)
+                + " B@" + folded(b) + " C@" + folded(c);
+        }
+
+        /** Another railway of the same squares, with the trains put where the carry read them. */
+        Layout carriedOnto(Layout built) throws Exception
+        {
+            RunningLayoutSync.putTheTrainsBack(built, read, line -> { }, null);
+
+            return built;
+        }
     }
 
     /** Records the train on each of the points, as locking a path does. */
     private static void reserve(Layout layout, Locomotive loc, String... points) throws Exception
     {
-        java.lang.reflect.Method reserve =
-            Reflect.method(org.traincontrol.automation.Point.class, "reserve", Locomotive.class);
-
-        for (String point : points) reserve.invoke(layout.getPoint(point), loc);
+        for (String point : points) Reflect.call(Point.class, layout.getPoint(point), "reserve", loc);
     }
 
     /** Sets the train off as a dispatch records it: its path, and the points it has reached. */
-    @SuppressWarnings("unchecked")
     private static void setOff(Layout layout, Locomotive loc, List<Edge> path, String... reached) throws Exception
     {
-        ((java.util.Map<Locomotive, List<Edge>>) field(layout, "activeLocomotives")).put(loc, path);
+        layout.getActiveLocomotives().put(loc, path);
 
-        List<org.traincontrol.automation.Point> points = new java.util.concurrent.CopyOnWriteArrayList<>();
+        List<Point> points = new CopyOnWriteArrayList<>();
 
         for (String name : reached) points.add(layout.getPoint(name));
 
-        support.Trips.claim(layout, loc, path, null);
-        support.Trips.setOff(layout, loc, points);
-    }
-
-    /** Takes every train set off by hand off the railway's run lists. */
-    private static void clearUnderWay(Layout layout) throws Exception
-    {
-        ((java.util.Map<?, ?>) field(layout, "activeLocomotives")).clear();
-        support.Trips.all(layout).clear();
+        Trips.claim(layout, loc, path, null);
+        Trips.setOff(layout, loc, points);
     }
 
     /** A point's name, or null. */
-    private static String nameOf(org.traincontrol.automation.Point point)
+    private static String nameOf(Point point)
     {
         return point == null ? "null" : point.getName();
     }
 
-    /** Where the carry reads a train, or null. */
-    private static String at(java.util.Map<String, String[]> read, String name)
+    private static void waitUntil(BooleanSupplier condition, String what)
     {
-        return read.get(name) == null ? "null" : read.get(name)[0];
-    }
-
-    /** Where A, B and C are kept, read by the carry and written by a fold, as one line. */
-    private static String keptReadAndWritten(Layout layout, java.lang.reflect.Method kept, String nameA, String nameB,
-        String nameC) throws Exception
-    {
-        java.util.Map<Locomotive, org.traincontrol.automation.Point> keptAt = layout.standingTrains().getLastPointsReached();
-
-        java.util.Map<String, String[]> read = org.traincontrol.gui.TrainControlUI.whereTheTrainsAre(layout);
-
-        java.util.TreeMap<String, String> written = new java.util.TreeMap<>();
-
-        for (Object point : new org.json.JSONObject((String) kept.invoke(layout, keptAt)).getJSONArray("points"))
+        if (!until(condition, DEADLINE_SECONDS * 1000L))
         {
-            org.json.JSONObject p = (org.json.JSONObject) point;
-
-            if (!p.has("loc")) continue;
-
-            String who = p.getJSONObject("loc").getString("name");
-
-            written.put(who.equals(nameA) ? "A" : who.equals(nameB) ? "B" : who.equals(nameC) ? "C" : who, p.getString("name"));
-        }
-
-        Locomotive a = model.getLocByName(nameA);
-        Locomotive c = model.getLocByName(nameC);
-
-        StringBuilder fold = new StringBuilder();
-
-        for (java.util.Map.Entry<String, String> w : written.entrySet())
-        {
-            if (fold.length() > 0) fold.append(' ');
-
-            fold.append(w.getKey()).append('@').append(w.getValue());
-        }
-
-        return "A@" + (keptAt.get(a) == null ? null : keptAt.get(a).getName()) + " C@"
-            + (keptAt.get(c) == null ? null : keptAt.get(c).getName()) + " | carry A@"
-            + (read.get(nameA) == null ? null : read.get(nameA)[0]) + " C@"
-            + (read.get(nameC) == null ? null : read.get(nameC)[0]) + " | fold " + fold;
-    }
-
-    private static Object field(Object target, String name) throws Exception
-    {
-        return Reflect.get(target.getClass(), target, name);
-    }
-
-    private static void waitUntil(java.util.function.BooleanSupplier condition, String what) throws Exception
-    {
-        long giveUp = System.currentTimeMillis() + DEADLINE_SECONDS * 1000L;
-
-        while (!condition.getAsBoolean())
-        {
-            if (System.currentTimeMillis() > giveUp)
-            {
-                throw new AssertionError("gave up waiting for " + what + " after " + DEADLINE_SECONDS + " seconds");
-            }
-
-            Thread.sleep(10);
+            throw new AssertionError("gave up waiting for " + what + " after " + DEADLINE_SECONDS + " seconds");
         }
     }
 
@@ -1357,20 +1191,13 @@ public class testATrainIsDispatchedOnce
     /** Two points and the edge between them. */
     private static Layout oneEdge() throws Exception
     {
-        Layout layout = new Layout(model);
-
-        layout.createPoint("DSP_a", true, "194");
-        layout.createPoint("DSP_b", true, "195");
-
-        layout.createEdge("DSP_a", "DSP_b");
-
-        return layout;
+        return railway(TrackPlan.on(model, 194).stations("DSP_a", "DSP_b").rail("DSP_a", "DSP_b"));
     }
 
     /** A locomotive standing on the start of the route, which `executePath` requires. */
     private static Locomotive aTrainAtTheStart(Layout layout) throws Exception
     {
-        Locomotive train = model.getLocByName(model.getLocList().get(0));
+        Locomotive train = train(0);
 
         layout.getPoint("DSP_a").setLocomotive(train);
 
@@ -1379,7 +1206,7 @@ public class testATrainIsDispatchedOnce
 
     private static List<Edge> theRoute(Layout layout)
     {
-        return Arrays.asList(layout.getEdge("DSP_a", "DSP_b"));
+        return TrackPlan.path(layout, "DSP_a", "DSP_b");
     }
 
     /**
@@ -1391,32 +1218,23 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testATailAnsweredWhileReturnHomePlansIsNotWritten() throws Exception
     {
-        Layout layout = new Layout(model);
+        Layout layout = railway(TrackPlan.on(model, 194).stations("TQ"));
 
-        layout.createPoint("TQ", true, "194");
+        Point at = layout.getPoint("TQ");
 
-        org.traincontrol.automation.Point at = layout.getPoint("TQ");
-
-        Locomotive train = model.getLocByName(model.getLocList().get(0));
+        Locomotive train = train(0);
 
         at.setLocomotive(train);
 
-        assertEquals(org.traincontrol.gui.autonomy.TailCrossedPrompt.whereTheAnswerGoes(layout, at, train, at.getArrivedFrom(),
+        assertEquals(TailCrossedPrompt.whereTheAnswerGoes(layout, at, train, at.getArrivedFrom(),
             at.getArrivedAlong(), true), at, "precondition: at rest, the answer does not go to the square it was asked"
             + " about");
 
         layout.setStagingInProgress(true);
 
-        try
-        {
-            assertEquals(org.traincontrol.gui.autonomy.TailCrossedPrompt.whereTheAnswerGoes(layout, at, train, at.getArrivedFrom(),
-                at.getArrivedAlong(), true), null, "a tail answered while Return Home plans - nothing running yet - was"
-                + " written into the setup and onto the railway (RLV13-C3)");
-        }
-        finally
-        {
-            layout.setStagingInProgress(false);
-        }
+        assertEquals(TailCrossedPrompt.whereTheAnswerGoes(layout, at, train, at.getArrivedFrom(),
+            at.getArrivedAlong(), true), null, "a tail answered while Return Home plans - nothing running yet - was"
+            + " written into the setup and onto the railway (RLV13-C3)");
     }
 
     /**
@@ -1428,70 +1246,51 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testARetiredRailwaysJourneyEndsWithItsRailway() throws Exception
     {
-        org.traincontrol.marklin.MarklinFeedback[] s = sensors(1801, 4);
 
-        final Locomotive x = model.getLocByName(model.getLocList().get(0));
+        final Locomotive x = train(0);
 
-        Thread before = null;
-        Thread after = null;
+        // THE OLD RAILWAY: GA -> GB -> GC, and GA -> GD
+        final Layout old = aForkedRailway();
 
-        try
-        {
-            x.setSpeed(0);
+        old.getPoint("GA").setLocomotive(x);
 
-            // THE OLD RAILWAY: GA -> GB -> GC, and GA -> GD
-            final Layout old = aForkedRailway(s);
+        final Thread before = sendOn(old, x, "GA", "GB", "GC");
 
-            old.getPoint("GA").setLocomotive(x);
+        assertTrue(until(() -> x.getSpeed() == 30 && old.getActiveLocomotives().containsKey(x), 10000),
+            "precondition: the train was not sent on the old railway");
 
-            before = sendOn(old, Arrays.asList(old.getEdge("GA", "GB"), old.getEdge("GB", "GC")), x);
+        // THE YES, as the reload's door answers it, and then the next railway
+        old.stopLocomotives();
 
-            assertTrue(until(() -> x.getSpeed() == 30 && old.getActiveLocomotives().containsKey(x), 10000),
-                "precondition: the train was not sent on the old railway");
+        for (Locomotive active : old.getActiveLocomotives().keySet()) active.setSpeed(0);
 
-            // THE YES, as the reload's door answers it, and then the next railway
-            old.stopLocomotives();
+        final Layout fresh = aForkedRailway();
 
-            for (Locomotive active : old.getActiveLocomotives().keySet()) active.setSpeed(0);
+        fresh.getPoint("GA").setLocomotive(x);
 
-            final Layout fresh = aForkedRailway(s);
+        assertFalse(old.isCurrentLayout(), "precondition: the old railway was not retired");
 
-            fresh.getPoint("GA").setLocomotive(x);
+        // THE OLD JOURNEY ENDS WITH ITS RAILWAY, with no sensor occupied
 
-            assertFalse(old.isCurrentLayout(), "precondition: the old railway was not retired");
+        // Two seconds, under the wait's five-second poll: it is the retirement that must end it, not the clock
+        assertTrue(until(() -> !before.isAlive(), 2000), "the retired railway's journey is still waiting on "
+            + old.getPoint("GB").getS88() + ", a sensor its stopped train will not reach, and when anything occupies it the"
+            + " thread will stop its locomotive - whichever railway is driving it then (RSA-B1)");
 
-            // THE OLD JOURNEY ENDS WITH ITS RAILWAY, with no sensor occupied
-            final Thread waiting = before;
+        // THE NEXT RAILWAY SENDS THE SAME TRAIN ELSEWHERE, and another train then crosses the old journey's sensor
+        sendOn(fresh, x, "GA", "GD");
 
-            // Two seconds, under the wait's five-second poll: it is the retirement that must end it, not the clock
-            assertTrue(until(() -> !waiting.isAlive(), 2000), "the retired railway's journey is still waiting on "
-                + s[1].getName() + ", a sensor its stopped train will not reach, and when anything occupies it the"
-                + " thread will stop its locomotive - whichever railway is driving it then (RSA-B1)");
+        assertTrue(until(() -> isUnderWay(fresh, x), 10000),
+            "precondition: the next railway did not send the train");
 
-            // THE NEXT RAILWAY SENDS THE SAME TRAIN ELSEWHERE, and another train then crosses the old journey's sensor
-            after = sendOn(fresh, Arrays.asList(fresh.getEdge("GA", "GD")), x);
+        sensor(old, "GB", true);
 
-            assertTrue(until(() -> x.getSpeed() > 0 && fresh.getActiveLocomotives().containsKey(x), 10000),
-                "precondition: the next railway did not send the train");
+        Thread.sleep(1500);
 
-            model.setFeedbackState(s[1].getName(), true);
-
-            Thread.sleep(1500);
-
-            // NOT STOPPED, which is what the old journey's sensor would do to it.  Not "the speed it was read at": the
-            // next railway's one-edge journey drops to its own pre-arrival speed a moment after it sets off.
-            assertTrue(x.getSpeed() > 0, "a sensor the retired railway's journey had waited on stopped a train the next"
-                + " railway is driving (RSA-B1)");
-        }
-        finally
-        {
-            model.setFeedbackState(s[1].getName(), false);
-            model.setFeedbackState(s[3].getName(), true);
-
-            if (after != null) after.join(10000);
-
-            letGo(s, x, before);
-        }
+        // NOT STOPPED, which is what the old journey's sensor would do to it.  Not "the speed it was read at": the
+        // next railway's one-edge journey drops to its own pre-arrival speed a moment after it sets off.
+        assertTrue(x.getSpeed() > 0, "a sensor the retired railway's journey had waited on stopped a train the next"
+            + " railway is driving (RSA-B1)");
     }
 
     /**
@@ -1503,58 +1302,39 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testTheYesStopsATrainStillClaimingItsRoute() throws Exception
     {
-        org.traincontrol.marklin.MarklinFeedback[] s = sensors(1811, 5);
 
-        final Locomotive y = model.getLocByName(model.getLocList().get(1));
+        final Locomotive y = train(1);
 
-        Thread claiming = null;
+        final Layout rail = aLine(1811, "HA", "HB", "HC", "HD", "HE");
 
-        final Layout rail = aLine(s, "HA", "HB", "HC", "HD", "HE");
+        final List<String> logged = tapped();
 
-        final List<String> logged = java.util.Collections.synchronizedList(new ArrayList<>());
+        rail.getPoint("HA").setLocomotive(y);
 
-        final java.util.logging.Handler tap = aTapOn(logged);
-
-        try
+        // THE RAILWAY'S MONITOR HELD, so the dispatch waits to claim its route - as it does behind a slow switch
+        synchronized (rail)
         {
-            y.setSpeed(0);
+            final Thread claiming = sendOn(rail, y, "HA", "HB", "HC", "HD", "HE");
 
-            rail.getPoint("HA").setLocomotive(y);
+            assertTrue(until(() -> claiming.getState() == Thread.State.BLOCKED, 5000),
+                "precondition: the dispatch did not reach its claim");
 
-            // THE RAILWAY'S MONITOR HELD, so the dispatch waits to claim its route - as it does behind a slow switch
-            synchronized (rail)
-            {
-                claiming = sendOn(rail, through(rail, "HA", "HB", "HC", "HD", "HE"), y);
-
-                final Thread blocked = claiming;
-
-                assertTrue(until(() -> blocked.getState() == Thread.State.BLOCKED, 5000),
-                    "precondition: the dispatch did not reach its claim");
-
-                // THE YES
-                theYes(rail);
-            }
-
-            assertFalse(until(() -> y.getSpeed() > 0, 2000), "a train still claiming its route when the operator"
-                + " answered Yes set off once the claim came through (RSA-C1, GS-C1)");
-
-            assertFalse(rail.getActiveLocomotives().containsKey(y), "a claim completed after the Yes was kept as a"
-                + " journey, holding its route with its train stopped at the start (RSA-C1)");
-
-            assertEquals(rail.getPoint("HA").getCurrentLocomotive(), y, "the train given back is not standing where it"
-                + " was (RSA-C1)");
-
-            // AND SAYS SO: a hand send answers the false with "check log"
-            assertTrue(logged.contains(org.traincontrol.util.I18n.f("autolayout.log.notSentAfterTheStop", y.getName())),
-                "a claim given back after the operator's Yes said nothing in the log (RSA2-C8): " + logged);
+            // THE YES
+            rail.stopEveryTrainWhereItIs();
         }
-        finally
-        {
-            java.util.logging.Logger.getLogger(org.traincontrol.marklin.MarklinControlStation.class.getName())
-                .removeHandler(tap);
 
-            letGo(s, y, claiming);
-        }
+        assertFalse(until(() -> y.getSpeed() > 0, 2000), "a train still claiming its route when the operator"
+            + " answered Yes set off once the claim came through (RSA-C1, GS-C1)");
+
+        assertFalse(rail.getActiveLocomotives().containsKey(y), "a claim completed after the Yes was kept as a"
+            + " journey, holding its route with its train stopped at the start (RSA-C1)");
+
+        assertEquals(rail.getPoint("HA").getCurrentLocomotive(), y, "the train given back is not standing where it"
+            + " was (RSA-C1)");
+
+        // AND SAYS SO: a hand send answers the false with "check log"
+        assertTrue(logged.contains(I18n.f("autolayout.log.notSentAfterTheStop", y.getName())),
+            "a claim given back after the operator's Yes said nothing in the log (RSA2-C8): " + logged);
     }
 
     /**
@@ -1566,39 +1346,29 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testTheYesStopsATrainAtItsDeparture() throws Exception
     {
-        org.traincontrol.marklin.MarklinFeedback[] s = sensors(1841, 3);
 
-        final Locomotive w = model.getLocByName(model.getLocList().get(4));
+        final Locomotive w = train(4);
 
-        Thread departing = null;
+        final Layout rail = aLine(1841, "LA", "LB", "LC");
 
-        final Layout rail = aLine(s, "LA", "LB", "LC");
-
-        final java.util.function.Consumer<Locomotive> startWas = w.hasCallback(Layout.CB_ROUTE_START)
+        final Consumer<Locomotive> startWas = w.hasCallback(Layout.CB_ROUTE_START)
             ? w.getCallback(Layout.CB_ROUTE_START) : l -> { };
 
         try
         {
-            w.setSpeed(0);
-
             rail.getPoint("LA").setLocomotive(w);
 
             // THE YES, answered as the journey is counted - the route-start callback runs between that and the departure
-            w.setCallback(Layout.CB_ROUTE_START, l -> theYesUnchecked(rail));
-
-            departing = sendOn(rail, through(rail, "LA", "LB", "LC"), w);
-
+            w.setCallback(Layout.CB_ROUTE_START, l -> rail.stopEveryTrainWhereItIs());
+            sendOn(rail, w, "LA", "LB", "LC");
             assertTrue(until(() -> rail.getActiveLocomotives().containsKey(w), 5000), "precondition: the journey was not"
                 + " counted");
-
             assertFalse(until(() -> w.getSpeed() > 0, 2000), "a train whose journey was counted when the operator"
                 + " answered Yes set off after it (RSA-C1, GS-C1)");
         }
         finally
         {
             w.setCallback(Layout.CB_ROUTE_START, startWas);
-
-            letGo(s, w, departing);
         }
     }
 
@@ -1611,50 +1381,38 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testTheYesIsNotUndoneAtTheNextSensor() throws Exception
     {
-        org.traincontrol.marklin.MarklinFeedback[] s = sensors(1821, 4);
 
-        final Locomotive z = model.getLocByName(model.getLocList().get(2));
+        final Locomotive z = train(2);
 
-        Thread running = null;
+        final Layout rail = aLine(1821, "IA", "IB", "IC", "ID");
 
-        final Layout rail = aLine(s, "IA", "IB", "IC", "ID");
+        rail.getPoint("IA").setLocomotive(z);
 
-        try
-        {
-            z.setSpeed(0);
+        final Thread running = sendOn(rail, z, "IA", "IB", "IC", "ID");
 
-            rail.getPoint("IA").setLocomotive(z);
+        assertTrue(until(() -> z.getSpeed() == 30 && rail.getActiveLocomotives().containsKey(z), 10000),
+            "precondition: the train was not sent");
 
-            running = sendOn(rail, through(rail, "IA", "IB", "IC", "ID"), z);
+        rail.stopEveryTrainWhereItIs();
 
-            assertTrue(until(() -> z.getSpeed() == 30 && rail.getActiveLocomotives().containsKey(z), 10000),
-                "precondition: the train was not sent");
+        assertEquals(z.getSpeed(), 0, "precondition: the Yes did not stop the train");
 
-            theYes(rail);
+        // It brakes onto the sensor ahead, before any load has retired this railway: the next leg
+        sensor(rail, "IB", true);
 
-            assertEquals(z.getSpeed(), 0, "precondition: the Yes did not stop the train");
+        Thread.sleep(1200);
 
-            // It brakes onto the sensor ahead, before any load has retired this railway: the next leg
-            model.setFeedbackState(s[1].getName(), true);
+        assertEquals(z.getSpeed(), 0, "a train the operator's Yes had stopped was given the next leg's speed back"
+            + " by its own journey at the sensor ahead (RSA-C1)");
 
-            Thread.sleep(1200);
+        // And the one after it: the leg into the destination
+        sensor(rail, "IB", false);
+        sensor(rail, "IC", true);
 
-            assertEquals(z.getSpeed(), 0, "a train the operator's Yes had stopped was given the next leg's speed back"
-                + " by its own journey at the sensor ahead (RSA-C1)");
+        Thread.sleep(1200);
 
-            // And the one after it: the leg into the destination
-            model.setFeedbackState(s[1].getName(), false);
-            model.setFeedbackState(s[2].getName(), true);
-
-            Thread.sleep(1200);
-
-            assertEquals(z.getSpeed(), 0, "a train the operator's Yes had stopped was given the pre-arrival speed back by"
-                + " its own journey (RSA-C1)");
-        }
-        finally
-        {
-            letGo(s, z, running);
-        }
+        assertEquals(z.getSpeed(), 0, "a train the operator's Yes had stopped was given the pre-arrival speed back by"
+            + " its own journey (RSA-C1)");
     }
 
     /**
@@ -1667,45 +1425,30 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testTheYesStopsATrainStillChoosingItsRoute() throws Exception
     {
-        org.traincontrol.marklin.MarklinFeedback[] s = sensors(1831, 2);
 
-        final Locomotive v = model.getLocByName(model.getLocList().get(3));
+        final Locomotive v = train(3);
 
-        final int preferredWas = v.getPreferredSpeed();
+        final Layout rail = aLine(1831, "KA", "KB");
 
-        final Layout rail = aLine(s, "KA", "KB");
+        v.setPreferredSpeed(30);
 
-        try
+        rail.getPoint("KA").setLocomotive(v);
+        rail.setLocomotivesToRun(Arrays.asList(v));
+
+        // THE ROUTE'S RAIL HELD, so autonomy's thread waits in the middle of choosing - where its check of the
+        // route asks the rail whether it is occupied
+        synchronized (rail.getEdge("KA", "KB"))
         {
-            v.setSpeed(0);
-            v.setPreferredSpeed(30);
+            rail.runLocomotives();
 
-            rail.getPoint("KA").setLocomotive(v);
-            rail.setLocomotivesToRun(Arrays.asList(v));
+            assertTrue(until(() -> aThreadIsBlockedIn("pickPath"), 5000), "precondition: autonomy's thread did"
+                + " not reach its choice");
 
-            // THE ROUTE'S RAIL HELD, so autonomy's thread waits in the middle of choosing - where its check of the
-            // route asks the rail whether it is occupied
-            synchronized (rail.getEdge("KA", "KB"))
-            {
-                rail.runLocomotives();
-
-                assertTrue(until(() -> aThreadIsBlockedIn("pickPath"), 5000), "precondition: autonomy's thread did"
-                    + " not reach its choice");
-
-                theYes(rail);
-            }
-
-            assertFalse(until(() -> v.getSpeed() > 0 || rail.runs().isAlreadyUnderway(v), 2000), "a train autonomy was"
-                + " choosing a route for when the operator answered Yes was sent along it after the Yes (RSA-C1)");
+            rail.stopEveryTrainWhereItIs();
         }
-        finally
-        {
-            rail.stopLocomotives();
 
-            v.setPreferredSpeed(preferredWas);
-
-            letGo(s, v, null);
-        }
+        assertFalse(until(() -> isSetGoing(rail, v), 2000), "a train autonomy was"
+            + " choosing a route for when the operator answered Yes was sent along it after the Yes (RSA-C1)");
     }
 
     /**
@@ -1732,109 +1475,14 @@ public class testATrainIsDispatchedOnce
      */
     private static int layoutConstant(String name) throws Exception
     {
-        java.lang.reflect.Field field = Reflect.field(Layout.class, name);
-
-        return field.getInt(null);
+        return (int) Reflect.get(Layout.class, null, name);
     }
 
-    /** New sensors, all clear, at consecutive addresses from `first`. */
-    private static org.traincontrol.marklin.MarklinFeedback[] sensors(int first, int count)
+    /** GA -> GB -> GC, and GA -> GD. */
+    private static Layout aForkedRailway() throws Exception
     {
-        org.traincontrol.marklin.MarklinFeedback[] s = new org.traincontrol.marklin.MarklinFeedback[count];
-
-        for (int i = 0; i < count; i++)
-        {
-            s[i] = model.newFeedback(first + i, null);
-
-            model.setFeedbackState(s[i].getName(), false);
-        }
-
-        return s;
-    }
-
-    /** A railway, made current: GA -> GB -> GC, and GA -> GD, on the four sensors given. */
-    private static Layout aForkedRailway(org.traincontrol.marklin.MarklinFeedback[] s) throws Exception
-    {
-        Layout railway = new Layout(model);
-
-        // The test reports the sensors itself, which a simulation would otherwise do (FR-267)
-        railway.setSimulate(false);
-        railway.createPoint("GA", true, s[0].getName());
-        railway.createPoint("GB", false, s[1].getName());
-        railway.createPoint("GC", true, s[2].getName());
-        railway.createPoint("GD", true, s[3].getName());
-        railway.createEdge("GA", "GB");
-        railway.createEdge("GB", "GC");
-        railway.createEdge("GA", "GD");
-        railway.runs().makeCurrent();
-
-        return railway;
-    }
-
-    /** A railway, made current: one line through the points named, one sensor each, its two ends stations. */
-    private static Layout aLine(org.traincontrol.marklin.MarklinFeedback[] s, String... names) throws Exception
-    {
-        return aLine(model, s, names);
-    }
-
-    /** The same, on a control of the test's own. */
-    private static Layout aLine(org.traincontrol.model.ViewListener control, org.traincontrol.marklin.MarklinFeedback[] s,
-        String... names) throws Exception
-    {
-        Layout railway = new Layout(control);
-
-        railway.setSimulate(false);
-
-        for (int i = 0; i < names.length; i++)
-        {
-            railway.createPoint(names[i], i == 0 || i == names.length - 1, s[i].getName());
-        }
-
-        for (int i = 0; i + 1 < names.length; i++) railway.createEdge(names[i], names[i + 1]);
-
-        railway.runs().makeCurrent();
-
-        return railway;
-    }
-
-    /** The path along the points named, in order. */
-    private static List<Edge> through(Layout railway, String... names)
-    {
-        List<Edge> path = new ArrayList<>();
-
-        for (int i = 0; i + 1 < names.length; i++) path.add(railway.getEdge(names[i], names[i + 1]));
-
-        return path;
-    }
-
-    /** Sends a train along a path on its own thread, as a door does. */
-    private static Thread sendOn(final Layout railway, final List<Edge> path, final Locomotive loc)
-    {
-        Thread thread = new Thread(() -> railway.executePath(path, loc, 30, null), "claim-journey-" + loc.getName());
-
-        thread.setDaemon(true);
-        thread.start();
-
-        return thread;
-    }
-
-    /** The reload's and Unload's Yes, as the door answers it: the railway's own stop. */
-    private static void theYes(Layout railway) throws Exception
-    {
-        Layout.class.getMethod("stopEveryTrainWhereItIs").invoke(railway);
-    }
-
-    /** The same, from a callback that cannot throw. */
-    private static void theYesUnchecked(Layout railway)
-    {
-        try
-        {
-            theYes(railway);
-        }
-        catch (Exception e)
-        {
-            throw new RuntimeException(e);
-        }
+        return railway(TrackPlan.on(model, 1801).stations("GA").plain("GB").stations("GC", "GD").line("GA", "GB", "GC")
+            .rail("GA", "GD"));
     }
 
     /** The threads with the method named on their stack. */
@@ -1842,7 +1490,7 @@ public class testATrainIsDispatchedOnce
     {
         List<Thread> found = new ArrayList<>();
 
-        for (java.util.Map.Entry<Thread, StackTraceElement[]> each : Thread.getAllStackTraces().entrySet())
+        for (Map.Entry<Thread, StackTraceElement[]> each : Thread.getAllStackTraces().entrySet())
         {
             for (StackTraceElement frame : each.getValue())
             {
@@ -1856,32 +1504,7 @@ public class testATrainIsDispatchedOnce
     /** Whether some thread is waiting for a monitor inside the method named. */
     private static boolean aThreadIsBlockedIn(String method)
     {
-        for (java.util.Map.Entry<Thread, StackTraceElement[]> each : Thread.getAllStackTraces().entrySet())
-        {
-            if (each.getKey().getState() != Thread.State.BLOCKED) continue;
-
-            for (StackTraceElement frame : each.getValue())
-            {
-                if (method.equals(frame.getMethodName())) return true;
-            }
-        }
-
-        return false;
-    }
-
-    /** Ends whatever a claim left: a newer railway retires its journeys, the sensors clear, the train stands. */
-    private static void letGo(org.traincontrol.marklin.MarklinFeedback[] s, Locomotive loc, Thread journey)
-        throws InterruptedException
-    {
-        new Layout(model).runs().makeCurrent();
-
-        for (org.traincontrol.marklin.MarklinFeedback each : s) model.setFeedbackState(each.getName(), true);
-
-        if (journey != null) journey.join(5000);
-
-        for (org.traincontrol.marklin.MarklinFeedback each : s) model.setFeedbackState(each.getName(), false);
-
-        loc.setSpeed(0);
+        return threadsIn(method).stream().anyMatch(thread -> thread.getState() == Thread.State.BLOCKED);
     }
 
     /**
@@ -1893,71 +1516,47 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testARouteMayNotWaitOnASensorAnotherTrainAwaits() throws Exception
     {
-        org.traincontrol.marklin.MarklinFeedback[] s = sensors(1851, 5);
 
-        final Locomotive x = model.getLocByName(model.getLocList().get(5));
-        final Locomotive y = model.getLocByName(model.getLocList().get(6));
-
-        Thread sent = null;
+        final Locomotive x = train(5);
+        final Locomotive y = train(6);
 
         // Two places on ONE sensor, s[1]: ONE and TWO, as a feedback double curve's arcs are; and PASS, on the same
         // sensor
-        final Layout rail = new Layout(model);
 
-        try
-        {
-            x.setSpeed(0);
-            y.setSpeed(0);
+        final Layout rail = railway(TrackPlan.on(model, 1851).stations("SXA", "ONE", "SYA")
+            .onTheSensorOf("ONE", true, "TWO").onTheSensorOf("ONE", false, "PASS").stations("FAR").line("SXA", "ONE")
+            .line("SYA", "TWO").line("SYA", "PASS", "FAR"));
 
-            rail.createPoint("SXA", true, s[0].getName());
-            rail.createPoint("ONE", true, s[1].getName());
-            rail.createPoint("SYA", true, s[2].getName());
-            rail.createPoint("TWO", true, s[1].getName());
-            rail.createPoint("PASS", false, s[1].getName());
-            rail.createPoint("FAR", true, s[4].getName());
-            rail.createEdge("SXA", "ONE");
-            rail.createEdge("SYA", "TWO");
-            rail.createEdge("SYA", "PASS");
-            rail.createEdge("PASS", "FAR");
-            rail.runs().makeCurrent();
+        rail.getPoint("SXA").setLocomotive(x);
+        rail.getPoint("SYA").setLocomotive(y);
 
-            rail.getPoint("SXA").setLocomotive(x);
-            rail.getPoint("SYA").setLocomotive(y);
+        final List<Edge> toTheOtherArc = TrackPlan.path(rail, "SYA", "TWO");
+        final List<Edge> pastIt = TrackPlan.path(rail, "SYA", "PASS", "FAR");
 
-            final List<Edge> toTheOtherArc = through(rail, "SYA", "TWO");
-            final List<Edge> pastIt = through(rail, "SYA", "PASS", "FAR");
+        assertTrue(rail.isPathClear(toTheOtherArc, y, false), "precondition: with nothing under way, the other arc"
+            + " is not clear - so this claim cannot tell the rule from the fixture: " + Layout.getLastError());
 
-            assertTrue(rail.isPathClear(toTheOtherArc, y, false), "precondition: with nothing under way, the other arc"
-                + " is not clear - so this claim cannot tell the rule from the fixture: " + Layout.getLastError());
+        // X SENT TO ONE: its journey now waits on the shared sensor
+        final Thread sent = sendOn(rail, x, "SXA", "ONE");
 
-            // X SENT TO ONE: its journey now waits on the shared sensor
-            sent = sendOn(rail, through(rail, "SXA", "ONE"), x);
+        assertTrue(until(() -> isUnderWay(rail, x), 10000),
+            "precondition: the first train was not sent");
 
-            assertTrue(until(() -> x.getSpeed() > 0 && rail.getActiveLocomotives().containsKey(x), 10000),
-                "precondition: the first train was not sent");
+        assertFalse(rail.isPathClear(toTheOtherArc, y, false), "a second train was offered the other place on the"
+            + " sensor the first train's journey is waiting on - the first arrival would end both journeys (RSA2-B1)");
 
-            assertFalse(rail.isPathClear(toTheOtherArc, y, false), "a second train was offered the other place on the"
-                + " sensor the first train's journey is waiting on - the first arrival would end both journeys (RSA2-B1)");
+        assertFalse(rail.isPathClear(pastIt, y, false), "a second train was offered a route past the sensor the first"
+            + " train's journey is waiting on (RSA2-B1)");
 
-            assertFalse(rail.isPathClear(pastIt, y, false), "a second train was offered a route past the sensor the first"
-                + " train's journey is waiting on (RSA2-B1)");
+        // It arrives: its journey waits on nothing now, and the sensor clears behind it
+        sensor(rail, "ONE", true);
 
-            // It arrives: its journey waits on nothing now, and the sensor clears behind it
-            model.setFeedbackState(s[1].getName(), true);
+        sent.join(10000);
 
-            sent.join(10000);
+        sensor(rail, "ONE", false);
 
-            model.setFeedbackState(s[1].getName(), false);
-
-            assertTrue(rail.isPathClear(toTheOtherArc, y, false), "the other arc stays refused once the first train has"
-                + " arrived and its journey waits on nothing: " + Layout.getLastError());
-        }
-        finally
-        {
-            letGo(s, x, sent);
-
-            y.setSpeed(0);
-        }
+        assertTrue(rail.isPathClear(toTheOtherArc, y, false), "the other arc stays refused once the first train has"
+            + " arrived and its journey waits on nothing: " + Layout.getLastError());
     }
 
     /**
@@ -1969,76 +1568,38 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testTheYesEndsAReturnHomeStillPlanning() throws Exception
     {
-        org.traincontrol.marklin.MarklinFeedback[] s = sensors(1861, 2);
 
-        final Locomotive r = model.getLocByName(model.getLocList().get(7));
+        final Locomotive r = train(7);
 
-        final int preferredWas = r.getPreferredSpeed();
-
-        final Layout rail = aLine(s, "RHA", "RHB");
+        final Layout rail = aLine(1861, "RHA", "RHB");
 
         final boolean[] completed = new boolean[1];
 
-        Thread running = null;
+        // A SPEED IT MAY RUN AT, so a leg refused after the Yes is tried again rather than given up as a train that
+        // cannot run, which would end the run and hide the question asked here
+        r.setPreferredSpeed(30);
 
-        try
-        {
-            r.setSpeed(0);
+        rail.getPoint("RHA").setLocomotive(r);
 
-            // A SPEED IT MAY RUN AT, so a leg refused after the Yes is tried again rather than given up as a train that
-            // cannot run, which would end the run and hide the question asked here
-            r.setPreferredSpeed(30);
+        timetable(rail, r, "RHA", "RHB");
 
-            rail.getPoint("RHA").setLocomotive(r);
+        // THE PRESS: the stops counted then
+        final int atThePress = rail.runs().stopsOrdered();
 
-            rail.setTimetable(new ArrayList<>(Arrays.asList(new org.traincontrol.automation.TimetablePath(r,
-                through(rail, "RHA", "RHB"), 0))));
+        // THE YES, while it plans
+        rail.stopEveryTrainWhereItIs();
 
-            // THE PRESS: the stops counted then
-            final int atThePress = (Integer) RunControl.class.getMethod("stopsOrdered").invoke(rail.runs());
+        // AND THE PLAN RUN AFTER IT, as the worker runs it when the load is refused
+        final Thread timetable = started("return-home-after-the-yes", () -> completed[0] = rail.executeTimetable(atThePress, 0));
 
-            // THE YES, while it plans
-            theYes(rail);
+        assertTrue(until(() -> !timetable.isAlive(), 5000), "the timetable Return Home planned did not end after the"
+            + " operator's Yes: it keeps trying to send trains (RSA2-C1)");
 
-            // AND THE PLAN RUN AFTER IT, as the worker runs it when the load is refused
-            final java.lang.reflect.Method execute = Layout.class.getMethod("executeTimetable", int.class, int.class);
+        assertTrue(completed[0], "the timetable after the Yes reported a move abandoned, where it should have started"
+            + " nothing (RSA2-C1)");
 
-            running = new Thread(() ->
-            {
-                try
-                {
-                    completed[0] = (Boolean) execute.invoke(rail, atThePress, 0);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new RuntimeException(e);
-                }
-            }, "return-home-after-the-yes");
-
-            running.setDaemon(true);
-            running.start();
-
-            final Thread timetable = running;
-
-            assertTrue(until(() -> !timetable.isAlive(), 5000), "the timetable Return Home planned did not end after the"
-                + " operator's Yes: it keeps trying to send trains (RSA2-C1)");
-
-            assertTrue(completed[0], "the timetable after the Yes reported a move abandoned, where it should have started"
-                + " nothing (RSA2-C1)");
-
-            assertFalse(r.getSpeed() > 0 || rail.runs().isAlreadyUnderway(r), "Return Home sent a train after the operator's Yes"
-                + " (RSA2-C1)");
-        }
-        finally
-        {
-            rail.stopLocomotives();
-
-            if (running != null) running.join(5000);
-
-            r.setPreferredSpeed(preferredWas);
-
-            letGo(s, r, null);
-        }
+        assertFalse(isSetGoing(rail, r), "Return Home sent a train after the operator's Yes"
+            + " (RSA2-C1)");
     }
 
     /**
@@ -2050,89 +1611,52 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testAJourneyChosenBeforeTheYesIsNotSent() throws Exception
     {
-        org.traincontrol.marklin.MarklinFeedback[] s = sensors(1871, 2);
 
-        final Locomotive q = model.getLocByName(model.getLocList().get(8));
+        final Locomotive q = train(8);
 
-        final Layout rail = aLine(s, "CHA", "CHB");
+        final Layout rail = aLine(1871, "CHA", "CHB");
 
-        final List<String> logged = java.util.Collections.synchronizedList(new ArrayList<>());
+        final List<String> logged = tapped();
 
-        final java.util.logging.Handler tap = aTapOn(logged);
+        rail.getPoint("CHA").setLocomotive(q);
 
-        Thread journey = null;
+        // A SWITCH ON ITS WAY, which claiming the route throws: a journey turned back at the start never throws it,
+        // where one given back after its claim already has
+        final MarklinAccessory onTheWay = model.newSwitch(283,
+            Accessory.accessoryDecoderType.MM2, false);
 
-        try
-        {
-            q.setSpeed(0);
+        onTheWay.setSwitched(false);
 
-            rail.getPoint("CHA").setLocomotive(q);
+        rail.getEdge("CHA", "CHB").addConfigCommand(onTheWay.getName(), Accessory.accessorySetting.TURN);
 
-            // A SWITCH ON ITS WAY, which claiming the route throws: a journey turned back at the start never throws it,
-            // where one given back after its claim already has
-            final org.traincontrol.marklin.MarklinAccessory onTheWay = model.newSwitch(283,
-                org.traincontrol.base.Accessory.accessoryDecoderType.MM2, false);
+        // CHOSEN: the stops counted where the journey was chosen
+        final int chosen = rail.runs().stopsOrdered();
 
-            onTheWay.setSwitched(false);
+        // THE YES
+        rail.stopEveryTrainWhereItIs();
 
-            rail.getEdge("CHA", "CHB").addConfigCommand(onTheWay.getName(),
-                org.traincontrol.base.Accessory.accessorySetting.TURN);
+        // SENT, carrying the count it was chosen with, on a thread of its own as a door sends it, so a journey that
+        // does set off waits on its sensor there
+        final Object[] sent = new Object[1];
+        final Thread sending = started("chosen-before-the-yes", () -> sent[0] = rail.journeys()
+            .executePath(TrackPlan.path(rail, "CHA", "CHB"), q, 30, null, Layout.ALWAYS_REVERSE, chosen));
 
-            // CHOSEN: the stops counted where the journey was chosen
-            final int chosen = (Integer) RunControl.class.getMethod("stopsOrdered").invoke(rail.runs());
+        assertTrue(until(() -> !sending.isAlive(), 5000), "a journey chosen before the operator's Yes was sent"
+            + " after it, and is under way (RSA2-C2)");
 
-            // THE YES
-            theYes(rail);
+        assertEquals(sent[0], Boolean.FALSE, "a journey chosen before the operator's Yes was sent after it"
+            + " (RSA2-C2)");
 
-            // SENT, carrying the count it was chosen with, on a thread of its own as a door sends it, so a journey that
-            // does set off waits on its sensor there
-            final java.lang.reflect.Method execute = Journeys.class.getMethod("executePath", List.class, Locomotive.class,
-                int.class, org.traincontrol.automation.TimetablePath.class, Layout.ReversalPolicy.class, int.class);
+        assertFalse(isSetGoing(rail, q), "a journey chosen before the operator's Yes"
+            + " claimed its route or set off after it (RSA2-C2)");
 
-            final Object[] sent = new Object[1];
+        // NOTHING CLAIMED AT ALL
+        assertFalse(onTheWay.isSwitched(), "a journey chosen before the operator's Yes claimed its route, throwing its"
+            + " switch, before it was turned back (RSA2-C2)");
 
-            journey = new Thread(() ->
-            {
-                try
-                {
-                    sent[0] = execute.invoke(rail.journeys(), through(rail, "CHA", "CHB"), q, 30, null, Layout.ALWAYS_REVERSE,
-                        chosen);
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new RuntimeException(e);
-                }
-            }, "chosen-before-the-yes");
-
-            journey.setDaemon(true);
-            journey.start();
-
-            final Thread sending = journey;
-
-            assertTrue(until(() -> !sending.isAlive(), 5000), "a journey chosen before the operator's Yes was sent"
-                + " after it, and is under way (RSA2-C2)");
-
-            assertEquals(sent[0], Boolean.FALSE, "a journey chosen before the operator's Yes was sent after it"
-                + " (RSA2-C2)");
-
-            assertFalse(q.getSpeed() > 0 || rail.runs().isAlreadyUnderway(q), "a journey chosen before the operator's Yes"
-                + " claimed its route or set off after it (RSA2-C2)");
-
-            // NOTHING CLAIMED AT ALL
-            assertFalse(onTheWay.isSwitched(), "a journey chosen before the operator's Yes claimed its route, throwing its"
-                + " switch, before it was turned back (RSA2-C2)");
-
-            assertTrue(logged.contains(org.traincontrol.util.I18n.f("autolayout.log.notSentAfterTheStop", q.getName())),
-                "a journey the Yes overtook was not sent and the log does not say why - a hand send then says \"check"
-                + " log\" over a log with no line (RSA2-C8): " + logged);
-        }
-        finally
-        {
-            java.util.logging.Logger.getLogger(org.traincontrol.marklin.MarklinControlStation.class.getName())
-                .removeHandler(tap);
-
-            letGo(s, q, journey);
-        }
+        assertTrue(logged.contains(I18n.f("autolayout.log.notSentAfterTheStop", q.getName())),
+            "a journey the Yes overtook was not sent and the log does not say why - a hand send then says \"check"
+            + " log\" over a log with no line (RSA2-C8): " + logged);
     }
 
     /**
@@ -2144,56 +1668,21 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testATurnsResumeWaitGivesUpWhenItIsTold() throws Exception
     {
-        final Locomotive t = model.getLocByName(model.getLocList().get(9));
+        final Locomotive t = train(9);
 
-        final java.util.concurrent.atomic.AtomicBoolean gone = new java.util.concurrent.atomic.AtomicBoolean(false);
+        final AtomicBoolean gone = new AtomicBoolean(false);
 
-        final java.lang.reflect.Method wait = Locomotive.class.getMethod("waitForSpeedAtOrAbove", int.class,
-            java.util.function.BooleanSupplier.class);
+        final Thread waiting = started("resume-wait", () -> t.waitForSpeedAtOrAbove(50, gone::get));
 
-        t.setSpeed(0);
+        Thread.sleep(300);
+        assertTrue(waiting.isAlive(), "precondition: the wait ended before the train reached the speed or was told");
 
-        Thread waiting = new Thread(() ->
-        {
-            try
-            {
-                java.util.function.BooleanSupplier told = gone::get;
+        // TOLD TO GIVE UP, and a retirement wakes it - with no speed written
+        gone.set(true);
+        Locomotive.wakeEveryWait();
 
-                wait.invoke(t, 50, told);
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new RuntimeException(e);
-            }
-        }, "resume-wait");
-
-        waiting.setDaemon(true);
-        waiting.start();
-
-        try
-        {
-            Thread.sleep(300);
-
-            assertTrue(waiting.isAlive(), "precondition: the wait ended before the train reached the speed or was told");
-
-            // TOLD TO GIVE UP, and a retirement wakes it - with no speed written
-            gone.set(true);
-
-            Locomotive.wakeEveryWait();
-
-            final Thread asked = waiting;
-
-            assertTrue(until(() -> !asked.isAlive(), 1000), "a turn's wait for its resumed speed went on after it was"
-                + " told to give up and woken, waiting for a speed only the next driver would give (RSA2-C2)");
-        }
-        finally
-        {
-            gone.set(true);
-
-            t.setSpeed(0);
-
-            waiting.join(2000);
-        }
+        assertTrue(until(() -> !waiting.isAlive(), 1000), "a turn's wait for its resumed speed went on after it was"
+            + " told to give up and woken, waiting for a speed only the next driver would give (RSA2-C2)");
     }
 
     /**
@@ -2210,82 +1699,45 @@ public class testATrainIsDispatchedOnce
 
         final Layout[] waitingToBeLoaded = new Layout[1];
 
-        assertTrue(anUntimedJourneyEndsWhen("a load made current", 1883, () ->
-        {
-            try
-            {
-                waitingToBeLoaded[0] = new Layout(model);
-            }
-            catch (Exception e)
-            {
-                throw new RuntimeException(e);
-            }
-        }, () -> waitingToBeLoaded[0].runs().makeCurrent()),
+        assertTrue(anUntimedJourneyEndsWhen("a load made current", 1883, () -> waitingToBeLoaded[0] = new Layout(model),
+            () -> waitingToBeLoaded[0].runs().makeCurrent()),
             "a load made current left the retired railway's journey waiting (RSA2-C4, RSA-B1)");
 
-        assertTrue(anUntimedJourneyEndsWhen("a railway built", 1885, null, () ->
-        {
-            try
-            {
-                new Layout(model);
-            }
-            catch (Exception e)
-            {
-                throw new RuntimeException(e);
-            }
-        }), "a railway built left the retired railway's journey waiting (RSA2-C4, RSA-B1)");
+        assertTrue(anUntimedJourneyEndsWhen("a railway built", 1885, null, () -> new Layout(model)), "a railway built left the retired railway's journey waiting (RSA2-C4, RSA-B1)");
     }
 
     /**
      * A journey sent on a railway of its own, its wait untimed at once, and then one retirement: does it end within two
      * seconds?
      */
-    private static boolean anUntimedJourneyEndsWhen(String door, int firstSensor, Runnable before, Runnable retire)
-        throws Exception
+    private static boolean anUntimedJourneyEndsWhen(String door, int firstSensor, Components.Action before,
+        Components.Action retire) throws Exception
     {
-        org.traincontrol.marklin.MarklinFeedback[] s = sensors(firstSensor, 2);
 
-        final Locomotive w = model.getLocByName(model.getLocList().get(10));
+        final Locomotive w = train(10);
 
-        final long advisoryWas = Locomotive.FEEDBACK_ADVISORY_MS;
+        // UNTIMED AT ONCE, as every real wait is after five minutes
+        Locomotive.FEEDBACK_ADVISORY_MS = 50;
 
-        Thread journey = null;
+        if (before != null) before.run();
 
-        try
-        {
-            w.setSpeed(0);
+        final Layout rail = aLine(firstSensor, "UWA" + firstSensor, "UWB" + firstSensor);
 
-            // UNTIMED AT ONCE, as every real wait is after five minutes
-            Locomotive.FEEDBACK_ADVISORY_MS = 50;
+        rail.getPoint("UWA" + firstSensor).setLocomotive(w);
 
-            if (before != null) before.run();
+        final Thread journey = sendOn(rail, w, "UWA" + firstSensor, "UWB" + firstSensor);
 
-            final Layout rail = aLine(s, "UWA" + firstSensor, "UWB" + firstSensor);
+        assertTrue(until(() -> isUnderWay(rail, w), 10000),
+            "precondition (" + door + "): the train was not sent");
 
-            rail.getPoint("UWA" + firstSensor).setLocomotive(w);
+        // Past its advisory: the wait is untimed now
+        Thread.sleep(600);
 
-            journey = sendOn(rail, through(rail, "UWA" + firstSensor, "UWB" + firstSensor), w);
+        retire.run();
 
-            assertTrue(until(() -> w.getSpeed() > 0 && rail.getActiveLocomotives().containsKey(w), 10000),
-                "precondition (" + door + "): the train was not sent");
+        assertFalse(rail.isCurrentLayout(), "precondition (" + door + "): the railway was not retired");
 
-            // Past its advisory: the wait is untimed now
-            Thread.sleep(600);
-
-            retire.run();
-
-            assertFalse(rail.isCurrentLayout(), "precondition (" + door + "): the railway was not retired");
-
-            final Thread waiting = journey;
-
-            return until(() -> !waiting.isAlive(), 2000);
-        }
-        finally
-        {
-            Locomotive.FEEDBACK_ADVISORY_MS = advisoryWas;
-
-            letGo(s, w, journey);
-        }
+        return until(() -> !journey.isAlive(), 2000);
     }
 
     /**
@@ -2298,73 +1750,39 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testAutonomySendsNothingWhileThePowerIsOff() throws Exception
     {
-        org.traincontrol.marklin.MarklinFeedback[] s = sensors(2031, 2);
 
-        final Locomotive v = model.getLocByName(model.getLocList().get(3));
+        final Locomotive v = train(3);
 
-        final int preferredWas = v.getPreferredSpeed();
+        final Layout rail = aLine(2031, "PWA", "PWB");
 
-        final Layout rail = aLine(s, "PWA", "PWB");
+        final List<String> said = tapped();
 
-        final java.lang.reflect.Field power = Reflect.field(MarklinControlStation.class, "powerState");
+        v.setPreferredSpeed(30);
 
-        final List<String> said = java.util.Collections.synchronizedList(new ArrayList<String>());
+        rail.getPoint("PWA").setLocomotive(v);
+        rail.setLocomotivesToRun(Arrays.asList(v));
 
-        java.util.logging.Handler tap = aTapOn(said);
+        // THE POWER OFF, as the Central Station's STOP echo leaves it
+        thePowerReads(false);
 
-        try
-        {
-            v.setSpeed(0);
-            v.setPreferredSpeed(30);
+        rail.runLocomotives();
 
-            rail.getPoint("PWA").setLocomotive(v);
-            rail.setLocomotivesToRun(Arrays.asList(v));
+        assertTrue(rail.isAutoRunning(), "precondition: autonomy did not start, so nothing here is asked");
 
-            // THE POWER OFF, as the Central Station's STOP echo leaves it
-            power.setBoolean(model, false);
+        assertFalse(until(() -> isSetGoing(rail, v), 2000), "autonomy chose a journey and"
+            + " sent its train with the track power off - its route's switches commanded on a railway with no power to"
+            + " move them, and the train set going the moment the power came back (GST-B1)");
 
-            rail.runLocomotives();
+        assertTrue(rail.isAutoRunning(), "autonomy stopped because the power was off - it is to wait, not stop");
 
-            assertTrue(rail.isAutoRunning(), "precondition: autonomy did not start, so nothing here is asked");
+        assertTrue(said.contains(I18n.t("autolayout.infoWaitingForTrackPower")), "autonomy waits for the power without saying so in the"
+            + " log, so a run that has gone quiet reads as stuck: " + said);
 
-            assertFalse(until(() -> v.getSpeed() > 0 || rail.runs().isAlreadyUnderway(v), 2000), "autonomy chose a journey and"
-                + " sent its train with the track power off - its route's switches commanded on a railway with no power to"
-                + " move them, and the train set going the moment the power came back (GST-B1)");
+        // AND ON AGAIN, as the GO echo leaves it: the run goes on
+        thePowerReads(true);
 
-            assertTrue(rail.isAutoRunning(), "autonomy stopped because the power was off - it is to wait, not stop");
-
-            String waiting;
-
-            try
-            {
-                waiting = org.traincontrol.util.I18n.t("autolayout.infoWaitingForTrackPower");
-            }
-            catch (java.util.MissingResourceException none)
-            {
-                waiting = null;
-            }
-
-            assertTrue(waiting != null && said.contains(waiting), "autonomy waits for the power without saying so in the"
-                + " log, so a run that has gone quiet reads as stuck: " + said);
-
-            // AND ON AGAIN, as the GO echo leaves it: the run goes on
-            power.setBoolean(model, true);
-
-            assertTrue(until(() -> v.getSpeed() > 0 || rail.runs().isAlreadyUnderway(v), 5000), "the power came back on and"
-                + " autonomy still sent nothing - it is to wait while the power is off, and go on once it is back");
-        }
-        finally
-        {
-            power.setBoolean(model, true);
-
-            java.util.logging.Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
-
-            rail.stopLocomotives();
-
-            v.setPreferredSpeed(preferredWas);
-
-            letGo(s, v, null);
-        }
+        assertTrue(until(() -> isSetGoing(rail, v), 5000), "the power came back on and"
+            + " autonomy still sent nothing - it is to wait while the power is off, and go on once it is back");
     }
 
     /**
@@ -2377,61 +1795,35 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testATimetableStartsNothingWhileThePowerIsOff() throws Exception
     {
-        org.traincontrol.marklin.MarklinFeedback[] s = sensors(2041, 2);
 
-        final Locomotive t = model.getLocByName(model.getLocList().get(17));
+        final Locomotive t = train(17);
 
-        final int preferredWas = t.getPreferredSpeed();
+        final Layout rail = aLine(2041, "PTA", "PTB");
 
-        final Layout rail = aLine(s, "PTA", "PTB");
+        t.setPreferredSpeed(30);
 
-        final java.lang.reflect.Field power = Reflect.field(MarklinControlStation.class, "powerState");
+        rail.getPoint("PTA").setLocomotive(t);
 
-        Thread executor = null;
+        final TimetablePath entry = timetable(rail, t, "PTA", "PTB");
 
-        try
-        {
-            t.setSpeed(0);
-            t.setPreferredSpeed(30);
+        // THE POWER OFF, as the Central Station's STOP echo leaves it
+        thePowerReads(false);
 
-            rail.getPoint("PTA").setLocomotive(t);
+        started("a timetable run with the power off", () -> rail.executeTimetable());
 
-            final org.traincontrol.automation.TimetablePath entry =
-                new org.traincontrol.automation.TimetablePath(t, Arrays.asList(rail.getEdge("PTA", "PTB")), 0);
+        assertTrue(until(() -> rail.isAutoRunning(), 5000), "precondition: the timetable did not start");
 
-            rail.setTimetable(Arrays.asList(entry));
+        assertFalse(until(() -> isSetGoing(rail, t) || entry.getExecutionTime() != 0,
+            2000), "a timetable started its entry with the track power off - its route's switches commanded on a"
+            + " railway with no power to move them (GST-B1)");
 
-            // THE POWER OFF, as the Central Station's STOP echo leaves it
-            power.setBoolean(model, false);
+        assertTrue(rail.isAutoRunning(), "the timetable stopped because the power was off - it is to wait, not stop");
 
-            executor = new Thread(() -> rail.executeTimetable(), "a timetable run with the power off");
-            executor.setDaemon(true);
-            executor.start();
+        // AND ON AGAIN: the entry starts
+        thePowerReads(true);
 
-            assertTrue(until(() -> rail.isAutoRunning(), 5000), "precondition: the timetable did not start");
-
-            assertFalse(until(() -> t.getSpeed() > 0 || rail.runs().isAlreadyUnderway(t) || entry.getExecutionTime() != 0,
-                2000), "a timetable started its entry with the track power off - its route's switches commanded on a"
-                + " railway with no power to move them (GST-B1)");
-
-            assertTrue(rail.isAutoRunning(), "the timetable stopped because the power was off - it is to wait, not stop");
-
-            // AND ON AGAIN: the entry starts
-            power.setBoolean(model, true);
-
-            assertTrue(until(() -> t.getSpeed() > 0 || rail.runs().isAlreadyUnderway(t), 5000), "the power came back on and the"
-                + " timetable still started nothing - it is to wait while the power is off, and go on once it is back");
-        }
-        finally
-        {
-            power.setBoolean(model, true);
-
-            rail.stopLocomotives();
-
-            t.setPreferredSpeed(preferredWas);
-
-            letGo(s, t, executor);
-        }
+        assertTrue(until(() -> isSetGoing(rail, t), 5000), "the power came back on and the"
+            + " timetable still started nothing - it is to wait while the power is off, and go on once it is back");
     }
 
     /** Sets whether the model's proxy is replacing a lost TCP connection, as its listener does (FR-186). */
@@ -2449,7 +1841,7 @@ public class testATrainIsDispatchedOnce
 
     /**
      * Runs a claim with a train standing at the start of a line of two points, the log tapped and the connection being
-     * replaced, and puts everything back after.
+     * replaced.
      */
     private static void whileReplacing(int firstSensor, int loco, String from, String to, WhileReplacing claim)
         throws Exception
@@ -2459,67 +1851,51 @@ public class testATrainIsDispatchedOnce
 
     /** The same, the line built on a control of the test's own. */
     private static void whileReplacing(int firstSensor, int loco, String from, String to,
-        org.traincontrol.model.ViewListener control, WhileReplacing claim) throws Exception
+        ViewListener control, WhileReplacing claim) throws Exception
     {
-        org.traincontrol.marklin.MarklinFeedback[] s = sensors(firstSensor, 2);
-        final Locomotive train = model.getLocByName(model.getLocList().get(loco));
-        final int preferredWas = train.getPreferredSpeed();
-        final Layout rail = aLine(control, s, from, to);
-        final List<String> said = java.util.Collections.synchronizedList(new ArrayList<String>());
-        java.util.logging.Handler tap = aTapOn(said);
+        final Locomotive train = train(loco);
+        final Layout rail = aLine(control, firstSensor, from, to);
+        final List<String> said = tapped();
+        train.setPreferredSpeed(30);
+        rail.getPoint(from).setLocomotive(train);
+        replacing(true);
 
-        try
-        {
-            train.setSpeed(0);
-            train.setPreferredSpeed(30);
-            rail.getPoint(from).setLocomotive(train);
-            replacing(true);
-
-            claim.run(rail, train, said);
-        }
-        finally
-        {
-            replacing(false);
-            java.util.logging.Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
-            rail.stopLocomotives();
-            train.setPreferredSpeed(preferredWas);
-            letGo(s, train, null);
-        }
+        claim.run(rail, train, said);
     }
 
     /**
      * A run started while the connection is being replaced sets no train going and says once that new routes are
      * held; once the connection is back it starts its train and says so.
      */
-    private static void heldUntilReconnected(Layout rail, Locomotive train, List<String> said, Runnable start,
+    private static void heldUntilReconnected(Layout rail, Locomotive train, List<String> said, Components.Action start,
         String run) throws Exception
     {
-        String held = org.traincontrol.util.I18n.t("autolayout.infoRoutesHeld");
+        String held = I18n.t("autolayout.infoRoutesHeld");
 
         start.run();
 
         assertTrue(until(() -> rail.isAutoRunning(), 5000), "precondition: the " + run + " did not start");
-        assertFalse(until(() -> train.getSpeed() > 0 || rail.runs().isAlreadyUnderway(train), 2000), "the " + run
+        assertFalse(until(() -> isSetGoing(rail, train), 2000), "the " + run
             + " set a train going while the connection to the station was being replaced (FR-186)");
         assertTrue(rail.isAutoRunning(), "the " + run + " stopped for the lost connection: it is to hold new routes,"
             + " not stop");
-        assertEquals(java.util.Collections.frequency(new ArrayList<>(said), held), 1, "the " + run + " did not say once"
+        assertEquals(Collections.frequency(new ArrayList<>(said), held), 1, "the " + run + " did not say once"
             + " that new routes are held: " + said);
 
         replacing(false);
 
-        assertTrue(until(() -> train.getSpeed() > 0 || rail.runs().isAlreadyUnderway(train), 5000), "the connection came back"
+        assertTrue(until(() -> isSetGoing(rail, train), 5000), "the connection came back"
             + " and the " + run + " still started nothing");
-        assertTrue(until(() -> said.contains(org.traincontrol.util.I18n.t("autolayout.infoRoutesResumed")), 2000),
+        assertTrue(until(() -> said.contains(I18n.t("autolayout.infoRoutesResumed")), 2000),
             "the " + run + " did not say that new routes start again: " + said);
     }
 
     /** The model as a layout's control, but answering `replacing` when asked whether the connection is replaced. */
-    private static org.traincontrol.model.ViewListener answering(java.util.function.BooleanSupplier replacing)
+    private static ViewListener answering(BooleanSupplier replacing)
     {
-        return (org.traincontrol.model.ViewListener) java.lang.reflect.Proxy.newProxyInstance(
-            org.traincontrol.model.ViewListener.class.getClassLoader(),
-            new Class<?>[] {org.traincontrol.model.ViewListener.class}, (proxy, method, args) ->
+        return (ViewListener) Proxy.newProxyInstance(
+            ViewListener.class.getClassLoader(),
+            new Class<?>[] {ViewListener.class}, (proxy, method, args) ->
                 method.getName().equals("isReplacingConnection") ? replacing.getAsBoolean() : method.invoke(model, args));
     }
 
@@ -2527,7 +1903,7 @@ public class testATrainIsDispatchedOnce
     private static void refusedForTheConnection(Layout rail, Locomotive train, String from, String to, List<String> said,
         String what) throws Exception
     {
-        refusedForTheConnection(rail, train, through(rail, from, to), said, what);
+        refusedForTheConnection(rail, train, TrackPlan.path(rail, from, to), said, what);
     }
 
     /** The same, along a path. */
@@ -2547,7 +1923,7 @@ public class testATrainIsDispatchedOnce
         }
 
         assertEquals(answer, Boolean.FALSE, what + " went ahead (FR-186)");
-        assertTrue(said.contains(org.traincontrol.util.I18n.f("autolayout.log.notSentReconnecting", train.getName())),
+        assertTrue(said.contains(I18n.f("autolayout.log.notSentReconnecting", train.getName())),
             what + " did not say why it was refused: " + said);
         assertFalse(rail.runs().isAlreadyUnderway(train) || train.getSpeed() > 0, what + " took its route or set its train"
             + " going");
@@ -2578,15 +1954,10 @@ public class testATrainIsDispatchedOnce
     {
         whileReplacing(2091, 16, "DTA", "DTB", (rail, t, said) ->
         {
-            rail.setTimetable(Arrays.asList(new org.traincontrol.automation.TimetablePath(t, through(rail, "DTA", "DTB"),
-                0)));
+            timetable(rail, t, "DTA", "DTB");
 
-            heldUntilReconnected(rail, t, said, () ->
-            {
-                Thread executor = new Thread(rail::executeTimetable, "a timetable run while the connection is replaced");
-                executor.setDaemon(true);
-                executor.start();
-            }, "timetable");
+            heldUntilReconnected(rail, t, said,
+                () -> started("a timetable run while the connection is replaced", rail::executeTimetable), "timetable");
         });
     }
 
@@ -2606,12 +1977,10 @@ public class testATrainIsDispatchedOnce
     /** Starts Return Home's plan of one leg, `from` to `to`, on a thread of its own named `thread`. */
     private static void startReturnHome(Layout rail, Locomotive t, String from, String to, String thread)
     {
-        rail.setTimetable(Arrays.asList(new org.traincontrol.automation.TimetablePath(t, through(rail, from, to), 0)));
+        timetable(rail, t, from, to);
         rail.setTimetableSequential(true);
 
-        Thread executor = new Thread(rail::executeTimetable, thread);
-        executor.setDaemon(true);
-        executor.start();
+        started(thread, rail::executeTimetable);
 
         // The claims read a stopped run as given up, so the run must be under way first
         assertTrue(until(rail::isAutoRunning, 5000), "precondition: " + thread + " did not start");
@@ -2634,17 +2003,17 @@ public class testATrainIsDispatchedOnce
         whileReplacing(2111, 9, "DSA", "DSB", answering(() -> lost[0] && !calledFrom("waitWhileThePowerIsOff")),
             (rail, t, said) ->
         {
-            final String refused = org.traincontrol.util.I18n.f("autolayout.log.notSentReconnecting", t.getName());
+            final String refused = I18n.f("autolayout.log.notSentReconnecting", t.getName());
 
             startReturnHome(rail, t, "DSA", "DSB", "Return Home while the connection is replaced");
 
-            assertTrue(until(() -> java.util.Collections.frequency(new ArrayList<>(said), refused) > attempts, 20000),
+            assertTrue(until(() -> Collections.frequency(new ArrayList<>(said), refused) > attempts, 20000),
                 "Return Home gave up on sends refused while the connection was being replaced: " + said);
             assertTrue(rail.isAutoRunning(), "Return Home stopped while the connection was being replaced");
 
             lost[0] = false;
 
-            assertTrue(until(() -> t.getSpeed() > 0 || rail.runs().isAlreadyUnderway(t), 10000), "the connection came back and"
+            assertTrue(until(() -> isSetGoing(rail, t), 10000), "the connection came back and"
                 + " Return Home still started nothing");
         });
     }
@@ -2658,7 +2027,7 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testASendWhoseConnectionIsLostWhileItsRouteIsSetIsGivenBack() throws Exception
     {
-        final java.util.concurrent.atomic.AtomicInteger asked = new java.util.concurrent.atomic.AtomicInteger();
+        final AtomicInteger asked = new AtomicInteger();
         final boolean[] lost = {true};
 
         // Lost after the gate: the first question is answered no, every later one yes
@@ -2669,9 +2038,9 @@ public class testATrainIsDispatchedOnce
                 + " its route was set");
 
             lost[0] = false;
-            sendOn(rail, through(rail, "DLA", "DLB"), l);
+            sendOn(rail, l, "DLA", "DLB");
 
-            assertTrue(until(() -> l.getSpeed() > 0 || rail.runs().isAlreadyUnderway(l), 5000), "the connection came back and"
+            assertTrue(until(() -> isSetGoing(rail, l), 5000), "the connection came back and"
                 + " the train could not be sent: its route was not given back");
         });
     }
@@ -2680,12 +2049,12 @@ public class testATrainIsDispatchedOnce
      * The model as a layout's control, with the connection replaced and back inside the method named: asked there, it
      * is being replaced, and each call from there counts in `replacements`, the count the control reports.
      */
-    private static org.traincontrol.model.ViewListener replacedWhile(String method,
-        java.util.concurrent.atomic.AtomicInteger replacements)
+    private static ViewListener replacedWhile(String method,
+        AtomicInteger replacements)
     {
-        return (org.traincontrol.model.ViewListener) java.lang.reflect.Proxy.newProxyInstance(
-            org.traincontrol.model.ViewListener.class.getClassLoader(),
-            new Class<?>[] {org.traincontrol.model.ViewListener.class}, (proxy, call, args) ->
+        return (ViewListener) Proxy.newProxyInstance(
+            ViewListener.class.getClassLoader(),
+            new Class<?>[] {ViewListener.class}, (proxy, call, args) ->
         {
             boolean inside = calledFrom(method);
 
@@ -2708,35 +2077,22 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testASendWhoseConnectionIsReplacedAndBackWhileItsRouteIsSetIsGivenBack() throws Exception
     {
-        org.traincontrol.marklin.MarklinFeedback[] s = sensors(2131, 6);
-        final Locomotive train = model.getLocByName(model.getLocList().get(11));
+        final Locomotive train = train(11);
         final String[] names = {"DBA", "DB1", "DB2", "DB3", "DB4", "DBB"};
-        final java.util.concurrent.atomic.AtomicInteger replacements = new java.util.concurrent.atomic.AtomicInteger();
-        final Layout rail = aLine(replacedWhile("configureEdge", replacements), s, names);
-        final List<Edge> path = through(rail, names);
-        final List<String> said = java.util.Collections.synchronizedList(new ArrayList<String>());
-        java.util.logging.Handler tap = aTapOn(said);
-        final boolean validatingWas = Layout.PATH_INTEGRITY_VALIDATION;
+        final AtomicInteger replacements = new AtomicInteger();
+        final Layout rail = aLine(replacedWhile("configureEdge", replacements), 2131, names);
+        final List<Edge> path = TrackPlan.path(rail, names);
+        final List<String> said = tapped();
 
         aSwitchOnEach(path, 301);
 
-        try
-        {
-            Layout.PATH_INTEGRITY_VALIDATION = false;
-            train.setSpeed(0);
-            rail.getPoint("DBA").setLocomotive(train);
+        Layout.PATH_INTEGRITY_VALIDATION = false;
+        rail.getPoint("DBA").setLocomotive(train);
 
-            refusedForTheConnection(rail, train, path, said, "a send over switches set while the connection to the"
-                + " station was replaced");
+        refusedForTheConnection(rail, train, path, said, "a send over switches set while the connection to the"
+            + " station was replaced");
 
-            assertTrue(replacements.get() > 0, "precondition: the route's switches were not set");
-        }
-        finally
-        {
-            Layout.PATH_INTEGRITY_VALIDATION = validatingWas;
-            java.util.logging.Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
-            letGo(s, train, null);
-        }
+        assertTrue(replacements.get() > 0, "precondition: the route's switches were not set");
     }
 
     /**
@@ -2749,11 +2105,11 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testASendWhoseConnectionIsReplacedWhileItsSwitchesAreAwaitedIsNotMisconfigured() throws Exception
     {
-        final java.util.concurrent.atomic.AtomicInteger replacements = new java.util.concurrent.atomic.AtomicInteger();
+        final AtomicInteger replacements = new AtomicInteger();
 
         whileReplacing(2141, 12, "DVA", "DVB", replacedWhile("validatePathActuation", replacements), (rail, v, said) ->
         {
-            aSwitchOnEach(through(rail, "DVA", "DVB"), 311);
+            aSwitchOnEach(TrackPlan.path(rail, "DVA", "DVB"), 311);
 
             refusedForTheConnection(rail, v, "DVA", "DVB", said, "a send whose connection was replaced while its switches"
                 + " were awaited");
@@ -2776,15 +2132,15 @@ public class testATrainIsDispatchedOnce
         final int attempts = layoutConstant("STAGING_MAX_ATTEMPTS");
 
         whileReplacing(2151, 13, "DWA", "DWB", replacedWhile("validatePathActuation",
-            new java.util.concurrent.atomic.AtomicInteger()), (rail, t, said) ->
+            new AtomicInteger()), (rail, t, said) ->
         {
-            final String refused = org.traincontrol.util.I18n.f("autolayout.log.notSentReconnecting", t.getName());
+            final String refused = I18n.f("autolayout.log.notSentReconnecting", t.getName());
 
-            aSwitchOnEach(through(rail, "DWA", "DWB"), 313);
+            aSwitchOnEach(TrackPlan.path(rail, "DWA", "DWB"), 313);
 
             startReturnHome(rail, t, "DWA", "DWB", "Return Home while its switches are awaited");
 
-            assertTrue(until(() -> java.util.Collections.frequency(new ArrayList<>(said), refused) > attempts
+            assertTrue(until(() -> Collections.frequency(new ArrayList<>(said), refused) > attempts
                 || !rail.isAutoRunning(), 30000), "Return Home neither gave up nor went on: " + said);
             assertTrue(rail.isAutoRunning(), "Return Home gave up on sends given back for the replaced connection: "
                 + said);
@@ -2805,7 +2161,7 @@ public class testATrainIsDispatchedOnce
             rail.setLocomotivesToRun(Arrays.asList(x));
             rail.runLocomotives();
 
-            assertTrue(until(() -> said.contains(org.traincontrol.util.I18n.t("autolayout.infoRoutesHeld")), 5000),
+            assertTrue(until(() -> said.contains(I18n.t("autolayout.infoRoutesHeld")), 5000),
                 "precondition: the run held no routes: " + said);
 
             rail.stopLocomotives();
@@ -2816,9 +2172,9 @@ public class testATrainIsDispatchedOnce
             said.clear();
             rail.runLocomotives();
 
-            assertTrue(until(() -> x.getSpeed() > 0 || rail.runs().isAlreadyUnderway(x), 5000),
+            assertTrue(until(() -> isSetGoing(rail, x), 5000),
                 "precondition: the next run started nothing");
-            assertFalse(said.contains(org.traincontrol.util.I18n.t("autolayout.infoRoutesResumed")), "the next run said"
+            assertFalse(said.contains(I18n.t("autolayout.infoRoutesResumed")), "the next run said"
                 + " the connection is back, though it held no route: " + said);
         });
     }
@@ -2832,59 +2188,17 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testAJourneyIsNotSetGoingIfThePowerWentOffWhileItsRouteWasSet() throws Exception
     {
-        org.traincontrol.marklin.MarklinFeedback[] s = sensors(2061, 9);
 
-        final Locomotive v = model.getLocByName(model.getLocList().get(18));
+        final Locomotive v = train(18);
+        final Layout rail = aLineOfSwitches(2061, 241, "PR", v);
+        final Thread journey = sentAndMeanwhile(rail, v, "PR", () -> thePowerReads(false));
 
-        String[] names = {"PRA", "PR1", "PR2", "PR3", "PR4", "PR5", "PR6", "PR7", "PRB"};
+        assertFalse(v.getSpeed() > 0, "a journey whose route was being set when the power went"
+            + " off gave its train its speed during the cut, to take effect the moment the power came back (RSA61-C1)");
 
-        final Layout rail = aLine(s, names);
-
-        final List<Edge> path = through(rail, names);
-
-        aSwitchOnEach(path, 241);
-
-        final java.lang.reflect.Field power = Reflect.field(MarklinControlStation.class, "powerState");
-
-        Thread journey = null;
-
-        final boolean validatingWas = Layout.PATH_INTEGRITY_VALIDATION;
-
-        try
-        {
-            Layout.PATH_INTEGRITY_VALIDATION = false;
-
-            v.setSpeed(0);
-
-            rail.getPoint("PRA").setLocomotive(v);
-
-            journey = sendOn(rail, path, v);
-
-            // ITS ROUTE BEING SET, a switch every CONFIGURE_SLEEP - and the power cut, as the Central Station's STOP leaves it
-            Thread.sleep(300);
-
-            power.setBoolean(model, false);
-
-            // UNTIL THE JOURNEY HAS ENDED rather than for six seconds: only its own thread gives its train a speed (FR-136)
-            final Thread running = journey;
-
-            until(() -> v.getSpeed() > 0 || !running.isAlive(), 9000);
-
-            assertFalse(v.getSpeed() > 0, "a journey whose route was being set when the power went"
-                + " off gave its train its speed during the cut, to take effect the moment the power came back (RSA61-C1)");
-
-            assertTrue(until(() -> !running.isAlive(), 3000) && !rail.getActiveLocomotives().containsKey(v), "a journey"
-                + " whose route was being set when the power went off is still under way, waiting to set off when the"
-                + " power comes back (RSA61-C1)");
-        }
-        finally
-        {
-            power.setBoolean(model, true);
-
-            Layout.PATH_INTEGRITY_VALIDATION = validatingWas;
-
-            letGo(s, v, journey);
-        }
+        assertTrue(until(() -> !journey.isAlive(), 3000) && !rail.getActiveLocomotives().containsKey(v), "a journey"
+            + " whose route was being set when the power went off is still under way, waiting to set off when the"
+            + " power comes back (RSA61-C1)");
     }
 
     /**
@@ -2897,75 +2211,30 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testAJourneyIsNotSetGoingIfThePowerWentOffAndOnWhileItsRouteWasSet() throws Exception
     {
-        org.traincontrol.marklin.MarklinFeedback[] s = sensors(2081, 9);
 
-        final Locomotive v = model.getLocByName(model.getLocList().get(18));
+        final Locomotive v = train(18);
+        final Layout rail = aLineOfSwitches(2081, 251, "PQ", v);
+        final List<String> said = tapped();
 
-        String[] names = {"PQA", "PQ1", "PQ2", "PQ3", "PQ4", "PQ5", "PQ6", "PQ7", "PQB"};
-
-        final Layout rail = aLine(s, names);
-
-        final List<Edge> path = through(rail, names);
-
-        aSwitchOnEach(path, 251);
-
-        // AS THE CENTRAL STATION'S STOP AND GO ARE TAKEN IN
-        final java.lang.reflect.Method power = setPowerState();
-
-        final List<String> said = java.util.Collections.synchronizedList(new ArrayList<>());
-
-        java.util.logging.Handler tap = aTapOn(said);
-
-        Thread journey = null;
-
-        final boolean validatingWas = Layout.PATH_INTEGRITY_VALIDATION;
-
-        try
+        // The power off, and on again before the route is set
+        final Thread journey = sentAndMeanwhile(rail, v, "PQ", () ->
         {
-            Layout.PATH_INTEGRITY_VALIDATION = false;
-
-            v.setSpeed(0);
-
-            rail.getPoint("PQA").setLocomotive(v);
-
-            journey = sendOn(rail, path, v);
-
-            // ITS ROUTE BEING SET, a switch every CONFIGURE_SLEEP - the power off, and on again before the route is set
+            thePowerGoes(false);
             Thread.sleep(300);
+            thePowerGoes(true);
+        });
 
-            power.invoke(model, false);
+        assertFalse(v.getSpeed() > 0, "a journey whose route was being set when the power went off"
+            + " and came back gave its train its speed over the switches commanded with no power to move them"
+            + " (RSA62-C2)");
 
-            Thread.sleep(300);
+        assertTrue(until(() -> !journey.isAlive(), 3000) && !rail.getActiveLocomotives().containsKey(v), "a journey"
+            + " whose route was being set when the power went off and came back is still under way (RSA62-C2)");
 
-            power.invoke(model, true);
+        String why = I18n.f("autolayout.log.notSentPowerOff", v.getName());
 
-            // UNTIL THE JOURNEY HAS ENDED rather than for six seconds: only its own thread gives its train a speed (FR-136)
-            final Thread running = journey;
-
-            until(() -> v.getSpeed() > 0 || !running.isAlive(), 9000);
-
-            assertFalse(v.getSpeed() > 0, "a journey whose route was being set when the power went off"
-                + " and came back gave its train its speed over the switches commanded with no power to move them"
-                + " (RSA62-C2)");
-
-            assertTrue(until(() -> !running.isAlive(), 3000) && !rail.getActiveLocomotives().containsKey(v), "a journey"
-                + " whose route was being set when the power went off and came back is still under way (RSA62-C2)");
-
-            String why = org.traincontrol.util.I18n.f("autolayout.log.notSentPowerOff", v.getName());
-
-            assertTrue(said.contains(why), "the log does not say the journey was given back for the power - expected \""
-                + why + "\" in " + said);
-        }
-        finally
-        {
-            java.util.logging.Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
-
-            power.invoke(model, true);
-
-            Layout.PATH_INTEGRITY_VALIDATION = validatingWas;
-
-            letGo(s, v, journey);
-        }
+        assertTrue(said.contains(why), "the log does not say the journey was given back for the power - expected \""
+            + why + "\" in " + said);
     }
 
     /**
@@ -2978,29 +2247,16 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testPowerCutsDoNotEndAReturnHomeLeg() throws Exception
     {
-        org.traincontrol.marklin.MarklinFeedback[] s = sensors(2091, 9);
 
-        final Locomotive t = model.getLocByName(model.getLocList().get(17));
+        final Locomotive t = train(17);
 
-        final int preferredWas = t.getPreferredSpeed();
+        final Layout rail = aLineOfSwitches(2091, 261, "PN", t);
 
-        String[] names = {"PNA", "PN1", "PN2", "PN3", "PN4", "PN5", "PN6", "PN7", "PNB"};
-
-        final Layout rail = aLine(s, names);
-
-        final List<Edge> path = through(rail, names);
-
-        aSwitchOnEach(path, 261);
-
-        final java.lang.reflect.Method power = setPowerState();
-
-        final List<String> said = java.util.Collections.synchronizedList(new ArrayList<>());
-
-        java.util.logging.Handler tap = aTapOn(said);
+        final List<String> said = tapped();
 
         // EACH ATTEMPT'S ROUTE CUT 300 MS IN, FOR THREE SECONDS: an attempt starts with the first switch command after
         // a quiet second and a half (its switches a CONFIGURE_SLEEP apart, the attempts two seconds apart)
-        final java.util.concurrent.atomic.AtomicInteger attempts = new java.util.concurrent.atomic.AtomicInteger();
+        final AtomicInteger attempts = new AtomicInteger();
         final long[] lastSwitch = {0};
 
         // The railway's own retry pause and attempt limit, asked rather than restated: a quiet gap three quarters of the
@@ -3020,80 +2276,37 @@ public class testATrainIsDispatchedOnce
 
             if (starts && attempts.incrementAndGet() <= maxAttempts)
             {
-                Thread cut = new Thread(() ->
+                started("a power cut", () ->
                 {
-                    try
-                    {
-                        Thread.sleep(300);
-                        power.invoke(model, false);
-                        Thread.sleep(3000);
-                        power.invoke(model, true);
-                    }
-                    catch (Exception e)
-                    {
-                        // the claim's own assertions say what is wrong
-                    }
-                }, "a power cut");
-
-                cut.setDaemon(true);
-                cut.start();
+                    Thread.sleep(300);
+                    thePowerGoes(false);
+                    Thread.sleep(3000);
+                    thePowerGoes(true);
+                });
             }
         });
 
-        Thread executor = null;
+        t.setPreferredSpeed(30);
+        final TimetablePath entry = timetable(rail, t, ninePoints("PN"));
 
-        final boolean validatingWas = Layout.PATH_INTEGRITY_VALIDATION;
+        // ONE TRAIN AT A TIME, as Return Home's plan runs
+        rail.setTimetableSequential(true);
 
-        try
-        {
-            Layout.PATH_INTEGRITY_VALIDATION = false;
+        started("a sequential timetable run", () -> rail.executeTimetable());
 
-            t.setSpeed(0);
-            t.setPreferredSpeed(30);
+        assertTrue(until(() -> attempts.get() >= maxAttempts, 20000), "precondition: the leg was not tried "
+            + maxAttempts + " times - "
+            + attempts.get() + " attempts seen");
 
-            rail.getPoint("PNA").setLocomotive(t);
+        // RUNNING - given its speed, or counted among the trains running - and not merely claiming its route, which
+        // `isAlreadyUnderway` counts too
+        assertTrue(until(() -> t.getSpeed() > 0 || rail.getActiveLocomotives().containsKey(t), 20000), "a Return Home"
+            + " leg whose route"
+            + " setting the power cut three times was given up, not run once the power stayed on (RSA62-C3): " + said);
 
-            final org.traincontrol.automation.TimetablePath entry = new org.traincontrol.automation.TimetablePath(t, path, 0);
+        String stuck = I18n.f("autolayout.errorReturnToHomeEntryStuck", entry.toString());
 
-            rail.setTimetable(Arrays.asList(entry));
-
-            // ONE TRAIN AT A TIME, as Return Home's plan runs
-            rail.setTimetableSequential(true);
-
-            executor = new Thread(() -> rail.executeTimetable(), "a sequential timetable run");
-            executor.setDaemon(true);
-            executor.start();
-
-            assertTrue(until(() -> attempts.get() >= maxAttempts, 20000), "precondition: the leg was not tried "
-                + maxAttempts + " times - "
-                + attempts.get() + " attempts seen");
-
-            // RUNNING - given its speed, or counted among the trains running - and not merely claiming its route, which
-            // `isAlreadyUnderway` counts too
-            assertTrue(until(() -> t.getSpeed() > 0 || rail.getActiveLocomotives().containsKey(t), 20000), "a Return Home"
-                + " leg whose route"
-                + " setting the power cut three times was given up, not run once the power stayed on (RSA62-C3): " + said);
-
-            String stuck = org.traincontrol.util.I18n.f("autolayout.errorReturnToHomeEntryStuck", entry.toString());
-
-            assertFalse(said.contains(stuck), "Return Home said the path stayed blocked, for the power's cuts (RSA62-C3)");
-        }
-        finally
-        {
-            model.setSentMessageObserver(null);
-
-            java.util.logging.Logger.getLogger(MarklinControlStation.class.getName()).removeHandler(tap);
-
-            power.invoke(model, true);
-
-            Layout.PATH_INTEGRITY_VALIDATION = validatingWas;
-
-            rail.stopLocomotives();
-
-            t.setPreferredSpeed(preferredWas);
-
-            letGo(s, t, executor);
-        }
+        assertFalse(said.contains(stuck), "Return Home said the path stayed blocked, for the power's cuts (RSA62-C3)");
     }
 
     /**
@@ -3105,40 +2318,21 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testThePowersEpochIsOddWhileThePowerIsOff() throws Exception
     {
-        final java.lang.reflect.Method power = MarklinControlStation.class.getDeclaredMethod("setPowerState", boolean.class);
-        final java.lang.reflect.Method epoch = MarklinControlStation.class.getMethod("getPowerEpoch");
+        thePowerGoes(true);
+        int on = model.getPowerEpoch();
+        assertEquals(on % 2, 0, "the power's epoch is odd while the power is on");
 
-        power.setAccessible(true);
+        thePowerGoes(false);
+        int off = model.getPowerEpoch();
+        assertEquals(off % 2, 1, "the power's epoch is even while the power is off");
 
-        try
-        {
-            power.invoke(model, true);
+        thePowerGoes(false);
+        assertEquals(model.getPowerEpoch(), off, "a second STOP while the power is off moved the epoch");
 
-            int on = (Integer) epoch.invoke(model);
-
-            assertEquals(on % 2, 0, "the power's epoch is odd while the power is on");
-
-            power.invoke(model, false);
-
-            int off = (Integer) epoch.invoke(model);
-
-            assertEquals(off % 2, 1, "the power's epoch is even while the power is off");
-
-            power.invoke(model, false);
-
-            assertEquals((int) (Integer) epoch.invoke(model), off, "a second STOP while the power is off moved the epoch");
-
-            power.invoke(model, true);
-
-            int back = (Integer) epoch.invoke(model);
-
-            assertTrue(back % 2 == 0 && back != on, "the power back on did not move the epoch to a new even number: " + on
-                + " then " + back);
-        }
-        finally
-        {
-            power.invoke(model, true);
-        }
+        thePowerGoes(true);
+        int back = model.getPowerEpoch();
+        assertTrue(back % 2 == 0 && back != on, "the power back on did not move the epoch to a new even number: " + on
+            + " then " + back);
     }
 
     /**
@@ -3150,64 +2344,65 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testAJourneyDispatchedAsThePowerWentOffIsGivenBack() throws Exception
     {
-        org.traincontrol.marklin.MarklinFeedback[] s = sensors(2101, 9);
 
-        final Locomotive v = model.getLocByName(model.getLocList().get(18));
+        final Locomotive v = train(18);
+        final Layout rail = aLineOfSwitches(2101, 271, "PE", v);
+        final AtomicInteger epoch = powerEpoch();
+        powerBackOn();
 
-        String[] names = {"PEA", "PE1", "PE2", "PE3", "PE4", "PE5", "PE6", "PE7", "PEB"};
+        // THE INSTANT A STOP IS TAKEN IN: the epoch odd, the state not yet written
+        epoch.incrementAndGet();
 
-        final Layout rail = aLine(s, names);
+        // AND THE GO, while the route is still being set
+        final Thread journey = sentAndMeanwhile(rail, v, "PE", epoch::incrementAndGet);
 
-        final List<Edge> path = through(rail, names);
+        assertFalse(v.getSpeed() > 0, "a journey dispatched in the instant the power went off was"
+            + " given its speed over the route set while it was off (RSA63-C1)");
 
-        aSwitchOnEach(path, 271);
+        assertTrue(until(() -> !journey.isAlive(), 3000) && !rail.getActiveLocomotives().containsKey(v), "a journey"
+            + " dispatched in the instant the power went off is still under way (RSA63-C1)");
+    }
 
-        final java.util.concurrent.atomic.AtomicInteger epoch =
-            (java.util.concurrent.atomic.AtomicInteger) Reflect.get(MarklinControlStation.class, model, "powerEpoch");
+    /** The names of nine points in a line. */
+    private static String[] ninePoints(String prefix)
+    {
+        String[] names = new String[9];
+        names[0] = prefix + "A";
+        names[8] = prefix + "B";
+        for (int i = 1; i < 8; i++) names[i] = prefix + i;
 
-        Thread journey = null;
+        return names;
+    }
 
-        final boolean validatingWas = Layout.PATH_INTEGRITY_VALIDATION;
+    /**
+     * A line of eight legs with a switch on each and the train at its start, Path Integrity Validation off: setting the
+     * route takes a CONFIGURE_SLEEP for every switch.
+     */
+    private static Layout aLineOfSwitches(int firstSensor, int firstSwitch, String prefix, Locomotive train) throws Exception
+    {
+        String[] names = ninePoints(prefix);
+        Layout rail = aLine(firstSensor, names);
+        aSwitchOnEach(TrackPlan.path(rail, names), firstSwitch);
+        rail.getPoint(names[0]).setLocomotive(train);
+        Layout.PATH_INTEGRITY_VALIDATION = false;
 
-        final int was = epoch.get();
+        return rail;
+    }
 
-        try
-        {
-            Layout.PATH_INTEGRITY_VALIDATION = false;
+    /**
+     * Sends the train along the line and does this while its route is being set.  Returns the journey's thread once the
+     * train has its speed or the journey has ended, as only that thread gives it one (FR-136), or after nine seconds.
+     */
+    private static Thread sentAndMeanwhile(Layout rail, Locomotive train, String prefix, Components.Action during)
+        throws Exception
+    {
+        Thread journey = sendOn(rail, train, ninePoints(prefix));
+        Thread.sleep(300);
+        during.run();
 
-            v.setSpeed(0);
+        until(() -> train.getSpeed() > 0 || !journey.isAlive(), 9000);
 
-            rail.getPoint("PEA").setLocomotive(v);
-
-            // THE INSTANT A STOP IS TAKEN IN: the epoch odd, the state not yet written
-            epoch.set(was % 2 == 0 ? was + 1 : was);
-
-            journey = sendOn(rail, path, v);
-
-            Thread.sleep(300);
-
-            // AND THE GO, while the route is still being set
-            epoch.incrementAndGet();
-
-            // UNTIL THE JOURNEY HAS ENDED rather than for six seconds: only its own thread gives its train a speed (FR-136)
-            final Thread running = journey;
-
-            until(() -> v.getSpeed() > 0 || !running.isAlive(), 9000);
-
-            assertFalse(v.getSpeed() > 0, "a journey dispatched in the instant the power went off was"
-                + " given its speed over the route set while it was off (RSA63-C1)");
-
-            assertTrue(until(() -> !running.isAlive(), 3000) && !rail.getActiveLocomotives().containsKey(v), "a journey"
-                + " dispatched in the instant the power went off is still under way (RSA63-C1)");
-        }
-        finally
-        {
-            epoch.set(was % 2 == 0 ? was + 2 : was + 1);
-
-            Layout.PATH_INTEGRITY_VALIDATION = validatingWas;
-
-            letGo(s, v, journey);
-        }
+        return journey;
     }
 
     /** A new switch for each edge of the path, at consecutive addresses from `first`, thrown by the edge's commands. */
@@ -3215,29 +2410,11 @@ public class testATrainIsDispatchedOnce
     {
         for (int i = 0; i < path.size(); i++)
         {
-            org.traincontrol.marklin.MarklinAccessory turnout =
-                model.newSwitch(first + i, org.traincontrol.base.Accessory.accessoryDecoderType.MM2, false);
+            MarklinAccessory turnout =
+                model.newSwitch(first + i, Accessory.accessoryDecoderType.MM2, false);
 
-            path.get(i).addConfigCommand(turnout.getName(), org.traincontrol.base.Accessory.accessorySetting.TURN);
+            path.get(i).addConfigCommand(turnout.getName(), Accessory.accessorySetting.TURN);
         }
-    }
-
-    /** The model's way of taking in the Central Station's stop and go. */
-    private static java.lang.reflect.Method setPowerState() throws Exception
-    {
-        java.lang.reflect.Method power = Reflect.method(MarklinControlStation.class, "setPowerState", boolean.class);
-
-        return power;
-    }
-
-    /** A handler on the model's own logger, collecting every message into `into` - removed by the caller. */
-    private static java.util.logging.Handler aTapOn(final List<String> into)
-    {
-        java.util.logging.Handler tap = support.LogTap.messagesInto(into);
-
-        java.util.logging.Logger.getLogger(org.traincontrol.marklin.MarklinControlStation.class.getName()).addHandler(tap);
-
-        return tap;
     }
 
     /**
@@ -3266,97 +2443,78 @@ public class testATrainIsDispatchedOnce
 
     private static void aSensorPassed(boolean atomic) throws Exception
     {
-        org.traincontrol.marklin.MarklinFeedback[] s = sensors(1891, 5);
 
-        final Locomotive x = model.getLocByName(model.getLocList().get(11));
-        final Locomotive y = model.getLocByName(model.getLocList().get(12));
-
-        Thread sent = null;
+        final Locomotive x = train(11);
+        final Locomotive y = train(12);
 
         // X runs PXA -> PXM -> PXN -> PXB, past PXM on the shared sensor s[1]; Y's road ends at PYP, a different place
         // on the same sensor
-        final Layout rail = new Layout(model);
 
         // The test reports the sensors itself: a simulation's own pulses would clear them under it (OB-554)
-        rail.setSimulate(false);
 
-        try
+        final Layout rail = twoRoadsToOneSensor(1891, atomic, x, y);
+
+        final List<Edge> toTheSharedSensor = TrackPlan.path(rail, "PYA", "PYP");
+
+        sendOn(rail, x, "PXA", "PXM", "PXN", "PXB");
+
+        assertTrue(until(() -> isUnderWay(rail, x), 10000),
+            "precondition: the first train was not sent");
+
+        assertFalse(rail.isPathClear(toTheSharedSensor, y, false), "precondition: the sensor ahead of the first"
+            + " train is not refused to the second, so this claim cannot tell");
+
+        // ITS HEAD PASSES THE SHARED SENSOR
+        sensor(rail, "PXM", true);
+
+        assertTrue(until(() -> hasReached(rail, x, "PXM"), 5000),
+            "precondition: the first train's journey did not record passing the shared sensor");
+
+        sensor(rail, "PXM", false);
+
+        // The journey is waiting on the next sensor (OB-554): one already on when its wait begins proves nothing
+        // of where the head is, so a train sent before then gives no rail back
+        final Map<?, ?> pending = (Map<?, ?>) Reflect.get(Layout.class, rail, "locomotivePendingS88");
+
+        assertTrue(until(() -> rail.getPoint("PXN").getS88().equals(pending.get(x)), 5000), "precondition: the first train's"
+            + " journey is not waiting on the next sensor");
+
+        // AND ONE SENSOR ON, where the rail to the shared sensor is given back
+        sensor(rail, "PXN", true);
+
+        assertTrue(until(() -> atomic ? Trips.cleared(rail, x).contains(rail.getEdge("PXA", "PXM"))
+            : !rail.getEdge("PXA", "PXM").isRunOver(x), 5000), "precondition: the rail to the"
+            + " shared sensor was not given back one sensor on");
+
+        sensor(rail, "PXN", false);
+
+        if (atomic)
         {
-            x.setSpeed(0);
-            y.setSpeed(0);
+            assertFalse(rail.isPathClear(toTheSharedSensor, y, false), "its route still held, its sensor is free");
 
-            rail.createPoint("PXA", true, s[0].getName());
-            rail.createPoint("PXM", false, s[1].getName());
-            rail.createPoint("PXN", false, s[4].getName());
-            rail.createPoint("PXB", true, s[2].getName());
-            rail.createPoint("PYA", true, s[3].getName());
-            rail.createPoint("PYP", true, s[1].getName());
-            rail.createEdge("PXA", "PXM");
-            rail.createEdge("PXM", "PXN");
-            rail.createEdge("PXN", "PXB");
-            rail.createEdge("PYA", "PYP");
-            rail.setAtomicRoutes(atomic);
-            rail.runs().makeCurrent();
-
-            rail.getPoint("PXA").setLocomotive(x);
-            rail.getPoint("PYA").setLocomotive(y);
-
-            final List<Edge> toTheSharedSensor = through(rail, "PYA", "PYP");
-
-            sent = sendOn(rail, through(rail, "PXA", "PXM", "PXN", "PXB"), x);
-
-            assertTrue(until(() -> x.getSpeed() > 0 && rail.getActiveLocomotives().containsKey(x), 10000),
-                "precondition: the first train was not sent");
-
-            assertFalse(rail.isPathClear(toTheSharedSensor, y, false), "precondition: the sensor ahead of the first"
-                + " train is not refused to the second, so this claim cannot tell");
-
-            // ITS HEAD PASSES THE SHARED SENSOR
-            model.setFeedbackState(s[1].getName(), true);
-
-            assertTrue(until(() -> rail.getReachedMilestones(x) != null
-                && rail.getReachedMilestones(x).contains(rail.getPoint("PXM")), 5000),
-                "precondition: the first train's journey did not record passing the shared sensor");
-
-            model.setFeedbackState(s[1].getName(), false);
-
-            // The journey is waiting on the next sensor (OB-554): one already on when its wait begins proves nothing
-            // of where the head is, so a train sent before then gives no rail back
-            @SuppressWarnings("unchecked")
-            final java.util.Map<Locomotive, String> pending = (java.util.Map<Locomotive, String>)
-                support.Reflect.field(Layout.class, "locomotivePendingS88").get(rail);
-
-            assertTrue(until(() -> s[4].getName().equals(pending.get(x)), 5000), "precondition: the first train's"
-                + " journey is not waiting on the next sensor");
-
-            // AND ONE SENSOR ON, where the rail to the shared sensor is given back
-            model.setFeedbackState(s[4].getName(), true);
-
-            assertTrue(until(() -> atomic ? support.Trips.cleared(rail, x).contains(rail.getEdge("PXA", "PXM"))
-                : !rail.getEdge("PXA", "PXM").isRunOver(x), 5000), "precondition: the rail to the"
-                + " shared sensor was not given back one sensor on");
-
-            model.setFeedbackState(s[4].getName(), false);
-
-            if (atomic)
-            {
-                assertFalse(rail.isPathClear(toTheSharedSensor, y, false), "its route still held, its sensor is free");
-
-                model.setFeedbackState(s[2].getName(), true);
-            }
-
-            // THE RELEASE RECORDED a moment after the rail reads free: until then the sensor is refused, the safe way
-            until(() -> rail.isPathClear(toTheSharedSensor, y, false), 5000);
-
-            assertTrue(rail.isPathClear(toTheSharedSensor, y, false), "a sensor the first train has already passed is"
-                + " still refused to another route, though its journey waits on it no more: " + Layout.getLastError());
+            sensor(rail, "PXB", true);
         }
-        finally
-        {
-            letGo(s, x, sent);
 
-            y.setSpeed(0);
-        }
+        // THE RELEASE RECORDED a moment after the rail reads free: until then the sensor is refused, the safe way
+        until(() -> rail.isPathClear(toTheSharedSensor, y, false), 5000);
+
+        assertTrue(rail.isPathClear(toTheSharedSensor, y, false), "a sensor the first train has already passed is"
+            + " still refused to another route, though its journey waits on it no more: " + Layout.getLastError());
+    }
+
+    /**
+     * X stands at PXA, whose road runs PXA -> PXM -> PXN -> PXB, and Y at PYA, whose road ends at PYP, a second place on
+     * PXM's sensor.
+     */
+    private static Layout twoRoadsToOneSensor(int firstSensor, boolean atomic, Locomotive x, Locomotive y) throws Exception
+    {
+        Layout rail = railway(TrackPlan.on(model, firstSensor).stations("PXA").plain("PXM", "PXN").stations("PXB", "PYA")
+            .onTheSensorOf("PXM", true, "PYP").line("PXA", "PXM", "PXN", "PXB").line("PYA", "PYP"));
+        rail.setAtomicRoutes(atomic);
+        rail.getPoint("PXA").setLocomotive(x);
+        rail.getPoint("PYA").setLocomotive(y);
+
+        return rail;
     }
 
     /**
@@ -3371,7 +2529,7 @@ public class testATrainIsDispatchedOnce
     public void testTheSensorRuleSeesATrainHandingOver() throws Exception
     {
         Object answer = acrossAHandOver(1901, "whoseJourneyAwaits", (rail, x, y) ->
-            rail.isPathClear(through(rail, "PYA", "PYP"), y, false));
+            rail.isPathClear(TrackPlan.path(rail, "PYA", "PYP"), y, false));
 
         assertEquals(answer, Boolean.FALSE, "a route to the other place on a sensor is admitted by a check made across"
             + " the first train's hand-over from claim to journey (RSA3-C1): " + Layout.getLastError());
@@ -3400,9 +2558,8 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testATrainHandingOverIsCounted() throws Exception
     {
-        final java.lang.reflect.Method count = Reflect.method(org.traincontrol.automation.RunControl.class, "trainsUnderway");
-
-        Object answer = acrossAHandOver(1921, "trainsUnderway", (rail, x, y) -> count.invoke(rail.runs()));
+        Object answer = acrossAHandOver(1921, "trainsUnderway",
+            (rail, x, y) -> Reflect.call(RunControl.class, rail.runs(), "trainsUnderway"));
 
         assertEquals(answer, 1, "a train handing over from claim to journey is not counted among the trains out"
             + " (RSA3-C1)");
@@ -3418,7 +2575,7 @@ public class testATrainIsDispatchedOnce
     public void testARouteMayNotWaitOnASensorAClaimAwaits() throws Exception
     {
         Object answer = acrossAHandOver(1931, null, (rail, x, y) ->
-            rail.isPathClear(through(rail, "PYA", "PYP"), y, false));
+            rail.isPathClear(TrackPlan.path(rail, "PYA", "PYP"), y, false));
 
         assertEquals(answer, Boolean.FALSE, "a route to the other place on a sensor is admitted while the first train is"
             + " still claiming its route there (RSA3-C2): " + Layout.getLastError());
@@ -3439,53 +2596,29 @@ public class testATrainIsDispatchedOnce
      */
     private static Object acrossAHandOver(int firstSensor, String inside, AskedAcross question) throws Exception
     {
-        org.traincontrol.marklin.MarklinFeedback[] s = sensors(firstSensor, 3);
 
-        final Locomotive x = model.getLocByName(model.getLocList().get(13));
-        final Locomotive y = model.getLocByName(model.getLocList().get(14));
+        final Locomotive x = train(13);
+        final Locomotive y = train(14);
 
         final HandOver held = new HandOver(x, inside);
 
-        Thread sent = null;
+        final Layout rail = railway(TrackPlan.on(model, firstSensor).stations("PXA", "PXM", "PYA")
+            .onTheSensorOf("PXM", true, "PYP").line("PXA", "PXM").line("PYA", "PYP"));
 
-        final Layout rail = new Layout(model);
+        held.watch(rail);
 
-        try
-        {
-            x.setSpeed(0);
-            y.setSpeed(0);
+        rail.getPoint("PXA").setLocomotive(x);
+        rail.getPoint("PYA").setLocomotive(y);
 
-            rail.createPoint("PXA", true, s[0].getName());
-            rail.createPoint("PXM", true, s[1].getName());
-            rail.createPoint("PYA", true, s[2].getName());
-            rail.createPoint("PYP", true, s[1].getName());
-            rail.createEdge("PXA", "PXM");
-            rail.createEdge("PYA", "PYP");
-            rail.runs().makeCurrent();
+        final Thread sent = sendOn(rail, x, "PXA", "PXM");
 
-            held.watch(rail);
+        held.awaitTheHandOver(sent);
 
-            rail.getPoint("PXA").setLocomotive(x);
-            rail.getPoint("PYA").setLocomotive(y);
+        Object answer = held.asked(() -> question.ask(rail, x, y));
 
-            sent = sendOn(rail, through(rail, "PXA", "PXM"), x);
+        held.finish();
 
-            held.awaitTheHandOver(sent);
-
-            Object answer = held.asked(() -> question.ask(rail, x, y));
-
-            held.finish();
-
-            return answer;
-        }
-        finally
-        {
-            held.letGo.countDown();
-
-            letGo(s, x, sent);
-
-            y.setSpeed(0);
-        }
+        return answer;
     }
 
     /**
@@ -3493,7 +2626,7 @@ public class testATrainIsDispatchedOnce
      * statement.  The first read inside the method named, of them or of the claims, answers as before the hand-over, which
      * finishes before the reader goes on: one that asks for the claim only then finds the train in neither.
      */
-    private static final class HandOver extends java.util.concurrent.ConcurrentHashMap<Locomotive, List<Edge>>
+    private static final class HandOver extends ConcurrentHashMap<Locomotive, List<Edge>>
     {
         private static final long serialVersionUID = 1L;
 
@@ -3506,7 +2639,7 @@ public class testATrainIsDispatchedOnce
         volatile boolean claimedAtThePut;
         volatile boolean milestonesAtThePut;
 
-        final java.util.concurrent.CountDownLatch letGo = new java.util.concurrent.CountDownLatch(1);
+        final CountDownLatch letGo = aHold();
 
         HandOver(Locomotive holding, String inside)
         {
@@ -3516,12 +2649,10 @@ public class testATrainIsDispatchedOnce
 
         void watch(Layout railway) throws Exception
         {
-            java.util.concurrent.CountDownLatch held = new java.util.concurrent.CountDownLatch(1);
-
             this.rail = railway;
 
-            swap(railway, "activeLocomotives", this);
-            swap(railway, "trips", new java.util.concurrent.ConcurrentHashMap<Locomotive, Object>(support.Trips.all(railway))
+            Reflect.set(Layout.class, railway, "activeLocomotives", this);
+            Reflect.set(Layout.class, railway, "trips", new ConcurrentHashMap<Locomotive, Object>(Trips.all(railway))
             {
                 private static final long serialVersionUID = 1L;
 
@@ -3535,26 +2666,24 @@ public class testATrainIsDispatchedOnce
                 }
 
                 @Override
-                public void forEach(java.util.function.BiConsumer<? super Locomotive, ? super Object> action)
+                public void forEach(BiConsumer<? super Locomotive, ? super Object> action)
                 {
                     super.forEach(action);
                     wasRead();
                 }
             });
-            holdingTheMonitor(this, held, letGo, 30, "hand-over-held");
-
-            assertTrue(held.await(5, TimeUnit.SECONDS), "precondition: the journeys' monitor was not taken");
+            holdTheMonitorOf(this, letGo, 30, "hand-over-held", "precondition: the journeys' monitor was not taken");
         }
 
         void awaitTheHandOver(Thread sent)
         {
-            assertTrue(until(() -> sent.getState() == Thread.State.BLOCKED && support.Trips.isClaimed(rail, holding)
+            assertTrue(until(() -> sent.getState() == Thread.State.BLOCKED && Trips.isClaimed(rail, holding)
                 && "executePathInternal".equals(sent.getStackTrace()[0].getMethodName()), 10000), "precondition: the train"
                 + " never reached its hand-over from claim to journey");
         }
 
         /** The question's answer, asked on this thread; fails when the method named read neither claims nor journeys. */
-        <T> T asked(java.util.concurrent.Callable<T> question) throws Exception
+        <T> T asked(Callable<T> question) throws Exception
         {
             checker = Thread.currentThread();
 
@@ -3577,7 +2706,7 @@ public class testATrainIsDispatchedOnce
         {
             letGo.countDown();
 
-            assertTrue(until(() -> !support.Trips.isClaimed(rail, holding), 10000), "the hand-over never finished");
+            assertTrue(until(() -> !Trips.isClaimed(rail, holding), 10000), "the hand-over never finished");
             assertTrue(claimedAtThePut, "the claim was dropped before the journey was written, so a reader between the two"
                 + " finds the train in neither");
             assertTrue(milestonesAtThePut, "the journey was written before its milestones, so a reader between the two finds"
@@ -3589,7 +2718,7 @@ public class testATrainIsDispatchedOnce
         {
             if (key == holding)
             {
-                claimedAtThePut = support.Trips.isClaimed(rail, key);
+                claimedAtThePut = Trips.isClaimed(rail, key);
                 milestonesAtThePut = rail.getReachedMilestones(key) != null;
             }
 
@@ -3608,9 +2737,9 @@ public class testATrainIsDispatchedOnce
         }
 
         /** The journeys as they are now. */
-        private java.util.concurrent.ConcurrentHashMap<Locomotive, List<Edge>> asRead()
+        private ConcurrentHashMap<Locomotive, List<Edge>> asRead()
         {
-            java.util.concurrent.ConcurrentHashMap<Locomotive, List<Edge>> read = new java.util.concurrent.ConcurrentHashMap<>();
+            ConcurrentHashMap<Locomotive, List<Edge>> read = new ConcurrentHashMap<>();
 
             super.forEach(read::put);
             wasRead();
@@ -3639,13 +2768,13 @@ public class testATrainIsDispatchedOnce
         }
 
         @Override
-        public java.util.Set<java.util.Map.Entry<Locomotive, List<Edge>>> entrySet()
+        public Set<Map.Entry<Locomotive, List<Edge>>> entrySet()
         {
             return asRead().entrySet();
         }
 
         @Override
-        public java.util.concurrent.ConcurrentHashMap.KeySetView<Locomotive, List<Edge>> keySet()
+        public ConcurrentHashMap.KeySetView<Locomotive, List<Edge>> keySet()
         {
             return asRead().keySet();
         }
@@ -3662,7 +2791,7 @@ public class testATrainIsDispatchedOnce
     }
 
     /** Waits for the latch up to the seconds given; an interrupt ends the wait and is kept. */
-    private static void awaitQuietly(java.util.concurrent.CountDownLatch latch, int seconds)
+    private static void awaitQuietly(CountDownLatch latch, int seconds)
     {
         try
         {
@@ -3674,29 +2803,22 @@ public class testATrainIsDispatchedOnce
         }
     }
 
-    /** A started daemon thread that holds the monitor, `held` counted down, until `release` or the seconds pass. */
-    private static Thread holdingTheMonitor(final Object monitor, final java.util.concurrent.CountDownLatch held,
-        final java.util.concurrent.CountDownLatch release, final int seconds, String name)
+    /** Holds the monitor on a thread of its own, from now until `release` or the seconds pass. */
+    private static void holdTheMonitorOf(Object monitor, CountDownLatch release, int seconds, String name, String otherwise)
+        throws Exception
     {
-        Thread holder = new Thread(() ->
+        CountDownLatch held = new CountDownLatch(1);
+
+        started(name, () ->
         {
             synchronized (monitor)
             {
                 held.countDown();
-
                 awaitQuietly(release, seconds);
             }
-        }, name);
+        });
 
-        holder.setDaemon(true);
-        holder.start();
-
-        return holder;
-    }
-
-    private static void swap(Layout layout, String field, Object value) throws Exception
-    {
-        Reflect.set(Layout.class, layout, field, value);
+        assertTrue(held.await(5, TimeUnit.SECONDS), otherwise);
     }
 
     /**
@@ -3708,70 +2830,37 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testASensorIsHeldUntilTheRailToItIsGivenBack() throws Exception
     {
-        org.traincontrol.marklin.MarklinFeedback[] s = sensors(1941, 5);
 
-        final Locomotive x = model.getLocByName(model.getLocList().get(15));
-        final Locomotive y = model.getLocByName(model.getLocList().get(16));
-
-        Thread sent = null;
-
-        final Layout rail = new Layout(model);
+        final Locomotive x = train(15);
+        final Locomotive y = train(16);
 
         // As above (OB-554)
-        rail.setSimulate(false);
 
-        try
-        {
-            x.setSpeed(0);
-            y.setSpeed(0);
+        // X runs PXA -> PXM -> PXN -> PXB; PYP, where Y's road ends, is a second place on PXM's sensor
+        final Layout rail = twoRoadsToOneSensor(1941, false, x, y);
 
-            // X runs PXA -> PXM -> PXN -> PXB; PYP, where Y's road ends, is a second place on PXM's sensor
-            rail.createPoint("PXA", true, s[0].getName());
-            rail.createPoint("PXM", false, s[1].getName());
-            rail.createPoint("PXN", false, s[2].getName());
-            rail.createPoint("PXB", true, s[3].getName());
-            rail.createPoint("PYA", true, s[4].getName());
-            rail.createPoint("PYP", true, s[1].getName());
-            rail.createEdge("PXA", "PXM");
-            rail.createEdge("PXM", "PXN");
-            rail.createEdge("PXN", "PXB");
-            rail.createEdge("PYA", "PYP");
-            rail.setAtomicRoutes(false);
-            rail.runs().makeCurrent();
+        final List<Edge> toTheSharedSensor = TrackPlan.path(rail, "PYA", "PYP");
+        final Edge railToIt = rail.getEdge("PXA", "PXM");
 
-            rail.getPoint("PXA").setLocomotive(x);
-            rail.getPoint("PYA").setLocomotive(y);
+        sendOn(rail, x, "PXA", "PXM", "PXN", "PXB");
 
-            final List<Edge> toTheSharedSensor = through(rail, "PYA", "PYP");
-            final Edge railToIt = rail.getEdge("PXA", "PXM");
+        assertTrue(until(() -> isUnderWay(rail, x), 10000),
+            "precondition: the first train was not sent");
 
-            sent = sendOn(rail, through(rail, "PXA", "PXM", "PXN", "PXB"), x);
+        // ITS HEAD REACHES THE SHARED SENSOR, and a gap between two axles reads clear
+        sensor(rail, "PXM", true);
 
-            assertTrue(until(() -> x.getSpeed() > 0 && rail.getActiveLocomotives().containsKey(x), 10000),
-                "precondition: the first train was not sent");
+        assertTrue(until(() -> hasReached(rail, x, "PXM"), 5000),
+            "precondition: the first train's journey did not record reaching the shared sensor");
 
-            // ITS HEAD REACHES THE SHARED SENSOR, and a gap between two axles reads clear
-            model.setFeedbackState(s[1].getName(), true);
+        sensor(rail, "PXM", false);
 
-            assertTrue(until(() -> rail.getReachedMilestones(x) != null
-                && rail.getReachedMilestones(x).contains(rail.getPoint("PXM")), 5000),
-                "precondition: the first train's journey did not record reaching the shared sensor");
+        assertTrue(railToIt.isRunOver(x), "precondition: the rail to the shared sensor was given back at the head, so"
+            + " the claim below cannot tell");
 
-            model.setFeedbackState(s[1].getName(), false);
-
-            assertTrue(railToIt.isRunOver(x), "precondition: the rail to the shared sensor was given back at the head, so"
-                + " the claim below cannot tell");
-
-            assertFalse(rail.isPathClear(toTheSharedSensor, y, false), "a sensor whose rail is still held for the first"
-                + " train is admitted to a second the moment it reads clear (RSA3-C3) - Adam: \"it should be allowed once"
-                + " unlocked\"");
-        }
-        finally
-        {
-            letGo(s, x, sent);
-
-            y.setSpeed(0);
-        }
+        assertFalse(rail.isPathClear(toTheSharedSensor, y, false), "a sensor whose rail is still held for the first"
+            + " train is admitted to a second the moment it reads clear (RSA3-C3) - Adam: \"it should be allowed once"
+            + " unlocked\"");
     }
 
     /**
@@ -3784,38 +2873,19 @@ public class testATrainIsDispatchedOnce
     public void testTheYesWaitsForNoLockAnArrivalHolds() throws Exception
     {
         final Layout rail = new Layout(model);
+        holdTheMonitorOf(rail.getActiveLocomotives(), aHold(), 20, "an arrival holding the journeys' lock",
+            "precondition: the journeys' lock was not taken");
 
-        final Object journeys = field(rail, "activeLocomotives");
+        final int before = rail.runs().stopsOrdered();
 
-        final java.util.concurrent.CountDownLatch holding = new java.util.concurrent.CountDownLatch(1);
-        final java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        Thread yes = started("the Yes", () -> rail.stopEveryTrainWhereItIs());
 
-        Thread arrival = holdingTheMonitor(journeys, holding, release, 20, "an arrival holding the journeys' lock");
+        yes.join(3000);
 
-        try
-        {
-            assertTrue(holding.await(5, TimeUnit.SECONDS), "precondition: the journeys' lock was not taken");
+        assertFalse(yes.isAlive(), "the Yes waited for the lock an arrival holds - on the event thread, the window is"
+            + " frozen and every train runs on for as long as another train throws its switches (RSA3-C4)");
 
-            final int before = rail.runs().stopsOrdered();
-
-            Thread yes = new Thread(() -> theYesUnchecked(rail), "the Yes");
-
-            yes.setDaemon(true);
-            yes.start();
-
-            yes.join(3000);
-
-            assertFalse(yes.isAlive(), "the Yes waited for the lock an arrival holds - on the event thread, the window is"
-                + " frozen and every train runs on for as long as another train throws its switches (RSA3-C4)");
-
-            assertEquals(rail.runs().stopsOrdered(), before + 1, "the Yes did not count its stop");
-        }
-        finally
-        {
-            release.countDown();
-
-            arrival.join(5000);
-        }
+        assertEquals(rail.runs().stopsOrdered(), before + 1, "the Yes did not count its stop");
     }
 
     /**
@@ -3827,48 +2897,25 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testATimetableTheCountRefusesLeavesNothingRunning() throws Exception
     {
-        org.traincontrol.marklin.MarklinFeedback[] s = sensors(1961, 2);
 
-        final Locomotive t = model.getLocByName(model.getLocList().get(17));
+        final Locomotive t = train(17);
 
-        final Layout rail = new Layout(model);
+        final Layout rail = aLine(1961, "TA", "TB");
 
-        try
-        {
-            t.setSpeed(0);
+        rail.getPoint("TA").setLocomotive(t);
 
-            rail.createPoint("TA", true, s[0].getName());
-            rail.createPoint("TB", true, s[1].getName());
-            rail.createEdge("TA", "TB");
-            rail.runs().makeCurrent();
+        timetable(rail, t, "TA", "TB");
 
-            rail.getPoint("TA").setLocomotive(t);
+        // CHOSEN, THEN THE YES, THEN THE START
+        final int chosen = rail.runs().stopsOrdered();
 
-            List<org.traincontrol.automation.TimetablePath> table = new ArrayList<>();
+        rail.stopEveryTrainWhereItIs();
 
-            table.add(new org.traincontrol.automation.TimetablePath(t, Arrays.asList(rail.getEdge("TA", "TB")), 0));
+        assertTrue(rail.executeTimetable(chosen, 0), "precondition: the refused start did not answer as having"
+            + " started nothing");
 
-            rail.setTimetable(table);
-
-            // CHOSEN, THEN THE YES, THEN THE START
-            final int chosen = rail.runs().stopsOrdered();
-
-            theYes(rail);
-
-            assertTrue(rail.executeTimetable(chosen, 0), "precondition: the refused start did not answer as having"
-                + " started nothing");
-
-            assertFalse(rail.isAutoRunning(), "a timetable the stop count refused left the railway running (RSA3-C4)");
-            assertFalse(rail.isRunning(), "a timetable the stop count refused left the railway busy (RSA3-C4)");
-        }
-        finally
-        {
-            rail.stopLocomotives();
-
-            new Layout(model).runs().makeCurrent();
-
-            t.setSpeed(0);
-        }
+        assertFalse(rail.isAutoRunning(), "a timetable the stop count refused left the railway running (RSA3-C4)");
+        assertFalse(rail.isRunning(), "a timetable the stop count refused left the railway busy (RSA3-C4)");
     }
 
     /**
@@ -3880,24 +2927,18 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testAnEntryIsRunningUntilItHasLeft() throws Exception
     {
-        org.traincontrol.marklin.MarklinFeedback[] s = sensors(1971, 2);
 
-        final Locomotive t = model.getLocByName(model.getLocList().get(17));
-        final Locomotive w = model.getLocByName(model.getLocList().get(18));
+        final Locomotive t = train(17);
+        final Locomotive w = train(18);
 
-        final int preferredWas = t.getPreferredSpeed();
+        final String finished = I18n.t("autolayout.infoTimetablePathFinished");
 
-        final Layout rail = new Layout(model);
-
-        final String finished = org.traincontrol.util.I18n.t("autolayout.infoTimetablePathFinished");
-
-        final java.util.concurrent.CountDownLatch atItsEnd = new java.util.concurrent.CountDownLatch(1);
-        final java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
-
-        java.util.logging.Handler hold = new java.util.logging.Handler()
+        final CountDownLatch atItsEnd = new CountDownLatch(1);
+        final CountDownLatch release = aHold();
+        tap(new Handler()
         {
             @Override
-            public void publish(java.util.logging.LogRecord record)
+            public void publish(LogRecord record)
             {
                 if (record == null || record.getMessage() == null || !record.getMessage().contains(finished)) return;
 
@@ -3911,65 +2952,35 @@ public class testATrainIsDispatchedOnce
 
             @Override
             public void close() { }
-        };
+        });
 
-        java.util.logging.Logger.getLogger(org.traincontrol.marklin.MarklinControlStation.class.getName()).addHandler(hold);
+        t.setPreferredSpeed(30);
 
-        Thread executor = null;
+        final Layout rail = aTimetableWhoseEntryIsRefused(1971, t, w);
+        started("a timetable run", rail::executeTimetable);
 
-        try
-        {
-            t.setSpeed(0);
-            w.setSpeed(0);
-            t.setPreferredSpeed(30);
+        Thread.sleep(600);
 
-            rail.createPoint("TA", true, s[0].getName());
-            rail.createPoint("TB", true, s[1].getName());
-            rail.createEdge("TA", "TB");
-            rail.setMaxDelay(3);
-            rail.setMinDelay(3);
-            rail.runs().makeCurrent();
+        rail.stopEveryTrainWhereItIs();
 
-            // THE ENTRY REFUSES: TB holds another train
-            rail.getPoint("TA").setLocomotive(t);
-            rail.getPoint("TB").setLocomotive(w);
+        assertTrue(atItsEnd.await(5, TimeUnit.SECONDS), "precondition: the entry did not reach its end after the Yes");
 
-            List<org.traincontrol.automation.TimetablePath> table = new ArrayList<>();
+        assertTrue(rail.isRunning(), "a timetable entry still there after the Yes is not counted as running, so the"
+            + " next run could begin while it is (RSA3-C5)");
+    }
 
-            table.add(new org.traincontrol.automation.TimetablePath(t, Arrays.asList(rail.getEdge("TA", "TB")), 0));
+    /** One entry, TA to TB, which refuses as TB holds another train; three seconds between its tries. */
+    private static Layout aTimetableWhoseEntryIsRefused(int firstSensor, Locomotive train, Locomotive inTheWay) throws Exception
+    {
+        Layout rail = aLine(firstSensor, "TA", "TB");
+        // the most first, as the least may not exceed it
+        rail.setMaxDelay(3);
+        rail.setMinDelay(3);
+        rail.getPoint("TA").setLocomotive(train);
+        rail.getPoint("TB").setLocomotive(inTheWay);
+        timetable(rail, train, "TA", "TB");
 
-            rail.setTimetable(table);
-
-            executor = new Thread(() -> rail.executeTimetable(), "a timetable run");
-            executor.setDaemon(true);
-            executor.start();
-
-            Thread.sleep(600);
-
-            theYes(rail);
-
-            assertTrue(atItsEnd.await(5, TimeUnit.SECONDS), "precondition: the entry did not reach its end after the Yes");
-
-            assertTrue(rail.isRunning(), "a timetable entry still there after the Yes is not counted as running, so the"
-                + " next run could begin while it is (RSA3-C5)");
-        }
-        finally
-        {
-            release.countDown();
-
-            java.util.logging.Logger.getLogger(org.traincontrol.marklin.MarklinControlStation.class.getName())
-                .removeHandler(hold);
-
-            rail.stopLocomotives();
-
-            new Layout(model).runs().makeCurrent();
-
-            if (executor != null) executor.join(5000);
-
-            t.setPreferredSpeed(preferredWas);
-            t.setSpeed(0);
-            w.setSpeed(0);
-        }
+        return rail;
     }
 
     /**
@@ -3982,107 +2993,57 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testAnEntryTheYesFoundRefusingLeavesWithItsRun() throws Exception
     {
-        org.traincontrol.marklin.MarklinFeedback[] s = sensors(1951, 2);
 
-        final Locomotive t = model.getLocByName(model.getLocList().get(17));
-        final Locomotive w = model.getLocByName(model.getLocList().get(18));
+        final Locomotive t = train(17);
+        final Locomotive w = train(18);
 
-        final int preferredWas = t.getPreferredSpeed();
-        final long stuckWas = Layout.TIMETABLE_STUCK_MS;
+        final List<String> said = tapped();
 
-        final Layout rail = new Layout(model);
+        t.setPreferredSpeed(30);
 
-        final List<String> said = java.util.Collections.synchronizedList(new ArrayList<String>());
+        Layout.TIMETABLE_STUCK_MS = 4000;
 
-        java.util.logging.Handler tap = aTapOn(said);
+        final Layout rail = aTimetableWhoseEntryIsRefused(1951, t, w);
 
-        Thread executor = null;
+        final Thread executor = started("a timetable run", () -> rail.executeTimetable());
 
-        try
+        assertTrue(until(() -> !threadsIn("pauseUnlessStopped").isEmpty(), 5000), "precondition: no entry is pausing");
+
+        assertTrue(rail.isAutoRunning(), "precondition: the timetable is not running");
+
+        final List<Thread> pausing = threadsIn("pauseUnlessStopped");
+
+        // THE YES
+        final long yes = System.currentTimeMillis();
+
+        rail.stopEveryTrainWhereItIs();
+
+        executor.join(5000);
+
+        assertFalse(executor.isAlive(), "precondition: the timetable's call did not return after the Yes");
+
+        assertTrue(System.currentTimeMillis() - yes < 2000, "the timetable's call returned "
+            + (System.currentTimeMillis() - yes) + " ms after the Yes: its refusing entry was not woken to leave with"
+            + " it, and waited out its pause (RSA3-C5)");
+
+        said.clear();
+
+        // THE NEXT RUN
+        rail.setLocomotivesToRun(new ArrayList<Locomotive>());
+        rail.runLocomotives();
+
+        // The entry that was pausing has left, or has gone on into this run and stopped it
+        until(() -> pausing.stream().noneMatch(Thread::isAlive), 10000);
+
+        assertTrue(rail.isAutoRunning(), "the next run was stopped by an entry of the run the Yes ended (RSA3-C5):"
+            + " " + said);
+
+        synchronized (said)
         {
-            t.setSpeed(0);
-            w.setSpeed(0);
-            t.setPreferredSpeed(30);
-
-            Layout.TIMETABLE_STUCK_MS = 4000;
-
-            rail.createPoint("TA", true, s[0].getName());
-            rail.createPoint("TB", true, s[1].getName());
-            rail.createEdge("TA", "TB");
-            // the most first, as the least may not exceed it
-            rail.setMaxDelay(3);
-            rail.setMinDelay(3);
-            rail.runs().makeCurrent();
-
-            // THE ENTRY REFUSES: TB holds another train
-            rail.getPoint("TA").setLocomotive(t);
-            rail.getPoint("TB").setLocomotive(w);
-
-            List<org.traincontrol.automation.TimetablePath> table = new ArrayList<>();
-
-            table.add(new org.traincontrol.automation.TimetablePath(t, Arrays.asList(rail.getEdge("TA", "TB")), 0));
-
-            rail.setTimetable(table);
-
-            executor = new Thread(() -> rail.executeTimetable(), "a timetable run");
-            executor.setDaemon(true);
-            executor.start();
-
-            assertTrue(until(() -> !threadsIn("pauseUnlessStopped").isEmpty(), 5000), "precondition: no entry is pausing");
-
-            assertTrue(rail.isAutoRunning(), "precondition: the timetable is not running");
-
-            final List<Thread> pausing = threadsIn("pauseUnlessStopped");
-
-            // THE YES
-            final long yes = System.currentTimeMillis();
-
-            theYes(rail);
-
-            executor.join(5000);
-
-            assertFalse(executor.isAlive(), "precondition: the timetable's call did not return after the Yes");
-
-            assertTrue(System.currentTimeMillis() - yes < 2000, "the timetable's call returned "
-                + (System.currentTimeMillis() - yes) + " ms after the Yes: its refusing entry was not woken to leave with"
-                + " it, and waited out its pause (RSA3-C5)");
-
-            said.clear();
-
-            // THE NEXT RUN
-            rail.setLocomotivesToRun(new ArrayList<Locomotive>());
-            rail.runLocomotives();
-
-            // The entry that was pausing has left, or has gone on into this run and stopped it
-            until(() -> pausing.stream().noneMatch(Thread::isAlive), 10000);
-
-            assertTrue(rail.isAutoRunning(), "the next run was stopped by an entry of the run the Yes ended (RSA3-C5):"
-                + " " + said);
-
-            synchronized (said)
+            for (String line : said)
             {
-                for (String line : said)
-                {
-                    assertFalse(line.contains(t.getName()), "an entry of the run the Yes ended went on after it: " + line);
-                }
+                assertFalse(line.contains(t.getName()), "an entry of the run the Yes ended went on after it: " + line);
             }
-        }
-        finally
-        {
-            java.util.logging.Logger.getLogger(org.traincontrol.marklin.MarklinControlStation.class.getName())
-                .removeHandler(tap);
-
-            rail.stopLocomotives();
-
-            new Layout(model).runs().makeCurrent();
-
-            if (executor != null) executor.join(5000);
-
-            Layout.TIMETABLE_STUCK_MS = stuckWas;
-
-            t.setPreferredSpeed(preferredWas);
-            t.setSpeed(0);
-            w.setSpeed(0);
         }
     }
 
@@ -4095,63 +3056,37 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testTheRouteGuardSeesATrainHandingOver() throws Exception
     {
-        org.traincontrol.marklin.MarklinFeedback[] s = sensors(1981, 2);
 
-        final Locomotive x = model.getLocByName(model.getLocList().get(19));
+        final Locomotive x = train(19);
 
         final HandOver held = new HandOver(x, "getActiveAccs");
 
-        Thread sent = null;
+        final Layout rail = aLine(1981, "GXA", "GXB");
 
-        final Layout rail = new Layout(model);
+        final MarklinAccessory onThePath = model.newSwitch(297,
+            Accessory.accessoryDecoderType.MM2, false);
 
-        try
-        {
-            x.setSpeed(0);
+        onThePath.setSwitched(false);
 
-            rail.createPoint("GXA", true, s[0].getName());
-            rail.createPoint("GXB", true, s[1].getName());
-            rail.createEdge("GXA", "GXB");
-            rail.runs().makeCurrent();
+        // THE CENTRAL STATION'S ECHO, which a simulated station does not send: confirmed at TURN, so the claim's
+        // actuation check passes at once, as on a railway that answers
+        Reflect.set(Accessory.class, onThePath, "actuationConfirmed", true);
+        Reflect.set(Accessory.class, onThePath, "stateAtLastActuation", true);
 
-            final org.traincontrol.marklin.MarklinAccessory onThePath = model.newSwitch(297,
-                org.traincontrol.base.Accessory.accessoryDecoderType.MM2, false);
+        rail.getEdge("GXA", "GXB").addConfigCommand(onThePath.getName(), Accessory.accessorySetting.TURN);
 
-            onThePath.setSwitched(false);
+        held.watch(rail);
 
-            // THE CENTRAL STATION'S ECHO, which a simulated station does not send: confirmed at TURN, so the claim's
-            // actuation check passes at once, as on a railway that answers
-            java.lang.reflect.Field confirmed = org.traincontrol.base.Accessory.class.getDeclaredField("actuationConfirmed");
-            java.lang.reflect.Field lastState = org.traincontrol.base.Accessory.class.getDeclaredField("stateAtLastActuation");
+        rail.getPoint("GXA").setLocomotive(x);
 
-            confirmed.setAccessible(true);
-            lastState.setAccessible(true);
+        final Thread sent = sendOn(rail, x, "GXA", "GXB");
 
-            confirmed.set(onThePath, true);
-            lastState.set(onThePath, true);
+        held.awaitTheHandOver(sent);
 
-            rail.getEdge("GXA", "GXB").addConfigCommand(onThePath.getName(),
-                org.traincontrol.base.Accessory.accessorySetting.TURN);
+        Set<Accessory> active = held.asked(rail::getActiveAccs);
 
-            held.watch(rail);
-
-            rail.getPoint("GXA").setLocomotive(x);
-
-            sent = sendOn(rail, through(rail, "GXA", "GXB"), x);
-
-            held.awaitTheHandOver(sent);
-
-            java.util.Set<org.traincontrol.base.Accessory> active = held.asked(rail::getActiveAccs);
-
-            assertTrue(active.contains(onThePath), "the switch on a route handing over from claim to journey is missing"
-                + " from the route guard's list, so a route set by a sensor may throw it (RSA4-C3): " + active);
-        }
-        finally
-        {
-            held.letGo.countDown();
-
-            letGo(s, x, sent);
-        }
+        assertTrue(active.contains(onThePath), "the switch on a route handing over from claim to journey is missing"
+            + " from the route guard's list, so a route set by a sensor may throw it (RSA4-C3): " + active);
     }
 
     /**
@@ -4165,7 +3100,7 @@ public class testATrainIsDispatchedOnce
     public void testTheTailRuleSeesATrainHandingOver() throws Exception
     {
         Object answer = acrossATailedHandOver(1991, "walkStandingTrains", (rail, x, y, start) ->
-            rail.isPathClear(Arrays.asList(rail.getEdge("PU", "PV"), rail.getEdge("PV", "PW")), y, false));
+            rail.isPathClear(TrackPlan.path(rail, "PU", "PV", "PW"), y, false));
 
         assertEquals(answer, Boolean.FALSE, "a route over the track a train handing over from claim to journey lies"
             + " across is admitted (RSA4-C3)");
@@ -4185,7 +3120,7 @@ public class testATrainIsDispatchedOnce
         {
             start[0] = from;
 
-            org.traincontrol.automation.Point at = rail.standingTrains().whereTheTrainIs(x);
+            Point at = rail.standingTrains().whereTheTrainIs(x);
 
             return at == null ? null : at.getName();
         });
@@ -4208,103 +3143,50 @@ public class testATrainIsDispatchedOnce
      */
     private static Object acrossATailedHandOver(int firstSensor, String inside, AskedAcrossATail question) throws Exception
     {
-        String start = null;
+        final String start = aStartNotFirstInTheMap();
 
-        for (String candidate : new String[] {"PXA", "QXA", "RXA", "SXA", "KXA", "LXA", "MXA", "NXA", "OXA", "WXA"})
-        {
-            java.util.Map<String, Object> order = new java.util.HashMap<>();
-
-            for (String name : new String[] {"PV", "PW", candidate, "PXM", "PXN", "PU"}) order.put(name, name);
-
-            for (String name : order.keySet())
-            {
-                if (name.equals(candidate)) break;
-
-                if (name.equals("PXM") || name.equals("PXN"))
-                {
-                    start = candidate;
-                    break;
-                }
-            }
-
-            if (start != null) break;
-        }
-
-        assertNotNullHere(start, "precondition: no start name puts another reserved Point first");
-
-        org.traincontrol.marklin.MarklinFeedback[] s = sensors(firstSensor, 6);
-
-        final Locomotive x = model.getLocByName(model.getLocList().get(20));
-        final Locomotive y = model.getLocByName(model.getLocList().get(21));
-
-        final Integer xLengthWas = x.getTrainLength();
-        final Integer yLengthWas = y.getTrainLength();
+        final Locomotive x = train(20);
+        final Locomotive y = train(21);
 
         final HandOver held = new HandOver(x, inside);
 
-        Thread sent = null;
+        x.setTrainLength(150);
+        y.setTrainLength(0);
 
-        final Layout rail = new Layout(model);
+        final Layout rail = railway(TrackPlan.on(model, firstSensor).stations("PV", "PW", start).plain("PXM")
+            .stations("PXN", "PU").line("PV", "PW", start, "PXM", "PXN").line("PU", "PV"));
 
-        try
-        {
-            x.setSpeed(0);
-            y.setSpeed(0);
+        for (Edge e : rail.getEdges()) e.setLength(100);
 
-            x.setTrainLength(150);
-            y.setTrainLength(0);
+        rail.getEdge("PW", start).setEntrySide("W");
 
-            rail.createPoint("PV", true, s[0].getName());
-            rail.createPoint("PW", true, s[1].getName());
-            rail.createPoint(start, true, s[2].getName());
-            rail.createPoint("PXM", false, s[3].getName());
-            rail.createPoint("PXN", true, s[4].getName());
-            rail.createPoint("PU", true, s[5].getName());
-            rail.createEdge("PV", "PW");
-            rail.createEdge("PW", start);
-            rail.createEdge(start, "PXM");
-            rail.createEdge("PXM", "PXN");
-            rail.createEdge("PU", "PV");
+        rail.getPoint(start).setLocomotive(x);
+        rail.getPoint(start).setArrivedFrom("W");
+        rail.getPoint("PU").setLocomotive(y);
 
-            for (Edge e : rail.getEdges()) e.setLength(100);
+        assertFalse(rail.isPathClear(TrackPlan.path(rail, "PU", "PV", "PW"), y, false),
+            "precondition: at rest, the track X's body lies across is not refused, so the claim cannot tell");
 
-            rail.getEdge("PW", start).setEntrySide("W");
+        held.watch(rail);
 
-            rail.runs().makeCurrent();
+        final Thread sent = sendOn(rail, x, start, "PXM", "PXN");
 
-            rail.getPoint(start).setLocomotive(x);
-            rail.getPoint(start).setArrivedFrom("W");
-            rail.getPoint("PU").setLocomotive(y);
+        held.awaitTheHandOver(sent);
 
-            assertFalse(rail.isPathClear(Arrays.asList(rail.getEdge("PU", "PV"), rail.getEdge("PV", "PW")), y, false),
-                "precondition: at rest, the track X's body lies across is not refused, so the claim cannot tell");
-
-            held.watch(rail);
-
-            sent = sendOn(rail, through(rail, start, "PXM", "PXN"), x);
-
-            held.awaitTheHandOver(sent);
-
-            final String from = start;
-
-            return held.asked(() -> question.ask(rail, x, y, from));
-        }
-        finally
-        {
-            held.letGo.countDown();
-
-            letGo(s, x, sent);
-
-            x.setTrainLength(xLengthWas);
-            y.setTrainLength(yLengthWas);
-
-            y.setSpeed(0);
-        }
+        return held.asked(() -> question.ask(rail, x, y, start));
     }
 
-    private static void assertNotNullHere(Object value, String message)
+    /** A name for the start with which the map of the tailed line's points puts one of those ahead before it. */
+    private static String aStartNotFirstInTheMap()
     {
-        assertTrue(value != null, message);
+        for (String candidate : new String[] {"PXA", "QXA", "RXA", "SXA", "KXA", "LXA", "MXA", "NXA", "OXA", "WXA"})
+        {
+            List<String> order = new ArrayList<>(new HashSet<>(Arrays.asList("PV", "PW", candidate, "PXM", "PXN", "PU")));
+
+            if (order.indexOf(candidate) > Math.min(order.indexOf("PXM"), order.indexOf("PXN"))) return candidate;
+        }
+
+        throw new AssertionError("precondition: no start name puts another reserved Point first");
     }
 
     /**
@@ -4316,121 +3198,70 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testATimetablesLoopIsRunningUntilItHasStopped() throws Exception
     {
-        org.traincontrol.marklin.MarklinFeedback[] s = sensors(2011, 4);
 
-        final Locomotive t = model.getLocByName(model.getLocList().get(22));
-        final Locomotive u = model.getLocByName(model.getLocList().get(23));
+        final Locomotive t = train(22);
+        final Locomotive u = train(23);
 
-        final int tWas = t.getPreferredSpeed();
-        final int uWas = u.getPreferredSpeed();
+        final CountDownLatch release = aHold();
 
-        final Layout rail = new Layout(model);
+        t.setPreferredSpeed(30);
+        u.setPreferredSpeed(30);
 
-        Thread executor = null;
-        Thread stopping = null;
-        Thread holding = null;
+        final Layout rail = railway(TrackPlan.on(model, 2011).stations("TA", "TB", "TC", "TD").line("TA", "TB")
+            .line("TC", "TD"));
+        rail.setMaxDelay(3);
+        rail.setMinDelay(3);
 
-        final java.util.concurrent.CountDownLatch held = new java.util.concurrent.CountDownLatch(1);
-        final java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        rail.getPoint("TA").setLocomotive(t);
+        rail.getPoint("TC").setLocomotive(u);
 
-        try
-        {
-            t.setSpeed(0);
-            u.setSpeed(0);
-            t.setPreferredSpeed(30);
-            u.setPreferredSpeed(30);
+        List<TimetablePath> table = Arrays.asList(new TimetablePath(t, TrackPlan.path(rail, "TA", "TB"), 0),
+            new TimetablePath(u, TrackPlan.path(rail, "TC", "TD"), 0));
+        // the second entry five seconds after the first sets off (the field is milliseconds)
+        table.get(1).setSecondsToNext(5000);
 
-            rail.createPoint("TA", true, s[0].getName());
-            rail.createPoint("TB", true, s[1].getName());
-            rail.createPoint("TC", true, s[2].getName());
-            rail.createPoint("TD", true, s[3].getName());
-            rail.createEdge("TA", "TB");
-            rail.createEdge("TC", "TD");
-            rail.setMaxDelay(3);
-            rail.setMinDelay(3);
-            rail.runs().makeCurrent();
+        rail.setTimetable(table);
 
-            rail.getPoint("TA").setLocomotive(t);
-            rail.getPoint("TC").setLocomotive(u);
+        final Thread executor = started("a timetable run", () -> rail.executeTimetable());
 
-            List<org.traincontrol.automation.TimetablePath> table = new ArrayList<>();
+        // THE FIRST ENTRY RUNS AND ARRIVES, its sensor left occupied: the train stands there
+        assertTrue(until(() -> rail.getActiveLocomotives().containsKey(t), 10000), "precondition: the first entry"
+            + " was not sent");
 
-            table.add(new org.traincontrol.automation.TimetablePath(t, Arrays.asList(rail.getEdge("TA", "TB")), 0));
-            table.add(new org.traincontrol.automation.TimetablePath(u, Arrays.asList(rail.getEdge("TC", "TD")), 0));
+        sensor(rail, "TB", true);
 
-            // the second entry five seconds after the first sets off (the field is milliseconds)
-            table.get(1).setSecondsToNext(5000);
+        assertTrue(until(() -> !rail.getActiveLocomotives().containsKey(t), 10000), "precondition: the first entry"
+            + " did not arrive");
 
-            rail.setTimetable(table);
+        Thread.sleep(500);
 
-            executor = new Thread(() -> rail.executeTimetable(), "a timetable run");
-            executor.setDaemon(true);
-            executor.start();
+        assertTrue(executor.isAlive(), "precondition: the timetable's call returned before its second entry");
 
-            // THE FIRST ENTRY RUNS AND ARRIVES, its sensor left occupied: the train stands there
-            assertTrue(until(() -> rail.getActiveLocomotives().containsKey(t), 10000), "precondition: the first entry"
-                + " was not sent");
+        // THE PAUSE'S MONITOR TAKEN, so the stop below clears `running` and the loop cannot yet leave
+        holdTheMonitorOf(Reflect.get(Layout.class, rail, "entryPause"), release, 20, "holding the pause",
+            "precondition: the pause's monitor was not taken");
 
-            model.setFeedbackState(s[1].getName(), true);
+        // A STOP, with nothing moving
+        started("a graceful stop", rail::stopLocomotives);
 
-            assertTrue(until(() -> !rail.getActiveLocomotives().containsKey(t), 10000), "precondition: the first entry"
-                + " did not arrive");
+        assertTrue(until(() -> !rail.isAutoRunning(), 5000), "precondition: the stop did not clear running");
 
-            Thread.sleep(500);
+        assertTrue(rail.isRunning(), "a timetable's loop still inside the timetable after a stop is not counted as"
+            + " running, so Start can come back and begin a run the loop then joins (RSA4-C1)");
 
-            assertTrue(executor.isAlive(), "precondition: the timetable's call returned before its second entry");
+        // AND LET GO: the loop, woken by the stop, leaves at once
+        final long letGo = System.currentTimeMillis();
 
-            // THE PAUSE'S MONITOR TAKEN, so the stop below clears `running` and the loop cannot yet leave
-            final Object pause = field(rail, "entryPause");
+        release.countDown();
 
-            holding = holdingTheMonitor(pause, held, release, 20, "holding the pause");
+        executor.join(5000);
 
-            assertTrue(held.await(5, TimeUnit.SECONDS), "precondition: the pause's monitor was not taken");
+        assertFalse(executor.isAlive(), "the timetable's call never returned after the stop");
 
-            // A STOP, with nothing moving
-            stopping = new Thread(rail::stopLocomotives, "a graceful stop");
-            stopping.setDaemon(true);
-            stopping.start();
+        assertTrue(System.currentTimeMillis() - letGo < 1500, "the timetable's loop waited out its pause after the stop"
+            + " rather than being woken by it (RSA4-C1): " + (System.currentTimeMillis() - letGo) + " ms");
 
-            assertTrue(until(() -> !rail.isAutoRunning(), 5000), "precondition: the stop did not clear running");
-
-            assertTrue(rail.isRunning(), "a timetable's loop still inside the timetable after a stop is not counted as"
-                + " running, so Start can come back and begin a run the loop then joins (RSA4-C1)");
-
-            // AND LET GO: the loop, woken by the stop, leaves at once
-            final long letGo = System.currentTimeMillis();
-
-            release.countDown();
-
-            executor.join(5000);
-
-            assertFalse(executor.isAlive(), "the timetable's call never returned after the stop");
-
-            assertTrue(System.currentTimeMillis() - letGo < 1500, "the timetable's loop waited out its pause after the stop"
-                + " rather than being woken by it (RSA4-C1): " + (System.currentTimeMillis() - letGo) + " ms");
-
-            assertFalse(rail.getActiveLocomotives().containsKey(u), "the second entry was sent after the stop");
-        }
-        finally
-        {
-            release.countDown();
-
-            rail.stopLocomotives();
-
-            new Layout(model).runs().makeCurrent();
-
-            for (org.traincontrol.marklin.MarklinFeedback each : s) model.setFeedbackState(each.getName(), true);
-
-            if (executor != null) executor.join(5000);
-            if (stopping != null) stopping.join(5000);
-
-            for (org.traincontrol.marklin.MarklinFeedback each : s) model.setFeedbackState(each.getName(), false);
-
-            t.setPreferredSpeed(tWas);
-            u.setPreferredSpeed(uWas);
-            t.setSpeed(0);
-            u.setSpeed(0);
-        }
+        assertFalse(rail.getActiveLocomotives().containsKey(u), "the second entry was sent after the stop");
     }
 
     /**
@@ -4442,103 +3273,50 @@ public class testATrainIsDispatchedOnce
     @Test
     public void testTheYesAndATimetablesStartCannotStraddle() throws Exception
     {
-        org.traincontrol.marklin.MarklinFeedback[] s = sensors(2021, 2);
 
-        final Locomotive t = model.getLocByName(model.getLocList().get(22));
+        final Locomotive t = train(22);
 
-        final int tWas = t.getPreferredSpeed();
-        final long stuckWas = Layout.TIMETABLE_STUCK_MS;
+        final CountDownLatch release = aHold();
 
-        final Layout rail = new Layout(model);
+        t.setPreferredSpeed(30);
 
-        Thread yes = null;
-        Thread starting = null;
-        Thread holding = null;
+        Layout.TIMETABLE_STUCK_MS = 3000;
 
-        final java.util.concurrent.CountDownLatch held = new java.util.concurrent.CountDownLatch(1);
-        final java.util.concurrent.CountDownLatch release = new java.util.concurrent.CountDownLatch(1);
+        final Layout rail = aLine(2021, "TA", "TB");
 
-        final boolean[] refused = new boolean[1];
+        rail.getPoint("TA").setLocomotive(t);
 
-        try
-        {
-            t.setSpeed(0);
-            t.setPreferredSpeed(30);
+        timetable(rail, t, "TA", "TB");
 
-            Layout.TIMETABLE_STUCK_MS = 3000;
+        // CHOSEN BEFORE THE YES
+        final int chosen = rail.runs().stopsOrdered();
 
-            rail.createPoint("TA", true, s[0].getName());
-            rail.createPoint("TB", true, s[1].getName());
-            rail.createEdge("TA", "TB");
-            rail.runs().makeCurrent();
+        holdTheMonitorOf(Reflect.get(Layout.class, rail, "entryPause"), release, 20, "holding the pause",
+            "precondition: the pause's monitor was not taken");
 
-            rail.getPoint("TA").setLocomotive(t);
+        // THE YES: `running` cleared, then held before it counts
+        final Thread yes = started("the Yes", () -> rail.stopEveryTrainWhereItIs());
 
-            List<org.traincontrol.automation.TimetablePath> table = new ArrayList<>();
+        assertTrue(until(() -> yes.getState() == Thread.State.BLOCKED, 5000), "precondition: the Yes did not"
+            + " block between clearing running and counting");
 
-            table.add(new org.traincontrol.automation.TimetablePath(t, Arrays.asList(rail.getEdge("TA", "TB")), 0));
+        assertEquals(rail.runs().stopsOrdered(), chosen, "precondition: the Yes counted before it was held");
 
-            rail.setTimetable(table);
+        // THE START, meanwhile
+        final Thread starting = started("a timetable start", () -> rail.executeTimetable(chosen, 0));
 
-            // CHOSEN BEFORE THE YES
-            final int chosen = rail.runs().stopsOrdered();
+        Thread.sleep(500);
 
-            final Object pause = field(rail, "entryPause");
+        // AND THE YES LET GO
+        release.countDown();
 
-            holding = holdingTheMonitor(pause, held, release, 20, "holding the pause");
+        yes.join(5000);
+        starting.join(8000);
 
-            assertTrue(held.await(5, TimeUnit.SECONDS), "precondition: the pause's monitor was not taken");
+        assertFalse(rail.isAutoRunning(), "a timetable started while the Yes was between clearing running and"
+            + " counting is running after the Yes - its entry refused on the count until the stuck limit (RSA4-C2)");
 
-            // THE YES: `running` cleared, then held before it counts
-            yes = new Thread(() -> theYesUnchecked(rail), "the Yes");
-            yes.setDaemon(true);
-            yes.start();
-
-            final Thread asking = yes;
-
-            assertTrue(until(() -> asking.getState() == Thread.State.BLOCKED, 5000), "precondition: the Yes did not"
-                + " block between clearing running and counting");
-
-            assertEquals(rail.runs().stopsOrdered(), chosen, "precondition: the Yes counted before it was held");
-
-            // THE START, meanwhile
-            starting = new Thread(() -> refused[0] = rail.executeTimetable(chosen, 0), "a timetable start");
-            starting.setDaemon(true);
-            starting.start();
-
-            Thread.sleep(500);
-
-            // AND THE YES LET GO
-            release.countDown();
-
-            yes.join(5000);
-            starting.join(8000);
-
-            assertFalse(rail.isAutoRunning(), "a timetable started while the Yes was between clearing running and"
-                + " counting is running after the Yes - its entry refused on the count until the stuck limit (RSA4-C2)");
-
-            assertFalse(starting.isAlive(), "the timetable's call did not return: its run started after the Yes"
-                + " (RSA4-C2)");
-        }
-        finally
-        {
-            release.countDown();
-
-            rail.stopLocomotives();
-
-            new Layout(model).runs().makeCurrent();
-
-            for (org.traincontrol.marklin.MarklinFeedback each : s) model.setFeedbackState(each.getName(), true);
-
-            if (yes != null) yes.join(5000);
-            if (starting != null) starting.join(8000);
-
-            for (org.traincontrol.marklin.MarklinFeedback each : s) model.setFeedbackState(each.getName(), false);
-
-            Layout.TIMETABLE_STUCK_MS = stuckWas;
-
-            t.setPreferredSpeed(tWas);
-            t.setSpeed(0);
-        }
+        assertFalse(starting.isAlive(), "the timetable's call did not return: its run started after the Yes"
+            + " (RSA4-C2)");
     }
 }

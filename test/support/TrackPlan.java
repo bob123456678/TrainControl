@@ -64,6 +64,14 @@ public final class TrackPlan
         return this;
     }
 
+    /** Points on the sensor another point is on, each a place of its own. */
+    public TrackPlan onTheSensorOf(String other, boolean destination, String... names) throws Exception
+    {
+        for (String name : names) layout.createPoint(name, destination, layout.getPoint(other).getS88());
+
+        return this;
+    }
+
     /** Stations that are copies of one square, a block and a sensor between them. */
     public TrackPlan square(String block, String... copies) throws Exception
     {

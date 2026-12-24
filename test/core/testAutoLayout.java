@@ -1752,11 +1752,11 @@ public class testAutoLayout
     public void testPointsThatMerelyShareASensorDoNotBlockEachOther() throws Exception
     {
         // two DIFFERENT places that happen to report on one feedback, as a real layout has
-        TrackPlan plan = TrackPlan.on(model, 9911).unsensed("BK_Start").stations("BK_ApproachGuard");
-        Layout layout = plan.layout();
+        Layout layout = TrackPlan.on(model, 9911).unsensed("BK_Start").stations("BK_ApproachGuard")
+            .onTheSensorOf("BK_ApproachGuard", true, "BK_Station").rail("BK_Start", "BK_Station").layout();
         Point guard = layout.getPoint("BK_ApproachGuard");
-        Point station = layout.createPoint("BK_Station", true, guard.getS88());
-        Edge toStation = layout.createEdge("BK_Start", "BK_Station");
+        Point station = layout.getPoint("BK_Station");
+        Edge toStation = layout.getEdge("BK_Start", "BK_Station");
 
         Locomotive first = train(0);
         Locomotive second = train(1);
