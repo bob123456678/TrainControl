@@ -1,7 +1,14 @@
 package ui;
 
+import java.awt.Color;
+import java.awt.Container;
+import java.awt.Font;
+import java.awt.Image;
+import java.awt.Rectangle;
 import java.awt.image.BufferedImage;
+import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
 import java.util.Collections;
@@ -10,35 +17,50 @@ import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.concurrent.Callable;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import javax.swing.AbstractButton;
+import javax.swing.GrayFilter;
+import javax.swing.Icon;
+import javax.swing.ImageIcon;
 import javax.swing.JComponent;
+import javax.swing.JLabel;
+import javax.swing.JPanel;
 import javax.swing.JTextField;
+import javax.swing.SwingUtilities;
 import static org.testng.Assert.assertEquals;
 import static org.testng.Assert.assertFalse;
 import static org.testng.Assert.assertNotEquals;
 import static org.testng.Assert.assertNotNull;
 import static org.testng.Assert.assertNull;
 import static org.testng.Assert.assertTrue;
-import org.testng.SkipException;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
-import org.traincontrol.automationui.AutonomySession;
+import org.json.JSONObject;
+import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomySession.WhichTrains;
+import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileAnnotation;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.automationui.TilePorts;
-import org.traincontrol.automation.Point;
-import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import org.traincontrol.gui.autonomyeditor.StationSettingsWindow;
-import org.traincontrol.gui.layouteditor.LayoutEditor;
+import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.gui.util.TooltipText;
+import org.traincontrol.gui.widgets.InfoMark;
+import org.traincontrol.gui.widgets.RowIcons;
 import org.traincontrol.util.I18n;
 import support.Answering;
+import support.AutonomyPanel;
 import support.Components;
+import support.EditorWindow;
+import support.FrozenEditor;
+import support.FrozenWindowTest;
+import support.Pixels;
+import support.Questions;
 import support.Reflect;
 import support.StationDoors;
 
@@ -49,47 +71,34 @@ import support.StationDoors;
  *
  * @author Adam
  */
-public class testSeveralStationsAtOnce
+public class testSeveralStationsAtOnce extends FrozenWindowTest
 {
-    private static support.FrozenEditor frozen;
-    private static AutonomySession session;
-
     private static final String PAGE = "1 - Main";
 
-    private LayoutEditor editor;
     private AutonomyEditorPanel panel;
 
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        frozen = support.FrozenEditor.open();
-        session = frozen.session;
+        use(FrozenEditor.open());
     }
 
     @BeforeMethod
     public void openTheEditor() throws Exception
     {
-        if (frozen == null) throw new SkipException("the class did not set up");
-
         frozen.putBack();
 
-        open();
+        openOn(PAGE);
     }
 
     @AfterMethod(alwaysRun = true)
     public void closeTheEditor() throws Exception
     {
-        support.FrozenEditor.dispose(editor);
+        FrozenEditor.dispose(editor);
 
         editor = null;
 
-        support.Questions.closeAll();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        if (frozen != null) frozen.close();
+        Questions.closeAll();
     }
 
     /**
@@ -109,7 +118,7 @@ public class testSeveralStationsAtOnce
 
         assertEquals(window.squaresForTest(), three, "the window is not about the stations picked");
 
-        click(three.get(1));
+        StationDoors.clickTile(panel, three.get(1));
 
         assertEquals(mark(three.get(1)), TileAnnotation.ToolMark.PICKABLE, "a station clicked again is still marked picked");
 
@@ -138,12 +147,12 @@ public class testSeveralStationsAtOnce
 
         StationSettingsWindow window = pick(three);
 
-        javax.swing.JLabel banner = StationDoors.part(window, "station.picked", javax.swing.JLabel.class);
+        JLabel banner = StationDoors.part(window, "station.picked", JLabel.class);
 
         assertTrue(on(banner::isShowing), "no banner names the stations picked");
-        assertEquals(on(banner::getBackground), new java.awt.Color(214, 245, 214), "the banner is not the editor's green");
-        assertEquals(on(banner::getForeground), java.awt.Color.BLACK, "the banner's text is not black");
-        assertNotEquals(on(banner::getBackground), StationDoors.part(window, "station.strip", javax.swing.JLabel.class)
+        assertEquals(on(banner::getBackground), new Color(214, 245, 214), "the banner is not the editor's green");
+        assertEquals(on(banner::getForeground), Color.BLACK, "the banner's text is not black");
+        assertNotEquals(on(banner::getBackground), StationDoors.part(window, "station.strip", JLabel.class)
             .getBackground(), "the banner is the yellow of the window's warnings");
 
         for (TileKey each : three)
@@ -153,17 +162,17 @@ public class testSeveralStationsAtOnce
             assertTrue(on(banner::getText).contains(named), "the banner leaves out " + named + ": " + on(banner::getText));
         }
 
-        assertFalse(showing(window, "station.name"), "the Name box shows for several stations");
-        assertFalse(on(() -> Components.find(window, javax.swing.JLabel.class,
+        assertFalse(StationDoors.shows(window, "station.name"), "the Name box shows for several stations");
+        assertFalse(on(() -> Components.find(window, JLabel.class,
             l -> I18n.t("autosetup.ui.stationName").equals(l.getText())).isShowing()), "the Name label shows for several");
 
-        click(three.get(1));
-        click(three.get(2));
+        StationDoors.clickTile(panel, three.get(1));
+        StationDoors.clickTile(panel, three.get(2));
 
         StationDoors.current(window);
 
         assertFalse(on(banner::isShowing), "the banner stays for one station");
-        assertTrue(showing(window, "station.name"), "the Name box is gone for one station");
+        assertTrue(StationDoors.shows(window, "station.name"), "the Name box is gone for one station");
     }
 
     /**
@@ -179,23 +188,21 @@ public class testSeveralStationsAtOnce
     {
         int two = on(pick(stations(2))::getWidth);
 
-        closeTheEditor();
-        frozen.putBack();
-        open();
+        startAgain();
 
         List<TileKey> nine = stations(9);
 
         StationSettingsWindow window = pick(nine);
 
-        javax.swing.JPanel form = StationDoors.part(window, "station.form", javax.swing.JPanel.class);
-        javax.swing.JLabel presets = StationDoors.part(window, "station.presetsHeading", javax.swing.JLabel.class);
-        javax.swing.JLabel banner = StationDoors.part(window, "station.picked", javax.swing.JLabel.class);
+        JPanel form = StationDoors.part(window, "station.form", JPanel.class);
+        JLabel presets = StationDoors.part(window, "station.presetsHeading", JLabel.class);
+        JLabel banner = StationDoors.part(window, "station.picked", JLabel.class);
 
-        on(() ->
+        Components.run(() ->
         {
-            java.awt.Container content = window.getContentPane();
-            java.awt.Point formAt = javax.swing.SwingUtilities.convertPoint(form, 0, 0, content);
-            java.awt.Point presetsAt = javax.swing.SwingUtilities.convertPoint(presets, 0, 0, content);
+            Container content = window.getContentPane();
+            java.awt.Point formAt = SwingUtilities.convertPoint(form, 0, 0, content);
+            java.awt.Point presetsAt = SwingUtilities.convertPoint(presets, 0, 0, content);
 
             assertEquals(presetsAt.x, formAt.x, "the Presets do not start where the form does");
             assertTrue(presetsAt.y < formAt.y, "the Presets are not above the form");
@@ -205,8 +212,6 @@ public class testSeveralStationsAtOnce
                 + " inside, wider than its form (" + form.getWidth() + ") and padding");
 
             assertEquals(window.getWidth(), two, "nine stations picked make the window wider than two do");
-
-            return null;
         });
 
         List<String> names = new ArrayList<>();
@@ -259,7 +264,7 @@ public class testSeveralStationsAtOnce
 
         TileKey picked = stations(1).get(0);
 
-        click(picked);
+        StationDoors.clickTile(panel, picked);
 
         int outlined = 0;
         int bare = 0;
@@ -279,7 +284,7 @@ public class testSeveralStationsAtOnce
 
         assertTrue(outlined > 5 && bare > 5, "precondition: " + outlined + " outlined and " + bare + " bare squares");
 
-        java.awt.image.BufferedImage square = drawn(bare(false).markedByATool(TileAnnotation.ToolMark.PICKABLE));
+        BufferedImage square = drawn(bare(false).markedByATool(TileAnnotation.ToolMark.PICKABLE));
 
         assertEquals(square.getRGB(1, 30) & 0xFFFFFF, 0x808080, "the outline is not gray");
         assertEquals(square.getRGB(30, 30) & 0xFFFFFF, 0xFFFFFF, "the outline washes the square");
@@ -298,7 +303,7 @@ public class testSeveralStationsAtOnce
     @Test(timeOut = 60000)
     public void testThePicksAreMarkedInAColorOfTheirOwn() throws Exception
     {
-        java.awt.image.BufferedImage picked = drawn(bare(false).markedByATool(TileAnnotation.ToolMark.TOGETHER));
+        BufferedImage picked = drawn(bare(false).markedByATool(TileAnnotation.ToolMark.TOGETHER));
 
         int edge = picked.getRGB(30, 2) & 0xFFFFFF;
 
@@ -331,9 +336,9 @@ public class testSeveralStationsAtOnce
     {
         StationSettingsWindow window = pick(stations(2));
 
-        assertFalse(showing(window, "station.tabs"), "several stations' window has tabs");
-        assertFalse(showing(window, "train.form"), "several stations' window shows a train");
-        assertTrue(showing(window, "station.form"), "several stations' window does not show their settings");
+        assertFalse(StationDoors.shows(window, "station.tabs"), "several stations' window has tabs");
+        assertFalse(StationDoors.shows(window, "train.form"), "several stations' window shows a train");
+        assertTrue(StationDoors.shows(window, "station.form"), "several stations' window does not show their settings");
     }
 
     /**
@@ -346,15 +351,15 @@ public class testSeveralStationsAtOnce
     {
         StationSettingsWindow window = pick(stations(3));
 
-        Components.run(() -> window.openAdvancedForTest());
+        StationDoors.withAdvanced(window);
 
         for (String part : new String[] {"station.matrix", "station.picture", "station.arrivals", "station.exitGuard",
             "station.entryGuard", "station.home", "station.depart", "station.whichChoose", "station.unavailable"})
         {
-            assertFalse(showing(window, part), part + " shows for several stations");
+            assertFalse(StationDoors.shows(window, part), part + " shows for several stations");
         }
 
-        assertTrue(showing(window, "station.several"), "the window does not say several stations are set");
+        assertTrue(StationDoors.shows(window, "station.several"), "the window does not say several stations are set");
 
         assertFalse(Components.onTheEventThread(() -> StationDoors.part(window, "station.name", JTextField.class).isEditable()),
             "the name can be typed for several stations");
@@ -362,7 +367,7 @@ public class testSeveralStationsAtOnce
         for (String part : new String[] {"station.preset.TERMINUS", "station.stops", "station.maxLength", "station.priority",
             "station.whichBlack"})
         {
-            assertTrue(showing(window, part) && StationDoors.live(window, part), part + " is not offered for several");
+            assertTrue(StationDoors.shows(window, part) && StationDoors.live(window, part), part + " is not offered for several");
         }
     }
 
@@ -377,9 +382,7 @@ public class testSeveralStationsAtOnce
     {
         StationSettingsWindow window = pickDiffering("maxTrainLength", "priority");
 
-        Components.run(() -> window.openAdvancedForTest());
-
-        StationDoors.current(window);
+        StationDoors.withAdvanced(window);
 
         String[][] fields = {{"maxLength", "autosetup.ui.stationMixedLengthTip"},
             {"priority", "autosetup.ui.stationMixedPriorityTip"}};
@@ -388,12 +391,12 @@ public class testSeveralStationsAtOnce
         {
             String how = I18n.t(field[1]);
 
-            javax.swing.JLabel triangle = StationDoors.part(window, "station." + field[0] + "Mixed", javax.swing.JLabel.class);
+            JLabel triangle = StationDoors.part(window, "station." + field[0] + "Mixed", JLabel.class);
 
             assertTrue(on(triangle::isShowing), "precondition: no triangle beside " + field[0]);
             assertTrue(on(triangle::getToolTipText).contains(how), field[0] + "'s triangle does not say how to set them all: "
                 + on(triangle::getToolTipText));
-            assertTrue(on(() -> window.flyoverForTest(field[0])).contains(how), field[0] + "'s (i) does not say how to set"
+            assertTrue(StationDoors.info(window, field[0]).contains(how), field[0] + "'s (i) does not say how to set"
                 + " them all");
         }
 
@@ -421,7 +424,7 @@ public class testSeveralStationsAtOnce
         assertFalse(StationDoors.on(window, "station.stops"), "precondition: Trains can stop here is still ticked");
         assertFalse(StationDoors.live(window, "station.maxLength"), "precondition: the length field did not gray");
 
-        javax.swing.JLabel triangle = StationDoors.part(window, "station.maxLengthMixed", javax.swing.JLabel.class);
+        JLabel triangle = StationDoors.part(window, "station.maxLengthMixed", JLabel.class);
 
         assertTrue(on(triangle::isShowing), "precondition: the length's triangle is not showing");
         assertFalse(on(triangle::isEnabled), "the triangle stays live in a grayed row");
@@ -451,7 +454,7 @@ public class testSeveralStationsAtOnce
     public void testAGrayedTriangleIsDrawnAtTheScreensPixels() throws Exception
     {
         StationSettingsWindow window = pickDiffering("maxTrainLength");
-        javax.swing.JLabel triangle = StationDoors.part(window, "station.maxLengthMixed", javax.swing.JLabel.class);
+        JLabel triangle = StationDoors.part(window, "station.maxLengthMixed", JLabel.class);
 
         for (double scale : new double[] {1, 1.25, 2})
         {
@@ -477,8 +480,8 @@ public class testSeveralStationsAtOnce
     public void testEveryInfoMarkIsOnePicture() throws Exception
     {
         StationSettingsWindow window = pick(stations(1));
-        List<javax.swing.JLabel> marks = Components.all(window, javax.swing.JLabel.class,
-            l -> l.getIcon() == org.traincontrol.gui.widgets.InfoMark.icon() && l.isShowing());
+        List<JLabel> marks = Components.all(window, JLabel.class,
+            l -> l.getIcon() == InfoMark.icon() && l.isShowing());
 
         assertTrue(marks.size() >= 4, "precondition: Station Settings shows " + marks.size() + " (i) marks");
 
@@ -486,9 +489,9 @@ public class testSeveralStationsAtOnce
         {
             Map<List<Integer>, List<String>> pictures = new LinkedHashMap<>();
 
-            for (javax.swing.JLabel mark : marks)
+            for (JLabel mark : marks)
             {
-                java.awt.Point at = on(() -> javax.swing.SwingUtilities.convertPoint(mark, 0, 0, window));
+                java.awt.Point at = on(() -> SwingUtilities.convertPoint(mark, 0, 0, window));
 
                 for (int shift = 0; shift < 4; shift++)
                 {
@@ -505,20 +508,19 @@ public class testSeveralStationsAtOnce
     }
 
     /** `mark` painted as at (x, y) of its window at `scale`: its drawn pixels' width, height, then each pixel. */
-    private static List<Integer> markPainted(javax.swing.JLabel mark, int x, int y, double scale)
+    private static List<Integer> markPainted(JLabel mark, int x, int y, double scale)
     {
         int dx = (int) Math.floor(scale * x), dy = (int) Math.floor(scale * y);
-        BufferedImage image = new BufferedImage((int) Math.ceil(scale * mark.getWidth()) + 2,
-            (int) Math.ceil(scale * mark.getHeight()) + 2, BufferedImage.TYPE_INT_ARGB);
-        java.awt.Graphics2D g = image.createGraphics();
-
-        // Device pixel 0 is the window's pixel floor(scale * x), so the mark keeps its quarter-pixel offset
-        g.translate(-dx, -dy);
-        g.scale(scale, scale);
-        g.translate(x, y);
-        g.clipRect(0, 0, mark.getWidth(), mark.getHeight());
-        mark.paint(g);
-        g.dispose();
+        BufferedImage image = Pixels.on(null, (int) Math.ceil(scale * mark.getWidth()) + 2,
+            (int) Math.ceil(scale * mark.getHeight()) + 2, g ->
+            {
+                // Device pixel 0 is the window's pixel floor(scale * x), so the mark keeps its quarter-pixel offset
+                g.translate(-dx, -dy);
+                g.scale(scale, scale);
+                g.translate(x, y);
+                g.clipRect(0, 0, mark.getWidth(), mark.getHeight());
+                mark.paint(g);
+            });
 
         int left = image.getWidth(), top = image.getHeight(), right = -1, bottom = -1;
 
@@ -559,24 +561,20 @@ public class testSeveralStationsAtOnce
     }
 
     /** The icon's pixels painted at `scale` onto a clear picture, and then grayed as Swing grays a picture if asked. */
-    private static int[] pixelsOf(javax.swing.Icon icon, double scale, boolean grayAfter)
+    private static int[] pixelsOf(Icon icon, double scale, boolean grayAfter)
     {
         int width = (int) Math.round(icon.getIconWidth() * scale), height = (int) Math.round(icon.getIconHeight() * scale);
-        BufferedImage out = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-        java.awt.Graphics2D g = out.createGraphics();
-
-        g.scale(scale, scale);
-        icon.paintIcon(null, g, 0, 0);
-        g.dispose();
+        BufferedImage out = Pixels.on(null, width, height, g ->
+        {
+            g.scale(scale, scale);
+            icon.paintIcon(null, g, 0, 0);
+        });
 
         if (grayAfter)
         {
-            java.awt.Image gray = new javax.swing.ImageIcon(javax.swing.GrayFilter.createDisabledImage(out)).getImage();
+            Image gray = new ImageIcon(GrayFilter.createDisabledImage(out)).getImage();
 
-            out = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
-            g = out.createGraphics();
-            g.drawImage(gray, 0, 0, null);
-            g.dispose();
+            out = Pixels.on(null, width, height, g -> g.drawImage(gray, 0, 0, null));
         }
 
         return out.getRGB(0, 0, width, height, null, 0, width);
@@ -610,9 +608,9 @@ public class testSeveralStationsAtOnce
         StationSettingsWindow window = pick(three);
 
         assertEquals(StationDoors.text(window, "station.maxLength"), "", "lengths that differ show a value");
-        assertTrue(showing(window, "station.maxLengthMixed"), "lengths that differ do not say so");
+        assertTrue(StationDoors.shows(window, "station.maxLengthMixed"), "lengths that differ do not say so");
 
-        assertTrue(showing(window, "station.fullAutonomyMixed"), "May choose this station does not say it differs");
+        assertTrue(StationDoors.shows(window, "station.fullAutonomyMixed"), "May choose this station does not say it differs");
 
         assertFalse(StationDoors.on(window, "station.fullAutonomy"), "a box they differ on is ticked");
 
@@ -622,10 +620,10 @@ public class testSeveralStationsAtOnce
 
         assertEquals(setup(), before, "Enter on the blank they differ on wrote to the stations");
 
-        Components.run(() -> window.openAdvancedForTest());
+        StationDoors.withAdvanced(window);
 
         assertEquals(StationDoors.text(window, "station.priority"), "0", "a priority they share is not shown");
-        assertFalse(showing(window, "station.priorityMixed"), "a priority they share is marked as differing");
+        assertFalse(StationDoors.shows(window, "station.priorityMixed"), "a priority they share is marked as differing");
 
         StationDoors.typeAndEnter(window, "station.priority", "7");
 
@@ -677,7 +675,7 @@ public class testSeveralStationsAtOnce
 
         assertEquals(on(heading::getText), plain + " *", "the heading where their priorities differ");
 
-        Components.run(() -> window.openAdvancedForTest());
+        StationDoors.withAdvanced(window);
 
         StationDoors.typeAndEnter(window, "station.priority", "0");
 
@@ -709,13 +707,11 @@ public class testSeveralStationsAtOnce
 
         StationSettingsWindow window = pick(two);
 
-        Components.run(() -> window.openAdvancedForTest());
-
-        StationDoors.current(window);
+        StationDoors.withAdvanced(window);
 
         for (String row : new String[] {"fullAutonomy", "maxLength", "priority"})
         {
-            String tip = on(() -> window.flyoverForTest(row));
+            String tip = StationDoors.info(window, row);
 
             assertTrue(tip.contains(I18n.t("autosetup.ui.stationMixedTip")), "precondition: " + row + "'s (i) does not say"
                 + " they differ: " + tip);
@@ -777,7 +773,7 @@ public class testSeveralStationsAtOnce
 
             for (TileKey each : three) session.stations().setWhichTrains(each, WhichTrains.ALL, Collections.singletonList(train));
         });
-        gridOn(after, on(() -> session.stations().arrivalSides(after).get(0)), train);
+        gridOn(after, aSideOf(after), train);
 
         Components.settle();
 
@@ -795,11 +791,11 @@ public class testSeveralStationsAtOnce
 
         assertEquals(asked, askedAlone, "several stations did not ask what one station asks");
 
-        assertEquals(on(() -> session.stations().getWhichTrains(other)), WhichTrains.BLACKLIST, "the station before the No did not change");
+        assertEquals(which(other), WhichTrains.BLACKLIST, "the station before the No did not change");
 
-        assertEquals(on(() -> session.stations().getWhichTrains(homed)), WhichTrains.ALL, "No did not keep the home's station as it was");
+        assertEquals(which(homed), WhichTrains.ALL, "No did not keep the home's station as it was");
 
-        assertEquals(on(() -> session.stations().getWhichTrains(after)), WhichTrains.ALL, "the station after the No changed all the same");
+        assertEquals(which(after), WhichTrains.ALL, "the station after the No changed all the same");
 
         assertEquals(StationDoors.said(window, "station.strip"), I18n.f("autosetup.ui.stationPartlyChanged", 1, 3),
             "the window does not say that only some changed");
@@ -821,53 +817,52 @@ public class testSeveralStationsAtOnce
     {
         List<TileKey> two = twoAlike();
         String train = aTrain();
-        TilePorts.Side side = on(() -> session.stations().arrivalSides(two.get(0)).get(0));
+        TilePorts.Side side = aSideOf(two.get(0));
 
         gridOn(two.get(0), side, train);
 
-        StationSettingsWindow window = advanced(pick(two));
+        StationSettingsWindow window = StationDoors.withAdvanced(pick(two));
 
-        assertTrue(showing(window, "station.whichMixed"), "a grid on one station did not show the row mixed");
+        assertTrue(StationDoors.shows(window, "station.whichMixed"), "a grid on one station did not show the row mixed");
         assertTrue(on(() ->
         {
             JComponent mixed = Components.named(window, "station.whichMixed", JComponent.class);
 
-            return new java.awt.Rectangle(mixed.getParent().getSize()).contains(mixed.getBounds());
+            return new Rectangle(mixed.getParent().getSize()).contains(mixed.getBounds());
         }), "the row's triangle is out of sight");
         assertFalse(StationDoors.on(window, "station.whichAll"), "a grid on one station showed the row as All");
-        assertFalse(showing(window, "station.which." + side.name() + ".stop"), "several stations showed lists per side");
+        assertFalse(StationDoors.shows(window, "station.which." + side.name() + ".stop"), "several stations showed lists per side");
 
         StationDoors.press(panel, "autonomy.pickStations");
         gridOn(two.get(1), side, train);
 
-        StationSettingsWindow same = advanced(pick(two));
+        StationSettingsWindow same = StationDoors.withAdvanced(pick(two));
 
-        assertFalse(showing(same, "station.whichMixed"), "the same grid on both showed the row mixed");
-        assertTrue(on(() -> same.flyoverForTest("which")).contains(I18n.t("autosetup.ui.flyWhichBySide")),
+        assertFalse(StationDoors.shows(same, "station.whichMixed"), "the same grid on both showed the row mixed");
+        assertTrue(StationDoors.info(same, "which").contains(I18n.t("autosetup.ui.flyWhichBySide")),
             "the same grid on both is not said to be set per side");
 
         StationDoors.press(panel, "autonomy.pickStations");
-        on(() -> { session.stations().setWhichTrains(two.get(1), side, true, WhichTrains.BLACKLIST, Collections.singletonList(train)); return null; });
+        Components.run(() -> session.stations().setWhichTrains(two.get(1), side, true, WhichTrains.BLACKLIST, Collections.singletonList(train)));
 
-        StationSettingsWindow apart = advanced(pick(two));
+        StationSettingsWindow apart = StationDoors.withAdvanced(pick(two));
 
-        assertTrue(showing(apart, "station.whichMixed"), "grids one cell apart did not show the row mixed");
+        assertTrue(StationDoors.shows(apart, "station.whichMixed"), "grids one cell apart did not show the row mixed");
 
         // The same meaning in other data: a list kept under All is no difference
         StationDoors.press(panel, "autonomy.pickStations");
         gridOn(two.get(1), side, train);
-        on(() -> { session.stations().setWhichTrains(two.get(0), side, false, WhichTrains.ALL, Collections.singletonList(train)); return null; });
+        Components.run(() -> session.stations().setWhichTrains(two.get(0), side, false, WhichTrains.ALL, Collections.singletonList(train)));
 
-        assertFalse(showing(advanced(pick(two)), "station.whichMixed"), "grids that mean the same showed the row mixed");
+        assertFalse(StationDoors.shows(StationDoors.withAdvanced(pick(two)), "station.whichMixed"), "grids that mean the same showed the row mixed");
 
         // Two pass-throughs differing only in stale Stop cells agree: a non-station's Stop column reads nothing
-        on(() ->
+        Components.run(() ->
         {
             session.stations().setWhichTrains(two.get(0), side, false, WhichTrains.BLACKLIST, Collections.singletonList(train));
             for (TileKey each : two) session.stations().setStopsAndRunsThrough(each, false, true);
 
             assertEquals(session.stations().trainsRule(two.get(0)), session.stations().trainsRule(two.get(1)), "stale Stop cells told two pass-throughs apart");
-            return null;
         });
     }
 
@@ -884,23 +879,21 @@ public class testSeveralStationsAtOnce
         List<TileKey> three = stations(3);
         TileKey gridded = three.get(1);
         String train = aTrain();
-        TilePorts.Side side = on(() -> session.stations().arrivalSides(gridded).get(0));
+        TilePorts.Side side = aSideOf(gridded);
 
         closeTheEditor();
 
-        on(() ->
+        Components.run(() ->
         {
             for (TileKey each : three) session.stations().setWhichTrains(each, WhichTrains.ALL, Collections.singletonList(train));
-
-            return null;
         });
         gridOn(gridded, side, train);
 
         String grid = on(() -> session.stations().getPointProperty(gridded, Point.TRAINS_BY_SIDE).toString());
 
-        open();
+        openOn(PAGE);
 
-        StationSettingsWindow window = advanced(pick(three));
+        StationSettingsWindow window = StationDoors.withAdvanced(pick(three));
 
         StationDoors.press(window, "station.whichBlack", message -> Answering.pressAt(0));
 
@@ -916,21 +909,21 @@ public class testSeveralStationsAtOnce
 
         for (TileKey each : Arrays.asList(three.get(0), three.get(2)))
         {
-            assertEquals(on(() -> session.stations().getWhichTrains(each)), WhichTrains.BLACKLIST, each + " did not take the choice");
+            assertEquals(which(each), WhichTrains.BLACKLIST, each + " did not take the choice");
         }
 
         assertEquals(StationDoors.said(window, "station.strip"),
             I18n.f("autosetup.ui.stationWhichKeptSides", on(() -> session.stations().describeTile(gridded))),
             "the strip does not say which station kept its grid");
 
-        support.EditorWindow.cancel(editor);
+        EditorWindow.cancel(editor);
 
-        assertTrue(on(() -> new org.json.JSONObject(grid).similar(session.stations().getPointProperty(gridded, Point.TRAINS_BY_SIDE))),
+        assertTrue(on(() -> new JSONObject(grid).similar(session.stations().getPointProperty(gridded, Point.TRAINS_BY_SIDE))),
             "Cancel did not put the grid back");
 
         for (TileKey each : three)
         {
-            assertEquals(on(() -> session.stations().getWhichTrains(each)), WhichTrains.ALL, "Cancel did not put " + each + "'s list back");
+            assertEquals(which(each), WhichTrains.ALL, "Cancel did not put " + each + "'s list back");
         }
     }
 
@@ -946,17 +939,15 @@ public class testSeveralStationsAtOnce
         List<TileKey> two = twoAlike();
         TileKey gridded = two.get(1);
         String train = aTrain();
-        TilePorts.Side side = on(() -> session.stations().arrivalSides(gridded).get(0));
+        TilePorts.Side side = aSideOf(gridded);
 
-        on(() ->
+        Components.run(() ->
         {
             for (TileKey each : two) session.stations().setWhichTrains(each, WhichTrains.BLACKLIST, Collections.singletonList(train));
             session.stations().setWhichTrains(gridded, side, false, WhichTrains.WHITELIST, Collections.singletonList(train));
-
-            return null;
         });
 
-        StationSettingsWindow window = advanced(pick(two));
+        StationSettingsWindow window = StationDoors.withAdvanced(pick(two));
 
         StationDoors.press(window, "station.whichBlack", message -> Answering.pressAt(0));
 
@@ -964,22 +955,23 @@ public class testSeveralStationsAtOnce
             "a choice the one lists already read did not reach a grid's Stop cell");
     }
 
-    /** The window with Advanced open. */
-    private static StationSettingsWindow advanced(StationSettingsWindow window)
+    private static WhichTrains which(TileKey station)
     {
-        if (!showing(window, "station.priority")) Components.run(() -> window.openAdvancedForTest());
+        return on(() -> session.stations().getWhichTrains(station));
+    }
 
-        return window;
+    /** The first of the sides trains arrive at this station from. */
+    private static TilePorts.Side aSideOf(TileKey station)
+    {
+        return on(() -> session.stations().arrivalSides(station).get(0));
     }
 
     /** One Run through cell of a station set apart: a whitelist of this train from this side. */
     private static void gridOn(TileKey station, TilePorts.Side side, String train)
     {
-        on(() ->
+        Components.run(() ->
         {
             session.stations().setWhichTrains(station, side, true, WhichTrains.WHITELIST, Collections.singletonList(train));
-
-            return null;
         });
     }
 
@@ -1092,43 +1084,31 @@ public class testSeveralStationsAtOnce
 
         StationSettingsWindow window = pick(two);
 
-        javax.swing.JLabel triangle = StationDoors.part(window, "station.fullAutonomyMixed", javax.swing.JLabel.class);
+        JLabel triangle = StationDoors.part(window, "station.fullAutonomyMixed", JLabel.class);
 
         assertTrue(on(triangle::isShowing), "nothing marks May choose this station, which they differ on");
         assertTrue(on(() -> triangle.getText() == null || triangle.getText().isEmpty()), "the mark still says "
             + on(triangle::getText));
         assertNotNull(on(triangle::getIcon), "the mark has no triangle");
-        assertEquals(on(() -> painted(triangle.getIcon())), on(() -> painted(org.traincontrol.gui.widgets.RowIcons.warning(16))),
+        assertEquals(on(() -> painted(triangle.getIcon())), on(() -> painted(RowIcons.warning(16))),
             "the mark is not the warning triangle");
         assertEquals(on(triangle::getToolTipText), TooltipText.wrapped(I18n.t("autosetup.ui.stationMixedTip")),
             "hovering the triangle does not say they differ and each keeps its own");
 
-        javax.swing.JLabel line = StationDoors.part(window, "station.several", javax.swing.JLabel.class);
+        JLabel line = StationDoors.part(window, "station.several", JLabel.class);
 
         assertTrue(on(line::isShowing), "precondition: the line above is not showing");
         assertTrue(on(line::getText).contains("warning triangle") && !on(line::getText).contains("(mixed)"),
             "the line above does not point at the triangle: " + on(line::getText));
-        assertEquals(on(line::getForeground), java.awt.Color.BLACK, "the line above is not black");
-        assertEquals(on(line::getFont), new java.awt.Font("Segoe UI", java.awt.Font.PLAIN, 14),
+        assertEquals(on(line::getForeground), Color.BLACK, "the line above is not black");
+        assertEquals(on(line::getFont), new Font("Segoe UI", Font.PLAIN, 14),
             "the line above is not the standard's regular text");
     }
 
     /** An icon's pixels, to tell one drawing from another. */
-    private static List<Integer> painted(javax.swing.Icon icon)
+    private static List<Integer> painted(Icon icon)
     {
-        java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(icon.getIconWidth(), icon.getIconHeight(),
-            java.awt.image.BufferedImage.TYPE_INT_ARGB);
-
-        java.awt.Graphics2D g = image.createGraphics();
-
-        icon.paintIcon(null, g, 0, 0);
-        g.dispose();
-
-        List<Integer> out = new ArrayList<>();
-
-        for (int each : image.getRGB(0, 0, image.getWidth(), image.getHeight(), null, 0, image.getWidth())) out.add(each);
-
-        return out;
+        return Arrays.stream(pixelsOf(icon, 1, false)).boxed().collect(Collectors.toList());
     }
 
     /**
@@ -1157,9 +1137,7 @@ public class testSeveralStationsAtOnce
 
         closeTheEditor();
 
-        editor = frozen.editorOn(far.getPage());
-
-        panel = Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor));
+        openOn(far.getPage());
 
         List<TileKey> picks = Arrays.asList(far, two.get(0), two.get(1));
 
@@ -1193,29 +1171,23 @@ public class testSeveralStationsAtOnce
     {
         List<TileKey> three = stations(3);
 
-        on(() ->
+        Components.run(() ->
         {
             for (TileKey each : three) session.stations().setStopsAndRunsThrough(each, true, true);
-
-            return null;
         });
 
         StationSettingsWindow window = pick(three);
 
-        StationDoors.press(window, "station.stops");
-        StationDoors.press(window, "station.runsThrough");
-        StationDoors.current(window);
+        StationDoors.pressAndWait(window, "station.stops", "station.runsThrough");
 
         assertEquals(read(three, "active"), sameFor(three, Boolean.FALSE), "unticking both boxes did not take every"
             + " station picked out of service");
-        assertTrue(showing(window, "station.closedLine"), "the window does not say nothing can pass");
+        assertTrue(StationDoors.shows(window, "station.closedLine"), "the window does not say nothing can pass");
 
-        StationDoors.press(window, "station.stops");
-        StationDoors.press(window, "station.runsThrough");
-        StationDoors.current(window);
+        StationDoors.pressAndWait(window, "station.stops", "station.runsThrough");
 
         assertEquals(read(three, "active"), sameFor(three, null), "ticking both boxes did not put every station back");
-        assertFalse(showing(window, "station.closedLine"), "the window still says nothing can pass");
+        assertFalse(StationDoors.shows(window, "station.closedLine"), "the window still says nothing can pass");
     }
 
     /**
@@ -1228,31 +1200,25 @@ public class testSeveralStationsAtOnce
     public void testTheEditorsUndoShowsInTheWindow() throws Exception
     {
         List<TileKey> three = stations(3);
-        java.lang.reflect.Method snapshot = Reflect.method(LayoutEditor.class, "snapshotLayout");
 
-        on(() ->
+        Components.run(() ->
         {
             for (TileKey each : three) session.stations().setStopsAndRunsThrough(each, true, true);
-
-            return snapshot.invoke(editor);
         });
+        StationDoors.undoPoint(editor);
 
         StationSettingsWindow window = pick(three);
 
-        StationDoors.press(window, "station.stops");
-        StationDoors.press(window, "station.runsThrough");
-        StationDoors.current(window);
+        StationDoors.pressAndWait(window, "station.stops", "station.runsThrough");
 
-        assertTrue(showing(window, "station.closedLine"), "precondition: the window does not say nothing can pass");
+        assertTrue(StationDoors.shows(window, "station.closedLine"), "precondition: the window does not say nothing can pass");
 
-        on(() -> { editor.undo(); return null; });
-        Components.settle();
-        StationDoors.current(window);
+        StationDoors.undo(editor, window);
 
         assertEquals(read(three, "active"), sameFor(three, null), "precondition: the undo did not put them back");
         assertTrue(StationDoors.on(window, "station.stops") && StationDoors.on(window, "station.runsThrough"),
             "the window does not show the boxes the undo ticked");
-        assertFalse(showing(window, "station.closedLine"), "the window still says nothing can pass after the undo");
+        assertFalse(StationDoors.shows(window, "station.closedLine"), "the window still says nothing can pass after the undo");
     }
 
     /**
@@ -1264,11 +1230,9 @@ public class testSeveralStationsAtOnce
     @Test(timeOut = 120000)
     public void testSeveralAreReadOnlyWhileARunHoldsTheSetup() throws Exception
     {
-        final Reflect.RunField staging = Reflect.runField("stagingFlowActive");
-
         try
         {
-            Components.run(() -> staging.set(frozen.ui, true));
+            aRunHoldsTheSetup(true);
 
             StationSettingsWindow window = pick(stations(2));
 
@@ -1287,7 +1251,7 @@ public class testSeveralStationsAtOnce
         }
         finally
         {
-            Components.run(() -> staging.set(frozen.ui, false));
+            aRunHoldsTheSetup(false);
         }
     }
 
@@ -1295,12 +1259,17 @@ public class testSeveralStationsAtOnce
 
     private static final String SETUP = "(the setup in memory)";
 
-    /** The editor on the page. */
-    private void open()
+    private void openOn(String page)
     {
-        editor = frozen.editorOn(PAGE);
+        editor = frozen.editorOn(page);
+        panel = Components.onTheEventThread(() -> AutonomyPanel.in(editor));
+    }
 
-        panel = Components.onTheEventThread(() -> AutonomyEditorPanel.of(editor));
+    /** The editor closed, and a new one on the setup as the class opened it. */
+    private void startAgain() throws Exception
+    {
+        closeTheEditor();
+        openTheEditor();
     }
 
     /** Two plain stations picked together, differing on each of these numbers (1 and 2). */
@@ -1320,27 +1289,9 @@ public class testSeveralStationsAtOnce
         return pick(two);
     }
 
-    /** Arms Pick Stations and clicks each square; the window that opens. */
     private StationSettingsWindow pick(List<TileKey> squares) throws Exception
     {
-        StationDoors.press(panel, "autonomy.pickStations");
-
-        for (TileKey each : squares) click(each);
-
-        StationSettingsWindow window = StationDoors.showing(StationSettingsWindow.class);
-
-        assertNotNull(window, "picking stations opened no window");
-
-        StationDoors.current(window);
-
-        return window;
-    }
-
-    private void click(TileKey square)
-    {
-        Components.run(() -> panel.tileClicked(square, session.getGraph().getTiles().get(square), false));
-
-        Components.settle();
+        return StationDoors.pickTogether(panel, squares);
     }
 
     /**
@@ -1349,11 +1300,7 @@ public class testSeveralStationsAtOnce
      */
     private Map<String, String> saved(List<TileKey> squares, boolean together) throws Exception
     {
-        closeTheEditor();
-
-        frozen.putBack();
-
-        open();
+        startAgain();
 
         if (together) change(pick(squares));
         else for (TileKey each : squares) change(StationDoors.open(panel, each));
@@ -1364,12 +1311,12 @@ public class testSeveralStationsAtOnce
 
         out.put(SETUP, Components.onTheEventThread(() -> reread.edits().snapshotSetup().toString()));
 
-        try (java.util.stream.Stream<java.nio.file.Path> walk = Files.walk(frozen.sandbox.getFolder().toPath()))
+        try (Stream<Path> walk = Files.walk(sandbox.getFolder().toPath()))
         {
-            for (java.nio.file.Path file : (Iterable<java.nio.file.Path>) walk.filter(Files::isRegularFile).sorted()::iterator)
+            for (Path file : (Iterable<Path>) walk.filter(Files::isRegularFile).sorted()::iterator)
             {
-                out.put(frozen.sandbox.getFolder().toPath().relativize(file).toString(),
-                    new String(Files.readAllBytes(file), java.nio.charset.StandardCharsets.UTF_8));
+                out.put(sandbox.getFolder().toPath().relativize(file).toString(),
+                    new String(Files.readAllBytes(file), StandardCharsets.UTF_8));
             }
         }
 
@@ -1383,8 +1330,7 @@ public class testSeveralStationsAtOnce
         StationDoors.press(window, "station.runsThrough");
         StationDoors.typeAndEnter(window, "station.maxLength", "33");
 
-        if (!showing(window, "station.priority")) Components.run(() -> window.openAdvancedForTest());
-
+        StationDoors.withAdvanced(window);
         StationDoors.typeAndEnter(window, "station.priority", "4");
         StationDoors.typeAndEnter(window, "station.speed", "80");
 
@@ -1410,6 +1356,12 @@ public class testSeveralStationsAtOnce
         });
     }
 
+    /** A run holds the setup, or lets it go, as Staging does while it moves trains. */
+    private static void aRunHoldsTheSetup(boolean holds)
+    {
+        Components.run(() -> Reflect.setRun(ui, "stagingFlowActive", holds));
+    }
+
     private static String aTrain()
     {
         return Components.onTheEventThread(() ->
@@ -1432,28 +1384,12 @@ public class testSeveralStationsAtOnce
         return new TileAnnotation(Collections.<TileAnnotation.Mark>emptyList(), -1, selected);
     }
 
-    private static java.awt.image.BufferedImage drawn(TileAnnotation annotation)
+    private static BufferedImage drawn(TileAnnotation annotation)
     {
-        java.awt.image.BufferedImage image = new java.awt.image.BufferedImage(60, 60, java.awt.image.BufferedImage.TYPE_INT_RGB);
-
-        java.awt.Graphics2D g = image.createGraphics();
-
-        try
-        {
-            g.setColor(java.awt.Color.WHITE);
-            g.fillRect(0, 0, 60, 60);
-
-            annotation.paint(g, 60, 60);
-        }
-        finally
-        {
-            g.dispose();
-        }
-
-        return image;
+        return Pixels.on(Color.WHITE, 60, 60, g -> annotation.paint(g, 60, 60));
     }
 
-    private static Set<Integer> colorsIn(java.awt.image.BufferedImage image)
+    private static Set<Integer> colorsIn(BufferedImage image)
     {
         Set<Integer> out = new LinkedHashSet<>();
 
@@ -1491,7 +1427,7 @@ public class testSeveralStationsAtOnce
         return out;
     }
 
-    private static <T> T on(java.util.concurrent.Callable<T> question)
+    private static <T> T on(Callable<T> question)
     {
         return Components.onTheEventThread(question);
     }
@@ -1501,13 +1437,4 @@ public class testSeveralStationsAtOnce
         return Components.onTheEventThread(() -> session.edits().snapshotSetup().toString());
     }
 
-    private static boolean showing(java.awt.Component window, String name)
-    {
-        return Components.onTheEventThread(() ->
-        {
-            JComponent part = Components.named(window, name, JComponent.class);
-
-            return part != null && part.isShowing();
-        });
-    }
 }
