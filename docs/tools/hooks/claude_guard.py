@@ -116,7 +116,7 @@ def judge_write(tool, ti, cwd):
         bad = sorted(set(c for c in new if ord(c) > 127))
         answer('deny', 'bundles are ASCII: write ' + ', '.join('\\u%04X' % ord(c) for c in bad)
                + ' instead of the characters themselves.')
-    if r.lower() in ('readme.md', 'automation.md'):
+    if r.lower() in ('readme.md', 'automation.md', 'changelog.md', 'docs/keyboard.md'):
         # Only lines this call adds, so a line it keeps is never judged
         if tool == 'Write':
             try:

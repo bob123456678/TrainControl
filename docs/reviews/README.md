@@ -174,6 +174,8 @@ and the file header says so.
 
 ## The changelog
 
+It is `Changelog.md`, beside the Readme.
+
 **Only defects a user could actually have hit.** Everything else is noise to a non-technical reader and a false claim
 to a technical one.
 

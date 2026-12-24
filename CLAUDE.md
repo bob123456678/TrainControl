@@ -122,4 +122,5 @@ Not: `// OB-271 (2026-09-14): Adam reported ... Round 112 found ...; RSA61-B2 wi
   or a branch of it; moving or pushing `master` is a release and needs Adam.
 - The tracker (`docs/manual-tests/triage.db`) is read and written only through `triagedb.py`.  Manual-test entries
   are append-only.
-- Docs for users (Readme.md, Automation.md) use no em dashes and no spaced hyphens as dashes.
+- Docs for users (Readme.md, Changelog.md, Automation.md, docs/keyboard.md) use no em dashes and no spaced hyphens as
+  dashes.
