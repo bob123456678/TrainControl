@@ -564,6 +564,36 @@ public class testTheKeyboardPages
     }
 
     /**
+     * The keys already visited follow their pages when an earlier page is deleted: the next search goes to the one key
+     * left (OB-653).
+     *
+     * MUTATION: in `TrainControlUI.removePage`, leave `lastResults` as it is.
+     */
+    @Test
+    public void testAskingAgainAfterADeletionGoesToTheKeyLeft() throws Exception
+    {
+        put(1, KeyEvent.VK_A, one);
+        put(3, KeyEvent.VK_B, one);
+        put(4, KeyEvent.VK_C, one);
+        put(5, KeyEvent.VK_D, one);
+
+        turnTo(1);
+        choose(KeyEvent.VK_A);
+
+        search("kp one");
+        assertVisited(3, KeyEvent.VK_B);
+
+        search("");
+        assertVisited(4, KeyEvent.VK_C);
+
+        turnTo(2);
+        deleteThroughTheMenu(2);
+
+        search("");
+        assertVisited(4, KeyEvent.VK_D);
+    }
+
+    /**
      * With the locomotive on exactly two keys and the first search made from one of them, it goes to the other; and so
      * does a search from one of them once both were seen, when the round starts over.
      *
