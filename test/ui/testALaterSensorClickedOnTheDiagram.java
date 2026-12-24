@@ -247,6 +247,9 @@ public class testALaterSensorClickedOnTheDiagram
 
                 ui.updateVisiblePoints();
                 Components.drain(4);
+
+                // A later sensor counts once it was seen clear for FEEDBACK_DURATION_THRESHOLD, which a click must not outrun (OB-731)
+                Thread.sleep(800);
             }
             catch (Exception | Error failed)
             {
