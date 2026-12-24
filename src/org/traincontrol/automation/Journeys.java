@@ -1158,8 +1158,8 @@ public final class Journeys
                             {
                                 // Everything this edge took, lock edges included (OB-164), since setUnoccupied
                                 // releases each lock edge once and unlockPath must not do it again.
+                                path.get(waiting[0]).setUnoccupied();
                                 Edge givenBack = path.get(waiting[0]);
-                                givenBack.setUnoccupied();
                                 // Not once its train is deleted: the point may be another's (OB-633).  Nor a point the
                                 // route comes back to: it goes once the train is past it for the last time (OB-651).
                                 if (owner.trips.get(loc) == mine && path.subList(waiting[0], path.size()).stream()
