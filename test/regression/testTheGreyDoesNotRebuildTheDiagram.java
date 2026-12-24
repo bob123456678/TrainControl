@@ -47,9 +47,8 @@ import support.TileLengths;
  * The gesture is a TRAIN LENGTH through `TrainControlUI.applyTrainLength`, in BOTH directions.
  *
  * MUTATION: make `repaintTheWashWhereItChanged` repaint every registered tile and
- * `testMeasuringTheTrainRedrawsOnlyTheSquaresThatChanged` fails.  Drop the blocked set from the comparison it makes and
- * `testUnmeasuringTheTrainTakesTheWashOffAgain` fails.  Take `blockedTrackChanged()` out of `applyTrainLength` and both
- * fail with nothing redrawn.
+ * `testMeasuringTheTrainRedrawsOnlyTheSquaresThatChanged` fails.  Take `blockedTrackChanged()` out of
+ * `applyTrainLength` and it and `testUnmeasuringTheTrainTakesTheWashOffAgain` fail with nothing redrawn.
  *
  * @author Adam
  */

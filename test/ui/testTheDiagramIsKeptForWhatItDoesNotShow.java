@@ -201,7 +201,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
      * and the diagram and the cached pages stay; renumbered back with a sync that reads the pages again, the diagram is
      * drawn afresh and the square names and starts it.
      *
-     * MUTATION: leave out `grid.rebindRouteSquares()` in `TrainControlUI.redrawRouteSquaresOrRebuild`, and this fails.
+     * MUTATION: in `TrainControlUI.redrawRouteSquaresOrRebuild`, always rebuild (`repaintLayout()`), and this fails.
      */
     @Test(timeOut = 180000)
     public void testARenumberedRouteKeepsItsSquareWithoutARebuild() throws Exception
