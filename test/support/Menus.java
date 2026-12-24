@@ -60,6 +60,19 @@ public final class Menus
         return null;
     }
 
+    /** The item of the menu itself, not of a submenu, that says this; null when none, or no menu. */
+    public static JMenuItem direct(Container menu, String text)
+    {
+        if (menu == null) return null;
+
+        for (Component child : menu instanceof JMenu ? ((JMenu) menu).getMenuComponents() : menu.getComponents())
+        {
+            if (child instanceof JMenuItem && text.equals(((JMenuItem) child).getText())) return (JMenuItem) child;
+        }
+
+        return null;
+    }
+
     /** Whether the menu holds an item that says this. */
     public static boolean has(Container menu, String text)
     {
