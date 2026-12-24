@@ -32,7 +32,7 @@ import org.testng.annotations.Test;
  */
 public class testEveryMessageKeyIsAskedFor
 {
-    /** The bundle the other eight are translations of. */
+    /** The bundle the other nine are translations of. */
     private static final String BUNDLE = "src/org/traincontrol/resources/messages.properties";
 
     /** How many unreferenced keys are allowed to stand. */
@@ -68,7 +68,7 @@ public class testEveryMessageKeyIsAskedFor
 
         // The legacy import's two counted sentences, <key> + I18n.countForm in AutonomyConfigurationsPanel's
         // sharedSquaresSentence and leftBehindSentence.  The plural is spelled there as a literal; the singular and
-        // Polish forms are named whole here, because a bare prefix would shield the two Heading keys too
+        // Polish and Czech forms are named whole here, because a bare prefix would shield the two Heading keys too
         "autosetup.ui.importSharedSquaresOne",
         "autosetup.ui.importSharedSquaresFew",
         "autosetup.ui.leftBehindOne",
@@ -115,9 +115,9 @@ public class testEveryMessageKeyIsAskedFor
         List<String> dead = deadKeys();
 
         assertTrue(dead.size() <= EXPECTED,
-            dead.size() + " message keys are in all nine bundles and nothing asks for them, against "
+            dead.size() + " message keys are in all ten bundles and nothing asks for them, against "
             + EXPECTED + " allowed.  Either the screen that used them has gone - in which case the "
-            + "lines should go with it, in all nine files - or a screen is about to use them, in "
+            + "lines should go with it, in all ten files - or a screen is about to use them, in "
             + "which case raise EXPECTED and name them: " + dead);
     }
 

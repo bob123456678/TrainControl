@@ -147,7 +147,7 @@ public final class ApplicationLook
             {"FileChooser.renameErrorFileExistsText", "swing.fileChooser.renameErrorExists"}
         };
 
-        // Swing has none of its own in Danish, Dutch or Polish.
+        // Swing has none of its own in Czech, Danish, Dutch or Polish.
         for (String[] word : words) UIManager.put(word[0], I18n.t(word[1]));
 
         UIManager.put("OptionPane.okButtonText", I18n.t("ui.ok"));

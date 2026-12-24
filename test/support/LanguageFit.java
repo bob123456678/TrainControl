@@ -35,7 +35,7 @@ import org.traincontrol.util.I18n;
 public final class LanguageFit
 {
     /** Every language the bundles carry: a test that walks them all reads this, never a count. */
-    public static final String[] BUNDLED = {"en", "de", "fr", "es", "it", "nl", "da", "pl", "sv"};
+    public static final String[] BUNDLED = {"en", "de", "fr", "es", "it", "nl", "da", "pl", "sv", "cs"};
 
     /** BUNDLED, or those TC_LANGUAGES lists (`en,de` for docs/tools/linuxvis.sh). */
     public static final String[] LANGUAGES = System.getenv("TC_LANGUAGES") != null ? System.getenv("TC_LANGUAGES").split(",")

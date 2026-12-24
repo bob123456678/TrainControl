@@ -1053,7 +1053,8 @@ public class testTheMenuBarIsWired
     // ------------------------------------------------------------------------------------------------
 
     /** The bundles' suffixes, English first. */
-    private static final String[] LANGUAGES = {"", "_da", "_de", "_es", "_fr", "_it", "_nl", "_pl"};
+    private static final String[] LANGUAGES = java.util.Arrays.stream(support.LanguageFit.BUNDLED)
+        .map(each -> "en".equals(each) ? "" : "_" + each).toArray(String[]::new);
 
     /** A key's value in one language's bundle, read from the source. */
     private static String valueIn(String language, String key) throws java.io.IOException

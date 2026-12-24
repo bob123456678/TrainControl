@@ -1930,13 +1930,13 @@ public class testTheTrackEditorByHand
             {
                 for (String then : new String[] {"", "paste 13,8", "menu 13,8", "click 13,8", "click 5,3"})
                 {
-                    String without = after(editor, held + then);
+                    String without = after(answering, editor, held + then);
 
                     if (held.isEmpty()) assertTrue(without.endsWith("undo false"), "precondition: nothing to undo: " + without);
 
                     for (String blank : new String[] {"cut 12,9, ", "copy 12,9, "})
                     {
-                        String with = after(editor, held + blank + then);
+                        String with = after(answering, editor, held + blank + then);
 
                         if (!with.equals(without)) faults.add(held + blank + then + ": " + with + "\n    not " + without);
                     }
@@ -1947,7 +1947,7 @@ public class testTheTrackEditorByHand
 
             for (String piece : new String[] {"cut 5,3, paste 13,8", "copy 5,3, paste 13,8", "click 5,3, paste 13,8"})
             {
-                assertEquals(after(editor, "pick 7,3, pick 8,3, copy, pick 7,3, pick 8,3, " + piece), after(editor, piece),
+                assertEquals(after(answering, editor, "pick 7,3, pick 8,3, copy, pick 7,3, pick 8,3, " + piece), after(answering, editor, piece),
                     "a group was held before: " + piece);
             }
 
@@ -1969,13 +1969,19 @@ public class testTheTrackEditorByHand
      * What these steps lead to, "menu" being the menu's Paste where it is not gray: the page and setup, whether Paste is on,
      * the squares outlined as held or picked and whether there is a step to undo.  All of it is then taken back.
      */
-    private static String after(LayoutEditor editor, String steps) throws Exception
+    private static String after(Answering answering, LayoutEditor editor, String steps) throws Exception
     {
+        final int asked = answering.asked().size();
+
         for (String step : steps.split(", "))
         {
             if (step.startsWith("menu") && enabled(editor, 13, 8, I18n.t("ui.paste"))) choose(editor, 13, 8, I18n.t("ui.paste"));
             else if (!step.isEmpty() && !step.startsWith("menu")) play(editor, step);
         }
+
+        // A click lets go of the covered cut: the message on its station stays out of the next steps (OB-736)
+        if (steps.contains("drag 6,3 7,3") && steps.endsWith("click 5,3"))
+            assertTrue(answering.awaitAsked(asked + 1, 30000), "the station lost was not told: " + steps);
 
         Components.settle();
 

@@ -576,7 +576,7 @@ public class testThePlatformNoticeKnowsWhatATrainIsRefusedAt extends AutonomySes
         return page;
     }
 
-    /** The sentence with the refusing figure is in all nine languages and names it as {4}. */
+    /** The sentence with the refusing figure is in all ten languages and names it as {4}. */
     @Test
     public void testTheRefusingFigureIsInEveryLanguage() throws Exception
     {
