@@ -1,7 +1,9 @@
 package ui;
 
 import java.awt.Component;
-import java.awt.Container;
+import java.awt.event.ContainerAdapter;
+import java.awt.event.ContainerEvent;
+import java.awt.event.ContainerListener;
 import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -12,20 +14,24 @@ import javax.swing.JPanel;
 import javax.swing.RepaintManager;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
-import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
-import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Locomotive;
-import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus;
+import org.traincontrol.gui.autonomy.AutonomyOverlayToggle;
+import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.layout.StationCaption;
-import org.traincontrol.marklin.MarklinControlStation;
 import support.Components;
+import support.FrozenEditor;
+import support.FrozenWindowTest;
 import support.MainWindow;
+import support.Rendered;
+import support.RepaintRecorder;
 import support.SettingsWindow;
+import support.Settle;
 
 /**
  * The station captions of the main track diagram are written in the event that puts their page up, so its first paint
@@ -34,30 +40,16 @@ import support.SettingsWindow;
  * rest leaves the strip above the diagram alone.  On the frozen railway, through the
  * window's own doors.
  */
-public class testTheCaptionsComeWithTheirPage
+public class testTheCaptionsComeWithTheirPage extends FrozenWindowTest
 {
-    private static support.FrozenEditor rig;
-    private static MarklinControlStation model;
-    private static TrainControlUI ui;
-    private static AutonomySession session;
 
     @BeforeClass
     public static void setUpClass() throws Exception
     {
         // The frozen copy in its hidden window, never the operator's own railway (OB-111).
-        rig = support.FrozenEditor.open();
-
-        model = rig.model;
-        ui = rig.ui;
-        session = rig.session;
+        use(FrozenEditor.open());
 
         rebuildThePage();
-    }
-
-    @AfterClass(alwaysRun = true)
-    public static void tearDownClass() throws Exception
-    {
-        if (rig != null) rig.close();
     }
 
     /**
@@ -70,14 +62,13 @@ public class testTheCaptionsComeWithTheirPage
     @Test(timeOut = 120000)
     public void testARebuiltPageHasItsCaptionsOnItsFirstPaint() throws Exception
     {
-        final JPanel inner = (JPanel) MainWindow.part(ui, "InnerLayoutPanel");
-
+        final JPanel inner = MainWindow.part(ui, "InnerLayoutPanel");
         final int[] seen = {-1, -1};
 
-        final java.awt.event.ContainerListener watch = new java.awt.event.ContainerAdapter()
+        final ContainerListener watch = new ContainerAdapter()
         {
             @Override
-            public void componentAdded(java.awt.event.ContainerEvent e)
+            public void componentAdded(ContainerEvent e)
             {
                 final Component page = e.getChild();
 
@@ -100,7 +91,7 @@ public class testTheCaptionsComeWithTheirPage
             }
         };
 
-        SwingUtilities.invokeAndWait(() -> inner.addContainerListener(watch));
+        Components.run(() -> inner.addContainerListener(watch));
 
         try
         {
@@ -108,7 +99,7 @@ public class testTheCaptionsComeWithTheirPage
         }
         finally
         {
-            SwingUtilities.invokeAndWait(() -> inner.removeContainerListener(watch));
+            Components.run(() -> inner.removeContainerListener(watch));
         }
 
         assertTrue(seen[0] > 0, "precondition: the rebuilt page put up no station caption to look at");
@@ -126,37 +117,27 @@ public class testTheCaptionsComeWithTheirPage
     @Test(timeOut = 120000)
     public void testACaptionPassThatChangesNothingAsksForNoRepaint() throws Exception
     {
-        SwingUtilities.invokeAndWait(() -> ui.updateVisiblePoints());
-
-        Components.drain(2);
+        writeTheCaptions();
 
         int named = 0;
 
-        for (StationCaption pill : onTheEventThread(() -> pillsUnder(shownPage())))
+        for (StationCaption pill : pillsUnder(Rendered.shownPage(ui)))
         {
             if (pill.getText() != null && !pill.getText().isEmpty()) named++;
         }
 
         assertTrue(named > 0, "precondition: no station caption on the page shown says anything");
 
-        Counting counter = new Counting();
+        int repaints;
 
-        RepaintManager was = RepaintManager.currentManager(ui);
-
-        try
+        try (RepaintRecorder asked = RepaintRecorder.install())
         {
-            SwingUtilities.invokeAndWait(() -> RepaintManager.setCurrentManager(counter));
+            writeTheCaptions();
 
-            SwingUtilities.invokeAndWait(() -> ui.updateVisiblePoints());
-
-            Components.drain(2);
-        }
-        finally
-        {
-            SwingUtilities.invokeAndWait(() -> RepaintManager.setCurrentManager(was));
+            repaints = (int) asked.dirtied().stream().filter(each -> each instanceof StationCaption).count();
         }
 
-        assertEquals(counter.captions, 0, "a caption pass with nothing changed asked for " + counter.captions
+        assertEquals(repaints, 0, "a caption pass with nothing changed asked for " + repaints
             + " repaints of the " + named + " captions on the page, each redrawn for saying what it already said");
     }
 
@@ -200,9 +181,7 @@ public class testTheCaptionsComeWithTheirPage
 
         try
         {
-            SwingUtilities.invokeAndWait(() -> ui.updateVisiblePoints());
-
-            Components.drain(2);
+            writeTheCaptions();
 
             assertEquals(captionText(from), saidTo, "the station " + train.getName() + " left still does not say it is"
                 + " empty");
@@ -217,9 +196,7 @@ public class testTheCaptionsComeWithTheirPage
         {
             railway.moveLocomotive(train.getName(), fromPoint, false, true);
 
-            SwingUtilities.invokeAndWait(() -> ui.updateVisiblePoints());
-
-            Components.drain(2);
+            writeTheCaptions();
         }
 
         assertEquals(captionText(from), saidFrom, "moved back, " + train.getName() + "'s station does not name it"
@@ -279,11 +256,7 @@ public class testTheCaptionsComeWithTheirPage
 
         try
         {
-            session.stations().setPointName(at, name + " Renamed");
-
-            SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup());
-
-            settle();
+            renameTheStation(at, name + " Renamed");
 
             assertNotSame(model.getAutoLayout(), before, "precondition: the railway was not rebuilt from the setup");
 
@@ -291,16 +264,11 @@ public class testTheCaptionsComeWithTheirPage
                 + " after the station was renamed " + name + " Renamed");
 
             // And its name, which the caption gives on hover
-            final Component page = shownPage();
-
-            String tip = onTheEventThread(() ->
+            String tip = Components.onTheEventThread(() ->
             {
-                for (JLabel label : ui.getLayoutStations(at))
-                {
-                    if (SwingUtilities.isDescendingFrom(label, (Container) page)) return label.getToolTipText();
-                }
+                List<JLabel> captions = captionsOf(at);
 
-                return null;
+                return captions.isEmpty() ? null : captions.get(0).getToolTipText();
             });
 
             assertTrue(String.valueOf(tip).contains("Renamed"), "the caption at " + at + " still names the station "
@@ -308,11 +276,7 @@ public class testTheCaptionsComeWithTheirPage
         }
         finally
         {
-            session.stations().setPointName(at, name);
-
-            SwingUtilities.invokeAndWait(() -> ui.rebuildRunningLayoutFromSetup());
-
-            settle();
+            renameTheStation(at, name);
         }
     }
 
@@ -325,33 +289,22 @@ public class testTheCaptionsComeWithTheirPage
     @Test(timeOut = 120000)
     public void testASensorAtRestLeavesTheStripAboveTheDiagramAlone() throws Exception
     {
-        final Component page = shownPage();
+        final LayoutLabel square = Components.find(Rendered.shownPage(ui), LayoutLabel.class,
+            each -> each.getComponent() != null && each.getComponent().isFeedback() && each.getComponent().getFeedback() != null);
 
-        final String sensor = onTheEventThread(() ->
-        {
-            for (org.traincontrol.gui.layout.LayoutLabel tile : Components.all(page, org.traincontrol.gui.layout.LayoutLabel.class,
-                each -> each.getComponent() != null && each.getComponent().isFeedback()
-                    && each.getComponent().getFeedback() != null))
-            {
-                return tile.getComponent().getFeedback().getName();
-            }
-
-            return null;
-        });
+        final String sensor = square == null ? null : square.getComponent().getFeedback().getName();
 
         assertNotNull(sensor, "precondition: the page shown has no sensor");
 
-        assertNotNull(Components.onTheEventThread(() ->
-            Components.find(ui, org.traincontrol.gui.autonomy.AutonomyOverlayToggle.class, each -> true)),
+        assertNotNull(Components.find(ui, AutonomyOverlayToggle.class, null),
             "precondition: the window has no autonomy strip above the diagram");
 
-        Counting counter = new Counting();
-
+        StripWatch counter = new StripWatch();
         RepaintManager was = RepaintManager.currentManager(ui);
 
         try
         {
-            SwingUtilities.invokeAndWait(() -> RepaintManager.setCurrentManager(counter));
+            Components.run(() -> RepaintManager.setCurrentManager(counter));
 
             for (boolean state : new boolean[] {true, false})
             {
@@ -360,7 +313,7 @@ public class testTheCaptionsComeWithTheirPage
                 model.setFeedbackState(sensor, state);
 
                 // The Auto tab's refresh has run once its locomotive cards are redrawn
-                support.Settle.until(() -> counter.panels > 0, 10000);
+                Settle.until(() -> counter.panels > 0, 10000);
 
                 Components.drain(2);
 
@@ -369,7 +322,7 @@ public class testTheCaptionsComeWithTheirPage
         }
         finally
         {
-            SwingUtilities.invokeAndWait(() -> RepaintManager.setCurrentManager(was));
+            Components.run(() -> RepaintManager.setCurrentManager(was));
         }
 
         assertEquals(counter.strip, 0, "the sensor, firing and clearing with nothing running, laid out or repainted the"
@@ -378,22 +331,17 @@ public class testTheCaptionsComeWithTheirPage
 
     // ---------------------------------------------------------------- the fixture
 
-    /** Records the repaints asked of station captions and the strip, and the layouts asked of the strip. */
-    private static final class Counting extends RepaintManager
+    /** Counts the repaints and layouts asked of the strip above the diagram, and the repaints asked of the locomotive cards. */
+    private static final class StripWatch extends RepaintManager
     {
-        int captions;
         volatile int strip, panels;
 
         @Override
         public synchronized void addDirtyRegion(JComponent c, int x, int y, int w, int h)
         {
-            if (c instanceof StationCaption) captions++;
-            if (c instanceof org.traincontrol.gui.autonomy.AutonomyOverlayToggle) strip++;
+            if (c instanceof AutonomyOverlayToggle) strip++;
 
-            if (SwingUtilities.getAncestorOfClass(org.traincontrol.gui.autonomy.AutonomyLocomotiveStatus.class, c) != null)
-            {
-                panels++;
-            }
+            if (SwingUtilities.getAncestorOfClass(AutonomyLocomotiveStatus.class, c) != null) panels++;
 
             super.addDirtyRegion(c, x, y, w, h);
         }
@@ -401,7 +349,7 @@ public class testTheCaptionsComeWithTheirPage
         @Override
         public synchronized void addInvalidComponent(JComponent c)
         {
-            if (c instanceof org.traincontrol.gui.autonomy.AutonomyOverlayToggle) strip++;
+            if (c instanceof AutonomyOverlayToggle) strip++;
 
             super.addInvalidComponent(c);
         }
@@ -430,86 +378,68 @@ public class testTheCaptionsComeWithTheirPage
     /** Draws the page shown afresh, as Show Addresses or a sync does, and waits for it. */
     private static void rebuildThePage() throws Exception
     {
-        SwingUtilities.invokeAndWait(() -> ui.repaintLayout());
+        Components.run(ui::repaintLayout);
 
-        settle();
+        Settle.theDiagram(ui);
     }
 
-    /** Lets the grid renderer's jobs and the grids they post finish. */
-    private static void settle() throws Exception
+    /** Has the window write its captions, as every change on the railway does, and waits for it. */
+    private static void writeTheCaptions() throws Exception
     {
-        support.Settle.theDiagram(ui);
+        Components.run(ui::updateVisiblePoints);
+
+        Components.drain(2);
     }
 
-    private static Component shownPage() throws Exception
+    /** Renames the station in the setup and rebuilds the railway from it, as the editor's door does. */
+    private static void renameTheStation(TileKey at, String name) throws Exception
     {
-        JPanel inner = (JPanel) MainWindow.part(ui, "InnerLayoutPanel");
+        session.stations().setPointName(at, name);
 
-        return onTheEventThread(() -> inner.getComponentCount() == 0 ? null : inner.getComponent(0));
+        Components.run(() -> ui.rebuildRunningLayoutFromSetup());
+
+        Settle.theDiagram(ui);
     }
 
     private static List<StationCaption> pillsUnder(Component root)
     {
-        List<StationCaption> out = new ArrayList<>();
+        return Components.all(root, StationCaption.class, StationCaption::isPill);
+    }
 
-        if (root instanceof StationCaption && ((StationCaption) root).isPill()) out.add((StationCaption) root);
+    /** The captions of a station that are on the page shown; on the event thread. */
+    private static List<JLabel> captionsOf(TileKey station)
+    {
+        List<JLabel> out = new ArrayList<>(ui.getLayoutStations(station));
 
-        if (root instanceof Container)
-        {
-            for (Component child : ((Container) root).getComponents()) out.addAll(pillsUnder(child));
-        }
+        out.removeIf(label -> !SwingUtilities.isDescendingFrom(label, Rendered.shownPage(ui)));
 
         return out;
     }
 
     /** The captioned squares of the page shown, whose captions are on it. */
-    private static Set<TileKey> captionedSquaresShown() throws Exception
+    private static Set<TileKey> captionedSquaresShown()
     {
-        final Component page = shownPage();
-
-        return onTheEventThread(() ->
+        return Components.onTheEventThread(() ->
         {
-            Set<TileKey> out = new LinkedHashSet<>();
+            Set<TileKey> out = new LinkedHashSet<>(session.getGraph().getTiles().keySet());
 
-            for (TileKey square : session.getGraph().getTiles().keySet())
-            {
-                for (JLabel label : ui.getLayoutStations(square))
-                {
-                    if (label instanceof StationCaption && ((StationCaption) label).isPill()
-                        && page instanceof Container && SwingUtilities.isDescendingFrom(label, (Container) page))
-                    {
-                        out.add(square);
-                    }
-                }
-            }
+            out.removeIf(square -> captionsOf(square).stream().noneMatch(label -> label instanceof StationCaption
+                && ((StationCaption) label).isPill()));
 
             return out;
         });
     }
 
     /** What the station's captions on the page shown say, together. */
-    private static String captionText(TileKey square) throws Exception
+    private static String captionText(TileKey square)
     {
-        final Component page = shownPage();
-
-        return onTheEventThread(() ->
+        return Components.onTheEventThread(() ->
         {
             StringBuilder said = new StringBuilder();
 
-            for (JLabel label : ui.getLayoutStations(square))
-            {
-                if (page instanceof Container && SwingUtilities.isDescendingFrom(label, (Container) page))
-                {
-                    said.append(label.getText()).append(' ');
-                }
-            }
+            for (JLabel label : captionsOf(square)) said.append(label.getText()).append(' ');
 
             return said.toString();
         });
-    }
-
-    private static <T> T onTheEventThread(java.util.concurrent.Callable<T> work) throws Exception
-    {
-        return Components.onTheEventThread(work);
     }
 }

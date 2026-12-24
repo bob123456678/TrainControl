@@ -1,53 +1,90 @@
 package ui;
 
+import java.awt.AWTEvent;
 import org.traincontrol.util.Preference;
 import java.awt.Component;
 import java.awt.Container;
+import java.awt.Dimension;
+import java.awt.Point;
+import java.awt.Toolkit;
+import java.awt.Window;
+import java.awt.event.AWTEventListener;
+import java.awt.event.ContainerAdapter;
+import java.awt.event.ContainerEvent;
+import java.awt.event.ContainerListener;
+import java.awt.event.WindowEvent;
+import java.beans.PropertyChangeListener;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.Collections;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.function.BooleanSupplier;
+import java.util.function.Predicate;
+import java.util.function.UnaryOperator;
+import java.util.logging.Handler;
+import java.util.logging.Logger;
+import java.util.prefs.Preferences;
+import javax.swing.JButton;
+import javax.swing.JCheckBoxMenuItem;
 import javax.swing.JComboBox;
 import javax.swing.JLabel;
 import javax.swing.JPanel;
 import javax.swing.SwingUtilities;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
+import org.testng.annotations.AfterMethod;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
 import org.testng.annotations.Test;
+import org.traincontrol.automation.Layout;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.automationui.TileGraph.TileKey;
+import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.base.Locomotive;
+import org.traincontrol.base.RemoteDeviceCollection;
 import org.traincontrol.base.Route;
+import org.traincontrol.base.RouteCommand;
 import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.layout.AddressLabel;
 import org.traincontrol.gui.layout.DiagramMonitorDriver;
+import org.traincontrol.gui.layout.LayoutGrid;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.layout.LayoutPopupWindow;
+import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinControlStation;
+import org.traincontrol.marklin.MarklinFeedback;
 import org.traincontrol.marklin.MarklinRoute;
 import org.traincontrol.util.I18n;
 import support.Answering;
 import support.Components;
+import support.FaultWatch;
+import support.LogTap;
 import support.MainWindow;
+import support.Mouse;
 import support.Narrowed;
 import support.PageWindow;
+import support.Pixels;
 import support.Questions;
 import support.Railway;
 import support.Reflect;
+import support.Rendered;
 import support.SettingsWindow;
 import support.Settle;
 import support.StandInStation;
 import support.TestStationAddress;
+import support.WireRecorder;
 
 /**
  * The doors that change what the track diagram does not draw keep the diagram and every cached page: following a link,
@@ -60,7 +97,7 @@ import support.TestStationAddress;
  */
 public class testTheDiagramIsKeptForWhatItDoesNotShow
 {
-    private static support.LayoutSandbox sandbox;
+    private static Railway railway;
     private static MarklinControlStation model;
     private static TrainControlUI ui;
     private static AutonomySession session;
@@ -72,11 +109,9 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        Railway opened = Railway.open("live-snapshot");
-
-        sandbox = opened.sandbox;
-        model = opened.model;
-        ui = opened.ui;
+        railway = Railway.open("live-snapshot");
+        model = railway.model;
+        ui = railway.ui;
 
         // A Central Station 2 with no routes file: a sync reads the pages from the folder, then fails before the routes
         station = new StandInStation((path, n) -> "/config/geraet.vrs".equals(path)
@@ -88,7 +123,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
 
         Components.settle();
 
-        session = ui.getAutonomySession();
+        session = railway.session();
 
         assertNotNull(session, "no autonomy setup on this railway");
     }
@@ -98,17 +133,27 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     {
         TestStationAddress.set(addressWas);
 
-        // The layout preference first, which nothing below can stop
-        if (sandbox != null) sandbox.close();
-        if (station != null) station.close();
+        try
+        {
+            if (railway != null) railway.close();
+        }
+        finally
+        {
+            if (station != null) station.close();
+        }
     }
 
     @BeforeMethod
     public void showTheMainPage() throws Exception
     {
-        Components.select((JComboBox<?>) MainWindow.part(ui, "LayoutList"), PAGE);
+        MainWindow.showPage(ui, PAGE);
+    }
 
-        Settle.theDiagram(ui);
+    /** Whatever page windows a claim left open. */
+    @AfterMethod(alwaysRun = true)
+    public void closeThePageWindows()
+    {
+        for (LayoutPopupWindow window : openedSince(Collections.emptySet())) Components.run(window::dispose);
     }
 
     /**
@@ -120,47 +165,35 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     @Test(timeOut = 120000)
     public void testFollowingALinkShowsItsPageFromTheCache() throws Exception
     {
-        final LayoutDiagramComponent link = Components.onTheEventThread(() ->
-        {
-            for (LayoutLabel square : Components.all(shownPage(), LayoutLabel.class, each -> each.getComponent() != null
-                && each.getComponent().isLink() && each.getComponent().getLinkPageName() != null
-                && !PAGE.equals(each.getComponent().getLinkPageName())))
-            {
-                return square.getComponent();
-            }
+        final LayoutLabel leading = squareWhere(Rendered.shownPage(ui), c -> c.isLink() && c.getLinkPageName() != null
+            && !PAGE.equals(c.getLinkPageName()));
 
-            return null;
-        });
+        assertNotNull(leading, "precondition: " + PAGE + " has no link square to another page");
 
-        assertNotNull(link, "precondition: " + PAGE + " has no link square to another page");
+        final LayoutDiagramComponent link = leading.getComponent();
 
         final String target = link.getLinkPageName();
 
         // Both pages drawn once, so both are cached
-        Components.select((JComboBox<?>) MainWindow.part(ui, "LayoutList"), target);
-        Settle.theDiagram(ui);
-        Components.select((JComboBox<?>) MainWindow.part(ui, "LayoutList"), PAGE);
-        Settle.theDiagram(ui);
+        MainWindow.showPage(ui, target);
+        MainWindow.showPage(ui, PAGE);
 
-        final Component left = Components.onTheEventThread(() -> shownPage());
-        final JPanel cachedTarget = Components.onTheEventThread(() -> ((Map<String, JPanel>) Reflect.get(TrainControlUI.class, ui, "layoutCache")).get(cacheKey(target)));
+        final Component left = Rendered.shownPage(ui);
+        final JPanel cachedTarget = cached(target);
 
         assertNotNull(cachedTarget, "precondition: " + target + " is not cached after being shown");
 
-        SwingUtilities.invokeAndWait(() -> ui.followLink(link));
+        Components.run(() -> ui.followLink(link));
 
         Settle.theDiagram(ui);
 
-        assertEquals(Components.onTheEventThread(() -> String.valueOf(((JComboBox<?>) MainWindow.part(ui, "LayoutList"))
-            .getSelectedItem())), target, "the link did not go to " + target);
+        assertEquals(String.valueOf(MainWindow.<JComboBox<?>>part(ui, "LayoutList").getSelectedItem()), target,
+            "the link did not go to " + target);
 
-        assertSame(Components.onTheEventThread(() -> shownPage()), cachedTarget,
-            "the link drew " + target + " afresh instead"
+        assertSame(Rendered.shownPage(ui), cachedTarget, "the link drew " + target + " afresh instead"
             + " of showing it from the cache");
 
-        assertSame(Components.onTheEventThread(() -> ((Map<String, JPanel>) Reflect.get(TrainControlUI.class, ui, "layoutCache")).get(cacheKey(PAGE))), left,
-            "following the link threw away"
-            + " the cached " + PAGE);
+        assertSame(cached(PAGE), left, "following the link threw away the cached " + PAGE);
     }
 
     /**
@@ -168,7 +201,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
      * and the diagram and the cached pages stay; renumbered back with a sync that reads the pages again, the diagram is
      * drawn afresh and the square names and starts it.
      *
-     * MUTATION: leave out `grid.rebindRouteSquares()` in `TrainControlUI.redrawRouteSquaresOrRebuild`, and this fails.
+     * MUTATION: in `TrainControlUI.redrawRouteSquaresOrRebuild`, always rebuild (`repaintLayout()`), and this fails.
      */
     @Test(timeOut = 180000)
     public void testARenumberedRouteKeepsItsSquareWithoutARebuild() throws Exception
@@ -179,11 +212,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         final boolean wasLocked = route.isLocked();
 
         // A route made here, so the station is not asked
-        int highest = 999;
-
-        for (String each : model.getRouteList()) highest = Math.max(highest, model.getRouteId(each));
-
-        final int free = highest + 1;
+        final int free = aFreeRouteId();
 
         route.setLocked(false);
 
@@ -191,12 +220,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         {
             final Kept kept = keptNow();
 
-            try (Answering answering = Answering.start(message -> Answering.type(Integer.toString(free))))
-            {
-                SwingUtilities.invokeAndWait(() -> Narrowed.changeRouteId(ui.routeListPanel(), route.getName()));
-            }
-
-            Settle.theDiagram(ui);
+            renumber(route.getName(), free);
 
             assertEquals(route.getId(), free, "precondition: the route was not renumbered");
 
@@ -209,17 +233,11 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
                 + " says " + tipOf(square) + " after the route became " + free);
 
             // Back, which the station could have issued, so it syncs, reading the pages again
-            try (Answering answering = Answering.start(message -> Answering.type(Integer.toString(id))))
-            {
-                SwingUtilities.invokeAndWait(() -> Narrowed.changeRouteId(ui.routeListPanel(), route.getName()));
-            }
-
-            Settle.theDiagram(ui);
+            renumber(route.getName(), id);
 
             assertEquals(route.getId(), id, "precondition: the route was not renumbered back");
 
-            assertNotSame(Components.onTheEventThread(() -> shownPage()), kept.shown,
-                "a sync that read the pages again did"
+            assertNotSame(Rendered.shownPage(ui), kept.shown, "a sync that read the pages again did"
                 + " not draw the diagram afresh");
 
             LayoutLabel now = labelOf(squareNow(square));
@@ -235,6 +253,59 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
 
             if (route.getId() != id) model.changeRouteId(route.getName(), id);
         }
+    }
+
+    /** An id past those of a station's own routes and of every route here. */
+    private static int aFreeRouteId()
+    {
+        int highest = 999;
+
+        for (String each : model.getRouteList()) highest = Math.max(highest, model.getRouteId(each));
+
+        return highest + 1;
+    }
+
+    // The routes list's own doors, past their prompts, waited out with the diagram they draw
+
+    private static void renumber(String route, int id) throws Exception
+    {
+        try (Answering answering = Answering.start(message -> Answering.type(Integer.toString(id))))
+        {
+            Components.run(() -> Narrowed.changeRouteId(ui.routeListPanel(), route));
+        }
+
+        Settle.theDiagram(ui);
+    }
+
+    private static void delete(String route) throws Exception
+    {
+        try (Answering answering = Answering.start(message -> Answering.press(Questions.YES)))
+        {
+            Components.run(() -> Narrowed.deleteRoute(ui.routeListPanel(), route));
+        }
+
+        Settle.theDiagram(ui);
+    }
+
+    /** Writes a route anew with these commands, as the route editor's Save does; whether the model took it. */
+    private static boolean edit(String route, List<RouteCommand> commands, boolean enabled)
+    {
+        final Route now = model.getRoute(route);
+
+        return model.editRoute(route, route, commands, now.getS88(), now.getTriggerType(), enabled, now.getConditions());
+    }
+
+    /** The commands without the last: an edit that changes what the route sends. */
+    private static List<RouteCommand> shortened(List<RouteCommand> commands)
+    {
+        return new ArrayList<>(commands.subList(0, commands.size() - 1));
+    }
+
+    /** Makes a deleted route again, as it was. */
+    private static void makeAgain(MarklinRoute route, int id)
+    {
+        model.newRoute(route.getName(), id, route.getRoute(), route.getS88(), route.getTriggerType(), route.isEnabled(),
+            route.getConditions());
     }
 
     /**
@@ -310,8 +381,6 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         }
         finally
         {
-            SwingUtilities.invokeAndWait(window::dispose);
-
             putBack(route.getName(), wasLocked, wasEnabled);
         }
     }
@@ -330,16 +399,14 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         final MarklinRoute route = (MarklinRoute) square.getRoute();
         final LayoutLabel label = labelOf(square);
 
-        Components.select((JComboBox<?>) MainWindow.part(ui, "LayoutList"), "2 - Bottom");
-        Settle.theDiagram(ui);
+        MainWindow.showPage(ui, "2 - Bottom");
 
         assertFalse(Components.onTheEventThread(label::isDisplayable), "precondition: " + PAGE + " is still on screen");
 
         // What a run does as it starts and as it ends
         route.updateTiles();
 
-        Components.select((JComboBox<?>) MainWindow.part(ui, "LayoutList"), PAGE);
-        Settle.theDiagram(ui);
+        MainWindow.showPage(ui, PAGE);
 
         assertSame(labelOf(square), label, "precondition: " + PAGE + " was not shown from the cache");
 
@@ -368,12 +435,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         {
             final Kept kept = keptNow();
 
-            try (Answering answering = Answering.start(message -> Answering.press(Questions.YES)))
-            {
-                SwingUtilities.invokeAndWait(() -> Narrowed.deleteRoute(ui.routeListPanel(), name));
-            }
-
-            Settle.theDiagram(ui);
+            delete(name);
 
             assertNull(model.getRoute(name), "precondition: the route was not deleted");
 
@@ -384,11 +446,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         }
         finally
         {
-            if (model.getRoute(name) == null)
-            {
-                model.newRoute(name, id, route.getRoute(), route.getS88(), route.getTriggerType(), route.isEnabled(),
-                    route.getConditions());
-            }
+            if (model.getRoute(name) == null) makeAgain(route, id);
 
             ((MarklinRoute) model.getRoute(name)).setLocked(wasLocked);
 
@@ -429,12 +487,11 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
             assertTrue(captionIn(window, at).contains("Zq"), "the page window's caption at " + at + " says "
                 + captionIn(window, at) + " after " + name + " was renamed " + renamed);
 
-            final Component before = Components.onTheEventThread(() -> shownPage());
+            final Component before = Rendered.shownPage(ui);
 
             syncTheLocomotive(train);
 
-            assertNotSame(Components.onTheEventThread(() -> shownPage()), before,
-                "Sync of " + renamed + " read the pages again"
+            assertNotSame(Rendered.shownPage(ui), before, "Sync of " + renamed + " read the pages again"
                 + " and did not draw the diagram afresh");
 
             assertTrue(captionIn(ui, at).contains("Zq"), "after Sync of " + renamed + " the caption at " + at
@@ -443,8 +500,6 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         finally
         {
             SettingsWindow.renameInSettings(ui, train, name);
-
-            SwingUtilities.invokeAndWait(window::dispose);
         }
     }
 
@@ -478,22 +533,15 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     {
         final LayoutPopupWindow window = PageWindow.open(ui);
 
-        try
-        {
-            assertTrue(drawsTheSquare(window, 4, 1), "precondition: the page window does not draw the square at 4,1");
+        assertTrue(drawsTheSquare(window, 4, 1), "precondition: the page window does not draw the square at 4,1");
 
-            // The window's redraw is posted after the main window's
-            outAndBackElsewhere(
-                train -> assertTrue(Components.waitFor(() -> !drawsTheSquare(window, 4, 1), 20000), "the square taken"
-                    + " out of " + PAGE + " elsewhere is still drawn in the page's window after Sync of "
-                    + train.getName()),
-                train -> assertTrue(Components.waitFor(() -> drawsTheSquare(window, 4, 1), 20000), "the square put"
-                    + " back into " + PAGE + " is not drawn in the page's window after another Sync"));
-        }
-        finally
-        {
-            SwingUtilities.invokeAndWait(window::dispose);
-        }
+        // The window's redraw is posted after the main window's
+        outAndBackElsewhere(
+            train -> assertTrue(Components.waitFor(() -> !drawsTheSquare(window, 4, 1), 20000), "the square taken"
+                + " out of " + PAGE + " elsewhere is still drawn in the page's window after Sync of "
+                + train.getName()),
+            train -> assertTrue(Components.waitFor(() -> drawsTheSquare(window, 4, 1), 20000), "the square put"
+                + " back into " + PAGE + " is not drawn in the page's window after another Sync"));
     }
 
     /**
@@ -564,7 +612,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
      */
     private final class OutsideEdit
     {
-        final Path config = sandbox.getFolder().toPath().resolve("config");
+        final Path config = railway.sandbox.getFolder().toPath().resolve("config");
         final Path index = config.resolve("gleisbild.cs2");
         final Path page = config.resolve("gleisbilder/" + RENAMED_FROM + ".cs2");
         final Path moved = config.resolve("gleisbilder/" + RENAMED_TO + ".cs2");
@@ -587,8 +635,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
 
             assertTrue(text.contains(entry), "precondition: the index has no entry for " + RENAMED_FROM);
 
-            Components.select((JComboBox<?>) MainWindow.part(ui, "LayoutList"), RENAMED_FROM);
-            Settle.theDiagram(ui);
+            MainWindow.showPage(ui, RENAMED_FROM);
 
             window = PageWindow.open(ui);
 
@@ -607,7 +654,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
             else Files.move(page, moved);
         }
 
-        /** Puts the files back, syncs, and closes the window. */
+        /** Puts the files back and syncs. */
         void putBack() throws Exception
         {
             Files.write(index, indexWas);
@@ -615,8 +662,6 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
             Files.write(page, pageWas);
 
             syncTheLocomotive(train);
-
-            SwingUtilities.invokeAndWait(window::dispose);
         }
     }
 
@@ -630,34 +675,29 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     @Test(timeOut = 180000)
     public void testAPageWindowFollowsItsPageThroughARename() throws Exception
     {
-        final java.util.prefs.Preferences prefs = TrainControlUI.getPrefs();
+        final Preferences prefs = TrainControlUI.getPrefs();
         final boolean rememberWas = prefs.getBoolean(TrainControlUI.REMEMBER_WINDOW_LOCATION, false);
         final String key = Preference.PAGE_TITLES.key + "_" + aTileSize();
 
         prefs.putBoolean(TrainControlUI.REMEMBER_WINDOW_LOCATION, true);
         prefs.put(key, RENAMED_FROM);
 
-        LayoutPopupWindow window = null;
-
         try
         {
-            final java.util.Set<java.awt.Window> before =
-                new java.util.HashSet<>(Arrays.asList(java.awt.Window.getWindows()));
+            final Set<Window> before = windowsNow();
 
-            SwingUtilities.invokeAndWait(() -> Reflect.call(TrainControlUI.class, ui, "restoreLayoutTitles"));
+            Components.run(() -> MainWindow.call(ui, "restoreLayoutTitles"));
 
-            window = PageWindow.opened(before, "precondition: no page window was restored for "
+            final LayoutPopupWindow window = PageWindow.opened(before, "precondition: no page window was restored for "
                 + RENAMED_FROM);
 
             assertEquals(window.getLayoutTitle(), RENAMED_FROM, "precondition: the restored window shows another page");
 
             renamePage(RENAMED_FROM, RENAMED_TO);
 
-            final LayoutPopupWindow renamed = window;
-
-            assertTrue(Components.waitFor(() -> renamed.isShowing() && RENAMED_TO.equals(renamed.getLayoutTitle()),
+            assertTrue(Components.waitFor(() -> window.isShowing() && RENAMED_TO.equals(window.getLayoutTitle()),
                 20000), "the page window does not show " + RENAMED_TO + " after its page was renamed; showing: "
-                + renamed.isShowing() + ", page: " + renamed.getLayoutTitle());
+                + window.isShowing() + ", page: " + window.getLayoutTitle());
         }
         finally
         {
@@ -665,8 +705,6 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
             prefs.remove(key);
 
             if (model.getLayoutList().contains(RENAMED_TO)) renamePage(RENAMED_TO, RENAMED_FROM);
-
-            if (window != null) SwingUtilities.invokeAndWait(window::dispose);
 
             showTheMainPage();
         }
@@ -681,24 +719,23 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     @Test(timeOut = 180000)
     public void testAPageEditKeepsTheSizeOfAPageWindow() throws Exception
     {
-        Components.select((JComboBox<?>) MainWindow.part(ui, "LayoutList"), RENAMED_FROM);
-        Settle.theDiagram(ui);
+        MainWindow.showPage(ui, RENAMED_FROM);
 
         final LayoutPopupWindow window = PageWindow.open(ui);
 
         try
         {
-            final java.awt.Dimension chosen = Components.onTheEventThread(() ->
-                new java.awt.Dimension(window.getWidth() + 60, window.getHeight() + 40));
+            final Dimension chosen = Components.onTheEventThread(() ->
+                new Dimension(window.getWidth() + 60, window.getHeight() + 40));
 
-            SwingUtilities.invokeAndWait(() -> window.setSize(chosen));
+            Components.run(() -> window.setSize(chosen));
             Components.settle();
 
-            final Object gridBefore = Reflect.get(LayoutPopupWindow.class, window, "grid");
+            final LayoutGrid gridBefore = window.grid();
 
             renamePage(RENAMED_FROM, RENAMED_TO);
 
-            assertTrue(Components.waitFor(() -> gridOf(window) != gridBefore, 20000), "precondition: the page edit did"
+            assertTrue(Components.waitFor(() -> window.grid() != gridBefore, 20000), "precondition: the page edit did"
                 + " not redraw the page window");
 
             Components.settle();
@@ -709,8 +746,6 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         finally
         {
             if (model.getLayoutList().contains(RENAMED_TO)) renamePage(RENAMED_TO, RENAMED_FROM);
-
-            SwingUtilities.invokeAndWait(window::dispose);
 
             showTheMainPage();
         }
@@ -729,17 +764,12 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     {
         final AtomicInteger asks = new AtomicInteger();
         final AtomicInteger renders = new AtomicInteger();
-        final List<String> logged = java.util.Collections.synchronizedList(new ArrayList<>());
-        final java.util.logging.Handler tap = support.LogTap.messagesInto(logged);
-        final java.util.logging.Logger log = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
+        final Logged log = new Logged();
         final DiagramMonitorDriver driver = ui.getDiagramMonitorDriver();
-        List<LayoutPopupWindow> windows = new ArrayList<>();
-
         Components.settle();
 
         // The captions' pass (`updateVisiblePoints`) tells the driver once each time it runs, with a setup loaded
-        Reflect.set(TrainControlUI.class, ui, "diagramMonitorDriver", new DiagramMonitorDriver(ui,
-            ui.getDiagramTileRegistry())
+        MainWindow.set(ui, "diagramMonitorDriver", new DiagramMonitorDriver(ui, ui.getDiagramTileRegistry())
         {
             @Override
             public void recordedFacingsChanged()
@@ -749,35 +779,58 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
             }
         });
 
-        Reflect.set(TrainControlUI.class, null, "beforeARenderIsPosted", (Runnable) renders::incrementAndGet);
-        log.addHandler(tap);
+        MainWindow.set(ui, "beforeARenderIsPosted", (Runnable) renders::incrementAndGet);
 
         try
         {
-            windows = popUpAll();
+            final List<LayoutPopupWindow> windows = popUpAll();
 
             Components.settle();
 
             final String listed = I18n.f("layout.ui.infoCurrentlyActivePopups", "");
-            final long updates;
-
-            synchronized (logged)
-            {
-                updates = logged.stream().filter(line -> line.startsWith(listed)).count();
-            }
+            final long updates = log.lines().stream().filter(line -> line.startsWith(listed)).count();
 
             assertEquals(asks.get(), 1, "Pop Up All of " + windows.size() + " pages went over the captions "
                 + asks.get() + " times");
-            assertEquals(updates, 1L, "Pop Up All updated the list of page windows " + updates + " times: " + logged);
+            assertEquals(updates, 1L, "Pop Up All updated the list of page windows " + updates + " times: " + log.lines());
             assertEquals(renders.get(), 1, "Pop Up All drew the locomotive " + renders.get() + " times");
         }
         finally
         {
-            log.removeHandler(tap);
-            Reflect.set(TrainControlUI.class, null, "beforeARenderIsPosted", null);
-            Reflect.set(TrainControlUI.class, ui, "diagramMonitorDriver", driver);
+            log.close();
+            MainWindow.set(ui, "beforeARenderIsPosted", null);
+            MainWindow.set(ui, "diagramMonitorDriver", driver);
+        }
+    }
 
-            closeAll(windows);
+    /** What the model logs from here on, until it is closed. */
+    private static final class Logged implements AutoCloseable
+    {
+        private final List<String> lines = Collections.synchronizedList(new ArrayList<>());
+        private final Handler tap = LogTap.messagesInto(lines);
+
+        Logged()
+        {
+            log().addHandler(tap);
+        }
+
+        List<String> lines()
+        {
+            synchronized (lines)
+            {
+                return new ArrayList<>(lines);
+            }
+        }
+
+        @Override
+        public void close()
+        {
+            log().removeHandler(tap);
+        }
+
+        private static Logger log()
+        {
+            return Logger.getLogger(MarklinControlStation.class.getName());
         }
     }
 
@@ -792,12 +845,12 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     public void testABusyHandOverKeepsTheTrainsOnTheDiagram() throws Exception
     {
         final List<LayoutPopupWindow> windows = popUpAll();
-        final javax.swing.JButton edit = MainWindow.part(ui, "editLayoutButton");
+        final JButton edit = MainWindow.part(ui, "editLayoutButton");
         final AtomicBoolean held = new AtomicBoolean();
         // Held where the hand-over lights Edit Layout again, after the setup's reload, until a tick has looked
-        final java.beans.PropertyChangeListener busy = event ->
+        final PropertyChangeListener busy = event ->
         {
-            if (Boolean.TRUE.equals(event.getNewValue())) held.set(Components.waitFor(() -> !theDiagramOwesALook(),
+            if (Boolean.TRUE.equals(event.getNewValue())) held.set(Components.waitFor(() -> !Rendered.owesALook(ui),
                 5000));
         };
 
@@ -807,56 +860,29 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
                 .findFirst().get();
             final int trains = trainsIn(window);
 
-            assertTrue(trains > 0 && trainsIn(shownPage()) == trains, "precondition: " + PAGE + " shows " + trains
-                + " trains in its window and " + trainsIn(shownPage()) + " on the diagram");
+            assertTrue(trains > 0 && trainsIn(Rendered.shownPage(ui)) == trains, "precondition: " + PAGE + " shows " + trains
+                + " trains in its window and " + trainsIn(Rendered.shownPage(ui)) + " on the diagram");
 
             edit.addPropertyChangeListener("enabled", busy);
             editingComplete();
             edit.removePropertyChangeListener("enabled", busy);
 
             assertTrue(held.get(), "precondition: the hand-over was not held until the monitor had looked");
-            assertTrue(Settle.until(() -> trainsIn(window) == trains && trainsIn(shownPageNow()) == trains, 5000),
+            assertTrue(Settle.until(() -> trainsIn(window) == trains && trainsIn(Rendered.shownPage(ui)) == trains, 5000),
                 "after the hand-over " + PAGE + "'s window shows " + trainsIn(window) + " of its " + trains
-                + " trains, and the diagram " + trainsIn(shownPageNow()));
+                + " trains, and the diagram " + trainsIn(Rendered.shownPage(ui)));
         }
         finally
         {
             edit.removePropertyChangeListener("enabled", busy);
-            closeAll(windows);
-        }
-    }
-
-    /** Whether the diagram has been told something moved and has not yet looked (`DiagramMonitor.markDirty`). */
-    private static boolean theDiagramOwesALook()
-    {
-        try
-        {
-            Object watching = Reflect.get(DiagramMonitorDriver.class, ui.getDiagramMonitorDriver(), "monitor");
-
-            return ((AtomicBoolean) Reflect.get(watching.getClass(), watching, "dirty")).get();
-        }
-        catch (ReflectiveOperationException failed)
-        {
-            throw new IllegalStateException(failed);
         }
     }
 
     /** How many squares inside carry a train in what autonomy last told them, whether or not trains are shown. */
     private static int trainsIn(Container inside)
     {
-        return inside == null ? 0 : Components.all(inside, LayoutLabel.class, each ->
-        {
-            try
-            {
-                Object overlay = Reflect.get(LayoutLabel.class, each, "autonomyOverlay");
-
-                return overlay != null && ((org.traincontrol.automationui.TileOverlay) overlay).hasTrain();
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
-        }).size();
+        return inside == null ? 0 : Components.all(inside, LayoutLabel.class,
+            each -> Rendered.overlay(each) != null && Rendered.overlay(each).hasTrain()).size();
     }
 
     /**
@@ -871,43 +897,36 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     {
         final List<LayoutPopupWindow> windows = popUpAll();
 
-        try
+        final Map<LayoutPopupWindow, LayoutGrid> grids = gridsOf(windows);
+        final Map<LayoutPopupWindow, String> titles = new HashMap<>();
+
+        for (LayoutPopupWindow window : windows) titles.put(window, Components.onTheEventThread(window::getTitle));
+
+        outAndBackElsewhere(train -> editingComplete(), train ->
         {
-            final Map<LayoutPopupWindow, Object> grids = gridsOf(windows);
-            final Map<LayoutPopupWindow, String> titles = new HashMap<>();
-
-            for (LayoutPopupWindow window : windows) titles.put(window, Components.onTheEventThread(window::getTitle));
-
-            outAndBackElsewhere(train -> editingComplete(), train ->
+            for (LayoutPopupWindow window : windows)
             {
-                for (LayoutPopupWindow window : windows)
+                final String page = window.getLayoutTitle();
+
+                if (PAGE.equals(page))
                 {
-                    final String page = window.getLayoutTitle();
+                    assertNotSame(window.grid(), grids.get(window), "the window of the page edited was not drawn"
+                        + " again");
+                    assertFalse(drawsTheSquare(window, 4, 1), "the window of " + PAGE + " still draws the square"
+                        + " taken out of it");
 
-                    if (PAGE.equals(page))
-                    {
-                        assertNotSame(gridOf(window), grids.get(window), "the window of the page edited was not drawn"
-                            + " again");
-                        assertFalse(drawsTheSquare(window, 4, 1), "the window of " + PAGE + " still draws the square"
-                            + " taken out of it");
-
-                        continue;
-                    }
-
-                    final org.traincontrol.gui.layout.LayoutGrid grid = (org.traincontrol.gui.layout.LayoutGrid) gridOf(window);
-
-                    assertSame(grid, grids.get(window), "the edit to " + PAGE + " drew " + page + "'s window again");
-                    assertTrue(Components.onTheEventThread(grid::tilesAreStillRegistered), page + "'s window kept"
-                        + " its grid but its squares are registered nowhere, so no train or mark reaches them");
-                    assertEquals(Components.onTheEventThread(window::getTitle), titles.get(window), page + "'s"
-                        + " window changed its title");
+                    continue;
                 }
-            }, train -> { });
-        }
-        finally
-        {
-            closeAll(windows);
-        }
+
+                final LayoutGrid grid = window.grid();
+
+                assertSame(grid, grids.get(window), "the edit to " + PAGE + " drew " + page + "'s window again");
+                assertTrue(Components.onTheEventThread(grid::tilesAreStillRegistered), page + "'s window kept"
+                    + " its grid but its squares are registered nowhere, so no train or mark reaches them");
+                assertEquals(Components.onTheEventThread(window::getTitle), titles.get(window), page + "'s"
+                    + " window changed its title");
+            }
+        }, train -> { });
     }
 
     /**
@@ -920,15 +939,14 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     @Test(timeOut = 180000)
     public void testShowAddressesDrawsEveryPageWindowAgain() throws Exception
     {
-        final javax.swing.JCheckBoxMenuItem tick = MainWindow.part(ui, "menuItemShowLayoutAddresses");
-        final boolean was = tick.isSelected();
+        final boolean was = addressesAreAsked();
         final List<LayoutPopupWindow> windows = popUpAll();
 
         try
         {
             for (boolean on : new boolean[] {!was, was})
             {
-                SwingUtilities.invokeAndWait(tick::doClick);
+                askForAddresses(on);
 
                 for (LayoutPopupWindow window : windows)
                 {
@@ -942,10 +960,24 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         }
         finally
         {
-            if (tick.isSelected() != was) SwingUtilities.invokeAndWait(tick::doClick);
-
-            closeAll(windows);
+            askForAddresses(was);
         }
+    }
+
+    private static JCheckBoxMenuItem showAddresses()
+    {
+        return MainWindow.part(ui, "menuItemShowLayoutAddresses");
+    }
+
+    private static boolean addressesAreAsked()
+    {
+        return showAddresses().isSelected();
+    }
+
+    /** Ticks or unticks Show Addresses, where it is not so already. */
+    private static void askForAddresses(boolean on)
+    {
+        if (addressesAreAsked() != on) Components.run(showAddresses()::doClick);
     }
 
     /**
@@ -957,8 +989,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     @Test(timeOut = 180000)
     public void testARedrawnPageWindowLaysOutItsSquares() throws Exception
     {
-        final javax.swing.JCheckBoxMenuItem tick = MainWindow.part(ui, "menuItemShowLayoutAddresses");
-        final boolean was = tick.isSelected();
+        final boolean was = addressesAreAsked();
         final List<LayoutPopupWindow> windows = popUpAll();
 
         try
@@ -975,7 +1006,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
 
             assertFalse(leftOut.isEmpty(), "precondition: no page with addresses is left out of autonomy");
 
-            SwingUtilities.invokeAndWait(tick::doClick);
+            askForAddresses(!was);
 
             for (LayoutPopupWindow window : leftOut)
             {
@@ -987,7 +1018,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
                 assertTrue(Components.waitFor(() ->
                 {
                     final List<LayoutLabel> squares = Components.all(window, LayoutLabel.class, null);
-                    final java.util.Set<java.awt.Point> places = new java.util.HashSet<>();
+                    final Set<Point> places = new HashSet<>();
 
                     for (LayoutLabel square : squares) places.add(square.getLocation());
 
@@ -1001,9 +1032,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         }
         finally
         {
-            if (tick.isSelected() != was) SwingUtilities.invokeAndWait(tick::doClick);
-
-            closeAll(windows);
+            askForAddresses(was);
         }
     }
 
@@ -1023,7 +1052,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
 
         try
         {
-            final Map<LayoutPopupWindow, Object> grids = gridsOf(windows);
+            final Map<LayoutPopupWindow, LayoutGrid> grids = gridsOf(windows);
             final Map<LayoutPopupWindow, Boolean> leads = new HashMap<>();
 
             for (LayoutPopupWindow window : windows) leads.put(window, !arrowsIn(window, from).isEmpty());
@@ -1046,7 +1075,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
                 }
                 else if (!from.equals(page))
                 {
-                    assertSame(gridOf(window), grids.get(window), "renaming " + from + " drew " + page + "'s window"
+                    assertSame(window.grid(), grids.get(window), "renaming " + from + " drew " + page + "'s window"
                         + " again, though nothing leads there from it");
                 }
             }
@@ -1057,8 +1086,6 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         finally
         {
             if (model.getLayoutList().contains(to)) renamePage(to, from);
-
-            closeAll(windows);
 
             showTheMainPage();
         }
@@ -1078,7 +1105,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
 
         try
         {
-            final Map<LayoutPopupWindow, Object> grids = gridsOf(windows);
+            final Map<LayoutPopupWindow, LayoutGrid> grids = gridsOf(windows);
             final Map<LayoutPopupWindow, String> pages = new HashMap<>();
 
             for (LayoutPopupWindow window : windows) pages.put(window, window.getLayoutTitle());
@@ -1090,15 +1117,13 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
             for (LayoutPopupWindow window : windows)
             {
                 assertEquals(window.getLayoutTitle(), pages.get(window), "a window left its page after a move");
-                assertSame(gridOf(window), grids.get(window), "moving " + PAGE + " drew " + pages.get(window)
+                assertSame(window.grid(), grids.get(window), "moving " + PAGE + " drew " + pages.get(window)
                     + "'s window again");
             }
         }
         finally
         {
             if (!model.getLayoutList().equals(order)) movePage(PAGE, -1);
-
-            closeAll(windows);
 
             showTheMainPage();
         }
@@ -1117,7 +1142,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         final LayoutDiagramComponent square = aRouteSquareWhere(route -> route.getRoute().size() > 1);
         final MarklinRoute route = (MarklinRoute) square.getRoute();
         final String name = route.getName();
-        final List<org.traincontrol.base.RouteCommand> commands = new ArrayList<>(route.getRoute());
+        final List<RouteCommand> commands = new ArrayList<>(route.getRoute());
         final boolean wasLocked = route.isLocked();
         final LayoutPopupWindow window = aKeptWindow();
 
@@ -1128,9 +1153,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
             route.setLocked(false);
 
             // What the route editor's Save does
-            assertTrue(model.editRoute(name, name, new ArrayList<>(commands.subList(0, commands.size() - 1)),
-                route.getS88(), route.getTriggerType(), route.isEnabled(), route.getConditions()), "precondition: "
-                + name + " was not edited");
+            assertTrue(edit(name, shortened(commands), route.isEnabled()), "precondition: " + name + " was not edited");
 
             rebuildThePage();
 
@@ -1142,14 +1165,11 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         }
         finally
         {
-            final MarklinRoute now = (MarklinRoute) model.getRoute(name);
+            ((MarklinRoute) model.getRoute(name)).setLocked(false);
 
-            now.setLocked(false);
-            model.editRoute(name, name, commands, now.getS88(), now.getTriggerType(), now.isEnabled(),
-                now.getConditions());
+            restoreTheRoute(name, commands);
+
             ((MarklinRoute) model.getRoute(name)).setLocked(wasLocked);
-
-            SwingUtilities.invokeAndWait(window::dispose);
 
             rebuildThePage();
         }
@@ -1171,24 +1191,15 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         final int id = route.getId();
         final boolean wasLocked = route.isLocked();
         final LayoutPopupWindow window = aKeptWindow();
-        int highest = 999;
-
-        for (String each : model.getRouteList()) highest = Math.max(highest, model.getRouteId(each));
-
-        final String free = Integer.toString(highest + 1);
+        final int free = aFreeRouteId();
 
         route.setLocked(false);
 
         try
         {
-            try (Answering answering = Answering.start(message -> Answering.type(free)))
-            {
-                SwingUtilities.invokeAndWait(() -> Narrowed.changeRouteId(ui.routeListPanel(), name));
-            }
+            renumber(name, free);
 
-            Settle.theDiagram(ui);
-
-            assertEquals(Integer.toString(route.getId()), free, "precondition: " + name + " was not renumbered");
+            assertEquals(route.getId(), free, "precondition: " + name + " was not renumbered");
             assertSame(squareIn(window, square).getComponent().getRoute(), route, "the kept page window's square let go"
                 + " of " + name + " after it was renumbered");
             assertTrue(commandsOnAClick(squareIn(window, square)) > 0, "a click on the kept page window's square did not"
@@ -1196,12 +1207,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
 
             model.changeRouteId(name, id);
 
-            try (Answering answering = Answering.start(message -> Answering.press(Questions.YES)))
-            {
-                SwingUtilities.invokeAndWait(() -> Narrowed.deleteRoute(ui.routeListPanel(), name));
-            }
-
-            Settle.theDiagram(ui);
+            delete(name);
 
             assertNull(model.getRoute(name), "precondition: " + name + " was not deleted");
             assertNull(squareIn(window, square).getComponent().getRoute(), "the kept page window's square still holds"
@@ -1211,19 +1217,10 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         }
         finally
         {
-            if (model.getRoute(name) == null)
-            {
-                model.newRoute(name, id, route.getRoute(), route.getS88(), route.getTriggerType(), route.isEnabled(),
-                    route.getConditions());
-            }
-            else if (model.getRouteId(name) != id)
-            {
-                model.changeRouteId(name, id);
-            }
+            if (model.getRoute(name) == null) makeAgain(route, id);
+            else if (model.getRouteId(name) != id) model.changeRouteId(name, id);
 
             ((MarklinRoute) model.getRoute(name)).setLocked(wasLocked);
-
-            SwingUtilities.invokeAndWait(window::dispose);
 
             rebuildThePage();
         }
@@ -1241,81 +1238,66 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     {
         final LayoutPopupWindow window = aKeptWindow();
 
-        try
+        final LayoutGrid grid = window.grid();
+
+        // The second keep starts from squares already rebound once
+        editingComplete();
+        assertSame(window.grid(), grid, "precondition: the second hand-over drew the page window again");
+
+        final LayoutLabel aSwitch = squareWhere(window, c -> c.isSwitch() && !c.isThreeWay() && c.getAccessory() != null);
+        final LayoutLabel aSignal = squareWhere(window, c -> c.isSignal() && c.getAccessory() != null);
+        final LayoutLabel aSensor = squareWhere(window, c -> c.isFeedback() && c.getFeedback() != null);
+
+        assertNotNull(aSwitch, "precondition: " + PAGE + " has no switch square");
+        assertNotNull(aSignal, "precondition: " + PAGE + " has no signal square");
+        assertNotNull(aSensor, "precondition: " + PAGE + " has no sensor square");
+
+        for (LayoutLabel square : new LayoutLabel[] {aSwitch, aSignal})
         {
-            final Object grid = gridOf(window);
+            final LayoutDiagramComponent c = square.getComponent();
+            final MarklinAccessory device = (MarklinAccessory) c.getAccessory();
 
-            // The second keep starts from squares already rebound once
-            editingComplete();
-            assertSame(gridOf(window), grid, "precondition: the second hand-over drew the page window again");
+            assertSame(c, model.getLayout(PAGE).getComponent(c.getX(), c.getY()), "the kept " + c.getType()
+                + " square is not bound to the page as the model holds it now");
 
-            final LayoutLabel aSwitch = Components.onTheEventThread(() -> Components.find(window, LayoutLabel.class,
-                each -> each.getComponent() != null && each.getComponent().isSwitch()
-                && !each.getComponent().isThreeWay() && each.getComponent().getAccessory() != null));
-            final LayoutLabel aSignal = Components.onTheEventThread(() -> Components.find(window, LayoutLabel.class,
-                each -> each.getComponent() != null && each.getComponent().isSignal()
-                && each.getComponent().getAccessory() != null));
-            final LayoutLabel aSensor = Components.onTheEventThread(() -> Components.find(window, LayoutLabel.class,
-                each -> each.getComponent() != null && each.getComponent().isFeedback()
-                && each.getComponent().getFeedback() != null));
-
-            assertNotNull(aSwitch, "precondition: " + PAGE + " has no switch square");
-            assertNotNull(aSignal, "precondition: " + PAGE + " has no signal square");
-            assertNotNull(aSensor, "precondition: " + PAGE + " has no sensor square");
-
-            for (LayoutLabel square : new LayoutLabel[] {aSwitch, aSignal})
-            {
-                final LayoutDiagramComponent c = square.getComponent();
-                final org.traincontrol.marklin.MarklinAccessory device =
-                    (org.traincontrol.marklin.MarklinAccessory) c.getAccessory();
-
-                assertSame(c, model.getLayout(PAGE).getComponent(c.getX(), c.getY()), "the kept " + c.getType()
-                    + " square is not bound to the page as the model holds it now");
-
-                final int[] before = pixels(square);
-                final boolean was = device.isSwitched();
-
-                try
-                {
-                    model.setAccessoryState(device.getAddress() + 1, device.getDecoderType(), !was);
-
-                    assertTrue(Components.waitFor(() -> !Arrays.equals(before, pixels(square)), PICTURE_MS),
-                        "the kept window's " + c.getType() + " did not follow its accessory");
-                }
-                finally
-                {
-                    model.setAccessoryState(device.getAddress() + 1, device.getDecoderType(), was);
-                    Components.settle();
-                }
-            }
-
-            final org.traincontrol.marklin.MarklinFeedback sensor =
-                (org.traincontrol.marklin.MarklinFeedback) aSensor.getComponent().getFeedback();
-            final int[] before = pixels(aSensor);
-            final boolean was = sensor.isSet();
+            final int[] before = pixels(square);
+            final boolean was = device.isSwitched();
 
             try
             {
-                support.Mouse.click(aSensor);
+                model.setAccessoryState(device.getAddress() + 1, device.getDecoderType(), !was);
 
-                assertTrue(Components.waitFor(() -> sensor.isSet() != was, PICTURE_MS), "a click on the kept window's"
-                    + " sensor square did not flip the sensor");
-                assertTrue(Components.waitFor(() -> !Arrays.equals(before, pixels(aSensor)), PICTURE_MS),
-                    "the kept window's sensor square did not follow its sensor");
+                assertTrue(Components.waitFor(() -> !Arrays.equals(before, pixels(square)), PICTURE_MS),
+                    "the kept window's " + c.getType() + " did not follow its accessory");
             }
             finally
             {
-                sensor.setState(was);
-                sensor.updateTiles();
+                model.setAccessoryState(device.getAddress() + 1, device.getDecoderType(), was);
+                Components.settle();
             }
+        }
 
-            assertTrue(Components.waitFor(() -> Arrays.equals(before, pixels(aSensor)), PICTURE_MS),
-                "the kept window's sensor square did not follow its sensor back");
+        final MarklinFeedback sensor = (MarklinFeedback) aSensor.getComponent().getFeedback();
+        final int[] before = pixels(aSensor);
+        final boolean was = sensor.isSet();
+
+        try
+        {
+            Mouse.click(aSensor);
+
+            assertTrue(Components.waitFor(() -> sensor.isSet() != was, PICTURE_MS), "a click on the kept window's"
+                + " sensor square did not flip the sensor");
+            assertTrue(Components.waitFor(() -> !Arrays.equals(before, pixels(aSensor)), PICTURE_MS),
+                "the kept window's sensor square did not follow its sensor");
         }
         finally
         {
-            SwingUtilities.invokeAndWait(window::dispose);
+            sensor.setState(was);
+            sensor.updateTiles();
         }
+
+        assertTrue(Components.waitFor(() -> Arrays.equals(before, pixels(aSensor)), PICTURE_MS),
+            "the kept window's sensor square did not follow its sensor back");
     }
 
     /** How long a square's picture may take to land after its device changes: it is drawn after the event. */
@@ -1324,7 +1306,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     /** The square as it paints now. */
     private static int[] pixels(final LayoutLabel l)
     {
-        return Components.onTheEventThread(() -> support.Pixels.asPainted(l));
+        return Components.onTheEventThread(() -> Pixels.asPainted(l));
     }
 
     /**
@@ -1338,42 +1320,42 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     @Test(timeOut = 180000)
     public void testAPageGoneBeforeItsWindowIsDrawnGetsNoWindow() throws Exception
     {
-        final java.lang.reflect.Method show = Reflect.method(TrainControlUI.class, "showLayoutPopup", String.class,
-            int.class);
-        final int size = aTileSize();
-        final java.util.Set<java.awt.Window> before =
-            new java.util.HashSet<>(Arrays.asList(java.awt.Window.getWindows()));
-        final List<String> logged = java.util.Collections.synchronizedList(new ArrayList<>());
-        final java.util.logging.Handler tap = support.LogTap.messagesInto(logged);
-        final java.util.logging.Logger log = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
+        final Set<Window> before = windowsNow();
+        final Logged log = new Logged();
 
-        log.addHandler(tap);
         try
         {
-            Components.run(() ->
-            {
-                for (String page : new String[] {PAGE, "a page gone", RENAMED_FROM}) show.invoke(ui, page, size);
-            });
+            askForWindowsOf(PAGE, "a page gone", RENAMED_FROM);
 
             assertTrue(Components.waitFor(() -> openedSince(before).size() == 2, 20000), "a window whose page was gone"
                 + " stopped the others asked for with it; open: " + openedSince(before));
 
             Components.settle();
-            List<String> thrown = support.FaultWatch.take();
+            List<String> thrown = FaultWatch.take();
             assertTrue(thrown.isEmpty(), "the event thread threw building a window whose page was gone: " + thrown);
-            assertTrue(logged.contains(I18n.f("layout.ui.logPopupLayoutPageNotExist", "a page gone")), "the log did"
-                + " not say the page asked for was gone: " + logged);
+            assertTrue(log.lines().contains(I18n.f("layout.ui.logPopupLayoutPageNotExist", "a page gone")), "the log did"
+                + " not say the page asked for was gone: " + log.lines());
 
-            Components.run(() -> show.invoke(ui, PAGE, size));
+            askForWindowsOf(PAGE);
 
             assertTrue(Components.waitFor(() -> openedSince(before).size() == 3, 20000), "a window asked for after one"
                 + " that could not be drawn did not open");
         }
         finally
         {
-            log.removeHandler(tap);
-            closeAll(openedSince(before));
+            log.close();
         }
+    }
+
+    /** Asks for these pages' windows in one turn of the event thread, as Pop Up All asks for every page's. */
+    private static void askForWindowsOf(String... pages) throws Exception
+    {
+        final int size = aTileSize();
+
+        Components.run(() ->
+        {
+            for (String page : pages) MainWindow.call(ui, "showLayoutPopup", page, size);
+        });
     }
 
     /**
@@ -1386,17 +1368,12 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     @Test(timeOut = 180000)
     public void testAWindowThatThrowsWhileDrawnCostsOnlyItself() throws Exception
     {
-        final java.lang.reflect.Method show = Reflect.method(TrainControlUI.class, "showLayoutPopup", String.class,
-            int.class);
-        final int size = aTileSize();
-        final java.util.Set<java.awt.Window> before =
-            new java.util.HashSet<>(Arrays.asList(java.awt.Window.getWindows()));
-        final org.traincontrol.base.RemoteDeviceCollection<org.traincontrol.base.LayoutDiagram, String> store =
-            (org.traincontrol.base.RemoteDeviceCollection<org.traincontrol.base.LayoutDiagram, String>)
-            Reflect.get(MarklinControlStation.class, model, "layoutDB");
+        final Set<Window> before = windowsNow();
+        final RemoteDeviceCollection<LayoutDiagram, String> store = thePageStore();
+
         final String broken = "a page that cannot be drawn";
 
-        store.add(new org.traincontrol.base.LayoutDiagram(broken, 1, 1, "", null)
+        store.add(new LayoutDiagram(broken, 1, 1, "", null)
         {
             @Override
             public boolean getEdit()
@@ -1407,23 +1384,26 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
 
         try
         {
-            support.FaultWatch.take();
-            Components.run(() ->
-            {
-                for (String page : new String[] {PAGE, RENAMED_FROM, broken}) show.invoke(ui, page, size);
-            });
+            FaultWatch.take();
+            askForWindowsOf(PAGE, RENAMED_FROM, broken);
 
             assertTrue(Components.waitFor(() -> openedSince(before).size() == 2, 20000), "a window that threw while"
                 + " drawn stopped the others asked for with it; open: " + openedSince(before));
 
             Components.settle();
-            support.FaultWatch.takeExpected("threw java.lang.IllegalStateException: cannot be drawn");
+            FaultWatch.takeExpected("threw java.lang.IllegalStateException: cannot be drawn");
         }
         finally
         {
             store.delete(broken);
-            closeAll(openedSince(before));
         }
+    }
+
+    /** Where the model holds its pages. */
+    @SuppressWarnings("unchecked")
+    private static RemoteDeviceCollection<LayoutDiagram, String> thePageStore() throws Exception
+    {
+        return (RemoteDeviceCollection<LayoutDiagram, String>) Reflect.get(MarklinControlStation.class, model, "layoutDB");
     }
 
     /**
@@ -1438,11 +1418,9 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     public void testAnArrowMeetingAPageJustRemovedLeavesTheWindowAlone() throws Exception
     {
         final LayoutPopupWindow window = PageWindow.open(ui);
-        final Object store = Reflect.get(MarklinControlStation.class, model, "layoutDB");
+        final RemoteDeviceCollection<LayoutDiagram, String> store = thePageStore();
         final AtomicBoolean gone = new AtomicBoolean();
-        final List<String> logged = java.util.Collections.synchronizedList(new ArrayList<>());
-        final java.util.logging.Handler tap = support.LogTap.messagesInto(logged);
-        final java.util.logging.Logger log = java.util.logging.Logger.getLogger(MarklinControlStation.class.getName());
+        final Logged log = new Logged();
 
         try
         {
@@ -1452,39 +1430,35 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
             assertTrue(place >= 0, "precondition: the window's page " + title + " is not in the page list");
 
             Reflect.set(MarklinControlStation.class, model, "layoutDB",
-                new org.traincontrol.base.RemoteDeviceCollection<org.traincontrol.base.LayoutDiagram, String>()
+                new RemoteDeviceCollection<LayoutDiagram, String>()
             {
                 @Override
-                public synchronized org.traincontrol.base.LayoutDiagram getByName(String name)
+                public synchronized LayoutDiagram getByName(String name)
                 {
-                    return gone.get() ? null : ((org.traincontrol.base.RemoteDeviceCollection<org.traincontrol.base.LayoutDiagram, String>)
-                        store).getByName(name);
+                    return gone.get() ? null : store.getByName(name);
                 }
 
                 @Override
                 public synchronized List<String> getItemNames()
                 {
-                    return ((org.traincontrol.base.RemoteDeviceCollection<org.traincontrol.base.LayoutDiagram, String>) store)
-                        .getItemNames();
+                    return store.getItemNames();
                 }
             });
-            log.addHandler(tap);
-            support.FaultWatch.take();
+            FaultWatch.take();
             gone.set(true);
-            SwingUtilities.invokeAndWait(() -> window.goToLayoutPage(place));
+            Components.run(() -> window.goToLayoutPage(place));
             Components.settle();
 
-            List<String> thrown = support.FaultWatch.take();
+            List<String> thrown = FaultWatch.take();
             assertTrue(thrown.isEmpty(), "the event thread threw on a page that was gone: " + thrown);
-            assertTrue(logged.contains(I18n.f("layout.ui.logPopupLayoutPageNotExist", place + 1)), "the log did not"
-                + " say the page was gone: " + logged);
+            assertTrue(log.lines().contains(I18n.f("layout.ui.logPopupLayoutPageNotExist", place + 1)), "the log did not"
+                + " say the page was gone: " + log.lines());
             assertEquals(window.getLayoutTitle(), title, "the window did not stay on its page");
         }
         finally
         {
-            log.removeHandler(tap);
+            log.close();
             Reflect.set(MarklinControlStation.class, model, "layoutDB", store);
-            closeAll(Arrays.asList(window));
         }
     }
 
@@ -1499,28 +1473,17 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     {
         final LayoutPopupWindow window = PageWindow.open(ui);
 
-        try
-        {
-            final Object grid = gridOf(window);
+        final LayoutGrid grid = window.grid();
 
-            editedElsewhere(square -> square.replaceFirst("( \\.typ=gerade)(\\r?\\n)", "$1$2 .drehung=1$2"),
-                train -> editingComplete(), train ->
-                {
-                    assertNotSame(gridOf(window), grid, "the page window kept its drawing of " + PAGE + " after a"
-                        + " square on it was turned");
+        editedElsewhere(square -> square.replaceFirst("( \\.typ=gerade)(\\r?\\n)", "$1$2 .drehung=1$2"),
+            train -> editingComplete(), train ->
+            {
+                assertNotSame(window.grid(), grid, "the page window kept its drawing of " + PAGE + " after a"
+                    + " square on it was turned");
 
-                    final LayoutLabel turned = Components.onTheEventThread(() -> Components.find(window,
-                        LayoutLabel.class, each -> each.getComponent() != null && each.getComponent().getX() == 4
-                        && each.getComponent().getY() == 1));
-
-                    assertEquals(turned.getComponent().getOrientation(), 1, "the page window does not draw the square"
-                        + " turned");
-                }, train -> { });
-        }
-        finally
-        {
-            SwingUtilities.invokeAndWait(window::dispose);
-        }
+                assertEquals(squareAt(window, 4, 1).getComponent().getOrientation(), 1, "the page window does not"
+                    + " draw the square turned");
+            }, train -> { });
     }
 
     /**
@@ -1544,35 +1507,34 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
 
         assertNotNull(station, "precondition: " + PAGE + " has no named station with no train at it");
 
-        final TileKey renamed = station;
-        final String name = now.getStore().getPointName(renamed);
+        final String name = now.getStore().getPointName(station);
         final LayoutPopupWindow window = PageWindow.open(ui);
 
         try
         {
-            final Object grid = gridOf(window);
+            final LayoutGrid grid = window.grid();
 
-            SwingUtilities.invokeAndWait(() ->
-            {
-                now.stations().setPointName(renamed, name + " renamed");
-                ui.autonomySetupChanged();
-            });
+            renameTheStation(now, station, name + " renamed");
 
-            assertTrue(Components.waitFor(() -> gridOf(window) != grid, 20000), "the page window kept its captions"
+            assertTrue(Components.waitFor(() -> window.grid() != grid, 20000), "the page window kept its captions"
                 + " after the station " + name + " on " + PAGE + " was renamed");
         }
         finally
         {
-            SwingUtilities.invokeAndWait(() ->
-            {
-                now.stations().setPointName(renamed, name);
-                ui.autonomySetupChanged();
-            });
+            renameTheStation(now, station, name);
 
             Settle.theDiagram(ui);
-
-            SwingUtilities.invokeAndWait(window::dispose);
         }
+    }
+
+    /** Renames a station in the setup, and tells the window as the editor does. */
+    private static void renameTheStation(AutonomySession setup, TileKey station, String name)
+    {
+        Components.run(() ->
+        {
+            setup.stations().setPointName(station, name);
+            ui.autonomySetupChanged();
+        });
     }
 
     /**
@@ -1585,12 +1547,10 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     @Test(timeOut = 180000)
     public void testAPageWindowKeepsItsAddressesThroughAReadAgain() throws Exception
     {
-        final javax.swing.JCheckBoxMenuItem tick = MainWindow.part(ui, "menuItemShowLayoutAddresses");
-        final boolean was = tick.isSelected();
+        final boolean was = addressesAreAsked();
         final Locomotive train = model.getLocByName(model.getLocList().get(0));
 
-        Components.select((JComboBox<?>) MainWindow.part(ui, "LayoutList"), "2 - Bottom");
-        Settle.theDiagram(ui);
+        MainWindow.showPage(ui, "2 - Bottom");
 
         final LayoutPopupWindow window = PageWindow.open(ui);
 
@@ -1600,7 +1560,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         {
             for (boolean on : new boolean[] {true, false})
             {
-                if (tick.isSelected() != on) SwingUtilities.invokeAndWait(tick::doClick);
+                askForAddresses(on);
 
                 assertTrue(Components.waitFor(() -> showsAddresses(window) == on, 20000), "precondition: the window"
                     + " of 2 - Bottom does not follow Show Addresses " + (on ? "ticked" : "unticked"));
@@ -1618,9 +1578,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         }
         finally
         {
-            if (tick.isSelected() != was) SwingUtilities.invokeAndWait(tick::doClick);
-
-            SwingUtilities.invokeAndWait(window::dispose);
+            askForAddresses(was);
         }
     }
 
@@ -1633,45 +1591,53 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     /** Renames a page through Layouts &gt; Rename's own door, past its prompt, and waits for the pages read again. */
     private static void renamePage(String from, String to) throws Exception
     {
-        Components.select((JComboBox<?>) MainWindow.part(ui, "LayoutList"), from);
-        Settle.theDiagram(ui);
+        throughThePagesMenu(from, () -> model.getLayoutList().contains(to), "renamed " + to,
+            "duplicateOrRenameCurrentLayout", to, true, false, false, null);
+    }
 
-        final Object actions = Reflect.get(TrainControlUI.class, ui, "layoutFileActions");
-        final java.lang.reflect.Method rename = Reflect.method(actions.getClass(), "duplicateOrRenameCurrentLayout",
-            String.class, boolean.class, boolean.class, boolean.class,
-            org.traincontrol.gui.layout.DiagramEditing.class);
-        final java.util.concurrent.atomic.AtomicInteger underWay = (java.util.concurrent.atomic.AtomicInteger)
-            Reflect.get(TrainControlUI.class, ui, "refreshesUnderWay");
+    /** Shows a page, runs a door of the Layouts menu on it, its questions agreed to, and waits for the pages read again. */
+    private static void throughThePagesMenu(String page, BooleanSupplier done, String outcome, String door, Object... args)
+        throws Exception
+    {
+        MainWindow.showPage(ui, page);
+
+        final Object actions = MainWindow.part(ui, "layoutFileActions");
 
         try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
         {
-            Components.run(() -> rename.invoke(actions, to, true, false, false, null));
+            Components.run(() -> Reflect.call(actions.getClass(), actions, door, args));
 
-            assertTrue(Components.waitFor(() -> model.getLayoutList().contains(to) && underWay.get() == 0, 30000),
-                "precondition: " + from + " was not renamed " + to + "; asked: " + answering.asked());
+            assertTrue(Components.waitFor(() -> done.getAsBoolean() && noPagesAreBeingRead(), 30000),
+                "precondition: " + page + " was not " + outcome + "; asked: " + answering.asked());
         }
 
         Settle.theDiagram(ui);
+
         Components.settle();
+    }
+
+    private static boolean noPagesAreBeingRead()
+    {
+        return MainWindow.<AtomicInteger>part(ui, "refreshesUnderWay").get() == 0;
     }
 
     /** Presses the Layout tab's All button and waits for every page's window, which must open in the list's order. */
     private static List<LayoutPopupWindow> popUpAll() throws Exception
     {
-        final List<LayoutPopupWindow> opened = java.util.Collections.synchronizedList(new ArrayList<>());
-        final java.awt.event.AWTEventListener listener = event ->
+        final List<LayoutPopupWindow> opened = Collections.synchronizedList(new ArrayList<>());
+        final AWTEventListener listener = event ->
         {
-            if (event.getID() == java.awt.event.WindowEvent.WINDOW_OPENED && event.getSource() instanceof LayoutPopupWindow)
+            if (event.getID() == WindowEvent.WINDOW_OPENED && event.getSource() instanceof LayoutPopupWindow)
             {
                 opened.add((LayoutPopupWindow) event.getSource());
             }
         };
 
-        java.awt.Toolkit.getDefaultToolkit().addAWTEventListener(listener, java.awt.AWTEvent.WINDOW_EVENT_MASK);
+        Toolkit.getDefaultToolkit().addAWTEventListener(listener, AWTEvent.WINDOW_EVENT_MASK);
 
         try
         {
-            Components.press(Components.named(ui, "popUpAllButton", javax.swing.JButton.class));
+            Components.press(Components.named(ui, "popUpAllButton", JButton.class));
 
             assertTrue(Components.waitFor(() -> opened.size() == model.getLayoutList().size(), 30000), "Pop Up All"
                 + " opened " + opened.size() + " windows for " + model.getLayoutList());
@@ -1680,7 +1646,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         }
         finally
         {
-            java.awt.Toolkit.getDefaultToolkit().removeAWTEventListener(listener);
+            Toolkit.getDefaultToolkit().removeAWTEventListener(listener);
         }
 
         final List<String> titles = new ArrayList<>();
@@ -1692,16 +1658,11 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         return new ArrayList<>(opened);
     }
 
-    private static void closeAll(List<LayoutPopupWindow> windows) throws Exception
+    private static Map<LayoutPopupWindow, LayoutGrid> gridsOf(List<LayoutPopupWindow> windows)
     {
-        for (LayoutPopupWindow window : windows) SwingUtilities.invokeAndWait(window::dispose);
-    }
+        final Map<LayoutPopupWindow, LayoutGrid> grids = new HashMap<>();
 
-    private static Map<LayoutPopupWindow, Object> gridsOf(List<LayoutPopupWindow> windows)
-    {
-        final Map<LayoutPopupWindow, Object> grids = new HashMap<>();
-
-        for (LayoutPopupWindow window : windows) grids.put(window, gridOf(window));
+        for (LayoutPopupWindow window : windows) grids.put(window, window.grid());
 
         return grids;
     }
@@ -1709,38 +1670,21 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     /** The track editor's Save or Cancel: its hand-over reads every page again, waited out with the diagram. */
     private static void editingComplete() throws Exception
     {
-        final AtomicInteger underWay = (AtomicInteger) Reflect.get(TrainControlUI.class, ui, "refreshesUnderWay");
+        Components.run(ui::layoutEditingCompleteFromTheEditor);
 
-        SwingUtilities.invokeAndWait(ui::layoutEditingCompleteFromTheEditor);
-
-        assertTrue(Components.waitFor(() -> underWay.get() == 0, 30000), "the pages were not read again");
+        assertTrue(Components.waitFor(testTheDiagramIsKeptForWhatItDoesNotShow::noPagesAreBeingRead, 30000),
+            "the pages were not read again");
 
         Settle.theDiagram(ui);
         Components.settle();
     }
 
-    /** Moves a page through Move Page's own door and waits for the pages read again. */
+    /** Moves a page through Layouts &gt; Move's own door, and waits for the pages read again. */
     private static void movePage(String page, int by) throws Exception
     {
-        Components.select((JComboBox<?>) MainWindow.part(ui, "LayoutList"), page);
-        Settle.theDiagram(ui);
-
-        final Object actions = Reflect.get(TrainControlUI.class, ui, "layoutFileActions");
-        final java.lang.reflect.Method move = Reflect.method(actions.getClass(), "movePage", int.class,
-            org.traincontrol.gui.layout.DiagramEditing.class);
-        final AtomicInteger underWay = (AtomicInteger) Reflect.get(TrainControlUI.class, ui, "refreshesUnderWay");
         final List<String> before = new ArrayList<>(model.getLayoutList());
 
-        try (Answering answering = Answering.start(message -> Answering.pressAt(0)))
-        {
-            Components.run(() -> move.invoke(actions, by, null));
-
-            assertTrue(Components.waitFor(() -> !model.getLayoutList().equals(before) && underWay.get() == 0, 30000),
-                "precondition: " + page + " did not move; asked: " + answering.asked());
-        }
-
-        Settle.theDiagram(ui);
-        Components.settle();
+        throughThePagesMenu(page, () -> !model.getLayoutList().equals(before), "moved", "movePage", by, null);
     }
 
     /** Whether the model's page has a square that shows its address when Show Addresses is ticked. */
@@ -1751,7 +1695,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
 
     private static boolean showsAddresses(LayoutPopupWindow window)
     {
-        return !Components.all(window, org.traincontrol.gui.layout.AddressLabel.class, null).isEmpty();
+        return !Components.all(window, AddressLabel.class, null).isEmpty();
     }
 
     /** The arrows in a window that lead to this page. */
@@ -1765,25 +1709,35 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     private static LayoutPopupWindow aKeptWindow() throws Exception
     {
         final LayoutPopupWindow window = PageWindow.open(ui);
-        final Object grid = gridOf(window);
+        final LayoutGrid grid = window.grid();
 
         editingComplete();
 
-        assertSame(gridOf(window), grid, "precondition: the hand-over drew the page window again");
+        assertSame(window.grid(), grid, "precondition: the hand-over drew the page window again");
 
         return window;
     }
 
     /** The label a page window draws where a square of its page is. */
-    private static LayoutLabel squareIn(LayoutPopupWindow window, LayoutDiagramComponent square) throws Exception
+    private static LayoutLabel squareIn(LayoutPopupWindow window, LayoutDiagramComponent square)
     {
-        final LayoutLabel found = Components.onTheEventThread(() -> Components.find(window, LayoutLabel.class, each ->
-            each.getComponent() != null && each.getComponent().getX() == square.getX()
-            && each.getComponent().getY() == square.getY()));
+        final LayoutLabel found = squareAt(window, square.getX(), square.getY());
 
         assertNotNull(found, "precondition: the page window draws nothing where " + square + " is");
 
         return found;
+    }
+
+    /** What a panel or window draws on this square of its page, or null. */
+    private static LayoutLabel squareAt(Container in, int x, int y)
+    {
+        return squareWhere(in, c -> c.getX() == x && c.getY() == y);
+    }
+
+    /** The first square drawn there whose component passes, or null. */
+    private static LayoutLabel squareWhere(Container in, Predicate<LayoutDiagramComponent> which)
+    {
+        return Components.find(in, LayoutLabel.class, each -> each.getComponent() != null && which.test(each.getComponent()));
     }
 
     /**
@@ -1799,7 +1753,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     {
         final LayoutDiagramComponent square = aRouteSquareWhere(route -> route.getRoute().size() > 1 && !route.isLocked());
         final String name = square.getRoute().getName();
-        final List<org.traincontrol.base.RouteCommand> commands = new ArrayList<>(square.getRoute().getRoute());
+        final List<RouteCommand> commands = new ArrayList<>(square.getRoute().getRoute());
         final Locomotive loc = model.getLocomotives().get(0);
         final int whole = commandsOnAClick(labelOf(square));
 
@@ -1810,9 +1764,9 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
                 final Object page = model.getLayout(PAGE);
 
                 if (door.startsWith("clearing")) ui.clearLocIcon(loc);
-                else support.SettingsWindow.resetTheFunctions(ui, loc);
+                else SettingsWindow.resetTheFunctions(ui, loc);
 
-                try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.syncFailedCloseButton"))))
+                try (Answering closed = closingTheSyncsFailure())
                 {
                     assertTrue(Components.waitFor(() -> model.getLayout(PAGE) != page, 30000), "precondition: the sync"
                         + " after " + door + " did not read the pages again");
@@ -1841,7 +1795,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         finally
         {
             restoreTheRoute(name, commands);
-            support.SettingsWindow.closeIfOpen();
+            SettingsWindow.closeIfOpen();
             rebuildThePage();
         }
     }
@@ -1856,21 +1810,21 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     @Test(timeOut = 180000)
     public void testARouteDoorWhoseSyncReadThePagesAgainDrawsTheDiagramOnce() throws Exception
     {
-        final JPanel inner = (JPanel) MainWindow.part(ui, "InnerLayoutPanel");
+        final JPanel inner = MainWindow.part(ui, "InnerLayoutPanel");
         final AtomicInteger drawn = new AtomicInteger();
-        final java.awt.event.ContainerListener counting = new java.awt.event.ContainerAdapter()
+        final ContainerListener counting = new ContainerAdapter()
         {
             @Override
-            public void componentAdded(java.awt.event.ContainerEvent e)
+            public void componentAdded(ContainerEvent e)
             {
                 drawn.incrementAndGet();
             }
         };
         final Object page = model.getLayout(PAGE);
 
-        SwingUtilities.invokeAndWait(() -> inner.addContainerListener(counting));
+        Components.run(() -> inner.addContainerListener(counting));
 
-        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.syncFailedCloseButton"))))
+        try (Answering closed = closingTheSyncsFailure())
         {
             rebuildThePage();
             final int once = drawn.getAndSet(0);
@@ -1878,7 +1832,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
             // What a route door does off the event thread: its sync, then its redraw from the page shown before
             Thread door = new Thread(() ->
             {
-                org.traincontrol.base.LayoutDiagram before = ui.shownDiagram();
+                LayoutDiagram before = ui.shownDiagram();
                 ui.syncAfterAnEdit();
                 ui.redrawRouteSquaresOrRebuild(before);
             });
@@ -1895,7 +1849,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         }
         finally
         {
-            SwingUtilities.invokeAndWait(() -> inner.removeContainerListener(counting));
+            Components.run(() -> inner.removeContainerListener(counting));
             rebuildThePage();
         }
     }
@@ -1912,14 +1866,14 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     {
         final LayoutDiagramComponent square = aRouteSquareWhere(route -> route.getRoute().size() > 1 && !route.isLocked());
         final String name = square.getRoute().getName();
-        final List<org.traincontrol.base.RouteCommand> commands = new ArrayList<>(square.getRoute().getRoute());
+        final List<RouteCommand> commands = new ArrayList<>(square.getRoute().getRoute());
         final Object page = model.getLayout(PAGE);
 
-        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.syncFailedCloseButton"))))
+        try (Answering closed = closingTheSyncsFailure())
         {
             rebuildThePage();
             final int whole = commandsOnAClick(labelOf(squareNow(square)));
-            final org.traincontrol.base.LayoutDiagram before = ui.shownDiagram();
+            final LayoutDiagram before = ui.shownDiagram();
 
             // Locomotive Settings' function reset runs its owed sync on its own thread, which reads the pages again
             Thread other = new Thread(ui::syncAndFollow);
@@ -1961,22 +1915,22 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     {
         final LayoutDiagramComponent square = aRouteSquareWhere(route -> route.getRoute().size() > 1 && !route.isLocked());
         final String name = square.getRoute().getName();
-        final List<org.traincontrol.base.RouteCommand> commands = new ArrayList<>(square.getRoute().getRoute());
+        final List<RouteCommand> commands = new ArrayList<>(square.getRoute().getRoute());
         final Object page = model.getLayout(PAGE);
         final Locomotive loc = model.getLocomotives().get(0);
         final String icon = loc.getLocalImageURL();
 
-        try (Answering answering = Answering.start(message -> Answering.press(I18n.t("ui.syncFailedCloseButton"))))
+        try (Answering closed = closingTheSyncsFailure())
         {
             rebuildThePage();
-            final org.traincontrol.base.LayoutDiagram before = ui.shownDiagram();
+            final LayoutDiagram before = ui.shownDiagram();
 
             // Clear Local Locomotive Icon: its owed sync and its follow run on the event thread
             ui.clearLocIcon(loc);
             assertTrue(Components.waitFor(() -> model.getLayout(PAGE) != page, 60000), "precondition: the sync did not"
                 + " read the pages again");
             // Its follow comes after the sync, whose spinner lets the event thread run meanwhile
-            final AtomicBoolean syncing = (AtomicBoolean) Reflect.get(TrainControlUI.class, ui, "syncInFlight");
+            final AtomicBoolean syncing = MainWindow.part(ui, "syncInFlight");
             assertTrue(Components.waitFor(() -> !syncing.get(), 60000), "precondition: the sync did not end");
             Components.settle();
             Settle.theDiagram(ui);
@@ -1996,37 +1950,41 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         }
     }
 
-    /** Route `name` without its last command, a write the station does not carry, then a redraw from `before`. */
-    private static void shortenAndRedrawFrom(org.traincontrol.base.LayoutDiagram before, String name,
-        List<org.traincontrol.base.RouteCommand> commands) throws Exception
+    /** Closes what a sync says once it has read the pages: the stand-in station has no routes. */
+    private static Answering closingTheSyncsFailure()
     {
-        final Route now = model.getRoute(name);
-        assertTrue(model.editRoute(name, name, new ArrayList<>(commands.subList(0, commands.size() - 1)), now.getS88(),
-            now.getTriggerType(), now.isEnabled(), now.getConditions()), "precondition: " + name + " was not edited");
-        SwingUtilities.invokeAndWait(() -> ui.redrawRouteSquaresOrRebuild(before));
+        return Answering.start(message -> Answering.press(I18n.t("ui.syncFailedCloseButton")));
+    }
+
+    /** Route `name` without its last command, a write the station does not carry, then a redraw from `before`. */
+    private static void shortenAndRedrawFrom(LayoutDiagram before, String name,
+        List<RouteCommand> commands) throws Exception
+    {
+        assertTrue(edit(name, shortened(commands), model.getRoute(name).isEnabled()), "precondition: " + name
+            + " was not edited");
+        Components.run(() -> ui.redrawRouteSquaresOrRebuild(before));
         Components.settle();
         Settle.theDiagram(ui);
     }
 
     /** Route `name` with `commands` again, if it is still there. */
-    private static void restoreTheRoute(String name, List<org.traincontrol.base.RouteCommand> commands)
+    private static void restoreTheRoute(String name, List<RouteCommand> commands)
     {
         final Route now = model.getRoute(name);
-        if (now != null) model.editRoute(name, name, commands, now.getS88(), now.getTriggerType(), now.isEnabled(),
-            now.getConditions());
+        if (now != null) edit(name, commands, now.isEnabled());
     }
 
     /** How many accessory commands a click on a square sends, the power question answered Proceed. */
     private static int commandsOnAClick(LayoutLabel square) throws Exception
     {
-        final support.WireRecorder wire = support.WireRecorder.open();
+        final WireRecorder wire = WireRecorder.open();
 
         try (Answering answering = Answering.start(message -> Answering.press(I18n.t("layout.ui.optionProceed"))))
         {
             final int mark = wire.mark();
             final long[] heard = {System.currentTimeMillis(), -1};
 
-            support.Mouse.click(square);
+            Mouse.click(square);
 
             // Done once no accessory command has come for two seconds: a route sends its commands a beat apart
             Components.waitFor(() ->
@@ -2051,11 +2009,11 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     }
 
     /** The page windows showing that were not open when `before` was taken. */
-    private static List<LayoutPopupWindow> openedSince(java.util.Set<java.awt.Window> before)
+    private static List<LayoutPopupWindow> openedSince(Set<Window> before)
     {
         final List<LayoutPopupWindow> opened = new ArrayList<>();
 
-        for (java.awt.Window window : java.awt.Window.getWindows())
+        for (Window window : Window.getWindows())
         {
             if (window instanceof LayoutPopupWindow && window.isShowing() && !before.contains(window))
             {
@@ -2066,23 +2024,15 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         return opened;
     }
 
-    private static Object gridOf(LayoutPopupWindow window)
+    /** One of the window's tile sizes, under which a page window is remembered. */
+    private static int aTileSize()
     {
-        try
-        {
-            return Reflect.get(LayoutPopupWindow.class, window, "grid");
-        }
-        catch (ReflectiveOperationException e)
-        {
-            throw new IllegalStateException(e);
-        }
+        return MainWindow.<Map<String, Integer>>part(ui, "layoutSizes").values().iterator().next();
     }
 
-    /** One of the window's tile sizes, under which a page window is remembered. */
-    @SuppressWarnings("unchecked")
-    private static int aTileSize() throws Exception
+    private static Set<Window> windowsNow()
     {
-        return ((Map<String, Integer>) Reflect.get(TrainControlUI.class, ui, "layoutSizes")).values().iterator().next();
+        return new HashSet<>(Arrays.asList(Window.getWindows()));
     }
 
     /** The diagram on screen and the cached pages, to say afterwards that a door kept them. */
@@ -2099,9 +2049,9 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
 
         void assertKept(String door) throws Exception
         {
-            assertSame(Components.onTheEventThread(() -> shownPage()), shown, door + " drew the diagram afresh");
+            assertSame(Rendered.shownPage(ui), shown, door + " drew the diagram afresh");
 
-            Map<String, JPanel> now = Components.onTheEventThread(() -> new HashMap<>(((Map<String, JPanel>) Reflect.get(TrainControlUI.class, ui, "layoutCache"))));
+            Map<String, JPanel> now = Rendered.cachedPages(ui);
 
             for (Map.Entry<String, JPanel> page : cached.entrySet())
             {
@@ -2113,16 +2063,14 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     /** The diagram shown and every page cached, after another page has been drawn so there is one to keep. */
     private static Kept keptNow() throws Exception
     {
-        Components.select((JComboBox<?>) MainWindow.part(ui, "LayoutList"), "2 - Bottom");
-        Settle.theDiagram(ui);
-        Components.select((JComboBox<?>) MainWindow.part(ui, "LayoutList"), PAGE);
-        Settle.theDiagram(ui);
+        MainWindow.showPage(ui, "2 - Bottom");
+        MainWindow.showPage(ui, PAGE);
 
-        Map<String, JPanel> cached = Components.onTheEventThread(() -> new HashMap<>(((Map<String, JPanel>) Reflect.get(TrainControlUI.class, ui, "layoutCache"))));
+        Map<String, JPanel> cached = Rendered.cachedPages(ui);
 
         assertTrue(cached.size() > 1, "precondition: no other page is cached: " + cached.keySet());
 
-        return new Kept(Components.onTheEventThread(() -> shownPage()), cached);
+        return new Kept(Rendered.shownPage(ui), cached);
     }
 
     /** A route square on the page shown whose route the database has. */
@@ -2132,43 +2080,29 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     }
 
     /** A route square on the page shown whose route the database has and passes `which`. */
-    private static LayoutDiagramComponent aRouteSquareWhere(java.util.function.Predicate<MarklinRoute> which)
+    private static LayoutDiagramComponent aRouteSquareWhere(Predicate<MarklinRoute> which)
         throws Exception
     {
-        LayoutDiagramComponent found = Components.onTheEventThread(() ->
-        {
-            for (LayoutLabel square : Components.all(shownPage(), LayoutLabel.class, each -> each.getComponent() != null
-                && each.getComponent().isRoute() && each.getComponent().getRoute() instanceof MarklinRoute
-                && which.test((MarklinRoute) each.getComponent().getRoute())))
-            {
-                return square.getComponent();
-            }
-
-            return null;
-        });
+        LayoutLabel found = squareWhere(Rendered.shownPage(ui), c -> c.isRoute() && c.getRoute() instanceof MarklinRoute
+            && which.test((MarklinRoute) c.getRoute()));
 
         assertNotNull(found, "precondition: no route square on " + PAGE + " has its route, one that will do");
 
-        return found;
+        return found.getComponent();
     }
 
     /** The label drawing this component on the page shown, or null. */
-    private static LayoutLabel labelOf(LayoutDiagramComponent c) throws Exception
+    private static LayoutLabel labelOf(LayoutDiagramComponent c)
     {
-        return Components.onTheEventThread(() ->
-            Components.find(shownPage(), LayoutLabel.class, each -> each.getComponent() == c));
+        return squareWhere(Rendered.shownPage(ui), each -> each == c);
     }
 
     /** The component drawn now where this one was. */
-    private static LayoutDiagramComponent squareNow(LayoutDiagramComponent was) throws Exception
+    private static LayoutDiagramComponent squareNow(LayoutDiagramComponent was)
     {
-        return Components.onTheEventThread(() ->
-        {
-            LayoutLabel now = Components.find(shownPage(), LayoutLabel.class, each -> each.getComponent() != null
-                && each.getComponent().getX() == was.getX() && each.getComponent().getY() == was.getY());
+        LayoutLabel now = squareAt(Rendered.shownPage(ui), was.getX(), was.getY());
 
-            return now == null ? null : now.getComponent();
-        });
+        return now == null ? null : now.getComponent();
     }
 
     private static String tipOf(LayoutDiagramComponent c) throws Exception
@@ -2202,10 +2136,10 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     }
 
     /** As {@link #outAndBackElsewhere(Check, Check, Check)}, the plain track at 0x104 made what `edit` makes of it. */
-    private static void editedElsewhere(java.util.function.UnaryOperator<String> edit, Check door, Check out,
+    private static void editedElsewhere(UnaryOperator<String> edit, Check door, Check out,
         Check back) throws Exception
     {
-        final Path file = sandbox.getFolder().toPath().resolve("config/gleisbilder/" + PAGE + ".cs2");
+        final Path file = railway.sandbox.getFolder().toPath().resolve("config/gleisbilder/" + PAGE + ".cs2");
         final byte[] asItWas = Files.readAllBytes(file);
         final String text = new String(asItWas, StandardCharsets.UTF_8);
         final String eol = text.contains("\r\n") ? "\r\n" : "\n";
@@ -2233,38 +2167,16 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         back.check(train);
     }
 
-    /** The page shown, for a wait that cannot throw. */
-    private static Container shownPageNow()
-    {
-        try
-        {
-            return Components.onTheEventThread(() -> shownPage());
-        }
-        catch (Exception e)
-        {
-            throw new IllegalStateException(e);
-        }
-    }
-
     /** Whether the page shown draws something on this square. */
-    private static boolean drawsTheSquare(int x, int y) throws Exception
+    private static boolean drawsTheSquare(int x, int y)
     {
-        return drawsTheSquare(shownPage(), x, y);
+        return drawsTheSquare(Rendered.shownPage(ui), x, y);
     }
 
     /** Whether a panel or window draws something on this square of its page. */
     private static boolean drawsTheSquare(Container in, int x, int y)
     {
-        try
-        {
-            return Components.onTheEventThread(() ->
-                Components.find(in, LayoutLabel.class, each -> each.getComponent() != null
-                && each.getComponent().getX() == x && each.getComponent().getY() == y) != null);
-        }
-        catch (Exception e)
-        {
-            throw new IllegalStateException(e);
-        }
+        return squareAt(in, x, y) != null;
     }
 
     /** Disarms a route made here, which writes it anew, and waits for the diagram it draws. */
@@ -2287,8 +2199,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         {
             now.setLocked(wasLocked);
 
-            if (now.isEnabled() != wasEnabled) model.editRoute(now.getName(), now.getName(), now.getRoute(),
-                now.getS88(), now.getTriggerType(), wasEnabled, now.getConditions());
+            if (now.isEnabled() != wasEnabled) edit(name, now.getRoute(), wasEnabled);
         }
 
         rebuildThePage();
@@ -2296,9 +2207,9 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
 
     /** The labels a route redraws when it runs. */
     @SuppressWarnings("unchecked")
-    private static java.util.Set<LayoutLabel> tilesOf(MarklinRoute route) throws Exception
+    private static Set<LayoutLabel> tilesOf(MarklinRoute route) throws Exception
     {
-        return (java.util.Set<LayoutLabel>) Reflect.get(MarklinRoute.class, route, "tiles");
+        return (Set<LayoutLabel>) Reflect.get(MarklinRoute.class, route, "tiles");
     }
 
     /**
@@ -2340,17 +2251,17 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     @Test(timeOut = 180000)
     public void testPagesReadAgainUnchangedKeepTheSetup() throws Exception
     {
-        final Object before = Components.onTheEventThread(() -> ui.getAutonomySession());
-        final String active = Components.onTheEventThread(() -> ui.getActiveDiagramConfiguration());
+        final Object before = Components.onTheEventThread(ui::getAutonomySession);
+        final String active = Components.onTheEventThread(ui::getActiveDiagramConfiguration);
 
         syncTheLocomotive(model.getLocByName(model.getLocList().get(0)));
 
         Components.settle();
 
-        assertSame(Components.onTheEventThread(() -> ui.getAutonomySession()), before, "a Sync that read the pages"
+        assertSame(Components.onTheEventThread(ui::getAutonomySession), before, "a Sync that read the pages"
             + " again unchanged replaced the autonomy setup");
 
-        assertEquals(Components.onTheEventThread(() -> ui.getActiveDiagramConfiguration()), active,
+        assertEquals(Components.onTheEventThread(ui::getActiveDiagramConfiguration), active,
             "a Sync that read the pages again unchanged changed the configuration loaded");
     }
 
@@ -2364,7 +2275,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     @Test(timeOut = 240000)
     public void testALocomotiveSyncDuringARunLeavesTheRunAlone() throws Exception
     {
-        duringARun(train -> syncTheLocomotive(train), false);
+        duringARun(testTheDiagramIsKeptForWhatItDoesNotShow::syncTheLocomotive, false);
     }
 
     /**
@@ -2376,7 +2287,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     @Test(timeOut = 240000)
     public void testAFollowARunHeldBackWaitsForAnEditor() throws Exception
     {
-        duringARun(train -> syncTheLocomotive(train), true);
+        duringARun(testTheDiagramIsKeptForWhatItDoesNotShow::syncTheLocomotive, true);
     }
 
     /**
@@ -2406,8 +2317,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
                     "precondition: disarming did not write the route anew");
 
                 // The write comes before the sync it owes; the edit drawn says that sync and its redraw have run
-                assertTrue(Components.waitFor(() -> shownPageNow() != null && !drawsTheSquare(shownPageNow(), 4, 1),
-                    60000),
+                assertTrue(Components.waitFor(() -> Rendered.shownPage(ui) != null && !drawsTheSquare(4, 1), 60000),
                     "precondition: the sync after disarming did not read the page edited elsewhere");
 
                 Settle.theDiagram(ui);
@@ -2426,10 +2336,9 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
      */
     private static void duringARun(Check door, boolean anEditor) throws Exception
     {
-        final String active = Components.onTheEventThread(() -> ui.getActiveDiagramConfiguration());
-        final Object before = Components.onTheEventThread(() -> ui.getAutonomySession());
-        final org.traincontrol.automation.Layout railway = model.getAutoLayout();
-        final java.lang.reflect.Field running = Reflect.field(org.traincontrol.automation.Layout.class, "running");
+        final String active = Components.onTheEventThread(ui::getActiveDiagramConfiguration);
+        final Object before = Components.onTheEventThread(ui::getAutonomySession);
+        final Layout running = model.getAutoLayout();
         final String stops = I18n.t("autolayout.ui.confirmReloadJsonStopsRunningLocomotives");
 
         assertNotNull(active, "precondition: no configuration is loaded");
@@ -2438,7 +2347,7 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
         {
             outAndBackElsewhere(train ->
             {
-                running.setBoolean(railway, true);
+                Reflect.set(Layout.class, running, "running", true);
 
                 door.check(train);
             }, train ->
@@ -2448,15 +2357,15 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
                 assertFalse(answering.asked().contains(stops), "a door during a run asked to stop the trains: "
                     + answering.asked());
 
-                assertEquals(Components.onTheEventThread(() -> ui.getActiveDiagramConfiguration()), active,
+                assertEquals(Components.onTheEventThread(ui::getActiveDiagramConfiguration), active,
                     "a door during a run unloaded the configuration running");
 
-                assertSame(Components.onTheEventThread(() -> ui.getAutonomySession()), before,
+                assertSame(Components.onTheEventThread(ui::getAutonomySession), before,
                     "a door during a run replaced the autonomy setup under the running railway");
 
-                running.setBoolean(railway, false);
+                Reflect.set(Layout.class, running, "running", false);
 
-                if (anEditor) Reflect.set(TrainControlUI.class, ui, "editorOnItsWay", true);
+                if (anEditor) MainWindow.set(ui, "editorOnItsWay", true);
 
                 // What the end of a run calls
                 ui.updateVisiblePoints();
@@ -2465,26 +2374,25 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
                 {
                     Components.settle();
 
-                    assertSame(Components.onTheEventThread(() -> ui.getAutonomySession()), before,
+                    assertSame(Components.onTheEventThread(ui::getAutonomySession), before,
                         "the follow the run held back reset the autonomy setup under an editor on its way");
 
                     // The editor does not come after all
-                    Reflect.set(TrainControlUI.class, ui, "editorOnItsWay", false);
+                    MainWindow.set(ui, "editorOnItsWay", false);
                     ui.editorGone();
                 }
 
                 assertTrue(Components.waitFor(testTheDiagramIsKeptForWhatItDoesNotShow::theSetupHoldsThePagesNow,
-                    20000), "once the run was over the"
-                    + " autonomy setup still described the pages from before the edit");
+                    20000), "once the run was over the autonomy setup still described the pages from before the edit");
 
-                assertEquals(Components.onTheEventThread(() -> ui.getActiveDiagramConfiguration()), active,
+                assertEquals(Components.onTheEventThread(ui::getActiveDiagramConfiguration), active,
                     "following the pages once the run was over unloaded the configuration");
             }, train -> { });
         }
         finally
         {
-            running.setBoolean(railway, false);
-            Reflect.set(TrainControlUI.class, ui, "editorOnItsWay", false);
+            Reflect.set(Layout.class, running, "running", false);
+            MainWindow.set(ui, "editorOnItsWay", false);
         }
     }
 
@@ -2504,26 +2412,13 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     /** Whether the autonomy setup's pages are the objects the model holds now. */
     private static boolean theSetupHoldsThePagesNow()
     {
-        try
+        return Components.onTheEventThread(() ->
         {
-            return Components.onTheEventThread(() ->
-            {
-                AutonomySession now = ui.getAutonomySession();
+            AutonomySession now = ui.getAutonomySession();
 
-                if (now == null || now.getPages().isEmpty()) return false;
-
-                for (org.traincontrol.base.LayoutDiagram page : now.getPages())
-                {
-                    if (page != model.getLayout(page.getName())) return false;
-                }
-
-                return true;
-            });
-        }
-        catch (Exception e)
-        {
-            throw new IllegalStateException(e);
-        }
+            return now != null && !now.getPages().isEmpty()
+                && now.getPages().stream().allMatch(page -> page == model.getLayout(page.getName()));
+        });
     }
 
     /** Sync in Locomotive Settings, waited out with the diagram it draws. */
@@ -2541,16 +2436,17 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     /** A named, captioned station of the page shown with one train standing at it. */
     private static TileKey aTrainStandingAlone() throws Exception
     {
-        final Component page = Components.onTheEventThread(() -> shownPage());
+        final Container page = Rendered.shownPage(ui);
 
         for (TileKey square : session.getGraph().getTiles().keySet())
         {
-            if (ui.stationCaptions().getAutonomyOccupantsForTile(square).size() != 1 || session.getStore().getPointName(square) == null)
+            if (ui.stationCaptions().getAutonomyOccupantsForTile(square).size() != 1
+                || session.getStore().getPointName(square) == null)
             {
                 continue;
             }
 
-            if (!captionIn((Container) page, square).trim().isEmpty()) return square;
+            if (!captionIn(page, square).trim().isEmpty()) return square;
         }
 
         throw new AssertionError("precondition: no train stands alone at a named, captioned station on " + PAGE);
@@ -2575,20 +2471,14 @@ public class testTheDiagramIsKeptForWhatItDoesNotShow
     /** Draws the page shown afresh and waits for it. */
     private static void rebuildThePage() throws Exception
     {
-        SwingUtilities.invokeAndWait(() -> ui.repaintLayout());
+        Components.run(ui::repaintLayout);
 
         Settle.theDiagram(ui);
     }
 
-    private static String cacheKey(String page) throws Exception
+    /** The drawing of a page kept in the page cache at the size shown, or null. */
+    private static JPanel cached(String page)
     {
-        return page + " " + ((JComboBox<?>) MainWindow.part(ui, "SizeList")).getSelectedItem();
-    }
-
-    private static Container shownPage() throws Exception
-    {
-        JPanel inner = (JPanel) MainWindow.part(ui, "InnerLayoutPanel");
-
-        return inner.getComponentCount() == 0 ? null : (Container) inner.getComponent(0);
+        return Rendered.cachedPages(ui).get(page + " " + MainWindow.<JComboBox<?>>part(ui, "SizeList").getSelectedItem());
     }
 }
