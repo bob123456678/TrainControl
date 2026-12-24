@@ -289,13 +289,11 @@ public final class DiagramTrainKeys
             }
         }
 
+        // An open menu would lie over the question (OB-734)
+        if (!dropping && ArrivalSidePrompt.wouldAsk(ui.getModel().getAutoLayout(), point, mayTurnHere(aimed),
+            onto.stations().unbarredArrivalSides(aimed))) ui.closeOpenMenu();
         // Where its tail is, asked BEFORE anything moves: a dismissed prompt refuses the placement and leaves the
         // train on the clipboard, unlike the other two nulls `forPlacement` answers.
-        boolean asksTheSide = !dropping && ArrivalSidePrompt.wouldAsk(
-            ui.getModel() == null ? null : ui.getModel().getAutoLayout(), point,
-            mayTurnHere(aimed), ui.getAutonomySession() == null
-                ? null : ui.getAutonomySession().stations().unbarredArrivalSides(aimed));
-        if (asksTheSide) ui.closeOpenMenu();
         this.tailAtTheLanding = ArrivalSidePrompt.forPlacement(
             ui.getModel() == null ? null : ui.getModel().getAutoLayout(), point,
             this.facingAtTheLanding == null ? null : this.facingAtTheLanding.name(),
@@ -304,7 +302,13 @@ public final class DiagramTrainKeys
             mayTurnHere(aimed) && !dropping, ui.dialogParent(),
             ui.getAutonomySession() == null ? null : ui.getAutonomySession().stations().unbarredArrivalSides(aimed));
 
-        if (asksTheSide && this.tailAtTheLanding == null) return true;
+        if (!dropping && this.tailAtTheLanding == null && ArrivalSidePrompt.wouldAsk(
+            ui.getModel() == null ? null : ui.getModel().getAutoLayout(), point,
+            mayTurnHere(aimed), ui.getAutonomySession() == null
+                ? null : ui.getAutonomySession().stations().unbarredArrivalSides(aimed)))
+        {
+            return true;
+        }
 
         // A second question, the way it points (Adam: "If pasting at a 'may reverse' square, ask what direction
         // the train should face."): both headings are reachable there.  Asked before the move.
