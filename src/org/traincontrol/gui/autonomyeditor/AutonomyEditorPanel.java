@@ -1416,7 +1416,9 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         stationWindowsFollow(tile);
 
         JPopupMenu menu = buildTileMenu(tile, component);
-        if (menu != null) MenuClosingClick.show(menu, invoker, x, y);
+        if (menu == null) return;
+        TooltipText.wrapTheTooltips(menu);
+        MenuClosingClick.show(menu, invoker, x, y);
     }
 
     /** A right-click on another square moves a window already open there (FR-111). */

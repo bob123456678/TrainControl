@@ -187,7 +187,7 @@ public final class RunControl
                 // Held until the rail to it is given back, not only until the head reaches it: a gap between two axles
                 // reads clear.
                 boolean reachedIt = reached != null && reached.contains(e.getEnd());
-                boolean released = trip != null && trip.releasedEarly.contains(e);
+                boolean released = trip != null && trip.isDoneWith(e, trip.releasedEarly);
 
                 if (!reachedIt || !released) return journey.getKey();
             }

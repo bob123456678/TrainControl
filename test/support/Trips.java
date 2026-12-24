@@ -1,9 +1,9 @@
 package support;
 
 import java.lang.reflect.Constructor;
+import java.util.Collections;
 import java.util.List;
 import java.util.Map;
-import java.util.Set;
 import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.Point;
@@ -11,7 +11,7 @@ import org.traincontrol.base.Locomotive;
 
 /**
  * A railway's record of a train's trip (`Trip`), for a claim that writes in it what a run would have, or asks how far it
- * is.  The edges are its own live sets; a train on no trip is given one that has set off.
+ * is.  The edges are its own live lists, one entry for each pass; a train on no trip is given one that has set off.
  */
 public final class Trips
 {
@@ -20,13 +20,13 @@ public final class Trips
     }
 
     /** The edges the train has finished with, tail and all. */
-    public static Set<Edge> cleared(Layout layout, Locomotive train)
+    public static List<Edge> cleared(Layout layout, Locomotive train)
     {
         return edges(layout, train, "cleared");
     }
 
     /** Of those, the edges it has given back already. */
-    public static Set<Edge> releasedEarly(Layout layout, Locomotive train)
+    public static List<Edge> releasedEarly(Layout layout, Locomotive train)
     {
         return edges(layout, train, "releasedEarly");
     }
@@ -89,17 +89,17 @@ public final class Trips
     }
 
     @SuppressWarnings("unchecked")
-    private static Set<Edge> edges(Layout layout, Locomotive train, String which)
+    private static List<Edge> edges(Layout layout, Locomotive train, String which)
     {
         try
         {
             if (!all(layout).containsKey(train))
             {
-                claim(layout, train, null, null);
+                claim(layout, train, Collections.emptyList(), null);
                 setOff(layout, train, null);
             }
 
-            return (Set<Edge>) Reflect.get(type(), all(layout).get(train), which);
+            return (List<Edge>) Reflect.get(type(), all(layout).get(train), which);
         }
         catch (ReflectiveOperationException e)
         {

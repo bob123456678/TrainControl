@@ -1519,6 +1519,145 @@ public class testAFailedDispatchSaysWhichKindItWas
     }
 
     /**
+     * A route that comes back to a station it passes, to end there, to end on another copy of its square, to go on or to
+     * drive its first lap again, keeps that station from every other train until it has passed it for the last time, and
+     * leaves its train at its end with the road it came by, on no other point, and no track held (OB-651).
+     *
+     * MUTATION: in `Journeys.executePathInternal`, give the point back early though the route comes back to it; in
+     * `Layout.unlockPath`, leave out `endsAt` from either mode, or ask `givenBackEarly.contains(e)` for `remove`.
+     */
+    @Test(dataProvider = "routesThatComeBack")
+    public void testARouteThatComesBackToAStationKeepsItTillItsLastPass(boolean atomic, int edge, int train, String ends,
+        int sensor) throws Exception
+    {
+        Two two = new Two("LO", sensor);
+        List<Edge> way = two.way(sensor + 3, 3);
+        boolean lap = ends.equals("lap");
+        String last = way.get(3).getEnd().getName(), end = ends.equals("there") ? "LO_TO" : lap ? "LO_TO_ON" : "LO_END";
+
+        if (!ends.equals("there") && !lap) two.layout.createPoint(end, true, model.newFeedback(sensor + 6, null).getName());
+        if (ends.equals("copy")) for (String copy : new String[] {"LO_TO", end}) two.layout.getPoint(copy).setBlock("LO square");
+        way.add(two.layout.createEdge(last, ends.equals("copy") ? end : "LO_TO"));
+        if (ends.equals("beyond")) way.add(two.layout.createEdge("LO_TO", end));
+        if (lap) way.add(way.get(1));
+        for (Edge e : way) e.setLength(edge);
+
+        two.train.setTrainLength(train);
+        two.layout.setAtomicRoutes(atomic);
+
+        // Asked of the station alone, its sensor clear, after each point up to the last before it comes back
+        List<Boolean> open = Collections.synchronizedList(new ArrayList<>());
+        java.util.function.Consumer<Locomotive> ask = loc ->
+        {
+            if (open.size() == 4) return;
+            model.setFeedbackState(Integer.toString(sensor + 2), false);
+            open.add(two.otherEdge.getEnd().getBlockLocomotive() != two.train
+                || two.layout.isPathClear(Collections.singletonList(two.otherEdge), two.other));
+        };
+        two.train.setCallback(Layout.CB_ROUTE_PROG, ask);
+
+        assertTrue(two.layout.executePath(way, two.train, 40, null), "the train did not go " + tail());
+
+        assertEquals(open, Collections.nCopies(4, false), "the station was open to another train on the way");
+        assertEquals(two.on(two.train), Collections.singletonList(end), "where the train is");
+        assertEquals(two.layout.getPoint(end).getArrivedAlong(), way, "the road it came by");
+        for (Edge e : way) assertFalse(e.isLockHeld(null), "still held: " + e.getName());
+    }
+
+    /** Atomic routes, each square's length, the train's (0: none), where the route ends, and its first sensor. */
+    @org.testng.annotations.DataProvider
+    public static Object[][] routesThatComeBack()
+    {
+        return new Object[][] {{true, 0, 0, "there", 2200}, {false, 0, 0, "there", 2210}, {true, 100, 50, "there", 2220},
+            {false, 100, 50, "there", 2230}, {false, 100, 150, "there", 2240}, {false, 100, 250, "there", 2250},
+            {false, 100, 50, "copy", 2260}, {true, 100, 50, "beyond", 2270}, {false, 100, 50, "beyond", 2280},
+            {true, 100, 50, "lap", 2320}, {false, 100, 50, "lap", 2330}};
+    }
+
+    /**
+     * A train that has passed a piece of track it will drive again still holds the track's switch and its sensor, and the
+     * window is not told the track was given back (OB-651).
+     *
+     * MUTATION: ask `contains` for `isDoneWith` in `PathLocks.getActiveAccSettings`, `RunControl.whoseJourneyAwaits` or
+     * `Layout.releasedBehind`, and this fails.
+     */
+    @Test(dataProvider = "yesAndNo")
+    public void testTrackToBeDrivenAgainIsHeldForItsSecondPass(boolean atomic, int sensor) throws Exception
+    {
+        Two two = new Two("LT", 2360 + 2 * sensor);
+        List<Edge> way = two.way(2363 + 2 * sensor, 2);
+        Edge again = way.get(1);
+        String onIt = again.getEnd().getS88();
+        java.util.Set<String> held = new java.util.TreeSet<>();
+
+        Collections.addAll(way, two.layout.createEdge(way.get(2).getEnd().getName(), "LT_TO"), again);
+        again.addConfigCommand(model.newSwitch(196, Accessory.accessoryDecoderType.MM2, false).getName(),
+            Accessory.accessorySetting.TURN);
+        two.layout.setAtomicRoutes(atomic);
+
+        // Another station on the sensor the track ends at
+        two.layout.createPoint("LT_TWIN", true, onIt);
+        Edge twin = two.layout.createEdge("LT_OTHER", "LT_TWIN");
+
+        // Its length is not known, so its tail has passed the track once the next point is reached
+        two.train.setCallback(Layout.CB_ROUTE_PROG, loc ->
+        {
+            if (!support.Trips.cleared(two.layout, loc).contains(again)) return;
+
+            model.setFeedbackState(onIt, false);
+            held.add("switch " + two.layout.getActiveAccs().contains(model.getAccessoryByName("Switch 196"))
+                + ", track " + !two.layout.releasedBehind(loc).contains(again)
+                + ", sensor " + !two.layout.isPathClear(Collections.singletonList(twin), two.other));
+        });
+
+        assertTrue(two.layout.executePath(way, two.train, 40, null), "the train did not go " + tail());
+        assertEquals(held, Collections.singleton("switch true, track true, sensor true"), "held for its second pass");
+    }
+
+    /**
+     * A train whose trip fails as it passes its own destination on the way, or as it is back at a point it passed or set
+     * off from, stands there with the road it had driven (OB-651).
+     *
+     * MUTATION: in `Journeys.executePath`'s catch, record it only on a point given back.  In
+     * `StandingTrains.whatItHasDriven`, take `indexOf` for `lastIndexOf`.
+     */
+    @Test(dataProvider = "routesThatFail")
+    public void testATripFailingWhereItComesBackKeepsItsRoad(boolean atomic, String at, int driven, int sensor)
+        throws Exception
+    {
+        Two two = new Two("LF", sensor);
+        List<Edge> way = two.way(sensor + 3, 1);
+        RuntimeException failure = new IllegalStateException("deliberate");
+        int[] reached = {0};
+
+        two.layout.setAtomicRoutes(atomic);
+        two.path.get(0).getStart().setArrivedAlong(Collections.singletonList(two.otherEdge));
+        way.add(two.layout.createEdge("LF_TO_ON", at));
+        if (driven > 1)
+        {
+            two.layout.createPoint("LF_END", true, model.newFeedback(sensor + 4, null).getName());
+            model.setFeedbackState(two.edge.getStart().getS88(), false);
+            way.add(two.layout.createEdge(at, "LF_END"));
+        }
+        two.hook((said, on) ->
+        {
+            if (said.equals("autolayout.infoLocomotiveReachedMilestone") && ++reached[0] == driven) throw failure;
+        });
+        two.failsWith(way, failure);
+
+        assertEquals(two.on(two.train), Collections.singletonList(at), "where the train is");
+        assertEquals(two.layout.getPoint(at).getArrivedAlong(), way.subList(0, driven), "the road it had driven");
+    }
+
+    /** Atomic routes, the point the route comes back to, the edges driven when it fails there, and its first sensor. */
+    @org.testng.annotations.DataProvider
+    public static Object[][] routesThatFail()
+    {
+        return new Object[][] {{true, "LF_TO", 1, 2300}, {false, "LF_TO", 1, 2305}, {true, "LF_TO", 3, 2380},
+            {false, "LF_TO", 3, 2385}, {true, "LF_FROM", 3, 2390}, {false, "LF_FROM", 3, 2395}};
+    }
+
+    /**
      * A train a program deletes on its way, puts on its destination and sends on from there keeps its new trip's points
      * when the first trip arrives, turned there or not (OB-633).
      *

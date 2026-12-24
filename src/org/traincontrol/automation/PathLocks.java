@@ -71,7 +71,7 @@ public final class PathLocks
                 // tail has provably passed (Trip.cleared), so a turnout under the middle of a train is still refused.
                 if (!e.isLockHeld(active.getKey())) continue;
 
-                if (trip != null && trip.cleared.contains(e)) continue;
+                if (trip != null && trip.isDoneWith(e, trip.cleared)) continue;
 
                 for (Map.Entry<String, Accessory.accessorySetting> acc : e.getConfigCommands().entrySet())
                 {

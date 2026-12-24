@@ -21,6 +21,7 @@ import javax.swing.JPanel;
 import javax.swing.JOptionPane;
 import javax.swing.JTabbedPane;
 import javax.swing.SwingUtilities;
+import javax.swing.plaf.basic.BasicHTML;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.util.Dialogs;
 import org.traincontrol.gui.util.TooltipText;
@@ -362,9 +363,12 @@ public final class LocomotiveKeyboardPages
     /** A page tab's caption by `CurrentKeyRow.pageWords` (FR-128); the name cut to MAX_PAGE_NAME_LENGTH_TAB. */
     public String getLocMappingPageTabTitle(int tabNumber)
     {
-        return CurrentKeyRow.pageWords(tabNumber, getPageName(tabNumber, true), pageNumbersShown(),
+        String title = CurrentKeyRow.pageWords(tabNumber, getPageName(tabNumber, true), pageNumbersShown(),
             name -> name.length() > MAX_PAGE_NAME_LENGTH_TAB
                 ? name.substring(0, MAX_PAGE_NAME_LENGTH_TAB) : name);
+
+        // An invisible mark first, as a tab has no other way to show a name such as `<html>Big` as it is (OB-651)
+        return BasicHTML.isHTMLString(title) ? "\u200E" + title : title;
     }
 
     /** Sets the name of the currently active mapping page. */

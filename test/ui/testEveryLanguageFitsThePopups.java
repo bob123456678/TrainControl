@@ -174,7 +174,7 @@ public class testEveryLanguageFitsThePopups
     /**
      * A long message wraps at the cap, a long path included: several sentences and an 80-character path with no spaces
      * lay out no wider than the cap plus the pane's insets, keeping the message's own line break, while short text stays
-     * one line and HTML is shown as given (FR-254).
+     * one line (FR-254); HTML is `unit.testWrappingOptionPaneUI`'s.
      *
      * MUTATION: have `WrappingOptionPaneUI.addMessageComponents` pass the text on unwrapped, and the first assertion fails.
      */
@@ -183,7 +183,6 @@ public class testEveryLanguageFitsThePopups
     {
         String text = "Backup saved to the folder you chose, but some of the files could not be copied. Check that "
             + "nothing else has them open, and try again. The file that failed was " + PATH + "\nNothing else was changed.";
-        String html = "<html>" + text.replace("\n", " ") + "</html>";
 
         Components.onTheEventThread(() ->
         {
@@ -211,8 +210,6 @@ public class testEveryLanguageFitsThePopups
 
             assertEquals(linesOf(new javax.swing.JOptionPane("Saved.")), Collections.singletonList("Saved."),
                 "a short message was not left on one line");
-            assertEquals(linesOf(new javax.swing.JOptionPane(html)), Collections.singletonList(html),
-                "an HTML message was not shown as given");
 
             return null;
         });

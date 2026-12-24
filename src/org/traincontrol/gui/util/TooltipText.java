@@ -7,6 +7,7 @@ import java.awt.Toolkit;
 import java.awt.image.BufferedImage;
 import javax.swing.JComponent;
 import javax.swing.JMenu;
+import javax.swing.JMenuItem;
 import javax.swing.UIManager;
 
 /**
@@ -47,7 +48,7 @@ public final class TooltipText
         return wrapped(text);
     }
 
-    /** Wraps every too-wide tooltip on a menu and its submenus (FR-112). */
+    /** Wraps every too-wide tooltip on a menu and its submenus (FR-112), and shows its items' texts, names in them, plain. */
     public static void wrapTheTooltips(Container menu)
     {
         Component[] items = menu instanceof JMenu ? ((JMenu) menu).getMenuComponents() : menu.getComponents();
@@ -58,6 +59,7 @@ public final class TooltipText
                 JComponent each = (JComponent) item;
                 String tip = each.getToolTipText();
                 if (tip != null) each.setToolTipText(wrappedIfLong(tip));
+                if (item instanceof JMenuItem) UiStyle.plain(each);
             }
 
             if (item instanceof JMenu) wrapTheTooltips((JMenu) item);

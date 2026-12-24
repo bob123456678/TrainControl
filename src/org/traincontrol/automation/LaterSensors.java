@@ -73,7 +73,7 @@ final class LaterSensors
         return least == Integer.MAX_VALUE ? 0 : least;
     }
     /** The tile an edge runs over beside one of its ends: the side of that square it is on. */
-    private static String tileBeside(Edge e, Point end)
+    static String tileBeside(Edge e, Point end)
     {
         List<String> places = e.getPlaceIds();
         if (e.getStart() == end) return places.isEmpty() ? tileOf(e.getEnd()) : StandingTrains.tileOf(places.get(0));

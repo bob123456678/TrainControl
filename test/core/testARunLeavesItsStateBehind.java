@@ -317,8 +317,11 @@ public class testARunLeavesItsStateBehind
         assertEquals(holding, Collections.singletonList(end.getName()), "the train's last journey was "
             + Edge.pathToString(last) + ", and the Points holding it afterwards are " + holding);
 
-        assertEquals(edgeNames(end.getArrivedAlong()), edgeNames(last), "the Point it stands on does not record the road"
-            + " it arrived along, which the tail walk behind a standing train follows");
+        // The road of the journeys before it stands in front (OB-717)
+        List<Edge> road = end.getArrivedAlong();
+
+        assertEquals(edgeNames(road.subList(Math.max(0, road.size() - last.size()), road.size())), edgeNames(last), "the Point"
+            + " it stands on does not record the road it arrived along, which the tail walk behind a standing train follows");
     }
 
     /**

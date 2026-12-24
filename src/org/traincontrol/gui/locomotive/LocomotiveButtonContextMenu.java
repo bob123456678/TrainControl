@@ -8,6 +8,7 @@ import javax.swing.JPopupMenu;
 import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.util.ControlHints;
 import org.traincontrol.gui.util.PopupMenuTrigger;
+import org.traincontrol.gui.util.TooltipText;
 import org.traincontrol.util.I18n;
 
 /**
@@ -66,6 +67,7 @@ public class LocomotiveButtonContextMenu extends PopupMenuTrigger
     protected void showPopup(MouseEvent e)
     {
         RightClickMenu menu = new RightClickMenu(ui);
+        TooltipText.wrapTheTooltips(menu);
         menu.show(e.getComponent(), e.getX(), e.getY());
     }
     

@@ -356,6 +356,8 @@ public final class LayoutLabel extends JLabel implements DeviceTile
                             @Override
                             public void mouseClicked(MouseEvent e)  
                             {                  
+                                if (openStationMenu(e)) return;
+
                                 if (parent instanceof LayoutPopupWindow)
                                 {
                                     ((LayoutPopupWindow) parent).followLink(component);

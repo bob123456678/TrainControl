@@ -10,14 +10,16 @@ import java.awt.GridBagConstraints;
 import java.util.StringJoiner;
 import javax.swing.Icon;
 import javax.swing.JComponent;
+import javax.swing.JLabel;
 import javax.swing.UIManager;
 import javax.swing.plaf.ComponentUI;
-import javax.swing.plaf.basic.BasicHTML;
+import org.traincontrol.gui.util.UiStyle;
 import org.traincontrol.util.I18n;
 
 /**
  * Every popup's text wraps at {@link #CAP}, so no message, exception text or path makes a popup as wide as its longest
- * line (FR-254).  Lines that fit and the text's own line breaks are kept; HTML and component messages are left alone.
+ * line (FR-254).  Lines that fit and the text's own line breaks are kept.  Text is shown as it is, so a name such as
+ * `<html>Big` is not drawn as HTML (OB-651); a message that is HTML is passed as a component, which is left alone.
  * Swing only calls {@link #createUI}, so this is a factory, not a UI class that would hide FlatLaf's createUI.
  */
 public final class WrappingOptionPaneUI
@@ -44,8 +46,9 @@ public final class WrappingOptionPaneUI
             protected void addMessageComponents(Container container, GridBagConstraints cons, Object msg, int maxll,
                 boolean internallyCreated)
             {
-                if (msg != null && !(msg instanceof Component || msg instanceof Object[] || msg instanceof Icon)
-                    && !BasicHTML.isHTMLString(msg.toString()))
+                // The label Swing made for a line of the text
+                if (internallyCreated && msg instanceof JLabel) UiStyle.plain((JLabel) msg);
+                else if (msg != null && !(msg instanceof Component || msg instanceof Object[] || msg instanceof Icon))
                 {
                     Font font = UIManager.getFont("OptionPane.messageFont");
                     msg = wrap(msg.toString(), optionPane.getFontMetrics(font != null ? font

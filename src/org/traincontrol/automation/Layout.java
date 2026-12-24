@@ -1754,19 +1754,25 @@ public class Layout
 
         // The road follows what this run did, not the setting now.  By releasedEarly, not cleared, which atomic mode
         // fills without releasing anything.
-        Set<Edge> givenBackEarly = trip == null ? Collections.<Edge>emptySet() : trip.releasedEarly;
+        List<Edge> givenBackEarly = trip == null ? new ArrayList<>() : new ArrayList<>(trip.releasedEarly);
 
         boolean heldItAll = givenBackEarly.isEmpty();
 
         List<Edge> output = new LinkedList<>();
 
+        // Never given back, though the route also passes it on the way: the train ends there (OB-651)
+        final Point endsAt = path.isEmpty() ? null : path.get(path.size() - 1).getEnd();
+
         for (int i = 0; i < path.size(); i++)
         {
             Edge e = path.get(i);
 
+            // Taken off as it is met: each release stands for one pass (OB-651)
+            final boolean givenBack = givenBackEarly.remove(e);
+
             if (!here)
             {
-                if (!givenBackEarly.contains(e)) e.setUnoccupied();
+                if (!givenBack) e.setUnoccupied();
             }
             else if (this.atomicRoutes && heldItAll)
             {            
@@ -1778,7 +1784,7 @@ public class Layout
                     e.getStart().setLocomotive(null);
                 }
 
-                if (i < path.size() - 1)
+                if (e.getEnd() != endsAt)
                 {
                     e.getEnd().setLocomotive(null);
                 }
@@ -1793,7 +1799,7 @@ public class Layout
                     (loc.equals(e.getEnd().getCurrentLocomotive()) || null == e.getEnd().getCurrentLocomotive())
                 )
                 {
-                    if (givenBackEarly.contains(e))
+                    if (givenBack)
                     {
                           // Already released when the tail passed it (OB-164); occupancy counts, so not twice.
                     }
@@ -1808,7 +1814,7 @@ public class Layout
 
                     // Another locomotive has taken the end point, so only the lock edges are released, unless the tail
                     // already gave this edge up with them (OB-164).  Occupancy counts: each claim is given back once.
-                    if (!givenBackEarly.contains(e))
+                    if (!givenBack)
                     {
                         for (Edge lockEdge : e.getLockEdges()) lockEdge.setLockedEdgeUnoccupied();
                     }
@@ -1827,12 +1833,13 @@ public class Layout
                     }
                 }
                 
-                if ((i == 0 || i != path.size() - 1) && loc.equals(e.getStart().getCurrentLocomotive()))
+                if ((i == 0 || i != path.size() - 1) && e.getStart() != endsAt
+                    && loc.equals(e.getStart().getCurrentLocomotive()))
                 {
                     e.getStart().setLocomotive(null);
                 }
 
-                if (i < path.size() - 1 && loc.equals(e.getEnd().getCurrentLocomotive()))
+                if (e.getEnd() != endsAt && loc.equals(e.getEnd().getCurrentLocomotive()))
                 {
                     e.getEnd().setLocomotive(null);
                 }
@@ -2557,7 +2564,12 @@ public class Layout
     {
         Trip trip = loc == null ? null : this.trips.get(loc);
 
-        return trip == null ? java.util.Collections.<Edge>emptySet() : new java.util.HashSet<>(trip.releasedEarly);
+        Set<Edge> behind = new HashSet<>();
+
+        // Not track it has yet to drive again (OB-651)
+        if (trip != null) for (Edge e : trip.releasedEarly) if (trip.isDoneWith(e, trip.releasedEarly)) behind.add(e);
+
+        return behind;
     }
 
     /**
