@@ -117,7 +117,7 @@ public class testCommentsStayLean
     };
 
     /** The same two counts in `test/`, pinned apart from `src/` so a trim in one cannot pay for growth in the other. */
-    private static final int TEST_HISTORY_ALLOWED = 48;
+    private static final int TEST_HISTORY_ALLOWED = 47;
 
     private static final String[] TEST_HISTORY_BY_FILE = {
         "test/core/testAPastedTrainKeepsItsDirection.java (4)",
@@ -147,7 +147,6 @@ public class testCommentsStayLean
         "test/regression/testEditorSurfaceRules.java (1)",
         "test/regression/testTheCheckerAgreesWithTheBuild.java (1)",
         "test/ui/testADirectionChangeIsNotSwallowed.java (1)",
-        "test/ui/testRouteCapture.java (1)",
     };
 
     private static final int TEST_LONG_BLOCKS_ALLOWED = 3;
