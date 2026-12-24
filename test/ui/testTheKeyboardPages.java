@@ -75,6 +75,7 @@ public class testTheKeyboardPages
     private static final String ONE = "KP one";
     private static final String MORE = "KP one more";
     private static final String GHOST = "KP ghost";
+    private static final String ALIKE = "BR 218 47 ";
 
     private static final String[] NAMES = {ONE, MORE, GHOST};
 
@@ -414,10 +415,9 @@ public class testTheKeyboardPages
     @Test
     public void testRenamingAPageKeepsThePictureOnTheChosenLetter() throws Exception
     {
-        File picture = File.createTempFile("tc-key", ".png");
+        File picture = pictureFile();
         try
         {
-            ImageIO.write(new BufferedImage(120, 50, BufferedImage.TYPE_INT_ARGB), "png", picture);
             more.setImageURL(picture.toURI().toString());
             put(1, KeyEvent.VK_S, one);
             put(2, KeyEvent.VK_S, more);
@@ -442,6 +442,46 @@ public class testTheKeyboardPages
         finally
         {
             more.setImageURL(null);
+            picture.delete();
+        }
+    }
+
+    private static File pictureFile() throws Exception
+    {
+        File picture = File.createTempFile("tc-key", ".png");
+        ImageIO.write(new BufferedImage(120, 50, BufferedImage.TYPE_INT_ARGB), "png", picture);
+        return picture;
+    }
+
+    /**
+     * Two locomotives whose names begin alike, on the same letter of two pages: turning the page shows the second one's
+     * picture, here none, not the first one's (OB-707).
+     *
+     * MUTATION: in `TrainControlUI.repaintMappings`, compare the name alone.
+     */
+    @Test
+    public void testLocomotivesNamedAlikeKeepTheirOwnPictures() throws Exception
+    {
+        File picture = pictureFile();
+        try
+        {
+            MarklinLocomotive pictured = model.newMFXLocomotive(ALIKE + "473", 3414);
+            pictured.setImageURL(picture.toURI().toString());
+            put(1, KeyEvent.VK_S, pictured);
+            put(2, KeyEvent.VK_S, model.newMFXLocomotive(ALIKE + "476", 3415));
+
+            turnTo(2);
+            turnTo(1);
+            assertTrue(Components.waitFor(() -> key(KeyEvent.VK_S).getIcon() != null, WAIT),
+                "precondition: S shows no picture");
+            turnTo(2);
+            assertTrue(Components.waitFor(() -> key(KeyEvent.VK_S).getIcon() == null, WAIT),
+                "S shows the picture of page 1's locomotive");
+        }
+        finally
+        {
+            model.deleteLoc(ALIKE + "473");
+            model.deleteLoc(ALIKE + "476");
             picture.delete();
         }
     }

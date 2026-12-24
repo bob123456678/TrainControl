@@ -470,6 +470,9 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
     private Locomotive copyTarget = null;
     private JButton copyTargetButton = null;
     private int copyTargetPage = 0;
+
+    // The locomotive each key was last drawn for
+    private final Map<JButton, Locomotive> drawnOnKey = new HashMap<>();
     
     // Other UIs
     private LocomotiveSelector selector;
@@ -5970,7 +5973,8 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
                             name = name.substring(0, 9);
                         }
 
-                        if (!this.labelMapping.get(b).getText().equals(name) || updateIcon) 
+                        // The name shown is cut off, so two locomotives can share it (OB-707)
+                        if (this.drawnOnKey.put(b, l) != l || !this.labelMapping.get(b).getText().equals(name) || updateIcon)
                         {
                             showKeyName(b, name);
                             repaintIcon(b, l, this.locMappingNumber);
