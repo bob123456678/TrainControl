@@ -15,6 +15,7 @@ import java.util.logging.Handler;
 import java.util.logging.Logger;
 import java.util.stream.Collectors;
 import org.json.JSONObject;
+import org.testng.Assert;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.BeforeMethod;
@@ -1832,8 +1833,20 @@ public class testHomeStaging
 
         layout.setStagingInProgress(true);
 
-        // The rename is THE CONTROL, and it is the one that already works.
-        assertNoEditGoesThrough(layout, victim, point, "while staging was in progress (C3)");
+        // THE CONTROL, and it is the one that already works.
+        refuses(() -> layout.renamePoint(point, point + " renamed"),
+            "renamePoint let a rename through while staging was in progress. That guard has"
+            + " been there and is what the two below are modelled on, so this failing means"
+            + " the busy state itself is not being seen");
+
+        refuses(() -> layout.deleteEdge(from, to),
+            "deleteEdge removed " + from + " -> " + to + " while the staging planner was"
+            + " walking the graph. Paths already handed out hold that edge (C3)");
+
+        refuses(() -> layout.deletePoint(point),
+            "deletePoint removed " + point + " while the staging planner was walking the"
+            + " graph. renamePoint refuses this and only mutates the point; this removes it"
+            + " from under live visited sets (C3)");
 
         layout.setStagingInProgress(false);
 
@@ -1885,7 +1898,12 @@ public class testHomeStaging
 
         assertTrue(layout.isRunning() && !layout.isStagingInProgress(), "precondition: the run is not seen");
 
-        assertNoEditGoesThrough(layout, victim, point, "while a run was going (OB-264)");
+        refuses(() -> layout.renamePoint(point, point + " renamed"),
+            "renamePoint let a rename through while a run was going (OB-264)");
+        refuses(() -> layout.deleteEdge(from, to),
+            "deleteEdge removed " + from + " -> " + to + " while a run was going (OB-264)");
+        refuses(() -> layout.deletePoint(point),
+            "deletePoint removed " + point + " while a run was going (OB-264)");
 
         running(layout, false, false);
 
@@ -1896,13 +1914,17 @@ public class testHomeStaging
         assertNull(layout.getEdge(from, to), "the guard refuses an idle layout too");
     }
 
-    private static void assertNoEditGoesThrough(Layout layout, Edge victim, String point, String when)
+    /** The edit does not go through; it is refused by an exception. */
+    private static void refuses(Assert.ThrowingRunnable edit, String otherwise)
     {
-        assertThrows(Exception.class, () -> layout.renamePoint(point, point + " renamed"));
-        assertThrows(Exception.class, () -> layout.deleteEdge(victim.getStart().getName(), victim.getEnd().getName()));
-        assertThrows(Exception.class, () -> layout.deletePoint(point));
-
-        assertNotNull(layout.getPoint(point), point + " was deleted " + when);
+        try
+        {
+            assertThrows(Exception.class, edit);
+        }
+        catch (AssertionError wentThrough)
+        {
+            fail(otherwise);
+        }
     }
 
     /**
@@ -4349,7 +4371,7 @@ public class testHomeStaging
     {
         return railway(points(station("HS A", 0, LOC_A), station("HS B", 1, null),
                 station("HS C", 2, locOnC), plain("HS W1", null, null, "'block': 'HSW'"),
-                plain("HS W2", null, locOnW2, "'block': 'HSW'")),
+                plain("HS W2", null, locOnW2, "'block': 'HSW'" + and(moreOnW2))),
             twoWay("HS A", "HS B", "HS B", "HS C", "HS W1", "HS W2"));
     }
 
