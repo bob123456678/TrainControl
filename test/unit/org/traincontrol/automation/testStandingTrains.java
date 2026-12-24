@@ -93,7 +93,7 @@ public class testStandingTrains
      * A point's road counts for the train standing there, by the side the point says it came in by (OB-695); by another side,
      * the rails it is sure to lie on (OB-715).
      *
-     * MUTATION: in StandingTrains.roadRecordedAt drop the locomotive or the side, and this fails.
+     * MUTATION: in StandingTrains.roadRecordedAt drop the locomotive or the side, or walk only the train's length, and this fails.
      */
     @Test
     public void testAPointsRoadIsItsOwnTrains() throws Exception
@@ -117,9 +117,10 @@ public class testStandingTrains
         b.setArrivedFrom("E");
         train.setTrainLength(1);
         railway.createEdge("C", "B").setEntrySide("E");
+        railway.createEdge("A", "C").setLength(1);
         railway.getEdge("C", "B").setLength(1);
-        assertEquals(railway.standingTrains().roadRecordedAt(b, train), Arrays.asList(railway.getEdge("C", "B")),
-            "the side was changed since, and the road still used");
+        assertEquals(railway.standingTrains().roadRecordedAt(b, train), road(railway, "A C B"),
+            "the side was changed since: the one road by the new side, whole, though the train is 1 long now");
     }
 
     /**

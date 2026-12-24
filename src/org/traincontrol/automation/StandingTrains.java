@@ -138,7 +138,7 @@ public final class StandingTrains
 
     /**
      * The road behind a train standing at a point: the one recorded, if it came by that side, else the rails it is sure to
-     * lie on (OB-715); null for none.
+     * lie on however long it is made (OB-715); null for none.
      */
     List<Edge> roadRecordedAt(Point start, Locomotive loc)
     {
@@ -151,7 +151,7 @@ public final class StandingTrains
         if (side == null || last != null && side.equalsIgnoreCase(entrySideOf(last, last.getEnd()))) return road;
 
         return loc.getTrainLength() == null ? null
-            : walkTail(start, loc, side, null, new HashMap<>(), new HashMap<>(), null);
+            : walkOneTail(copyItCameInto(start, side), loc, Integer.MAX_VALUE, side, null, new HashMap<>(), new HashMap<>(), null);
     }
 
     /**
@@ -218,8 +218,8 @@ public final class StandingTrains
         Map<Edge, Locomotive> covered, Map<String, Locomotive> places, Map<String, Integer> reach)
     {
         Point into = copyItCameInto(standing, arrivedFrom);
-        List<Edge> rails = walkOneTail(into, loc, arrivedFrom, arrivedAlong, covered, places, reach);
-        if (into != standing) walkOneTail(standing, loc, arrivedFrom, null, covered, places, reach);
+        List<Edge> rails = walkOneTail(into, loc, loc.getTrainLength(), arrivedFrom, arrivedAlong, covered, places, reach);
+        if (into != standing) walkOneTail(standing, loc, loc.getTrainLength(), arrivedFrom, null, covered, places, reach);
         return rails;
     }
 
@@ -241,10 +241,9 @@ public final class StandingTrains
      * The walk from one copy of the square, also recording how far behind the head each claimed place begins (OB-294),
      * for whyItWouldMeetItsOwnTail.
      */
-    private List<Edge> walkOneTail(Point standing, Locomotive loc, String arrivedFrom, List<Edge> arrivedAlong,
+    private List<Edge> walkOneTail(Point standing, Locomotive loc, int remaining, String arrivedFrom, List<Edge> arrivedAlong,
         Map<Edge, Locomotive> covered, Map<String, Locomotive> places, Map<String, Integer> reach)
     {
-        int remaining = loc.getTrainLength();
         Point here = standing;
 
         Set<String> walked = new LinkedHashSet<>();
