@@ -2018,10 +2018,10 @@ public class TrainControlUI extends PositionAwareJFrame implements View, Diagram
         return openEditor != null && openEditor.isDisplayable();
     }
 
-    /** The squares of a cut the open editor holds and has not pasted (`AutonomySession.squaresCut`). */
-    public java.util.Set<TileGraph.TileKey> squaresCut()
+    /** The squares of a cut the open editor holds and has not pasted, with their pieces (`AutonomySession.squaresCut`). */
+    public Map<TileGraph.TileKey, LayoutDiagramComponent> squaresCut()
     {
-        return openEditorIsDisplayable() ? openEditor.squaresCut() : java.util.Collections.emptySet();
+        return openEditorIsDisplayable() ? openEditor.squaresCut() : java.util.Collections.emptyMap();
     }
 
     /** The open editor's Cancel snapshot follows a locomotive's new name. */

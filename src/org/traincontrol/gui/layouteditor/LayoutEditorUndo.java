@@ -226,7 +226,7 @@ final class LayoutEditorUndo
         Step history = new Step(this.editor.layout, ex -> this.editor.parent.getModel().log(ex));
         history.moved = moved;
         history.captions = captionSnapshot();
-        history.emptied = this.editor.selectionOps.emptyCutOrigins();
+        history.emptied = this.editor.selectionOps.emptyCutOrigins().keySet();
         LayoutEditor.HeldGroup held = this.editor.groupClipboard;
         if (held != null && held.cut)
         {

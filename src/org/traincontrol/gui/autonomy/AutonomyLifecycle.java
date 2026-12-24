@@ -56,7 +56,7 @@ public final class AutonomyLifecycle
         AutonomyConfigurationsPanel newAutonomyViewerPanel(AutonomySession session);
         AutonomyOverlayToggle newAutonomyOverlayToggle();
         boolean openEditorIsDisplayable();
-        java.util.Set<TileGraph.TileKey> squaresCut();
+        java.util.Map<TileGraph.TileKey, org.traincontrol.base.LayoutDiagramComponent> squaresCut();
         void openAutonomyEditor(TileGraph.TileKey where);
         boolean refuseALinkOrSyncWhileEditorOpen(Component c);
         boolean refuseWhileAutonomyRunning(Component c);

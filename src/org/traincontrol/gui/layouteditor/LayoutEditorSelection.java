@@ -247,13 +247,13 @@ final class LayoutEditorSelection
     }
 
     /**
-     * Which of the squares of the cut held are still empty, on their page, or built over since; never null.  Asked BEFORE
-     * an edit: the paste refills any origin that is also a landing, and one read as "full" after that would be skipped
+     * Which of the squares of the cut held are still empty, on their page, or built over since, each with the piece that
+     * stood there; never null.  Asked BEFORE an edit: the paste refills any origin that is also a landing, and one read as "full" after that would be skipped
      * and then forgotten as built over.
      */
-    Set<TileGraph.TileKey> emptyCutOrigins()
+    Map<TileGraph.TileKey, LayoutDiagramComponent> emptyCutOrigins()
     {
-        Set<TileGraph.TileKey> empty = new LinkedHashSet<>();
+        Map<TileGraph.TileKey, LayoutDiagramComponent> empty = new LinkedHashMap<>();
         LayoutEditor.HeldGroup held = this.editor.groupClipboard;
 
         if (held == null || !held.cut) return empty;
@@ -265,10 +265,10 @@ final class LayoutEditorSelection
             LayoutDiagram page = tile.from.getX() < 0 || tile.from.getPage().equals(this.editor.layout.getName())
                 ? this.editor.layout : this.editor.parent.getModel().getLayout(tile.from.getPage());
 
-            if (page != null && page.getComponent(tile.from.getX(), tile.from.getY()) == null) empty.add(tile.from);
+            if (page != null && page.getComponent(tile.from.getX(), tile.from.getY()) == null) empty.put(tile.from, tile.component);
             // One the cut emptied OF A TILE is full: pasted, or redrawn by hand, and the setup stays where it is; or its
             // page is gone, or has another name
-            else if (tile.component != null) return Collections.emptySet();
+            else if (tile.component != null) return Collections.emptyMap();
         }
 
         return empty;
@@ -301,7 +301,7 @@ final class LayoutEditorSelection
             return false;
         }
 
-        Set<TileGraph.TileKey> vacated = emptyCutOrigins();
+        Set<TileGraph.TileKey> vacated = emptyCutOrigins().keySet();
 
         this.editor.snapshotLayout();
 

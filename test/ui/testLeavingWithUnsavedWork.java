@@ -2453,6 +2453,33 @@ public class testLeavingWithUnsavedWork extends support.EditedPages
         }).flatMap(java.util.Arrays::stream).map(row -> row.split(": ", -1)).toArray(Object[][]::new);
     }
 
+    /**
+     * A train whose direction changes while its station is held by a cut, another page on screen, faces the new way once the
+     * station is pasted, in the setup and on the railway (OB-728).
+     *
+     * MUTATION: in `SetupTrains.facingChoices`, leave out the held piece's ways, and the change is lost.
+     */
+    @Test(timeOut = 200000)
+    public void testATrainTurnedWhileItsStationIsHeldFacesTheNewWay() throws Exception
+    {
+        final TileKey station = AutonomyCompanionStore.parseTileKey(ui.whereTheTrainsAre().get("EN57-947")[3]);
+        final Object facing = atStation(station, "facing");
+        final Map<String, int[]> places = java.util.Collections.singletonMap("A0", new int[] {station.getX(), station.getY()});
+        final Watched editor = editPage(station.getPage(), false);
+
+        cutX = station.getX();
+        cutY = station.getY();
+        cutWide = cutHigh = 1;
+        for (String step : new String[] {"cut", "go B"}) doStep(editor, step, places);
+        SwingUtilities.invokeAndWait(() -> Reflect.call(TrainControlUI.class, ui, "followTheTurn", "EN57-947"));
+        for (String step : new String[] {"go A", "paste 0"}) doStep(editor, step, places);
+        saveAndClose(editor);
+        Components.settle();
+
+        assertNotEquals(atStation(station, "facing"), facing, "the change of direction is lost");
+        theTrainAsRailwayAndSetupHaveIt(station);
+    }
+
     private void doStep(Watched editor, String step, Map<String, int[]> places) throws Exception
     {
         final String[] words = step.split(" ");

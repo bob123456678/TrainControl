@@ -157,11 +157,11 @@ public class testRailwayFold
 
         session.save();
         session.open(session.getPages());
-        session.setSquaresCutSource(() -> Collections.singleton(WEST));
+        session.setSquaresCutSource(() -> Collections.singletonMap(WEST, null));
         session.fold().captureFromLayout(theRailwaysIceOnEast());
         assertNull(session.trains().getLocomotiveNameAt(EAST), "folded with a cut held");
 
-        session.setSquaresCutSource(Collections::emptySet);
+        session.setSquaresCutSource(Collections::emptyMap);
         session.fold().captureFromLayout(theRailwaysIceOnEast());
         assertEquals(session.trains().getLocomotiveNameAt(EAST), "ICE", "control: the pages were read again");
     }

@@ -1,5 +1,6 @@
 package org.traincontrol.automationui;
 
+import org.traincontrol.base.LayoutDiagramComponent;
 import org.traincontrol.base.Locomotive;
 import java.util.ArrayDeque;
 import java.util.ArrayList;
@@ -996,6 +997,11 @@ public final class SetupTrains
         // the onward side (MT-125); the arrival side on a turn-around square (OB-145); the plain copy first; nothing on
         // a square emitted whole.
         Set<Side> out = new LinkedHashSet<>(owner.stations().facingsFor(tile).values());
+
+        // A held cut's station stands on no page to build: the two ways its own piece lies (OB-728)
+        LayoutDiagramComponent held = out.isEmpty() ? owner.squaresCut.get().get(tile) : null;
+        Route road = held == null ? null : TilePorts.contactRoad(held.getType(), held.getOrientation());
+        if (road != null) Collections.addAll(out, road.getA(), road.getB());
 
         return new ArrayList<>(out);
     }

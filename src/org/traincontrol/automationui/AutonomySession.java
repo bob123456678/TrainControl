@@ -1388,10 +1388,10 @@ public class AutonomySession
         dirty = unsaved && edits().isUnderWay();
     }
 
-    /** The squares of a cut the track editor holds and has not pasted, which count as there until then (FR-352). */
-    private Supplier<Set<TileKey>> squaresCut = Collections::emptySet;
+    /** The squares of a cut the track editor holds, with their pieces, which count as there until pasted (FR-352). */
+    Supplier<Map<TileKey, LayoutDiagramComponent>> squaresCut = Collections::emptyMap;
 
-    public void setSquaresCutSource(Supplier<Set<TileKey>> source)
+    public void setSquaresCutSource(Supplier<Map<TileKey, LayoutDiagramComponent>> source)
     {
         this.squaresCut = source;
     }
@@ -1399,7 +1399,7 @@ public class AutonomySession
     /** The squares whose settings a save and a fold keep: every tile, of excluded pages too, and a held cut's. */
     Set<TileKey> squaresThere()
     {
-        Set<TileKey> there = new LinkedHashSet<>(squaresCut.get());
+        Set<TileKey> there = new LinkedHashSet<>(squaresCut.get().keySet());
 
         for (LayoutDiagram page : pages)
         {

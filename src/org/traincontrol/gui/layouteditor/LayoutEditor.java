@@ -2444,8 +2444,8 @@ public class LayoutEditor extends PositionAwareJFrame implements DiagramEditing
         return this.selectionOps.copySelection();
     }
 
-    /** The squares of a cut held and not yet pasted (`LayoutEditorSelection.emptyCutOrigins`). */
-    public java.util.Set<TileGraph.TileKey> squaresCut()
+    /** The squares of a cut held and not yet pasted, with their pieces (`LayoutEditorSelection.emptyCutOrigins`). */
+    public Map<TileGraph.TileKey, LayoutDiagramComponent> squaresCut()
     {
         return this.selectionOps.emptyCutOrigins();
     }
