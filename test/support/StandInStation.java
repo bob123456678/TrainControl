@@ -29,6 +29,9 @@ public final class StandInStation implements AutoCloseable
         + " .gfpuid=637304d2\n .guiuid=637304d3\n .hardvers=HW:03.04\n .articleno=60216\n"
         + " .producer=Sontheim Industrie Elek.\n .produkt=Central Station 3 plus\n").getBytes(StandardCharsets.UTF_8);
 
+    public static final byte[] CS2_DEVICE = "[geraet]\ngeraet\n .produkt=Central Station 2\n"
+        .getBytes(StandardCharsets.UTF_8);
+
     private final HttpServer server;
 
     private final Map<String, AtomicInteger> requests = new ConcurrentHashMap<>();
@@ -43,6 +46,17 @@ public final class StandInStation implements AutoCloseable
 
     public volatile java.util.concurrent.CountDownLatch held = new java.util.concurrent.CountDownLatch(0);
 
+    /** The start of the paths the connection is dropped on with no answer, as a station gone; null for none. */
+    public volatile String dropping;
+
+    /** The answers given instead of the function's, by path. */
+    public final Map<String, byte[]> instead = new ConcurrentHashMap<>();
+
+    // The start of the paths `hold` holds, or null; the latches open once one is asked for, and at `release`
+    private volatile String holding;
+    private volatile java.util.concurrent.CountDownLatch heldAsked = new java.util.concurrent.CountDownLatch(1);
+    private volatile java.util.concurrent.CountDownLatch released = new java.util.concurrent.CountDownLatch(0);
+
     public StandInStation(BiFunction<String, Integer, byte[]> answer) throws IOException
     {
         this.server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
@@ -53,7 +67,11 @@ public final class StandInStation implements AutoCloseable
             String query = exchange.getRequestURI().getRawQuery();
             this.log.add(path + (query == null ? "" : "?" + query));
             int n = requests.computeIfAbsent(path, k -> new AtomicInteger()).incrementAndGet();
-            byte[] body = answer.apply(path, n);
+            if (this.dropping != null && path.startsWith(this.dropping)) throw new IOException("dropped");
+
+            waitIfHeld(path);
+
+            byte[] body = this.instead.containsKey(path) ? this.instead.get(path) : answer.apply(path, n);
             int status = body == null ? 404 : 200;
 
             if (body != null && body.length > 1 && path.equals(this.heldAfterHeaders))
@@ -110,6 +128,45 @@ public final class StandInStation implements AutoCloseable
     public String address()
     {
         return "127.0.0.1:" + this.server.getAddress().getPort();
+    }
+
+    /** From now, a request for a path starting with this waits for its answer until {@link #release}, a minute at most. */
+    public void hold(String path)
+    {
+        this.heldAsked = new java.util.concurrent.CountDownLatch(1);
+        this.released = new java.util.concurrent.CountDownLatch(1);
+        this.holding = path;
+    }
+
+    /** Waits until a held path is asked for, a minute at most; whether it was. */
+    public boolean awaitHeld() throws InterruptedException
+    {
+        return this.heldAsked.await(60, java.util.concurrent.TimeUnit.SECONDS);
+    }
+
+    /** The held requests are answered, and every one after. */
+    public void release()
+    {
+        this.holding = null;
+        this.released.countDown();
+    }
+
+    private void waitIfHeld(String path)
+    {
+        final java.util.concurrent.CountDownLatch until = this.released;
+
+        if (this.holding == null || !path.startsWith(this.holding)) return;
+
+        this.heldAsked.countDown();
+
+        try
+        {
+            until.await(60, java.util.concurrent.TimeUnit.SECONDS);
+        }
+        catch (InterruptedException e)
+        {
+            Thread.currentThread().interrupt();
+        }
     }
 
     /** How many requests a path has had since the last forget. */
@@ -204,7 +261,23 @@ public final class StandInStation implements AutoCloseable
     @Override
     public void close()
     {
+        release();
         this.server.stop(0);
+    }
+
+    /** A CS2's answers from the repository's fixtures: the railway test/layout, the lists of test/ beside it. */
+    public static BiFunction<String, Integer, byte[]> cs2()
+    {
+        return (path, n) ->
+        {
+            switch (path)
+            {
+                case "/config/geraet.vrs": return CS2_DEVICE;
+                case "/config/lokomotive.cs2": return file("test/lokomotive.cs2");
+                case "/config/fahrstrassen.cs2": return file("test/fahrstrassen.cs2");
+                default: return path.startsWith("/config/") ? file("test/layout" + path) : null;
+            }
+        };
     }
 
     /**
