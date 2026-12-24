@@ -210,6 +210,27 @@ public class testStandingTrains
         assertEquals(rails(railway, "B", train, null, on), Arrays.asList(on), "past B, a road picked at a fork");
     }
 
+    /**
+     * A rail that comes in by the side a train went on by is no way it came: turned at P, it leaves P open to a train from E,
+     * however long it is.
+     *
+     * MUTATION: in `StandingTrains.waysInto` drop goesOn, and this fails.
+     */
+    @Test
+    public void testATrainThatTurnedLeavesTheWayPastItOpen() throws Exception
+    {
+        Layout railway = points("E", "P", "P (reverse)", "W");
+        for (String copy : new String[] {"P", "P (reverse)"}) railway.getPoint(copy).setBlock("1:5,5");
+        railway.getPoint("P (reverse)").setReversing(true);
+
+        testLaterSensors.rail(railway, "E", "P", "1:6,5 1:5,5", 1, 1);
+        testLaterSensors.rail(railway, "W", "P (reverse)", "1:4,5 1:5,5", 1, 1);
+        Edge out = testLaterSensors.rail(railway, "P (reverse)", "W", "1:4,5 1:3,5", 1, 1);
+
+        railway.getPoint("W").reserve(trainOf(4)).setArrivedAlong(Arrays.asList(out));
+        assertEquals(covered(railway), "[1:3,5, 1:4,5]", "P is closed to a train from E by one that turned there and left");
+    }
+
     /** The rails a train is sure to lie on from this point, having come there by this side or along this rail. */
     private static List<Edge> rails(Layout railway, String at, Locomotive train, String side, Edge along)
     {

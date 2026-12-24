@@ -106,35 +106,18 @@ public final class StandingTrains
             // walked twice.
             if (!alreadyWalked.add(loc)) continue;
 
-            Point anchor = standing;
-            String side = standing.getArrivedFrom();
-            List<Edge> road = standing.getArrivedAlong();
-
             // THE PATH IT IS TAKING, WHICHEVER MAP HOLDS IT YET: `configureAndLockPath` reserves every Point before
             // `activeLocomotives` is written, so in that window the locomotive holds several Points and has no path
             // here (`getActiveAccs` has the same union).  The claims first, see `pathHeldBy`.
             List<Edge> running = owner.explanations().pathHeldBy(loc);
 
-            if (running != null && !running.isEmpty())
-            {
-                Point head = theHeadOfTheRun(loc, running);
-
-                if (head != null)
-                {
-                    // ANCHORED AT THE HEAD: what that Point records is the road's starting point, not what another
-                    // reserved Point carries.
-                    anchor = head;
-
-                    Map.Entry<String, List<Edge>> tail = tailAt(loc, head);
-
-                    side = tail.getKey();
-                    road = tail.getValue();
-                }
-            }
+            // ANCHORED AT THE HEAD, not at another Point it has reserved.
+            Point anchor = running == null || running.isEmpty() ? standing : theHeadOfTheRun(loc, running);
+            Map.Entry<String, List<Edge>> tail = tailAt(loc, anchor);
 
             // EVERY SQUARE THE BODY LIES OVER IS CHARGED, the one it stands on first (OB-278), so a running train
             // anchored at a milestone and a train at rest at its destination are walked alike.
-            walkTail(anchor, loc, side, road, covered, places, null);
+            walkTail(anchor, loc, tail.getKey(), tail.getValue(), covered, places, null);
         }
     }
 
@@ -262,7 +245,6 @@ public final class StandingTrains
         Map<Edge, Locomotive> covered, Map<String, Locomotive> places, Map<String, Integer> reach)
     {
         int remaining = loc.getTrainLength();
-        Point standingHere = standing;
         Point here = standing;
 
         Set<String> walked = new LinkedHashSet<>();
@@ -296,13 +278,9 @@ public final class StandingTrains
             if (cameIn != null)
             {
                 segment = arrivedAlong.get(--along);
-                if (last == null) standingHere = cameIn;
                 here = cameIn;
-                walked.add(here.getName());
             }
-            else along = 0;
-
-            if (cameIn == null && last == null && arrivedFrom != null)
+            else if (last == null && arrivedFrom != null)
             {
                 // The first rail arriving by that side, kept in case none comes from a plain copy (below).
                 Edge arriving = null;
@@ -377,7 +355,7 @@ public final class StandingTrains
                 // rail.
                 if (segment == null) break;
             }
-            else if (cameIn == null)
+            else
             {
                 // THE FORK RULE, for every later hop and for a train nobody told us about.  One way back means the tail
                 // certainly lies there; several means the graph cannot say, and blocking either would stop a train that
@@ -420,7 +398,7 @@ public final class StandingTrains
                 // LEAVING a Point first, whose places begin after the standing square, so it would be neither claimed
                 // nor spent and the tail would reach one square further back than the train lies.  The arriving rail is
                 // read from the end, the square spent first.
-                if (here == standingHere && segment != null && segment.getEnd() != here)
+                if (last == null && segment != null && segment.getEnd() != here)
                 {
                     Point towards = segment.getStart() == here ? segment.getEnd() : segment.getStart();
 
@@ -450,7 +428,7 @@ public final class StandingTrains
 
             // THE SQUARE IT STANDS ON, WHERE THE RAIL TAKEN DOES NOT ARRIVE AT IT, is read off a rail that does arrive
             // here, claimed and spent first, and only where that place is provably this square (OB-278).
-            if (here == standingHere && segment.getEnd() != here && here.getBlock() != null)
+            if (last == null && segment.getEnd() != here && here.getBlock() != null)
             {
                 for (Edge arriving : owner.getIncomingEdges(here))
                 {
