@@ -248,11 +248,9 @@ public class testLogPanel
 
     private static void tick(JCheckBox box, boolean on) throws Exception
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             if (box.isSelected() != on) box.doClick();
-
-            return null;
         });
     }
 
@@ -583,12 +581,11 @@ public class testLogPanel
         }
         finally
         {
-            Components.onTheEventThread(() ->
+            Components.run(() ->
             {
                 if (was == null) System.clearProperty("flatlaf.uiScale");
                 else System.setProperty("flatlaf.uiScale", was);
                 javax.swing.UIManager.setLookAndFeel(look);
-                return null;
             });
         }
     }
@@ -604,12 +601,7 @@ public class testLogPanel
 
     private static void search(LogPanel panel, String text) throws Exception
     {
-        Components.onTheEventThread(() ->
-        {
-            panel.search.setText(text);
-
-            return null;
-        });
+        Components.run(() -> panel.search.setText(text));
     }
 
     /**

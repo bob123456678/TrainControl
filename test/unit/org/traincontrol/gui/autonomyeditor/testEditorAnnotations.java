@@ -119,11 +119,7 @@ public class testEditorAnnotations
         TileKey leader = Components.onTheEventThread(() -> panel.annotations.leaderOf(run.get(0)));
         TileKey follower = run.get(0).equals(leader) ? run.get(3) : run.get(0);
 
-        Components.onTheEventThread(() ->
-        {
-            panel.annotations.setRunLength(follower, 8);
-            return null;
-        });
+        Components.run(() -> panel.annotations.setRunLength(follower, 8));
 
         int total = 0;
 

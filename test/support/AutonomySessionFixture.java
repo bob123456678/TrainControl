@@ -379,17 +379,7 @@ public abstract class AutonomySessionFixture
             Reflect.method(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class,
                 "setUsage", TileKey.class, boolean.class, boolean.class);
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                usage.invoke(panel, square, station, true);
-            }
-            catch (ReflectiveOperationException failed)
-            {
-                throw new RuntimeException(failed);
-            }
-        });
+        Components.run(() -> usage.invoke(panel, square, station, true));
     }
 
     protected void wire(LayoutDiagram page, int x, int y, int address)

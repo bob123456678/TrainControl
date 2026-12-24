@@ -1,6 +1,5 @@
 package support;
 
-import javax.swing.SwingUtilities;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.autonomy.AutonomyLifecycle;
 
@@ -17,16 +16,6 @@ public final class TurnsOwed
         final Object gestures = ((AutonomyLifecycle.Main) ui).diagramLocGestures();
         final java.lang.reflect.Method write = Reflect.method(gestures.getClass(), "writeTheTurnsOwed");
 
-        SwingUtilities.invokeAndWait(() ->
-        {
-            try
-            {
-                write.invoke(gestures);
-            }
-            catch (ReflectiveOperationException e)
-            {
-                throw new IllegalStateException(e);
-            }
-        });
+        Components.run(() -> write.invoke(gestures));
     }
 }

@@ -138,12 +138,7 @@ public final class Railway implements AutoCloseable
         {
             try
             {
-                Components.onTheEventThread(() ->
-                {
-                    ui.dispose();
-
-                    return null;
-                });
+                Components.run(() -> ui.dispose());
             }
             finally
             {

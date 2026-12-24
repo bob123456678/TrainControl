@@ -214,11 +214,7 @@ public class testEditorClicks
     /** A click with no tool armed, through the door the diagram calls. */
     private void click(AutonomyEditorPanel panel, TileKey square)
     {
-        Components.onTheEventThread(() ->
-        {
-            panel.clicks.tileClicked(square, session.getGraph().getTiles().get(square), false);
-            return null;
-        });
+        Components.run(() -> panel.clicks.tileClicked(square, session.getGraph().getTiles().get(square), false));
     }
 
     private static int mask(AutonomyEditorPanel panel, TileKey y, Map<RouteId, TilePorts.Route> routes,

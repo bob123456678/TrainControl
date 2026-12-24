@@ -156,7 +156,7 @@ public final class RouteListDoors
 
         final int modifiers = kind == MouseEvent.MOUSE_PRESSED ? InputEvent.BUTTON3_DOWN_MASK : 0;
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             // In sight first, as a route the user clicks is: the window hands the click to what is under it
             table.scrollRectToVisible(new Rectangle(at.x, at.y, 1, 1));
@@ -166,8 +166,6 @@ public final class RouteListDoors
 
             java.awt.Toolkit.getDefaultToolkit().getSystemEventQueue().postEvent(new MouseEvent(window, kind,
                 System.currentTimeMillis(), modifiers, there.x, there.y, 1, popup, MouseEvent.BUTTON3));
-
-            return null;
         });
     }
 
@@ -351,12 +349,7 @@ public final class RouteListDoors
                 }
             }
 
-            Components.onTheEventThread(() ->
-            {
-                ui.routeListPanel().refreshRouteList();
-
-                return null;
-            });
+            Components.run(() -> ui.routeListPanel().refreshRouteList());
 
             Components.settle();
 
@@ -459,12 +452,7 @@ public final class RouteListDoors
                 if (was.getValue()) r.enable(); else r.disable();
             }
 
-            Components.onTheEventThread(() ->
-            {
-                this.ui.routeListPanel().refreshRouteList();
-
-                return null;
-            });
+            Components.run(() -> this.ui.routeListPanel().refreshRouteList());
         }
     }
 

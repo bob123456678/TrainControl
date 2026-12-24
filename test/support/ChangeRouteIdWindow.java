@@ -10,7 +10,6 @@ import static org.testng.Assert.*;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.LayoutDiagram;
 import org.traincontrol.base.RouteCommand;
-import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinRoute;
@@ -31,12 +30,7 @@ public abstract class ChangeRouteIdWindow extends WindowPerClaimTest
 
     protected void openTheEditor(boolean autonomy) throws Exception
     {
-        Components.onTheEventThread(() ->
-        {
-            ui.openLayoutEditor(PAGE, autonomy, null);
-
-            return null;
-        });
+        Components.run(() -> ui.openLayoutEditor(PAGE, autonomy, null));
 
         assertTrue(Components.waitFor(() ->
         {
@@ -60,11 +54,10 @@ public abstract class ChangeRouteIdWindow extends WindowPerClaimTest
     /** The setup built again from its files and saved; the activation list on disk then. */
     protected List<Integer> savedAgain() throws Exception
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             Reflect.setRun(ui, "autonomySession", null);
             ui.getAutonomySession().getStore().save();
-            return null;
         });
 
         return activatedOnDisk();
@@ -94,11 +87,7 @@ public abstract class ChangeRouteIdWindow extends WindowPerClaimTest
     {
         try
         {
-            Components.onTheEventThread(() ->
-            {
-                Reflect.setRun(ui, "autonomySession", null);
-                return null;
-            });
+            Components.run(() -> Reflect.setRun(ui, "autonomySession", null));
             Reflect.set(MarklinControlStation.class, model, "layoutFolderHeld", path);
             assertNull(ui.localLayoutPath(), "precondition: the folder is not held");
             Components.onTheEventThread(what);
@@ -147,11 +136,7 @@ public abstract class ChangeRouteIdWindow extends WindowPerClaimTest
         assertTrue(id == 0 ? model.newRoute(name, commands, 0, trigger, false, null)
             : model.newRoute(name, id, commands, 0, trigger, false, null),
             "precondition: route " + name + " was not added");
-        Components.onTheEventThread(() ->
-        {
-            ui.routeListPanel().refreshRouteList();
-            return null;
-        });
+        Components.run(() -> ui.routeListPanel().refreshRouteList());
     }
 
     /** Every route square naming this id on every page, by page and place, and whether it runs that route. */
@@ -179,11 +164,10 @@ public abstract class ChangeRouteIdWindow extends WindowPerClaimTest
     /** The setup and the railway both activate this route alone. */
     protected void activate(int id) throws Exception
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             ui.getAutonomySession().fold().setGlobal("activateRouteIDs", new org.json.JSONArray(Collections.singletonList(id)));
             ui.rebuildRunningLayoutFromSetup();
-            return null;
         });
 
         assertTrue(Components.waitFor(() -> model.hasAutoLayout()

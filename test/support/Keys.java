@@ -37,14 +37,12 @@ public final class Keys
 
         final char typed = printable ? (char) keyCode : KeyEvent.CHAR_UNDEFINED;
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             long now = System.currentTimeMillis();
 
             on.dispatchEvent(new KeyEvent(on, KeyEvent.KEY_PRESSED, now, modifiers, keyCode, typed));
             on.dispatchEvent(new KeyEvent(on, KeyEvent.KEY_RELEASED, now + 1, modifiers, keyCode, typed));
-
-            return null;
         });
 
         Components.settle();
@@ -62,7 +60,7 @@ public final class Keys
 
         extended.setAccessible(true);
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             long now = System.currentTimeMillis();
 
@@ -81,8 +79,6 @@ public final class Keys
 
                 on.dispatchEvent(key);
             }
-
-            return null;
         });
 
         Components.settle();

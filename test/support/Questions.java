@@ -125,7 +125,7 @@ public final class Questions
     public static <T extends Component> void inTheQuestion(Class<T> kind, Predicate<? super T> which,
         java.util.function.Consumer<T> what)
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             for (Window window : Window.getWindows())
             {
@@ -135,8 +135,6 @@ public final class Questions
 
                 if (found != null) what.accept(found);
             }
-
-            return null;
         });
     }
 
@@ -210,14 +208,12 @@ public final class Questions
     {
         Mouse.closeMenus();
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             for (Window window : Window.getWindows())
             {
                 if (window instanceof JDialog && window.isShowing()) window.dispose();
             }
-
-            return null;
         });
 
         Components.settle();

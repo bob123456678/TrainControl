@@ -381,7 +381,7 @@ public final class RouteEditing
      */
     public static void pick(final JTable table, final int line, final int column, final Object value)
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             JComboBox<?> box = editorOf(table, line, column, JComboBox.class);
             boolean offered = false;
@@ -394,8 +394,6 @@ public final class RouteEditing
             box.setSelectedItem(value);
 
             if (table.isEditing()) table.getCellEditor().stopCellEditing();
-
-            return null;
         });
 
         Components.settle();
@@ -496,12 +494,7 @@ public final class RouteEditing
     /** Puts text into a field as typing does. */
     public static void typeInto(final JTextComponent field, final String text)
     {
-        Components.onTheEventThread(() ->
-        {
-            field.setText(text);
-
-            return null;
-        });
+        Components.run(() -> field.setText(text));
     }
 
     /** The route editor showing now, if one is. */
@@ -523,14 +516,12 @@ public final class RouteEditing
     {
         Mouse.closeMenus();
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             for (java.awt.Window window : java.awt.Window.getWindows())
             {
                 if (window instanceof RouteEditorWindow) window.dispose();
             }
-
-            return null;
         });
     }
 

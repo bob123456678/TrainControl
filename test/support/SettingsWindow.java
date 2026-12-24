@@ -99,14 +99,12 @@ public final class SettingsWindow
     /** Closes the window as Cancel does, if it is open. */
     public static void closeIfOpen()
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             for (Window w : Window.getWindows())
             {
                 if (w instanceof LocomotiveSettingsWindow) w.dispose();
             }
-
-            return null;
         });
 
         Components.settle();
@@ -137,13 +135,11 @@ public final class SettingsWindow
     /** Selects a tab of the window, as a click on it does. */
     public static void selectTab(int index)
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             JTabbedPane tabs = showing().tabsForTest();
 
             tabs.setSelectedIndex(index);
-
-            return null;
         });
     }
 
@@ -164,14 +160,12 @@ public final class SettingsWindow
     /** Types into a text field of the window. */
     public static void type(String name, String value)
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             javax.swing.JComboBox<?> box = part(name, javax.swing.JComboBox.class);
 
             if (box != null) ((javax.swing.text.JTextComponent) box.getEditor().getEditorComponent()).setText(value);
             else part(name, javax.swing.JTextField.class).setText(value);
-
-            return null;
         });
     }
 
@@ -243,12 +237,7 @@ public final class SettingsWindow
     {
         javax.swing.JTable table = part("functions.table", javax.swing.JTable.class);
 
-        Components.onTheEventThread(() ->
-        {
-            table.editCellAt(row, column);
-
-            return null;
-        });
+        Components.run(() -> table.editCellAt(row, column));
 
         Component editor = Components.onTheEventThread(table::getEditorComponent);
 
@@ -262,12 +251,7 @@ public final class SettingsWindow
     {
         javax.swing.JComboBox<?> combo = inEditor(row, 1, "functions.iconCombo", javax.swing.JComboBox.class);
 
-        Components.onTheEventThread(() ->
-        {
-            combo.setSelectedIndex(icon);
-
-            return null;
-        });
+        Components.run(() -> combo.setSelectedIndex(icon));
 
         Components.settle();
     }
@@ -277,12 +261,7 @@ public final class SettingsWindow
     {
         javax.swing.JComboBox<?> combo = inEditor(row, 2, null, javax.swing.JComboBox.class);
 
-        Components.onTheEventThread(() ->
-        {
-            combo.setSelectedIndex(behavior);
-
-            return null;
-        });
+        Components.run(() -> combo.setSelectedIndex(behavior));
 
         Components.settle();
     }
@@ -311,12 +290,7 @@ public final class SettingsWindow
 
         if (boxes.size() != 1) throw new AssertionError("the Multi-Unit tab does not list " + name);
 
-        Components.onTheEventThread(() ->
-        {
-            boxes.get(0).doClick(0);
-
-            return null;
-        });
+        Components.run(() -> boxes.get(0).doClick(0));
     }
 
     /** Presses Reset All Customizations and answers its question with this button; gives what was asked. */
@@ -365,12 +339,7 @@ public final class SettingsWindow
 
         AbstractButton settings = Components.withText(tile[0], I18n.t("loc.ui.menuLocomotiveSettings"));
 
-        Components.onTheEventThread(() ->
-        {
-            settings.doClick(0);
-
-            return null;
-        });
+        Components.run(() -> settings.doClick(0));
 
         Components.settle();
     }
@@ -407,17 +376,7 @@ public final class SettingsWindow
         {
             final Object[] done = new Object[1];
 
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-            {
-                try
-                {
-                    done[0] = write.invoke(actions, ui, train, name, "", train.getDecoderType());
-                }
-                catch (ReflectiveOperationException e)
-                {
-                    throw new IllegalStateException(e);
-                }
-            });
+            Components.run(() -> done[0] = write.invoke(actions, ui, train, name, "", train.getDecoderType()));
 
             org.testng.Assert.assertEquals(done[0], Boolean.TRUE, "the rename to " + name + " was refused: " + answering.asked());
         }

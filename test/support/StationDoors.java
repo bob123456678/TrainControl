@@ -186,12 +186,7 @@ public final class StationDoors
     {
         final JTextField field = part(window, name, JTextField.class);
 
-        Components.onTheEventThread(() ->
-        {
-            field.setDocument(new javax.swing.text.PlainDocument());
-
-            return null;
-        });
+        Components.run(() -> field.setDocument(new javax.swing.text.PlainDocument()));
     }
 
     /** Types into a named field and presses Enter. */
@@ -199,12 +194,10 @@ public final class StationDoors
     {
         final JTextField field = part(window, name, JTextField.class);
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             field.setText(text);
             field.postActionEvent();
-
-            return null;
         });
 
         Components.settle();
@@ -359,14 +352,12 @@ public final class StationDoors
     /** A control loses the keyboard, as AWT tells it: for now (another window clicked) or for good, to `next` (or none). */
     public static void loseKeyboard(Component focused, boolean forNow, Component next)
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             for (java.awt.event.FocusListener each : focused.getFocusListeners())
             {
                 each.focusLost(new java.awt.event.FocusEvent(focused, java.awt.event.FocusEvent.FOCUS_LOST, forNow, next));
             }
-
-            return null;
         });
         Components.settle();
     }
@@ -376,14 +367,12 @@ public final class StationDoors
     {
         loseKeyboard(focused, true, null);
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             for (java.awt.event.WindowFocusListener each : window.getWindowFocusListeners())
             {
                 each.windowLostFocus(new java.awt.event.WindowEvent(window, java.awt.event.WindowEvent.WINDOW_LOST_FOCUS));
             }
-
-            return null;
         });
         Components.settle();
     }
@@ -423,15 +412,13 @@ public final class StationDoors
         Assert.assertTrue(Components.waitFor(() -> Components.onTheEventThread(showing::get) != null, 10000),
             "no locomotive picker opened");
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             java.awt.Container picker = showing.get();
 
             Components.find(picker, AbstractButton.class, b -> String.valueOf(b.getName()).endsWith(".train." + train)).doClick();
             Components.find(SwingUtilities.getWindowAncestor(picker), javax.swing.JButton.class,
                 b -> String.valueOf(b.getName()).endsWith(".ok")).doClick();
-
-            return null;
         });
     }
 
@@ -448,7 +435,7 @@ public final class StationDoors
     /** Selects every row of the list of the question on screen, or ticks the picker's, that `row` takes; presses OK. */
     public static Answering.Answer choosingRows(final java.util.function.Predicate<String> row)
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             for (java.awt.Window w : java.awt.Window.getWindows())
             {
@@ -474,8 +461,6 @@ public final class StationDoors
                     if (row.test(String.valueOf(list.getModel().getElementAt(i)))) list.addSelectionInterval(i, i);
                 }
             }
-
-            return null;
         });
 
         return Answering.pressAt(0);

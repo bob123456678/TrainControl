@@ -67,24 +67,20 @@ public final class PageWindow
     {
         if (page == null) return;
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             page.setVisible(false);
             page.dispose();
-
-            return null;
         });
     }
 
     /** Takes the window to the taskbar, or back out of it, and waits until it has gone there. */
     public static void minimize(final Frame window, final boolean minimized) throws Exception
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             window.setExtendedState(minimized ? window.getExtendedState() | Frame.ICONIFIED
                 : window.getExtendedState() & ~Frame.ICONIFIED);
-
-            return null;
         });
 
         Assert.assertTrue(Components.waitFor(() -> ((window.getExtendedState() & Frame.ICONIFIED) != 0) == minimized,

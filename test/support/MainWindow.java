@@ -286,11 +286,9 @@ public final class MainWindow
 
         if (!Components.waitFor(() -> part(ui, "currentButton") == button, 5000)) throw new AssertionError("key A was not chosen");
 
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             if (ui.getButtonLocomotive(button) != loc) ui.mapLocToCurrentButton(loc.getName());
-
-            return null;
         });
 
         if (!Components.waitFor(() -> ui.getActiveLoc() == loc, 5000)) throw new AssertionError("the locomotive is not on show");

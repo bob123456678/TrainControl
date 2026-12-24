@@ -94,7 +94,7 @@ public final class FrozenEditor implements AutoCloseable
     /** {@link #putBack()} for a window this class did not open. */
     public static void putBack(TrainControlUI ui, AutonomySession session, org.json.JSONObject setup)
     {
-        Components.onTheEventThread(() ->
+        Components.run(() ->
         {
             session.edits().restoreSetup(setup);
 
@@ -103,8 +103,6 @@ public final class FrozenEditor implements AutoCloseable
             trains.addAll(session.trains().homesToPlace().values());
 
             ui.rebuildRunningLayoutFromSetup(false, trains);
-
-            return null;
         });
 
         Components.settle();
