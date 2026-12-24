@@ -4,7 +4,7 @@
 [![License: GPL v3](https://img.shields.io/badge/license-GPL%20v3-blue)](https://www.gnu.org/licenses/gpl-3.0)
 ![Java 8 or 21](https://img.shields.io/badge/Java-8%20%7C%2021-orange)
 
-**Run your Märklin (Marklin), Trix, or DCC model railroad from your computer, by hand or fully automatically.** TrainControl is a free, open-source program for Windows, macOS, and Linux. It works together with your Central Station 2, 3, or 3 Plus.
+**Run your Märklin (Marklin), Trix, or DCC model railroad from your computer, by hand or fully automatically.** TrainControl is a free, open-source program for Windows, macOS, and Linux. It works together with your Central Station 2, 3, or 3 Plus. If your existing controller is taking the fun out of running your trains, consider trying TrainControl!
 
 Available in 🇬🇧 English · 🇩🇪 Deutsch · 🇩🇰 Dansk · 🇵🇱 Polski · 🇫🇷 Français · 🇮🇹 Italiano · 🇪🇸 Español · 🇳🇱 Nederlands · 🇸🇪 Svenska
 
@@ -231,7 +231,7 @@ You can also draw your own. Press `Edit` under the diagram. If the diagram comes
 
 ### Full autonomy
 
-TrainControl can run your trains for you. We call this autonomy. You set it up on the track diagram: choose the sensors where trains should stop, make them stations, and say which train stands where. TrainControl works out how the track connects, sets the switches, and follows each train from sensor to sensor. It checks your setup first, and clicking a problem takes you to its place on the diagram.
+TrainControl can run your trains for you. This is called autonomy. You set it up on the track diagram: choose the sensors where trains should stop, make them stations, and say which train stands where. TrainControl works out how the track connects, sets the switches, and follows each train from sensor to sensor. It checks your setup first, and clicking a problem takes you to its place on the diagram.
 
 You need at least one S88 sensor for each station, and digital switches. Signals are optional. Your network must be reliable too, so use a cable or 5 GHz Wi-Fi.
 
