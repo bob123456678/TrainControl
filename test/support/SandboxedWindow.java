@@ -53,6 +53,12 @@ public final class SandboxedWindow
     /** The same, with the claim's own cleanup, run before the window and the sandbox are closed whatever it does. */
     public static void with(String scenario, OnTheWindow claim, OnTheWindow cleanup) throws Exception
     {
+        open(scenario, copy -> { }, claim, cleanup);
+    }
+
+    // Beside `with`: testSwitchingToACentralStationLayout reads there that the sandbox is opened before the window
+    private static void open(String scenario, OnTheSandbox prepare, OnTheWindow claim, OnTheWindow cleanup) throws Exception
+    {
         if (java.awt.GraphicsEnvironment.isHeadless()) throw new SkipException("the window needs a display");
 
         final SandboxedWindow sandboxed = new SandboxedWindow();
@@ -61,7 +67,7 @@ public final class SandboxedWindow
 
         try
         {
-            sandboxed.hold(LayoutSandbox.open(Scenario.folderFor(scenario))).simulated();
+            prepare.run(sandboxed.hold(LayoutSandbox.open(Scenario.folderFor(scenario))));
 
             ui = sandboxed.hold(openSettled());
 
@@ -80,8 +86,26 @@ public final class SandboxedWindow
         }
     }
 
+    /** What a claim changes in its copy of the railway before the window opens on it. */
+    public interface OnTheSandbox
+    {
+        void run(LayoutSandbox copy) throws Exception;
+    }
+
+    /** The same, on a copy that `prepare` has changed first. */
+    public static void with(String scenario, OnTheSandbox prepare, OnTheWindow claim, OnTheWindow cleanup) throws Exception
+    {
+        open(scenario, prepare, claim, cleanup);
+    }
+
     /** Runs `claim` on a window of live-snapshot with the power on, a simulation's echo answering; then stops any run. */
     public static void onAPoweredWindow(OnTheWindow claim) throws Exception
+    {
+        onAPoweredWindow(claim, ui -> { });
+    }
+
+    /** The same, with the claim's own cleanup, run once the run is stopped. */
+    public static void onAPoweredWindow(OnTheWindow claim, OnTheWindow cleanup) throws Exception
     {
         final boolean echoWas = MarklinControlStation.DEBUG_SIMULATE_PACKETS;
 
@@ -96,6 +120,8 @@ public final class SandboxedWindow
             }, ui ->
             {
                 if (ui != null && ui.getModel().hasAutoLayout()) ui.getModel().getAutoLayout().stopLocomotives();
+
+                cleanup.run(ui);
             });
         }
         finally
