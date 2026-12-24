@@ -1,14 +1,26 @@
 package regression;
 
+import java.awt.event.InputEvent;
+import java.awt.event.MouseEvent;
+import java.nio.file.Files;
 import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
 import java.util.Arrays;
+import org.testng.annotations.AfterMethod;
+import org.testng.annotations.BeforeClass;
 import static org.testng.Assert.*;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomySession;
 import org.traincontrol.base.LayoutDiagram;
+import org.traincontrol.gui.layout.LayoutLabel;
+import org.traincontrol.gui.layouteditor.LayoutEditor;
 import org.traincontrol.gui.util.HandPointer;
+import org.traincontrol.util.I18n;
+import support.AutonomyPanel;
+import support.Components;
 import support.Diagrams;
-import support.Display;
+import support.EditorWindow;
+import support.FrozenEditor;
+import support.FrozenWindowTest;
 import support.Reflect;
 import support.SourceOf;
 
@@ -19,155 +31,64 @@ import support.SourceOf;
  * (they are where a paste would land).  Autonomy mode now records the square in a field of its own, which makes the
  * third test the important one: a fix that fed the placement variables would pass the first two and break dragging.
  */
-public class testTheAutonomyEditorKnowsWhichSquare
+public class testTheAutonomyEditorKnowsWhichSquare extends FrozenWindowTest
 {
-    /** Everything one of these tests needs, torn down in one place. */
-    private static final class Editor
+    @BeforeClass
+    public static void setUpClass() throws Exception
     {
-        support.LayoutSandbox sandbox;
-
-        org.traincontrol.marklin.MarklinControlStation model;
-
-        org.traincontrol.gui.TrainControlUI ui;
-
-        org.traincontrol.gui.layouteditor.LayoutEditor editor;
-
-        org.traincontrol.gui.layout.LayoutGrid grid;
-
-        void close() throws Exception
-        {
-            if (editor != null)
-            {
-                final org.traincontrol.gui.layouteditor.LayoutEditor window = editor;
-
-                javax.swing.SwingUtilities.invokeAndWait(() -> window.dispose());
-            }
-
-            if (ui != null)
-            {
-                final org.traincontrol.gui.TrainControlUI window = ui;
-
-                javax.swing.SwingUtilities.invokeAndWait(() -> window.dispose());
-            }
-
-            if (model != null) model.stop();
-
-            if (sandbox != null) sandbox.close();
-        }
+        use(FrozenEditor.window("single-switch"));
     }
 
-    /**
-     * A layout editor over a small diagram, in autonomy mode or in track mode.  The sandbox is opened before the model:
-     * constructing a TrainControlUI reads the layout-path preference (OB-111).
-     */
-    private static Editor open(boolean autonomy) throws Exception
+    @AfterMethod(alwaysRun = true)
+    public void closeTheEditor() throws Exception
     {
-        Editor open = new Editor();
+        FrozenEditor.dispose(editor);
 
-        try
-        {
-            open.sandbox = support.LayoutSandbox.open();
-
-            open.model = support.TestStation.simulatedInDebug();
-
-            final org.traincontrol.marklin.MarklinControlStation model = open.model;
-            final org.traincontrol.gui.TrainControlUI[] made = new org.traincontrol.gui.TrainControlUI[1];
-
-            javax.swing.SwingUtilities.invokeAndWait(() -> made[0] = new org.traincontrol.gui.TrainControlUI());
-            support.SandboxedWindow.wire(made[0], model);
-
-            open.ui = made[0];
-
-            java.io.File folder = java.nio.file.Files.createTempDirectory("tc-which-square").toFile();
-
-            final LayoutDiagram diagram = new LayoutDiagram("Naming Page", 12, 8, null, null);
-
-            for (int x = 2; x <= 6; x++)
-            {
-                Diagrams.straight(diagram, x, 2);
-            }
-
-            Diagrams.feedback(diagram, 4, 2, 9, 21);
-
-            diagram.setEdit(true);
-            diagram.checkBounds();
-
-            final AutonomySession session = new AutonomySession(folder);
-
-            session.open(Arrays.asList(diagram));
-
-            Reflect.setRun(open.ui, "autonomySession", session);
-
-            final org.traincontrol.gui.layouteditor.LayoutEditor[] built = new org.traincontrol.gui.layouteditor.LayoutEditor[1];
-
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-                built[0] = new org.traincontrol.gui.layouteditor.LayoutEditor(diagram, 30, made[0], 0));
-
-            open.editor = built[0];
-
-            java.lang.reflect.Method drawGrid =
-                Reflect.method(org.traincontrol.gui.layouteditor.LayoutEditor.class, "drawGrid");
-
-            java.lang.reflect.Field gridField =
-                Reflect.field(org.traincontrol.gui.layouteditor.LayoutEditor.class, "grid");
-
-            support.Components.run(() ->
-            {
-                if (autonomy) built[0].setAutonomyMode(session);
-
-                drawGrid.invoke(built[0]);
-
-                open.grid = (org.traincontrol.gui.layout.LayoutGrid) gridField.get(built[0]);
-            });
-
-            return open;
-        }
-        catch (Exception | Error failed)
-        {
-            // Whatever failed, the preference goes back: `init` binds a UDP port and a window constructor can fail, and
-            // the caller's holder does not exist when this throws.
-            open.close();
-
-            throw failed;
-        }
+        editor = null;
     }
 
-    /** A private field of the editor, by name. */
-    private static Object field(org.traincontrol.gui.layouteditor.LayoutEditor of, String name) throws Exception
+    /** Opens the editor over a small page of its own, a run with a sensor in it, in autonomy mode or in track mode. */
+    private static void openTheEditor(boolean autonomy) throws Exception
     {
-        return Reflect.get(org.traincontrol.gui.layouteditor.LayoutEditor.class, of, name);
-    }
+        final LayoutDiagram diagram = new LayoutDiagram("Naming Page", 12, 8, null, null);
 
-    /** A plain move event over a label, which is all the handler reads off it. */
-    private static java.awt.event.MouseEvent over(org.traincontrol.gui.layout.LayoutLabel label)
-    {
-        return new java.awt.event.MouseEvent(label, java.awt.event.MouseEvent.MOUSE_MOVED,
-            0L, 0, 1, 1, 0, false, java.awt.event.MouseEvent.NOBUTTON);
-    }
+        for (int x = 2; x <= 6; x++) Diagrams.straight(diagram, x, 2);
 
-    /**
-     * Moves the pointer over a square and hands back the label it moved over.  The grid is read at the moment of the
-     * move: the editor redraws it after the constructor returns, and `LayoutGrid.getCoordinates` compares labels by
-     * identity, so an earlier label is not in the grid the handler consults.
-     */
-    private static org.traincontrol.gui.layout.LayoutLabel hover(org.traincontrol.gui.layouteditor.LayoutEditor on,
-        int x, int y) throws Exception
-    {
-        java.lang.reflect.Field gridField = Reflect.field(org.traincontrol.gui.layouteditor.LayoutEditor.class, "grid");
+        Diagrams.feedback(diagram, 4, 2, 9, 21);
 
-        final org.traincontrol.gui.layout.LayoutLabel[] moved = new org.traincontrol.gui.layout.LayoutLabel[1];
+        diagram.setEdit(true);
+        diagram.checkBounds();
 
-        support.Components.run(() ->
+        final AutonomySession itsSetup = new AutonomySession(Files.createTempDirectory("tc-which-square").toFile());
+
+        itsSetup.open(Arrays.asList(diagram));
+
+        Reflect.setRun(ui, "autonomySession", itsSetup);
+
+        editor = Components.onTheEventThread(() -> new LayoutEditor(diagram, 30, ui, 0));
+
+        Components.run(() ->
         {
-            org.traincontrol.gui.layout.LayoutGrid grid =
-                (org.traincontrol.gui.layout.LayoutGrid) gridField.get(on);
+            if (autonomy) editor.setAutonomyMode(itsSetup);
 
-            moved[0] = grid.getValueAt(x, y);
-
-            if (moved[0] != null) on.receiveMoveEvent(over(moved[0]), moved[0]);
+            EditorWindow.drawNow(editor);
         });
+    }
 
-        return moved[0];
+    /**
+     * Moves the pointer over a square and hands back the label it moved over, or null where there is none.  The grid is
+     * read in the turn of the move: the editor redraws it after the constructor returns, and compares labels by identity.
+     */
+    private static LayoutLabel hover(int x, int y)
+    {
+        return Components.onTheEventThread(() ->
+        {
+            LayoutLabel square = EditorWindow.square(editor, x, y);
+
+            if (square != null) EditorWindow.hover(editor, square);
+
+            return square;
+        });
     }
 
     /**
@@ -178,33 +99,24 @@ public class testTheAutonomyEditorKnowsWhichSquare
     @Test(timeOut = 300000)
     public void testTheEditorRemembersTheSquareUnderThePointer() throws Exception
     {
-        Display.needed("the editor is a window");
+        openTheEditor(true);
 
-        Editor open = open(true);
+        assertTrue(editor.isAutonomyMode(),
+            "precondition: the editor is not in autonomy mode, so this says nothing about the "
+            + "mode the shortcut was broken in");
 
-        try
-        {
-            assertTrue(open.editor.isAutonomyMode(),
-                "precondition: the editor is not in autonomy mode, so this says nothing about the "
-                + "mode the shortcut was broken in");
+        assertNull(EditorWindow.part(editor, "autonomyHover"),
+            "precondition: the editor already thinks the pointer is somewhere, before it has "
+            + "been moved anywhere");
 
-            assertNull(field(open.editor, "autonomyHover"),
-                "precondition: the editor already thinks the pointer is somewhere, before it has "
-                + "been moved anywhere");
+        LayoutLabel square = hover(4, 2);
 
-            org.traincontrol.gui.layout.LayoutLabel square = hover(open.editor, 4, 2);
+        assertNotNull(square, "the fixture has no square at 4,2");
 
-            assertNotNull(square, "the fixture has no square at 4,2");
-
-            assertSame(field(open.editor, "autonomyHover"), square,
-                "after moving the pointer over a square in autonomy mode the editor still does not "
-                + "know which square that was - which is why Control+S 'did not fire': it fired, "
-                + "asked which square, and was told none");
-        }
-        finally
-        {
-            open.close();
-        }
+        assertSame(EditorWindow.part(editor, "autonomyHover"), square,
+            "after moving the pointer over a square in autonomy mode the editor still does not "
+            + "know which square that was - which is why Control+S 'did not fire': it fired, "
+            + "asked which square, and was told none");
     }
 
     /**
@@ -272,44 +184,29 @@ public class testTheAutonomyEditorKnowsWhichSquare
     @Test(timeOut = 300000)
     public void testTrackModeStillFeedsThePlacementVariables() throws Exception
     {
-        Display.needed("the editor is a window");
+        openTheEditor(false);
 
-        Editor track = open(false);
+        assertFalse(editor.isAutonomyMode(),
+            "precondition: this half of the rule is about track mode");
 
-        try
-        {
-            assertFalse(track.editor.isAutonomyMode(),
-                "precondition: this half of the rule is about track mode");
+        assertNotNull(hover(4, 2), "the fixture has no square at 4,2");
 
-            assertNotNull(hover(track.editor, 4, 2), "the fixture has no square at 4,2");
+        assertEquals(EditorWindow.lastHovered(editor).x, 4,
+            "hovering in TRACK mode no longer records where a paste would land - which is what "
+            + "drags and pastes read, and nothing to do with the shortcut this was fixing");
 
-            assertEquals(field(track.editor, "lastHoveredX"), 4,
-                "hovering in TRACK mode no longer records where a paste would land - which is what "
-                + "drags and pastes read, and nothing to do with the shortcut this was fixing");
+        assertEquals(EditorWindow.lastHovered(editor).y, 2,
+            "hovering in TRACK mode no longer records where a paste would land");
 
-            assertEquals(field(track.editor, "lastHoveredY"), 2,
-                "hovering in TRACK mode no longer records where a paste would land");
-        }
-        finally
-        {
-            track.close();
-        }
+        closeTheEditor();
+        openTheEditor(true);
 
-        Editor autonomy = open(true);
+        hover(4, 2);
 
-        try
-        {
-            hover(autonomy.editor, 4, 2);
-
-            assertEquals(field(autonomy.editor, "lastHoveredX"), -1,
-                "hovering in AUTONOMY mode now teaches the placement code a position, which is what "
-                + "receiveMoveEvent's own comment says not to do: 'they are where a paste would "
-                + "land, and nothing is pasted here'");
-        }
-        finally
-        {
-            autonomy.close();
-        }
+        assertEquals(EditorWindow.lastHovered(editor).x, -1,
+            "hovering in AUTONOMY mode now teaches the placement code a position, which is what "
+            + "receiveMoveEvent's own comment says not to do: 'they are where a paste would "
+            + "land, and nothing is pasted here'");
     }
 
     /**
@@ -324,56 +221,43 @@ public class testTheAutonomyEditorKnowsWhichSquare
     @Test(timeOut = 300000)
     public void testAClickableSquareShowsAHandAndSaysSo() throws Exception
     {
-        Display.needed("the editor is a window");
+        openTheEditor(true);
 
-        Editor open = open(true);
+        LayoutLabel track = hover(3, 2);
 
-        try
-        {
-            org.traincontrol.gui.layout.LayoutLabel track = hover(open.editor, 3, 2);
+        assertNotNull(track, "the fixture has no square at 3,2");
 
-            assertNotNull(track, "the fixture has no square at 3,2");
+        assertTrue(showsHand(track), "the pointer over track a click turns is not a"
+            + " hand, so nothing says the square can be clicked (FR-112)");
 
-            assertTrue(showsHand(track), "the pointer over track a click turns is not a"
-                + " hand, so nothing says the square can be clicked (FR-112)");
+        assertTrue(saysAClickChangesDirections(track), "track a click turns does not say so: "
+            + track.getToolTipText());
 
-            String says = org.traincontrol.util.I18n.t("autosetup.ui.tooltipClickToChangeDirections");
+        LayoutLabel blank = hover(3, 5);
 
-            assertTrue(String.valueOf(track.getToolTipText()).contains(says), "track a click turns does not say so: "
-                + track.getToolTipText());
+        assertNotNull(blank, "the fixture has no square at 3,5");
 
-            org.traincontrol.gui.layout.LayoutLabel blank = hover(open.editor, 3, 5);
+        assertFalse(showsHand(blank), "a blank square shows a hand, and a click there"
+            + " does nothing");
 
-            assertNotNull(blank, "the fixture has no square at 3,5");
+        assertFalse(saysAClickChangesDirections(blank), "a blank square says a click changes its"
+            + " directions: " + blank.getToolTipText());
 
-            assertFalse(showsHand(blank), "a blank square shows a hand, and a click there"
-                + " does nothing");
+        // The test tool armed, with the pointer back on the track and held still
+        LayoutLabel again = hover(3, 2);
+        AutonomyEditorPanel panel = AutonomyPanel.in(editor);
 
-            assertFalse(String.valueOf(blank.getToolTipText()).contains(says), "a blank square says a click changes its"
-                + " directions: " + blank.getToolTipText());
+        Components.press(AutonomyPanel.toolButton(panel, AutonomyEditorPanel.Tool.TEST));
+        Components.settle();
 
-            // The test tool armed, with the pointer back on the track and held still
-            final org.traincontrol.gui.layout.LayoutLabel again = hover(open.editor, 3, 2);
+        assertEquals(panel.getTool(), AutonomyEditorPanel.Tool.TEST,
+            "precondition: pressing Test did not arm it");
 
-            final javax.swing.JToggleButton test = (javax.swing.JToggleButton) panelField(open.editor, "testButton");
+        assertFalse(showsHand(again), "with Test armed a click tests a path, and the"
+            + " track still shows the hand for changing its directions");
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> test.doClick());
-
-            for (int i = 0; i < 4; i++) javax.swing.SwingUtilities.invokeAndWait(() -> { });
-
-            assertEquals(AutonomyEditorPanel.of(open.editor).getTool(), org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.Tool.TEST,
-                "precondition: pressing Test did not arm it");
-
-            assertFalse(showsHand(again), "with Test armed a click tests a path, and the"
-                + " track still shows the hand for changing its directions");
-
-            assertFalse(String.valueOf(again.getToolTipText()).contains(says), "with Test armed the track still says a"
-                + " click changes its directions: " + again.getToolTipText());
-        }
-        finally
-        {
-            open.close();
-        }
+        assertFalse(saysAClickChangesDirections(again), "with Test armed the track still says a"
+            + " click changes its directions: " + again.getToolTipText());
     }
 
     /**
@@ -387,68 +271,41 @@ public class testTheAutonomyEditorKnowsWhichSquare
     @Test(timeOut = 300000)
     public void testTheClickLineGoesOnceASquareIsClicked() throws Exception
     {
-        Display.needed("the editor is a window");
+        openTheEditor(true);
 
-        final Editor open = open(true);
-        Editor reopened = null;
-        boolean closed = false;
+        assertTrue(saysAClickChangesDirections(hover(3, 2)), "precondition: the track"
+            + " does not say a click changes its directions, so there is no line to go");
 
-        try
-        {
-            String says = org.traincontrol.util.I18n.t("autosetup.ui.tooltipClickToChangeDirections");
+        // Any square clicked - a blank one
+        EditorWindow.click(editor, hover(3, 5), MouseEvent.BUTTON1, InputEvent.BUTTON1_DOWN_MASK);
 
-            assertTrue(String.valueOf(hover(open.editor, 3, 2).getToolTipText()).contains(says), "precondition: the track"
-                + " does not say a click changes its directions, so there is no line to go");
+        Components.settle();
 
-            // Any square clicked - a blank one
-            final org.traincontrol.gui.layout.LayoutLabel blank = hover(open.editor, 3, 5);
+        LayoutLabel track = hover(3, 2);
 
-            javax.swing.SwingUtilities.invokeAndWait(() -> open.editor.receiveClickEvent(new java.awt.event.MouseEvent(blank,
-                java.awt.event.MouseEvent.MOUSE_CLICKED, System.currentTimeMillis(), java.awt.event.InputEvent.BUTTON1_DOWN_MASK,
-                1, 1, 1, false, java.awt.event.MouseEvent.BUTTON1), blank));
+        assertFalse(saysAClickChangesDirections(track), "after a square was clicked the track still"
+            + " says a click changes its directions (MT-697's note): " + track.getToolTipText());
 
-            for (int i = 0; i < 4; i++) javax.swing.SwingUtilities.invokeAndWait(() -> { });
+        assertTrue(showsHand(track), "the hand went with the line - it is the line that"
+            + " was asked to go");
 
-            org.traincontrol.gui.layout.LayoutLabel track = hover(open.editor, 3, 2);
+        // Closed, and opened again: the line is back
+        closeTheEditor();
+        openTheEditor(true);
 
-            assertFalse(String.valueOf(track.getToolTipText()).contains(says), "after a square was clicked the track still"
-                + " says a click changes its directions (MT-697's note): " + track.getToolTipText());
-
-            assertTrue(showsHand(track), "the hand went with the line - it is the line that"
-                + " was asked to go");
-
-            // Closed, and opened again: the line is back
-            open.close();
-            closed = true;
-
-            reopened = open(true);
-
-            assertTrue(String.valueOf(hover(reopened.editor, 3, 2).getToolTipText()).contains(says), "an editor opened after"
-                + " the one a square was clicked in does not say what a click does - Adam: \"have that tooltip tracking state"
-                + " reset after the editor is closed\"");
-        }
-        finally
-        {
-            if (!closed) open.close();
-
-            if (reopened != null) reopened.close();
-        }
+        assertTrue(saysAClickChangesDirections(hover(3, 2)), "an editor opened after"
+            + " the one a square was clicked in does not say what a click does - Adam: \"have that tooltip tracking state"
+            + " reset after the editor is closed\"");
     }
-
 
     /** Whether a square shows the hand pointer, read on the event thread. */
-    private static boolean showsHand(final org.traincontrol.gui.layout.LayoutLabel label) throws Exception
+    private static boolean showsHand(LayoutLabel square)
     {
-        final boolean[] hand = new boolean[1];
-
-        javax.swing.SwingUtilities.invokeAndWait(() -> hand[0] = HandPointer.isHand(label.getCursor()));
-
-        return hand[0];
+        return Components.onTheEventThread(() -> HandPointer.isHand(square.getCursor()));
     }
 
-    /** A private field of the editor's autonomy panel, by name. */
-    private static Object panelField(org.traincontrol.gui.layouteditor.LayoutEditor of, String name) throws Exception
+    private static boolean saysAClickChangesDirections(LayoutLabel square)
     {
-        return Reflect.get(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, AutonomyEditorPanel.of(of), name);
+        return String.valueOf(square.getToolTipText()).contains(I18n.t("autosetup.ui.tooltipClickToChangeDirections"));
     }
 }

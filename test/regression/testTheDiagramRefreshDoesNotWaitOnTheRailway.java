@@ -1,28 +1,50 @@
 package regression;
 
+import java.lang.reflect.Constructor;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.HashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import java.util.TreeSet;
 import java.util.concurrent.CountDownLatch;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
 import java.util.concurrent.TimeUnit;
 import java.util.concurrent.TimeoutException;
-import javax.swing.SwingUtilities;
+import java.util.prefs.Preferences;
+import javax.swing.JButton;
+import javax.swing.JPanel;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
+import org.traincontrol.automation.Edge;
 import org.traincontrol.automation.Layout;
 import org.traincontrol.automation.PathLocks;
+import org.traincontrol.automation.Point;
 import org.traincontrol.automationui.AutonomySession;
+import org.traincontrol.automationui.TileGraph.TileKey;
 import org.traincontrol.base.Accessory;
+import org.traincontrol.base.LayoutDiagramComponent;
+import org.traincontrol.base.Locomotive;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Components;
-import support.Display;
 import support.Reflect;
 import org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu;
 import org.traincontrol.gui.autonomy.ReturnHomeMenuItem;
+import org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel;
+import org.traincontrol.util.I18n;
+import org.traincontrol.util.Preference;
+import org.traincontrol.util.Util;
+import support.AutonomyPanel;
+import support.DestinationRows;
+import support.MainWindow;
+import support.Railway;
 
 /**
  * OB-192: the window froze while autonomy ran.  One test per half: the railway must not take the window's monitor
@@ -38,7 +60,7 @@ import org.traincontrol.gui.autonomy.ReturnHomeMenuItem;
  */
 public class testTheDiagramRefreshDoesNotWaitOnTheRailway
 {
-    private static support.LayoutSandbox sandbox;
+    private static Railway railway;
     private static MarklinControlStation model;
     private static TrainControlUI ui;
     private static AutonomySession session;
@@ -52,28 +74,13 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
     /** How long the event thread gets for one refresh while that monitor is held; far below HOLD_MS. */
     private static final long PATIENCE_MS = 3000;
 
-    /** What one refresh costs with nothing held, measured before anything is locked. */
-    private static long freeCostMs;
-
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        Display.needed("the window and its event thread are the subject here");
-
-        // The frozen copy, never the operator's railway; opened before `init`, which reads the layout preference.
-        sandbox = support.LayoutSandbox.open(support.Scenario.folderFor("live-snapshot"));
-
-        model = support.TestStation.simulatedWithWindowInDebug();
-        model.setNetworkCommState(false);
-
-        ui = (TrainControlUI) model.getGUI();
-
-        assertNotNull(ui, "there is no window, so there is no event thread to block");
-
-        Components.drain(1);
-        Components.drain(1);
-
-        session = ui.getAutonomySession();
+        railway = Railway.open("live-snapshot");
+        model = railway.model;
+        ui = railway.ui;
+        session = railway.session();
 
         if (session == null) throw new AssertionError("no autonomy setup on this railway");
 
@@ -83,14 +90,12 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
 
         assertNotNull(layout, "the snapshot did not build to a layout");
 
-        // Warmed, then measured: the first refresh pays for class loading and would set a baseline nothing matches.
-        refreshOnTheEventThread();
-
-        freeCostMs = refreshOnTheEventThread();
+        // Warmed: the first refresh pays for class loading and would set a baseline nothing matches.
+        onTheEventThread(ui::updateVisiblePoints);
     }
 
     @AfterClass(alwaysRun = true)
-    public static void tearDownClass()
+    public static void tearDownClass() throws Exception
     {
         try
         {
@@ -98,7 +103,7 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
         }
         finally
         {
-            if (sandbox != null) sandbox.close();
+            if (railway != null) railway.close();
         }
     }
 
@@ -111,51 +116,7 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
     @Test
     public void testTheDiagramRefreshDoesNotWaitOnTheRailway() throws Exception
     {
-        assertTrue(freeCostMs < PATIENCE_MS,
-            "one refresh costs " + freeCostMs + "ms with nothing held at all, which is already more"
-            + " than the " + PATIENCE_MS + "ms this test allows - so a red result below would say"
-            + " nothing about monitors.  Raise PATIENCE_MS or find out why the refresh is this slow");
-
-        CountDownLatch taken = new CountDownLatch(1);
-        CountDownLatch release = new CountDownLatch(1);
-
-        Thread driving = holdsTheRailway(taken, release);
-
-        try
-        {
-            assertTrue(taken.await(30, TimeUnit.SECONDS),
-                "the helper never got the railway's monitor, so nothing was tested");
-
-            long took;
-
-            try
-            {
-                took = refreshOnTheEventThread(PATIENCE_MS);
-            }
-            catch (TimeoutException stuck)
-            {
-                fail("THE EVENT THREAD IS BLOCKED ON THE RAILWAY'S MONITOR - this is OB-192."
-                    + "  One diagram refresh took the free-running cost of " + freeCostMs + "ms and"
-                    + " has now been waiting more than " + PATIENCE_MS + "ms, purely because another"
-                    + " thread is inside `synchronized (layout)`.  During a run that thread is"
-                    + " `configureAndLockPath`, which holds that monitor across a CONFIGURE_SLEEP for"
-                    + " every accessory of the path - so the window stops repainting and stops"
-                    + " answering while the trains carry on.  Where it is parked:\n"
-                    + whereTheEventThreadIs());
-
-                return;
-            }
-
-            assertTrue(took < PATIENCE_MS,
-                "the refresh took " + took + "ms with the railway's monitor held, against " + freeCostMs
-                + "ms with it free.  The event thread is waiting on a lock a driving thread holds");
-        }
-        finally
-        {
-            release.countDown();
-
-            driving.join(TimeUnit.SECONDS.toMillis(30));
-        }
+        whileTheRailwayIsHeld("TrainControlUI.updateVisiblePoints", ui::updateVisiblePoints);
     }
 
     /**
@@ -169,7 +130,7 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
     {
         final Accessory accessory = anAccessoryAPathCommands();
 
-        final Object signalLock = Reflect.method(PathLocks.class, "signalLock", Accessory.class).invoke(layout.locks(), accessory);
+        final Object signalLock = Reflect.call(PathLocks.class, layout.locks(), "signalLock", accessory);
 
         final CountDownLatch driverIsIn = new CountDownLatch(1);
         final CountDownLatch driverIsOut = new CountDownLatch(1);
@@ -218,7 +179,7 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
     /** An accessory a path on the snapshot commands, found without creating one. */
     private static Accessory anAccessoryAPathCommands()
     {
-        for (org.traincontrol.automation.Edge edge : layout.getEdges())
+        for (Edge edge : layout.getEdges())
         {
             for (String name : edge.getConfigCommands().keySet())
             {
@@ -244,27 +205,16 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
             + " rather than returning at its guard - if that has changed this test is measuring the"
             + " guard and not the door");
 
-        whileTheRailwayIsHeld("refreshReturnHomeButton", () ->
-        {
-            try
-            {
-                Object home = Reflect.get(TrainControlUI.class, ui, "returnHomeController");
+        final Object home = MainWindow.part(ui, "returnHomeController");
 
-                Reflect.method(home.getClass(), "refreshReturnHomeButton").invoke(home);
-            }
-            catch (Exception failed)
-            {
-                throw new RuntimeException(failed);
-            }
-        });
+        whileTheRailwayIsHeld("refreshReturnHomeButton",
+            () -> Reflect.call(home.getClass(), home, "refreshReturnHomeButton"));
 
         // The answer must also land: "did not block" is true of a method with an empty body.
-        java.lang.reflect.Method waiting = Reflect.method(TrainControlUI.class, "awaitReturnHomeTriage", long.class);
-
-        assertTrue((Boolean) waiting.invoke(ui, 30000L),
+        assertTrue(MainWindow.<Boolean>call(ui, "awaitReturnHomeTriage", 30000L),
             "the return-home triage never landed, so the button is never painted from it");
 
-        javax.swing.JButton offered = (javax.swing.JButton) Reflect.get(TrainControlUI.class, ui, "returnHomeButton");
+        JButton offered = MainWindow.part(ui, "returnHomeButton");
 
         // The railway asked directly, from this thread, which may block.
         final boolean somethingToDo = layout.triageReturnToHome() == null;
@@ -284,23 +234,9 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
     @Test
     public void testTheReturnHomeMenuDoesNotWaitOnTheRailway() throws Exception
     {
-        whileTheRailwayIsHeld("ReturnHomeMenuItem.addReturnHomeItem", () ->
-        {
-            try
-            {
-                Class<?> menu = Class.forName("org.traincontrol.gui.autonomy.ReturnHomeMenuItem");
-
-                // The sentence as the menu hands it where Start is offered: none.
-                java.lang.reflect.Method door = Reflect.method(menu,
-                    "addReturnHomeItem", javax.swing.JComponent.class, ReturnHomeMenuItem.Main.class, String.class);
-
-                door.invoke(null, new javax.swing.JPanel(), ui, null);
-            }
-            catch (Exception failed)
-            {
-                throw new RuntimeException(failed);
-            }
-        });
+        // The sentence as the menu hands it where Start is offered: none.
+        whileTheRailwayIsHeld("ReturnHomeMenuItem.addReturnHomeItem",
+            () -> Reflect.call(ReturnHomeMenuItem.class, null, "addReturnHomeItem", new JPanel(), ui, null));
     }
 
     /**
@@ -315,45 +251,30 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
     public void testTheCaptionRuleDoesNotWaitOnTheRailway() throws Exception
     {
         // The setting off, or the rule short-circuits on its first line and nothing is measured.
-        final java.util.prefs.Preferences prefs =
-            TrainControlUI.getPrefs();
+        final Preferences prefs = TrainControlUI.getPrefs();
 
-        final boolean was = org.traincontrol.util.Preference.INACTIVE_LABELS.flag();
+        final boolean was = Preference.INACTIVE_LABELS.flag();
 
-        prefs.putBoolean(org.traincontrol.util.Preference.INACTIVE_LABELS.key, false);
+        prefs.putBoolean(Preference.INACTIVE_LABELS.key, false);
 
         try
         {
-            final java.lang.reflect.Method rule = Reflect.method(TrainControlUI.class,
-                "captionIsActive", org.traincontrol.automationui.TileGraph.TileKey.class);
 
-            final java.util.List<org.traincontrol.automationui.TileGraph.TileKey> squares =
-                new java.util.ArrayList<>(session.getStationIndex().squares());
+            final List<TileKey> squares = new ArrayList<>(session.getStationIndex().squares());
 
             assertFalse(squares.isEmpty(),
                 "the snapshot has no station squares, so the caption rule was never asked and this"
                 + " test measured nothing");
 
+            // Every square: the defect was one monitor acquisition per caption, and one lucky square proves nothing.
             whileTheRailwayIsHeld("TrainControlUI.captionIsActive", () ->
             {
-                try
-                {
-                    // Every square: the defect was one monitor acquisition per caption, and one lucky square proves
-                    // nothing.
-                    for (org.traincontrol.automationui.TileGraph.TileKey square : squares)
-                    {
-                        rule.invoke(ui, square);
-                    }
-                }
-                catch (Exception failed)
-                {
-                    throw new RuntimeException(failed);
-                }
+                for (TileKey square : squares) MainWindow.call(ui, "captionIsActive", square);
             });
         }
         finally
         {
-            prefs.putBoolean(org.traincontrol.util.Preference.INACTIVE_LABELS.key, was);
+            prefs.putBoolean(Preference.INACTIVE_LABELS.key, was);
         }
     }
 
@@ -369,13 +290,12 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
     @Test
     public void testTheRightClickMenuDoesNotWaitOnTheRailway() throws Exception
     {
-        final org.traincontrol.automationui.TileGraph.TileKey occupied = squareWithATrainOnIt();
-
-        Class<?> menu = Class.forName("org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu");
+        final TileKey occupied = squareWithATrainOnIt();
 
         // By its signature: the class has two constructors, in no order reflection keeps
-        final java.lang.reflect.Constructor<?> build = menu.getDeclaredConstructor(DiagramAutonomyContextMenu.Main.class,
-            occupied.getClass(), occupied.getClass(), Class.forName(menu.getName() + "$PathOptions"));
+        final Constructor<?> build = DiagramAutonomyContextMenu.class.getDeclaredConstructor(
+            DiagramAutonomyContextMenu.Main.class, TileKey.class, TileKey.class,
+            Class.forName(DiagramAutonomyContextMenu.class.getName() + "$PathOptions"));
 
         assertEquals(build.getParameterCount(), 4,
             "the menu's constructor no longer takes the gathered answers as its fourth argument, so"
@@ -383,28 +303,20 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
 
         build.setAccessible(true);
 
-        // Off the event thread, as the worker does; the square is resolved first, on the event thread, as `showFor`
-        // does.
-        java.lang.reflect.Method gather =
-            Reflect.method(menu, "gatherPathOptions", DiagramAutonomyContextMenu.Main.class, org.traincontrol.automation.Point.class);
-
-        final Object answers = gather.invoke(null, ui, ui.stationCaptions().getAutonomyPointForTile(occupied));
+        final Object answers = gatherPathOptions(ui.stationCaptions().getAutonomyPointForTile(occupied));
 
         assertNotNull(answers,
             "the gather found nothing to offer for a square with a train standing on it, so the path"
             + " section would be absent and this test would measure the empty menu");
 
-        whileTheRailwayIsHeld("DiagramAutonomyContextMenu's constructor", () ->
-        {
-            try
-            {
-                build.newInstance(ui, occupied, occupied, answers);
-            }
-            catch (Exception failed)
-            {
-                throw new RuntimeException(failed);
-            }
-        });
+        whileTheRailwayIsHeld("DiagramAutonomyContextMenu's constructor",
+            () -> build.newInstance(ui, occupied, occupied, answers));
+    }
+
+    /** What the right-click menu finds to offer for a point, searched on this thread as `showFor`'s worker searches it. */
+    private static Object gatherPathOptions(Point at)
+    {
+        return Reflect.call(DiagramAutonomyContextMenu.class, null, "gatherPathOptions", ui, at);
     }
 
     /**
@@ -416,11 +328,7 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
     @Test(timeOut = 120000)
     public void testTheRightClickMenusSearchBuildsNoSetup() throws Exception
     {
-        final org.traincontrol.automation.Point standing =
-            ui.stationCaptions().getAutonomyPointForTile(squareWithATrainOnIt());
-        final java.lang.reflect.Method gather = Reflect.method(Class.forName(
-            "org.traincontrol.gui.autonomy.DiagramAutonomyContextMenu"), "gatherPathOptions", DiagramAutonomyContextMenu.Main.class,
-            org.traincontrol.automation.Point.class);
+        final Point standing = ui.stationCaptions().getAutonomyPointForTile(squareWithATrainOnIt());
         final Reflect.RunField built = Reflect.runField("autonomySession");
 
         try
@@ -430,7 +338,7 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
             {
                 built.set(ui, null);
                 return null;
-            }, () -> new Object[] {gather.invoke(null, ui, standing), built.get(ui)});
+            }, () -> new Object[] {gatherPathOptions(standing), built.get(ui)});
 
             assertNotNull(seen[0], "precondition: the menu found nothing to offer");
             assertNull(seen[1], "the menu's search built a setup off the event thread");
@@ -453,37 +361,25 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
     @Test
     public void testTheWhyToolDoesNotWaitOnTheRailway() throws Exception
     {
-        final org.traincontrol.automationui.TileGraph.TileKey occupied = squareWithATrainOnIt();
+        final TileKey occupied = squareWithATrainOnIt();
 
-        final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel = aWhyPanel();
+        final AutonomyEditorPanel panel = aWhyPanel();
 
-        final org.traincontrol.base.LayoutDiagramComponent drawn = theSquareItself(occupied);
+        final LayoutDiagramComponent drawn = theSquareItself(occupied);
 
-        final java.lang.reflect.Method why = theWhyTool();
-
-        whileTheRailwayIsHeld("EditorWhy.applyWhy", () ->
-        {
-            try
-            {
-                why.invoke(Reflect.get(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, panel, "whyAnswers"), occupied, drawn);
-            }
-            catch (Exception failed)
-            {
-                throw new RuntimeException(failed);
-            }
-        });
+        whileTheRailwayIsHeld("EditorWhy.applyWhy", () -> askWhy(panel, occupied, drawn));
 
         // The answer must also land: "did not block" is true of an `applyWhy` that does nothing (OB-191).
-        assertTrue(awaitWhy(panel), "the why answer never landed, so nothing was ever painted from it");
+        assertTrue(AutonomyPanel.awaitWhy(panel, 60000), "the why answer never landed, so nothing was ever painted from it");
 
         Components.drain(1);
 
-        String said = whatTheEditorSays(panel);
+        String said = AutonomyPanel.hintMarkup(panel);
 
-        assertFalse(said.trim().isEmpty(),
+        assertFalse(said == null || said.trim().isEmpty(),
             "the why tool painted nothing at all - the banner is empty, which is OB-191");
 
-        assertFalse(said.contains(org.traincontrol.util.I18n.t("autolayout.ui.whyWorking")),
+        assertFalse(said.contains(I18n.t("autolayout.ui.whyWorking")),
             "the banner still says the answer is being worked out, so the worker's answer never"
             + " replaced the message `applyWhy` puts up while it waits.  What it says: " + said);
     }
@@ -496,18 +392,18 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
     @Test
     public void testTheWhyToolSaysWhatTheRailwaySays() throws Exception
     {
-        final org.traincontrol.automationui.TileGraph.TileKey occupied = squareWithATrainOnIt();
+        final TileKey occupied = squareWithATrainOnIt();
 
-        final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel = answered(occupied);
+        final AutonomyEditorPanel panel = answered(occupied);
 
-        String said = whatTheEditorSays(panel);
+        String said = AutonomyPanel.hintMarkup(panel);
 
         // Every point of the square is asked, because which copy holds the locomotive is the session's business.
-        java.util.List<String> standing = new java.util.ArrayList<>();
+        List<String> standing = new ArrayList<>();
 
         for (String pointName : session.getStationIndex().pointNamesAt(occupied))
         {
-            org.traincontrol.automation.Point at = layout.getPoint(pointName);
+            Point at = layout.getPoint(pointName);
 
             if (at != null && at.getCurrentLocomotive() != null)
             {
@@ -523,7 +419,7 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
 
         for (String train : standing)
         {
-            if (said.contains(train.replace("&", "&amp;").replace("<", "&lt;"))) named = true;
+            if (said.contains(inMarkup(train))) named = true;
         }
 
         assertTrue(named,
@@ -531,35 +427,24 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
             + ", so it is not about the train that was clicked.  What it says: " + said);
 
         // The railway's own two answers, asked from this thread, where waiting for its monitor is allowed.
-        org.traincontrol.base.Locomotive train = null;
-
-        for (String pointName : session.getStationIndex().pointNamesAt(occupied))
-        {
-            org.traincontrol.automation.Point at = layout.getPoint(pointName);
-
-            if (at != null && at.getCurrentLocomotive() != null)
-            {
-                train = at.getCurrentLocomotive();
-                break;
-            }
-        }
+        Locomotive train = trainOn(occupied);
 
         String cannotStart = layout.explainCannotStart(train);
 
         if (cannotStart != null)
         {
-            assertTrue(said.contains(cannotStart.replace("&", "&amp;").replace("<", "&lt;")),
+            assertTrue(said.contains(inMarkup(cannotStart)),
                 "the railway says " + train.getName() + " cannot be sent anywhere because \""
                 + cannotStart + "\", and the report does not say so.  What it says: " + said);
 
             return;
         }
 
-        java.util.Map<String, String> reasons = layout.explainDestinations(train);
+        Map<String, String> reasons = layout.explainDestinations(train);
 
         boolean somewhereToGo = reasons.containsValue(null);
 
-        String nowhere = org.traincontrol.util.I18n.t("autosetup.ui.whyNowhere");
+        String nowhere = I18n.t("autosetup.ui.whyNowhere");
 
         assertEquals(!said.contains(nowhere), somewhereToGo,
             "the railway offers " + (somewhereToGo ? "at least one" : "no") + " destination to "
@@ -573,11 +458,11 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
         // graph offers need not be reachable across the diagram.
         boolean aRunExists = false;
 
-        for (java.util.Map.Entry<String, String> entry : reasons.entrySet())
+        for (Map.Entry<String, String> entry : reasons.entrySet())
         {
             if (entry.getValue() != null) continue;
 
-            org.traincontrol.automationui.TileGraph.TileKey where =
+            TileKey where =
                 session.getStationIndex().squareOf(entry.getKey());
 
             if (where == null) continue;
@@ -591,10 +476,7 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
 
         if (!aRunExists) return;
 
-        java.lang.reflect.Field traces =
-            Reflect.field(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, "traces");
-
-        assertFalse(((java.util.Map<?, ?>) traces.get(panel)).isEmpty(),
+        assertFalse(AutonomyPanel.routesDrawn(panel).isEmpty(),
             "the reduction can draw a run from " + occupied + " to a station the railway offers, and"
             + " the editor drew nothing.  The traces are built on the worker now and installed by the"
             + " paint, so an answer whose lines are dropped on the way looks exactly like this");
@@ -609,33 +491,33 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
     @Test
     public void testTheWhyAnswerListsStationsThenBerthsWithTheirPages() throws Exception
     {
-        final org.traincontrol.automationui.TileGraph.TileKey occupied = squareWithATrainOnIt();
+        final TileKey occupied = squareWithATrainOnIt();
 
-        String said = whatTheEditorSays(answered(occupied));
+        String said = AutonomyPanel.hintMarkup(answered(occupied));
 
-        org.traincontrol.base.Locomotive train = trainOn(occupied);
+        Locomotive train = trainOn(occupied);
 
         assertNotNull(train, "no train stands on " + occupied + ", so there is no answer to read");
 
         assertNull(layout.explainCannotStart(train), "precondition: " + train.getName()
             + " cannot start at all, so the answer has no list of stations to put in order: " + said);
 
-        org.traincontrol.automation.Layout.Destinations grouped = layout.explainDestinationsGrouped(train);
+        Layout.Destinations grouped = layout.explainDestinationsGrouped(train);
 
         // Each station as the answer should show it: whether autonomy never chooses any copy of it, and its place in the
         // order, its page (the train's own first), then the session's name for the square.
-        java.util.Map<String, Boolean> berth = new java.util.HashMap<>();
-        java.util.Map<String, String[]> rank = new java.util.HashMap<>();
+        Map<String, Boolean> berth = new HashMap<>();
+        Map<String, String[]> rank = new HashMap<>();
 
         String elsewhere = null;
 
         for (String point : grouped.getReasons().keySet())
         {
-            String shown = shownAs(point, occupied).replace("&", "&amp;").replace("<", "&lt;");
+            String shown = inMarkup(shownAs(point, occupied));
 
             berth.merge(shown, grouped.getBarred().contains(point), Boolean::logicalAnd);
 
-            org.traincontrol.automationui.TileGraph.TileKey square = session.getStationIndex().squareOf(point);
+            TileKey square = session.getStationIndex().squareOf(point);
 
             rank.put(shown, new String[] {
                 square == null ? "2" : square.getPage().equals(occupied.getPage()) ? "0" : "1" + square.getPage(),
@@ -650,37 +532,37 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
         assertNotNull(elsewhere, "precondition: none of the stations reported to " + train.getName()
             + " is on a page other than " + occupied.getPage() + ", so a page could never be shown");
 
-        assertTrue(org.traincontrol.util.I18n.t("autosetup.ui.whyStationOnPage").contains("(Page "),
+        assertTrue(I18n.t("autosetup.ui.whyStationOnPage").contains("(Page "),
             "the page is not written with a capital P. Adam, MT-429: 'capitalize Page'");
 
-        final java.util.List<String> answers = java.util.Arrays.asList(org.traincontrol.util.I18n.t(
-            "autolayout.ui.whyCanGoNow"), org.traincontrol.util.I18n.t("autolayout.ui.whyByHandOnly"),
-            org.traincontrol.util.I18n.t("autolayout.ui.whyNotRightNow"));
+        final List<String> answers = Arrays.asList(I18n.t(
+            "autolayout.ui.whyCanGoNow"), I18n.t("autolayout.ui.whyByHandOnly"),
+            I18n.t("autolayout.ui.whyNotRightNow"));
 
-        final java.util.Map<String, Integer> answerOf = new java.util.HashMap<>();
+        final Map<String, Integer> answerOf = new HashMap<>();
 
-        java.util.List<String> shown = new java.util.ArrayList<>();
+        List<String> shown = new ArrayList<>();
 
-        for (String[] row : support.DestinationRows.of(said))
+        for (String[] row : DestinationRows.of(said))
         {
             shown.add(row[0]);
             answerOf.put(row[0], answers.indexOf(row[1]));
         }
 
-        assertEquals(new java.util.TreeSet<>(shown), new java.util.TreeSet<>(berth.keySet()), "the table does not name"
+        assertEquals(new TreeSet<>(shown), new TreeSet<>(berth.keySet()), "the table does not name"
             + " every station once, by that name - a station on another page carries its page, as " + elsewhere
             + " should: " + said);
 
-        java.util.List<String> ordered = new java.util.ArrayList<>(shown);
+        List<String> ordered = new ArrayList<>(shown);
 
-        java.util.Collections.sort(ordered, (a, b) ->
+        Collections.sort(ordered, (a, b) ->
         {
             int by = Integer.compare(answerOf.get(a), answerOf.get(b));
 
             if (by == 0) by = Boolean.compare(berth.get(a), berth.get(b));
 
             if (by == 0) by = rank.get(a)[0].compareTo(rank.get(b)[0]);
-            if (by == 0) by = org.traincontrol.util.Util.compareAsRead(rank.get(a)[1], rank.get(b)[1]);
+            if (by == 0) by = Util.compareAsRead(rank.get(a)[1], rank.get(b)[1]);
 
             return by != 0 ? by : a.compareTo(b);
         });
@@ -691,11 +573,11 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
     }
 
     /** The locomotive standing on a square, whichever of its Points holds it. */
-    private static org.traincontrol.base.Locomotive trainOn(org.traincontrol.automationui.TileGraph.TileKey square)
+    private static Locomotive trainOn(TileKey square)
     {
         for (String pointName : session.getStationIndex().pointNamesAt(square))
         {
-            org.traincontrol.automation.Point at = layout.getPoint(pointName);
+            Point at = layout.getPoint(pointName);
 
             if (at != null && at.getCurrentLocomotive() != null) return at.getCurrentLocomotive();
         }
@@ -707,38 +589,45 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
      * What the why answer should call a Point: the session's name for its square, plus the page when it is not the
      * train's.
      */
-    private static String shownAs(String pointName, org.traincontrol.automationui.TileGraph.TileKey from)
+    private static String shownAs(String pointName, TileKey from)
     {
-        org.traincontrol.automationui.TileGraph.TileKey square = session.getStationIndex().squareOf(pointName);
+        TileKey square = session.getStationIndex().squareOf(pointName);
 
         if (square == null) return pointName;
 
         String name = session.stations().describeTile(square);
 
         return square.getPage() != null && !square.getPage().equals(from.getPage())
-            ? org.traincontrol.util.I18n.f("autosetup.ui.whyStationOnPage", name, square.getPage()) : name;
+            ? I18n.f("autosetup.ui.whyStationOnPage", name, square.getPage()) : name;
     }
 
     /** A Why panel that has answered for the train on a square. */
-    private static org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel answered(
-        final org.traincontrol.automationui.TileGraph.TileKey occupied) throws Exception
+    private static AutonomyEditorPanel answered(TileKey occupied) throws Exception
     {
-        final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel = aWhyPanel();
+        final AutonomyEditorPanel panel = aWhyPanel();
+        final LayoutDiagramComponent drawn = theSquareItself(occupied);
 
-        final org.traincontrol.base.LayoutDiagramComponent drawn = theSquareItself(occupied);
+        Components.run(() -> askWhy(panel, occupied, drawn));
 
-        final java.lang.reflect.Method why = theWhyTool();
-
-        Components.run(() ->
-        {
-            why.invoke(Reflect.get(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, panel, "whyAnswers"), occupied, drawn);
-        });
-
-        assertTrue(awaitWhy(panel), "the why answer never landed");
+        assertTrue(AutonomyPanel.awaitWhy(panel, 60000), "the why answer never landed");
 
         Components.drain(1);
 
         return panel;
+    }
+
+    /** What the Why tool does with a click on this square. */
+    private static void askWhy(AutonomyEditorPanel panel, TileKey square, LayoutDiagramComponent drawn)
+    {
+        final Object answers = AutonomyPanel.part(panel, "whyAnswers");
+
+        Reflect.call(answers.getClass(), answers, "applyWhy", square, drawn);
+    }
+
+    /** A name as the answer's markup writes it. */
+    private static String inMarkup(String name)
+    {
+        return name.replace("&", "&amp;").replace("<", "&lt;");
     }
 
     /**
@@ -750,16 +639,16 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
     @Test
     public void testStationNamesSortAsRead() throws Exception
     {
-        java.util.List<String> names = new java.util.ArrayList<>(java.util.Arrays.asList(
+        List<String> names = new ArrayList<>(Arrays.asList(
             "ParkingTrack10", "TunnelPre", "ParkingTrack4", "parkingTrack5", "\u00d6lberg", "BottomMainA", "ParkingTrack12"));
 
-        java.util.Collections.sort(names, org.traincontrol.util.Util::compareAsRead);
+        Collections.sort(names, Util::compareAsRead);
 
-        assertEquals(names, java.util.Arrays.asList(
+        assertEquals(names, Arrays.asList(
             "BottomMainA", "\u00d6lberg", "ParkingTrack4", "parkingTrack5", "ParkingTrack10", "ParkingTrack12", "TunnelPre"),
             "station names are not in the order they are read");
 
-        assertTrue(org.traincontrol.util.Util.compareAsRead("Track07", "Track7") != 0,
+        assertTrue(Util.compareAsRead("Track07", "Track7") != 0,
             "two different names compare as equal, so a sorted set would keep only one of them");
     }
 
@@ -776,13 +665,13 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
         squareWithATrainOnIt();
 
         // The standing train with the most places to go, so a cap of four has something to cut
-        org.traincontrol.automationui.TileGraph.TileKey most = null;
+        TileKey most = null;
 
         int mostPlaces = -1;
 
-        for (org.traincontrol.automationui.TileGraph.TileKey square : session.getStationIndex().squares())
+        for (TileKey square : session.getStationIndex().squares())
         {
-            org.traincontrol.base.Locomotive standing = trainOn(square);
+            Locomotive standing = trainOn(square);
 
             if (standing == null || layout.explainCannotStart(standing) != null) continue;
 
@@ -802,17 +691,17 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
 
         assertNotNull(most, "no standing train on this snapshot can start, so there is no list to read");
 
-        final org.traincontrol.automationui.TileGraph.TileKey occupied = most;
+        final TileKey occupied = most;
 
-        String said = whatTheEditorSays(answered(occupied));
+        String said = AutonomyPanel.hintMarkup(answered(occupied));
 
-        org.traincontrol.base.Locomotive train = trainOn(occupied);
+        Locomotive train = trainOn(occupied);
 
         assertNotNull(train, "no train stands on " + occupied + ", so there is no answer to read");
 
-        java.util.Set<String> canGo = new java.util.TreeSet<>();
+        Set<String> canGo = new TreeSet<>();
 
-        for (java.util.Map.Entry<String, String> entry : layout.explainDestinationsGrouped(train).getReasons().entrySet())
+        for (Map.Entry<String, String> entry : layout.explainDestinationsGrouped(train).getReasons().entrySet())
         {
             if (entry.getValue() == null) canGo.add(shownAs(entry.getKey(), occupied));
         }
@@ -822,21 +711,21 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
 
         String first = said.split("<br>")[0];
 
-        String count = org.traincontrol.util.I18n.f("autosetup.ui.whyCanGo"
-            + org.traincontrol.util.I18n.countForm(canGo.size()), train.getName(), canGo.size());
+        String count = I18n.f("autosetup.ui.whyCanGo"
+            + I18n.countForm(canGo.size()), train.getName(), canGo.size());
 
         assertTrue(first.contains(count), "the answer's first line does not say " + train.getName() + " can go to "
             + canGo.size() + " stations: " + first);
 
-        java.util.List<String> green = support.DestinationRows.answering(said, "autolayout.ui.whyCanGoNow");
+        List<String> green = DestinationRows.answering(said, "autolayout.ui.whyCanGoNow");
 
         for (String station : canGo)
         {
-            assertTrue(green.contains(station.replace("&", "&amp;").replace("<", "&lt;")), station + " is a station "
+            assertTrue(green.contains(inMarkup(station)), station + " is a station "
                 + train.getName() + " can go to, and the table does not say it can go now: " + said);
         }
 
-        assertTrue(said.contains("<font color=#22963c>" + org.traincontrol.util.I18n.t("autolayout.ui.whyCanGoNow")),
+        assertTrue(said.contains("<font color=#22963c>" + I18n.t("autolayout.ui.whyCanGoNow")),
             "the table's can go now is not in the green of the marks: " + said);
     }
 
@@ -844,28 +733,23 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
      * An autonomy editor panel wired to this fixture's railway, built on the event thread with a null page (as the tile
      * menus do).
      */
-    private static org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel aWhyPanel() throws Exception
+    private static AutonomyEditorPanel aWhyPanel()
     {
-        final org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel[] built =
-            new org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel[1];
-
-        SwingUtilities.invokeAndWait(() ->
+        return Components.onTheEventThread(() ->
         {
-            built[0] = new org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel(session, null, () -> { });
+            AutonomyEditorPanel panel = new AutonomyEditorPanel(session, null, () -> { });
 
-            built[0].setLayoutSource(() -> layout);
+            panel.setLayoutSource(() -> layout);
+
+            return panel;
         });
-
-        assertNotNull(built[0], "the editor panel was not built");
-
-        return built[0];
     }
 
     /** What is drawn on a square, which the tool refuses to answer about unless it is a sensor. */
-    private static org.traincontrol.base.LayoutDiagramComponent theSquareItself(
-        org.traincontrol.automationui.TileGraph.TileKey square)
+    private static LayoutDiagramComponent theSquareItself(
+        TileKey square)
     {
-        org.traincontrol.base.LayoutDiagramComponent drawn = session.getGraph().getTiles().get(square);
+        LayoutDiagramComponent drawn = session.getGraph().getTiles().get(square);
 
         assertNotNull(drawn, "the graph has no tile at " + square + ", so the tool would refuse");
 
@@ -876,65 +760,29 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
         return drawn;
     }
 
-    /** The tool itself, which is private and reached from a mouse listener. */
-    private static java.lang.reflect.Method theWhyTool() throws Exception
-    {
-        java.lang.reflect.Method why = Class.forName("org.traincontrol.gui.autonomyeditor.EditorWhy")
-            .getDeclaredMethod("applyWhy", org.traincontrol.automationui.TileGraph.TileKey.class,
-                org.traincontrol.base.LayoutDiagramComponent.class);
-
-        why.setAccessible(true);
-
-        return why;
-    }
-
-    /** Waits for every why ask this test has started to be worked out. */
-    private static boolean awaitWhy(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel) throws Exception
-    {
-        java.lang.reflect.Method waiting =
-            Reflect.method(Class.forName("org.traincontrol.gui.autonomyeditor.EditorWhy"), "awaitWhy", long.class);
-
-        return (Boolean) waiting.invoke(Reflect.get(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, panel, "whyAnswers"), 60000L);
-    }
-
-    /**
-     * What the editor's hint line says, mark-up left in (the panel has no banner, so `say` and `sayRich` write to the
-     * hint label).
-     */
-    private static String whatTheEditorSays(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel panel)
-        throws Exception
-    {
-        java.lang.reflect.Field label =
-            Reflect.field(org.traincontrol.gui.autonomyeditor.AutonomyEditorPanel.class, "hint");
-
-        String said = ((javax.swing.JLabel) label.get(panel)).getText();
-
-        return said == null ? "" : said;
-    }
-
     /** A station square with a locomotive standing on it, placing one if the snapshot has none there. */
-    private static org.traincontrol.automationui.TileGraph.TileKey squareWithATrainOnIt()
+    private static TileKey squareWithATrainOnIt()
     {
-        java.util.List<org.traincontrol.automationui.TileGraph.TileKey> squares =
-            new java.util.ArrayList<>(session.getStationIndex().squares());
+        List<TileKey> squares =
+            new ArrayList<>(session.getStationIndex().squares());
 
         assertFalse(squares.isEmpty(), "the snapshot has no station squares to right-click");
 
-        for (org.traincontrol.automationui.TileGraph.TileKey square : squares)
+        for (TileKey square : squares)
         {
-            org.traincontrol.automation.Point at = ui.stationCaptions().getAutonomyPointForTile(square);
+            Point at = ui.stationCaptions().getAutonomyPointForTile(square);
 
             if (at != null && at.getCurrentLocomotive() != null) return square;
         }
 
         // None standing, so one is put down: the first destination square, the first locomotive the setup means to run.
-        for (org.traincontrol.automationui.TileGraph.TileKey square : squares)
+        for (TileKey square : squares)
         {
-            org.traincontrol.automation.Point at = ui.stationCaptions().getAutonomyPointForTile(square);
+            Point at = ui.stationCaptions().getAutonomyPointForTile(square);
 
             if (at == null || !at.isDestination()) continue;
 
-            for (org.traincontrol.base.Locomotive loc : layout.getLocomotivesToRun())
+            for (Locomotive loc : layout.getLocomotivesToRun())
             {
                 layout.moveLocomotive(loc.getName(), at.getName(), false);
 
@@ -987,7 +835,7 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
      * One body for every door, because there is one rule; written out per door they would be measured slightly
      * differently.  The free cost is measured for this door first, so a red result is attributable.
      */
-    private static void whileTheRailwayIsHeld(String door, Runnable job) throws Exception
+    private static void whileTheRailwayIsHeld(String door, Components.Action job) throws Exception
     {
         long free = onTheEventThread(job);
 
@@ -1039,20 +887,8 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
         }
     }
 
-    /** Runs one diagram refresh on the event thread and says what it cost, waiting as long as it takes. */
-    private static long refreshOnTheEventThread() throws Exception
-    {
-        return onTheEventThread(() -> ui.updateVisiblePoints());
-    }
-
-    /** The same, given only so long. */
-    private static long refreshOnTheEventThread(long patience) throws Exception
-    {
-        return onTheEventThread(() -> ui.updateVisiblePoints(), patience);
-    }
-
     /** Runs anything on the event thread and says what it cost, waiting as long as it takes. */
-    private static long onTheEventThread(Runnable job) throws Exception
+    private static long onTheEventThread(Components.Action job) throws Exception
     {
         try
         {
@@ -1070,7 +906,7 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
      * The same, given only so long.  The wait is made from a third thread, because `invokeAndWait` has no timeout and a
      * wedged event thread would wedge this test too.
      */
-    private static long onTheEventThread(Runnable job, long patience) throws Exception
+    private static long onTheEventThread(Components.Action job, long patience) throws Exception
     {
         ExecutorService watchdog = Executors.newSingleThreadExecutor(runnable ->
         {
@@ -1087,7 +923,7 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
             {
                 long began = System.nanoTime();
 
-                SwingUtilities.invokeAndWait(job);
+                Components.run(job);
 
                 return TimeUnit.NANOSECONDS.toMillis(System.nanoTime() - began);
             });
@@ -1112,8 +948,7 @@ public class testTheDiagramRefreshDoesNotWaitOnTheRailway
     /** Where the event thread is standing, for a failure message somebody can act on. */
     private static String whereTheEventThreadIs()
     {
-        for (java.util.Map.Entry<Thread, StackTraceElement[]> running
-            : Thread.getAllStackTraces().entrySet())
+        for (Map.Entry<Thread, StackTraceElement[]> running : Thread.getAllStackTraces().entrySet())
         {
             if (!running.getKey().getName().startsWith("AWT-EventQueue")) continue;
 

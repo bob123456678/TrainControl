@@ -1,9 +1,8 @@
 package core;
 
-import java.beans.PropertyChangeEvent;
-import java.beans.PropertyChangeListener;
-import java.lang.reflect.Field;
+import java.awt.Frame;
 import java.util.ArrayList;
+import java.util.Collection;
 import java.util.ConcurrentModificationException;
 import java.util.HashSet;
 import java.util.List;
@@ -14,7 +13,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
 import javax.swing.JPanel;
 import javax.swing.Icon;
+import javax.swing.ImageIcon;
+import javax.swing.JFrame;
 import javax.swing.SwingUtilities;
+import org.testng.SkipException;
 import static org.testng.Assert.*;
 import org.testng.annotations.AfterClass;
 import org.testng.annotations.BeforeClass;
@@ -22,13 +24,20 @@ import org.testng.annotations.Test;
 import org.traincontrol.base.Accessory;
 import org.traincontrol.base.DeviceTile;
 import org.traincontrol.base.LayoutDiagramComponent;
+import org.traincontrol.base.RouteCommand;
 import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.gui.route.RouteEditorWindow;
 import org.traincontrol.gui.TrainControlUI;
 import org.traincontrol.marklin.MarklinControlStation;
-import static org.traincontrol.marklin.MarklinControlStation.init;
 import org.traincontrol.marklin.MarklinFeedback;
+import org.traincontrol.marklin.MarklinRoute;
+import support.Components;
+import support.MainWindow;
+import support.PageWindow;
+import support.Pixels;
+import support.Railway;
 import support.Reflect;
+import support.Settle;
 import support.SourceOf;
 
 /**
@@ -47,6 +56,7 @@ import support.SourceOf;
  */
 public class testLayoutTiles
 {
+    private static Railway railway;
     private static MarklinControlStation model;
     private static TrainControlUI ui;
 
@@ -61,21 +71,13 @@ public class testLayoutTiles
     // is what produces the sustained structural modification during iteration
     private static final int CHURN_TILES = 4000;
 
-    private static support.LayoutSandbox sandbox;
-
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        // Before init(), not after: init() reads TrainControlUI.LAYOUT_OVERRIDE_PATH_PREF as soon as showUI constructs
-        // the real window, so a later sandbox protects nothing: the window could write to Adam's own railway (OB-111)
-        // or raise a modal "create a track diagram?" prompt that no test here will click, stalling the battery.
-        sandbox = support.LayoutSandbox.open();
-
-        model = support.TestStation.simulatedWithWindowInDebug();
-        model.setNetworkCommState(false);
-
-        ui = (TrainControlUI) model.getGUI();
-        assertNotNull(ui, "the UI must be available for these tests");
+        // Any railway does: every square here is one the claim makes
+        railway = Railway.open("one-page");
+        model = railway.model;
+        ui = railway.ui;
 
         previousHandler = Thread.getDefaultUncaughtExceptionHandler();
     }
@@ -85,7 +87,7 @@ public class testLayoutTiles
     {
         Thread.setDefaultUncaughtExceptionHandler(previousHandler);
 
-        if (sandbox != null) sandbox.close();
+        if (railway != null) railway.close();
     }
 
     // B9 - MarklinFeedback.updateTiles races with addTile
@@ -131,7 +133,7 @@ public class testLayoutTiles
         });
 
         final JPanel visibleParent = new JPanel();
-        final javax.swing.JFrame closedParent = new javax.swing.JFrame();
+        final JFrame closedParent = new JFrame();
 
         assertTrue(visibleParent.isVisible(), "filler tiles must never be pruned");
         assertFalse(closedParent.isDisplayable(), "churn tiles must be pruned by updateTiles");
@@ -140,7 +142,7 @@ public class testLayoutTiles
         // the test to the collection access itself.
         final List<LayoutLabel> churn = new ArrayList<>();
 
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
             for (int i = 0; i < FILLER_TILES; i++)
             {
@@ -226,7 +228,7 @@ public class testLayoutTiles
         LayoutDiagramComponent next = new LayoutDiagramComponent(LayoutDiagramComponent.componentType.STRAIGHT, 3, 3, 0,
             0, 13, 11, MM2);
         JPanel window = new JPanel();
-        AtomicReference<javax.swing.JFrame> screen = new AtomicReference<>();
+        AtomicReference<JFrame> screen = new AtomicReference<>();
         List<LayoutLabel> before = new ArrayList<>();
         AtomicReference<LayoutLabel> arriving = new AtomicReference<>();
         DeviceTile stranger = new DeviceTile()
@@ -251,14 +253,14 @@ public class testLayoutTiles
 
         try
         {
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
                 before.add(square(at, window));
                 before.add(square(at, window));
                 before.add(square(next, window));
                 before.add(square(at, new JPanel()));
                 before.add(square(at, window));
-                screen.set(new javax.swing.JFrame());
+                screen.set(new JFrame());
                 screen.get().add(before.get(0));
                 screen.get().add(before.get(1));
                 screen.get().add(before.get(4));
@@ -277,7 +279,7 @@ public class testLayoutTiles
             assertTrue(before.get(4).isDisplayable() && !before.get(0).isDisplayable() && !before.get(1).isDisplayable(),
                 "precondition: one label of the square is displayed, two are not");
 
-            java.util.Collection<?> tiles = (java.util.Collection<?>) Reflect.get(MarklinFeedback.class, fb, "tiles");
+            Collection<?> tiles = (Collection<?>) Reflect.get(MarklinFeedback.class, fb, "tiles");
 
             assertFalse(tiles.contains(before.get(0)), "the first replaced label of the square was kept");
             assertFalse(tiles.contains(before.get(1)), "the second replaced label of the square was kept");
@@ -289,13 +291,12 @@ public class testLayoutTiles
         }
         finally
         {
-            SwingUtilities.invokeAndWait(() ->
+            Components.run(() ->
             {
                 if (screen.get() != null) screen.get().dispose();
             });
         }
     }
-
 
     /**
      * The two highlights do not put each other's stale picture back: the accessory highlight in `setImage` (2.25 s) and
@@ -313,11 +314,11 @@ public class testLayoutTiles
         // was thrown, so it must be given up rather than allowed to restore over the new picture.
         LayoutLabel label = warmedSignalLabel();
 
-        SwingUtilities.invokeAndWait(() -> label.flashHighlight());
+        Components.run(() -> label.flashHighlight());
 
         assertTrue(label.isFlashOutstanding(), "precondition: the flash did not start");
 
-        SwingUtilities.invokeAndWait(() -> label.updateImage(true));
+        Components.run(() -> label.updateImage(true));
 
         // THE HIGHLIGHT IS LAID ON IN A LATER PASS: setImage queues its work with invokeLater, so the call above has
         // only queued it.
@@ -332,11 +333,11 @@ public class testLayoutTiles
         // the yellow-washed copy of it - so the highlight is ended first and only one restore is ever outstanding.
         LayoutLabel second = warmedSignalLabel();
 
-        SwingUtilities.invokeAndWait(() -> second.updateImage(true));
+        Components.run(() -> second.updateImage(true));
 
         assertTrue(awaitHighlight(second), "precondition: the accessory highlight never went up");
 
-        SwingUtilities.invokeAndWait(() -> second.flashHighlight());
+        Components.run(() -> second.flashHighlight());
 
         assertTrue(second.isFlashOutstanding(), "precondition: the flash did not start");
 
@@ -344,7 +345,7 @@ public class testLayoutTiles
             "the accessory highlight is still armed under the flash, so the flash captured the washed picture and"
             + " will put it back - the tile stays yellow until that accessory changes again");
 
-        SwingUtilities.invokeAndWait(() -> second.endFlash());
+        Components.run(() -> second.endFlash());
     }
 
     /**
@@ -362,9 +363,7 @@ public class testLayoutTiles
     {
         try
         {
-            java.lang.reflect.Field hold = Reflect.field(LayoutLabel.class, "HIGHLIGHT_DURATION");
-
-            return hold.getInt(null);
+            return (Integer) Reflect.get(LayoutLabel.class, null, "HIGHLIGHT_DURATION");
         }
         catch (ReflectiveOperationException e)
         {
@@ -382,7 +381,7 @@ public class testLayoutTiles
     {
         LayoutLabel label = warmedSignalLabel();
 
-        SwingUtilities.invokeAndWait(() -> label.updateImage(true));
+        Components.run(() -> label.updateImage(true));
 
         assertTrue(awaitHighlight(label), "precondition: the first highlight never went up");
 
@@ -393,7 +392,7 @@ public class testLayoutTiles
         // window is measured, and a machine too slow to make it says so and skips.
         long armed = System.currentTimeMillis();
 
-        SwingUtilities.invokeAndWait(() -> label.updateImage(true));
+        Components.run(() -> label.updateImage(true));
 
         assertTrue(awaitHighlight(label), "precondition: the second highlight never went up");
 
@@ -401,7 +400,7 @@ public class testLayoutTiles
 
         if (took >= HIGHLIGHT_HOLD_MS)
         {
-            throw new org.testng.SkipException(
+            throw new SkipException(
                 "this machine took " + took + " ms to put the second highlight up, and the first one's"
                 + " hold is only " + HIGHLIGHT_HOLD_MS + " ms - so the first restore has already fired"
                 + " and there is no superseded timer left to ask about");
@@ -411,7 +410,7 @@ public class testLayoutTiles
         // drive came after it, and a margin.
         Thread.sleep(HIGHLIGHT_HOLD_MS + 950);
 
-        SwingUtilities.invokeAndWait(() -> { });
+        Components.settle();
 
         int restores = label.accessoryRestores() - before;
 
@@ -432,26 +431,20 @@ public class testLayoutTiles
     {
         LayoutLabel label = warmedSignalLabel();
 
-        SwingUtilities.invokeAndWait(() -> label.updateImage(true));
+        Components.run(() -> label.updateImage(true));
 
         assertTrue(awaitHighlight(label), "precondition: the first highlight never went up");
 
-        final javax.swing.Icon first = label.getIcon();
+        final Icon first = label.getIcon();
 
         assertTrue(yellowIn(first) > 0, "precondition: the first highlight is not yellow, so the second proves nothing");
 
-        SwingUtilities.invokeAndWait(() -> label.updateImage(true));
+        Components.run(() -> label.updateImage(true));
 
         // the second picture is set through invokeLater: waited for, as a different icon from the first highlight's
-        long deadline = System.currentTimeMillis() + 5000;
+        Components.waitFor(() -> label.getIcon() != first, 5000);
 
-        while (label.getIcon() == first && System.currentTimeMillis() < deadline)
-        {
-            SwingUtilities.invokeAndWait(() -> { });
-            Thread.sleep(20);
-        }
-
-        SwingUtilities.invokeAndWait(() -> { });
+        Components.settle();
 
         assertTrue(label.isAccessoryHighlightOutstanding(), "precondition: the second highlight is not armed");
 
@@ -461,40 +454,12 @@ public class testLayoutTiles
     }
 
     /** How many pixels of an icon the highlight's yellow is on. */
-    private static int yellowIn(javax.swing.Icon icon)
+    private static int yellowIn(Icon icon)
     {
-        if (!(icon instanceof javax.swing.ImageIcon)) return 0;
+        if (!(icon instanceof ImageIcon)) return 0;
 
-        java.awt.Image image = ((javax.swing.ImageIcon) icon).getImage();
-
-        java.awt.image.BufferedImage drawn = new java.awt.image.BufferedImage(icon.getIconWidth(), icon.getIconHeight(),
-            java.awt.image.BufferedImage.TYPE_INT_ARGB);
-
-        java.awt.Graphics2D g = drawn.createGraphics();
-
-        try
-        {
-            g.drawImage(image, 0, 0, null);
-        }
-        finally
-        {
-            g.dispose();
-        }
-
-        int n = 0;
-
-        for (int x = 0; x < drawn.getWidth(); x++)
-        {
-            for (int y = 0; y < drawn.getHeight(); y++)
-            {
-                int argb = drawn.getRGB(x, y);
-                int a = (argb >>> 24), r = (argb >> 16) & 0xFF, gr = (argb >> 8) & 0xFF, b = argb & 0xFF;
-
-                if (a > 60 && r > 200 && gr > 200 && b < 160) n++;
-            }
-        }
-
-        return n;
+        return Pixels.count(Pixels.of(icon), argb -> (argb >>> 24) > 60 && ((argb >> 16) & 0xFF) > 200
+            && ((argb >> 8) & 0xFF) > 200 && (argb & 0xFF) < 160);
     }
 
     /**
@@ -523,23 +488,11 @@ public class testLayoutTiles
         final LayoutDiagramComponent sensor = new LayoutDiagramComponent(
             LayoutDiagramComponent.componentType.FEEDBACK, 0, 0, 0, 0, 7, 12, MM2);
 
-        final JPanel parent = new JPanel();
-        final AtomicReference<LayoutLabel> ref = new AtomicReference<>();
-
-        SwingUtilities.invokeAndWait(() -> ref.set(new LayoutLabel(sensor, parent, 30, ui, false)));
-
-        final LayoutLabel label = ref.get();
-
-        long deadline = System.currentTimeMillis() + 10000;
-
-        while (label.getIcon() == null && System.currentTimeMillis() < deadline)
-        {
-            Thread.sleep(20);
-        }
+        final LayoutLabel label = drawn(sensor);
 
         assertNotNull(label.getIcon(), "the sensor tile never drew");
 
-        SwingUtilities.invokeAndWait(() -> label.flashHighlight());
+        Components.run(() -> label.flashHighlight());
 
         assertTrue(label.isFlashOutstanding(), "precondition: the flash did not start");
 
@@ -547,7 +500,7 @@ public class testLayoutTiles
         // and a bare feedback component with nothing bound to it always draws the same picture, so that proves nothing.
         // `updateImage(true)` replaces it, which is what an occupancy change does; a FEEDBACK square takes no
         // accessory-highlight branch at all, so what is tested is the path that branch does not cover.
-        SwingUtilities.invokeAndWait(() -> label.updateImage(true));
+        Components.run(() -> label.updateImage(true));
 
         assertFalse(label.isAccessoryHighlightOutstanding(),
             "precondition: this square took the accessory-highlight branch, so it is not the path this is for");
@@ -557,12 +510,7 @@ public class testLayoutTiles
         // a slow machine says so rather than passing for the wrong reason.
         long waitingFrom = System.currentTimeMillis();
 
-        long armed = waitingFrom + HIGHLIGHT_HOLD_MS / 2;
-
-        while (label.isFlashOutstanding() && System.currentTimeMillis() < armed)
-        {
-            Thread.sleep(20);
-        }
+        Components.waitFor(() -> !label.isFlashOutstanding(), HIGHLIGHT_HOLD_MS / 2);
 
         long waited = System.currentTimeMillis() - waitingFrom;
 
@@ -579,44 +527,27 @@ public class testLayoutTiles
     /**
      * Waits for an accessory highlight to go up, a pass or two after `updateImage`.  The timer nulls the field when it
      * fires, so this cannot answer yes about a highlight that ended long ago.
-     *
-     * @param label the label
-     * @return whether it went up
      */
-    private static boolean awaitHighlight(LayoutLabel label) throws Exception
+    private static boolean awaitHighlight(LayoutLabel label)
     {
-        long deadline = System.currentTimeMillis() + 5000;
-
-        while (!label.isAccessoryHighlightOutstanding() && System.currentTimeMillis() < deadline)
-        {
-            Thread.sleep(20);
-        }
-
-        return label.isAccessoryHighlightOutstanding();
+        return Settle.until(label::isAccessoryHighlightOutstanding, 5000);
     }
 
     /**
      * A drawn signal tile whose picture has settled: image loaded, one highlight run and expired (on a fresh label the
      * image and overlay land in either order, unlike a drawn diagram).
-     *
-     * @return the label
      */
     private static LayoutLabel warmedSignalLabel() throws Exception
     {
         LayoutLabel label = drawnSignalLabel();
 
-        SwingUtilities.invokeAndWait(() -> label.updateImage(true));
+        Components.run(() -> label.updateImage(true));
 
         awaitHighlight(label);
 
         // The highlight is 2250 ms and its restore is a Swing Timer; waited out, then confirmed gone rather than
         // assumed gone.
-        long deadline = System.currentTimeMillis() + 10000;
-
-        while (label.isAccessoryHighlightOutstanding() && System.currentTimeMillis() < deadline)
-        {
-            Thread.sleep(50);
-        }
+        Components.waitFor(() -> !label.isAccessoryHighlightOutstanding(), 10000);
 
         assertFalse(label.isAccessoryHighlightOutstanding(), "the warm-up highlight never ended");
 
@@ -626,31 +557,32 @@ public class testLayoutTiles
     /**
      * A signal tile with its picture loaded, on a label that is not an editor's: the highlight branch in `setImage`
      * needs `isSignal()` or `isSwitch()`, `edit == false` and an icon already set (loaded asynchronously).
-     *
-     * @return the label
      */
     private static LayoutLabel drawnSignalLabel() throws Exception
     {
-        final LayoutDiagramComponent component = new LayoutDiagramComponent(
-            LayoutDiagramComponent.componentType.SIGNAL, 0, 0, 0, 0, 5, 10, MM2);
-
-        final JPanel parent = new JPanel();
-        final AtomicReference<LayoutLabel> ref = new AtomicReference<>();
-
-        SwingUtilities.invokeAndWait(() -> ref.set(new LayoutLabel(component, parent, 30, ui, false)));
-
-        LayoutLabel label = ref.get();
-
-        long deadline = System.currentTimeMillis() + 10000;
-
-        while (label.getIcon() == null && System.currentTimeMillis() < deadline)
-        {
-            Thread.sleep(20);
-        }
+        LayoutLabel label = drawn(new LayoutDiagramComponent(LayoutDiagramComponent.componentType.SIGNAL, 0, 0, 0, 0, 5,
+            10, MM2));
 
         assertNotNull(label.getIcon(), "the tile's initial icon should have loaded");
 
         return label;
+    }
+
+    /** A square drawn outside any editor, once its picture is loaded or ten seconds have passed. */
+    private static LayoutLabel drawn(LayoutDiagramComponent component)
+    {
+        LayoutLabel label = Components.onTheEventThread(() -> new LayoutLabel(component, new JPanel(), 30, ui, false));
+
+        Components.waitFor(() -> label.getIcon() != null, 10000);
+
+        return label;
+    }
+
+    /** A route editor on this route, or a new one's (null); not on screen. */
+    private static RouteEditorWindow routeEditor(String route)
+    {
+        return Components.onTheEventThread(() ->
+            new RouteEditorWindow(ui, route, route == null ? null : model.getRoute(route)));
     }
 
     /**
@@ -666,28 +598,21 @@ public class testLayoutTiles
 
         assertTrue(ui.editorWindows().everyOpenWindowMaySettle(), "precondition: the exit is already blocked by something else");
 
-        final AtomicReference<RouteEditorWindow> ref = new AtomicReference<>();
-
-        SwingUtilities.invokeAndWait(() -> ref.set(new RouteEditorWindow(ui, null, null)));
-
-        final RouteEditorWindow editor = ref.get();
-
-        Field field = Reflect.field(TrainControlUI.class, "routeEditor");
-
-        Object was = field.get(ui);
+        final RouteEditorWindow editor = routeEditor(null);
+        final Object was = MainWindow.part(ui, "routeEditor");
 
         try
         {
-            SwingUtilities.invokeAndWait(() -> editor.setVisible(true));
+            Components.run(() -> editor.setVisible(true));
 
-            field.set(ui, editor);
+            MainWindow.set(ui, "routeEditor", editor);
 
             assertFalse(editor.hasUnsavedWork(), "a window nobody has typed into has nothing to lose");
             assertTrue(ui.editorWindows().everyOpenWindowMaySettle(), "an untouched route editor stopped the exit");
 
             // WHAT TYPING LOOKS LIKE from outside: the capture door appends a command row, which is one of the six
             // things `stateSignature` covers.
-            SwingUtilities.invokeAndWait(() -> editor.appendCommand("Switch 90,turn"));
+            Components.run(() -> editor.appendCommand("Switch 90,turn"));
 
             assertTrue(editor.hasUnsavedWork(), "a command typed into the route editor is not counted as unsaved work");
             assertTrue(ui.editorWindows().routeEditorHasUnsavedWork(), "the exit cannot see that the route editor has unsaved work");
@@ -706,9 +631,8 @@ public class testLayoutTiles
         {
             RouteEditorWindow.discardAnswerForTest = null;
 
-            field.set(ui, was);
-
-            SwingUtilities.invokeAndWait(() -> editor.dispose());
+            MainWindow.set(ui, "routeEditor", was);
+            Components.run(editor::dispose);
         }
     }
 
@@ -721,49 +645,35 @@ public class testLayoutTiles
     @Test
     public void testTheExitBringsAMinimisedRouteEditorBackBeforeItAsks() throws Exception
     {
-        final AtomicReference<RouteEditorWindow> ref = new AtomicReference<>();
-
-        SwingUtilities.invokeAndWait(() -> ref.set(new RouteEditorWindow(ui, null, null)));
-
-        final RouteEditorWindow editor = ref.get();
+        final RouteEditorWindow editor = routeEditor(null);
 
         try
         {
-            SwingUtilities.invokeAndWait(() -> editor.setVisible(true));
+            Components.run(() -> editor.setVisible(true));
 
-            SwingUtilities.invokeAndWait(() -> editor.appendCommand("Switch 90,turn"));
+            Components.run(() -> editor.appendCommand("Switch 90,turn"));
 
             assertTrue(editor.hasUnsavedWork(), "precondition: the route editor has nothing unsaved to ask about");
 
-            SwingUtilities.invokeAndWait(() -> editor.setExtendedState(java.awt.Frame.ICONIFIED));
+            PageWindow.minimize(editor, true);
 
-            long until = System.currentTimeMillis() + 5000;
-
-            while ((editor.getExtendedState() & java.awt.Frame.ICONIFIED) == 0 && System.currentTimeMillis() < until)
-            {
-                Thread.sleep(50);
-            }
-
-            assertTrue((editor.getExtendedState() & java.awt.Frame.ICONIFIED) != 0, "precondition: the route editor would"
+            assertTrue((editor.getExtendedState() & Frame.ICONIFIED) != 0, "precondition: the route editor would"
                 + " not minimise");
 
             // THE QUESTION ANSWERED through the hook, which stands in for the dialog only
             RouteEditorWindow.discardAnswerForTest = Boolean.TRUE;
 
-            final boolean[] may = new boolean[1];
+            assertTrue(Components.onTheEventThread(editor::maySettleBeforeExit), "precondition: the route editor"
+                + " was answered yes and still stopped the exit");
 
-            SwingUtilities.invokeAndWait(() -> may[0] = editor.maySettleBeforeExit());
-
-            assertTrue(may[0], "precondition: the route editor was answered yes and still stopped the exit");
-
-            assertTrue((editor.getExtendedState() & java.awt.Frame.ICONIFIED) == 0, "the exit left the route editor"
+            assertTrue((editor.getExtendedState() & Frame.ICONIFIED) == 0, "the exit left the route editor"
                 + " minimised - where the question it owns about its unsaved typing cannot be seen");
         }
         finally
         {
             RouteEditorWindow.discardAnswerForTest = null;
 
-            SwingUtilities.invokeAndWait(() -> editor.dispose());
+            Components.run(editor::dispose);
         }
     }
 
@@ -778,26 +688,20 @@ public class testLayoutTiles
         final String name = "Moving route";
         final int id = 7703;
 
-        List<org.traincontrol.base.RouteCommand> commands = new ArrayList<>();
+        List<RouteCommand> commands = new ArrayList<>();
 
-        commands.add(org.traincontrol.base.RouteCommand.RouteCommandAccessory(93, MM2, true));
+        commands.add(RouteCommand.RouteCommandAccessory(93, MM2, true));
 
-        model.newRoute(name, id, commands, 0, org.traincontrol.marklin.MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED,
-            false, null);
+        model.newRoute(name, id, commands, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null);
 
-        final AtomicReference<RouteEditorWindow> ref = new AtomicReference<>();
-
-        SwingUtilities.invokeAndWait(() -> ref.set(new RouteEditorWindow(ui, name, model.getRoute(name))));
-
-        final RouteEditorWindow editor = ref.get();
+        final RouteEditorWindow editor = routeEditor(name);
 
         try
         {
             assertNull(editor.howTheRouteMoved(), "nothing has touched the route and the editor says it moved");
 
             // WHAT THE ROUTE LIST'S OWN TOGGLE DOES: a delete and a re-add with the flag flipped.
-            model.editRoute(name, name, commands, 0,
-                org.traincontrol.marklin.MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, true, null);
+            edit(name, name, commands, true);
 
             assertEquals(editor.howTheRouteMoved(), "changed",
                 "the route was enabled while this editor was open and the editor cannot tell, so its Save switches"
@@ -809,8 +713,7 @@ public class testLayoutTiles
             // would name two causes that had not happened (deleted, or replaced by an import) and offer save-as-new: a
             // second route beside the renamed one, with a fresh id that no route tile and no autonomy selection
             // follows.
-            model.editRoute(name, "Moving route renamed", commands, 0,
-                org.traincontrol.marklin.MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, true, null);
+            edit(name, "Moving route renamed", commands, true);
 
             assertNull(model.getRoute(name), "precondition: the rename left the old name in the database");
 
@@ -843,11 +746,9 @@ public class testLayoutTiles
             //
             // A route renamed away and a second one given its old name leaves something answering to
             // `originalName` that this window never opened - and saving onto it overwrites a stranger.
-            model.editRoute(name, "Moving route renamed", commands, 0,
-                org.traincontrol.marklin.MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, true, null);
+            edit(name, "Moving route renamed", commands, true);
 
-            model.newRoute(name, 7704, commands, 0,
-                org.traincontrol.marklin.MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null);
+            model.newRoute(name, 7704, commands, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null);
 
             try
             {
@@ -860,44 +761,39 @@ public class testLayoutTiles
             finally
             {
                 model.deleteRoute(name);
-                model.editRoute("Moving route renamed", name, commands, 0,
-                    org.traincontrol.marklin.MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, true, null);
+                edit("Moving route renamed", name, commands, true);
             }
 
             // AND PUT BACK, so the rest of this method is about the name it started with.
-            model.editRoute("Moving route renamed", name, commands, 0,
-                org.traincontrol.marklin.MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, true, null);
+            edit("Moving route renamed", name, commands, true);
 
             // A RENAME IS A CHANGE TOO.  `Route.locomotiveRenamed` rewrites the route's commands and conditions IN
             // PLACE, so the route object keeps its identity; the signature compares conditions by value, or a rename
             // would be invisible and Save would put the dead name back.
             model.newMM2Locomotive("Moving loc", 62);
 
-            List<org.traincontrol.base.RouteCommand> driving = new ArrayList<>();
+            List<RouteCommand> driving = new ArrayList<>();
 
-            driving.add(org.traincontrol.base.RouteCommand.RouteCommandAccessory(93, MM2, true));
-            driving.add(org.traincontrol.base.RouteCommand.RouteCommandLocomotiveSpeed("Moving loc", 20));
+            driving.add(RouteCommand.RouteCommandAccessory(93, MM2, true));
+            driving.add(RouteCommand.RouteCommandLocomotiveSpeed("Moving loc", 20));
 
-            model.editRoute(name, name, driving, 0,
-                org.traincontrol.marklin.MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, null);
+            edit(name, name, driving, false);
 
-            final AtomicReference<RouteEditorWindow> second = new AtomicReference<>();
-
-            SwingUtilities.invokeAndWait(() -> second.set(new RouteEditorWindow(ui, name, model.getRoute(name))));
+            final RouteEditorWindow second = routeEditor(name);
 
             try
             {
-                assertNull(second.get().howTheRouteMoved(), "precondition: the second editor starts out of step");
+                assertNull(second.howTheRouteMoved(), "precondition: the second editor starts out of step");
 
                 assertTrue(model.renameLoc("Moving loc", "Moved loc"), "precondition: the rename was refused");
 
-                assertEquals(second.get().howTheRouteMoved(), "changed",
+                assertEquals(second.howTheRouteMoved(), "changed",
                     "a locomotive this route drives was renamed while the editor was open and the editor cannot"
                     + " tell, so its Save writes the old name back into every command that drives it");
             }
             finally
             {
-                SwingUtilities.invokeAndWait(() -> second.get().dispose());
+                Components.run(second::dispose);
 
                 try { model.deleteLoc("Moved loc"); } catch (Exception ignored) { }
                 try { model.deleteLoc("Moving loc"); } catch (Exception ignored) { }
@@ -913,8 +809,14 @@ public class testLayoutTiles
         {
             try { model.deleteRoute(name); } catch (Exception ignored) { }
 
-            SwingUtilities.invokeAndWait(() -> editor.dispose());
+            Components.run(editor::dispose);
         }
+    }
+
+    /** What another window's Save does to a route: a delete and a re-add, under this name and with these commands. */
+    private static void edit(String route, String called, List<RouteCommand> commands, boolean enabled) throws Exception
+    {
+        model.editRoute(route, called, commands, 0, MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, enabled, null);
     }
 
     // B10 - LayoutLabel mutates Swing state off the EDT
@@ -932,55 +834,19 @@ public class testLayoutTiles
     public void testHighlightSetsTheIconOnTheEventDispatchThread() throws Exception
     {
         // A signal tile: the highlight branch requires isSignal() or isSwitch(), and edit == false.
-        final LayoutDiagramComponent component = new LayoutDiagramComponent(
-            LayoutDiagramComponent.componentType.SIGNAL, 0, 0, 0, 0, 5, 10, MM2);
-
-        final JPanel parent = new JPanel();
-        final AtomicReference<LayoutLabel> ref = new AtomicReference<>();
-
-        SwingUtilities.invokeAndWait(() -> ref.set(new LayoutLabel(component, parent, 30, ui, false)));
-
-        final LayoutLabel label = ref.get();
-
-        // The constructor loads the icon asynchronously; the highlight branch needs an icon already set.
-        long deadline = System.currentTimeMillis() + 10000;
-
-        while (label.getIcon() == null && System.currentTimeMillis() < deadline)
-        {
-            Thread.sleep(20);
-        }
-
-        assertNotNull(label.getIcon(), "the tile's initial icon should have loaded");
+        final LayoutLabel label = drawnSignalLabel();
 
         final AtomicInteger onEdt = new AtomicInteger(0);
         final AtomicInteger offEdt = new AtomicInteger(0);
 
-        label.addPropertyChangeListener("icon", new PropertyChangeListener()
-        {
-            @Override
-            public void propertyChange(PropertyChangeEvent evt)
-            {
-                if (SwingUtilities.isEventDispatchThread())
-                {
-                    onEdt.incrementAndGet();
-                }
-                else
-                {
-                    offEdt.incrementAndGet();
-                }
-            }
-        });
+        label.addPropertyChangeListener("icon",
+            change -> (SwingUtilities.isEventDispatchThread() ? onEdt : offEdt).incrementAndGet());
 
         // What the CS accessory echo does when a signal changes state.
         label.updateImage(true);
 
         // Long enough for the overlay, the highlight duration, and the scheduled restore
-        deadline = System.currentTimeMillis() + 8000;
-
-        while (onEdt.get() < 2 && System.currentTimeMillis() < deadline)
-        {
-            Thread.sleep(20);
-        }
+        Components.waitFor(() -> onEdt.get() >= 2, 8000);
 
         // The highlight overlay and the restore afterwards; the refresh to the same picture sets the one icon every
         // square of that picture shares, which is no change.
@@ -1039,7 +905,7 @@ public class testLayoutTiles
         };
 
         // Submitted from the event thread, which is where a click submits them from
-        SwingUtilities.invokeAndWait(() ->
+        Components.run(() ->
         {
             LayoutLabel.submitSwitching(action);
             LayoutLabel.submitSwitching(action);

@@ -1,20 +1,36 @@
 package ui;
 
 import java.io.File;
+import java.util.Collection;
+import java.util.HashMap;
+import java.util.LinkedHashSet;
 import java.util.List;
+import java.util.Map;
+import java.util.Set;
+import javax.swing.JPanel;
+import org.testng.annotations.AfterClass;
 import static org.testng.Assert.*;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
 import org.traincontrol.automationui.AutonomyBuilder;
 import org.traincontrol.automationui.GraphReducer;
 import org.traincontrol.automationui.TileGraph;
+import org.traincontrol.base.Accessory;
 import org.traincontrol.base.LayoutDiagram;
+import org.traincontrol.base.LayoutDiagramComponent;
+import org.traincontrol.gui.TrainControlUI;
+import org.traincontrol.gui.layout.LayoutLabel;
 import org.traincontrol.marklin.MarklinAccessory;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.file.CS2File;
+import support.Components;
 import static org.traincontrol.marklin.MarklinControlStation.init;
 import support.Display;
+import support.LayoutSandbox;
 import support.Reflect;
+import support.Rendered;
+import support.SandboxedWindow;
+import support.TestStation;
 import static support.Diagrams.wireAccessories;
 import static support.Diagrams.accessory;
 
@@ -39,35 +55,26 @@ public class testRenderingCost
     private static TileGraph graph;
     private static GraphReducer reducer;
     private static List<LayoutDiagram> parsed;
-    private static java.util.Set<String> pageExclusions;
+    private static Set<String> pageExclusions;
 
-    private static support.LayoutSandbox sandbox;
+    private static LayoutSandbox sandbox;
+
+    private static final File SAMPLE = new File("test/test_layout");
 
     @BeforeClass
     public static void setUpClass() throws Exception
     {
-        File folder = new File("test/test_layout");
-
-        if (!folder.isDirectory())
-        {
-            throw new AssertionError("no sample layout to measure against");
-        }
+        if (!SAMPLE.isDirectory()) throw new AssertionError("no sample layout to measure against");
 
         // BEFORE THE MODEL (OB-111), and this one also stops a MODAL dialog reaching the operator.
         //
         // `init` loads whatever layout the preference names. With none, `setViewListener` below offers
         // to create a track diagram - and waits for an answer no test will give, so the run stalls
         // with a window sitting on Adam’s screen. He watched it happen during a battery.
-        sandbox = support.LayoutSandbox.open();
+        sandbox = LayoutSandbox.open();
+        model = TestStation.simulated();
 
-        model = support.TestStation.simulated();
-
-        String path = "file:///" + folder.getAbsolutePath().replace('\\', '/') + "/";
-
-        CS2File parser = new CS2File(path, model);
-        parser.setLayoutDataLoc(path);
-
-        parsed = support.LayoutSandbox.wired(model, parser);
+        parsed = theSampleLayout();
 
         // The same wiring and the same exclusions testAutonomyDiagramSampleLayout uses.
         //
@@ -77,7 +84,7 @@ public class testRenderingCost
         // have and least likely to notice: it looks like good news.
         wireAccessories(parsed);
 
-        java.util.Set<String> excluded = new java.util.LinkedHashSet<>();
+        Set<String> excluded = new LinkedHashSet<>();
 
         for (LayoutDiagram page : parsed)
         {
@@ -101,6 +108,37 @@ public class testRenderingCost
         reducer.reduce();
     }
 
+    /** The sample layout's pages, read afresh. */
+    private static List<LayoutDiagram> theSampleLayout() throws Exception
+    {
+        String path = "file:///" + SAMPLE.getAbsolutePath().replace('\\', '/') + "/";
+
+        CS2File parser = new CS2File(path, model);
+
+        parser.setLayoutDataLoc(path);
+
+        return LayoutSandbox.wired(model, parser);
+    }
+
+    /** Builds a page's labels in a main window of the claim's own, closed again whatever the claim finds. */
+    private static void inAWindow(SandboxedWindow.OnTheWindow claim) throws Exception
+    {
+        Display.needed("building labels needs a display");
+
+        final TrainControlUI ui = Components.onTheEventThread(() -> new TrainControlUI());
+
+        try
+        {
+            SandboxedWindow.wire(ui, model);
+
+            claim.run(ui);
+        }
+        finally
+        {
+            Components.run(ui::dispose);
+        }
+    }
+
     /**
      * How big the thing being measured is, so the numbers below mean something.
      */
@@ -122,20 +160,14 @@ public class testRenderingCost
      * say which side of that line it is on, and so that it moving ONTO the running path is noticed.
      */
     @Test
-    public void testNamingEveryPoint()
+    public void testNamingEveryPoint() throws Exception
     {
         AutonomyBuilder builder = new AutonomyBuilder(reducer, new AutonomyBuilder.Globals());
 
         // Warm, so the first-call class loading is not what gets timed
         builder.uniqueNames();
 
-        long start = System.nanoTime();
-
-        for (int i = 0; i < 50; i++) builder.uniqueNames();
-
-        double each = (System.nanoTime() - start) / 1000000.0 / 50.0;
-
-        System.out.println("RENDERCOST uniqueNames=" + String.format("%.2f", each) + "ms each");
+        double each = msEach("uniqueNames", 50, builder::uniqueNames);
 
         assertTrue(each < 250,
             "naming every point took " + each + "ms.  That is a load-time cost and may be slow, but at "
@@ -147,19 +179,13 @@ public class testRenderingCost
      * The name-to-tile map the diagram overlay is driven from.
      */
     @Test
-    public void testMappingNamesBackToSquares()
+    public void testMappingNamesBackToSquares() throws Exception
     {
         AutonomyBuilder builder = new AutonomyBuilder(reducer, new AutonomyBuilder.Globals());
 
         builder.tilesByName();
 
-        long start = System.nanoTime();
-
-        for (int i = 0; i < 50; i++) builder.tilesByName();
-
-        double each = (System.nanoTime() - start) / 1000000.0 / 50.0;
-
-        System.out.println("RENDERCOST tilesByName=" + String.format("%.2f", each) + "ms each");
+        double each = msEach("tilesByName", 50, builder::tilesByName);
 
         assertTrue(each < 250, "mapping names back to squares took " + each + "ms each");
     }
@@ -168,18 +194,10 @@ public class testRenderingCost
      * Reducing the tile graph, which is the expensive half of opening a diagram.
      */
     @Test
-    public void testReducingTheGraph()
+    public void testReducingTheGraph() throws Exception
     {
-        long start = System.nanoTime();
-
-        for (int i = 0; i < 10; i++)
-        {
-            new GraphReducer(graph, new GraphReducer.NothingAuthored()).reduce();
-        }
-
-        double each = (System.nanoTime() - start) / 1000000.0 / 10.0;
-
-        System.out.println("RENDERCOST graphReduction=" + String.format("%.2f", each) + "ms each");
+        double each = msEach("graphReduction", 10,
+            () -> new GraphReducer(graph, new GraphReducer.NothingAuthored()).reduce());
 
         assertTrue(each < 2000, "reducing the graph took " + each + "ms each");
     }
@@ -190,15 +208,23 @@ public class testRenderingCost
     @Test
     public void testBuildingTheTileGraph() throws Exception
     {
-        long start = System.nanoTime();
-
-        for (int i = 0; i < 10; i++) new TileGraph(parsed, pageExclusions);
-
-        double each = (System.nanoTime() - start) / 1000000.0 / 10.0;
-
-        System.out.println("RENDERCOST tileGraph=" + String.format("%.2f", each) + "ms each");
+        double each = msEach("tileGraph", 10, () -> new TileGraph(parsed, pageExclusions));
 
         assertTrue(each < 2000, "building the tile graph took " + each + "ms each");
+    }
+
+    /** Does the work this many times over, prints what one took under this name, and gives it back in milliseconds. */
+    private static double msEach(String name, int times, Components.Action work) throws Exception
+    {
+        long start = System.nanoTime();
+
+        for (int i = 0; i < times; i++) work.run();
+
+        double each = (System.nanoTime() - start) / 1000000.0 / times;
+
+        System.out.println("RENDERCOST " + name + "=" + String.format("%.2f", each) + "ms each");
+
+        return each;
     }
 
     /**
@@ -216,7 +242,7 @@ public class testRenderingCost
     @Test
     public void testDecodingTheTileImages() throws Exception
     {
-        java.util.Set<String> distinct = new java.util.LinkedHashSet<>();
+        Set<String> distinct = new LinkedHashSet<>();
 
         int tiles = 0;
 
@@ -224,7 +250,7 @@ public class testRenderingCost
         {
             if (pageExclusions.contains(page.getName())) continue;
 
-            for (org.traincontrol.base.LayoutDiagramComponent c : page.getAll())
+            for (LayoutDiagramComponent c : page.getAll())
             {
                 if (c == null) continue;
 
@@ -242,9 +268,9 @@ public class testRenderingCost
         {
             if (pageExclusions.contains(page.getName())) continue;
 
-            java.util.Set<String> seen = new java.util.LinkedHashSet<>();
+            Set<String> seen = new LinkedHashSet<>();
 
-            for (org.traincontrol.base.LayoutDiagramComponent c : page.getAll())
+            for (LayoutDiagramComponent c : page.getAll())
             {
                 if (c == null || c.isText()) continue;
 
@@ -296,20 +322,11 @@ public class testRenderingCost
     @Test
     public void testEveryTileOfOneAccessoryStaysRegistered() throws Exception
     {
-        Display.needed("building labels needs a display");
-
-        File folder = new File("test/test_layout");
-
-        String path = "file:///" + folder.getAbsolutePath().replace('\\', '/') + "/";
-
-        CS2File parser = new CS2File(path, model);
-        parser.setLayoutDataLoc(path);
-
-        List<LayoutDiagram> fresh = support.LayoutSandbox.wired(model, parser);
+        List<LayoutDiagram> fresh = theSampleLayout();
 
         // Wired by ADDRESS, one accessory object however many tiles carry it - which is what
         // MarklinControlStation.syncLayouts does through accDB.getById
-        java.util.Map<Integer, MarklinAccessory> byAddress = new java.util.HashMap<>();
+        Map<Integer, MarklinAccessory> byAddress = new HashMap<>();
 
         LayoutDiagram page = null;
         MarklinAccessory shared = null;
@@ -319,17 +336,16 @@ public class testRenderingCost
         {
             if (pageExclusions.contains(candidate.getName())) continue;
 
-            java.util.Map<Integer, Integer> seen = new java.util.HashMap<>();
+            Map<Integer, Integer> seen = new HashMap<>();
 
-            for (org.traincontrol.base.LayoutDiagramComponent c : candidate.getAll())
+            for (LayoutDiagramComponent c : candidate.getAll())
             {
                 if (!c.isSwitch() && !c.isSignal()) continue;
 
                 if (c.getAddress() <= 0) continue;
 
-                org.traincontrol.base.Accessory.accessoryType type = c.isSignal()
-                    ? org.traincontrol.base.Accessory.accessoryType.SIGNAL
-                    : org.traincontrol.base.Accessory.accessoryType.SWITCH;
+                Accessory.accessoryType type = c.isSignal() ? Accessory.accessoryType.SIGNAL
+                    : Accessory.accessoryType.SWITCH;
 
                 MarklinAccessory one = byAddress.get(c.getAddress());
 
@@ -363,34 +379,20 @@ public class testRenderingCost
         System.out.println("SHARED ACCESSORY page=" + page.getName()
             + " accessory=" + shared.getName() + " squares=" + squares);
 
-        final org.traincontrol.gui.TrainControlUI[] ui = new org.traincontrol.gui.TrainControlUI[1];
-
-        javax.swing.SwingUtilities.invokeAndWait(() -> ui[0] = new org.traincontrol.gui.TrainControlUI());
-
-        support.SandboxedWindow.wire(ui[0], model);
-
         final LayoutDiagram drawing = page;
-        final javax.swing.JPanel host = new javax.swing.JPanel();
+        final MarklinAccessory drawnTwice = shared;
+        final int on = squares;
 
-        try
+        inAWindow(ui ->
         {
-            javax.swing.SwingUtilities.invokeAndWait(() ->
-            {
-                new org.traincontrol.gui.layout.LayoutGrid(drawing, 30, host, null, true, ui[0]);
-            });
+            Rendered.grid(drawing, Rendered.TILE, new JPanel(), null, ui);
 
-            assertEquals(registeredTiles(shared), squares,
-                "the accessory is drawn on " + squares + " squares of " + drawing.getName()
-                + " and kept " + registeredTiles(shared) + " of them.  The others will not be "
+            assertEquals(registeredTiles(drawnTwice), on,
+                "the accessory is drawn on " + on + " squares of " + drawing.getName()
+                + " and kept " + registeredTiles(drawnTwice) + " of them.  The others will not be "
                 + "repainted when it is thrown - the diagram will show them in whatever state they "
                 + "were drawn in, for the rest of the session");
-        }
-        finally
-        {
-            final org.traincontrol.gui.TrainControlUI toClose = ui[0];
-
-            javax.swing.SwingUtilities.invokeAndWait(() -> toClose.dispose());
-        }
+        });
     }
 
     /**
@@ -399,7 +401,7 @@ public class testRenderingCost
      */
     private static int registeredTiles(MarklinAccessory accessory) throws Exception
     {
-        return ((java.util.Collection<?>) Reflect.get(MarklinAccessory.class, accessory, "tiles")).size();
+        return ((Collection<?>) Reflect.get(MarklinAccessory.class, accessory, "tiles")).size();
     }
 
     /**
@@ -412,14 +414,6 @@ public class testRenderingCost
     @Test
     public void testLabelsBuiltPerCell() throws Exception
     {
-        Display.needed("building labels needs a display");
-
-        final org.traincontrol.gui.TrainControlUI[] ui = new org.traincontrol.gui.TrainControlUI[1];
-
-        javax.swing.SwingUtilities.invokeAndWait(() -> ui[0] = new org.traincontrol.gui.TrainControlUI());
-
-        support.SandboxedWindow.wire(ui[0], model);
-
         LayoutDiagram page = null;
 
         for (LayoutDiagram p : parsed)
@@ -428,24 +422,22 @@ public class testRenderingCost
         }
 
         final LayoutDiagram drawing = page;
-        final javax.swing.JPanel host = new javax.swing.JPanel();
-
         // Counted ON the thread that builds, between the reset and the constructor returning (OB-084): read from the
         // test thread, the count would pass or fail on timing, since invokeLater work cannot run inside one EDT
         // runnable.
         final long[] built = new long[1];
         final long[] applied = new long[1];
 
-        javax.swing.SwingUtilities.invokeAndWait(() ->
+        inAWindow(ui -> Components.run(() ->
         {
-            org.traincontrol.gui.layout.LayoutLabel.COUNT_CONSTRUCTED.set(0);
-            org.traincontrol.gui.layout.LayoutLabel.COUNT_APPLIED.set(0);
+            LayoutLabel.COUNT_CONSTRUCTED.set(0);
+            LayoutLabel.COUNT_APPLIED.set(0);
 
-            new org.traincontrol.gui.layout.LayoutGrid(drawing, 30, host, null, true, ui[0]);
+            Rendered.grid(drawing, Rendered.TILE, new JPanel(), null, ui);
 
-            built[0] = org.traincontrol.gui.layout.LayoutLabel.COUNT_CONSTRUCTED.get();
-            applied[0] = org.traincontrol.gui.layout.LayoutLabel.COUNT_APPLIED.get();
-        });
+            built[0] = LayoutLabel.COUNT_CONSTRUCTED.get();
+            applied[0] = LayoutLabel.COUNT_APPLIED.get();
+        }));
 
         int cells = (drawing.getMaxx() - drawing.getMinx() + 2)
             * (drawing.getMaxy() - drawing.getMiny() + 2);
@@ -454,9 +446,6 @@ public class testRenderingCost
             + " cells=" + cells
             + " labelsBuilt=" + built[0]
             + " iconApplications=" + applied[0]);
-
-        final org.traincontrol.gui.TrainControlUI toClose = ui[0];
-        javax.swing.SwingUtilities.invokeAndWait(() -> toClose.dispose());
 
         // Exactly ONE label per cell, bound a quarter above (OB-084).  Not measured after construction: the diagram
         // goes on rebuilding labels (OB-053).  MUTATION: a second LayoutLabel per populated cell in LayoutGrid takes
@@ -468,7 +457,7 @@ public class testRenderingCost
             + "itself more than once");
     }
 
-    @org.testng.annotations.AfterClass
+    @AfterClass(alwaysRun = true)
     public static void putTheLayoutPreferenceBack()
     {
         if (sandbox != null) sandbox.close();
