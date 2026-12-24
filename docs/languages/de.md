@@ -28,11 +28,11 @@ Mit TrainControl steuern Sie Ihre Modellbahn vom Computer aus. Das Programm ist 
 
 ## Erste Schritte
 
-1. **Gleise prüfen.** TrainControl schaltet beim Start die Gleisspannung ein. Unter `Einstellungen` > `Start` können Sie das später abstellen.
+1. **Prüfen, ob die Gleise frei sind.** TrainControl schaltet beim Start die Gleisspannung ein. Unter `Einstellungen` > `Start` können Sie das später abstellen.
 2. **Starten.** Doppelklicken Sie auf `TrainControl.jar`. Fragt die Windows-Firewall nach, erlauben Sie Java den Zugriff in privaten Netzwerken.
 3. **Verbinden.** Klicken Sie auf `Automatisch erkennen` oder geben Sie die IP-Adresse der Central Station selbst ein.
 4. **CAN-Broadcast einschalten.** Diese Einstellung an der Central Station ist nötig, damit TrainControl Änderungen auf der Anlage mitbekommt. Die [englische Anleitung](../../Readme.md#download-and-run-traincontrol) zeigt sie mit Bildern. Starten Sie TrainControl danach neu.
-5. **Losfahren.** Drücken Sie **Q**, dann **Strg+A**, und wählen Sie eine Lokomotive, die auf dem Gleis steht. Die Pfeiltasten nach oben und unten ändern die Geschwindigkeit, die nach links und rechts die Richtung. Die Leertaste hält die Lokomotive sofort an, und **Esc** schaltet die Gleisspannung ab.
+5. **Losfahren.** Drücken Sie **W**, dann **Strg+A**, und wählen Sie eine Lokomotive, die auf dem Gleis steht. Die Pfeiltasten nach oben und unten ändern die Geschwindigkeit, die nach links und rechts die Richtung. Die Leertaste hält die Lokomotive sofort an, und **Esc** schaltet die Gleisspannung ab.
 6. **Weitere Lokomotiven zuordnen.** Klicken Sie im Fenster auf eine freie Taste und wählen Sie eine Lokomotive aus.
 
 TrainControl erscheint in der Sprache Ihres Computers. Für eine deutsche Tastatur wählen Sie `Einstellungen` > `Lokomotivsteuerung` > `QWERTZ`.

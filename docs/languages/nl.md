@@ -32,7 +32,7 @@ Met TrainControl bestuurt u uw modelspoorbaan vanaf de computer. Het is een grat
 2. **Start het programma.** Dubbelklik op `TrainControl.jar`. Vraagt de firewall van Windows iets, geef Java dan toegang tot privénetwerken.
 3. **Maak verbinding.** Klik op `Automatisch detecteren` of vul zelf het IP-adres van de Central Station in.
 4. **Zet CAN-broadcast aan op de Central Station.** Zonder deze instelling merkt TrainControl niet wat er op de baan verandert. De [Engelse handleiding](../../Readme.md#download-and-run-traincontrol) laat met afbeeldingen zien hoe het moet. Start TrainControl daarna opnieuw.
-5. **Ga rijden.** Druk op **Q**, dan op **Ctrl+A**, en kies een locomotief die op het spoor staat. Met de pijlen omhoog en omlaag regelt u de snelheid, met de pijlen naar links en rechts de rijrichting. De spatiebalk stopt de locomotief meteen en **Esc** haalt de spanning van de baan.
+5. **Ga rijden.** Druk op **W**, dan op **Ctrl+A**, en kies een locomotief die op het spoor staat. Met de pijlen omhoog en omlaag regelt u de snelheid, met de pijlen naar links en rechts de rijrichting. De spatiebalk stopt de locomotief meteen en **Esc** haalt de spanning van de baan.
 6. **Wijs uw andere locomotieven toe.** Klik in het venster op een lege toets en kies een locomotief.
 
 TrainControl gebruikt de taal van uw computer.

@@ -2,7 +2,7 @@
 
 [English](../../Readme.md)
 
-Med TrainControl styr du din modelljärnväg från datorn. Programmet är gratis och har öppen källkod, finns för Windows, macOS och Linux och arbetar tillsammans med din Central Station. Oavsett om du kör Märklin, Trix eller DCC kan du köra tågen själv eller låta dem gå automatiskt.
+Med TrainControl styr du din modelljärnväg från datorn. Programmet är gratis och har öppen källkod, finns för Windows, macOS och Linux och fungerar tillsammans med din Central Station. Oavsett om du kör Märklin, Trix eller DCC kan du köra tågen själv eller låta dem gå automatiskt.
 
 <img src="../../assets/languages/main_sv.png?raw=true" alt="Huvudfönstret i TrainControl på svenska: till vänster loken på bokstavstangenterna, till höger hastighet, bild och funktioner för det valda loket" width="792">
 
@@ -10,9 +10,9 @@ Med TrainControl styr du din modelljärnväg från datorn. Programmet är gratis
 
 * **Köra med tangentbordet.** Varje lok får en egen bokstav. Tryck på bokstaven så styr du loket. En sida rymmer 26 lok, och du kan ha upp till 50 sidor.
 * **Använda det som finns i din Central Station.** Lok, bilder och spårplan hämtas automatiskt.
-* **Styra allt från spårplanen.** Klicka på en växel, en signal eller en tågväg för att ställa om den. På s88-sensorerna ser du vilka spår som är upptagna.
+* **Styra allt från spårplanen.** Klicka på en växel eller en signal för att ställa om den, eller på en tågväg för att köra den. På s88-sensorerna ser du vilka spår som är belagda.
 * **Skapa tågvägar.** De ställer växlar och signaler, styr lok och kan startas av en sensor.
-* **Låta tågen gå själva.** Du visar på spårplanen var stationerna är och vilka tåg som står där. TrainControl hittar vägen och lägger växlarna. I programmet heter det `Autonomi`.
+* **Låta tågen gå själva.** Du anger på spårplanen var stationerna är och vilka tåg som står där. TrainControl hittar vägen och lägger växlarna. I programmet heter det `Autonomi`.
 
 ## Det här behöver du
 
@@ -32,8 +32,8 @@ Med TrainControl styr du din modelljärnväg från datorn. Programmet är gratis
 2. **Starta programmet.** Dubbelklicka på `TrainControl.jar`. Om Windows brandvägg frågar ska du ge Java åtkomst i privata nätverk.
 3. **Anslut.** Tryck på `Sök automatiskt` eller skriv in Central Stations IP-adress själv.
 4. **Slå på CAN-broadcast i Central Station.** Utan den inställningen märker TrainControl inte vad som ändras på anläggningen. Den [engelska guiden](../../Readme.md#download-and-run-traincontrol) visar hur du gör, med bilder. Starta sedan om TrainControl.
-5. **Kör.** Tryck på **Q** och sedan på **Ctrl+A**, och välj ett lok som står på spåret. Uppil och nedpil ändrar hastigheten, vänsterpil och högerpil byter riktning. Mellanslag stannar loket direkt, och **Esc** bryter spårströmmen.
-6. **Lägg in dina andra lok.** Klicka på en tom tangent i fönstret och välj ett lok.
+5. **Kör.** Tryck på **W** och sedan på **Ctrl+A**, och välj ett lok som står på spåret. Uppil och nedpil ändrar hastigheten, vänsterpil och högerpil byter riktning. Mellanslag stoppar loket direkt, och **Esc** bryter spårströmmen.
+6. **Koppla dina andra lok till tangenter.** Klicka på en tom tangent i fönstret och välj ett lok.
 
 TrainControl visas på det språk som din dator använder.
 

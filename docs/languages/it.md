@@ -2,7 +2,7 @@
 
 [English](../../Readme.md)
 
-Con TrainControl guidi il tuo plastico ferroviario dal computer. È un programma gratuito e open source per Windows, macOS e Linux, e lavora insieme alla tua Central Station. Che tu abbia treni Märklin, Trix o DCC, puoi guidarli di persona o lasciarli circolare da soli.
+Con TrainControl controlli il tuo plastico ferroviario dal computer. È un programma gratuito e open source per Windows, macOS e Linux, e funziona insieme alla tua Central Station. Che tu abbia treni Märklin, Trix o DCC, puoi guidarli tu stesso o lasciarli circolare da soli.
 
 <img src="../../assets/languages/main_it.png?raw=true" alt="La finestra principale di TrainControl in italiano: a sinistra le locomotive assegnate alle lettere della tastiera, a destra velocità, immagine e funzioni della locomotiva scelta" width="792">
 
@@ -11,8 +11,8 @@ Con TrainControl guidi il tuo plastico ferroviario dal computer. È un programma
 * **Guidare con la tastiera.** Ogni locomotiva ha la sua lettera: basta premerla per prenderne i comandi. Una pagina contiene 26 locomotive e puoi avere fino a 50 pagine.
 * **Usare i dati della Central Station.** Le locomotive, le loro immagini e lo schema dei binari vengono importati automaticamente.
 * **Comandare tutto dallo schema dei binari.** Fai clic su uno scambio, un segnale o un itinerario per azionarlo. I sensori s88 mostrano quali binari sono occupati.
-* **Creare itinerari.** Impostano scambi e segnali, comandano le locomotive e possono essere attivati da un sensore.
-* **Far circolare i treni da soli.** Indichi sullo schema dove sono le stazioni e quali treni vi si trovano. TrainControl cerca i percorsi e aziona gli scambi. Nel programma si chiama `Autonomia`.
+* **Creare itinerari.** Azionano scambi e segnali, comandano le locomotive e possono essere attivati da un sensore.
+* **Lasciar circolare i treni da soli.** Indichi sullo schema dove sono le stazioni e quali treni vi si trovano. TrainControl cerca i percorsi e aziona gli scambi. Nel programma si chiama `Autonomia`.
 
 ## Che cosa ti serve
 
@@ -32,7 +32,7 @@ Con TrainControl guidi il tuo plastico ferroviario dal computer. È un programma
 2. **Avvia il programma.** Fai doppio clic su `TrainControl.jar`. Se il firewall di Windows lo chiede, consenti a Java l’accesso alle reti private.
 3. **Collegati.** Premi `Rilevamento automatico` oppure inserisci tu l’indirizzo IP della Central Station.
 4. **Attiva il broadcast CAN sulla Central Station.** Senza questa impostazione TrainControl non si accorge di ciò che cambia sul plastico. La [guida in inglese](../../Readme.md#download-and-run-traincontrol) la mostra con le immagini. Poi riavvia TrainControl.
-5. **Parti.** Premi **Q**, poi **Ctrl+A**, e scegli una locomotiva che si trova sul binario. Le frecce su e giù cambiano la velocità, quelle a sinistra e a destra la direzione. La barra spaziatrice ferma subito la locomotiva ed **Esc** toglie corrente ai binari.
+5. **Fai partire una locomotiva.** Premi **W**, poi **Ctrl+A**, e scegli una locomotiva che si trova sul binario. Le frecce su e giù cambiano la velocità, quelle a sinistra e a destra il senso di marcia. La barra spaziatrice ferma subito la locomotiva ed **Esc** toglie corrente ai binari.
 6. **Assegna le altre locomotive.** Fai clic su un tasto libero nella finestra e scegli una locomotiva.
 
 TrainControl usa la lingua del tuo computer.

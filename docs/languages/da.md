@@ -10,9 +10,9 @@ Med TrainControl styrer du din modeljernbane fra computeren. Programmet er grati
 
 * **Kør med tastaturet.** Hvert lokomotiv får sit eget bogstav. Tryk på bogstavet, så styrer du lokomotivet. Der er plads til 26 lokomotiver på en side, og du kan have op til 50 sider.
 * **Brug dataene fra din Central Station.** Lokomotiver, billeder og sporplan bliver hentet automatisk.
-* **Styr det hele fra sporplanen.** Klik på et sporskifte, et signal eller en rute for at betjene det. Du kan se på s88-sensorerne, hvor der holder tog.
+* **Styr det hele fra sporplanen.** Klik på et sporskifte, et signal eller en rute for at betjene det. s88-sensorerne viser, hvilke spor der er optaget.
 * **Lav ruter.** De stiller sporskifter og signaler, styrer lokomotiver og kan startes af en sensor.
-* **Lad togene køre selv.** Du viser på sporplanen, hvor stationerne er, og hvilke tog der holder der. TrainControl finder vej og stiller sporskifterne. I programmet hedder det `Autonomi`.
+* **Lad togene køre selv.** Du angiver på sporplanen, hvor stationerne er, og hvilke tog der holder der. TrainControl finder vej og stiller sporskifterne. I programmet hedder det `Autonomi`.
 
 ## Det skal du bruge
 
@@ -24,16 +24,16 @@ Med TrainControl styrer du din modeljernbane fra computeren. Programmet er grati
 ## Hent programmet
 
 1. Installer Java, for eksempel [Temurin 21 JRE](https://adoptium.net/temurin/releases/?version=21), som er gratis. Behold de indstillinger, som installationsprogrammet foreslår.
-2. Hent [den nyeste `TrainControl.jar`](https://github.com/bob123456678/TrainControl/releases/latest), og læg filen i sin egen mappe. TrainControl gemmer også sine data der.
+2. Hent [den nyeste `TrainControl.jar`](https://github.com/bob123456678/TrainControl/releases/latest), og læg filen i en mappe for sig selv. TrainControl gemmer også sine data der.
 
 ## Kom i gang
 
-1. **Se efter, at sporene er fri.** TrainControl tænder for sporstrømmen, når det starter. Du kan slå det fra senere under `Præferencer` > `Opstart`.
+1. **Sørg for, at sporene er frie.** TrainControl tænder for sporstrømmen, når det starter. Det kan du slå fra senere under `Præferencer` > `Opstart`.
 2. **Start programmet.** Dobbeltklik på `TrainControl.jar`. Hvis Windows Firewall spørger, skal du give Java adgang på private netværk.
 3. **Opret forbindelse.** Tryk på `Automatisk registrering`, eller skriv selv din Central Stations IP-adresse.
 4. **Slå CAN-broadcast til på din Central Station.** Uden den indstilling opdager TrainControl ikke, hvad der ændrer sig på anlægget. Den [engelske vejledning](../../Readme.md#download-and-run-traincontrol) viser det med billeder. Start derefter TrainControl igen.
-5. **Kør.** Tryk på **Q** og derefter på **Ctrl+A**, og vælg et lokomotiv, der holder på sporet. Pil op og pil ned ændrer hastigheden, og pil til venstre og højre skifter retning. Mellemrumstasten stopper lokomotivet med det samme, og **Esc** slukker for sporstrømmen.
-6. **Læg dine andre lokomotiver på taster.** Klik på en tom tast i vinduet, og vælg et lokomotiv.
+5. **Kør.** Tryk på **W** og derefter på **Ctrl+A**, og vælg et lokomotiv, der holder på sporet. Pil op og pil ned ændrer hastigheden, og pil til venstre og højre skifter retning. Mellemrumstasten stopper lokomotivet med det samme, og **Esc** slukker for sporstrømmen.
+6. **Tildel dine andre lokomotiver hver sin tast.** Klik på en tom tast i vinduet, og vælg et lokomotiv.
 
 TrainControl bruger det sprog, din computer er sat til.
 

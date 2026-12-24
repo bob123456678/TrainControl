@@ -2,7 +2,7 @@
 
 [English](../../Readme.md)
 
-S programem TrainControl ovládáte modelovou železnici z počítače. Je zdarma, má otevřený zdrojový kód, běží ve Windows, macOS a Linuxu a spolupracuje s vaší Central Station. Ať jezdíte s vlaky Märklin, Trix nebo DCC, můžete je řídit sami, nebo je nechat jezdit automaticky.
+S programem TrainControl ovládáte modelovou železnici z počítače. Program je zdarma, má otevřený zdrojový kód, běží ve Windows, macOS a Linuxu a spolupracuje s vaší Central Station. Ať jezdíte s vlaky Märklin, Trix nebo DCC, můžete je řídit sami, nebo je nechat jezdit automaticky.
 
 <img src="../../assets/languages/main_cs.png?raw=true" alt="Hlavní okno programu TrainControl v češtině: vlevo lokomotivy přiřazené k písmenům na klávesnici, vpravo rychlost, obrázek a funkce vybrané lokomotivy" width="792">
 
@@ -32,7 +32,7 @@ S programem TrainControl ovládáte modelovou železnici z počítače. Je zdarm
 2. **Spusťte program.** Dvakrát klikněte na `TrainControl.jar`. Pokud se zeptá brána firewall systému Windows, povolte Javě přístup v soukromých sítích.
 3. **Připojte se.** Klikněte na `Najít automaticky` nebo zadejte IP adresu Central Station sami.
 4. **Zapněte na Central Station vysílání CAN (broadcast).** Bez tohoto nastavení se TrainControl nedozví, co se na kolejišti mění. [Anglický návod](../../Readme.md#download-and-run-traincontrol) ho ukazuje na obrázcích. Potom TrainControl spusťte znovu.
-5. **Rozjeďte se.** Stiskněte **Q**, potom **Ctrl+A** a vyberte lokomotivu, která stojí na kolejích. Šipkami nahoru a dolů měníte rychlost, šipkami doleva a doprava směr jízdy. Mezerník lokomotivu okamžitě zastaví a **Esc** vypne napájení kolejí.
+5. **Rozjeďte první lokomotivu.** Stiskněte **W**, potom **Ctrl+A** a vyberte lokomotivu, která stojí na kolejích. Šipkami nahoru a dolů měníte rychlost, šipkami doleva a doprava směr jízdy. Mezerník lokomotivu okamžitě zastaví a **Esc** vypne napájení kolejí.
 6. **Přiřaďte další lokomotivy.** Klikněte v okně na volnou klávesu a vyberte lokomotivu.
 
 TrainControl se zobrazí v jazyce vašeho počítače. Máte-li českou klávesnici s rozložením QWERTZ, zvolte `Předvolby` > `Ovládání lokomotiv` > `QWERTZ`.

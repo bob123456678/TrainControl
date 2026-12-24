@@ -11,7 +11,7 @@ Con TrainControl puede manejar su maqueta de trenes desde el ordenador. Es un pr
 * **Conducir con el teclado.** Cada locomotora tiene su letra: púlsela y ya la está manejando. En una página caben 26 locomotoras, y puede tener hasta 50 páginas.
 * **Aprovechar los datos de su Central Station.** Las locomotoras, sus imágenes y el diagrama de vías se importan automáticamente.
 * **Manejar todo desde el diagrama de vías.** Haga clic en un desvío, una señal o un itinerario para accionarlo. Los sensores s88 muestran qué vías están ocupadas.
-* **Crear itinerarios.** Ajustan desvíos y señales, controlan locomotoras y pueden activarse con un sensor.
+* **Crear itinerarios.** Accionan desvíos y señales, controlan locomotoras y pueden activarse con un sensor.
 * **Dejar que los trenes circulen solos.** Usted indica en el diagrama dónde están las estaciones y qué trenes hay en ellas. TrainControl busca los recorridos y acciona los desvíos. En el programa se llama `Autonomía`.
 
 ## Qué necesita
@@ -24,7 +24,7 @@ Con TrainControl puede manejar su maqueta de trenes desde el ordenador. Es un pr
 ## Descargar
 
 1. Instale Java, por ejemplo [Temurin 21 JRE](https://adoptium.net/temurin/releases/?version=21), que es gratuito. Deje las opciones que propone el instalador.
-2. Descargue [la última versión de `TrainControl.jar`](https://github.com/bob123456678/TrainControl/releases/latest) y guárdela en una carpeta propia. TrainControl también guarda allí sus datos.
+2. Descargue [la última versión de `TrainControl.jar`](https://github.com/bob123456678/TrainControl/releases/latest) y guárdela en una carpeta aparte. TrainControl también guarda allí sus datos.
 
 ## Primeros pasos
 
@@ -32,7 +32,7 @@ Con TrainControl puede manejar su maqueta de trenes desde el ordenador. Es un pr
 2. **Abra el programa.** Haga doble clic en `TrainControl.jar`. Si el cortafuegos de Windows pregunta, permita el acceso de Java en redes privadas.
 3. **Conéctese.** Pulse `Detección automática` o escriba la dirección IP de la Central Station.
 4. **Active la difusión CAN (broadcast) en la Central Station.** Sin este ajuste, TrainControl no se entera de lo que cambia en la maqueta. La [guía en inglés](../../Readme.md#download-and-run-traincontrol) lo muestra con imágenes. Después, reinicie TrainControl.
-5. **Conduzca.** Pulse **Q**, luego **Ctrl+A**, y elija una locomotora que esté en la vía. Las flechas arriba y abajo cambian la velocidad, y las flechas izquierda y derecha, el sentido de la marcha. La barra espaciadora detiene la locomotora al instante y **Esc** corta la corriente de las vías.
+5. **Conduzca.** Pulse **W**, luego **Ctrl+A**, y elija una locomotora que esté en la vía. Las flechas arriba y abajo cambian la velocidad, y las flechas izquierda y derecha, el sentido de la marcha. La barra espaciadora detiene la locomotora al instante y **Esc** corta la corriente de las vías.
 6. **Asigne las demás locomotoras.** Haga clic en una tecla libre de la ventana y elija una locomotora.
 
 TrainControl aparece en el idioma de su ordenador.

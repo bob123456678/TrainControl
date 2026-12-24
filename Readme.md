@@ -87,7 +87,7 @@ Scroll down to **Settings CAN** and choose *broadcast* from the list. Set the *D
 
 **5. Check your data.** TrainControl imports your locomotives, which can take a moment. Your track diagram is on the second tab at the left. If the Central Station has none that TrainControl can read, a small editable sample opens instead.
 
-**6. Drive.** Press **Q**, then **Control+A**, and pick a locomotive that is on your tracks. It is now mapped to **Q**, and you can run it. Use the **up and down arrows** to change the speed. The **left or right arrow** changes direction, and the **spacebar** stops the locomotive at once. **Escape** turns off the track power.
+**6. Drive.** Press **W**, then **Control+A**, and pick a locomotive that is on your tracks. It is now mapped to **W**, and you can run it. Use the **up and down arrows** to change the speed. The **left or right arrow** changes direction, and the **spacebar** stops the locomotive at once. **Escape** turns off the track power.
 
 **7. Map your other locomotives.** Click an empty key in the window and pick a locomotive for it.
 

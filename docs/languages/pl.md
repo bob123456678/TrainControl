@@ -31,8 +31,8 @@ TrainControl pozwala sterować makietą kolejową z komputera. To bezpłatny pro
 1. **Sprawdź, czy tory są wolne.** Przy uruchomieniu TrainControl włącza zasilanie torów. Można to później zmienić w menu `Preferencje` > `Uruchamianie`.
 2. **Uruchom program.** Kliknij dwukrotnie plik `TrainControl.jar`. Jeśli zapora systemu Windows zapyta o zgodę, zezwól programowi Java na dostęp w sieciach prywatnych.
 3. **Połącz się.** Naciśnij `Wykryj automatycznie` albo wpisz adres IP Central Station.
-4. **Włącz rozgłaszanie CAN (broadcast) w Central Station.** Bez tego ustawienia TrainControl nie wie, co zmienia się na makiecie. [Przewodnik po angielsku](../../Readme.md#download-and-run-traincontrol) pokazuje je na zdjęciach. Potem uruchom TrainControl ponownie.
-5. **Ruszaj.** Naciśnij **Q**, następnie **Ctrl+A**, i wybierz lokomotywę, która stoi na torach. Strzałki w górę i w dół zmieniają prędkość, a strzałki w lewo i w prawo kierunek jazdy. Spacja od razu zatrzymuje lokomotywę, a **Esc** wyłącza zasilanie torów.
+4. **Włącz rozgłaszanie CAN (broadcast) w Central Station.** Bez tego ustawienia TrainControl nie wie, co zmienia się na makiecie. [Przewodnik po angielsku](../../Readme.md#download-and-run-traincontrol) pokazuje je na zrzutach ekranu. Potem uruchom TrainControl ponownie.
+5. **Ruszaj.** Naciśnij **W**, następnie **Ctrl+A** i wybierz lokomotywę, która stoi na torach. Prędkość zmienia się strzałkami w górę i w dół, a kierunek jazdy strzałkami w lewo i w prawo. Spacja od razu zatrzymuje lokomotywę, a **Esc** wyłącza zasilanie torów.
 6. **Przypisz pozostałe lokomotywy.** Kliknij wolny klawisz w oknie i wybierz lokomotywę.
 
 TrainControl używa języka ustawionego w systemie.
