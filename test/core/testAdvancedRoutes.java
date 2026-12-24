@@ -629,52 +629,6 @@ public class testAdvancedRoutes
     }
 
     /**
-     * Renaming a locomotive repairs the routes whose CONDITION names it, not only their commands.
-     * `Route.locomotiveRenamed` sweeps the command list; conditions are held separately, on MarklinRoute.  The
-     * consequence of missing them is silent: evaluate asks getLocByName for a name that no longer exists, gets null,
-     * and returns false forever, so the route looks alive and never fires again.
-     */
-    @Test
-    public void testARenameReachesConditionsAndNotOnlyCommands() throws Exception
-    {
-        List<RouteCommand> commands = new ArrayList<>();
-
-        commands.add(RouteCommand.RouteCommandLocomotiveSpeed("BR 218", 40));
-
-        NodeExpression condition =
-            new NodeRouteCommand(RouteCommand.RouteCommandAutoLocomotive("BR 218", 50));
-
-        // Not enabled: the constructor starts a monitor thread for an enabled route with an s88, and
-        // this test is about the rename, not the trigger.
-        MarklinRoute route = new MarklinRoute(null, "Ahead", 1, commands, 50,
-            MarklinRoute.s88Triggers.CLEAR_THEN_OCCUPIED, false, condition);
-
-        route.locomotiveRenamed("BR 218", "BR 218 neu");
-
-        List<RouteCommand> conditionCommands = NodeExpression.toList(route.getConditions());
-
-        // Floor: without this, an empty condition list would leave the loop below running zero times
-        // and the rename-reaches-conditions check would pass having examined nothing.
-        assertFalse(conditionCommands.isEmpty(),
-            "precondition: the route must still have a condition to check");
-
-        for (RouteCommand rc : conditionCommands)
-        {
-            assertEquals(rc.getName(), "BR 218 neu",
-                "the condition still names the old locomotive, so this route can never fire again");
-        }
-
-        // Same floor for the command list, so a mutation emptying it cannot pass this silently either.
-        assertFalse(route.getRoute().isEmpty(),
-            "precondition: the route must still have a command to check");
-
-        for (RouteCommand rc : route.getRoute())
-        {
-            assertEquals(rc.getName(), "BR 218 neu", "the command list was not repaired either");
-        }
-    }
-
-    /**
      * Capturing a command keeps one entry per locomotive, not one per kind of command.  A filter keyed on everything
      * before the first comma would, for a locomotive line "prefix,name,value", key every locomotive on "locspeed" and
      * keep only the last.

@@ -26,7 +26,7 @@ import org.traincontrol.automation.TrainFit;
  * `explainDestinations` must not stop at `barredFromAutonomy`.
  *
  * MUTATION: putting the `isTerminus() || isReversing()` fence back around the room rule in
- * `isPathClear` fails `testAThroughBerthTooShortIsRefused`; dropping the length arm from
+ * `isPathClear` fails `testTheRefusalNamesTheBerthAndBothNumbers`; dropping the length arm from
  * `explainDestinations` fails `testTheWhyNotMovingViewSaysSoForAManualOnlyBerth`.
  */
 public class testAManualSendIsRefusedABerthTooShort
@@ -53,21 +53,8 @@ public class testAManualSendIsRefusedABerthTooShort
         if (sandbox != null) sandbox.close();
     }
 
-    /** The defect: a plain platform with two units of room admitted a four-unit train. */
-    @Test
-    public void testAThroughBerthTooShortIsRefused() throws Exception
-    {
-        Fixture tight = build(4, 2, false);
-
-        assertFalse(tight.layout.isPathClear(tight.path, tight.loc, false),
-            "a four-unit train was admitted to a platform with two units of track behind it, because"
-            + " that platform is not a terminus. It comes to rest lying two units across the switch"
-            + " behind it, which is the state Adam's own covered-track rule already refuses to route"
-            + " anything else over");
-    }
-
     /**
-     * The control: the same platform, a train that fits, is admitted; without it the refusal above passes on a rule
+     * The control: the same platform, a train that fits, is admitted; without it the refusal below passes on a rule
      * that refuses everything.
      */
     @Test
@@ -78,7 +65,7 @@ public class testAManualSendIsRefusedABerthTooShort
         assertTrue(roomy.layout.isPathClear(roomy.path, roomy.loc, false),
             "a two-unit train was refused two units of room at a through platform. Exactly-fits is"
             + " admitted - otherwise every platform measured to the train that lives in it becomes"
-            + " unusable - and if this refuses then the test above says nothing about lengths");
+            + " unusable - and if this refuses then the test below says nothing about lengths");
     }
 
     /**

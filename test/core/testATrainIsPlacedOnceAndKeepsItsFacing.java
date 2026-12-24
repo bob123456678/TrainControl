@@ -556,44 +556,6 @@ public class testATrainIsPlacedOnceAndKeepsItsFacing extends AutonomySessionFixt
             "clearEveryPlacement leaves the arrival side behind. It mirrors placeLocomotive and the"
             + " two must agree about what taking a train off a square means (IND9-A1)");
     }
-
-    /**
-     * A NEW occupant does not inherit the old one's tail; `GraphLocAssign.commitAndRecord` relies on the clear
-     * happening here.  The same locomotive re-placed is asserted first: it is NOT a change of occupant, and a clear
-     * would throw away a side that is still true.
-     *
-     * MUTATION: dropping the occupant-change clear in `placeLocomotive` fails the last assertion; clearing
-     * unconditionally fails the middle one.
-     */
-    @Test
-    public void testANewOccupantDoesNotInheritTheOldOnesTail() throws IOException
-    {
-        session.open(Arrays.asList(SetupPages.run(null)));
-        session.initialize("Default");
-
-        TileKey sensor = onMain(1, 1);
-
-        session.stations().setPointName(sensor, "Platform 1");
-        session.stations().setStation(sensor, true);
-
-        session.trains().placeLocomotive(sensor, "Test Loc");
-        session.setArrivedFrom(sensor, "W");
-
-        assertEquals(session.getArrivedFrom(sensor), "W", "control: the side did not go in");
-
-        session.trains().placeLocomotive(sensor, "Test Loc");
-
-        assertEquals(session.getArrivedFrom(sensor), "W",
-            "re-placing the same locomotive threw away an arrival side that is still true. Every door"
-            + " that writes a placement back unchanged would silently clear it");
-
-        session.trains().placeLocomotive(sensor, "Other Loc");
-
-        assertNull(session.getArrivedFrom(sensor),
-            "the new locomotive inherited where the old one came in from. Neither assignment door asks"
-            + " the arrival side, so this clear is the only thing standing between a handover and a"
-            + " tail that blocks the wrong rail (VAL9-B5)");
-    }
     /**
      * The arrival side reaches the running layout, and comes back from a save: the FILE hop is the store, the BUILD hop
      * is what `parseAuto` is handed (a property that never reaches the railway does nothing).

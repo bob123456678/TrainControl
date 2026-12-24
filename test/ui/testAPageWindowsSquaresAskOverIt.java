@@ -434,25 +434,7 @@ public class testAPageWindowsSquaresAskOverIt
     }
 
     /**
-     * The question about a protecting signal hangs off the page's window, and Cancel leaves it red.
-     *
-     * MUTATION: `tcUI.frame()` for `asked` at the protection question in `LayoutLabel`, and it hangs off the
-     * main window.
-     */
-    @Test
-    public void testTheProtectionQuestionHangsOffThePageWindow() throws Exception
-    {
-        Accessory signal = protectingTheOccupiedPlatform();
-
-        assertTheProtectionQuestion(page, I18n.t("ui.cancel"));
-
-        switchingHasFinished();
-
-        assertTrue(signal.isSwitched(), "Cancel set the protecting signal green");
-    }
-
-    /**
-     * And OK over it sets the signal green.
+     * The question about a protecting signal hangs off the page's window, and OK sets the signal green.
      *
      * MUTATION: `tcUI.frame()` for `asked` at the protection question in `LayoutLabel`, and it hangs off the
      * main window.
@@ -705,25 +687,7 @@ public class testAPageWindowsSquaresAskOverIt
     }
 
     /**
-     * A route tile's conflict question hangs off the page's window, and Cancel runs nothing.
-     *
-     * MUTATION: `tcUI` for `tcUI.stillShowing(asked)` at `askAboutRouteConflict` in `LayoutLabel`, and it hangs off the
-     * main window.
-     */
-    @Test
-    public void testTheRouteConflictHangsOffThePageWindow() throws Exception
-    {
-        Accessory signal = aRouteOverTheProtection();
-
-        assertTheRouteQuestion(page, signal, I18n.t("ui.cancel"));
-
-        switchingHasFinished();
-
-        assertTrue(signal.isSwitched(), "Cancel ran the route");
-    }
-
-    /**
-     * And OK over it runs the route over the conflict.
+     * A route tile's conflict question hangs off the page's window, and OK runs the route over the conflict.
      *
      * MUTATION: `tcUI` for `tcUI.stillShowing(asked)` at `askAboutRouteConflict` in `LayoutLabel`, and it hangs off the
      * main window.

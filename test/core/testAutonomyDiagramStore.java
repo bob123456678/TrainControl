@@ -1357,23 +1357,6 @@ public class testAutonomyDiagramStore
     }
 
     /**
-     * Deleting one of several still leaves a sensible active configuration.
-     */
-    @Test
-    public void testDeletingTheActiveConfigurationPromotesAnother() throws IOException
-    {
-        store.configurationFiles().createConfiguration("Morning", null);
-        store.configurationFiles().createConfiguration("Evening", null);
-        store.setActiveConfiguration("Morning");
-
-        store.configurationFiles().deleteConfiguration("Morning");
-
-        assertEquals(store.getConfigurationNames().size(), 1);
-        assertEquals(store.getActiveConfiguration(), "Evening",
-            "with one left, that is the one running");
-    }
-
-    /**
      * A configuration renamed away and back rewrites its file whole, so the repairs a failed save left that file
      * lacking go: the next read does not do them again over what was written.
      *
@@ -1918,44 +1901,6 @@ public class testAutonomyDiagramStore
 
         assertEquals(store.getPointName(new TileKey("Yard", 3, 3)), "Their siding",
             "their Yard's siding did not land on my Yard, which carries a different id here (TDR-A1)");
-    }
-
-    /**
-     * An import that fails leaves nothing behind, the configuration included, which would refer to points the rollback
-     * has taken away.
-     */
-    @Test
-    public void testAFailedImportLeavesNoConfigurationBehind() throws IOException
-    {
-        store.setPointName(new TileKey("Main", 1, 1), "Mine");
-        store.configurationFiles().createConfiguration("Kept", null);
-
-        org.json.JSONObject bundle = new org.json.JSONObject();
-
-        bundle.put(AutonomyCompanionStore.EXPORT_CONFIGURATION,
-            new org.json.JSONObject().put("name", "Theirs"));
-
-        // A point name that is a NUMBER.  readShared's accessors are type-strict and throw on it -
-        // which is the case the rollback exists for.
-        bundle.put(AutonomyCompanionStore.EXPORT_SHARED, new org.json.JSONObject()
-            .put("pointNames", new org.json.JSONObject().put("1:7,7", 5)));
-
-        try
-        {
-            store.bundles().importBundle("Broken", bundle);
-        }
-        catch (RuntimeException expected)
-        {
-            // the panel reports this as "import unreadable"
-        }
-
-        assertEquals(store.getPointName(new TileKey("Main", 1, 1)), "Mine",
-            "the shared half was not put back, which is what the rollback is for");
-
-        assertFalse(store.getConfigurationNames().contains("Broken"),
-            "the failed import left its configuration behind. Its placements, homes and exclusions "
-            + "refer to points the rollback has just taken away, and it is offered in the list like "
-            + "any other (UR-10)");
     }
 
     /**

@@ -68,7 +68,7 @@ public class testSetupTrains
     /**
      * A new occupant does not inherit the tail of the train before it; the same train put down again keeps its own.
      *
-     * MUTATION: in `placeLocomotive`, clear the arrival side whoever is put down, and this fails.
+     * MUTATION: in `placeLocomotive`, clear the arrival side whoever is put down, or never, and this fails.
      */
     @Test
     public void testOnlyANewOccupantLosesTheTail() throws Exception

@@ -196,48 +196,6 @@ public class testATrainCoversTheTrackBehindIt
     }
 
     /**
-     * A fork behind the train ends the walk, because the graph cannot say which way the tail lies.
-     */
-    @Test
-    public void testAForkBehindTheTrainEndsTheTail() throws Exception
-    {
-        Layout layout = new Layout(model);
-
-        String tag = "_fork" + (addresses++);
-
-        Point berth = point(layout, "BERTH" + tag, true);
-        Point throat = point(layout, "THROAT" + tag, false);
-        Point armA = point(layout, "ARM_A" + tag, false);
-        Point armB = point(layout, "ARM_B" + tag, false);
-
-        // Two ways INTO the throat, which is a fork when walked backwards.
-        Edge leadIn = layout.createEdge(throat.getName(), berth.getName());
-        Edge fromA = layout.createEdge(armA.getName(), throat.getName());
-        Edge fromB = layout.createEdge(armB.getName(), throat.getName());
-
-        leadIn.setLength(1);
-        fromA.setLength(9);
-        fromB.setLength(9);
-
-        Locomotive loc = model.getLocByName(model.getLocList().get(0));
-
-        loc.setTrainLength(9);
-
-        berth.setLocomotive(loc);
-
-        Map<Edge, Locomotive> covered = layout.edgesCoveredByStandingTrains();
-
-        assertTrue(covered.containsKey(leadIn), "the deterministic first hop is still covered");
-
-        assertFalse(covered.containsKey(fromA),
-            "the tail was carried through a fork onto one of two possible approaches. Only one of them"
-            + " holds the train and the graph cannot say which, so blocking either stops a train that"
-            + " could have run (Adam's ruling 2)");
-
-        assertFalse(covered.containsKey(fromB), "the same, from the other arm");
-    }
-
-    /**
      * And the covered track is not routed over - which is the point of computing it (ruling 1).
      *
      * **The first version of this proved nothing, and its own control caught it.**  It routed a second

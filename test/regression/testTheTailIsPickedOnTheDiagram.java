@@ -658,62 +658,6 @@ public class testTheTailIsPickedOnTheDiagram
     }
 
     /**
-     * Every placement door asks whether its placement still stands between the question and its writes; the paste door
-     * is claimed above, the others here, of their source.
-     *
-     * MUTATION: write either door's answer without asking, and this fails naming it.
-     */
-    @Test
-    public void testEveryPlacementDoorAsksWhetherItStillStands() throws Exception
-    {
-        // The three doors do this through the one helper, which recordTheTail() asserts.
-        for (String file : new String[] {RECORD_TAIL})
-        {
-            String source = recordTheTail();
-
-            int asked = source.indexOf("askAfterPlacement(");
-
-            assertTrue(asked > 0, "precondition: " + file + " no longer asks the tail question");
-
-            int checked = source.indexOf("whereTheAnswerGoes(", asked);
-            int writes = source.indexOf("setArrivedAlong(", asked);
-
-            assertTrue(writes > asked, "precondition: " + file + " no longer writes the answer's road");
-
-            assertTrue(checked > asked && checked < writes, file + " writes the tail question's answer without asking"
-                + " whether its placement still stands - a late answer goes over the train now there (TDU2-A1)");
-        }
-    }
-
-    /**
-     * Every placement door saves what it wrote before it asks the tail question, through the one helper (OB-305); the
-     * paste door is claimed below, the others here, of their source.
-     *
-     * MUTATION: take the save out of any door, and this fails naming it.
-     */
-    @Test
-    public void testEveryPlacementDoorSavesBeforeItAsks() throws Exception
-    {
-        final String newline = String.valueOf((char) 10);
-
-        // The three doors do this through the one helper, which recordTheTail() asserts.
-        for (String file : new String[] {RECORD_TAIL})
-        {
-            String source = recordTheTail();
-
-            int asked = source.indexOf("askAfterPlacement(");
-
-            assertTrue(asked > 0, "precondition: " + file + " no longer asks the tail question");
-
-            int saved = source.lastIndexOf("TailCrossedPrompt.saveBeforeAsking(", asked);
-
-            assertTrue(saved >= 0 && !source.substring(saved, asked).contains(newline + "    }" + newline), file
-                + " asks the tail question without saving the placement first - a crash while it waits loses the"
-                + " train's place (OB-305)");
-        }
-    }
-
-    /**
      * While the tail question waits, the setup on disk already has the train where it was put (OB-305), so a crash in
      * the wait loses nothing.
      *
@@ -1178,31 +1122,6 @@ public class testTheTailIsPickedOnTheDiagram
         synchronized (LOGGED)
         {
             return LOGGED.toString();
-        }
-    }
-
-    /**
-     * The right-click and locomotive-dialog doors ask the railway running when the answer comes back, not the one they
-     * held before the question (read from source, as the pin above is).
-     *
-     * MUTATION: pass either door the railway it held before the question, and this fails naming it.
-     */
-    @Test
-    public void testEveryDoorAsksTheRailwayRunningAtTheAnswer() throws Exception
-    {
-        // The three doors do this through the one helper, which recordTheTail() asserts.
-        for (String file : new String[] {RECORD_TAIL})
-        {
-            String source = recordTheTail();
-
-            int asked = source.indexOf("whereTheAnswerGoes(");
-
-            assertTrue(asked > 0, "precondition: " + file + " no longer asks where the answer goes");
-
-            String first = source.substring(asked, source.indexOf(",", asked));
-
-            assertTrue(first.contains("runningNow("), file + " asks where the answer goes of a railway other than the one"
-                + " running when it comes back (TDU4-C4): " + first);
         }
     }
 
@@ -1853,7 +1772,8 @@ public class testTheTailIsPickedOnTheDiagram
      * An answer given after the running railway was rebuilt reaches the railway: the door must ask the running
      * railway's copy, not the one it placed the train on, or the railway's own Tunnel never gets the road.
      *
-     * MUTATION: ask the copy the door placed the train on rather than the running railway's, and this fails.
+     * MUTATION: ask the copy the door placed the train on, or the railway it held before the question, rather than the
+     * running railway's, and this fails.
      */
     @Test
     public void testAnAnswerAfterARebuildReachesTheRailway() throws Exception

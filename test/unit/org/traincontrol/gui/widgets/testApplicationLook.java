@@ -30,16 +30,28 @@ public class testApplicationLook
     }
 
     /**
-     * Java 9 and later scale the window on Windows themselves, so the look and feel adds nothing there (FR-236);
-     * elsewhere the dpi is not the display's scale, so dpi / 96 stays.
+     * On Java 8 the scale is the display's, as before; on Windows, where Java 9 and later scale the window themselves,
+     * it is 1, so 125% is drawn at 125% and not at about 156%.  On a Mac or Linux the dpi is not the display's scale,
+     * so Java 9 and later keep 3.1.0's dpi / 96 there.
      *
-     * MUTATION: `!javaScales` for `!(javaScales && windows)` in `uiScaleFor`, and a Mac's scale changes.
+     * MUTATION: `!javaScales` for `!(javaScales && windows)` in `ApplicationLook.uiScaleFor`, and a Mac's scale
+     * changes.
      */
-    @Test
-    public void testJavasOwnScalingOnWindowsIsNotDoubled()
+    @Test(timeOut = 60000)
+    public void testTheWindowIsScaledOnceOnEveryJava()
     {
-        assertEquals(ApplicationLook.uiScaleFor(144, true, true), "1.0", "Java's own scale was scaled again");
-        assertEquals(ApplicationLook.uiScaleFor(144, true, false), "1.5", "a scale away from Windows was dropped");
+        int[] dpis = {96, 120, 144, 0};
+        String[] display = {"1.0", "1.25", "1.5", "1.0"};
+
+        for (int i = 0; i < dpis.length; i++)
+        {
+            assertEquals(ApplicationLook.uiScaleFor(dpis[i], false, true), display[i], "Java 8's scale at " + dpis[i] + " dpi");
+            assertEquals(ApplicationLook.uiScaleFor(dpis[i], false, false), display[i], "Java 8's scale off Windows");
+            assertEquals(ApplicationLook.uiScaleFor(dpis[i], true, false), display[i],
+                "off Windows, Java 9 and later no longer get 3.1.0's scale at " + dpis[i] + " dpi");
+            assertEquals(ApplicationLook.uiScaleFor(dpis[i], true, true), "1.0",
+                "where Java scales the window itself, the application adds a scale of its own at " + dpis[i] + " dpi");
+        }
     }
 
     /**

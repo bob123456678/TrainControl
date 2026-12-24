@@ -227,20 +227,6 @@ public class testLayoutTimetable
     }
 
     /**
-     * -1, not 0, when every entry has finished.
-     */
-    @Test
-    public void testUnfinishedIndexIsMinusOneWhenEverythingHasFinished() throws Exception
-    {
-        Layout layout = layoutWithOnePath();
-
-        setEntries(layout, 100L, 200L, 300L);
-
-        assertEquals(layout.getUnfinishedTimetablePathIndex(), -1,
-            "every entry has an execution time, so there is no unfinished entry to name");
-    }
-
-    /**
      * The index names the first entry that has not finished.
      */
     @Test
@@ -453,7 +439,8 @@ public class testLayoutTimetable
     }
 
     /**
-     * Reset marks every entry unfinished again, and the sentinel then points at the first.
+     * The index is -1, not 0, when every entry has finished; reset marks every entry unfinished again, and it then
+     * points at the first.
      */
     @Test
     public void testResetMarksEveryEntryUnfinished() throws Exception

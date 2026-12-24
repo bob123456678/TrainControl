@@ -344,23 +344,6 @@ public class testAutonomyPathValidation
     }
 
     /**
-     * A clean configuration validates successfully and does not cut power.
-     */
-    @Test
-    public void testCleanConfigurationPasses() throws Exception
-    {
-        model.go();
-        waitForPower(true, 1000);
-
-        TestPath tp = buildPath(11, "_clean");
-
-        boolean result = tp.layout.configureAndLockPath(tp.path, dummyLoc());
-
-        assertTrue(result, "configureAndLockPath should return true");
-        assertTrue(model.getPowerState(), "A clean configuration must not cut power");
-    }
-
-    /**
      * Repeated clean configurations never spuriously trip the guard.
      */
     @Test
@@ -453,21 +436,6 @@ public class testAutonomyPathValidation
     }
 
     /**
-     * The wait has an end: a station busy for good with other accessories fails the path at PATH_VALIDATION_BUSY_MAX.
-     * MUTATION: drop the `Math.min` with the cap in `PathLocks.validatePathActuation`; it waits as long as the station
-     * is busy.
-     */
-    @Test
-    public void testABusyStationIsWaitedForOnlySoLong() throws Exception
-    {
-        long[] outcome = behindABusyStation(buildPath(150, "_capped"), 155, 200, () -> {});
-
-        assertEquals(outcome[0], 0L, "Switches never answered must fail the path");
-        assertTrue(outcome[1] < (Layout.PATH_VALIDATION_BUSY_MAX + 15) * (long) Layout.PATH_VALIDATION_MS,
-            "The wait must end at the cap, not when the station falls quiet: it took " + outcome[1] + " ms");
-    }
-
-    /**
      * A path that gave up behind a busy station (OB-425) leaves its switch command queued there, and the station still
      * carries it out later.  A path needing that switch the other way must not start on the switch's old echo, nor on
      * the late one, but only on the echo of its own command (OB-567).
@@ -544,7 +512,8 @@ public class testAutonomyPathValidation
     /**
      * A path whose own echo never comes still gives up at the cap, and its switches lose their confirmation too, even
      * one an older echo had confirmed at the position it asked for (OB-567).
-     * MUTATION: drop `acc.forgetConfirmation()` in `PathLocks.handleMisconfiguredPath`; the old echo still counts.
+     * MUTATION: drop `acc.forgetConfirmation()` in `PathLocks.handleMisconfiguredPath`; the old echo still counts.  Or
+     * drop the `Math.min` with the cap in `PathLocks.validatePathActuation`; it waits as long as the station is busy.
      */
     @Test
     public void testAPathThatGivesUpLeavesItsSwitchesUnconfirmed() throws Exception

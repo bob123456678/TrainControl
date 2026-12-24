@@ -190,17 +190,6 @@ public class testTheTimetableAnswersItsMenu
         assertEquals(railway().getTimetable(), entries, "Delete Entry answered No changed the timetable");
     }
 
-    /**
-     * Restart Timetable, answered Yes, marks every entry as not yet run, so the next run starts from the top.
-     *
-     * MUTATION: in `TimetableTab.restartTimetable`, take out `this.ui.getModel().getAutoLayout().resetTimetable();`.
-     */
-    @Test
-    public void testRestartTimetableMarksEveryEntryUnrun() throws Exception
-    {
-        restartsFromTheTop(-1);
-    }
-
     /** Restart Timetable answered Yes over two entries run, entry `unrun` (none at -1) marked as not yet run again. */
     private void restartsFromTheTop(int unrun) throws Exception
     {
@@ -277,7 +266,8 @@ public class testTheTimetableAnswersItsMenu
      * A journey captured after Restart Timetable is recorded with no delay, as the tab shows once the timetable is
      * restarted again: the entry before it has not run (OB-638).
      *
-     * MUTATION: take the gap after every entry in `TimetableRun.addTimetableEntry`.
+     * MUTATION: take the gap after every entry in `TimetableRun.addTimetableEntry`; or, in
+     * `TimetableTab.restartTimetable`, take out `resetTimetable()`, and no entry is marked as not yet run.
      */
     @Test
     public void testAJourneyCapturedAfterRestartTimetableHasNoDelay() throws Exception

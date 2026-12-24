@@ -115,20 +115,7 @@ public class testAPastedTrainFacesTheWayTheOperatorChose
     }
 
     /**
-     * Chosen west, it stands facing west.
-     */
-    @Test
-    public void testChosenWestItFacesWest() throws Exception
-    {
-        assertEquals(pasteFacing(Side.W), Side.W,
-            "a train pasted onto " + SQUARE_NAME + " was told to face WEST and is standing on a copy"
-            + " facing another way. Adam, MT-394: \"makes it face east regardless of the user's choice\"."
-            + " The answer reached the setup and not the railway, which records direction by which copy"
-            + " of the square a train stands on.");
-    }
-
-    /**
-     * And chosen east, it stands facing east - the control, and the other half of "regardless".
+     * Chosen east, it stands facing east; testAPastedTrainShowsItsLocomotiveOnTheStation chooses west.
      */
     @Test
     public void testChosenEastItFacesEast() throws Exception
@@ -320,7 +307,8 @@ public class testAPastedTrainFacesTheWayTheOperatorChose
      *
      * Through the window's own key doors.  Each writes the setup, and the rebuild that follows tells the diagram.
      *
-     * MUTATION: leave the parked trains out of the monitor's picture, and this fails.
+     * MUTATION: leave the parked trains out of the monitor's picture, and this fails; or have the chosen facing not
+     * pick the copy it stands on (MT-394).
      */
     @Test
     public void testAPastedTrainShowsItsLocomotiveOnTheStation() throws Exception

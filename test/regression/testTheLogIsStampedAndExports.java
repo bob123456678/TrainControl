@@ -89,30 +89,10 @@ public class testTheLogIsStampedAndExports
     }
 
     /**
-     * MUTATION: `TrainControlUI.log` inserts the message without the stamp, and this fails.
-     */
-    @Test(timeOut = 180000)
-    public void testALoggedLineStartsWithTheTimeItWasLoggedAt() throws Exception
-    {
-        SandboxedWindow.with("live-snapshot", ui ->
-        {
-            String before = HMS.format(LocalTime.now());
-
-            ui.log("FR051 one");
-
-            String after = HMS.format(LocalTime.now());
-
-            Matcher line = stamped(logOf(ui), "FR051 one");
-
-            assertTrue(line.find(), "the logged line has no HH:mm:ss stamp before it: " + logOf(ui).split("\n")[0]);
-
-            assertTrue(line.group(1).equals(before) || line.group(1).equals(after),
-                "the stamp " + line.group(1) + " is not the time of logging, " + before + " to " + after);
-        });
-    }
-
-    /**
-     * MUTATION: the stamp is read inside the event-thread task instead of before it, and this fails.
+     * A logged line starts with the time it was logged at, however late the window shows it.
+     *
+     * MUTATION: in `LogPanel.log`, the stamp is read inside the event-thread task instead of before it, or the
+     * message goes in without it, and this fails.
      */
     @Test(timeOut = 180000)
     public void testTheStampIsWhenItWasLoggedNotWhenItWasShown() throws Exception

@@ -414,22 +414,12 @@ public class testStartingAutonomyFromTheWindow
     }
 
     /**
-     * The track diagram's right-click menu starts the run, and its Gracefully Stop Autonomy brings it to rest.
-     *
-     * MUTATION: have the menu's Gracefully Stop Autonomy do nothing, and the run never comes to rest.
-     */
-    @Test
-    public void testTheDiagramsMenuStartsAndStopsTheRun() throws Exception
-    {
-        runAndStopFromTheDiagram();
-    }
-
-    /**
      * Once Gracefully Stop Autonomy from the diagram's menu has brought every train in, a station's menu is the menu at
      * rest in every group, not half of it (OB-449): Start live, the train's Remove and Autonomy Setup.
      *
      * MUTATION: leave Graceful Stop offered once pressed (drop `this.gracefulStop.setEnabled(false)` in
-     * `gracefulStopActionPerformed`), and the menu keeps Start live but loses Remove and Autonomy Setup.
+     * `gracefulStopActionPerformed`), and the menu keeps Start live but loses Remove and Autonomy Setup;
+     * or have the menu's Gracefully Stop Autonomy do nothing, and the run never comes to rest.
      */
     @Test
     public void testAfterAGracefulStopTheDiagramsMenuIsAtRest() throws Exception

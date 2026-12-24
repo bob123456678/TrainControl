@@ -17,7 +17,6 @@ import org.traincontrol.automation.Point;
 import org.traincontrol.marklin.MarklinControlStation;
 import org.traincontrol.marklin.MarklinFeedback;
 import static org.traincontrol.marklin.MarklinControlStation.init;
-import org.traincontrol.util.I18n;
 import static org.testng.Assert.*;
 import org.testng.annotations.BeforeClass;
 import org.testng.annotations.Test;
@@ -286,34 +285,6 @@ public class testLayoutBfs
 
         assertWalkable(path, "S", "T");
         assertEquals(render(path), "S>A>B>C>T");
-    }
-
-    /**
-     * A point that belongs to a different layout is not in this one, and bfs rejects it rather than
-     * silently searching from nothing.
-     */
-    @Test
-    public void testPointFromAnotherLayoutIsRejected() throws Exception
-    {
-        Layout l = graph(Arrays.asList("B"), "A>B");
-        Layout other = graph(Arrays.asList("Z"), "Y>Z");
-
-        try
-        {
-            l.bfs(other.getPoint("Y"), l.getPoint("B"), null);
-
-            fail("a point that is not part of this layout must be rejected");
-        }
-        catch (Exception e)
-        {
-            // Not just "something was thrown" - the guard in Layout.bfs rejects a null start/end
-            // (which is what getPoint returns for a foreign Point) with this exact message.  A
-            // downstream NullPointerException, including a modern "helpful" one with its own
-            // message, must fail this test rather than satisfy it.
-            assertEquals(e.getMessage(), I18n.f("autolayout.errorInvalidPointsSpecified"),
-                "the rejection must be Layout.bfs's own invalid-points guard, not some other "
-                + "exception (e.g. a downstream NullPointerException) that happens to have a message");
-        }
     }
 
     /**

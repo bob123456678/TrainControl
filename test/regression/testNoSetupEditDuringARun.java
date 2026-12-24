@@ -2732,21 +2732,8 @@ public class testNoSetupEditDuringARun
     }
 
     /**
-     * Start is refused where another door claims the railway after Start's busy check: the check and the claim are one
-     * step, in the railway, so no second run starts over the first, and Start says why as before.
-     *
-     * MUTATION: in `startAutonomyActionPerformed`, ignore what `claimTheRun` answers.
-     */
-    @Test
-    public void testStartIsRefusedWhereAnotherDoorClaimedTheRailwayFirst() throws Exception
-    {
-        SandboxedWindow.onAPoweredWindow(ui -> refusedAsAnotherDoorClaims(ui, "startAutonomyActionPerformed",
-            I18n.t("autolayout.ui.infoWaitForActiveLocomotivesToStop"), false));
-    }
-
-    /**
-     * The same for Return Home, refused at the press itself, before any plan is made: its busy check and its claim are
-     * one step too.
+     * Return Home is refused where another door claims the railway after its busy check, at the press itself, before any
+     * plan is made: the check and the claim are one step, in the railway.
      *
      * MUTATION: in `ReturnHomeController.requestReturnToHome`, ignore what `claimTheRun` answers at the press.
      */
@@ -2758,23 +2745,11 @@ public class testNoSetupEditDuringARun
     }
 
     /**
-     * The same for Execute Timetable, refused as its busy check refuses: its claim on the event thread is one step with
-     * the railway's own check.
+     * Execute Timetable is refused where another door claims the railway after its busy check, and leaves the run
+     * buttons as they were: no Graceful Stop is offered over a run it did not start (FR-331).
      *
-     * MUTATION: in `claimTheRunPastTheGate`, ignore what `claimTheRun` answers.
-     */
-    @Test
-    public void testExecuteTimetableIsRefusedWhereAnotherDoorClaimedTheRailwayFirst() throws Exception
-    {
-        SandboxedWindow.onAPoweredWindow(ui -> refusedAsAnotherDoorClaims(ui, "executeTimetableActionPerformed",
-            I18n.t("autolayout.ui.errorWaitForActiveLocomotivesToStop"), false));
-    }
-
-    /**
-     * Refused there, Execute Timetable leaves the run buttons as they were: no Graceful Stop is offered over a run it
-     * did not start (FR-331).
-     *
-     * MUTATION: in `TrainControlUI.claimTheRunPastTheGate`, drop the `return 0;` after the railway's refusal.
+     * MUTATION: in `TrainControlUI.claimTheRunPastTheGate`, drop the `return 0;` after the railway's refusal, or ignore
+     * what `claimTheRun` answers.
      */
     @Test
     public void testExecuteTimetableRefusedByTheRailwayOffersNoGracefulStop() throws Exception
@@ -2795,7 +2770,7 @@ public class testNoSetupEditDuringARun
      * nothing pending (OB-615).
      *
      * MUTATION: in `requestStopAutonomy`, drop `railway != null && railway.isAutoRunning()`; or drop the
-     * `setStartPending(false)` of either door.
+     * `setStartPending(false)` of either door; or in `startAutonomyActionPerformed`, ignore what `claimTheRun` answers.
      */
     @Test
     public void testAProgramsStopAfterARefusedPressEndsTheOtherRun() throws Exception

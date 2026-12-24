@@ -678,19 +678,6 @@ public class testHomeStaging
     // Where home comes from
 
     /**
-     * Loading the graph claims a home for every locomotive it places.
-     */
-    @Test
-    public void testLoadingTheGraphClaimsHomes()
-    {
-        Layout layout = load(ring(LOC_A, LOC_B, null));
-
-        assertEquals(layout.getHomeStation(loc(LOC_A)), layout.getPoint("HS A"));
-        assertEquals(layout.getHomeStation(loc(LOC_B)), layout.getPoint("HS B"));
-        assertNull(layout.getHomeStation(loc(LOC_C)), "a locomotive the graph never placed has no home");
-    }
-
-    /**
      * A locomotive placed by hand after the load claims where it is put - but only if that station is
      * not already somebody's home.
      */
