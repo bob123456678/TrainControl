@@ -69,7 +69,7 @@ final class EditorClicks
             if (chosen != null) panel.recordTailRoad(standing, chosen.getRoad());
             else panel.refresh();
 
-            panel.say(panel.hint, I18n.t("autosetup.ui.hintClickToCycle"));
+            panel.say(panel.hint, panel.whatAClickDoes());
 
             return;
         }
@@ -217,7 +217,7 @@ final class EditorClicks
             panel.blockingFor = null;
 
             // The pick's prompt, or a refusal before it, is answered
-            panel.say(panel.hint, I18n.t("autosetup.ui.hintClickToCycle"));
+            panel.say(panel.hint, panel.whatAClickDoes());
 
             List<TileKey> held = new ArrayList<>(panel.session.getStore().getBlockingPoints(station));
 

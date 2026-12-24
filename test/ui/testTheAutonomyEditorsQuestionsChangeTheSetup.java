@@ -1004,9 +1004,11 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     }
 
     /**
-     * On a page left out of autonomy the keys that answer say that is why, not that the square cannot be routed or is no sensor.
+     * On a page left out of autonomy the keys that answer say that is why, not that the square cannot be routed or is no
+     * sensor.  Unticking the box takes that off the strip, and Control+O on an empty square then says its own sentence.
      *
-     * MUTATION: answer `whyIgnored` with the square's own reason, or leave Control+O its sentence, and this fails.
+     * MUTATION: answer `whyIgnored` with the square's own reason, leave Control+O its sentence or give it `whyIgnored`
+     * everywhere, or say nothing at the untick, and this fails.
      */
     @Test
     public void testTheKeysSayThePageIsLeftOut() throws Exception
@@ -1023,6 +1025,15 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
             assertEquals(keyOver(station, key, InputEvent.CTRL_DOWN_MASK), new ArrayList<String>());
             assertEquals(strip(), I18n.t("autosetup.ui.infoPageIgnored"), "Control+" + (char) key);
         }
+
+        Components.press(Components.withText(editor, I18n.t("autosetup.ui.btnExcludeThisPage")));
+        Components.settle();
+
+        assertEquals(strip(), I18n.t("autosetup.ui.hintClickToCycle"), "after the untick");
+
+        Components.onTheEventThread(() -> panel().openStationSettings(new TileKey(PAGE, 0, 9)));
+
+        assertEquals(strip(), I18n.t("autosetup.ui.infoNoStationSettings"));
     }
 
     /**
@@ -1072,15 +1083,17 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     }
 
     /**
-     * An Unavailable while pick that finds its square takes the refusal before it off the strip.
+     * An Unavailable while pick that finds its square takes the refusal before it off the strip, which goes back to what
+     * a click does with Mass Edit on.
      *
-     * MUTATION: say nothing once the pick is answered, and this fails.
+     * MUTATION: say nothing once the pick is answered, or what a click does with no tool, and this fails.
      */
     @Test
     public void testAPickAnsweredTakesTheRefusalBeforeItOffTheStrip() throws Exception
     {
         TileKey station = new TileKey(PAGE, 8, 6), noStation = new TileKey(PAGE, 5, 9), other = new TileKey(PAGE, 9, 6);
 
+        Components.press(support.StationDoors.part(editor, "autonomy.pickStations", AbstractButton.class));
         invoke("armBlockerPick", station);
         Components.onTheEventThread(() -> { panel().tileClicked(noStation, null, false); return null; });
 
@@ -1094,7 +1107,8 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
         }
 
         assertTrue(session.getStore().getBlockingPoints(station).contains(other), "precondition: the pick was not taken");
-        assertEquals(strip(), I18n.t("autosetup.ui.hintClickToCycle"));
+        assertEquals(panel().getTool(), AutonomyEditorPanel.Tool.STATIONS, "precondition: Mass Edit is not on");
+        assertEquals(strip(), I18n.t("autosetup.ui.promptPickStations"));
     }
 
     /** Presses an item whose question holds a list, picks this in it, and OK. */

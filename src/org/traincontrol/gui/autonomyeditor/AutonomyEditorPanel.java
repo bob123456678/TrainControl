@@ -1026,15 +1026,21 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
             clearGesture();
 
             if (tool == Tool.NONE) backToEditing();
-            else say(hint, tool == Tool.TEST ? I18n.t("autosetup.ui.promptTestStart")
-                : tool == Tool.WHY ? I18n.t("autosetup.ui.promptWhy")
-                : tool == Tool.STATIONS ? I18n.t("autosetup.ui.promptPickStations")
-                : I18n.t("autosetup.ui.promptOneWayFrom"));
+            else say(hint, whatAClickDoes());
 
             refresh();
         });
 
         return button;
+    }
+
+    /** What the next click does: the armed tool's prompt, or how directions change. */
+    String whatAClickDoes()
+    {
+        return I18n.t(tool == Tool.TEST ? "autosetup.ui.promptTestStart"
+            : tool == Tool.WHY ? "autosetup.ui.promptWhy"
+            : tool == Tool.STATIONS ? "autosetup.ui.promptPickStations"
+            : tool == Tool.ONE_WAY ? "autosetup.ui.promptOneWayFrom" : "autosetup.ui.hintClickToCycle");
     }
 
     /** Lets go of any half-made gesture, keeping the tool armed; a waiting one-way run would swallow the next click. */
@@ -2041,7 +2047,8 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         {
             if (tile != null && session.getGraph() != null)
             {
-                say(hint, session.ignores(tile) ? session.whyIgnored(tile) : I18n.t("autosetup.ui.infoNoStationSettings"));
+                say(hint, session.getStore().getExcludedPages().contains(tile.getPage()) ? session.whyIgnored(tile)
+                    : I18n.t("autosetup.ui.infoNoStationSettings"));
             }
             return null;
         }
@@ -4355,6 +4362,9 @@ public class AutonomyEditorPanel extends JPanel implements LayoutEditor.Autonomy
         }
 
         session.setPageExcluded(page, excluded);
+
+        // Or the strip still says that the page is left out
+        if (!excluded) say(hint, whatAClickDoes());
     }
 
     /** Walks this page's unnamed sensors, one highlighted prompt each: a generated name surfaces in a timetable. */
