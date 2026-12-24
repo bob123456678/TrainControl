@@ -1018,9 +1018,11 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
     }
 
     /**
-     * A protocol typed after a refused number is that number's, not the address's before it (OB-650).
+     * A protocol typed after a refused number is that number's, not the address's before it (OB-650), and 0 or a number
+     * too long to read is out of range, not no number (OB-653).
      *
-     * MUTATION: in `EditorSignals.pairSignalsByAddress`, add nothing to `addresses` and `protocols` for a refused piece.
+     * MUTATION: in `EditorSignals.pairSignalsByAddress`, add nothing to `addresses` and `protocols` for a refused piece;
+     * or put every refused piece in `notNumbers`.
      */
     @Test
     public void testAProtocolAfterARefusedNumberIsNotTheAddressBeforeIts() throws Exception
@@ -1032,7 +1034,7 @@ public class testTheAutonomyEditorsQuestionsChangeTheSetup
         assertEquals(saveAndReadBack().guards().protectingSignalNames().get(station),
             java.util.Arrays.asList("Signal 317", "Signal 318"), "the guards kept");
         assertEquals(asked, java.util.Arrays.asList(I18n.t("autosetup.ui.promptSignalAddress"),
-            I18n.f("autosetup.ui.errorSignalAddressNotANumber", "0, 99999999999")), "what was said");
+            I18n.f("autosetup.ui.errorSignalAddressOutOfRange", "0, 99999999999", 320, 2048)), "what was said");
     }
 
     /**
